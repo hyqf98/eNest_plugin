@@ -30,11 +30,10 @@ export function resolvePaper(paper) {
 export function applyPaper(paper) {
   const resolved = resolvePaper(paper)
   const root = document.documentElement
-  root.dataset.paper = resolved
-  root.dataset.paperPref = paper
-  for (const app of document.querySelectorAll('.app')) {
-    app.dataset.paper = resolved
-    app.dataset.paperPref = paper
+  const app = document.getElementById('app')
+  for (const surface of app ? [root, app] : [root]) {
+    if (surface.dataset.paper !== resolved) surface.dataset.paper = resolved
+    if (surface.dataset.paperPref !== paper) surface.dataset.paperPref = paper
   }
   return resolved
 }
@@ -43,7 +42,7 @@ export function applyPaper(paper) {
 export function mountPaper(getPref) {
   applyPaper(normalizePaper(getPref()))
   const appObserver = new MutationObserver(() => applyPaper(normalizePaper(getPref())))
-  appObserver.observe(document.body, { childList: true, subtree: true })
+  appObserver.observe(document.getElementById('root'), { childList: true })
   return appObserver
 }
 

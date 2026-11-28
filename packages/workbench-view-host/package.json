@@ -1,0 +1,7 @@
+{
+  "name": "@enest/workbench-view-host",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } }
+}

@@ -1,6 +1,56 @@
 {
   "schemaVersion": 1, "target": "middleware", "id": "mqtt", "name": "MQTT / EMQX", "version": "0.0.1", "apiVersion": 1, "entry": "backend/index.cjs",
   "descriptor": {
+    "kind": "mqtt",
+    "label": "MQTT",
+    "transport": "native",
+    "defaultPort": 1883,
+    "capabilities": {
+      "topicCrud": {"state":"unsupported","reason":"MQTT 无 Topic 实体，topic 仅是路由模式"},
+      "partitions": {"state":"unsupported","reason":"MQTT 无分区概念"},
+      "exchanges": {"state":"unsupported","reason":"MQTT 无交换机概念"},
+      "bindings": {"state":"unsupported","reason":"MQTT 无绑定概念"},
+      "consumerGroups": {"state":"unsupported","reason":"MQTT 无消费组概念；EMQX 适配后按客户端聚合展示订阅"},
+      "offsetReset": {"state":"unsupported","reason":"MQTT 无消费位点"},
+      "clients": {"state":"not-configured","reason":"启用连接配置中的 EMQX 管理适配后可用"},
+      "clientKick": {"state":"not-configured","reason":"启用连接配置中的 EMQX 管理适配后可用"},
+      "messageQuery": {"state":"not-configured","reason":"通用 MQTT 仅 retained 快照；EMQX 适配后可列出 retained 消息"},
+      "tail": {"state":"available"},
+      "publish": {"state":"available"},
+      "resend": {"state":"available","reason":"重新 publish"},
+      "trace": {"state":"unsupported","reason":"MQTT 无消息轨迹"},
+      "retained": {"state":"not-configured","reason":"启用连接配置中的 EMQX 管理适配后可用"},
+      "configMgmt": {"state":"unsupported","reason":"MQTT 无 topic 配置面"},
+      "monitor": {"state":"not-configured","reason":"$SYS 监控视 broker 而定；EMQX 适配后走管理 API"},
+      "dlqBrowse": {"state":"unsupported","reason":"MQTT 无死信概念"}
+    },
+    "messageQueryModes": [],
+    "connectionFields": [
+      {"key":"brokerUrl","label":"Broker URL","type":"text","required":true,"pattern":"mqtt-url","placeholder":"mqtt://10.2.1.31:1883 或 mqtts:// wss://","tip":"默认端口 1883；EMQX 管理面默认 18083（v4 为 8081）"},
+      {"key":"username","label":"用户名","type":"text","half":true},
+      {"key":"secret","label":"密码","type":"password","vaultSlot":"primary","half":true},
+      {"key":"clientId","label":"ClientId（缺省自动生成）","type":"text","placeholder":"enest-mw-…"},
+      {"key":"emqx","label":"EMQX 管理适配：启用客户端/订阅/retained 管理与完整监控","type":"switch","path":"emqx.enabled","default":false},
+      {"key":"emqxApiUrl","label":"EMQX 管理端点","type":"text","path":"emqx.apiUrl","placeholder":"http://10.2.1.31:18083（v4 填 8081）","visibleWhen":{"field":"emqx"}},
+      {"key":"emqxApiKey","label":"API Key","type":"text","path":"emqx.apiKey","half":true,"visibleWhen":{"field":"emqx"}},
+      {"key":"emqxApiSecret","label":"API Secret","type":"password","vaultSlot":"emqx","secretRefPath":"emqx.apiSecretRef","ephemeralSecretPath":"emqx.ephemeralSecret","half":true,"visibleWhen":{"field":"emqx"}}
+    ],
+    "pageColumns": [
+      {"page":"subscriptions","columns":[{"key":"name","title":"主题 Filter","format":"mono","width":"38%"},{"key":"qos","title":"QoS","format":"num","from":"extras"},{"key":"clientId","title":"客户端","format":"mono","from":"extras"}]},
+      {"page":"clients","columns":[{"key":"clientId","title":"Client ID","format":"mono","width":"30%"},{"key":"host","title":"来源地址","format":"mono"},{"key":"connectedAt","title":"连接时间","format":"datetime"},{"key":"subscriptionsCount","title":"订阅数","format":"num"}]}
+    ],
+    "metricsSpec": [
+      {"key":"version","label":"版本","unit":"text"},
+      {"key":"connections","label":"连接","unit":"count"},
+      {"key":"topics","label":"Topic","unit":"count"},
+      {"key":"subscriptions","label":"订阅","unit":"count"},
+      {"key":"retained","label":"Retained 消息","unit":"count"},
+      {"key":"messagesReceived","label":"接收消息","unit":"count"}
+    ],
+    "sendFields": [
+      {"key":"qos","label":"QoS","type":"select","default":"0","options":[{"value":"0","label":"QoS 0"},{"value":"1","label":"QoS 1"},{"value":"2","label":"QoS 2"}],"half":true},
+      {"key":"retain","label":"Retained（保留消息，新订阅者立即收到）","type":"switch","default":false}
+    ],
     "ui": { "color": "#1c9983", "topicLabel": "Topic", "topicsModel": "subscriptions", "groupsModel": "clients", "publishHeaders": false, "authLabel": "User/Pass", "messageHint": "只查询 retained 保留消息，不读取历史消息", "groupsHint": "通用 MQTT 不提供客户端列表；配置 EMQX 管理面后可查看。", "integrationBadge": { "field": "emqx.enabled", "label": "EMQX", "missingLabel": "管理面未接入" } },
     "completionRules": [{ "id": "mqtt-telemetry", "kind": "topic", "label": "环境设备遥测", "value": "${environment}/devices/telemetry" }]
   }

@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { parentPort } from '@backend/parentPort'
 import * as service from '@backend/dbService'
 import { dbWorkbenchService } from '@backend/workbenchService'
@@ -16,7 +17,7 @@ let extensions: ExtensionRuntime<DbDriver> | undefined
 let viewHost: ReturnType<typeof createWorkbenchViewHost> | undefined
 let sequence = 0, closing = false, shutdown: Promise<void> | undefined
 const errorText = (error: unknown) => String(error instanceof Error ? error.message : error).slice(0, 4096)
-const releaseMethods = new Set(['activity.release'])
+const releaseMethods = new Set(['activity.release', 'endpoint.revoke', 'process.untrack'])
 function assertCurrent(): void { if (!owner || closing) throw new Error('database backend is closing or uninitialized') }
 function hostRequest(method: string, params: Record<string, unknown>): Promise<unknown> {
   if (!owner || closing && !releaseMethods.has(method)) return Promise.reject(new Error('database backend is closing'))
@@ -54,11 +55,12 @@ port.on('message', ({ data: raw }) => {
   if (message.type === 'init') {
     if (owner || message.pluginId !== 'com.github.eNest.database' || (message.context as { protocolVersion?: unknown })?.protocolVersion !== 1
       || !Number.isSafeInteger(message.generation) || Number(message.generation) < 1 || !Number.isSafeInteger(message.wcId)) return
-    const context = message.context as { extensionRoot?: string; pageOrigin?: string; pluginId?: string }
+    const context = message.context as { appExecPath?: string; extensionRoot?: string; pageOrigin?: string }
     owner = { pluginId: message.pluginId, generation: Number(message.generation), wcId: Number(message.wcId) }
     if (typeof context.extensionRoot === 'string' && context.extensionRoot) {
       extensions = createExtensionRuntime<DbDriver>({ target: 'database', root: context.extensionRoot, owner: owner.pluginId, assertCurrent,
         host: {
+          resolveProxy: url => hostRequest('network.resolveProxy', { url }),
           confirm: async (title, message, detail) => await hostRequest('dialog.confirm', { title, message, detail }) === true,
           readLocal: async handleId => {
             const path = await hostRequest('files.resolve', { handleId, access: 'read' })
@@ -66,7 +68,12 @@ port.on('message', ({ data: raw }) => {
             return readLocalExtensionZip(path)
           }
         } })
-      setDriverRuntime(extensions)
+      const appExecPath = context.appExecPath
+      setDriverRuntime(extensions, typeof appExecPath === 'string' && isAbsolute(appExecPath) ? Object.freeze({
+        appExecPath,
+        trackProcess: (pid: number) => hostRequest('process.track', { pid }),
+        untrackProcess: (pid: number) => hostRequest('process.untrack', { pid })
+      }) : undefined)
       if (typeof context.pageOrigin === 'string') viewHost = createWorkbenchViewHost({ runtime: extensions, host: hostRequest, pageOrigin: context.pageOrigin, assertCurrent, onClose: service.dbReleaseView })
     }
     return
@@ -99,7 +106,7 @@ port.on('message', ({ data: raw }) => {
       if (!extensions || message.args.length > 1 || params != null && (typeof params !== 'object' || Array.isArray(params))) throw new Error('驱动扩展市场不可用或参数无效')
       if (method === 'extensions.view.open') {
         if (!viewHost) throw new Error('扩展页面不可用')
-        result = await viewHost.open(params ?? {})
+        result = await viewHost.open({ id: params?.id, viewId: params?.viewId, type: params?.type })
       } else if (method === 'extensions.view.close') {
         if (!viewHost) throw new Error('扩展页面不可用')
         result = await viewHost.close(params ?? {})

@@ -45,7 +45,7 @@ export function wireValue(value: unknown): unknown {
 
 export function quoteIdentifier(name: string, flavor = 'postgres'): string {
   if (!name || name.includes('\0')) throw new Error('Invalid database identifier')
-  const q = flavor === 'mysql' ? '`' : '"'
+  const q = flavor === 'mysql' || flavor === 'tdengine' ? '`' : '"'
   return q + name.replaceAll(q, q + q) + q
 }
 

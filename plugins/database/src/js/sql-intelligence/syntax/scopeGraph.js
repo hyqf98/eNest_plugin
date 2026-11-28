@@ -135,11 +135,15 @@ export function buildScopeGraph(tokens, statement, dialect) {
 export function visibleReferences(scope) {
   const found = [], seen = new Set()
   for (let current = scope; current; current = ['cte', 'derived'].includes(current.kind) ? null : current.parent) {
+    const local = new Map()
     for (const table of current.tables) {
       const alias = table.aliasQuoted ? table.alias : table.alias.toLowerCase()
       if (seen.has(alias)) continue
-      seen.add(alias); found.push(table)
+      const prior = local.get(alias) || []
+      if (prior.length && (table.aliasEnd || prior.some(other => other.aliasEnd || table.database === other.database && table.schema === other.schema))) continue
+      prior.push(table); local.set(alias, prior); found.push(table)
     }
+    for (const alias of local.keys()) seen.add(alias)
   }
   return found
 }

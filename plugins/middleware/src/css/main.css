@@ -23,8 +23,6 @@
   /* 纸面点阵：暖墨低透明（旧的冷灰 rgba(139,148,168,.10) 与暖纸冲突） */
   --bg-dot: rgba(58, 47, 30, .11);
   /* 中间件类型识别色（纸面语义色；paper-theme 按纸面再覆盖） */
-  --c-kafka: #6d6049; --c-rabbit: #b0431f; --c-mqtt: #1d5c8a; --c-rocket: #3f7a4a;
-  --c-activemq: #8a6d2f; --c-redis: #a53232; --c-pulsar: #5f4b8b;
   /* JSON 着色（payloadHighlight 的 j-* 类消费） */
   --j-k: #6e5a47; --j-s: #2f7a3a; --j-n: #a61e1e; --j-b: #1d5c8a;
 }
@@ -342,7 +340,7 @@ table.grid tbody tr.dim td { opacity: .55; }
 .msg-viewer .meta .v { font-family: var(--mono); color: var(--text-2); word-break: break-all; min-width: 0; display: flex; gap: 5px; flex-wrap: wrap; }
 .payload-pane { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; font-family: var(--mono); font-size: calc(var(--font-size-base, 13px) * 0.923077); line-height: 1.6; white-space: pre; user-select: text; }
 /* JSON 着色走 --j-*（纸面层按纸重定义，避免深色纸上朱红/苔绿失去对比） */
-.j-k { color: var(--j-k, var(--link)); } .j-s { color: var(--j-s, var(--ok)); } .j-n { color: var(--j-n, var(--accent)); } .j-b { color: var(--j-b, var(--c-mqtt)); }
+.j-k { color: var(--j-k, var(--link)); } .j-s { color: var(--j-s, var(--ok)); } .j-n { color: var(--j-n, var(--accent)); } .j-b { color: var(--j-b, var(--link)); }
 
 /* ===== 监控页 ===== */
 .metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 18px 16px; overflow-y: auto; }

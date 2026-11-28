@@ -1,4 +1,4 @@
-import type { DbDriver, DriverExecuteOptions, DriverHandle } from '@backend/drivers'
+import type { DbDriver, DriverHandle } from '@backend/drivers'
 import type { DbDriverId, QueryResult, SchemaObject } from '@backend/contracts/ssh-db'
 import { normalizeLimit, wireValue, ResultBudget } from '@backend/queryPolicy'
 
@@ -7,11 +7,6 @@ export function tableResult(sql: string, started: number, names: string[], rows:
   const budget = new ResultBudget(); for (const row of rows.slice(0, max)) budget.add(row)
   return { sql, columns: names.map(name => ({ name })), rows: rows.slice(0, max).map(row => row.map(wireValue)), rowCount: Math.min(max, rows.length), truncated: rows.length > max, durationMs: Date.now() - started }
 }
-export function objectResult(sql: string, started: number, rows: Record<string, unknown>[], limit?: number): QueryResult {
-  const names = [...new Set(rows.flatMap(row => Object.keys(row)))]
-  return tableResult(sql, started, names, rows.map(row => names.map(name => row[name] ?? null)), limit)
-}
-export function abortCheck(opts?: DriverExecuteOptions): void { opts?.signal?.throwIfAborted() }
 export function unsupported(feature: string): never { throw new Error(`${feature} is not supported by this driver`) }
 
 /** Every advertised adapter has a real open/test/execute implementation. Optional features default unavailable. */
@@ -22,9 +17,9 @@ export function adapterBase(id: DbDriverId, label: string, dialect: string, defa
     async open() { return unsupported('Connection') },
     async close() {},
     async execute() { return unsupported('Query') },
-    async test(config, password) {
+    async test(config, password, runtime) {
       const started = Date.now(); let handle: DriverHandle | undefined
-      try { handle = await driver.open(config, password); return { ok: true, message: 'Connected', latencyMs: Date.now() - started } }
+      try { handle = await driver.open(config, password, runtime); return { ok: true, message: 'Connected', latencyMs: Date.now() - started } }
       catch (error) { return { ok: false, message: (error as Error).message, latencyMs: Date.now() - started } }
       finally { if (handle) await driver.close(handle).catch(() => undefined) }
     },
@@ -38,22 +33,4 @@ export function adapterBase(id: DbDriverId, label: string, dialect: string, defa
     }
   }
   return driver
-}
-
-export function withConnectionTest(driver: DbDriver): DbDriver {
-  driver.test = async (config, password) => {
-    const started = Date.now()
-    let handle: DriverHandle | undefined
-    try { handle = await driver.open(config, password); return { ok: true, message: 'Connected', latencyMs: Date.now() - started } }
-    catch (error) { return { ok: false, message: (error as Error).message, latencyMs: Date.now() - started } }
-    finally { if (handle) await driver.close(handle).catch(() => undefined) }
-  }
-  return driver
-}
-
-export function endpoint(h: { config: { host?: string; port?: number; options?: Record<string, unknown> } }, port: number): string {
-  const { config } = h
-  const url = new URL(String(config.options?.endpoint || `${config.options?.ssl ? 'https' : 'http'}://${config.host || '127.0.0.1'}:${config.port ?? port}`))
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('HTTP endpoint must use http or https')
-  return url.href.replace(/\/$/, '')
 }

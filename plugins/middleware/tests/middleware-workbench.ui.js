@@ -187,22 +187,23 @@ test('RabbitMQ resend follows a changed queue and MQTT hides unsupported headers
   expect(request.message.topic).toBe('retry-queue'); expect(request.targetTopic).toBeUndefined()
   await openConnection(page, 'mqtt')
   const publish = await openPage(page, 'publish')
-  await expect(publish).toContainText('不转发自定义发布属性')
+  await expect(publish).toContainText('当前驱动不支持自定义消息头')
   await expect(publish.getByPlaceholder('header 名')).toHaveCount(0)
 })
 
 test('scrolling a long suggestion list keeps the list open', async ({ page }) => {
   await fixture(page); await openConnection(page)
   await page.evaluate(() => {
-    const workbench = window.enest.mw.workbench
-    window.enest.mw.workbench = request => request.action === 'topics.list' ? Promise.resolve(Array.from({ length: 12 }, (_, index) => ({ name: `events-${index}` }))) : workbench(request)
+    const workbench = window.__mwWorkbench
+    window.__mwWorkbench = request => request.action === 'topics.list' ? Promise.resolve(Array.from({ length: 12 }, (_, index) => ({ name: `events-${index}` }))) : workbench(request)
   })
   const publish = await openPage(page, 'publish'), target = publish.getByLabel('发布目标')
   await target.fill('events'); await target.press('Control+Space')
   const list = page.locator('.mw-suggestions:visible')
   await expect(list.getByRole('option')).toHaveCount(12)
+  await expect(list.getByRole('option').first()).toContainText('环境事件 Topic')
   await list.evaluate(element => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event('scroll')) })
   await expect(list).toBeVisible()
   await list.getByRole('option').last().click()
-  await expect(target).toHaveValue('events-11')
+  await expect(target).toHaveValue('events-10')
 })

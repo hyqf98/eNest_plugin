@@ -43,6 +43,7 @@ jobs:
           const { execFileSync } = require('node:child_process')
           const { appendFileSync } = require('node:fs')
           const ref = `refs/tags/${process.env.RELEASE_TAG}`
+          if (process.env.RELEASE_TAG.startsWith('extensions-')) throw new Error('Workbench driver tags belong to release-workbench-extensions, not the primary plugin marketplace')
           execFileSync('git', ['check-ref-format', ref])
           const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
           const output = execFileSync('git', ['ls-remote', '--exit-code', 'origin', ref, `${ref}^{}`], { encoding: 'utf8' })
@@ -122,6 +123,16 @@ jobs:
           path: plugins/wallpaper-wall/helper-cache
           if-no-files-found: error
 
+      - name: Build local Mac terminal helper
+        if: matrix.target == 'darwin-arm64'
+        run: sh plugins/ssh/native/macos/build.sh
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'darwin-arm64'
+        with:
+          name: ssh-macos-pty
+          path: plugins/ssh/helper-cache/darwin/local-pty
+          if-no-files-found: error
+
       - name: Build Free Desktop helper (Windows)
         if: runner.os == 'Windows' && hashFiles('plugins/free-desktop/native/windows/build.ps1') != ''
         working-directory: plugins/free-desktop
@@ -169,6 +180,11 @@ jobs:
           pattern: wallpaper-helper-*
           path: plugins/wallpaper-wall/helper-cache
           merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ssh-macos-pty
+          path: plugins/ssh/helper-cache/darwin
 
       - name: Install deps
         run: npm ci

@@ -1,13 +1,14 @@
 import * as ssh from './sshSessionManager'
 import * as monitor from './sshMonitor'
 import { sshWorkbench } from './sshWorkbench'
-import { configureHostBridge, receiveHostReply, disposeHostBridge, hostCall } from './hostBridge'
+import { configureHostBridge, receiveHostReply, disposeHostBridge, hostCall, pluginHost } from './hostBridge'
 import { createRuntimeScope, type PluginRuntimeScope } from './runtimeScope'
 
 export interface SshWorkerExtensionContext {
   pluginId: string
   scope: PluginRuntimeScope
   pageOrigin: string | null
+  emit(event: 'ssh.data' | 'ssh.exit' | 'ssh.error', data: Record<string, unknown>): void
   hostCall<T>(method: string, params?: Record<string, unknown>): Promise<T>
 }
 export interface SshWorkerExtension {
@@ -26,6 +27,7 @@ export function startSshWorker(createExtension?: (context: SshWorkerExtensionCon
   const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value, (_, entry) => typeof entry === 'bigint' ? String(entry) : entry) ?? '')
   const methods: Record<string, (...args: any[]) => unknown> = {
     'ssh.connect': ssh.sshConnect, 'ssh.write': ssh.sshWrite, 'ssh.resize': ssh.sshResize,
+    'ssh.attach': ssh.sshAttach,
     'ssh.disconnect': ssh.sshDisconnect, 'ssh.listSessions': ssh.sshListSessions, 'ssh.exec': ssh.sshExec,
     'ssh.metrics.start': ssh.sshMetricsStart, 'ssh.metrics.stop': ssh.sshMetricsStop, 'ssh.metrics.latest': ssh.sshMetricsLatest,
     'ssh.completion.suggest': ssh.sshCompletionSuggest, 'ssh.sftp.list': ssh.sshSftpList,
@@ -50,6 +52,7 @@ export function startSshWorker(createExtension?: (context: SshWorkerExtensionCon
       extension = createExtension?.({
         pluginId: owner,
         scope,
+        emit: (type, data) => { if (scope?.isCurrent()) pluginHost.sendEvent(owner, { ...data, type }) },
         pageOrigin: typeof data.context.pageOrigin === 'string' ? data.context.pageOrigin : null,
         hostCall: (method, params) => hostCall(owner, method, params)
       })

@@ -35,7 +35,7 @@
 已有的 `.enestplugin` 包仍可拖入 eNest 窗口安装；也可在本机从源码[构建并打包](#-构建与发布)，无需发布。
 
 > ⚠️ Releases 页的 Source code 压缩包是仓库源码，**不能**作为插件安装。
-> 数据库插件按平台分发（macOS arm64/x64、Windows x64、Linux x64），请选择匹配本机的平台包，平台包不是额外插件。
+> 数据库和中间件都是不含驱动的工作台。从各自的「驱动市场」按需安装，或导入对应的驱动 ZIP；ZIP 不是一级 `.enestplugin`，不会单独出现在首页。
 
 ## 🗂 插件目录
 
@@ -197,6 +197,8 @@ npm run test:ui                   # 关键交互流程（隔离 fixture）
 npm run pack -- --no-build --platform-variants  # 通用包，以及声明了平台依赖的插件的分平台包
 npm run registry                  # 从最终归档生成市场索引
 ```
+
+`extensions/database/`、`extensions/middleware/` 与一级插件共仓，但独立构建、版本化和分发。例：`npm run extensions:pack -- --target database --id mysql` 只生成 MySQL ZIP；`npm run extensions:pack -- --all` 构建全部驱动。产物在 `dist/extensions/`。发行使用独立的 `extensions-…` 标签和 `extensions-registry.json`，不改动一级市场的 `latest`。第三方仓库也可提供同一格式，见[工作台驱动扩展与市场](docs/developer/workbench-extensions.md)。
 
 首次新增插件还没有截图时，`node scripts/capture-market.mjs <id> --build` 构建预览并生成真实页面截图，随后重新构建纳入发行包。截图使用隔离演示数据，不能替代真实数据库、SSH、系统权限的集成测试。
 

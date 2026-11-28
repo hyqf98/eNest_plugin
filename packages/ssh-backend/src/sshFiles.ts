@@ -1,5 +1,5 @@
-import { createReadStream, createWriteStream } from 'node:fs'
-import { lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { constants, createReadStream, createWriteStream } from 'node:fs'
+import { copyFile, link, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, posix } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
@@ -9,10 +9,11 @@ import { getSftp, requireOwnedSshSession } from './sshSessionManager'
 import { resolveLocalFileHandle, createLocalExport, createExportDirectory } from './hostBridge'
 import { acquirePluginActivity } from './hostBridge'
 import type { SshFileInfo, SshTransferTask, SshWorkbenchRequest } from './contracts'
+import { HEAD_BYTES, previewDescriptor, previewRange, TEXT_BYTES } from './filePreview'
 
-const EDIT_LIMIT = 2 * 1024 * 1024
+const EDIT_LIMIT = TEXT_BYTES
 interface Checkpoint { temporary: string; size: number; mtime: number; completed?: boolean }
-interface Task extends SshTransferTask { pluginId: string; abort: AbortController; request?: SshWorkbenchRequest; checkpoints?: Map<string, Checkpoint>; peer?: string }
+interface Task extends SshTransferTask { pluginId: string; abort: AbortController; request?: SshWorkbenchRequest; checkpoints?: Map<string, Checkpoint>; peer?: string; visited?: number }
 const tasks = new Map<string, Task>()
 const slots = new Map<string, { active: number; waiting: Array<() => void> }>()
 async function transferSlot(pluginId: string, signal: AbortSignal): Promise<() => void> {
@@ -40,7 +41,7 @@ async function existsRemote(sftp: SFTPWrapper, path: string): Promise<Stats | nu
   try { return await remoteStat(sftp, path) } catch (e) { if ((e as { code?: number }).code === 2) return null; throw e }
 }
 function publicTask(task: Task): SshTransferTask {
-  const { pluginId: _pluginId, abort: _abort, request: _request, checkpoints: _checkpoints, peer: _peer, ...value } = task
+  const { pluginId: _pluginId, abort: _abort, request: _request, checkpoints: _checkpoints, peer: _peer, visited: _visited, ...value } = task
   return { ...value, canRetry: !!task.request && ['failed','cancelled'].includes(task.status), resumable: !!task.checkpoints?.size && !!task.request && ['failed','cancelled'].includes(task.status) }
 }
 export function listTransfers(pluginId: string): SshTransferTask[] { return [...tasks.values()].filter(t => t.pluginId === pluginId).map(publicTask) }
@@ -140,25 +141,44 @@ export async function readRemoteFile(pluginId: string, sessionId: string, path: 
     stream.on('error', reject).on('end', () => resolve(Buffer.concat(chunks)))
   })
   if (content.includes(0)) throw new Error('这是二进制文件，请下载后打开')
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(content)
+  const text = new TextDecoder('utf-8', { fatal: true,ignoreBOM:true }).decode(content)
   return { content: text, mtime: stats.mtime * 1000, hash: createHash('sha256').update(content).digest('hex') }
+}
+export async function previewRemoteFile(pluginId: string, sessionId: string, request: SshWorkbenchRequest) {
+  const session = requireOwnedSshSession(pluginId,sessionId), sftp = await getSftp(session), path = String(request.path || '')
+  const stats = await remoteStat(sftp,path), stamp = {size:stats.size,mtime:stats.mtime*1000}
+  if (!stats.isFile()) throw Error('只能预览普通文件，不跟随符号链接')
+  const chunk = request.action === 'files.previewChunk', offset = chunk ? Number(request.offset) : 0
+  const length = chunk ? previewRange(stamp,request.stamp!,offset) : Math.min(HEAD_BYTES,stamp.size)
+  const buffers: Buffer[] = []; let received = 0
+  if (length) {
+    const stream = sftp.createReadStream(path,{start:offset,end:offset+length-1})
+    try { for await (const bytes of stream) { received += bytes.length; if (received > length) throw Error('读取超出预览范围'); buffers.push(Buffer.from(bytes)) } }
+    finally { stream.destroy() }
+  }
+  if (received !== length || requireOwnedSshSession(pluginId,sessionId) !== session) throw Error('读取期间文件或会话已变化')
+  const after = await remoteStat(sftp,path); if (!after.isFile() || after.size !== stamp.size || after.mtime*1000 !== stamp.mtime) throw Error('文件已变化，请重新打开')
+  const bytes = Buffer.concat(buffers); return chunk ? bytes.toString('base64') : previewDescriptor(path,bytes,stamp)
 }
 export async function writeRemoteFile(pluginId: string, sessionId: string, request: SshWorkbenchRequest): Promise<{ hash: string }> {
   const path = String(request.path || ''), content = String(request.content ?? '')
   if (!path || Buffer.byteLength(content) > EDIT_LIMIT) throw new Error('文件路径为空或内容超过 2 MB')
-  const sftp = await getSftp(requireOwnedSshSession(pluginId, sessionId)), previous = await existsRemote(sftp, path)
+  const session=requireOwnedSshSession(pluginId,sessionId), sftp = await getSftp(session), previous = await existsRemote(sftp, path)
   if (previous && !previous.isFile()) throw new Error('目标不是普通文件')
   if (previous && request.expectedHash) {
     const latest = await readRemoteFile(pluginId, sessionId, path)
     if (latest.hash !== request.expectedHash) throw new Error('服务器上的文件已被修改，请重新加载后合并修改')
-  } else if (previous && !request.overwrite) throw new Error('文件已存在')
+  } else if (!previous && request.expectedHash) throw new Error('服务器上的文件已被删除，请重新打开')
+  else if (previous && !request.overwrite) throw new Error('文件已存在')
   const temporary = `${path}.enest-${randomUUID()}.tmp`
   try {
     await new Promise<void>((resolve, reject) => {
-      const stream = sftp.createWriteStream(temporary, { mode: previous ? previous.mode & 0o777 : 0o600 })
+      const stream = sftp.createWriteStream(temporary, { flags:'wx',mode: previous ? previous.mode & 0o777 : 0o600 })
       stream.on('error', reject).on('close', () => resolve())
       stream.end(content, 'utf8')
     })
+    if(request.expectedHash && (await readRemoteFile(pluginId,sessionId,path)).hash!==request.expectedHash)throw Error('服务器上的文件已被修改，原文件未覆盖')
+    if(requireOwnedSshSession(pluginId,sessionId)!==session)throw Error('SSH 会话已关闭')
     if (previous) {
       await new Promise<void>((resolve, reject) => sftp.ext_openssh_rename(temporary, path, e => e ? reject(new Error(`服务器不支持原子替换，原文件未修改：${e.message}`)) : resolve()))
     } else await remoteRename(sftp, temporary, path)
@@ -174,6 +194,8 @@ export async function startTransfer(pluginId: string, request: SshWorkbenchReque
   if (requireOwnedSshSession(pluginId, sessionId) !== session || session.status !== 'connected') throw new Error('SSH 会话已关闭')
   const remote = String(upload ? request.destination : request.path)
   if (!remote || remote === 'undefined') throw new Error('缺少远程路径')
+  if (!upload && !(await lstat(local)).isDirectory()) throw Error('请选择本地下载文件夹')
+  if ([...tasks.values()].filter(item=>item.pluginId===pluginId && ['queued','running'].includes(item.status)).length>=512) throw Error('传输队列已满，请在已有任务完成后重试')
   const targetLocal = upload ? '' : join(local, safeFileName(posix.basename(remote)))
   const task: Task = { id: randomUUID(), pluginId, sessionId, direction: upload ? 'upload' : 'download', source: upload ? local : remote, destination: upload ? remote : targetLocal, status: 'queued', transferred: 0, total: 0, startedAt: Date.now(), abort: new AbortController(), request: { ...request }, checkpoints, peer: `${session.username}@${session.host}:${session.port}` }
   tasks.set(task.id, task)
@@ -220,14 +242,20 @@ function checkpointFor(task: Task, key: string, destination: string, size: numbe
   if (!checkpoint) { checkpoint = { temporary: `${destination}.enest-${task.id}.part`, size, mtime }; task.checkpoints.set(key, checkpoint) }
   return checkpoint
 }
-async function uploadPath(sftp: SFTPWrapper, source: string, destination: string, task: Task, overwrite: boolean): Promise<void> {
+function visitPath(task:Task,depth:number) {
+  task.visited=(task.visited||0)+1
+  if(depth>64 || task.visited>100000)throw Error('单次目录传输最多 64 层、100000 项，请分批选择')
+}
+async function checkLocalPath(path:string) { if(await realpath(path)!==path)throw Error('本地路径已变化，不跟随符号链接') }
+async function uploadPath(sftp: SFTPWrapper, source: string, destination: string, task: Task, overwrite: boolean, depth=0): Promise<void> {
   task.abort.signal.throwIfAborted()
+  visitPath(task,depth);await checkLocalPath(source)
   const stat = await lstat(source), existing = await existsRemote(sftp, destination)
   if (stat.isSymbolicLink()) throw new Error(`符号链接未上传：${basename(source)}`)
   if (stat.isDirectory()) {
     if (existing && !existing.isDirectory()) throw new Error(`目标类型冲突：${destination}`)
     if (!existing) await remoteMkdir(sftp, destination)
-    for (const name of await readdir(source)) await uploadPath(sftp, join(source, name), posix.join(destination, safeFileName(name)), task, overwrite)
+    for (const name of await readdir(source)) await uploadPath(sftp, join(source, name), posix.join(destination, safeFileName(name)), task, overwrite,depth+1)
     return
   }
   if (!stat.isFile()) throw new Error(`不支持的文件类型：${source}`)
@@ -257,8 +285,9 @@ async function uploadPath(sftp: SFTPWrapper, source: string, destination: string
     checkpoint.completed = true
   } finally { if (checkpoint.completed || !task.request) await remoteUnlink(sftp, temporary).catch(() => {}) }
 }
-async function downloadPath(sftp: SFTPWrapper, source: string, destination: string, task: Task, overwrite: boolean): Promise<void> {
+async function downloadPath(sftp: SFTPWrapper, source: string, destination: string, task: Task, overwrite: boolean, depth=0): Promise<void> {
   task.abort.signal.throwIfAborted()
+  visitPath(task,depth);await checkLocalPath(dirname(destination))
   const stat = await remoteStat(sftp, source)
   const existing = await lstat(destination).catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return null; throw e })
   if (stat.isSymbolicLink()) throw new Error(`符号链接未下载：${source}`)
@@ -266,7 +295,7 @@ async function downloadPath(sftp: SFTPWrapper, source: string, destination: stri
   if (stat.isDirectory()) {
     if (existing && !existing.isDirectory()) throw new Error(`目标类型冲突：${destination}`)
     await mkdir(destination, { recursive: true })
-    for (const entry of await remoteEntries(sftp, source)) await downloadPath(sftp, posix.join(source, safeFileName(entry.filename)), join(destination, entry.filename), task, overwrite)
+    for (const entry of await remoteEntries(sftp, source)) await downloadPath(sftp, posix.join(source, safeFileName(entry.filename)), join(destination, entry.filename), task, overwrite,depth+1)
     return
   }
   if (!stat.isFile()) throw new Error(`不支持的文件类型：${source}`)
@@ -292,12 +321,15 @@ async function downloadPath(sftp: SFTPWrapper, source: string, destination: stri
     task.abort.signal.throwIfAborted()
     const after = await remoteStat(sftp, source)
     if (after.size !== stat.size || after.mtime !== stat.mtime) throw new Error('下载期间来源文件已变化，请重新开始')
-    await rename(temporary, destination); checkpoint.completed = true
+    await checkLocalPath(dirname(destination));task.abort.signal.throwIfAborted()
+    if (overwrite) await rename(temporary,destination)
+    else try {await link(temporary,destination)} catch(error) {if(!['ENOTSUP','EOPNOTSUPP','EPERM','EXDEV'].includes((error as NodeJS.ErrnoException).code||''))throw error;await copyFile(temporary,destination,constants.COPYFILE_EXCL)}
+    checkpoint.completed = true
   } finally { if (checkpoint.completed || !task.request) await rm(temporary, { force: true }).catch(() => {}) }
 }
 export async function prepareRemoteDrag(pluginId: string, request: SshWorkbenchRequest): Promise<{ exportId: string }> {
   const sessionId = String(request.sessionId || ''), session = requireOwnedSshSession(pluginId, sessionId), sftp = await getSftp(session)
-  const directory = await createExportDirectory(pluginId), paths: string[] = []
+  const directory = await realpath(await createExportDirectory(pluginId)), paths: string[] = []
   const release = acquirePluginActivity(pluginId, directory, '准备拖出文件')
   try {
     if (requireOwnedSshSession(pluginId, sessionId) !== session || session.status !== 'connected') throw new Error('SSH 会话已关闭')

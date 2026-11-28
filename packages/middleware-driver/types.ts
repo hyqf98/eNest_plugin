@@ -88,7 +88,7 @@ export interface MwDriver {
   clientKick(h: MwDriverHandle, clientId: string): Promise<void>
   messagesQuery(h: MwDriverHandle, input: MwMessageQueryInput): Promise<MwMessage[]>
   messageGet(h: MwDriverHandle, input: { topic: string; messageId?: string; partition?: number; offset?: number }): Promise<MwMessage | null>
-  messageSend(h: MwDriverHandle, input: MwMessageSendInput): Promise<{ ok: boolean; detail?: string }>
+  messageSend(h: MwDriverHandle, input: MwMessageSendInput): Promise<{ ok: boolean; detail?: string; routed?: boolean }>
   messageResend(h: MwDriverHandle, input: { message: MwMessage; targetTopic?: string }): Promise<{ ok: boolean; detail?: string }>
   configsDescribe(h: MwDriverHandle, input: { topic: string }): Promise<Array<{ name: string; value: string }>>
   configsAlter(h: MwDriverHandle, input: { topic: string; configs: Record<string, string> }): Promise<void>
@@ -98,7 +98,7 @@ export interface MwDriver {
   /** rmq 死信/延迟队列模板：一条龙建交换机+队列+绑定；其余 kind unsupported */
   queueTemplate(h: MwDriverHandle, input: MwQueueTemplateInput): Promise<{ created: string[] }>
   /** 实时监听：驱动内部常驻订阅，消息经 sink 推给 service；返回 stop 由 service 在 tail.stop/会话关闭时调用 */
-  tailStart(h: MwDriverHandle, input: { tailId: string; topic: string; filter?: string }, sink: (message: MwMessage) => void): Promise<{ stop(): Promise<void> }>
+  tailStart(h: MwDriverHandle, input: { tailId: string; topic: string; filter?: string; signal: AbortSignal }, sink: (message: MwMessage) => void): Promise<{ stop(): Promise<void> }>
 }
 
 export function unsupported(what: string): never {

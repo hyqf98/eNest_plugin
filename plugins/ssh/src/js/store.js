@@ -77,6 +77,7 @@ import { sshLaunchIndex } from './launch-index.js'
     autoReconnect: false,
     dangerExempt: {},
     maskHistory: true,
+    openFileCommands: false,
     /* UI chrome */
     sidebarCollapsed: false,
     sidebarWidth: 240,

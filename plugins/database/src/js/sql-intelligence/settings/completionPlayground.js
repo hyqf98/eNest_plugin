@@ -1,7 +1,8 @@
 import { esc, options, scopeLabel } from './formMarkup.js'
 import { resolveConfig, validateConfig } from '@db/sql-intelligence/configuration/index.js'
+import { dialectOptions } from './scopeEditor.js'
 
-export const SAMPLE_CATALOG = Object.freeze({ dialect: 'mysql', databases: ['demo'], schemas: [], tables: [
+export const SAMPLE_CATALOG = Object.freeze({ dialect: 'sql', databases: ['demo'], schemas: [], tables: [
   { name: 'customers', database: 'demo', type: 'table', columns: [{ name: 'id', type: 'bigint', pk: true, comment: '客户编号' }, { name: 'name', type: 'varchar', comment: '姓名' }, { name: 'mobile', type: 'varchar', comment: '手机号' }, { name: 'status', type: 'int', comment: '状态' }, { name: 'created_at', type: 'datetime', comment: '创建时间' }] },
   { name: 'orders', database: 'demo', type: 'table', columns: [{ name: 'id', type: 'bigint', pk: true }, { name: 'customer_id', type: 'bigint', comment: '客户编号' }, { name: 'amount', type: 'decimal', comment: '订单金额' }], foreignKeys: [{ name: 'orders_customer_fk', columns: ['customer_id'], referencedTable: 'customers', referencedColumns: ['id'] }] }
 ] })
@@ -14,7 +15,7 @@ export function mountCompletionPlayground(root, context) {
   let lastItems = []
   let lastText = ''
   const activeScope = context.getScope()
-  root.innerHTML = `<div class="sql-section-heading"><h3>实时试验</h3><span class="muted">仅生成文本，不执行 SQL</span></div><div class="sql-form-grid"><label>元数据来源<select data-preview-connection>${options([['sample', '内置样例 · customers / orders'], ...context.getConnections().map(connection => [connection.id, connection.name || connection.id])], 'sample')}</select></label><label>方言<select data-preview-dialect>${options(['mysql', 'postgres', 'sqlite', 'sqlserver', 'oracle', 'duckdb', 'clickhouse'], activeScope.dialectId || 'mysql')}</select></label></div><label>SQL（用 | 指定光标位置）<textarea rows="5" data-preview-sql spellcheck="false">SELECT c.| FROM customers c</textarea></label><div class="sql-inline-actions"><button class="btn" data-preview-run>刷新建议</button><button class="btn" data-preview-read>读取所选连接元数据</button></div><p class="muted" data-preview-scope></p><div class="sql-preview-results" data-preview-results aria-live="polite"></div><pre class="sql-edit-preview" data-edit-preview hidden></pre><details><summary>有效配置来源</summary><dl class="sql-config-sources" data-config-sources></dl></details>`
+  root.innerHTML = `<div class="sql-section-heading"><h3>实时试验</h3><span class="muted">仅生成文本，不执行 SQL</span></div><div class="sql-form-grid"><label>元数据来源<select data-preview-connection>${options([['sample', '内置样例 · customers / orders'], ...context.getConnections().map(connection => [connection.id, connection.name || connection.id])], 'sample')}</select></label><label>方言<select data-preview-dialect>${options([['sql', '通用 SQL'], ...dialectOptions()], activeScope.dialectId || 'sql')}</select></label></div><label>SQL（用 | 指定光标位置）<textarea rows="5" data-preview-sql spellcheck="false">SELECT c.| FROM customers c</textarea></label><div class="sql-inline-actions"><button class="btn" data-preview-run>刷新建议</button><button class="btn" data-preview-read>读取所选连接元数据</button></div><p class="muted" data-preview-scope></p><div class="sql-preview-results" data-preview-results aria-live="polite"></div><pre class="sql-edit-preview" data-edit-preview hidden></pre><details><summary>有效配置来源</summary><dl class="sql-config-sources" data-config-sources></dl></details>`
   const source = root.querySelector('[data-preview-connection]')
   const dialect = root.querySelector('[data-preview-dialect]')
   const sql = root.querySelector('[data-preview-sql]')

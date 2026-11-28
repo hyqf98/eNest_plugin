@@ -1326,6 +1326,8 @@ dialog .pk-select.wb-split-target {
   z-index: 80;
   min-width: 160px;
   max-width: 240px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1339,6 +1341,7 @@ dialog .pk-select.wb-split-target {
 .ctx-menu.show { display: flex; }
 .ctx-menu[hidden] { display: none !important; }
 .ctx-item {
+  flex-shrink: 0;
   appearance: none;
   border: 0;
   background: transparent;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { createReadStream, realpathSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+import { createReadStream, existsSync, realpathSync } from 'node:fs'
+import { resolve, join, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -39,6 +39,11 @@ export async function packPlugin(id, { repositoryRoot: root = repositoryRoot, ou
   normalizeTarget(target)
   const { slug, source } = resolvePluginSource(id, root)
   await mkdir(outDir, { recursive: true })
+  const outputRoot = realpathSync(outDir)
+  for (const input of new Set([distributionDirectory(source, 'universal', root), distributionDirectory(source, target, root)])) {
+    const inputRoot = existsSync(input) ? realpathSync(input) : resolve(input)
+    if (outputRoot === inputRoot || outputRoot.startsWith(inputRoot + sep)) throw new Error('Package output must be outside the distribution being archived')
+  }
   let stage
   try {
     let directory
@@ -73,14 +78,17 @@ export async function packPlugin(id, { repositoryRoot: root = repositoryRoot, ou
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const input = process.argv.slice(2), ids = input.includes('--all') ? pluginIds() : input.filter(value => !value.startsWith('--'))
   const target = normalizeTarget(input.find(value => value.startsWith('--target='))?.slice('--target='.length))
+  const output = input.find(value => value === '--out' || value.startsWith('--out='))
+  if (output && !output.slice('--out='.length).trim()) throw new Error('Use --out=DIRECTORY to select the package output directory')
+  const outDir = output ? resolve(output.slice('--out='.length)) : undefined
   const variants = input.includes('--platform-variants')
-  if (!ids.length) throw new Error('usage: pack-plugin.mjs <id>|--all [--no-build] [--target=os-arch|--platform-variants]')
+  if (!ids.length) throw new Error('usage: pack-plugin.mjs <id>|--all [--no-build] [--out=DIRECTORY] [--target=os-arch|--platform-variants]')
   if (variants && target !== 'universal') throw new Error('--target and --platform-variants are mutually exclusive')
   for (const id of ids) {
-    console.log(JSON.stringify(await packPlugin(id, { build: !input.includes('--no-build'), target })))
+    console.log(JSON.stringify(await packPlugin(id, { build: !input.includes('--no-build'), target, outDir })))
     if (variants) {
       for (const variant of platformPackagePlan(resolvePluginSource(id).source).supportedTargets) {
-        console.log(JSON.stringify(await packPlugin(id, { build: false, project: true, target: variant })))
+        console.log(JSON.stringify(await packPlugin(id, { build: false, project: true, target: variant, outDir })))
       }
     }
   }

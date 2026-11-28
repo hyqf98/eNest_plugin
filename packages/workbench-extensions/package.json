@@ -1,0 +1,13 @@
+{
+  "name": "@enest/workbench-extensions",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "imports": {
+    "#extension-archive": "./src/archive.ts",
+    "#extension-contract": "./src/contract.ts",
+    "#extension-network": "./src/network.ts",
+    "#extension-store": "./src/store.ts"
+  }
+}

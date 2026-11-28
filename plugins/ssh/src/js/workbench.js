@@ -1,8 +1,14 @@
-import { CommandRegistry, createDialog, bindDockResize, loadMonaco, normalizeShortcut, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { CommandRegistry, createDialog, bindDockResize, normalizeShortcut, escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { createSshHost } from '@enest/ssh-backend/client'
 import { RemoteFiles } from './files.js'
+import { createFilePane } from './filePane.js'
+import { applySyntax } from './commandHighlight.js'
+import { renderHighlightSettings } from './highlightSettings.js'
+import { createLocalExplorer } from './localExplorer.js'
+import { fileIntent } from './fileIntent.js'
 import { createWorkspaceNavigation } from './workspaceNavigation.js'
 import { renderCompletionSettings } from './completionSettings.js'
+import { renderPackLibrary } from './packs/page.js'
 import { isReservedSshShortcut, displaySshShortcut } from './shortcutPolicy.js'
 import { PAPER_OPTIONS, applyPaper, normalizePaper } from './paper-theme.js'
 import { publishResourceState } from './resource-state.js'
@@ -12,7 +18,7 @@ import { createServerOverviewView } from './server-overview-view.js'
 
 const host = createSshHost(window.enest || window.zapi)
 const mac = /Mac/.test(navigator.platform)
-const formatBytes = n => n == null ? '—' : n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`
+const formatBytes = n => n == null ? '—' : n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`
 const percentage = n => Number.isFinite(n) ? n.toFixed(1) + '%' : '采样中'
 const PREFERENCES = 'ssh.preferences.v2'
 
@@ -27,16 +33,20 @@ async function boot() {
   const bridge = window.SshWorkbenchBridge, store = bridge.store, app = document.querySelector('#app'), main = document.querySelector('.main'), workspace = document.querySelector('.workspace')
   if (!bridge || app.dataset.workbench) return
   app.dataset.workbench = 'ready'
-  let mode = host?.getLaunchMode?.() || 'shell', view = 'terminal', tool = 'processes', toolRevision = 0, activeKey = '', prefs = { shortcuts: {}, monitorInterval: 5000, ...await host?.storage?.get(PREFERENCES) }, activeEditor = null, toolData = [], sampleBusy = false, lastSample = null, transferTimer = null, disposed = false
-  const editors = new Map(), registry = new CommandRegistry()
+  let mode = host?.getLaunchMode?.() || 'shell', view = 'terminal', tool = 'processes', toolRevision = 0, activeKey = '', prefs = { shortcuts: {}, monitorInterval: 5000, ...await host?.storage?.get(PREFERENCES) }, toolData = [], sampleBusy = false, lastSample = null, transferTimer = null, disposed = false
+  const registry = new CommandRegistry()
+  const refreshSyntax=()=>{applySyntax(store.state.ui.commandHighlight);for(const session of bridge.sessions.values())session.draft?.repaint()}
+  refreshSyntax();const syntaxTheme=new MutationObserver(refreshSyntax);syntaxTheme.observe(document.documentElement,{attributes:true,attributeFilter:['data-paper','data-theme','data-scheme']})
   const toast = (message, type = 'info') => bridge.api.toast(message, type)
   const error = e => toast(e?.message || String(e), 'error')
   const safe = fn => (...args) => Promise.resolve().then(() => fn(...args)).catch(error)
   const request = (action, values = {}) => {
     if (!host?.ssh?.workbench) return Promise.reject(new Error('请更新宿主以使用 SSH 工作台'))
-    return host.ssh.workbench({ action, sessionId: bridge.activeSession()?.sessionId, ...values })
+    const input = { action, sessionId: remoteSession()?.sessionId, ...values }; if (input.sessionId?.startsWith('local:')) return Promise.reject(new Error('本机终端不是 SSH 服务器'))
+    return host.ssh.workbench(input)
   }
-  const connected = () => !!bridge.activeSession()?.sessionId
+  const remoteSession = () => bridge.activeSession()?.kind === 'local' ? null : bridge.activeSession()
+  const connected = () => !!remoteSession()?.sessionId, terminalReady = () => !!bridge.activeSession()?.sessionId
   /* 顶部不再有独立标题行（原「SSH 工作台 + 分割线」那一行）：壳的 Tab 条已经标明当前是 SSH，
      主区直接从会话标签开始，与数据库工作台对齐。原在这行里的入口移到会话上下文条（context）：
      它只在连上服务器后出现，而「服务器」「右侧面板」本来就只在连接后才有意义。 */
@@ -72,36 +82,48 @@ async function boot() {
   selectionActions.querySelector('[data-execute-selection]').onclick = safe(() => selectionCommand(true))
   function selectionCommand(execute, commandText = selectedCommand(), target = bridge.activeSession()) { return execute ? bridge.runHint(commandText, target) : bridge.fillHint(commandText, target) }
   workspace.addEventListener('contextmenu', event => {
-    if (!event.target.closest('.term-host')) return
-    event.preventDefault(); const target = bridge.activeSession(), text = target?.term?.getSelection?.() || ''
+    const wrap = event.target.closest('.term-host')?.closest('[data-term-wrapper]'), target = wrap && bridge.sessions.get(wrap.dataset.termWrapper)
+    if (!target) return
+    event.preventDefault(); if (bridge.activeSession() !== target) bridge.setActiveTab(target.tabId)
+    const draft = target.draft, snapshot = draft?.active ? draft.snapshot() : target.term?.readCommand?.(), selection = getSelection()
+    const text = draft?.active && wrap.contains(selection?.anchorNode) && wrap.contains(selection.focusNode) ? selection.toString() : target.term?.getSelection?.() || ''
+    const sessionId = target.sessionId, guard = action => () => { if (bridge.activeSession() === target && target.sessionId === sessionId) return action() }
+    const slots = draft?.active && draft.phase === 'slots'
     bridge.showContextMenu(event.clientX, event.clientY, [
-      { label: '填入选中命令', disabled: !text.trim(), onAct: () => selectionCommand(false, text, target) },
-      { label: '执行选中命令', disabled: !text.trim(), onAct: () => selectionCommand(true, text, target) },
+      { label: '填入选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(false, text, target)) },
+      { label: '执行选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(true, text, target)) },
       { label: '复制选中内容', disabled: !text, onAct: () => bridge.api.copyText(text) },
-      { sep: true }, { label: '上一条远端历史 ↑', onAct: () => bridge.navigateHistory(-1, target) }, { label: '下一条远端历史 ↓', onAct: () => bridge.navigateHistory(1, target) },
-      { sep: true }, { label: '显示命令提示', onAct: () => bridge.runCompletion(true) }, { label: '命令提示设置', onAct: () => settings('completion') },
+      { label: '复制当前命令', disabled: !snapshot?.text, onAct: () => bridge.api.copyText(snapshot.text) },
+      ...(slots ? [{sep:true}, {label:'上一个参数',onAct:guard(()=>draft.stepSlot(-1))},{label:'下一个参数',onAct:guard(()=>draft.stepSlot(1))}] : []),
+      { sep: true }, { label: '上一条 shell 历史 ↑', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(-1, target)) }, { label: '下一条 shell 历史 ↓', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(1, target)) },
+      { sep: true }, { label: '在侧栏打开命令中的文件', disabled:!snapshot || !fileIntent(snapshot.text,snapshot.cwd,target.target?.shell), onAct:guard(()=>openCommandFile(target)) },
+      { label: '显示命令提示', disabled:!snapshot || slots, onAct: guard(() => bridge.runCompletion(true)) }, { label: '打开命令库', onAct: () => settings('library') }, { label: '命令提示设置', onAct: () => settings('completion') },
     ])
   })
   document.querySelectorAll('#panel-metrics,#panel-sftp,#view-chip').forEach(el => el.classList.add('wb-legacy-hidden'))
   // 右侧工作列：连接成功后自动出现，自上而下＝资源概览 / 远程文件 / 工具坞。
   // 顶部「终端 / 文件 / 资源」切换随之取消——三者不再互斥，终端常驻中列，
   // 文件与资源同屏可见。quick 小窗仍走整屏视图（空间不够，列放不下）。
-  const right = document.createElement('aside'); right.className = 'wb-right'; right.setAttribute('aria-label', '服务器工作列'); right.hidden = true
+  const right = document.createElement('aside'); right.className = 'wb-right'; right.setAttribute('aria-label', '会话文件与工具'); right.hidden = true
   app.append(right)
+  const backToTerminal = document.createElement('button'); backToTerminal.type='button'; backToTerminal.className='wb-quick-terminal'; backToTerminal.textContent='← 返回终端'; backToTerminal.onclick=()=>changeView('terminal'); right.append(backToTerminal)
   const summary = document.createElement('div'); summary.className = 'wb-resource-strip'; summary.innerHTML = '<span>连接后显示服务器资源</span>'
   right.append(summary)
-  const filesElement = document.createElement('aside'); filesElement.className = 'wb-files'; right.append(filesElement)
+  const filesElement = document.createElement('aside'); filesElement.className = 'wb-files wb-remote-explorer'; right.append(filesElement)
   const dock = document.createElement('section'); dock.className = 'wb-dock open'; right.append(dock)
   dock.innerHTML = `<div class="wb-dock-resize"></div><div class="wb-tool-tabs"><nav>${[['processes','进程'],['ports','端口'],['services','服务'],['docker','Docker'],['tunnels','隧道'],['transfers','传输'],['history','历史']].map(([id,label]) => `<button data-tool="${id}">${label}</button>`).join('')}</nav><button data-tool-close title="收起工具坞">⌄</button></div><div class="wb-tool-toolbar"><input type="search" placeholder="过滤当前列表" aria-label="过滤当前列表"><span class="wb-tool-status"></span><button data-tool-refresh>刷新</button></div><div class="wb-tool-body"></div>`
   bindDockResize(dock.querySelector('.wb-dock-resize'), dock, { axis: 'y', min: 120, max: 520, invert: true, onChange: height => store.setUi({ dockHeight: height }) })
   dock.style.height = `${store.state.ui.dockHeight || 260}px`
   const rightResize = document.createElement('div'); rightResize.className = 'wb-right-resize'; right.append(rightResize)
   rightResize.setAttribute('aria-label', '右侧工作列宽度')
-  const rightWidth = Math.min(560, Math.max(260, Number(store.state.ui.filesWidth) || 320))
-  bindDockResize(rightResize, right, { axis: 'x', min: 260, max: 560, invert: true, onChange: width => { store.setUi({ filesWidth: width }); requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); for (const doc of editors.values()) doc.editor?.layout?.() }) } })
+  const rightWidth = Math.min(560, Math.max(260, Number(store.state.ui.filesWidth) || 360))
+  bindDockResize(rightResize, right, { axis: 'x', min: 260, max: 560, invert: true, onChange: width => { store.setUi({ filesWidth: width }); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) } })
   right.style.width = `${rightWidth}px`
-  const editorPane = document.createElement('section'); editorPane.className = 'wb-editor-pane'; workspace.append(editorPane)
-  const statusbar = document.createElement('footer'); statusbar.className = 'wb-statusbar'; statusbar.innerHTML = '<span class="wb-connection-state">未连接</span>'; main.append(statusbar)
+  const editorPane = document.createElement('section'); editorPane.className = 'wb-editor-pane'; editorPane.setAttribute('aria-label','文件预览和编辑'); right.append(editorPane)
+  const resumeButton=document.createElement('button');resumeButton.type='button';resumeButton.className='wb-resume-files';resumeButton.hidden=true;filesElement.before(resumeButton)
+  const localElement = document.createElement('aside'); localElement.className = 'wb-files wb-local-explorer'; right.append(localElement)
+  const statusbar = document.createElement('footer'); statusbar.className = 'wb-statusbar'; statusbar.innerHTML = '<span class="wb-connection-state">未连接</span><button class="wb-focus-terminal" type="button" aria-pressed="false">专注终端</button>'; main.append(statusbar)
+  const focusButton=statusbar.querySelector('.wb-focus-terminal')
 
   /* 服务器总览：没有任何终端会话时占据整个工作区，一行一台显示已保存服务器的实时资源。
      有会话后让位给终端；进入页面即对能免交互登录的服务器建立后台监控连接（不开 shell、
@@ -125,7 +147,7 @@ async function boot() {
     hasKeyHandle: id => !!id && !!window.SshApi?.hasLocalFileHandle?.(id),
     trusted: () => trustedHosts,
     // A server with a live terminal is sampled through that session, never through a monitor too.
-    sessionProfileIds: () => new Set([...bridge.sessions.values()].filter(session => session.sessionId && session.status === 'connected').map(session => session.profileId)),
+    sessionProfileIds: () => new Set([...bridge.sessions.values()].filter(session => session.kind !== 'local' && session.sessionId && session.status === 'connected').map(session => session.profileId)),
     onChange: () => paintOverview(),
   })
   const overviewView = createServerOverviewView(overview, {
@@ -217,37 +239,63 @@ async function boot() {
   window.addEventListener('pagehide', () => void overviewData.stop().catch(() => {}))
   host?.on('ssh.monitor', payload => { overviewData.applyStatus(payload?.status || payload); paintOverview() })
 
-  const files = new RemoteFiles(filesElement, { session: bridge.activeSession, mode: () => mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: path => safe(openFile)(path), inspect, transfers: () => openTool('transfers') })
-  const navigation = createWorkspaceNavigation({ app, bridge, changeView, openSettings: () => void settings(), onLayout: () => requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) })
+  const files = new RemoteFiles(filesElement, { session: remoteSession, mode: () => mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: (path,options) => safe(openFile)(path,options), inspect, transfers: () => openTool('transfers') })
+  const localFiles=createLocalExplorer(localElement,{host,session:bridge.activeSession,open:openFile,menu:bridge.showContextMenu,error,formatBytes})
+  const filePane=createFilePane(editorPane,{
+    session:bridge.activeSession,confirm:bridge.confirmDialog,error,formatBytes,resumeButton,terminal:()=>changeView('terminal'),
+    read:(doc,action,values={})=>doc.sessionId.startsWith('local:')?host.backend.call('local.file',[doc.sessionId,{action,path:doc.path,handleId:doc.handleId,...values}]):request(action,{sessionId:doc.sessionId,path:doc.path,...values}),
+    reveal:()=>{focusOnly=false;view='files';app.dataset.view=view;document.documentElement.dataset.sshView=view;navigation.setView(view);if(mode!=='quick'&&!rightOpen)setRightOpen(true);paintRight()},
+    back:()=>{changeView('files');(bridge.activeSession()?.kind==='local'?localElement:filesElement).querySelector('button:not(:disabled)')?.focus()},
+    download:doc=>doc.sessionId.startsWith('local:')?host.localFiles.reveal(doc.handleId):files.download([doc.path]),
+  })
+  bridge.hasDirtyFile=id=>filePane.hasDirty(id)
+  let layoutFrame=0,focusOnly=false,focusReturn='terminal',settingsOpen=false
+  function scheduleLayout(){if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;paintRight();bridge.activeSession()?.term?.fit()})}
+  const navigation = createWorkspaceNavigation({ app, bridge, changeView, openSettings: section => void settings(section), onLayout:scheduleLayout })
 
   /* 右侧工作列：只有进入服务器后才出现（未连接时列里全是空态，纯噪音）。
      用户的显隐偏好记在 ui.rightOpen；quick 小窗放不下并列，改整屏接管。 */
   let rightOpen = store.state.ui.rightOpen !== false
   function paintRight() {
-    const shellMode = mode !== 'quick', visible = shellMode && rightOpen && connected()
-    app.dataset.rightOpen = String(visible)
+    const shellMode=mode!=='quick',local=bridge.activeSession()?.kind==='local',toolView=['files','resources'].includes(view),width=app.clientWidth
+    const preferred=parseFloat(right.style.width)||320,reserve=Math.max(480,Math.ceil((Number(bridge.activeSession()?.term?.raw?.options.fontSize)||13)*.61*80)+32),chrome=84
+    const overlay=shellMode&&width<reserve+260+chrome,visible=!settingsOpen&&!focusOnly&&(shellMode?rightOpen&&(connected()||local&&view==='files')&&(!overlay||toolView):toolView)
+    const leftOverlay=local&&!store.state.profiles.length||width<reserve+navigation.width()+chrome+(visible&&!overlay?preferred:0)
+    navigation.setRoom(focusOnly||leftOverlay)
+    right.dataset.local=String(local)
+    app.dataset.rightOpen=String(shellMode&&visible&&!overlay);app.dataset.rightOverlay=String(visible&&overlay)
+    right.style.maxWidth=!shellMode?'none':overlay?'calc(100% - var(--ssh-rail) - 12px)':`${Math.max(260,width-chrome-reserve-(leftOverlay||store.state.ui.sidebarCollapsed?0:navigation.width()))}px`
     right.hidden = !visible
+    focusButton.hidden=!shellMode||!terminalReady();focusButton.textContent=focusOnly?'退出专注':'专注终端';focusButton.setAttribute('aria-pressed',String(focusOnly))
     // 开关在会话上下文条里，那条本身就只在连接后出现；这里只需管「小窗口放不下并列」。
     const toggle = contextActions.querySelector('[data-side-toggle]')
     toggle.hidden = !shellMode
     toggle.setAttribute('aria-pressed', String(visible))
     toggle.textContent = visible ? '收起右侧' : '右侧面板'
   }
-  function setRightOpen(open) { rightOpen = !!open; store.setUi({ rightOpen }); paintRight(); requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); for (const doc of editors.values()) doc.editor?.layout?.() }) }
-  contextActions.querySelector('[data-side-toggle]').onclick = () => setRightOpen(!rightOpen)
+  const layoutObserver=new ResizeObserver(scheduleLayout);layoutObserver.observe(app);layoutObserver.observe(right)
+  workspace.addEventListener('pointerdown',event=>{if(app.dataset.rightOverlay==='true'&&event.target.closest('.term-host'))changeView('terminal')},true)
+  right.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing&&(app.dataset.rightOverlay==='true'||mode==='quick')&&!event.target.closest('input,textarea,[contenteditable=true],.monaco-editor')&&!editorPane.classList.contains('open')){event.preventDefault();changeView('terminal')}})
+  function toggleFocus(){if(focusOnly){focusOnly=false;changeView(focusReturn)}else{focusReturn=view;focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
+  focusButton.onclick=toggleFocus
+  function setRightOpen(open) { rightOpen = !!open; if (!rightOpen) filePane.hide(); store.setUi({ rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
+  contextActions.querySelector('[data-side-toggle]').onclick = () => {if(right.hidden){focusOnly=false;changeView('files')}else setRightOpen(false)}
 
   function changeView(next) {
+    if (next === 'resources' && bridge.activeSession()?.kind === 'local') return toast('服务器资源仅在 SSH 会话中可用')
     if (next === 'connections') { navigation.revealConnections(); return }
     const settingsPage = main.querySelector('.wb-settings-page'); if (settingsPage) settingsPage.hidden = true
+    settingsOpen=false;if(next!=='terminal')focusOnly=false
     view = next; app.dataset.view = view; document.documentElement.dataset.sshView = view
     navigation.setView(view)
+    filePane.hide(); paintRight()
     if (next === 'files') {
-      if (mode === 'quick') { if (!files.state.entries.length) void files.refresh(); else files.render() }
-      else { if (!rightOpen) setRightOpen(true); if (!files.state.entries.length) void files.refresh(); else files.render(); filesElement.scrollIntoView({ block: 'nearest' }) }
-      if (activeEditor) void renderEditor()
+      if (mode !== 'quick' && !rightOpen) setRightOpen(true)
+      if (bridge.activeSession()?.kind==='local') localFiles.render()
+      else if (!files.state.entries.length) void files.refresh(); else files.render()
     }
     if (next === 'resources') { if (mode === 'quick') openTool(tool); else { if (!rightOpen) setRightOpen(true); if (!dock.classList.contains('open')) { dock.classList.add('open'); void loadTool() } dock.scrollIntoView({ block: 'nearest' }) } }
-    if (next === 'terminal') { editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active'); requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); bridge.termFocus(); void host?.ui?.focus?.() }) }
+    if (next === 'terminal') { editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active'); requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); if (sshIndexedView.isForeground() && !document.hidden) bridge.termFocus() }) }
   }
   function setMode(next) {
     mode = next; document.documentElement.dataset.launchMode = mode
@@ -257,9 +305,9 @@ async function boot() {
     if (mode === 'quick') void host?.ui?.resize?.({ width: 720, height: 420 })
     paintRight()
     changeView(view)
-    if (!connected() && mode === 'quick') navigation.revealConnections()
+    if (!terminalReady() && mode === 'quick') navigation.revealConnections()
     bridge.mountActiveTerminal()
-    requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); for (const doc of editors.values()) doc.editor?.layout?.() })
+    requestAnimationFrame(() => bridge.activeSession()?.term?.fit())
   }
   host?.onModeChange?.(setMode)
   setMode(host?.getLaunchMode?.() || mode)
@@ -277,46 +325,39 @@ async function boot() {
   command('new', '新建连接', () => bridge.openProfileForm(null), 'Mod+Shift+N')
   command('import-ssh', '导入 OpenSSH config', importConfig)
   command('terminal', '返回终端', () => changeView('terminal'), 'Mod+Shift+T', { inEditor: true })
-  command('files', '远程文件', () => changeView('files'), 'Mod+Shift+E')
+  command('focus-terminal','专注终端 / 恢复布局',toggleFocus,'Mod+Shift+J',{inEditor:true,enabled:terminalReady})
+  command('files', '打开文件侧栏', () => changeView('files'), 'Mod+Shift+E', { inEditor:true })
+  command('open-file-intent','在侧栏打开命令中的文件',()=>openCommandFile(bridge.activeSession()),'Mod+Shift+O',{inEditor:true,terminalShortcut:true,enabled:terminalReady})
   command('transfers', '传输任务', () => openTool('transfers'))
   command('history', '命令历史', () => palette('history'), 'Mod+Shift+H', { inEditor: true })
   command('find', '查找终端内容', () => bridge.openTermSearch(), mac ? 'Mod+F' : 'Mod+Shift+F', { inEditor: true, terminalShortcut: true })
-  command('completion', '显示命令补全', () => { if (!bridge.activeSession()?.term?.readCommand?.()) return toast('先在空闲的 Bash / Zsh 提示符启用增强提示'); return bridge.runCompletion(true) }, 'Mod+Shift+Space', { inEditor: true, terminalShortcut: true })
+  command('completion', '显示命令补全', () => { if (!bridge.activeSession()?.term?.readCommand?.()) return toast('请回到已识别的空闲命令行；旧会话可重新连接'); return bridge.runCompletion(true) }, 'Mod+Shift+Space', { inEditor: true, terminalShortcut: true })
   command('completion-previous', '选择上一条补全候选', () => bridge.completionMove(-1), 'Alt+ArrowUp', { inEditor: true, terminalShortcut: true, enabled: () => bridge.completionVisible() })
   command('completion-next', '选择下一条补全候选', () => bridge.completionMove(1), 'Alt+ArrowDown', { inEditor: true, terminalShortcut: true, enabled: () => bridge.completionVisible() })
   command('completion-accept', '填入选中的补全候选', () => bridge.completionAccept(), 'Alt+Enter', { inEditor: true, terminalShortcut: true, enabled: () => bridge.completionVisible() })
   bridge.completionShortcuts = () => Object.fromEntries([['trigger','completion'],['previous','completion-previous'],['next','completion-next'],['accept','completion-accept']].map(([key, id]) => [key, displaySshShortcut(registry.shortcut(id), mac)]))
-  command('insert-selection', '填入终端选中命令', () => selectionCommand(false), 'Mod+Shift+I', { inEditor: true, terminalShortcut: true, enabled: connected })
-  command('execute-selection', '执行终端选中命令', () => selectionCommand(true), 'Mod+Shift+R', { inEditor: true, terminalShortcut: true, enabled: connected })
-  command('history-previous', '上一条远端历史', () => bridge.navigateHistory(-1), '', { inEditor: true, terminalShortcut: true, enabled: connected })
-  command('history-next', '下一条远端历史', () => bridge.navigateHistory(1), '', { inEditor: true, terminalShortcut: true, enabled: connected })
-  async function enableSessionHints() {
-    const target = bridge.activeSession(), sessionId = target?.sessionId
-    if (!sessionId) throw new Error('请先连接服务器')
-    if (!await bridge.confirmDialog('请确认终端停在空闲的 Bash / Zsh 命令提示符。增强提示仅修改本次 shell，不写入服务器配置文件。', { title: '启用命令提示', okText: '启用' })) return
-    if (bridge.activeSession() !== target || target.sessionId !== sessionId) throw new Error('目标会话已变化，请在当前会话重新启用提示')
-    await request('shell.integrate', { sessionId })
-    if (bridge.activeSession() === target && target.sessionId === sessionId) { changeView('terminal'); toast('已启用本次会话的命令提示') }
-    return true
-  }
-  command('integration', '启用临时 Bash / Zsh 提示', enableSessionHints, '', { enabled: connected })
+  command('insert-selection', '填入终端选中命令', () => selectionCommand(false), 'Mod+Shift+I', { inEditor: true, terminalShortcut: true, enabled: terminalReady })
+  command('execute-selection', '执行终端选中命令', () => selectionCommand(true), 'Mod+Shift+R', { inEditor: true, terminalShortcut: true, enabled: terminalReady })
+  command('history-previous', '上一条终端历史', () => bridge.navigateHistory(-1), '', { inEditor: true, terminalShortcut: true, enabled: terminalReady })
+  command('history-next', '下一条终端历史', () => bridge.navigateHistory(1), '', { inEditor: true, terminalShortcut: true, enabled: terminalReady })
+  command('library', '命令库', () => settings('library'))
   command('split-session', '同一服务器新会话', async () => { const s = bridge.activeSession(), profile = store.findProfile(s?.profileId); if (profile) await bridge.connectProfile(profile, { newSession: true }) }, '', { enabled: connected })
-  command('split-horizontal', '左右分屏终端', () => splitTerminal('horizontal'), 'Mod+Shift+\\', { enabled: connected, inEditor: true })
-  command('split-vertical', '上下分屏终端', () => splitTerminal('vertical'), '', { enabled: connected })
-  command('unsplit', '合并终端分屏', () => bridge.setTerminalLayout('single'), '', { enabled: connected })
+  command('split-horizontal', '左右分屏终端', () => splitTerminal('horizontal'), 'Mod+Shift+\\', { enabled: terminalReady, inEditor: true })
+  command('split-vertical', '上下分屏终端', () => splitTerminal('vertical'), '', { enabled: terminalReady })
+  command('unsplit', '合并终端分屏', () => bridge.setTerminalLayout('single'), '', { enabled: terminalReady })
   command('broadcast', '广播命令到多个会话', broadcast, '', { enabled: connected })
   command('export-log', '导出当前终端日志', async () => {
     const session = bridge.activeSession(), buffer = session?.term?.raw?.buffer?.active
     const content = buffer ? Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true) || '').join('\n') : session?.buffer || ''
     const result = await host.shell.saveTextFile({ defaultName: `ssh-${store.findProfile(session?.profileId)?.name || 'terminal'}.log`, content }); if (result?.ok) toast('终端日志已保存')
-  }, '', { enabled: connected })
-  command('clear', '清空终端显示', () => bridge.activeSession()?.term?.clear(), '', { enabled: connected })
+  }, '', { enabled: terminalReady })
+  command('clear', '清空终端显示', () => bridge.activeSession()?.term?.clear(), '', { enabled: terminalReady })
   command('processes', '查看进程', () => openTool('processes'), '', { enabled: connected })
   command('ports', '查看监听端口', () => openTool('ports'), '', { enabled: connected })
   command('services', '管理服务', () => openTool('services'), '', { enabled: connected })
   command('docker', '管理 Docker 容器', () => openTool('docker'), '', { enabled: connected })
   for (const [id, key] of Object.entries(prefs.shortcuts || {})) try { if (!isReservedSshShortcut(key, mac, id)) registry.setBinding(id, key) } catch { /* invalid saved bindings retain their defaults */ }
-  window.addEventListener('ssh-activate-terminal', () => changeView('terminal'))
+  window.addEventListener('ssh-activate-terminal', () => { changeView('terminal'); if (!document.hidden && sshIndexedView.isForeground()) void host?.ui?.focus?.().catch(error) })
   window.addEventListener('ssh-terminal-command', event => { void registry.run(event.detail) })
   document.addEventListener('keydown', event => {
     if (isSshCompositionEvent(event) || event.defaultPrevented || event.target.closest?.('[data-binding]') || document.querySelector('dialog[open],.modal-root.show')) return
@@ -324,10 +365,10 @@ async function boot() {
     if (mac && event.ctrlKey && !event.metaKey) return
     const chord = normalizeShortcut(event), bound = registry.list().find(command => registry.shortcut(command.id) === chord)
     if (!canRouteSshShortcut(bound, event.target, bridge.activeSession())) return
-    const inEditor = !!event.target.closest?.('.xterm,.wb-editor-pane,input,textarea')
+    const inEditor = !!event.target.closest?.('.xterm,.ssh-inline-draft,.wb-editor-pane,input,textarea')
     if (registry.handle(event, { inEditor })) event.stopImmediatePropagation()
   }, true)
-  document.addEventListener('focusin', event => { void host?.ui?.setInputContext?.(event.target.closest('dialog,[role="dialog"]') ? 'overlay' : event.target.closest('.xterm,.term-fallback') ? 'terminal' : event.target.closest('.wb-editor-pane,input,textarea') ? 'editor' : 'workbench') })
+  document.addEventListener('focusin', event => { void host?.ui?.setInputContext?.(event.target.closest('dialog,[role="dialog"]') ? 'overlay' : event.target.closest('.xterm,.term-fallback,.ssh-inline-draft') ? 'terminal' : event.target.closest('.wb-editor-pane,input,textarea') ? 'editor' : 'workbench') })
   const authDialogs = new Map()
   host?.on('ssh.auth', event => {
     let answered = false
@@ -344,7 +385,7 @@ async function boot() {
     const dialog = createDialog({ title: layout === 'horizontal' ? '左右分屏' : '上下分屏', content: `<p>选择另一会话并排显示；每个终端独立输入。</p><select class="wb-split-target"><option value="new">为当前服务器新建会话</option>${others.map(s => `<option value="${esc(s.tabId)}">${esc(s.title || store.findProfile(s.profileId)?.name || s.profileId)}</option>`).join('')}</select><button class="btn primary" data-split>分屏</button>` })
     dialog.body.querySelector('[data-split]').onclick = safe(async () => {
       const value = dialog.body.querySelector('select').value; dialog.close()
-      const next = value === 'new' ? await bridge.connectProfile(store.findProfile(original.profileId), { newSession: true }) : bridge.sessions.get(value)
+      const next = value === 'new' ? original.kind === 'local' ? await bridge.openLocal() : await bridge.connectProfile(store.findProfile(original.profileId), { newSession: true }) : bridge.sessions.get(value)
       if (next) { bridge.setTerminalLayout(layout, [original.tabId, next.tabId]); changeView('terminal') }
     })
   }
@@ -397,7 +438,7 @@ async function boot() {
     await bridge.fillHint(text)
   }
   async function broadcast() {
-    const sessions = [...bridge.sessions.values()].filter(s => s.sessionId && s.status === 'connected')
+    const sessions = [...bridge.sessions.values()].filter(s => s.kind !== 'local' && s.sessionId && s.status === 'connected')
     const dialog = createDialog({ title: '广播命令', content: `<p>独立执行通道，逐台返回结果；不会修改当前交互终端输入。</p><div class="wb-broadcast-targets">${sessions.map(s => `<label><input type="checkbox" value="${esc(s.sessionId)}">${esc(store.findProfile(s.profileId)?.name || s.profileId)}</label>`).join('')}</div><textarea class="wb-broadcast-command" rows="4" placeholder="输入要执行的命令"></textarea><button class="btn primary" data-run>执行到所选服务器</button><pre class="wb-inspect" data-result></pre>` })
     dialog.body.querySelector('[data-run]').onclick = safe(async () => {
       const targets = [...dialog.body.querySelectorAll('input:checked')].map(x => x.value), commandText = dialog.body.querySelector('textarea').value.trim()
@@ -413,16 +454,17 @@ async function boot() {
   }
 
   function openTool(next) {
+    filePane.hide()
     tool = next; dock.classList.add('open')
     dock.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool))
     // 壳模式：工具坞常驻右列，直接就地切换；quick 小窗空间不足，非历史/传输类工具转整屏。
-    if (mode === 'quick' && !['history', 'transfers'].includes(tool) && view !== 'resources') { changeView('resources'); return }
+    if ((mode==='quick' || right.hidden) && view!=='resources') { changeView('resources');if(mode!=='quick')void loadTool();return }
     if (mode !== 'quick' && !rightOpen) setRightOpen(true)
     void loadTool(); bridge.activeSession()?.term?.fit()
   }
   const transferStatuses = new Map()
   async function loadTool(silent = false) {
-    const revision = ++toolRevision, selectedTool = tool, sessionId = bridge.activeSession()?.sessionId, body = dock.querySelector('.wb-tool-body'), scroll = body.scrollTop
+    const revision = ++toolRevision, selectedTool = tool, sessionId = remoteSession()?.sessionId, body = dock.querySelector('.wb-tool-body'), scroll = body.scrollTop
     if (!silent) body.innerHTML = '<div class="pk-empty-state" role="status">正在读取…</div>'
     let data, platform
     try {
@@ -530,11 +572,12 @@ async function boot() {
     context.querySelector('.status-dot').className = `status-dot ${session?.status || ''}`
     context.querySelector('.wb-session-status').textContent = ({ connected: '已连接', connecting: '连接中', disconnected: '尚未重新连接', exited: '已退出' })[session?.status] || ''
     context.querySelector('[data-connect]').hidden = !!session?.sessionId || session?.status === 'connecting'
-    statusbar.querySelector('.wb-connection-state').textContent = session ? `${store.findProfile(session.profileId)?.name || session.profileId} · ${session.status === 'connected' ? '已连接' : session.status === 'connecting' ? '连接中' : '未连接'}` : '未连接'
+    statusbar.querySelector('.wb-connection-state').textContent = session ? `${session.title || profile?.name || session.profileId} · ${session.status === 'connected' ? (session.target?.shell || '已连接') : session.status === 'connecting' ? '连接中' : '未连接'}` : '未连接'
     statusbar.querySelector('.wb-connection-state').title = statusbar.querySelector('.wb-connection-state').textContent
     const changed = key !== activeKey
+    const liveIds=new Set([...bridge.sessions.values()].map(item=>item.sessionId).filter(Boolean));filePane.sync(liveIds);localFiles.sync(liveIds);files.sync(liveIds)
     publishResourceState({
-      sessionId: session?.sessionId || null,
+      sessionId: remoteSession()?.sessionId || null,
       name: session?.title || profile?.name || '',
       target: profile ? `${profile.username}@${profile.host}:${profile.port || 22}` : '',
       status: session?.status || 'idle',
@@ -546,7 +589,7 @@ async function boot() {
     syncOverviewVisibility()
     if (changed) {
       activeKey = key; lastSample = null; toolRevision++; summary.innerHTML = connected() ? '<span>正在读取服务器资源…</span>' : '<span>连接后显示服务器资源</span>'
-      void files.refresh()
+      if (session?.kind==='local') localFiles.render(); else void files.refresh()
       void sample()
       if (dock.classList.contains('open')) void loadTool()
     }
@@ -563,7 +606,7 @@ async function boot() {
   let overviewReconciled = '', sessionSampleTimer = null
   async function sampleOtherSessions() {
     if (disposed || document.hidden) return
-    const live = [...bridge.sessions.values()].filter(session => session.sessionId && session.status === 'connected')
+    const live = [...bridge.sessions.values()].filter(session => session.kind !== 'local' && session.sessionId && session.status === 'connected')
     // A session appearing or leaving changes which servers need a background monitor.
     const signature = live.map(session => session.profileId).sort().join('\n')
     if (signature !== overviewReconciled) { overviewReconciled = signature; if (trustedHosts != null) void overviewData.sync().catch(() => {}) }
@@ -590,51 +633,46 @@ async function boot() {
     overviewData.setInterval(value)
   }
   transferTimer = setInterval(() => { if (dock.classList.contains('open') && tool === 'transfers') void loadTool(true) }, 1000)
-  host?.onOut?.(() => { /* Remote sessions and tasks remain alive; only visible work pauses. */ })
-  host?.onDestroy?.(() => { disposed = true; delete bridge.refreshResources; clearInterval(sampleTimer); clearInterval(sessionSampleTimer); clearInterval(transferTimer); navigation.dispose(); overviewView.destroy(); void overviewData.stop().catch(() => {}); for (const doc of editors.values()) doc.editor?.dispose?.() })
+  host?.onOut?.(()=>filePane.hide())
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)filePane.hide()})
+  host?.onDestroy?.(() => { disposed = true; delete bridge.refreshResources; clearInterval(sampleTimer); clearInterval(sessionSampleTimer); clearInterval(transferTimer); layoutObserver.disconnect();syntaxTheme.disconnect();cancelAnimationFrame(layoutFrame);navigation.dispose(); overviewView.destroy(); void overviewData.stop().catch(() => {}); filePane.dispose() })
   host?.onEnter?.(event => { if (event.code === 'settings') void settings(); else if (event.code === 'files') changeView('files'); else onWorkspaceChange() })
 
-  async function openFile(path) {
-    const sessionId = bridge.activeSession()?.sessionId, key = `${sessionId}:${path}`
-    if (!sessionId) throw new Error('请先连接服务器')
-    if (!editors.has(key)) { const file = await request('files.read', { path }); editors.set(key, { key, path, sessionId, content: file.content, savedContent: file.content, hash: file.hash, dirty: false, editor: null, element: null }) }
-    if (bridge.activeSession()?.sessionId !== sessionId) return
-    activeEditor = key; changeView('files')
-  }
-  async function renderEditor() {
-    const doc = editors.get(activeEditor); if (!doc) return
-    const profile = store.findProfile([...bridge.sessions.values()].find(s => s.sessionId === doc.sessionId)?.profileId)
-    editorPane.classList.add('open'); editorPane.innerHTML = `<div class="wb-editor-tabs">${[...editors.values()].map(x => `<button data-doc="${esc(x.key)}" title="${esc(x.path)}" class="${x.key === activeEditor ? 'active' : ''}">${esc(x.path.split('/').pop())}${x.dirty ? ' •' : ''}</button>`).join('')}<button data-save>保存</button><button data-reload>重新加载</button><button data-close>关闭</button></div><div class="wb-editor-path">${esc(profile?.name || doc.sessionId)} · ${esc(doc.path)}<span>保存前检查服务器版本 · UTF-8</span></div><div class="wb-editor-host"></div><div class="wb-editor-message"></div>`
-    editorPane.querySelectorAll('[data-doc]').forEach(button => button.onclick = () => { activeEditor = button.dataset.doc; void renderEditor() })
-    const target = editorPane.querySelector('.wb-editor-host')
-    if (doc.element) { target.append(doc.element); doc.editor?.layout?.() }
-    else {
-      doc.element = document.createElement('div'); doc.element.className = 'wb-monaco-host'; target.append(doc.element)
-      try {
-        const { monaco } = await loadMonaco()
-        doc.editor = monaco.editor.create(doc.element, { value: doc.content, language: /\.(json)$/.test(doc.path) ? 'json' : /\.(sh|bash|zsh)$/.test(doc.path) ? 'shell' : /\.(ya?ml)$/.test(doc.path) ? 'yaml' : 'plaintext', automaticLayout: true, minimap: { enabled: false }, fontSize: store.state.ui.fontSize || 13 })
-        doc.editor.onDidChangeModelContent?.(() => { doc.content = doc.editor.getValue(); doc.dirty = doc.content !== doc.savedContent; const button = [...editorPane.querySelectorAll('[data-doc]')].find(x => x.dataset.doc === doc.key); if (button) button.textContent = doc.path.split('/').pop() + (doc.dirty ? ' •' : '') })
-      } catch {
-        const textarea = document.createElement('textarea'); textarea.value = doc.content; textarea.spellcheck = false; textarea.className = 'wb-code-fallback'; textarea.setAttribute('aria-label', '远程文件编辑器'); doc.element.append(textarea); textarea.oninput = () => { doc.content = textarea.value; doc.dirty = doc.content !== doc.savedContent }; editorPane.querySelector('.wb-editor-message').textContent = '基础文本编辑模式；构建 Monaco 后可使用语法高亮。'
-      }
+  async function openFile(path, options={}) {
+    const target=bridge.activeSession(),id=options.sessionId||target?.sessionId
+    if (!id || target?.sessionId!==id) return false
+    if (target.kind==='local' && !options.handleId) {
+      const file=await localFiles.locate(path)
+      if (!file || bridge.activeSession()!==target || options.valid && !options.valid()) return false
+      return filePane.open(file.displayPath,{...options,sessionId:id,handleId:file.id})
     }
-    if (activeEditor !== doc.key) return
-    editorPane.querySelector('[data-save]').onclick = safe(async () => { const savedContent = doc.content; const result = await request('files.write', { sessionId: doc.sessionId, path: doc.path, content: savedContent, expectedHash: doc.hash }); doc.hash = result.hash; doc.savedContent = savedContent; doc.dirty = doc.content !== savedContent; toast('已保存到服务器'); await renderEditor() })
-    editorPane.querySelector('[data-reload]').onclick = safe(async () => { if (doc.dirty && !await bridge.confirmDialog('放弃本地未保存的修改，读取服务器版本？', { title: '重新加载', danger: true })) return; const value = await request('files.read', { sessionId: doc.sessionId, path: doc.path }); doc.content = doc.savedContent = value.content; doc.hash = value.hash; doc.dirty = false; doc.editor?.setValue?.(value.content); const textarea = doc.element.querySelector('textarea'); if (textarea) textarea.value = value.content })
-    editorPane.querySelector('[data-close]').onclick = safe(async () => { if (doc.dirty && !await bridge.confirmDialog('文件尚未保存，放弃修改并关闭？', { title: '关闭文件', danger: true })) return; doc.editor?.dispose?.(); editors.delete(doc.key); activeEditor = [...editors.keys()].at(-1); if (activeEditor) await renderEditor(); else { editorPane.classList.remove('open'); changeView('terminal') } })
+    return filePane.open(path,{...options,sessionId:id})
+  }
+  function openCommandFile(target) {
+    const snapshot=target?.draft?.active ? target.draft.snapshot() : target?.term?.readCommand(), intent=snapshot && fileIntent(snapshot.text,snapshot.cwd,target.target?.shell)
+    if (!intent || target!==bridge.activeSession()) return toast('请在空闲命令行输入 cat 或 vim 加一个文件名；管道、选项和展开表达式保留给终端')
+    const valid=()=>{const now=target.draft?.active?target.draft.snapshot():target.term.readCommand();return target===bridge.activeSession() && now?.promptId===snapshot.promptId && now.text===snapshot.text && now.cwd===snapshot.cwd}
+    return openFile(intent.path,{sessionId:target.sessionId,readOnly:intent.readOnly,valid})
+  }
+  bridge.matchFile=(line,target)=>store.state.ui.openFileCommands && target===bridge.activeSession() && fileIntent(line,target.term.readCommand()?.cwd,target.target?.shell)
+  bridge.fileIntent=(line,target,valid)=>{
+    const intent=bridge.matchFile(line,target)
+    return intent ? openFile(intent.path,{sessionId:target.sessionId,readOnly:intent.readOnly,valid}) : null
   }
 
   async function settings(section = 'terminal') {
-    let existing = document.querySelector('.wb-settings-page'); if (existing) { existing.hidden = false; navigation.setView('settings'); if (section !== 'terminal') existing.querySelector(`[data-section="${section}"]`)?.click(); existing.querySelector('[data-back]').focus(); return }
+    filePane.hide(); if (mode==='quick' && ['files','resources'].includes(view)) changeView('terminal')
+    settingsOpen=true;paintRight()
+    let existing = document.querySelector('.wb-settings-page'); if (existing) { existing.hidden = false; navigation.setView('settings'); existing.querySelector(`[data-section="${section}"]`)?.click(); existing.querySelector('[data-back]').focus(); return }
     const returnFocus = document.activeElement
     const page = document.createElement('section'); page.className = 'wb-settings-page'; page.setAttribute('aria-label', 'SSH 设置'); main.append(page); navigation.setView('settings')
-    page.innerHTML = `<header><button data-back>← 返回工作区</button><strong>SSH 设置</strong><span>仅作用于 SSH 插件</span></header><div class="wb-settings-layout"><nav>${[['appearance','界面主题'],['terminal','终端与历史'],['completion','命令提示'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']].map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
+    page.innerHTML = `<header><button data-back>← 返回工作区</button><strong>SSH 设置</strong><span>仅作用于 SSH 插件</span></header><div class="wb-settings-layout"><nav>${[['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']].map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
     const content = page.querySelector('.wb-settings-content')
-    const close = () => { page.hidden = true; navigation.setView(view); if (returnFocus?.isConnected) returnFocus.focus(); else bridge.termFocus() }
+    const close = () => { page.hidden = true;settingsOpen=false;paintRight(); navigation.setView(view); if (returnFocus?.isConnected) returnFocus.focus(); else bridge.termFocus() }
     page.querySelector('[data-back]').onclick = close
     page.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } })
     async function show(next) {
-      section = next; page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
+      section = next; navigation.setView(next === 'library' ? 'library' : 'settings'); page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
       if (next === 'appearance') {
         const paper = normalizePaper(store.state.ui.paper)
         content.innerHTML = `<h2>界面主题</h2><p>纸感手绘主题：墨色描边与纸面色板，仅作用于 SSH 插件界面；终端区保持等宽字体与自身底色。「跟随明暗」在浅色环境用白纸、深色环境用墨纸。</p><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="wb-theme-copy"><strong>${item.label}</strong><small>${item.desc}</small></span></button>`).join('')}</div><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随壳子主题配色（关闭后使用本插件纸面色板）</label></form>`
@@ -647,10 +685,13 @@ async function boot() {
         const followBox = content.querySelector('input[name="followShellTheme"]')
         if (followBox) followBox.onchange = () => { void bridge.setFollowShellThemePref?.(followBox.checked) }
       }
-      if (next === 'completion') renderCompletionSettings(content, { store, toast, integrate: enableSessionHints, connected, shortcuts: bridge.completionShortcuts })
+      if (next === 'highlight') renderHighlightSettings(content,{store,apply:refreshSyntax})
+      if (next === 'completion') renderCompletionSettings(content, { store, toast, openLibrary:() => show('library') })
+      if (next === 'library') renderPackLibrary(content,{ library:bridge.library,host,confirm:bridge.confirmDialog,menu:bridge.showContextMenu,copy:bridge.api.copyText })
       if (next === 'terminal') {
         content.innerHTML = `<h2>终端与历史</h2><form class="wb-settings-form"><label>终端字号<input name="fontSize" type="number" min="10" max="28" value="${store.state.ui.fontSize || 13}"></label><label><input type="checkbox" name="selectCopy" ${store.state.ui.selectCopy ? 'checked' : ''}>选中后复制</label><label><input type="checkbox" name="recordHistory" ${store.state.ui.recordHistory ? 'checked' : ''}>记录增强提示识别到的命令历史</label><label><input type="checkbox" name="maskHistory" ${store.state.ui.maskHistory ? 'checked' : ''}>历史中的常见密钥字段脱敏</label><p>历史仅采集明确的 Bash / Zsh 命令提示符。密码提示和全屏程序不参与采集。</p><button class="btn primary" type="submit">保存</button></form>`
-        content.querySelector('form').onsubmit = event => { event.preventDefault(); const form = event.target; store.setUi({ fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))), selectCopy: form.selectCopy.checked, recordHistory: form.recordHistory.checked, maskHistory: form.maskHistory.checked }, true); for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize); toast('设置已保存') }
+        const form=content.querySelector('form'); form.querySelector('[type=submit]').insertAdjacentHTML('beforebegin',`<label><input type="checkbox" name="openFileCommands" ${store.state.ui.openFileCommands?'checked':''}>在侧栏打开单文件 cat / vim 等命令</label><small>默认保留原生 shell。开启后，只接管空闲 Bash / Zsh 中的单个字面路径；管道、选项与多文件命令仍在终端运行。也可按 ${mac?'⌘':'Ctrl'}+Shift+O 单次打开。</small>`)
+        form.onsubmit = event => { event.preventDefault(); store.setUi({ fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))), selectCopy: form.selectCopy.checked, recordHistory: form.recordHistory.checked, maskHistory: form.maskHistory.checked, openFileCommands:form.openFileCommands.checked }, true); for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize); toast('设置已保存') }
       }
       if (next === 'shortcuts') {
         content.innerHTML = `<h2>快捷键</h2><p>当前平台使用 ${mac ? 'Command / Option' : 'Ctrl / Alt'}。点击输入框后按新组合键；Backspace 清除。系统保留组合与终端原生 Ctrl 键不应覆盖。</p><div class="wb-shortcut-list">${registry.list().map(command => `<label><span>${esc(command.label)}</span><input readonly data-binding="${command.id}" value="${esc(displaySshShortcut(registry.shortcut(command.id), mac))}" placeholder="未设置"></label>`).join('')}</div><button data-reset>恢复默认快捷键</button><h3>远端 shell 常用快捷键</h3><p><kbd>Ctrl+C</kbd> 中断 · <kbd>Ctrl+D</kbd> EOF / 退出 · <kbd>Ctrl+Z</kbd> 挂起 · <kbd>Ctrl+L</kbd> 清屏<br><kbd>Ctrl+A / E</kbd> 行首 / 行尾 · <kbd>Ctrl+U / K</kbd> 删至行首 / 行尾 · <kbd>Ctrl+W</kbd> 删前词 · <kbd>Ctrl+R</kbd> 搜索历史</p><small>这些按键原样发送给服务器；实际行为由远端 shell 决定。</small>`

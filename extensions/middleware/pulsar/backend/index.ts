@@ -2,101 +2,41 @@
  * topic 形如 persistent://tenant/namespace/topic；分区 topic = partitioned topic。
  * 订阅 = cursor（groupResetOffsets → resetCursor）；消息查询 = exclusive consumer peek。 */
 import type WebSocket from 'ws'
+import manifest from '../extension.json'
 import type {
   MwClient,
   MwConnectionConfig,
-  MwConnectionField,
   MwConsumerGroup,
   MwConsumerGroupDetail,
   MwMessage,
   MwMessageQueryInput,
   MwMessageSendInput,
   MwOverview,
-  MwMetricSpec,
-  MwPageColumns,
   MwTopic,
   MwTrace,
-  MwSendField,
   MwBindingCreateInput,
-  MwTopicCreateInput
+  MwTopicCreateInput,
+  MwDriverDescriptor
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
 import { mwHttp, mwHttpJson } from '../../../../packages/middleware-driver/httpRequest'
-import { createLazyResource, type LazyResource } from '../../../../packages/middleware-driver/lazyResource'
+import { createLazyResource } from '../../../../packages/middleware-driver/lazyResource'
 
 const wsModule = createLazyResource(() => import('ws').then(module => module.default))
 
-const CAPS: Record<string, { state: 'available' | 'unsupported'; reason?: string }> = {
-  topicCrud: { state: 'available', reason: 'partitioned/non-partitioned topic CRUD' },
-  partitions: { state: 'available', reason: 'partitioned topic 分区数（只能增加）' },
-  exchanges: { state: 'unsupported', reason: 'Pulsar 无交换机概念' },
-  bindings: { state: 'unsupported', reason: 'Pulsar 无绑定概念' },
-  consumerGroups: { state: 'available', reason: 'subscription（游标）' },
-  offsetReset: { state: 'available', reason: 'resetCursor（重置订阅游标）' },
-  clients: { state: 'available', reason: 'broker 列表；runtime 连接需 Prometheus' },
-  clientKick: { state: 'unsupported', reason: 'REST 未暴露连接级断开' },
-  messageQuery: { state: 'available', reason: 'peek（经 exclusive consumer，仅订阅头几条）' },
-  tail: { state: 'available', reason: 'WebSocket consumer 实时监听' },
-  publish: { state: 'available', reason: 'WebSocket producer' },
-  resend: { state: 'available' },
-  trace: { state: 'unsupported', reason: 'Pulsar 无消息轨迹' },
-  retained: { state: 'unsupported', reason: 'Pulsar 无 retained 概念' },
-  configMgmt: { state: 'available', reason: 'topic policies（保留策略/ TTL 等）' },
-  monitor: { state: 'available', reason: 'brokers/health + 内置 metrics 采样' },
-  dlqBrowse: { state: 'available', reason: '重试/死信 topic（-RETRY/-DLQ 后缀）浏览与重发' }
-}
+const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 
-const CONNECTION_FIELDS: MwConnectionField[] = [
-  { key: 'serviceUrl', label: 'Web 服务地址', type: 'text', required: true, pattern: 'https-url', placeholder: 'http://127.0.0.1:8080', tip: 'REST /admin/v2 与 WebSocket /ws 同源推导 · 默认端口 8080' },
-  { key: 'secret', label: 'JWT Token（vault 托管）', type: 'password', vaultSlot: 'primary', placeholder: '匿名集群可留空' },
-  { key: 'tenant', label: '默认 tenant/namespace', type: 'text', placeholder: 'public/default（浏览全部可留空）', tip: 'topics.list 按该前缀过滤；topic 操作可用完整 URI' }
-]
 
-const PAGE_COLUMNS: MwPageColumns[] = [
-  { page: 'topics', columns: [
-    { key: 'name', title: 'TOPIC', format: 'mono', width: '36%' },
-    { key: 'type', title: '类型', format: 'type' },
-    { key: 'partitions', title: '分区', format: 'num' },
-    { key: 'messageCount', title: '积压估算', format: 'compact' },
-    { key: 'subscriptions', title: '订阅', format: 'num', from: 'extras' },
-    { key: 'lag', title: '堆积', format: 'lag' }
-  ] },
-  { page: 'groups', columns: [
-    { key: 'groupId', title: '订阅', format: 'mono', width: '30%' },
-    { key: 'state', title: '类型', format: 'chip' },
-    { key: 'members', title: '消费者', format: 'num' },
-    { key: 'totalLag', title: '积压', format: 'lag' },
-    { key: 'topics', title: '订阅 Topic', format: 'num' }
-  ] },
-  { page: 'clients', columns: [
-    { key: 'clientId', title: 'Broker', format: 'mono', width: '30%' },
-    { key: 'host', title: '地址', format: 'mono' },
-    { key: 'connectedAt', title: '版本', format: 'text' }
-  ] }
-]
 
-const METRICS_SPEC: MwMetricSpec[] = [
-  { key: 'version', label: '版本', unit: 'text' },
-  { key: 'brokers', label: 'Broker', unit: 'count' },
-  { key: 'tenants', label: 'Tenant', unit: 'count' },
-  { key: 'namespaces', label: 'Namespace', unit: 'count' },
-  { key: 'topics', label: 'Topic', unit: 'count' },
-  { key: 'bundles', label: 'Bundle', unit: 'count' }
-]
 
-const SEND_FIELDS: MwSendField[] = [
-  { key: 'key', label: 'Key（可选，分区路由用）', type: 'text', placeholder: '缺省轮询', half: true },
-  { key: 'partition', label: '分区（可选）', type: 'number', placeholder: '缺省自动', min: 0, half: true }
-]
 
 interface PulsarRuntime {
   base: string
   token?: string
   tenantPrefix?: string
   signal: AbortSignal
-  /** 复用的 producer WebSocket */
-  producer?: LazyResource<WebSocket>
+  sockets: Set<WebSocket>
 }
 
 function rt(h: MwDriverHandle): PulsarRuntime {
@@ -112,14 +52,56 @@ function adminUrl(h: MwDriverHandle, path: string): string {
   return `${rt(h).base}/admin/v2/${path.replace(/^\//, '')}`
 }
 
-function wsUrlOf(h: MwDriverHandle, query: Record<string, string>): string {
-  const base = rt(h).base.replace(/^http/, 'ws')
-  const params = new URLSearchParams(query)
-  return `${base}/ws/producer?${params.toString()}`
+async function checkHealth(base: string, config: MwConnectionConfig, token?: string, signal?: AbortSignal) {
+  const result = await mwHttp(`${base}/admin/v2/brokers/health`, { bearerToken: token, insecureTls: config.tlsRejectUnauthorized === false, timeoutMs: 8000, signal })
+  if (result.status < 200 || result.status >= 300) throw new Error(`Broker 健康检查失败（HTTP ${result.status}）`)
 }
 
 function topicRest(name: string): string {
-  return name.split('/').map(encodeURIComponent).join('/')
+  const match = name.match(/^(persistent|non-persistent):\/\/([^/]+)\/([^/]+)\/(.+)$/)
+  if (!match) throw new Error('Pulsar Topic 必须包含 tenant、namespace 和名称')
+  return match.slice(1).map(encodeURIComponent).join('/')
+}
+
+async function openSocket(h: MwDriverHandle, role: 'producer' | 'reader', topic: string, query: Record<string, string>, signal: AbortSignal, onMessage?: (socket: WebSocket, data: WebSocket.RawData) => void) {
+  const runtime = rt(h)
+  signal.throwIfAborted()
+  const WS = await wsModule.get()
+  signal.throwIfAborted()
+  const params = new URLSearchParams(query)
+  const socket = new WS(`${runtime.base.replace(/^http/, 'ws')}/ws/v2/${role}/${topicRest(topic)}?${params}`, {
+    headers: runtime.token ? { authorization: `Bearer ${runtime.token}` } : {},
+    rejectUnauthorized: h.config.tlsRejectUnauthorized !== false,
+    maxPayload: 2 * 1024 * 1024,
+    handshakeTimeout: 8000
+  })
+  runtime.sockets.add(socket)
+  const abort = () => { void closeSocket(socket) }
+  signal.addEventListener('abort', abort, { once: true })
+  socket.on('error', () => {})
+  if (onMessage) socket.on('message', data => onMessage(socket, data))
+  socket.once('close', () => { runtime.sockets.delete(socket); signal.removeEventListener('abort', abort) })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const open = () => { cleanup(); resolve() }
+      const error = (cause: Error) => { cleanup(); reject(cause) }
+      const close = () => error(new Error('Pulsar WebSocket 已关闭'))
+      const cleanup = () => { socket.off('open', open); socket.off('error', error); socket.off('close', close) }
+      socket.once('open', open); socket.once('error', error); socket.once('close', close)
+    })
+    signal.throwIfAborted()
+    return socket
+  } catch (error) { await closeSocket(socket); throw error }
+}
+
+function readFrame(socket: WebSocket, data: WebSocket.RawData, topic: string): MwMessage | null {
+  try {
+    const parsed = JSON.parse(data.toString())
+    if (typeof parsed?.messageId !== 'string' || typeof parsed.payload !== 'string') return null
+    socket.send(JSON.stringify({ messageId: parsed.messageId }))
+    const time = typeof parsed.publishTime === 'string' ? Date.parse(parsed.publishTime) : Number(parsed.publishTime)
+    return toMwMessage(topic, Buffer.from(parsed.payload, 'base64').toString('utf8'), parsed.properties, parsed.messageId, Number.isFinite(time) ? time : undefined)
+  } catch { return null }
 }
 
 /** 完整 topic URI：裸名补 public/default 前缀 */
@@ -151,23 +133,14 @@ function toMwMessage(topic: string, payload: string, properties?: Record<string,
 }
 
 export const pulsarDriver: MwDriver = {
-  kind: 'pulsar',
-  label: 'Apache Pulsar',
-  transport: 'http',
-  defaultPort: 8080,
-  capabilities: CAPS,
-  messageQueryModes: [],
-  connectionFields: CONNECTION_FIELDS,
-  pageColumns: PAGE_COLUMNS,
-  metricsSpec: METRICS_SPEC,
-  sendFields: SEND_FIELDS,
+  ...descriptor,
 
   async test(config, password) {
     const started = Date.now()
     try {
       const base = (config.serviceUrl ?? '').replace(/\/$/, '')
       if (!/^https?:\/\//.test(base)) throw new Error('服务地址必须以 http(s):// 开头')
-      await mwHttpJson(`${base}/admin/v2/brokers/health`, { bearerToken: password, insecureTls: config.tlsRejectUnauthorized === false, timeoutMs: 8000 })
+      await checkHealth(base, config, password)
       return { ok: true, message: 'Broker 健康', latencyMs: Date.now() - started }
     } catch (error) {
       return { ok: false, message: `Pulsar 连接失败：${(error as Error).message}`, latencyMs: Date.now() - started }
@@ -178,21 +151,12 @@ export const pulsarDriver: MwDriver = {
     ctx.signal.throwIfAborted()
     const base = (config.serviceUrl ?? '').replace(/\/$/, '')
     if (!/^https?:\/\//.test(base)) throw new Error('服务地址必须以 http(s):// 开头')
-    await mwHttpJson(`${base}/admin/v2/brokers/health`, { bearerToken: password, insecureTls: config.tlsRejectUnauthorized === false })
+    await checkHealth(base, config, password, ctx.signal)
     ctx.signal.throwIfAborted()
-    const producer = createLazyResource(async () => {
-      const WS = await wsModule.get()
-      return new Promise<WebSocket>((resolve, reject) => {
-        const socket = new WS(`${base.replace(/^http/, 'ws')}/ws/producer`, { headers: password ? { authorization: `Bearer ${password}` } : {} })
-        const timer = setTimeout(() => { socket.terminate(); reject(new Error('Pulsar producer WebSocket 握手超时')) }, 10000)
-        socket.once('open', () => { clearTimeout(timer); resolve(socket) })
-        socket.once('error', error => { clearTimeout(timer); reject(error) })
-      })
-    }, closeSocket)
-    const runtime: PulsarRuntime = { base, token: password, tenantPrefix: String(config.options?.tenant ?? ''), signal: ctx.signal, producer }
+    const runtime: PulsarRuntime = { base, token: password, tenantPrefix: String(config.options?.tenant ?? ''), signal: ctx.signal, sockets: new Set() }
     return {
       kind: 'pulsar', raw: null, config, readOnly: false, password,
-      capabilities: { ...CAPS }, messageQueryModes: [],
+      capabilities: { ...descriptor.capabilities }, messageQueryModes: [],
       runtime: runtime as unknown as Record<string, unknown>
     }
   },
@@ -200,7 +164,7 @@ export const pulsarDriver: MwDriver = {
   async close(h) {
     const r = rt(h)
     h.closed = true
-    await r.producer?.close().catch(() => undefined)
+    await Promise.all([...r.sockets].map(closeSocket))
   },
 
   async overview(h) {
@@ -234,13 +198,9 @@ export const pulsarDriver: MwDriver = {
   },
 
   async topicsList(h, input) {
-    const prefix = input.search ? `${input.search}` : (rt(h).tenantPrefix || '')
-    const scope = prefix && prefix.includes('/') ? `persistent/${prefix}` : (prefix ? `persistent/${prefix}` : 'persistent')
-    const list = await mwHttpJson<string[]>(adminUrl(h, `namespaces/${scope.split('/').slice(1).join('/') || 'public/default'}/topics`), auth(h)).catch(async () => {
-      // 前缀非 namespace：退回 tenant 全量
-      const tenant = prefix.split('/')[0] || 'public'
-      return mwHttpJson<string[]>(adminUrl(h, `tenants/${tenant}/topics`), auth(h)).catch(() => [] as string[])
-    })
+    const prefix = rt(h).tenantPrefix || 'public/default'
+    const namespace = prefix.split('/').map(encodeURIComponent).join('/')
+    const list = await mwHttpJson<string[]>(adminUrl(h, `persistent/${namespace}`), auth(h))
     const out: MwTopic[] = []
     for (const topic of (list ?? []).slice(0, 200)) {
       const full = fullTopic(h, topic)
@@ -381,29 +341,30 @@ export const pulsarDriver: MwDriver = {
   clientKick: async () => unsupported('断开连接'),
 
   async messagesQuery(h, input: MwMessageQueryInput) {
-    // peek：exclusive consumer 读头几条后即关
     const full = fullTopic(h, input.topic)
     const count = Math.max(1, Math.min(Number(input.max) || 10, 50))
-    const WS = await wsModule.get()
-    const query = new URLSearchParams({ uri: full, subscriptionName: `enest-peek-${Date.now()}`, receiverQueueSize: String(count) })
-    return new Promise<MwMessage[]>((resolve, reject) => {
-      const socket = new WS(`${rt(h).base.replace(/^http/, 'ws')}/ws/consumer?${query.toString()}`, {
-        headers: rt(h).token ? { authorization: `Bearer ${rt(h).token}` } : {}
-      })
-      const messages: MwMessage[] = []
-      const timer = setTimeout(() => { socket.close(); resolve(messages) }, 8000)
-      socket.once('error', error => { clearTimeout(timer); reject(error) })
-      socket.on('message', (data: Buffer) => {
-        try {
-          const parsed = JSON.parse(data.toString()) as { messageId?: string; payload?: string; properties?: Record<string, string>; publishTime?: number; context?: string }
-          const ackMsg = { messageId: parsed.messageId, context: parsed.context }
-          socket.send(JSON.stringify(ackMsg))
-          messages.push(toMwMessage(input.topic, Buffer.from(parsed.payload ?? '', 'base64').toString('utf8'), parsed.properties, parsed.messageId?.slice(0, 24), parsed.publishTime))
-          if (messages.length >= count) { clearTimeout(timer); socket.close(); resolve(messages) }
-        } catch { /* 非 JSON 帧跳过 */ }
-      })
-      socket.once('close', () => { clearTimeout(timer); resolve(messages) })
+    const messages: MwMessage[] = []
+    let collecting = true
+    let onLimit: (() => void) | undefined
+    const socket = await openSocket(h, 'reader', full, { messageId: input.from === 'latest' ? 'latest' : 'earliest', receiverQueueSize: String(count) }, rt(h).signal, (reader, data) => {
+      if (!collecting || messages.length >= count || rt(h).signal.aborted) return
+      const message = readFrame(reader, data, full)
+      if (message) messages.push(message)
+      if (messages.length >= count) onLimit?.()
     })
+    try {
+      if (messages.length < count && socket.readyState === socket.OPEN) {
+        await new Promise<void>((resolve, reject) => {
+          const done = () => { cleanup(); resolve() }
+          const failed = (error: Error) => { cleanup(); reject(error) }
+          const timer = setTimeout(done, 8000)
+          const cleanup = () => { clearTimeout(timer); onLimit = undefined; socket.off('error', failed); socket.off('close', done) }
+          onLimit = done
+          socket.once('error', failed); socket.once('close', done)
+        })
+      }
+      return messages
+    } finally { collecting = false; await closeSocket(socket) }
   },
 
   async messageGet(h, input) {
@@ -413,36 +374,31 @@ export const pulsarDriver: MwDriver = {
   },
 
   async messageSend(h, input: MwMessageSendInput) {
-    const r = rt(h)
-    const socket = await r.producer?.get()
-    if (!socket) throw new Error('Pulsar producer 未初始化')
-    const full = fullTopic(h, input.topic)
+    const topic = input.partition === undefined ? input.topic : `${input.topic}-partition-${input.partition}`
+    const socket = await openSocket(h, 'producer', fullTopic(h, topic), {}, rt(h).signal)
     const request = {
-      topic: full,
       payload: Buffer.from(input.payload, input.payloadEncoding === 'base64' ? 'base64' : 'utf8').toString('base64'),
       properties: input.headers ?? {},
-      ...(input.key ? { key: input.key } : {}),
-      ...(input.partition !== undefined ? { partition: input.partition } : {})
+      ...(input.key ? { key: input.key } : {})
     }
-    return new Promise<{ ok: boolean; detail?: string }>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Pulsar 发送超时（10s）')), 10000)
-      const onMessage = (data: Buffer) => {
+    try { return await new Promise<{ ok: boolean; detail?: string }>((resolve, reject) => {
+      const failed = (error: Error) => { cleanup(); reject(error) }
+      const closed = () => failed(new Error('Pulsar producer 已关闭'))
+      const timer = setTimeout(() => failed(new Error('Pulsar 发送超时（10s）')), 10000)
+      const onMessage = (data: WebSocket.RawData) => {
         try {
-          const parsed = JSON.parse(data.toString()) as { result?: string;errorMsg?: string; messageId?: string }
+          const parsed = JSON.parse(data.toString()) as { result?: string; errorMsg?: string; errorCode?: number; messageId?: string }
           if (parsed.result === 'ok') {
-            clearTimeout(timer)
-            socket.off('message', onMessage)
+            cleanup()
             resolve({ ok: true, detail: parsed.messageId ? `messageId ${String(parsed.messageId).slice(0, 24)}` : undefined })
-          } else if (parsed.result === 'error') {
-            clearTimeout(timer)
-            socket.off('message', onMessage)
-            reject(new Error(`Pulsar 发送失败：${parsed.errorMsg ?? '未知'}`))
-          }
-        } catch { /* 忽略非 JSON 帧 */ }
+          } else failed(new Error(`Pulsar 发送失败：${parsed.errorMsg ?? parsed.errorCode ?? '未知'}`))
+        } catch { failed(new Error('Pulsar producer 返回无效响应')) }
       }
+      const cleanup = () => { clearTimeout(timer); socket.off('error', failed); socket.off('close', closed); socket.off('message', onMessage) }
       socket.once('message', onMessage)
-      socket.send(JSON.stringify(request))
-    })
+      socket.once('error', failed); socket.once('close', closed)
+      socket.send(JSON.stringify(request), error => { if (error) failed(error) })
+    }) } finally { await closeSocket(socket) }
   },
 
   async messageResend(h, input) {
@@ -470,29 +426,14 @@ export const pulsarDriver: MwDriver = {
   queueTemplate: async () => unsupported('死信/延迟模板'),
 
   async tailStart(h, input, sink) {
-    const WS = await wsModule.get()
     const full = fullTopic(h, input.topic)
-    const query = new URLSearchParams({ uri: full, subscriptionName: `enest-tail-${Date.now()}`, receiverQueueSize: '100' })
-    const socket = new WS(`${rt(h).base.replace(/^http/, 'ws')}/ws/consumer?${query.toString()}`, {
-      headers: rt(h).token ? { authorization: `Bearer ${rt(h).token}` } : {}
+    const signal = AbortSignal.any([rt(h).signal, input.signal])
+    const socket = await openSocket(h, 'reader', full, { messageId: 'latest', receiverQueueSize: '100' }, signal, (reader, data) => {
+      if (signal.aborted) return
+      const message = readFrame(reader, data, full)
+      if (!message || input.filter && !message.payload.includes(input.filter) && !message.topic.includes(input.filter)) return
+      sink(message)
     })
-    const signal = rt(h).signal
-    socket.on('message', (data: Buffer) => {
-      try {
-        const parsed = JSON.parse(data.toString()) as { messageId?: string; payload?: string; properties?: Record<string, string>; publishTime?: number; context?: string }
-        // ack 但不清 ack 语义（peek 型监听：自动 ack 防积压，不影响业务订阅）
-        socket.send(JSON.stringify({ messageId: parsed.messageId, context: parsed.context }))
-        const message = toMwMessage(input.topic, Buffer.from(parsed.payload ?? '', 'base64').toString('utf8'), parsed.properties, parsed.messageId?.slice(0, 24), parsed.publishTime)
-        if (input.filter && !message.payload.includes(input.filter) && !message.topic.includes(input.filter)) return
-        sink(message)
-      } catch { /* 忽略非 JSON 帧 */ }
-    })
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => { socket.terminate(); reject(new Error('Pulsar consumer WebSocket 握手超时')) }, 10000)
-      socket.once('open', () => { clearTimeout(timer); resolve() })
-      socket.once('error', error => { clearTimeout(timer); reject(error) })
-    })
-    if (signal.aborted) socket.close()
     return {
       stop: () => closeSocket(socket)
     }
@@ -504,7 +445,8 @@ function closeSocket(socket: WebSocket): Promise<void> {
   return new Promise(resolve => {
     const timer = setTimeout(() => socket.terminate(), 2000)
     socket.once('close', () => { clearTimeout(timer); resolve() })
-    socket.close()
+    if (socket.readyState === socket.CONNECTING) socket.terminate()
+    else if (socket.readyState === socket.OPEN) socket.close()
   })
 }
 

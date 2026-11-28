@@ -1,5 +1,6 @@
 
 function dependency(name, mocks, fallback) {
+  if (name === './filePreview') return load('./filePreview.ts')
   if (name === './hostBridge') return Object.assign({ acquirePluginActivity: () => () => {} }, ...Object.entries(mocks).filter(([key]) => key.startsWith('@main/') && !key.startsWith('@main/ssh/') && !key.endsWith('PluginRuntimeScope')).map(([,value]) => value))
   if (name === './runtimeScope') return mocks['@main/plugin/PluginRuntimeScope']
   return mocks[name] ?? mocks[name.replace('./', '@main/ssh/')] ?? fallback(name)

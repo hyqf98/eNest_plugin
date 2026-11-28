@@ -1,6 +1,52 @@
 {
   "schemaVersion": 1, "target": "middleware", "id": "pulsar", "name": "Apache Pulsar", "version": "0.0.1", "apiVersion": 1, "entry": "backend/index.cjs",
   "descriptor": {
+    "kind": "pulsar",
+    "label": "Apache Pulsar",
+    "transport": "http",
+    "defaultPort": 8080,
+    "capabilities": {
+      "topicCrud": {"state":"available","reason":"partitioned/non-partitioned topic CRUD"},
+      "partitions": {"state":"available","reason":"partitioned topic 分区数（只能增加）"},
+      "exchanges": {"state":"unsupported","reason":"Pulsar 无交换机概念"},
+      "bindings": {"state":"unsupported","reason":"Pulsar 无绑定概念"},
+      "consumerGroups": {"state":"available","reason":"subscription（游标）"},
+      "offsetReset": {"state":"available","reason":"resetCursor（重置订阅游标）"},
+      "clients": {"state":"available","reason":"broker 列表；runtime 连接需 Prometheus"},
+      "clientKick": {"state":"unsupported","reason":"REST 未暴露连接级断开"},
+      "messageQuery": {"state":"available","reason":"peek（经 exclusive consumer，仅订阅头几条）"},
+      "tail": {"state":"available","reason":"WebSocket consumer 实时监听"},
+      "publish": {"state":"available","reason":"WebSocket producer"},
+      "resend": {"state":"available"},
+      "trace": {"state":"unsupported","reason":"Pulsar 无消息轨迹"},
+      "retained": {"state":"unsupported","reason":"Pulsar 无 retained 概念"},
+      "configMgmt": {"state":"available","reason":"topic policies（保留策略/ TTL 等）"},
+      "monitor": {"state":"available","reason":"brokers/health + 内置 metrics 采样"},
+      "dlqBrowse": {"state":"available","reason":"重试/死信 topic（-RETRY/-DLQ 后缀）浏览与重发"}
+    },
+    "messageQueryModes": [],
+    "connectionFields": [
+      {"key":"serviceUrl","label":"Web 服务地址","type":"text","required":true,"pattern":"https-url","placeholder":"http://127.0.0.1:8080","tip":"REST /admin/v2 与 WebSocket /ws 同源推导 · 默认端口 8080"},
+      {"key":"secret","label":"JWT Token（vault 托管）","type":"password","vaultSlot":"primary","placeholder":"匿名集群可留空"},
+      {"key":"tenant","label":"默认 tenant/namespace","type":"text","placeholder":"public/default（浏览全部可留空）","tip":"topics.list 按该前缀过滤；topic 操作可用完整 URI"}
+    ],
+    "pageColumns": [
+      {"page":"topics","columns":[{"key":"name","title":"TOPIC","format":"mono","width":"36%"},{"key":"type","title":"类型","format":"type"},{"key":"partitions","title":"分区","format":"num"},{"key":"messageCount","title":"积压估算","format":"compact"},{"key":"subscriptions","title":"订阅","format":"num","from":"extras"},{"key":"lag","title":"堆积","format":"lag"}]},
+      {"page":"groups","columns":[{"key":"groupId","title":"订阅","format":"mono","width":"30%"},{"key":"state","title":"类型","format":"chip"},{"key":"members","title":"消费者","format":"num"},{"key":"totalLag","title":"积压","format":"lag"},{"key":"topics","title":"订阅 Topic","format":"num"}]},
+      {"page":"clients","columns":[{"key":"clientId","title":"Broker","format":"mono","width":"30%"},{"key":"host","title":"地址","format":"mono"},{"key":"connectedAt","title":"版本","format":"text"}]}
+    ],
+    "metricsSpec": [
+      {"key":"version","label":"版本","unit":"text"},
+      {"key":"brokers","label":"Broker","unit":"count"},
+      {"key":"tenants","label":"Tenant","unit":"count"},
+      {"key":"namespaces","label":"Namespace","unit":"count"},
+      {"key":"topics","label":"Topic","unit":"count"},
+      {"key":"bundles","label":"Bundle","unit":"count"}
+    ],
+    "sendFields": [
+      {"key":"key","label":"Key（可选，分区路由用）","type":"text","placeholder":"缺省轮询","half":true},
+      {"key":"partition","label":"分区（可选）","type":"number","placeholder":"缺省自动","min":0,"half":true}
+    ],
     "ui": { "color": "#795db1", "topicLabel": "Topic", "topicsModel": "topics", "groupsModel": "groups", "authLabel": "JWT" },
     "completionRules": [{ "id": "pulsar-topic", "kind": "topic", "label": "持久 Topic", "value": "persistent://public/default/${input}" }]
   }

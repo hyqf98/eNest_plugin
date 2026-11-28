@@ -11,6 +11,9 @@
     "test": "node --test scripts/tests/*.test.mjs plugins/*/tests/*.test.mjs",
     "test:backend": "node --test plugins/*/tests/backend/*.test.mjs",
     "registry": "node scripts/build-registry.mjs",
+    "extensions:build": "node scripts/build-extension.mjs",
+    "extensions:pack": "node scripts/pack-extension.mjs",
+    "extensions:registry": "node scripts/build-extension-registry.mjs",
     "build": "node scripts/build-plugin.mjs",
     "test:ui": "playwright test",
     "build:tools": "node scripts/build-plugin.mjs",
@@ -35,6 +38,8 @@
   },
   "workspaces": [
     "plugins/*",
-    "packages/*"
+    "packages/*",
+    "extensions/database/*",
+    "extensions/middleware/*"
   ]
 }

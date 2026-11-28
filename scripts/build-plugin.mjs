@@ -9,6 +9,7 @@ import { validateDistribution } from './validate-dist.mjs'
 import { buildBackend } from './build-backend.mjs'
 import { distributionDirectory, normalizeTarget, writeDistributionTarget } from './distribution-target.mjs'
 import { loadPluginBuildHooks } from './plugin-build-hooks.mjs'
+import { trimUnusedGalleryImages } from './market-assets.mjs'
 
 /** Business index plus manifest-declared Home entries use the same portable Vite build. */
 export async function buildPlugin(id, { release = true, runtime = false, repositoryRoot = root, target = 'universal' } = {}) {
@@ -30,6 +31,7 @@ export async function buildPlugin(id, { release = true, runtime = false, reposit
   // Do not allow a framework config to redirect output outside the distribution.
   if (config.build.lib || config.build.ssr) throw new Error(`${id}: plugin builds must target index.html and declared home HTML entries`)
   await build(config)
+  if (release) await trimUnusedGalleryImages(manifest, destination)
   delete manifest.development
   await writeFile(join(destination, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n')
   await buildBackend(source, destination, { root: repositoryRoot, target })

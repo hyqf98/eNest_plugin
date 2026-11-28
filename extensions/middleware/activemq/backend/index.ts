@@ -2,92 +2,31 @@
  * Classic 经 hawtio console 内置 jolokia；Artemis 可用 native agent（:8774/jolokia）。
  * 队列/主题 = Broker MBean 的 Destinations；浏览/发送 = Queue/Topic MBean 的 browse/sendTextMessage。
  * DLQ：Classic 默认 ActiveMQ.DLQ（共享）或 IndividualDeadLetterQueue 策略；Artemis 为 ExpiryQueue/DLQ。 */
+import manifest from '../extension.json'
 import type {
   MwClient,
   MwConnectionConfig,
-  MwConnectionField,
   MwConsumerGroup,
   MwConsumerGroupDetail,
   MwMessage,
   MwMessageQueryInput,
   MwMessageSendInput,
   MwOverview,
-  MwMetricSpec,
-  MwPageColumns,
   MwTopic,
   MwTrace,
-  MwSendField,
   MwBindingCreateInput,
-  MwTopicCreateInput
+  MwTopicCreateInput,
+  MwDriverDescriptor
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
 import { mwHttp, mwHttpJson } from '../../../../packages/middleware-driver/httpRequest'
 
-const CAPS: Record<string, { state: 'available' | 'unsupported'; reason?: string }> = {
-  topicCrud: { state: 'available', reason: '队列/主题的创建/删除（经 Broker MBean）' },
-  partitions: { state: 'unsupported', reason: 'JMS 无分区概念' },
-  exchanges: { state: 'unsupported', reason: 'JMS 无交换机概念（Topic 即发布订阅）' },
-  bindings: { state: 'unsupported', reason: 'JMS 无绑定概念' },
-  consumerGroups: { state: 'available', reason: '持久订阅者（durable subscribers）' },
-  offsetReset: { state: 'unsupported', reason: 'JMS 无消费位点' },
-  clients: { state: 'available', reason: '连接（connections）列表' },
-  clientKick: { state: 'unsupported', reason: 'Jolokia 未暴露连接级断开操作' },
-  messageQuery: { state: 'available', reason: 'browse（仅队首快照，JMS browse 不消费）' },
-  tail: { state: 'available', reason: '轮询 browse 增量（composite cursor 不暴露，按 JMSMessageID 去重）' },
-  publish: { state: 'available' },
-  resend: { state: 'available', reason: '重新 sendTextMessage' },
-  trace: { state: 'unsupported', reason: 'ActiveMQ 无消息轨迹' },
-  retained: { state: 'unsupported', reason: 'JMS 无 retained 概念' },
-  configMgmt: { state: 'available', reason: '队列属性（经 MBean 属性读写）' },
-  monitor: { state: 'available', reason: 'Broker 内存/存储/临时区占用' },
-  dlqBrowse: { state: 'available', reason: '浏览 ActiveMQ.DLQ（或 Artemis DLQ）死信队列' }
-}
+const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 
-const CONNECTION_FIELDS: MwConnectionField[] = [
-  { key: 'jolokiaUrl', label: 'Jolokia 端点', type: 'text', required: true, pattern: 'https-url', placeholder: 'http://127.0.0.1:8161/console/jolokia', tip: 'Classic 用 console 内置 jolokia；Artemis 可用 native agent :8774/jolokia' },
-  { key: 'brokerName', label: 'Broker 名称', type: 'text', placeholder: '缺省自动探测（localhost/第一个）', half: true },
-  { key: 'username', label: '用户名', type: 'text', placeholder: 'admin', half: true },
-  { key: 'secret', label: '密码', type: 'password', vaultSlot: 'primary' }
-]
 
-const PAGE_COLUMNS: MwPageColumns[] = [
-  { page: 'topics', columns: [
-    { key: 'name', title: '目的地', format: 'mono', width: '30%' },
-    { key: 'type', title: '类型', format: 'chip' },
-    { key: 'messageCount', title: '消息数', format: 'compact' },
-    { key: 'consumerCount', title: '消费者', format: 'num' },
-    { key: 'enqueueCount', title: '累计入队', format: 'compact', from: 'extras' },
-    { key: 'dispatchedCount', title: '累计出队', format: 'compact', from: 'extras' }
-  ] },
-  { page: 'groups', columns: [
-    { key: 'groupId', title: '持久订阅', format: 'mono', width: '30%' },
-    { key: 'members', title: '消费者', format: 'num' },
-    { key: 'totalLag', title: '积压', format: 'lag' },
-    { key: 'state', title: '状态', format: 'chip' }
-  ] },
-  { page: 'clients', columns: [
-    { key: 'clientId', title: '连接', format: 'mono', width: '36%' },
-    { key: 'host', title: '远程地址', format: 'mono' },
-    { key: 'connectedAt', title: '连接时间', format: 'datetime' }
-  ] }
-]
 
-const METRICS_SPEC: MwMetricSpec[] = [
-  { key: 'version', label: '版本', unit: 'text' },
-  { key: 'memoryPercent', label: '内存占用', unit: 'percent' },
-  { key: 'storePercent', label: '存储占用', unit: 'percent' },
-  { key: 'tempPercent', label: '临时区占用', unit: 'percent' },
-  { key: 'queues', label: '队列', unit: 'count' },
-  { key: 'topics', label: 'Topic', unit: 'count' },
-  { key: 'consumers', label: '消费者', unit: 'count' },
-  { key: 'uptime', label: '运行时长', unit: 'ms' }
-]
 
-const SEND_FIELDS: MwSendField[] = [
-  { key: 'key', label: 'JMSCorrelationID（可选）', type: 'text', placeholder: '关联 ID', half: true },
-  { key: 'routingKey', label: 'JMSReplyTo（可选）', type: 'text', placeholder: '回复目的地', half: true }
-]
 
 interface AmqRuntime {
   base: string
@@ -112,9 +51,9 @@ async function read(h: MwDriverHandle, mbean: string, attribute: string): Promis
 }
 
 /** Jolokia 执行 MBean 操作 */
-async function exec(h: MwDriverHandle, mbean: string, operation: string, args: unknown[]): Promise<unknown> {
+async function exec(h: MwDriverHandle, mbean: string, operation: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {
   const r = rt(h)
-  const res = await mwHttpJson<{ value: unknown; error?: string; status?: number }>(`${r.base}/exec/${encodeURIComponent(mbean)}/${encodeURIComponent(operation)}/${args.map(a => encodeURIComponent(typeof a === 'string' ? a : JSON.stringify(a))).join('/')}`, { ...auth(h), timeoutMs: 30000 })
+  const res = await mwHttpJson<{ value: unknown; error?: string; status?: number }>(`${r.base}/exec/${encodeURIComponent(mbean)}/${encodeURIComponent(operation)}/${args.map(a => encodeURIComponent(typeof a === 'string' ? a : JSON.stringify(a))).join('/')}`, { ...auth(h), timeoutMs: 30000, signal })
   if (res?.error) throw new Error(`Jolokia: ${res.error}`)
   return res?.value
 }
@@ -156,16 +95,7 @@ function toMwTopic(name: string, kindIsTopic: boolean, d: AmqDestination): MwTop
 }
 
 export const activemqDriver: MwDriver = {
-  kind: 'activemq',
-  label: 'ActiveMQ / Artemis',
-  transport: 'http',
-  defaultPort: 8161,
-  capabilities: CAPS,
-  messageQueryModes: [],
-  connectionFields: CONNECTION_FIELDS,
-  pageColumns: PAGE_COLUMNS,
-  metricsSpec: METRICS_SPEC,
-  sendFields: SEND_FIELDS,
+  ...descriptor,
 
   async test(config, password) {
     const started = Date.now()
@@ -213,7 +143,7 @@ export const activemqDriver: MwDriver = {
     }
     return {
       kind: 'activemq', raw: null, config, readOnly: false, password,
-      capabilities: { ...CAPS }, messageQueryModes: [],
+      capabilities: { ...descriptor.capabilities }, messageQueryModes: [],
       runtime: runtime as unknown as Record<string, unknown>
     }
   },
@@ -437,11 +367,14 @@ export const activemqDriver: MwDriver = {
     const isTopic = list.find(t => t.name === input.topic)?.entity === 'topic'
     const mbean = destinationMBean(h, input.topic, isTopic)
     const seen = new Set<string>()
-    const signal = rt(h).signal
-    const timer = setInterval(async () => {
-      if (signal.aborted) return
+    const signal = AbortSignal.any([rt(h).signal, input.signal])
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let active: Promise<void> | undefined
+    const poll = async () => {
+      if (signal.aborted || stopped) return
       try {
-        const raw = await exec(h, mbean, 'browse()', []).catch(() => null) as unknown[] | null
+        const raw = await exec(h, mbean, 'browse()', [], signal).catch(() => null) as unknown[] | null
+        if (signal.aborted || stopped) return
         const messages = (Array.isArray(raw) ? raw : []) as Array<Record<string, unknown>>
         for (const m of messages) {
           const id = String(m['JMSMessageID'] ?? '')
@@ -453,10 +386,14 @@ export const activemqDriver: MwDriver = {
           sink(message)
         }
       } catch { /* 轮询失败静默重试 */ }
-    }, 2000)
-    if (signal.aborted) clearInterval(timer)
+      if (!signal.aborted && !stopped) timer = setTimeout(run, 2000)
+    }
+    let stopped = false
+    const run = () => { active = poll() }
+    input.signal.throwIfAborted()
+    run()
     return {
-      stop: async () => { clearInterval(timer) }
+      stop: async () => { stopped = true; clearTimeout(timer); await active }
     }
   }
 }

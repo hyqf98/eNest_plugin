@@ -1,4 +1,4 @@
-import './register-db-alias.mjs'
+import './register-driver-manifests.fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const { buildCompletion, analyzeSql, signatureHelp, getDialect } = await import('@db/sql-intelligence/completionEngine.js')
@@ -50,6 +50,30 @@ test('fully scoped table identity wins over same-name tables', () => {
   assert.deepEqual(columns(complete('SELECT c.| FROM audit.customers c')), ['audit_id'])
   assert.ok(columns(complete('SELECT c.| FROM public.customers c')).includes('name'))
 })
+test('each part of a database-qualified PostgreSQL table keeps its own quoting', () => {
+  const tables = ['Warehouse', 'warehouse'].map(database => ({ database, schema: 'public', name: 'customers', state: 'ready', columns: [{ name: database === 'Warehouse' ? 'mixed_id' : 'lower_id' }] }))
+  const options = { catalog: { tables } }
+  assert.deepEqual(columns(complete('SELECT c.| FROM "Warehouse".public.customers c', options)), ['mixed_id'])
+  assert.deepEqual(columns(complete('SELECT c.| FROM WAREHOUSE."public".customers c', options)), ['lower_id'])
+})
+test('qualified columns match the visible namespace and retain explicit quotes and token suffix replacement', () => {
+  const source = 'SELECT audit.customers."au|dit_id" FROM public.customers JOIN audit.customers ON TRUE'
+  const item = complete(source).items.find(candidate => candidate.kind === 'column')
+  assert.equal(item.label, 'audit_id')
+  assert.equal(applyEditPlan(source.replace('|', ''), item.editPlan), source.replace('au|dit_id', 'audit_id'))
+  assert.deepEqual(columns(complete('SELECT audit.customers.| FROM audit.customers AS hidden_name')), [])
+  assert.deepEqual(columns(complete('SELECT public.customers.| FROM audit.customers')), [])
+})
+
+test('offline documents keep functions, local CTEs and static snippets without using stale physical metadata', () => {
+  for (const context of [{ connected: false }, { contextKnown: false }]) {
+    assert.deepEqual(columns(complete('SELECT c.| FROM customers c', {}, context)), [])
+    assert.deepEqual(columns(complete('WITH local AS (SELECT 1 AS count_value) SELECT l.| FROM local l', {}, context)), ['count_value'])
+    assert.ok(complete('SELECT cou|', {}, { ...context, dialect: 'sql' }).items.some(item => item.label === 'COUNT'))
+    const config = { templates: [{ id: 'local', trigger: 'loc', generator: 'snippet', body: 'SELECT 1;' }] }
+    assert.ok(complete('loc|', { config }, { ...context, dialect: 'sql' }).items.some(item => item.id === 'template:local'))
+  }
+})
 test('ambiguous unqualified names are withheld without an effective search path', () => {
   assert.deepEqual(columns(complete('SELECT c.| FROM customers c', {}, { schema: undefined })), [])
 })
@@ -100,6 +124,14 @@ test('function signatures track nested commas and custom functions', () => {
   const custom = signatureHelp({ sql: 'SELECT tax(', cursor: 11, dialect: 'sqlite' }, { config: { functions: [{ id: 'tax', name: 'tax', signature: 'tax(amount, rate)' }] } })
   assert.equal(custom.signatures[0].parameters.length, 2)
 })
+test('signature stays visible inside parenthesized arguments and completing a function name preserves its existing call', () => {
+  const sql = 'SELECT COALESCE(LOWER(name), (1 + '
+  const help = signatureHelp({ sql, cursor: sql.length, dialect: 'sql' })
+  assert.equal(help.activeParameter, 1)
+  const source = 'SELECT COU|T(customer_id) FROM orders'
+  const item = complete(source).items.find(candidate => candidate.label === 'COUNT')
+  assert.equal(applyEditPlan(source.replace('|', ''), item.editPlan), 'SELECT COUNT(customer_id) FROM orders')
+})
 test('static enum values are typed and scoped without querying table data', () => {
   const config = { enums: [{ id: 'status', column: 'status', scope: { table: 'customers' }, values: ['active', null, 2, "can't"] }] }
   const items = complete('SELECT * FROM customers c WHERE c.status = |', { config }).items.filter(item => item.kind === 'value')
@@ -118,10 +150,11 @@ test('whole query generators use real fields and refuse to overwrite an existing
 test('dialect quoting, pagination and capability limits are explicit', () => {
   assert.equal(getDialect('postgres').quoteIdentifier('Order'), '"Order"')
   assert.equal(getDialect('mysql').quoteIdentifier('odd`name'), '`odd``name`')
-  assert.match(getDialect('sqlserver').select('id', 'users', 50), /^SELECT TOP \(50\)/)
-  assert.match(getDialect('oracle').select('id', 'users', 50), /FETCH FIRST 50 ROWS ONLY/)
+  assert.match(getDialect('test-top', { definition: { pagination: 'top' } }).select('id', 'users', 50), /^SELECT TOP \(50\)/)
+  assert.match(getDialect('test-fetch', { definition: { pagination: 'fetch' } }).select('id', 'users', 50), /FETCH FIRST 50 ROWS ONLY/)
   assert.equal(getDialect('new-product').known, false)
-  assert.deepEqual(getDialect('new-product').functions, [])
+  assert.ok(getDialect('new-product').functions.some(fn => fn.name === 'COUNT'))
+  assert.ok(!getDialect('new-product').functions.some(fn => fn.name === 'DATE_TRUNC'))
   assert.equal(getDialect('duckdb').capabilities.projectionRewrite, false)
 })
 test('learning cannot move global functions ahead of scoped fields and can be disabled', () => {

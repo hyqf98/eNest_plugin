@@ -14,15 +14,17 @@ import { resolveConfig } from '@db/sql-intelligence/configuration/resolveConfig.
 
 const providers = [objectProvider, columnProvider, functionProvider, keywordProvider, enumProvider, projectionProvider, relationProvider, templateProvider, signatureProvider]
 
-export function analyzeSql(sql, cursor, dialect = 'mysql') { return analyze(String(sql || ''), cursor, typeof dialect === 'object' && dialect.quoteIdentifier ? dialect : getDialect(dialect)) }
+export function analyzeSql(sql, cursor, dialect = 'sql') { return analyze(String(sql || ''), cursor, typeof dialect === 'object' && dialect.quoteIdentifier ? dialect : getDialect(dialect)) }
+
+const activeCatalog = (request, catalog) => request.connected === false || request.contextKnown === false ? { tables: [] } : catalog || { tables: [] }
 
 /** Pure, deterministic completion: no store, network, DOM or editor dependency. */
 export function buildCompletion(request, options = {}) {
   if (String(request.sql || '').length > 500000) return { items: [], replace: { from: request.cursor, to: request.cursor }, isIncomplete: false, context: { limited: true, reason: '当前脚本超过 500000 字符，请拆分文档以启用智能提示' }, requiredTables: [], diagnostics: [] }
-  const dialect = getDialect(request.dialect || 'mysql')
+  const dialect = getDialect(request.dialect || 'sql', { definition: options.dialectDefinition })
   const analysis = analyzeSql(request.sql, request.cursor, dialect)
   let config = options.config || {}
-  const catalog = options.catalog || { tables: [] }
+  const catalog = activeCatalog(request, options.catalog)
   const metadata = createCatalogContext(analysis, request, catalog)
   const singleTable = analysis.scope.tables.length === 1 ? metadata.resolveTable(analysis.scope.tables[0]) : null
   if (singleTable && config.profiles?.some(profile => profile.scope?.table)) {
@@ -51,8 +53,8 @@ export function buildCompletion(request, options = {}) {
 }
 
 export function signatureHelp(request, options = {}) {
-  const analysis = analyzeSql(request.sql, request.cursor, request.dialect)
-  const metadata = createCatalogContext(analysis, request, options.catalog)
+  const analysis = analyzeSql(request.sql, request.cursor, getDialect(request.dialect || 'sql', { definition: options.dialectDefinition }))
+  const metadata = createCatalogContext(analysis, request, activeCatalog(request, options.catalog))
   const boundTable = analysis.scope.tables.length === 1 ? metadata.resolveTable(analysis.scope.tables[0]) : null
   const result = activeSignature(analysis, options.config || {}, request, boundTable)
   return result ? { activeSignature: 0, activeParameter: result.active.parameter, signatures: result.signatures } : null

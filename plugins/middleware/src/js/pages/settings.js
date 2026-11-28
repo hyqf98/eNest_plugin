@@ -1,13 +1,16 @@
 import { el } from '@mw/components.js'
 import { COMMANDS, commands, displayShortcut, shortcutFor, shortcutFromEvent, isComposing, validateBindings } from '@mw/commands.js'
-import { RULE_KINDS, PROTOCOLS } from '@mw/completionRules.js'
+import { RULE_KINDS } from '@mw/completionRules.js'
+import { descriptorOf, kindList } from '@mw/kinds.js'
+import { hasDriverSettings, showDriverSettings } from '@mw/extensions.js'
+import { exportLegacyRedisConnection } from '@enest/workbench-market'
 import { readProductivity, validateProductivity } from '@mw/preferences.js'
 import { PAPER_OPTIONS, applyPaper, normalizePaper } from '@mw/paper-theme.js'
 
 /** A retained workspace page: drafts never share state with the live completion engine. */
 export default {
   id: 'settings',
-  render(root, { store, api }) {
+  render(root, { store, api, applyDriverSettings }) {
     let draft = structuredClone(readProductivity(store.ui.productivity)), baseline = JSON.stringify(draft)
     let section = 'appearance', selectedRule = draft.completion.rules[0]?.id, saving = false, search = ''
     const dirty = () => JSON.stringify(draft) !== baseline
@@ -16,7 +19,7 @@ export default {
     const discard = el('button', { class: 'btn', 'data-discard-settings': '', onclick: () => { draft = JSON.parse(baseline); renderSection(); changed() } }, '放弃修改')
     const content = el('div', { class: 'mw-settings-content' })
     const nav = el('nav', { class: 'mw-settings-nav', 'aria-label': '设置分类' }, [
-      ...[['appearance', '界面主题'], ['shortcuts', '快捷键'], ['completion', '输入提示规则']].map(([id, name]) => el('button', { 'data-settings-section': id, onclick: () => { section = id; renderSection() } }, name))
+      ...[['appearance', '界面主题'], ['shortcuts', '快捷键'], ['completion', '输入提示规则'], ['drivers', '驱动设置'], ...(store.connections.some(item => item.kind === 'redis') ? [['legacy', '旧连接迁移']] : [])].map(([id, name]) => el('button', { 'data-settings-section': id, onclick: () => { section = id; renderSection() } }, name))
     ])
     root.classList.add('mw-settings-page')
     root.append(el('header', { class: 'mw-settings-header' }, [el('div', {}, [el('h1', {}, '中间件设置'), el('p', {}, '快捷键与提示规则仅作用于此插件。')]), status, discard, save]), el('div', { class: 'mw-settings-layout' }, [nav, content]))
@@ -41,13 +44,40 @@ export default {
       } catch (error) { saving = false; changed(); feedback(new Error(`保存失败：${error.message}。输入已保留，可重试。`)) }
     }
     this.beforeClose = () => { if (!dirty() && !saving) return true; void api.toast('设置还有未保存修改，请保存或放弃修改后再关闭标签', 'warn'); return false }
+    const refreshDriverSection = () => { if (section === 'drivers') renderSection() }
+    document.addEventListener('mw-drivers-changed', refreshDriverSection)
+    this.destroy = () => document.removeEventListener('mw-drivers-changed', refreshDriverSection)
 
     function renderSection() {
       nav.querySelectorAll('button').forEach(button => button.setAttribute('aria-current', button.dataset.settingsSection === section ? 'page' : 'false'))
       content.replaceChildren()
       if (section === 'appearance') renderAppearance()
       else if (section === 'shortcuts') renderShortcuts()
+      else if (section === 'drivers') renderDrivers()
+      else if (section === 'legacy') renderLegacy()
       else renderRules()
+    }
+    function renderDrivers() {
+      const drivers = kindList().filter(hasDriverSettings)
+      content.append(el('h2', {}, '驱动设置'), el('p', { class: 'mw-settings-help' }, '已启用驱动的设置无需连接即可打开。变更在重新建立连接后生效。'))
+      for (const driver of drivers) content.append(el('div', { class: 'mw-settings-toolbar' }, [el('span', {}, driver.label), el('button', {
+        class: 'btn', onclick: () => { void showDriverSettings(driver, () => applyDriverSettings(driver.kind)).catch(error => feedback(error)) }
+      }, `设置 ${driver.label}`)]))
+      if (!drivers.length) content.append(el('p', { class: 'mw-settings-help' }, '暂无可配置的驱动。'))
+    }
+    function renderLegacy() {
+      content.append(el('h2', {}, '迁移旧 Redis 连接'), el('p', { class: 'mw-settings-help' }, 'Redis 现由数据库工作台管理。导出仅含非敏感连接信息；请在数据库工作台导入并重新填写凭据。原记录不会删除。'))
+      for (const connection of store.connections.filter(item => item.kind === 'redis')) {
+        content.append(el('div', { class: 'mw-settings-toolbar' }, [el('span', {}, connection.name || '未命名连接'), el('button', {
+          class: 'btn', onclick: async event => {
+            const button = event.currentTarget
+            button.disabled = true
+            try { await exportLegacyRedisConnection(connection) }
+            catch (error) { feedback(new Error(`导出失败：${error.message}`)) }
+            finally { button.disabled = false }
+          }
+        }, '导出到数据库工作台')]))
+      }
     }
     function renderAppearance() {
       // 纸面主题即时生效并落盘，不进入快捷键/规则的 draft-保存流程。
@@ -108,7 +138,7 @@ export default {
       const type = el('select', { 'aria-label': '新增规则类型', 'data-new-rule-kind': '' }, Object.entries(RULE_KINDS).map(([value, label]) => el('option', { value }, label)))
       const list = el('div', { class: 'mw-rule-list', 'aria-label': '自定义提示规则' }), editor = el('div', { class: 'mw-rule-editor' })
       content.append(el('h2', {}, '输入提示规则'), el('p', { class: 'mw-settings-help' }, '规则只提供可选文本，不发送消息或执行脚本。保存后立即应用到已打开的任务。'),
-        el('div', { class: 'mw-completion-options' }, [el('label', {}, [auto, ' 输入时自动提示']), el('label', {}, [builtins, ' 显示内置与当前连接的候选'])]),
+        el('div', { class: 'mw-completion-options' }, [el('label', {}, [auto, ' 输入时自动提示']), el('label', {}, [builtins, ' 显示驱动与当前连接的候选'])]),
         el('div', { class: 'mw-settings-toolbar' }, [type, el('button', { class: 'btn', 'data-add-rule': '', onclick: () => {
           if (draft.completion.rules.length >= 200) return feedback(new Error('提示规则最多 200 条'))
           const rule = { id: store.uid('rule'), enabled: true, kind: type.value, label: `新${RULE_KINDS[type.value]}规则`, trigger: '', value: '', field: '', connectionId: '', protocol: '' }
@@ -146,8 +176,10 @@ export default {
           form.append(el('label', { class: options.wide ? 'wide' : '' }, [el('span', {}, label), input]))
         }
         field('label', '规则名称'); field('trigger', '触发词 / 别名（可选）', { placeholder: '例如 order、created' })
-        const protocol = el('select', { 'data-rule-field': 'protocol', 'aria-label': '适用协议' }, [el('option', { value: '' }, '全部协议'), ...PROTOCOLS.map(value => el('option', { value }, value))]); protocol.value = rule.protocol
-        const connections = [...store.connections]
+        const drivers = [...kindList()]
+        if (rule.protocol && !descriptorOf(rule.protocol)) drivers.push({ kind: rule.protocol, label: '已停用的驱动' })
+        const protocol = el('select', { 'data-rule-field': 'protocol', 'aria-label': '适用协议' }, [el('option', { value: '' }, '全部协议'), ...drivers.map(driver => el('option', { value: driver.kind }, driver.label))]); protocol.value = rule.protocol
+        const connections = store.connections.filter(connection => descriptorOf(connection.kind))
         if (rule.connectionId && !connections.some(item => item.id === rule.connectionId)) connections.push({ id: rule.connectionId, name: '已删除连接（规则不会生效）' })
         const connection = el('select', { 'data-rule-field': 'connectionId', 'aria-label': '适用连接' }, [el('option', { value: '' }, '全部连接'), ...connections.map(item => el('option', { value: item.id }, item.name || item.id))]); connection.value = rule.connectionId
         protocol.onchange = () => { rule.protocol = protocol.value; update() }; connection.onchange = () => { rule.connectionId = connection.value; update() }

@@ -662,7 +662,7 @@
   font-family: inherit !important;
   transform: none;
 }
-:root[data-paper] .dbai-panel :is(.dbai-suggest-chip, .dbai-model-chip, .dbai-conn-chip, .dbai-sessions-btn) {
+:root[data-paper] .dbai-panel :is(.dbai-suggest-chip, .dbai-conn-chip, .dbai-sessions-btn) {
   border-radius: 999px !important;
 }
 :root[data-paper] .dbai-panel .dbai-fab,

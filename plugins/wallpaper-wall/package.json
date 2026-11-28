@@ -44,7 +44,11 @@
   "enestBackend": {
     "entry": "backend/index.ts",
     "dependencies": ["undici", "linkedom", "@jimp/custom", "@jimp/plugin-resize", "@jimp/types"],
-    "packageFilesExcluded": { "undici": ["docs"] }
+    "packageFilesExcluded": {
+      "css-what": ["src/__fixtures__"],
+      "pngjs": ["browser.js"],
+      "undici": ["docs"]
+    }
   },
   "enestBuild": {
     "entry": "scripts/build-hooks.mjs"

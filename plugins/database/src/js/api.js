@@ -6,6 +6,7 @@
 
 import { toStorageJson } from './storageJson.js'
 import { createDatabaseApi } from './backend-api.mjs'
+import { driverDescriptor, driverOptions } from './driverDirectory.js'
 
 export const api = createDatabaseApi(window.enest || window.zapi || null)
 
@@ -142,9 +143,11 @@ export const Vault = {
 
 const runtimeFileHandles = new Set()
 const connectionFileHandles = new Map()
+export function acceptDatabaseFileHandle(handle) { if (handle && typeof handle.id === 'string') runtimeFileHandles.add(handle.id) }
 async function authorizeDatabaseFile(input) {
   const config = input.config || input
-  if (!['sqlite', 'duckdb'].includes(config.driver) || config.database === ':memory:') return input
+  if (config.driver !== 'sqlite' || config.database === ':memory:') return input
+  if (!driverDescriptor(config.driver)) throw new Error('SQLite 驱动不可用，请在驱动市场安装或启用后重试。')
   const scope = `${config.connectionId || ''}:${!!config.readOnly}`
   const cached = connectionFileHandles.get(scope)
   const handleId = runtimeFileHandles.has(config.fileHandleId) ? config.fileHandleId : cached
@@ -168,11 +171,7 @@ export const DbHost = {
   compare(input) { return DbHost.workbench('compare', input) },
   browse(input) { return DbHost.workbench('browse', input) },
   dialectsList() {
-    if (DbHost.supportsWorkbench()) return DbHost.workbench('drivers.list')
-    return hostCall('db.dialects.list', []).catch((e) => {
-      if (e?.code === 'HOST_LAG') return hostCall('db.dialectsList', [])
-      throw e
-    })
+    return DbHost.workbench('drivers.list')
   },
   async test(input) {
     return hostCall('db.test', [await authorizeDatabaseFile(input)])
@@ -189,7 +188,7 @@ export const DbHost = {
   },
   async pickSqliteFile(options = {}) {
     const handle = await hostCall('db.pickSqliteFile', [options])
-    if (handle?.id) runtimeFileHandles.add(handle.id)
+    acceptDatabaseFileHandle(handle)
     return handle
   },
   pickImportFile() {
@@ -296,6 +295,7 @@ export function toConnectionInput(conn, overrides = {}) {
     username: conn.username,
     secretRef: conn.secretRef || undefined,
     options: {
+      ...driverOptions(conn.driver),
       ...safeOptions,
       readOnly: conn.readOnly ?? conn.options?.readOnly ?? false,
       env: conn.env ?? conn.options?.env,

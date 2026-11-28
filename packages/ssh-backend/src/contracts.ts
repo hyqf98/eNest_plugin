@@ -27,6 +27,8 @@ export interface SshJumpConfig {
 
 /** ssh.connect 入参：密钥走 secretRef / ephemeralSecret / password（一次性） */
 export interface SshConnectInput {
+  promptToken?: string
+  attachTerminal?: boolean
   fingerprintPolicy?: string
   profileId?: string
   host: string
@@ -52,6 +54,7 @@ export interface SshConnectInput {
 }
 
 export interface SshSessionInfo {
+  target?: import('./shellStartup').TerminalTarget
   sessionId: string
   profileId?: string
   host: string
@@ -298,6 +301,8 @@ export interface SshWorkbenchRequest {
   destination?: string
   content?: string
   expectedMtime?: number
+  stamp?: { size: number; mtime: number }
+  offset?: number
   pid?: number
   startTime?: string
   signal?: 'TERM' | 'KILL'

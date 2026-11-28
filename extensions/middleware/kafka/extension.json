@@ -1,7 +1,53 @@
 {
   "schemaVersion": 1, "target": "middleware", "id": "kafka", "name": "Apache Kafka", "version": "0.0.1", "apiVersion": 1, "entry": "backend/index.cjs",
+  "completion": "completion",
   "descriptor": {
+    "kind": "kafka",
+    "label": "Apache Kafka",
+    "transport": "native",
+    "defaultPort": 9092,
+    "capabilities": {
+      "topicCrud": {"state":"available"},
+      "partitions": {"state":"available"},
+      "exchanges": {"state":"unsupported","reason":"Kafka 无交换机概念"},
+      "bindings": {"state":"unsupported","reason":"Kafka 无绑定概念"},
+      "consumerGroups": {"state":"available"},
+      "offsetReset": {"state":"available","reason":"重置要求组内没有存活消费者"},
+      "clients": {"state":"unsupported","reason":"Kafka 无客户端管理面（走消费组）"},
+      "clientKick": {"state":"unsupported","reason":"Kafka 无客户端管理面"},
+      "messageQuery": {"state":"available"},
+      "tail": {"state":"available"},
+      "publish": {"state":"available"},
+      "resend": {"state":"available"},
+      "trace": {"state":"unsupported","reason":"Kafka 无消息轨迹（需业务埋点）"},
+      "retained": {"state":"unsupported","reason":"Kafka 无 retained 消息"},
+      "configMgmt": {"state":"available"},
+      "monitor": {"state":"available"},
+      "dlqBrowse": {"state":"available","reason":"Kafka 无原生 DLQ：浏览 __/%DLQ% 内部 topic 人工重放"}
+    },
+    "messageQueryModes": ["offset","time","key"],
+    "connectionFields": [
+      {"key":"bootstrapServers","label":"Bootstrap Servers","type":"text","required":true,"pattern":"host-ports","placeholder":"10.2.1.11:9092,10.2.1.12:9092","tip":"逗号分隔多个 broker 地址 · 默认端口 9092"},
+      {"key":"saslMechanism","label":"SASL 机制","type":"select","default":"none","options":[{"value":"none","label":"无"},{"value":"scram-sha-512","label":"SCRAM-SHA-512"},{"value":"scram-sha-256","label":"SCRAM-SHA-256"},{"value":"plain","label":"PLAIN"}],"half":true},
+      {"key":"username","label":"用户名","type":"text","placeholder":"SASL 用户","half":true,"visibleWhen":{"field":"saslMechanism","equals":"none","not":true}},
+      {"key":"secret","label":"密码","type":"password","vaultSlot":"primary","visibleWhen":{"field":"saslMechanism","equals":"none","not":true}},
+      {"key":"tls","label":"TLS 加密（自签证书可关闭）","type":"switch","default":true}
+    ],
+    "pageColumns": [
+      {"page":"topics","columns":[{"key":"name","title":"TOPIC","format":"mono","width":"30%"},{"key":"type","title":"类型","format":"type"},{"key":"partitions","title":"分区","format":"num"},{"key":"messageCount","title":"消息数","format":"compact"},{"key":"totalSizeBytes","title":"大小","format":"bytes"},{"key":"lag","title":"堆积","format":"lag"},{"key":"lag","title":"健康","format":"health"}]},
+      {"page":"groups","columns":[{"key":"groupId","title":"消费组","format":"mono","width":"28%"},{"key":"state","title":"状态","format":"chip"},{"key":"members","title":"成员","format":"num"},{"key":"totalLag","title":"总堆积","format":"lag"},{"key":"topics","title":"订阅 Topic","format":"num"}]}
+    ],
+    "metricsSpec": [
+      {"key":"brokers","label":"Broker","unit":"count"},
+      {"key":"topics","label":"Topic","unit":"count"}
+    ],
+    "sendFields": [
+      {"key":"key","label":"Key（可选）","type":"text","placeholder":"分区按 key 哈希","half":true},
+      {"key":"partition","label":"分区（可选）","type":"number","placeholder":"缺省自动","min":0,"half":true}
+    ],
     "ui": { "color": "#5676d8", "topicLabel": "Topic", "topicsModel": "topics", "groupsModel": "groups", "topicForm": "partitioned", "authLabel": "SASL" },
-    "completionRules": [{ "id": "kafka-event-topic", "kind": "topic", "label": "环境事件 Topic", "value": "${environment}.events" }, { "id": "kafka-trace-header", "kind": "header", "label": "Trace Context", "value": "traceparent" }]
-  }
+    "completionRules": [{ "id": "kafka-event-topic", "kind": "topic", "label": "环境事件 Topic", "value": "${environment}.events" }, { "id": "kafka-trace-header", "kind": "header", "label": "Trace Context", "value": "traceparent" }],
+    "settings": [{ "key": "requestTimeoutMs", "label": "请求超时（毫秒）", "type": "number", "default": 20000, "min": 1000, "max": 60000, "description": "应用于重新建立的 Kafka 会话。" }]
+  },
+  "views": [{ "id": "brokers", "title": "Broker 拓扑", "entry": "views/brokers/index.html", "type": "view", "actions": ["overview"] }]
 }

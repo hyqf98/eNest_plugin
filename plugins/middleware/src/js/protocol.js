@@ -1,3 +1,5 @@
+import { presentationOf } from './kinds.js'
+
 /**
  * Page form values -> existing MwWorkbenchRequest contract.
  * Keep the host contract unchanged; identity is bound by workspace.js after adaptation.
@@ -24,14 +26,12 @@ export function normalizeRequest(action, input = {}, kind) {
   if (action === 'messages.query') {
     return { ...context, ...values, from: values.from || 'latest', ...(values.from === 'key' && values.keyContains === undefined ? { keyContains: values.key } : {}) }
   }
-  if (action === 'messages.send' && kind === 'rabbitmq') {
-    // The form names a queue. RabbitMQ's existing driver publishes through an exchange.
+  if (action === 'messages.send' && presentationOf(kind).publishModel === 'queue-route') {
     return { ...context, ...values, topic: 'amq.default', routingKey: values.routingKey || values.topic }
   }
   if (action === 'messages.resend') {
     if (!values.message || typeof values.message !== 'object') throw new Error('重发需要完整消息内容')
-    if (kind === 'rabbitmq') {
-      // Omit targetTopic so the existing driver uses the default exchange and queue route.
+    if (presentationOf(kind).publishModel === 'queue-route') {
       return { ...context, message: { ...values.message, topic: values.routingKey || values.targetTopic || values.message.topic } }
     }
     return { ...context, message: values.message, ...(values.targetTopic ? { targetTopic: values.targetTopic } : {}) }

@@ -1,4 +1,4 @@
-import './register-db-alias.mjs'
+import './register-driver-manifests.fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const { normalizeConfig, resolveConfig } = await import('@db/sql-intelligence/configuration/index.js')

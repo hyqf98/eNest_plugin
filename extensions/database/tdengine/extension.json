@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1, "target": "database", "id": "tdengine", "name": "TDengine", "version": "0.0.1", "apiVersion": 1,
+  "entry": "backend/index.cjs",
+  "descriptor": {
+    "label": "TDengine", "family": "tdengine", "language": "sql", "transport": "websocket", "defaultPort": 6041,
+    "capabilities": {
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}
+    },
+    "connectionFields": [{"key":"uri","label":"WebSocket 地址","placeholder":"ws://host:6041"},{"key":"ssl","label":"TLS 加密连接","type":"checkbox"}],
+    "queryTemplates": [
+      {"label":"超级表按时间窗口聚合","text":"SELECT _wstart, AVG(value)\nFROM stable_name\nWHERE ts >= NOW - 1h\nINTERVAL(1m);"},
+      {"label":"查看超级表","text":"SHOW STABLES;"}, {"label":"查看子表与标签","text":"SHOW TAGS FROM table_name;"}
+    ],
+    "editor": {
+      "mode":"sql",
+      "quote":"`", "qualifier":"database", "keywords":["INTERVAL","SLIDING","FILL","STABLE","TAGS","STATE_WINDOW","SESSION","PARTITION"],
+      "functions":[{"name":"FIRST","parameters":["expression"]},{"name":"LAST","parameters":["expression"]},{"name":"DIFF","parameters":["expression"]},{"name":"TBNAME","parameters":[]}]
+    }
+  }
+}

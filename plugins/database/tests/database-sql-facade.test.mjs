@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import './register-db-alias.mjs'
 
 const stored = new Map()
-globalThis.window = { enest: { storage: { set: async (key, value) => { stored.set(key, structuredClone(value)); return true } } } }
+const save = async (key, value) => { stored.set(key, structuredClone(value)); return true }
+globalThis.window = { enest: { storage: { get: async key => stored.get(key), set: save, commit: async operations => Promise.all(operations.map(({ key, value }) => save(key, value))), flush: async () => {} } } }
 const facade = await import('@db/completion.js')
-const { state, flushPendingPersist } = await import('@db/store.js')
+const { state, flushPendingPersist, loadAll } = await import('@db/store.js')
+await loadAll()
 let opened = 0
 await facade.configureCompletionRuntime({ open: async () => { opened++; return {} }, close: async () => {} })
 const scope = { connectionId: 'first', consoleId: 'query', dialect: 'mysql', database: 'orders', connected: false }

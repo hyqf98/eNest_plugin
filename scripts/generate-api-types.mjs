@@ -11,7 +11,29 @@ const check = process.argv.includes('--check')
 let ts
 try { ts = createRequire(join(repository,'package.json'))('typescript') }
 catch { ts = createRequire(join(host,'package.json'))('typescript') }
-const files = [join(host,'src/preload/pluginPreload.ts'), ...fs.readdirSync(join(host,'src/shared/types')).filter(x=>x.endsWith('.ts')).sort().map(x=>join(host,'src/shared/types',x))]
+const typesRoot = join(host, 'src/shared/types')
+const declarationGroups = new Map([
+ ['ipc.ts', ['shellEvents', 'orbRail', 'proxy', 'pluginSave', 'account', 'update', 'pluginEvents', 'install', 'pluginRpc', 'development', 'permissions'].map(name => `ipc/${name}.ts`)],
+ ['plugin.ts', [
+  'plugin/permissions.ts', 'locale.ts', 'plugin/screen.ts', 'plugin/features.ts', 'plugin/presentation.ts',
+  'plugin/contributions.ts', 'plugin/manifest.ts', 'plugin/market.ts', 'plugin/development.ts', 'plugin/marketInstall.ts',
+  'plugin/tabs.ts', 'appearanceRegistration.ts', 'proxy.ts', 'quickPreferences.ts', 'splashAppearance.ts',
+  'plugin/session.ts', 'generalSettings.ts', 'accountProfile.ts', 'appData.ts', 'plugin/paths.ts',
+  'plugin/launchSettings.ts', 'plugin/lifecycle.ts', 'plugin/backend.ts',
+ ]],
+ ['pluginApi.ts', ['pluginApi/events.ts', 'pluginApi/network.ts', 'pluginApi/system.ts']],
+])
+function declarationFiles(directory, prefix = '') {
+ return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+  const name = `${prefix}${entry.name}`
+  return entry.isDirectory() ? declarationFiles(join(directory, entry.name), `${name}/`) : entry.isFile() && name.endsWith('.ts') ? [name] : []
+ })
+}
+const grouped = new Set([...declarationGroups.values()].flat())
+const files = [join(host,'src/preload/entries/pluginPreload.ts'), ...[...new Set([...declarationFiles(typesRoot), ...declarationGroups.keys()])].sort()
+ .filter(name => !grouped.has(name))
+ .flatMap(name => [...declarationGroups.get(name) ?? [], ...(fs.existsSync(join(typesRoot, name)) ? [name] : [])])
+ .map(name => join(typesRoot, name))]
 const declarations = new Map()
 for(const file of files){
  const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true)
@@ -57,23 +79,23 @@ const policyPath=join(repository,'docs/plugin-permission-policy.json')
 if(check){if(!fs.existsSync(policyPath)||fs.readFileSync(policyPath,'utf8')!==policyText){console.error('Plugin permission policy snapshot is out of date');stale=true}}
 else fs.writeFileSync(policyPath,policyText)
 const sdkSchema=join(repository,'packages/plugin-sdk/src/manifest-schema.json')
-const mcpValidatorSource=fs.readFileSync(join(host,'src/shared/mcpTools.ts'),'utf8')
+const mcpValidatorSource=fs.readFileSync(join(host,'src/shared/mcp/tools.ts'),'utf8')
 const mcpValidatorText='/** Generated from the host shared MCP declaration validator. Do not edit. */\n'+ts.transpileModule(mcpValidatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
 const mcpValidatorPath=join(repository,'packages/plugin-sdk/src/mcp-tools.mjs')
 if(check){if(!fs.existsSync(mcpValidatorPath)||fs.readFileSync(mcpValidatorPath,'utf8')!==mcpValidatorText){console.error(`Out of date: ${mcpValidatorPath}`);stale=true}}
 else fs.writeFileSync(mcpValidatorPath,mcpValidatorText)
-const commandValidatorSource=fs.readFileSync(join(host,'src/shared/pluginCommands.ts'),'utf8')
+const commandValidatorSource=fs.readFileSync(join(host,'src/shared/plugin/commands.ts'),'utf8')
 const commandValidatorText='/** Generated from the host shared launch declaration validator. Do not edit. */\n'+ts.transpileModule(commandValidatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
 const commandValidatorPath=join(repository,'packages/plugin-sdk/src/plugin-commands.mjs')
 if(check){if(!fs.existsSync(commandValidatorPath)||fs.readFileSync(commandValidatorPath,'utf8')!==commandValidatorText){console.error(`Out of date: ${commandValidatorPath}`);stale=true}}
 else fs.writeFileSync(commandValidatorPath,commandValidatorText)
-const marketAssetSource=fs.readFileSync(join(host,'src/shared/pluginMarketAssets.ts'),'utf8')
+const marketAssetSource=fs.readFileSync(join(host,'src/shared/plugin/marketAssets.ts'),'utf8')
 const marketAssetText='/** Generated from the host shared market asset standard (icon and screenshot). Do not edit. */\n'+ts.transpileModule(marketAssetSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
 const marketAssetPath=join(repository,'packages/plugin-sdk/src/market-assets.mjs')
 if(check){if(!fs.existsSync(marketAssetPath)||fs.readFileSync(marketAssetPath,'utf8')!==marketAssetText){console.error(`Out of date: ${marketAssetPath}`);stale=true}}
 else fs.writeFileSync(marketAssetPath,marketAssetText)
 const schemaText=JSON.stringify(schema,null,2)+'\n'
-for(const schemaCopy of [join(host,'src/shared/pluginManifest.schema.json'),sdkSchema]){
+for(const schemaCopy of [join(host,'src/shared/plugin/schemas/plugin-manifest.schema.json'),sdkSchema]){
  if(check){if(!fs.existsSync(schemaCopy)||fs.readFileSync(schemaCopy,'utf8')!==schemaText){console.error(`Out of date: ${schemaCopy}`);stale=true}}
  else fs.writeFileSync(schemaCopy,schemaText)
 }

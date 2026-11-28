@@ -191,8 +191,10 @@ const SqlConfirmImpl = createComponentImplementation(
           <span className="dbai-confirm-badge">写操作确认</span>
           <code className="dbai-confirm-tool">{props.tool}</code>
         </div>
-        <p className="dbai-confirm-summary">{props.summary}</p>
-        {props.sql ? <pre className="dbai-confirm-sql">{props.sql}</pre> : null}
+        <div className="dbai-confirm-body">
+          <p className="dbai-confirm-summary">{props.summary}</p>
+          {props.sql ? <pre className="dbai-confirm-sql">{props.sql}</pre> : null}
+        </div>
         <div className="dbai-confirm-actions">
           {props.sql && props.onOpenInEditor ? <button type="button" className="dbai-btn ghost" onClick={() => props.onOpenInEditor()}>在编辑器打开</button> : null}
           <span className="dbai-confirm-spacer" />

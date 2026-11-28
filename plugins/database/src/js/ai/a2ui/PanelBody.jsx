@@ -192,6 +192,33 @@ function SurfaceList({ host, ids }) {
   return <div className="dbai-surfaces">{surfaces.map((s) => <A2uiSurface key={s.id} surface={s} />)}</div>
 }
 
+/* ── 思考行（对齐 DSH ReasoningRow）── */
+
+/**
+ * 思维链折叠行：默认收起只显示「已思考 Ns」/「思考中…」，
+ * 展开后按 markdown 渲染 reasoning 正文。与回答正文分离，不混进气泡。
+ */
+function ReasoningRow({ text, streaming }) {
+  const [open, setOpen] = useState(false)
+  const seconds = useMemo(() => {
+    // 粗略估算：中文约 3 字/秒；仅作标题上的量感提示，不追求精确。
+    const n = Math.round((text?.length || 0) / 3)
+    return n > 0 ? n : 0
+  }, [text])
+  if (!text) return null
+  const label = streaming ? '思考中…' : seconds ? `已思考 ${seconds}s` : '已思考'
+  return (
+    <div className={`dbai-reason${open ? ' open' : ''}`}>
+      <button type="button" className="dbai-reason-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className="dbai-reason-dot" aria-hidden="true" />
+        <span className="dbai-reason-label">{label}</span>
+        <span className="dbai-reason-chevron" aria-hidden="true">›</span>
+      </button>
+      {open ? <div className="dbai-reason-body">{text}</div> : null}
+    </div>
+  )
+}
+
 /* ── 空态引导 ── */
 
 function EmptyState({ connection, onSuggest }) {
@@ -240,6 +267,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
         if (message.role === 'assistant') {
           return (
             <div key={i} className="dbai-msg assistant">
+              {message.reasoning ? <ReasoningRow text={message.reasoning} /> : null}
               {message.surfaces?.length ? <SurfaceList host={host} ids={message.surfaces} /> : null}
               {message.content ? <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} /> : null}
             </div>
@@ -263,6 +291,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
       {live?.phase === 'streaming' || live?.turnEntries?.length ? (
         <div>
           {live.turnEntries?.length ? <TurnBlock message={{ toolCalls: live.turnEntries, ms: null }} liveEntry /> : null}
+          {live.reasoning ? <ReasoningRow text={live.reasoning} streaming={live.phase === 'streaming' && !live.text} /> : null}
           {live.phase === 'streaming' && live.text ? (
             <div className="dbai-msg assistant streaming">
               <div className="dbai-md dbai-stream-text">{live.text}<span className="dbai-cursor" /></div>

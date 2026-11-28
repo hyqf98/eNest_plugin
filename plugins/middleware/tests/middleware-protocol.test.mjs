@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { normalizeRequest, normalizeQueryMode } from '../src/js/protocol.js'
+import { initKinds } from '../src/js/kinds.js'
+
+const rabbit = JSON.parse(readFileSync(new URL('../../../extensions/middleware/rabbitmq/extension.json', import.meta.url), 'utf8')).descriptor
+globalThis.enest = { backend: { call: async () => [rabbit] } }
+await initKinds()
+delete globalThis.enest
 
 // Expectations match src/shared/types/mw-workbench.ts and mwService.ts dispatch,
 // including nested payloads passed unchanged to the existing driver methods.

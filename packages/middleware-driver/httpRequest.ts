@@ -17,6 +17,7 @@ export interface MwHttpOptions {
   cookie?: string
   /** 内网自签证书（rmq mgmt TLS / dashboard）常见，默认关 */
   insecureTls?: boolean
+  signal?: AbortSignal
 }
 
 export interface MwHttpResponse {
@@ -44,6 +45,7 @@ function once(
         port: url.port || (isHttps ? 443 : 80),
         path: `${url.pathname}${url.search}`,
         method: opts.method ?? 'GET',
+        signal: opts.signal,
         headers,
         ...(isHttps ? { rejectUnauthorized: opts.insecureTls === true ? false : true } : {})
       },

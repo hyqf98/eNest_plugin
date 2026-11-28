@@ -123,6 +123,7 @@
     if (typeof TermCtor === 'function') {
       const term = new TermCtor({
         cursorBlink: true,
+        cursorInactiveStyle: 'none',
         fontSize,
         fontFamily,
         scrollback: 5000,
@@ -141,32 +142,40 @@
       }
       term.open(container)
       // OSC shell integration is session-local. Never infer password/TUI input as commands.
-      let prompt = null
+      let prompt = null, promptOpen = false
       let cwd = ''
       let commandRevision = 0, promptId = 0, parsing = 0, composing = false, pendingEcho = null, disposed = false
       const notifyCommandState = reason => handlers?.onCommandState?.({ reason, revision: commandRevision })
+      const markPrompt = () => {
+        prompt?.marker?.dispose()
+        const buffer = term.buffer.active
+        prompt = { row:buffer.baseY + buffer.cursorY, column:buffer.cursorX, marker:term.registerMarker?.(0) }
+      }
+      const clearPrompt = () => { prompt?.marker?.dispose(); prompt = null }
       term.parser.registerOscHandler(133, (data) => {
-        const kind = data.split(';')[0]
+        const [kind, identity] = data.split(';'), expected = handlers?.promptToken?.()
+        if (handlers?.promptToken && (!expected || identity !== expected)) return true
         commandRevision++
-        if (kind === 'B') { prompt = { row: term.buffer.active.baseY + term.buffer.active.cursorY, column: term.buffer.active.cursorX }; promptId++; pendingEcho = null }
-        else if (kind === 'A' || kind === 'C' || kind === 'D') { prompt = null; pendingEcho = null }
+        if (kind === 'A') { promptId++; promptOpen = true; clearPrompt(); pendingEcho = null }
+        else if (kind === 'B' && (promptOpen || !expected)) { if (!promptOpen) promptId++; promptOpen = true; markPrompt(); pendingEcho = null }
+        else if (kind === 'C' || kind === 'D') { promptOpen = false; clearPrompt(); pendingEcho = null }
         return true
       })
       term.parser.registerOscHandler(7, (data) => {
-        try { cwd = decodeURIComponent(new URL(data).pathname) } catch { /* nonstandard shell */ }
+        try {const url=new URL(data);cwd=url.protocol==='file:'&&!url.search&&!url.hash?decodeURIComponent(url.pathname):''} catch {cwd=''}
         return true
       })
       const readBufferCommand = () => {
         const buffer = term.buffer.active
-        if (!prompt || buffer.type === 'alternate') return null
-        const row = buffer.baseY + buffer.cursorY
-        if (row < prompt.row || row - prompt.row > 20) return null
+        if (!prompt || buffer.type === 'alternate' || prompt.marker?.isDisposed) return null
+        const row = buffer.baseY + buffer.cursorY, startRow = prompt.marker?.line ?? prompt.row
+        if (row < startRow || row - startRow > 20) return null
         let text = '', cursor = 0, endRow = row
-        while (endRow - prompt.row < 20 && buffer.getLine(endRow + 1)?.isWrapped) endRow++
-        for (let y = prompt.row; y <= endRow; y++) {
+        while (endRow - startRow < 20 && buffer.getLine(endRow + 1)?.isWrapped) endRow++
+        for (let y = startRow; y <= endRow; y++) {
           const line = buffer.getLine(y)
           if (!line) return null
-          const start = y === prompt.row ? prompt.column : 0
+          const start = y === startRow ? prompt.column : 0
           let end = term.cols
           if (buffer.getLine(y + 1)?.isWrapped) {
             // xterm leaves a null-width-one cell when a wide glyph cannot fit at the right edge.
@@ -186,7 +195,7 @@
       }
       const readCommand = () => !parsing && !composing && !pendingEcho ? readBufferCommand() : null
       const signature = snapshot => snapshot ? JSON.stringify([snapshot.promptId, snapshot.text, snapshot.cursor]) : ''
-      const invalidateCommand = () => { prompt = null; pendingEcho = null; commandRevision++; notifyCommandState('invalidated') }
+      const invalidateCommand = () => { clearPrompt(); promptOpen = false; pendingEcho = null; commandRevision++; notifyCommandState('invalidated') }
       const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null
       const expectEcho = snapshots => {
         const unique = [...new Map(snapshots.map(snapshot => [signature(snapshot), snapshot])).values()].slice(0, 16)
@@ -219,7 +228,7 @@
       }
       const afterWrite = () => {
         parsing = Math.max(0, parsing - 1)
-        if (disposed) return
+        if (disposed || parsing) return
         const current = readBufferCommand()
         if (pendingEcho && current) {
           if (pendingEcho.expected && [pendingEcho.expected, ...(pendingEcho.alternatives || [])].some(expected => signature(current) === signature(expected)) || pendingEcho.previous !== undefined && signature(current) !== pendingEcho.previous) pendingEcho = null
@@ -281,16 +290,22 @@
         return false
       }
 
+      let lastSize = ''
       const resizeNow = () => {
         if (!container.clientWidth || !container.clientHeight) return
-        const previousCols = term.cols
+        const previousCols = term.cols, before = readCommand()
         try {
           if (fit) fit.fit()
         } catch { /* ignore */ }
         const cols = term.cols || 80
         const rows = term.rows || 24
-        if (previousCols !== cols) invalidateCommand()
-        if (handlers && handlers.onResize) handlers.onResize(cols, rows)
+        if (previousCols !== cols) {
+          if (before && !before.text && term.buffer.active.type === 'normal') {
+            markPrompt(); commandRevision++; notifyCommandState('resize')
+          } else { clearPrompt(); pendingEcho = null; commandRevision++; notifyCommandState('resize') }
+        }
+        const size = `${cols}:${rows}`
+        if (size !== lastSize) { lastSize = size; handlers?.onResize?.(cols, rows) }
       }
 
       // 只有读到的值真的变了才写 term.options。每次写入都会让 xterm 重排并改自己的 class，
@@ -345,6 +360,7 @@
       return {
         kind: 'xterm',
         readCommand,
+        commandOrigin() {return prompt && {line:prompt.marker?.line??prompt.row,column:prompt.column}},
         invalidateCommand,
         noteInput,
         getCwd() { return cwd },

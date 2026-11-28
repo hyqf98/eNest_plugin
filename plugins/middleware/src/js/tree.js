@@ -4,7 +4,7 @@
  * 点击 = 打开/激活 Tab；右键菜单 = 打开/编辑/复制配置/切换只读/删除（confirmDanger 两段式）
  * 底部 ⊕ 新建连接；#resizer-tree 拖宽持久化 store.ui.treeWidth
  */
-import { kindLabel, kindDot, kindList } from './kinds.js'
+import { kindLabel, kindDot, kindList, pathValue, presentationOf, connectionFieldsOf } from './kinds.js'
 import { emptyState, envChip, showContextMenu, confirmDanger, escapeHtml } from './components.js'
 import api from './api.js'
 import store from './store.js'
@@ -22,7 +22,8 @@ export function renderTree() {
   if (!root) return
   const focused = document.activeElement?.id === 'connection-search'
   const selection = focused ? document.activeElement.selectionStart : null
-  const showSearch = !isCompact() && store.connections.length > 0
+  const installed = kindList()
+  const showSearch = !isCompact() && store.connections.some(connection => installed.some(driver => driver.kind === connection.kind))
   const query = showSearch ? searchText.trim().toLowerCase() : ''
   root.innerHTML = ''
 
@@ -33,6 +34,7 @@ export function renderTree() {
   const headAdd = document.createElement('button')
   headAdd.type = 'button'
   headAdd.title = '新建连接'
+  headAdd.disabled = installed.length === 0
   headAdd.textContent = '＋'
   headAdd.addEventListener('click', () => {
     import('./connections.js').then(({ openConnectionDrawer }) => openConnectionDrawer())
@@ -52,10 +54,9 @@ export function renderTree() {
   const scroll = document.createElement('div')
   scroll.className = 'tree-scroll'
 
-  const groups = new Map(kindList().map((d) => [d.kind, []]))
+  const groups = new Map(installed.map((d) => [d.kind, []]))
   for (const conn of store.connections) {
-    if (!groups.has(conn.kind)) groups.set(conn.kind, [])
-    groups.get(conn.kind).push(conn)
+    groups.get(conn.kind)?.push(conn)
   }
 
   for (const kind of groups.keys()) {
@@ -87,7 +88,7 @@ export function renderTree() {
     scroll.appendChild(group)
   }
 
-  if (!scroll.childElementCount) scroll.append(emptyState(query ? '没有匹配的连接' : '暂无连接'))
+  if (!scroll.childElementCount) scroll.append(emptyState(query ? '没有匹配的连接' : installed.length ? '暂无连接' : '先从驱动市场安装驱动'))
   root.appendChild(scroll)
 
   // 新建入口只在树头留一个“＋”：底部再放一条同名按钮会让同一动作出现两处。
@@ -97,7 +98,10 @@ export function renderTree() {
   settings.className = 'tree-foot-btn'; settings.textContent = '设置'; settings.dataset.openSettings = ''
   settings.title = '界面主题、快捷键与输入提示'
   settings.onclick = () => { closeNavigation(); openSettings() }
-  foot.append(settings)
+  const market = document.createElement('button')
+  market.type = 'button'; market.className = 'tree-foot-btn'; market.textContent = '驱动市场'
+  market.onclick = () => { closeNavigation(); void import('./extensions.js').then(({ showDriverMarket }) => showDriverMarket()).catch(error => api.toast(error.message, 'error')) }
+  foot.append(market, settings)
   root.appendChild(foot)
 
   bindTreeResize()
@@ -129,12 +133,12 @@ function renderTreeItem(conn) {
     lock.title = '只读'
     item.appendChild(lock)
   }
-  // MQTT 未启用 EMQX 适配 → 能力受限标记
-  if (conn.kind === 'mqtt' && !(conn.emqx && conn.emqx.enabled)) {
+  const badge = presentationOf(conn.kind).integrationBadge
+  if (badge && !pathValue(conn, badge.field)) {
     const half = document.createElement('span')
     half.className = 'lock'
     half.textContent = '◐'
-    half.title = 'EMQX 适配未启用，管理能力受限'
+    half.title = badge.missingLabel
     item.appendChild(half)
   }
 
@@ -239,11 +243,9 @@ async function removeConnectionFlow(conn) {
       await api.vault.remove(conn.secretRef)
     } catch { /* host lag 不阻断本地删除 */ }
   }
-  if (conn.kind === 'mqtt' && conn.emqx?.apiSecretRef && conn.emqx.apiSecretRef !== conn.secretRef) {
-    try {
-      await api.vault.remove(conn.emqx.apiSecretRef)
-    } catch { /* ignore */ }
-  }
+  const refs = new Set(connectionFieldsOf(conn.kind).filter(field => field.secretRefPath).map(field => pathValue(conn, field.secretRefPath)))
+  refs.delete(conn.secretRef)
+  await Promise.allSettled([...refs].filter(Boolean).map(ref => api.vault.remove(ref)))
   if (store.tabs.includes(conn.id)) closeConnTab(conn.id)
   await api.forgetConnection(conn.id).catch(() => {})
   forgetStatus(conn.id)

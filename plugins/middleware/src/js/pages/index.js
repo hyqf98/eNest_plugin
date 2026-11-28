@@ -5,6 +5,6 @@ export const PAGES = [
   { id: 'messages', title: '消息', kinds: null, page: () => import('./messages.js') },
   { id: 'groups', title: '消费组 · 订阅', kinds: null, page: () => import('./groups.js') },
   { id: 'monitor', title: '监控', kinds: null, page: () => import('./monitor.js') },
-  { id: 'trace', title: '轨迹', kinds: ['rocketmq'], page: () => import('./trace.js') },
+  { id: 'trace', title: '轨迹', capability: 'trace', page: () => import('./trace.js') },
   { id: 'publish', title: '发消息', kinds: null, page: () => import('./publish.js') }
 ]

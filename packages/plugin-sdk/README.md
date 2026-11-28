@@ -139,7 +139,7 @@ packages/plugin-sdk/
 ├── index.d.ts             # 从壳 preload/shared 生成，勿手改
 ├── src/
 │   ├── manifest-schema.json# 插件仓 docs/plugin-manifest.schema.json 的自含复制
-│   ├── mcp-tools.mjs      # 从壳 shared/mcpTools.ts 生成的声明校验器
+│   ├── mcp-tools.mjs      # 从壳 src/shared/mcp/tools.ts 生成的声明校验器
 │   └── validate.mjs        # validateManifest / validateManifestFile
 └── bin/
     └── enest-validate.mjs  # CLI（pretty 错误、exit 1）

@@ -1,0 +1,11 @@
+{
+  "format": "enest.ssh.command-pack", "schemaVersion": 1,
+  "id": "user.print", "version": "1.0.0", "name": "我的打印命令",
+  "target": { "os": ["macos", "linux"], "shell": ["bash", "zsh"] },
+  "commands": [{
+    "id": "print-pair", "name": "printf", "template": "printf '%s %s\\n' {first} {second}",
+    "description": { "zh": "打印两个参数", "en": "Print two arguments" },
+    "aliases": ["输出一对", "print pair"],
+    "placeholders": [{ "key": "first", "type": "text", "required": true }, { "key": "second", "type": "text", "required": true }]
+  }]
+}

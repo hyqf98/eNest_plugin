@@ -222,7 +222,14 @@ export function createAgent(ui) {
         // 2) 无工具调用：最终回答（text 为去掉 A2UI 块的纯文本），落库退出
         if (!result.toolCalls.length) {
           const a2uiMessages = ui.takeA2ui?.() || []
-          session.messages.push({ role: 'assistant', content: text || result.content, at: Date.now(), ...(a2uiMessages.length ? { a2ui: a2uiMessages, surfaces: surfacesOf(a2uiMessages) } : {}) })
+          session.messages.push({
+            role: 'assistant',
+            content: text || result.content,
+            at: Date.now(),
+            // 思维链随消息落库，切会话回放时思考行仍可展开
+            ...(result.reasoning ? { reasoning: result.reasoning } : {}),
+            ...(a2uiMessages.length ? { a2ui: a2uiMessages, surfaces: surfacesOf(a2uiMessages) } : {})
+          })
           break
         }
 

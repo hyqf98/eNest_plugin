@@ -1,10 +1,11 @@
 /** Unified connection-bound work tabs. Hidden panels retain drafts, selection and results. */
 import { PAGES } from '@mw/pages/index.js'
-import { kindLabel, kindDot } from './kinds.js'
+import { kindLabel, kindDot, kindList, descriptorOf } from './kinds.js'
 import { el, emptyState, escapeHtml } from './components.js'
 import api from './api.js'
+import { extensionViews, hasDriverSettings, showSessionView, showDriverMarket, showDriverSettings } from './extensions.js'
 import store from './store.js'
-import { bindTaskApi } from './workspace.js'
+import { bindTaskApi, visiblePages } from './workspace.js'
 import { SessionCoordinator } from './sessionCoordinator.js'
 import { refreshStatus } from './status.js'
 
@@ -31,6 +32,10 @@ export function forgetSessionCaps(connectionId) {
   for (const key of [api.sessionKeyOf(connectionId), `mw:quick:${connectionId}`]) void sessions.invalidate(key)
   for (const collection of Object.values(surfacePanels)) for (const [id, record] of collection) if (record.connectionId === connectionId) disposePanel(id, collection)
 }
+export function applyDriverSettings(kind) {
+  for (const item of store.connections) if (item.kind === kind) forgetSessionCaps(item.id)
+  renderAll()
+}
 function disposePanel(id, collection = panels) {
   const record = collection.get(id)
   if (!record) return
@@ -48,13 +53,13 @@ export async function ensureSession(connectionId) {
   return { caps: info?.capabilities || {}, queryModes: info?.messageQueryModes || null }
 }
 
-export function visiblePages(kind) { return PAGES.filter(page => !page.kinds || page.kinds.includes(kind)) }
+const taskAvailable = task => task.pageId === 'settings' || visiblePages(store.getConnection(task.connectionId)?.kind).some(page => page.id === task.pageId)
 function notifyNavigation() { document.dispatchEvent(new CustomEvent('mw-navigation-changed')) }
 
 function renderTabs() {
   const root = document.getElementById('conn-tabs')
   root.replaceChildren()
-  for (const task of store.tasks) {
+  for (const task of store.tasks.filter(taskAvailable)) {
     const connection = store.getConnection(task.connectionId)
     const page = task.pageId === 'settings' ? { title: '设置' } : PAGES.find(page => page.id === task.pageId)
     if ((!connection && task.pageId !== 'settings') || !page) continue
@@ -81,7 +86,7 @@ function renderTabs() {
     })
     root.append(tab)
   }
-  if (!store.tasks.length) root.append(el('span', { class: 'tabs-placeholder' }, '工作区'))
+  if (!root.childElementCount) root.append(el('span', { class: 'tabs-placeholder' }, '工作区'))
 }
 
 export function closeTaskTab(id = store.activeTask) {
@@ -109,7 +114,8 @@ export function openSettings() { store.openTask(null, 'settings'); renderAll() }
 export function activateWithPage(connectionId, pageId) {
   const connection = store.getConnection(connectionId)
   if (!connection) return
-  const target = pageId || store.ui.lastPage[connectionId] || 'overview'
+  const recorded = pageId || store.ui.lastPage[connectionId] || 'overview'
+  const target = !pageId && !visiblePages(connection.kind).some(page => page.id === recorded) ? 'overview' : recorded
   if (!visiblePages(connection.kind).some(page => page.id === target)) return
   activatedConnections.add(connectionId)
   store.openTask(connectionId, target)
@@ -119,12 +125,27 @@ export function activateWithPage(connectionId, pageId) {
 function renderContext(connection, task) {
   const root = document.getElementById('subnav')
   root.replaceChildren()
-  if (task?.pageId === 'settings') { root.append(el('span', { class: 'context-connection' }, '界面主题、快捷键与输入提示')); return }
+  if (task?.pageId === 'settings') { root.append(el('span', { class: 'context-connection' }, '界面主题、快捷键、输入提示与驱动设置')); return }
   if (!connection) return
   root.append(el('span', { class: 'context-connection', title: connection.name }, `${connection.name} · ${kindLabel(connection.kind)}`))
   for (const page of visiblePages(connection.kind)) {
     root.append(el('button', { class: page.id === task.pageId ? 'on' : '', 'data-page': page.id, onclick: () => activateWithPage(connection.id, page.id) }, page.title))
   }
+  const descriptor = descriptorOf(connection.kind)
+  if (appMode === 'shell' && hasDriverSettings(descriptor)) root.append(el('button', { onclick: () => {
+    void showDriverSettings(descriptor, () => applyDriverSettings(descriptor.kind)).catch(error => api.toast(error.message, 'error'))
+  } }, '驱动设置'))
+  for (const view of extensionViews(descriptor)) root.append(el('button', { onclick: () => {
+    const collection = panels
+    const visibleMode = appMode
+    const selected = task?.id
+    const isCurrent = () => collection === panels && store.activeTask === selected && descriptorOf(connection.kind) === descriptor
+    void ensureSession(connection.id).then(() => {
+      if (!isCurrent()) return
+      const scopedApi = bindTaskApi(api, sessionKeyFor(connection.id), { isAlive: isCurrent, mode: visibleMode, readOnly: connection.readOnly, kind: connection.kind })
+      return showSessionView(descriptor, view, scopedApi, isCurrent)
+    }).catch(error => api.toast(error.message, 'error'))
+  } }, view.title))
   root.append(el('span', { class: 'subnav-right' }, appMode === 'quick' || connection.readOnly ? '只读' : '可读写'))
 }
 
@@ -137,7 +158,7 @@ async function mountSettings(task) {
     const module = await import('@mw/pages/settings.js')
     if (!record.alive) return
     record.instance = Object.create(module.default)
-    record.instance.render(node, { store, api })
+    record.instance.render(node, { store, api, applyDriverSettings })
   } catch (error) { if (record.alive) node.textContent = `无法打开设置：${error.message}` }
 }
 
@@ -184,13 +205,14 @@ async function mountTask(task, connection) {
 }
 
 export function renderAll() {
-  for (const collection of allPanels()) for (const [id] of collection) if (!store.tasks.some(task => task.id === id)) disposePanel(id, collection)
+  const availableTasks = store.tasks.filter(taskAvailable)
+  for (const collection of allPanels()) for (const [id] of collection) if (!availableTasks.some(task => task.id === id)) disposePanel(id, collection)
   renderTabs()
-  const task = store.tasks.find(task => task.id === store.activeTask)
+  const task = availableTasks.find(task => task.id === store.activeTask)
   const connection = store.getConnection(task?.connectionId)
   renderContext(connection, task)
   // 没有工作标签时，标签条与子导航只有空壳：收起它们，把整块画布留给空态。
-  document.querySelector('.content')?.classList.toggle('is-idle', !store.tasks.length)
+  document.querySelector('.content')?.classList.toggle('is-idle', !availableTasks.length)
   for (const collection of allPanels()) for (const [id, panel] of collection) panel.node.hidden = id !== task?.id || collection !== panels && collection !== sharedPanels
   document.getElementById('workspace-empty')?.remove()
   if (task?.pageId === 'settings') {
@@ -198,11 +220,15 @@ export function renderAll() {
   } else if (task && connection) {
     void mountTask(task, connection)
   } else {
-    const hasConnections = store.connections.length > 0
-    const empty = emptyState(hasConnections ? '未打开连接' : '暂无连接', {
+    const hasDrivers = kindList().length > 0
+    const hasConnections = store.connections.some(item => descriptorOf(item.kind))
+    const empty = emptyState(hasConnections ? '未打开连接' : hasDrivers ? '暂无连接' : '暂无可用驱动', {
       id: 'workspace-empty',
-      hint: hasConnections ? '打开连接导航，选择要查看的连接。' : '新建连接后即可查看消息和监控数据。',
-      action: el('button', { class: 'btn primary', onclick: () => import('./connections.js').then(module => module.openConnectionDrawer()) }, '新建连接')
+      hint: hasConnections ? '打开连接导航，选择要查看的连接。' : hasDrivers ? '新建连接后即可查看消息和监控数据。' : '从驱动市场安装并启用需要的驱动。',
+      action: el('button', { class: 'btn primary', onclick: () => {
+        const open = hasDrivers ? import('./connections.js').then(module => module.openConnectionDrawer()) : showDriverMarket()
+        void open.catch(error => api.toast(error.message, 'error'))
+      } }, hasDrivers ? '新建连接' : '打开驱动市场')
     })
     document.getElementById('page-host').append(empty)
   }

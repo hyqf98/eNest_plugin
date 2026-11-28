@@ -1,11 +1,29 @@
 import { readFileSync, statSync } from 'node:fs'
-import { extname } from 'node:path'
+import { readdir, realpath, unlink } from 'node:fs/promises'
+import { extname, join, posix } from 'node:path'
 import { assertMediaPaths, localFile, MAX_README_BYTES } from './plugin-contract.mjs'
-// 由 generate-api-types.mjs 从宿主 src/shared/pluginMarketAssets.ts 生成：两仓用同一套素材标准。
+// 由 generate-api-types.mjs 从宿主 src/shared/plugin/marketAssets.ts 生成：两仓用同一套素材标准。
 import { pluginIconIssues, pluginScreenshotIssues } from '../packages/plugin-sdk/src/market-assets.mjs'
 
 export function markdownImagePaths(text) {
   return [...text.matchAll(/!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g)].map(match => match[1] || match[2])
+}
+
+export async function trimUnusedGalleryImages(manifest, directory) {
+  const root = await realpath(directory)
+  const readme = readFileSync(localFile(directory, manifest.market.readme), 'utf8')
+  const keep = new Set([...manifest.market.screenshots, ...markdownImagePaths(readme).map(path => posix.join(posix.dirname(manifest.market.readme), path))])
+  async function visit(prefix) {
+    const folder = join(root, prefix)
+    if (await realpath(folder) !== folder) throw new Error(`Unsafe gallery directory: ${prefix}`)
+    for (const entry of await readdir(folder, { withFileTypes: true })) {
+      const path = posix.join(prefix, entry.name)
+      if (entry.isSymbolicLink()) throw new Error(`Symbolic links are not allowed: ${path}`)
+      if (entry.isDirectory()) await visit(path)
+      else if (entry.isFile() && /\.(?:png|jpe?g|webp)$/i.test(path) && !keep.has(path)) await unlink(localFile(directory, path))
+    }
+  }
+  if (manifest.market.screenshots.length) await visit('assets/market/screenshots')
 }
 
 /**

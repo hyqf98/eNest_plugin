@@ -9,38 +9,25 @@ const commonFunctions = [
   { name: 'LOWER', parameters: ['text'], returns: 'string' },
   { name: 'UPPER', parameters: ['text'], returns: 'string' }
 ]
-const definitions = {
-  mysql: { quote: '`', qualifier: 'database', functions: [{ name: 'IFNULL', parameters: ['value', 'fallback'] }, { name: 'DATE_FORMAT', parameters: ['date', 'format'] }, { name: 'NOW', parameters: [] }] },
-  mariadb: { base: 'mysql' }, tidb: { base: 'mysql' }, oceanbase: { base: 'mysql' }, doris: { base: 'mysql' }, starrocks: { base: 'mysql' },
-  postgres: { quote: '"', fold: 'lower', functions: [{ name: 'DATE_TRUNC', parameters: ['precision', 'timestamp'], returns: 'temporal' }, { name: 'STRING_AGG', parameters: ['value', 'delimiter'] }, { name: 'NOW', parameters: [] }], keywords: ['RETURNING', 'ILIKE', 'CONFLICT', 'LATERAL', 'FILTER', 'OVER'] },
-  postgresql: { base: 'postgres' }, timescale: { base: 'postgres' }, cockroachdb: { base: 'postgres' }, yugabytedb: { base: 'postgres' }, questdb: { base: 'postgres' },
-  sqlite: { quote: '"', functions: [{ name: 'STRFTIME', parameters: ['format', 'time', '...modifiers'] }, { name: 'DATETIME', parameters: ['time', '...modifiers'] }], keywords: ['PRAGMA', 'RETURNING', 'GLOB'] },
-  duckdb: { quote: '"', keywords: ['QUALIFY', 'EXCLUDE', 'REPLACE'] },
-  mssql: { quote: '[', pagination: 'top', keywords: ['TOP', 'OUTPUT', 'APPLY'] }, sqlserver: { base: 'mssql' },
-  oracle: { quote: '"', fold: 'upper', pagination: 'fetch', keywords: ['FETCH', 'FIRST', 'ROWS', 'ONLY', 'MINUS'] },
-  clickhouse: { quote: '`', keywords: ['PREWHERE', 'ARRAY', 'FINAL'] },
-  tdengine: { quote: '`', keywords: ['INTERVAL', 'SLIDING', 'FILL', 'STABLE'] },
-  influxql: { quote: '"', keywords: ['MEASUREMENTS', 'SLIMIT', 'FILL'] },
-  cassandra: { quote: '"', keywords: ['ALLOW', 'FILTERING', 'TTL'] }
-}
-const certifiedStructure = new Set(['mysql', 'postgres', 'sqlite'])
+const definitions = new Map()
 
-export function getDialect(value = 'mysql', options = {}) {
+export function getDialect(value = 'sql', options = {}) {
   const id = String(typeof value === 'object' ? value.id || value.dialectId : value).toLowerCase()
-  const definition = definitions[id]
+  const definition = options.definition || definitions.get(id)
   const baseId = definition?.base || id
-  const base = definitions[baseId] || {}
+  const base = definitions.get(baseId) || {}
   const descriptor = { ...base, ...definition, ...options }
   const known = !!definition
-  const quote = descriptor.quote || '"'
+  const quote = ['"', '`', '['].includes(descriptor.quote) ? descriptor.quote : '"'
   const reserved = new Set([...commonKeywords, ...(descriptor.keywords || []), 'TABLE', 'VIEW', 'USER', 'KEY', 'PRIMARY', 'REFERENCES', 'CREATE', 'ALTER', 'DROP'])
   if (['top', 'fetch'].includes(descriptor.pagination)) reserved.delete('LIMIT')
   return {
     id, baseId, known, family: 'sql', version: options.version || null,
     statementRules: { ...(descriptor.statementRules || {}) },
-    capabilities: { lexical: known, objects: known, scopes: certifiedStructure.has(id), projectionRewrite: certifiedStructure.has(id), relationships: known, signatures: known, diagnostics: certifiedStructure.has(id) },
+    capabilities: { lexical: true, objects: known, scopes: descriptor.structure === true, projectionRewrite: descriptor.structure === true, relationships: known, signatures: known, diagnostics: descriptor.structure === true },
     keywords: known ? [...reserved] : commonKeywords,
-    functions: known ? [...commonFunctions, ...(descriptor.functions || [])] : [],
+    extraKeywords: descriptor.keywords || [],
+    functions: [...commonFunctions, ...(descriptor.functions || [])],
     qualifier: descriptor.qualifier || 'schema',
     normalize(name, quoted = false) {
       const text = String(name || '')
@@ -52,17 +39,18 @@ export function getDialect(value = 'mysql', options = {}) {
       if (descriptor.fold && !quoted) return String(actual) === this.normalize(requested)
       return String(actual).toLowerCase() === String(requested).toLowerCase()
     },
-    quoteIdentifier(name) {
+    quoteIdentifier(name, typedQuote) {
       const text = String(name)
       const folded = descriptor.fold === 'lower' ? text.toLowerCase() : descriptor.fold === 'upper' ? text.toUpperCase() : text
-      if (/^[A-Za-z_][A-Za-z0-9_$]*$/.test(text) && !reserved.has(text.toUpperCase()) && text === folded) return text
-      const close = quote === '[' ? ']' : quote
-      return quote + text.split(close).join(close + close) + close
+      const opening = ['"', '`', '['].includes(typedQuote) ? typedQuote : quote
+      if (!typedQuote && /^[A-Za-z_][A-Za-z0-9_$]*$/.test(text) && !reserved.has(text.toUpperCase()) && text === folded) return text
+      const close = opening === '[' ? ']' : opening
+      return opening + text.split(close).join(close + close) + close
     },
     literal(value) {
       if (value === null) return 'NULL'
       if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-      if (typeof value === 'boolean') return id === 'sqlite' || descriptor.pagination === 'top' ? value ? '1' : '0' : value ? 'TRUE' : 'FALSE'
+      if (typeof value === 'boolean') return descriptor.booleanLiteral === 'integer' || descriptor.pagination === 'top' ? value ? '1' : '0' : value ? 'TRUE' : 'FALSE'
       return "'" + String(value).replaceAll("'", "''") + "'"
     },
     select(columns, table, limit) {
@@ -74,10 +62,15 @@ export function getDialect(value = 'mysql', options = {}) {
   }
 }
 
-export function listDialects() { return Object.keys(definitions).map(id => getDialect(id)) }
+export function listDialects() { return [...definitions.keys()].map(id => getDialect(id)) }
 
 /** A new dialect can be registered without changing providers. */
 export function registerDialect(id, definition) {
   if (!id || !definition || typeof definition !== 'object') throw new TypeError('方言定义无效')
-  definitions[id] = { ...definition }
+  definitions.set(id, { ...definition })
+}
+
+export function replaceRegisteredDialects(descriptors) {
+  definitions.clear()
+  for (const descriptor of descriptors) if (descriptor.language.toLowerCase() === 'sql' && descriptor.editor) registerDialect(descriptor.id, descriptor.editor)
 }

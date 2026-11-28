@@ -377,6 +377,8 @@
   "permissions": [
     "notify",
     "clipboard.write",
+    "fs.read",
+    "fs.write",
     "sys.sshAgent",
     "backend.node"
   ],

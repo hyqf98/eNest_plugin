@@ -9,6 +9,7 @@ export function createDatabaseApi(host) {
     if (method === 'db.test' || action === 'test') return 15_000
     if (method === 'db.importRun') return 600_000
     if (method.startsWith('db.pick')) return USER_INPUT_TIMEOUT
+    if (action === 'driver.view') return USER_INPUT_TIMEOUT
     if (method === 'db.execute' || action === 'execute') {
       const input = action ? args[0].input : args[0]
       return Math.max(250, Math.min(600_000, Number(input?.timeoutMs) || 30_000)) + 500

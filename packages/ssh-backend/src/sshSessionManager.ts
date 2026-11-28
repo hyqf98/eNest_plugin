@@ -45,8 +45,10 @@ import { openSshProxy } from './sshProxy'
 import { systemSnapshot, releaseSystemState } from './sshSystem'
 import { acquirePluginActivity } from './hostBridge'
 import { getRuntimeScope, type PluginRuntimeScope } from './runtimeScope'
+import { remoteShellStartup, type TerminalTarget } from './shellStartup'
 
 export interface SshSession {
+  target?: TerminalTarget
   scope: PluginRuntimeScope
   controller: AbortController
   releaseScopeActivity: () => void
@@ -340,23 +342,29 @@ export async function sshConnect(
       }
     }, cfg.readyTimeout)
 
-    // 打开 shell 通道（xterm 数据通道）
+    const startup = input.promptToken ? await remoteShellStartup(async command => {
+      const result = await sshExec(pluginId, { sessionId, command, timeoutMs: 2500 })
+      if (result.exitCode !== 0) throw Error('Unknown login shell')
+      return result.stdout
+    }, input.promptToken) : null
+    assertSessionCurrent(session)
     await ownedStep<void>(session, (resolve, reject) => {
-      client.shell(
-        { term: input.term || 'xterm-256color', cols: session.cols, rows: session.rows },
-        (err, channel) => {
+      const pty = { term: input.term || 'xterm-256color', cols: session.cols, rows: session.rows }
+      const attach = (err: Error | undefined, channel: ClientChannel) => {
           if (err) return reject(err)
           if (!isSessionCurrent(session)) { channel.destroy(); return reject(new Error('SSH session is closing')) }
           session.shell = channel
+          if (input.attachTerminal) { channel.pause(); channel.stderr.pause() }
           session.releaseActivity = acquirePluginActivity(pluginId, sessionId, 'SSH 连接')
-          const decoder = new StringDecoder('utf8')
-          channel.on('data', (data: Buffer) => {
+          const output = (decoder: StringDecoder) => (data: Buffer) => {
             emitToPlugin(pluginId, {
               type: 'ssh.data',
               sessionId,
               data: decoder.write(data)
             })
-          })
+          }
+          channel.on('data', output(new StringDecoder('utf8')))
+          channel.stderr.on('data', output(new StringDecoder('utf8')))
           channel.on('close', (code?: number | null, signal?: string) => {
             session.status = 'exited'
             stopMetrics(sessionId)
@@ -370,8 +378,13 @@ export async function sshConnect(
             sshDisconnect(pluginId, sessionId)
           })
           resolve()
-        }
-      )
+      }
+      if (startup) client.exec(startup.command, { pty }, (error, channel) => {
+        if (!isSessionCurrent(session)) { channel?.destroy(); return reject(new Error('SSH session is closing')) }
+        if (error) client.shell(pty, attach)
+        else { session.target = startup.target; attach(undefined, channel) }
+      })
+      else client.shell(pty, attach)
     })
 
     // The owner may have closed while the final channel callback was queued.
@@ -383,6 +396,7 @@ export async function sshConnect(
 
 function toInfo(s: SshSession): SshSessionInfo {
   return {
+    target: s.target,
     sessionId: s.sessionId,
     profileId: s.profileId,
     host: s.host,
@@ -403,6 +417,12 @@ function requireSession(sessionId: string | undefined | null): SshSession {
   if (!s) throw new Error(`ssh session not found: ${id}`)
   assertSessionCurrent(s)
   return s
+}
+
+export function sshAttach(pluginId: string, sessionId: string): boolean {
+  const shell = requireOwnedSshSession(pluginId, sessionId).shell
+  shell?.resume(); shell?.stderr.resume()
+  return true
 }
 
 export function sshWrite(pluginId: string, sessionId: string, data: string): boolean {

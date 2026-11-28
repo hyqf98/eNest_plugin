@@ -1,24 +1,22 @@
 /** RocketMQ 驱动：依赖用户已部署的 rocketmq-dashboard（经典 1.x/2.x，console-ng 同源 REST）。
  * 端点已按 apache/rocketmq-dashboard tag 2.1.0 controller 源码核实；无官方稳定性承诺，逐端点容错降级。
  * 运行于 mwUtility。 */
+import manifest from '../extension.json'
 import type {
   MwClient,
   MwConnectionConfig,
-  MwConnectionField,
   MwConsumerGroup,
   MwConsumerGroupDetail,
   MwMessage,
   MwMessageQueryInput,
   MwMessageSendInput,
   MwOverview,
-  MwMetricSpec,
-  MwPageColumns,
   MwTopic,
   MwTrace,
   MwTraceStep,
-  MwSendField,
   MwBindingCreateInput,
-  MwTopicCreateInput
+  MwTopicCreateInput,
+  MwDriverDescriptor
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
@@ -26,25 +24,7 @@ import { mwHttp, mwHttpJson, type MwHttpOptions } from '../../../../packages/mid
 
 const DEP_NOTE = '依赖 rocketmq-dashboard 接口，随其版本可能变化'
 
-const CAPS: Record<string, { state: 'available' | 'unsupported' | 'not-configured'; reason?: string }> = {
-  topicCrud: { state: 'available', reason: DEP_NOTE },
-  partitions: { state: 'available', reason: '对应读写队列数' },
-  exchanges: { state: 'unsupported', reason: 'RocketMQ 无交换机概念' },
-  bindings: { state: 'unsupported', reason: 'RocketMQ 无绑定概念' },
-  consumerGroups: { state: 'available', reason: DEP_NOTE },
-  offsetReset: { state: 'available', reason: '要求组内无活跃连接' },
-  clients: { state: 'available', reason: '消费组连接列表' },
-  clientKick: { state: 'unsupported', reason: 'dashboard 未提供断开连接接口' },
-  messageQuery: { state: 'available', reason: '按时间段/Key/MsgId 查询（无 offset 定位）' },
-  tail: { state: 'unsupported', reason: 'dashboard 无实时流接口；用「按时间段查询」轮询代替' },
-  publish: { state: 'available' },
-  resend: { state: 'available', reason: 'consumeMessageDirectly（按消费组重发）' },
-  trace: { state: 'available', reason: '消息轨迹（需 broker 开启 trace）' },
-  retained: { state: 'unsupported', reason: 'RocketMQ 无 retained 概念' },
-  configMgmt: { state: 'available', reason: 'topic 读写队列/perm 经 createOrUpdate 承载' },
-  monitor: { state: 'available', reason: DEP_NOTE },
-  dlqBrowse: { state: 'available', reason: '浏览 %DLQ%消费组 死信 topic 后重发' }
-}
+const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 
 interface RmqRuntime {
   base: string
@@ -54,40 +34,9 @@ interface RmqRuntime {
   clusterNames?: string[]
 }
 
-const CONNECTION_FIELDS: MwConnectionField[] = [
-  { key: 'dashboardUrl', label: 'rocketmq-dashboard 地址', type: 'text', required: true, pattern: 'https-url', placeholder: 'http://10.2.1.41:8080', tip: '经已部署的 dashboard 接口操作 · 默认端口 8080' },
-  { key: 'username', label: '用户名', type: 'text', placeholder: 'dashboard 账号（无鉴权可留空）', half: true },
-  { key: 'secret', label: '密码', type: 'password', vaultSlot: 'primary', half: true }
-]
 
-const PAGE_COLUMNS: MwPageColumns[] = [
-  { page: 'topics', columns: [
-    { key: 'name', title: 'TOPIC', format: 'mono', width: '30%' },
-    { key: 'type', title: '类型', format: 'type' },
-    { key: 'readQueueNums', title: '队列', format: 'num', from: 'extras' },
-    { key: 'messageCount', title: '消息数', format: 'compact' },
-    { key: 'totalSizeBytes', title: '大小', format: 'bytes' },
-    { key: 'lag', title: '堆积', format: 'lag' },
-    { key: 'lag', title: '健康', format: 'health' }
-  ] },
-  { page: 'groups', columns: [
-    { key: 'groupId', title: '消费组', format: 'mono', width: '28%' },
-    { key: 'state', title: '状态', format: 'chip' },
-    { key: 'members', title: '成员', format: 'num' },
-    { key: 'totalLag', title: '总堆积', format: 'lag' },
-    { key: 'topics', title: '订阅 Topic', format: 'num' }
-  ] }
-]
 
-const METRICS_SPEC: MwMetricSpec[] = [
-  { key: 'brokers', label: 'Broker', unit: 'count' },
-  { key: 'topics', label: 'Topic', unit: 'count' }
-]
 
-const SEND_FIELDS: MwSendField[] = [
-  { key: 'key', label: 'Key（可选）', type: 'text', placeholder: '消息 Key，可用于查询', half: true },
-  { key: 'tag', label: 'Tag（可选）', type: 'text', placeholder: '消息 Tag 过滤', half: true }
-]
 
 function rt(h: MwDriverHandle): RmqRuntime { return h.runtime as unknown as RmqRuntime }
 
@@ -198,16 +147,7 @@ function mapMessageView(view: Record<string, any>): MwMessage {
 }
 
 export const rocketmqDriver: MwDriver = {
-  kind: 'rocketmq',
-  label: 'Apache RocketMQ',
-  transport: 'http',
-  defaultPort: 8080,
-  capabilities: CAPS,
-  messageQueryModes: ['time', 'key', 'id'],
-  connectionFields: CONNECTION_FIELDS,
-  pageColumns: PAGE_COLUMNS,
-  metricsSpec: METRICS_SPEC,
-  sendFields: SEND_FIELDS,
+  ...descriptor,
 
   async test(config, password) {
     const started = Date.now()
@@ -229,7 +169,7 @@ export const rocketmqDriver: MwDriver = {
     if (!/^https?:\/\//.test(base)) throw new Error('dashboard 地址必须以 http(s):// 开头')
     const handle: MwDriverHandle = {
       kind: 'rocketmq', raw: null, config, readOnly: false, password,
-      capabilities: { ...CAPS }, messageQueryModes: ['time', 'key', 'id'],
+      capabilities: { ...descriptor.capabilities }, messageQueryModes: ['time', 'key', 'id'],
       runtime: { base, username: config.username, password } satisfies RmqRuntime
     }
     await ensureLogin(handle)

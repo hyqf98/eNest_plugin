@@ -267,7 +267,7 @@
 }
 /* 输入凹槽：侧栏搜索等 chrome 输入给纸面凹痕（终端/xterm 不动）。
    排除 .wb-code-fallback（Monaco 回退编辑器是数据区，必须等宽+实底）。 */
-:root[data-paper] .app :is(input, select, textarea):where(:not([type='checkbox']):not([type='radio']):not(.inputarea):not(.wb-code-fallback)) {
+:root[data-paper] .app :is(input, select, textarea):where(:not([type='checkbox']):not([type='radio']):not(.inputarea):not(.wb-code-fallback):not(.xterm-helper-textarea):not(.term-host *)) {
   background: var(--ink-well-bg) !important;
   border: 1.4px solid var(--ink-line) !important;
   border-radius: var(--ink-radius-input) !important;
@@ -286,7 +286,6 @@
 
 /* ── 手绘签名：浮层/弹框墨边 + 硬偏移投影 + 入场动画 ── */
 :root[data-paper] .ctx-menu, :root[data-paper] .cs-dropdown {
-  position: relative;
   border: 0 !important;
   border-radius: var(--ink-radius-pop) !important;
   box-shadow: 3px 4px 0 var(--ac-shadow) !important;
@@ -361,7 +360,7 @@ body:has(.app[data-paper]) select, body:has(.app[data-paper]) textarea { border-
 }
 
 /* ── 焦点环：中性墨色收紧（打掉 workbench 绿环 / brand 铜橙环 / accent 蓝环）── */
-:root[data-paper] :focus-visible {
+:root[data-paper] :focus-visible:not(:where(.ssh-inline-draft [contenteditable])) {
   outline: 2px solid transparent !important;
   outline-offset: 0 !important;
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--text) 55%, transparent) !important;

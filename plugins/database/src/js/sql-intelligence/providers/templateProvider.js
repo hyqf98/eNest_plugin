@@ -36,7 +36,7 @@ export function templateTableNeeds({ analysis, metadata, config, request }) {
 }
 
 export function templateProvider({ analysis, metadata, config, request, boundTable }) {
-  if (analysis.identifier.qualifier || request.contextKnown === false || !analysis.dialect.known) return []
+  if (analysis.identifier.qualifier) return []
   const items = [], dialect = analysis.dialect
   const starting = analysis.clause === 'statementStart'
   const tableQuery = analysis.clause === 'select' && !analysis.scope.tables.length && !analysis.scope.parent
@@ -49,6 +49,7 @@ export function templateProvider({ analysis, metadata, config, request, boundTab
       items.push(candidate(analysis, { id: `template:${template.id}`, kind: 'snippet', label: template.trigger, filterText: `${template.trigger} ${template.label}`, insertText: snippet, detail: template.label, source: 'user', semanticRank: 140, editPlan: { from: analysis.identifier.from, to: analysis.identifier.to, text: snippet, snippet, additionalEdits: [] } }))
       continue
     }
+    if (request.contextKnown === false || !dialect.known) continue
     const typedTriggerAndTable = starting && statementTokens.length === 2 && statementTokens[0].value.toLowerCase() === template.trigger?.toLowerCase()
     const safeWholeStatement = starting && statementTokens.length <= 1 || typedTriggerAndTable || tableQuery && statementTokens.length <= 2 && statementTokens[0]?.upper === 'SELECT'
     if (!safeWholeStatement) continue

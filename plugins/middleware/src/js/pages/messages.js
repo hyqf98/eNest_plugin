@@ -4,11 +4,9 @@ import { attachSuggestions } from '@mw/editorAssist.js'
 import { commands } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
 import { normalizeQueryMode } from '@mw/protocol.js'
-import { TOPIC_LABELS } from '@mw/kinds.js'
+import { descriptorOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
 
 const MODE_LABEL = { offset: '按 Offset', timestamp: '按时间', key: '按 Key', id: '按 MsgId' }
-// 会话未回填 queryModes 时的静态兜底（与 kinds 描述符语义一致）
-const DEFAULT_MODES = { kafka: ['offset', 'timestamp', 'key'], rocketmq: ['timestamp', 'key', 'id'] }
 const MAX_ROWS = 200 // quick 模式数据钳制上限，同时是监听缓冲上限
 
 function short(value, n = 40) {
@@ -31,8 +29,12 @@ export default {
   render(root, ctx) {
     const { api, conn } = ctx
     const kind = conn.kind
-    const modes = (ctx.queryModes?.length ? ctx.queryModes : (DEFAULT_MODES[kind] ?? [])).map(normalizeQueryMode)
-    let locate = modes[0] ?? null // 'offset' | 'timestamp' | 'key' | 'id' | null(rmq/mqtt 无定位)
+    const presentation = presentationOf(kind)
+    const label = topicLabelOf(kind)
+    const partitioned = ctx.caps?.partitions?.state === 'available' && presentation.topicForm === 'partitioned'
+    const routesToQueue = presentation.publishModel === 'queue-route'
+    const modes = (ctx.queryModes ?? descriptorOf(kind)?.messageQueryModes ?? []).map(normalizeQueryMode)
+    let locate = modes[0] ?? null
     let rows = []
     let selected = null
     let destroyed = false
@@ -58,9 +60,9 @@ export default {
     /* —— 过滤栏 —— */
     const requestState = el('div', { class: 'request-status', role: 'status', hidden: true })
     const topicInput = el('input', {
-      type: 'text', 'aria-label': '消息查询目标', placeholder: TOPIC_LABELS[kind] ?? 'Topic' + '，可手输',
+      type: 'text', 'aria-label': '消息查询目标', placeholder: `${label}，可手输`,
       style: 'width:200px', autocomplete: 'off',
-      onchange: () => { if (kind === 'kafka') loadPartitions(topicInput.value.trim()) }
+      onchange: () => { if (partitioned) loadPartitions(topicInput.value.trim()) }
     })
     const seg = modes.length
       ? el('div', { class: 'seg' }, modes.map((m, i) => el('button', {
@@ -82,8 +84,7 @@ export default {
     const tailBtn = el('button', { class: 'btn ghost', style: 'margin-left:auto', onclick: startTail }, '📥 从查询结果转入监听')
 
     const kindChips = []
-    if (kind === 'rabbitmq') kindChips.push(el('span', { html: chip('peek 模式：消息将被 requeue', 'warn', 'RabbitMQ 经管理面取队头消息，取出后 requeue 回队列') }))
-    if (kind === 'mqtt') kindChips.push(el('span', { html: chip('retained：仅保留消息快照', '', '通用 MQTT 无历史消息，只能读取 retained 消息') }))
+    if (presentation.messageHint) kindChips.push(el('span', { html: chip(escapeHtml(presentation.messageHint), 'warn') }))
 
     const shortWindow = window.matchMedia('(max-height: 420px)')
     let optionsTouched = false
@@ -95,7 +96,7 @@ export default {
     } }, '筛选')
     const options = el('div', { class: 'query-options', hidden: ctx.mode === 'quick' || shortWindow.matches }, [
       ...kindChips, seg,
-      ...(kind === 'kafka' ? [el('span', { class: 'fld' }, ['分区 ', partsSel])] : []),
+      ...(partitioned ? [el('span', { class: 'fld' }, ['分区 ', partsSel])] : []),
       el('span', { class: 'fld' }, ['起点 ', offsetIn]),
       el('span', { class: 'fld' }, ['起点 ', timeIn]),
       el('span', { class: 'fld' }, ['匹配 ', textIn]),
@@ -109,11 +110,11 @@ export default {
     shortWindow.addEventListener('change', syncOptions)
     const filterBar = el('div', { class: 'filter-bar query-toolbar' }, [
       el('div', { class: 'query-primary' }, [
-        el('span', { class: 'fld query-target' }, [TOPIC_LABELS[kind] ?? 'Topic' + ' ', topicInput]),
+        el('span', { class: 'fld query-target' }, [`${label} `, topicInput]),
         queryButton, optionsButton, detailButton, countSpan
       ]), options
     ])
-    queryButton.title = kind === 'rabbitmq' ? '只读取队头快照，读取后消息会 requeue' : kind === 'mqtt' ? '读取 retained 保留消息快照' : '按当前条件读取消息'
+    queryButton.title = presentation.messageHint || '按当前条件读取消息'
 
     /* —— 左表 + 右详情 —— */
     const columns = [
@@ -151,9 +152,9 @@ export default {
     const loading = el('div', { class: 'loading-bar', style: 'display:none' })
     root.append(liveBar, filterBar, requestState, loading, el('div', { class: 'msg-split' }, [tablePane, viewer]))
     const getPreferences = () => ctx.store.ui.productivity.completion
-    const topicAssist = attachSuggestions(topicInput, { label: '消息目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }) })
+    const topicAssist = attachSuggestions(topicInput, { label: '消息目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }), getProviderItems: (value, caret) => descriptorOf(kind)?.completionProvider ? api.completeName('topic', value, caret) : [] })
     const removeQueryCommand = commands.register('mw.queryMessages', { element: root, isActive: () => !destroyed && !queryPending && ctx.isActive(), run: doQuery })
-    api.session.get('messages.topic').then(topic => { if (topic && !destroyed) { topicInput.value = topic; if (kind === 'kafka') loadPartitions(topic) } })
+    api.session.get('messages.topic').then(topic => { if (topic && !destroyed) { topicInput.value = topic; if (partitioned) loadPartitions(topic) } })
     renderEmptyDetail()
     syncLocate()
 
@@ -197,9 +198,9 @@ export default {
     async function doQuery() {
       if (destroyed || queryPending) return
       const topic = topicInput.value.trim()
-      if (!topic) { api.toast(`请先填写 ${TOPIC_LABELS[kind] ?? 'Topic'}`, 'warn'); return }
+      if (!topic) { api.toast(`请先填写 ${label}`, 'warn'); return }
       const input = { topic, max: Number(maxSel.value), surface: ctx.mode }
-      if (kind === 'kafka' && partsSel.value !== 'all') input.partition = Number(partsSel.value)
+      if (partitioned && partsSel.value !== 'all') input.partition = Number(partsSel.value)
       if (locate === 'offset') { input.from = 'offset'; input.offset = Number(offsetIn.value) || 0 }
       else if (locate === 'timestamp') {
         const ts = new Date(timeIn.value).getTime()
@@ -284,8 +285,8 @@ export default {
       if (conn.readOnly || ctx.mode === 'quick') { api.toast('只读连接（或 quick 模式）禁止重发', 'error'); return }
       const dlg = infoDialog({ title: '重发消息', width: 560 })
       const topicIn = el('input', { type: 'text', value: String(m.topic ?? ''), autocomplete: 'off' })
-      const bodyRows = [el('div', { class: 'form-row' }, [el('label', {}, `目标 ${TOPIC_LABELS[kind] ?? 'Topic'}`), topicIn])]
-      if (kind === 'rabbitmq') {
+      const bodyRows = [el('div', { class: 'form-row' }, [el('label', {}, `目标 ${label}`), topicIn])]
+      if (routesToQueue) {
         bodyRows.push(el('div', { class: 'form-row' }, [
           el('label', {}, 'Routing Key'),
           el('input', { type: 'text', value: '', placeholder: '留空按目标队列名投递', autocomplete: 'off' }),
@@ -307,7 +308,7 @@ export default {
           ok.disabled = true
           try {
             const input = { message: { ...m, payload: payloadIn.value }, targetTopic: target }
-            if (kind === 'rabbitmq') input.routingKey = dlg.body.querySelectorAll('input')[1]?.value?.trim() ?? ''
+            if (routesToQueue) input.routingKey = dlg.body.querySelectorAll('input')[1]?.value?.trim() ?? ''
             await api.mw('messages.resend', input)
             api.toast(`已重发到 ${target}`, 'success')
             dlg.close()
@@ -321,7 +322,7 @@ export default {
     async function startTail() {
       if (tail) return
       const topic = topicInput.value.trim()
-      if (!topic) { api.toast(`请先填写 ${TOPIC_LABELS[kind] ?? 'Topic'}`, 'warn'); return }
+      if (!topic) { api.toast(`请先填写 ${label}`, 'warn'); return }
       const tailId = `tail-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       // 订阅必须先于 tail.start 建立，否则早期事件丢失
       const unsub = api.onMwData((data) => {

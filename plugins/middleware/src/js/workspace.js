@@ -1,8 +1,15 @@
 import { normalizeRequest } from './protocol.js'
+import { callBackend } from './api.js'
+import { descriptorOf } from './kinds.js'
+import { PAGES } from './pages/index.js'
 
 /** Serializable task identities; connection names never participate in identity. */
 export const taskId = (connectionId, pageId) => pageId === 'settings' ? 'workspace:settings' : `${encodeURIComponent(connectionId)}:${pageId}`
-export const PAGE_IDS = ['overview', 'topics', 'messages', 'groups', 'monitor', 'trace', 'publish']
+export const PAGE_IDS = PAGES.map(page => page.id)
+export function visiblePages(kind) {
+  const descriptor = descriptorOf(kind)
+  return descriptor ? PAGES.filter(page => !page.capability || descriptor.capabilities?.[page.capability]?.state === 'available') : []
+}
 
 export function restoreTasks(ui, connections) {
   const byId = new Map(connections.map(connection => [connection.id, connection]))
@@ -16,7 +23,8 @@ export function restoreTasks(ui, connections) {
       seen.add('workspace:settings'); return true
     }
     const connection = byId.get(task?.connectionId)
-    if (!connection || !PAGE_IDS.includes(task.pageId) || task.pageId === 'trace' && connection.kind !== 'rocketmq') return false
+    if (!connection || !PAGE_IDS.includes(task.pageId)) return false
+    if (descriptorOf(connection.kind) && !visiblePages(connection.kind).some(page => page.id === task.pageId)) return false
     const id = taskId(task.connectionId, task.pageId)
     if (seen.has(id)) return false
     seen.add(id)
@@ -29,6 +37,24 @@ export function bindTaskApi(api, sessionKey, { isAlive = () => true, mode = 'she
   const writeActions = /^(messages\.(send|resend)|topic\.(create|update|delete|purge)|exchange\.(create|delete)|binding\.(create|delete)|partitions\.grow|configs\.alter|group\.resetOffsets|client\.kick|retained\.delete|queue\.template)$/
   return {
     ...api,
+    async completeName(field, value, caret) {
+      if (!isAlive() || value.length > 256) return []
+      const result = await callBackend('extensions.completion', [{ id: kind, sessionKey, field, value, caret }], { timeoutMs: 1500 })
+      return isAlive() && Array.isArray(result) ? result : []
+    },
+    openView(method, args, options, call) {
+      if (method !== 'extensions.view.open') return call(method, args, options)
+      if (!isAlive()) throw new Error('会话已关闭')
+      return call(method, [{ ...args[0], sessionKey }], options)
+    },
+    async invokeView(action, input, token, call) {
+      if (!isAlive()) throw new Error('会话已关闭')
+      if ((mode === 'quick' || readOnly) && writeActions.test(action)) throw new Error('当前工作区为只读')
+      const { sessionKey: _sessionKey, surface: _surface, ...values } = normalizeRequest(action, input, kind)
+      const result = await call('extensions.view.invoke', [{ token, action, input: values }])
+      if (!isAlive()) throw new Error('会话已关闭')
+      return result
+    },
     async mw(action, input = {}) {
       if (!isAlive() && action !== 'tail.stop') throw new Error('此任务已关闭，请重新打开')
       if ((mode === 'quick' || readOnly) && writeActions.test(action)) throw new Error('当前工作区为只读，无法执行写操作')

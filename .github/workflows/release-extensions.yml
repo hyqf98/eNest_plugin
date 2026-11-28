@@ -1,0 +1,78 @@
+name: release-workbench-extensions
+
+on:
+  push:
+    tags: ['extensions-database-*', 'extensions-middleware-*', 'extensions-all-*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: workbench-extension-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.ref_name }}
+      ARTIFACTS: ${{ github.workspace }}/dist/extension-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Pack only the extensions selected by the immutable tag
+        run: |
+          node --input-type=module <<'NODE'
+          import { mkdir } from 'node:fs/promises'
+          import { execFileSync } from 'node:child_process'
+          import { tagName } from './packages/workbench-extensions/src/contract.ts'
+          import { extensionSources } from './scripts/extension-tools.mjs'
+          import { packExtension } from './scripts/pack-extension.mjs'
+          const tag = tagName(process.env.RELEASE_TAG), ref = `refs/tags/${tag}`
+          const refs = new Map(execFileSync('git', ['ls-remote', '--exit-code', 'origin', ref, `${ref}^{}`], { encoding: 'utf8' }).trim().split('\n').map(line => line.split('\t').reverse()))
+          if ((refs.get(`${ref}^{}`) || refs.get(ref)) !== execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()) throw new Error('Tag no longer matches the release source')
+          const batch = /^extensions-all-\d{4}\.\d{2}\.\d{2}(?:-\d+)?$/.test(tag)
+          const items = (await extensionSources()).filter(({ manifest }) => batch || tag === `extensions-${manifest.target}-${manifest.id}-v${manifest.version}`)
+          if (!items.length || !batch && items.length !== 1) throw new Error('Tag must match a source manifest ID and version, or extensions-all-YYYY.MM.DD')
+          await mkdir(process.env.ARTIFACTS, { recursive: true })
+          for (const item of items) console.log(await packExtension(item, { out: process.env.ARTIFACTS }))
+          NODE
+      - name: Validate against the current public index
+        run: |
+          git fetch --no-tags origin main
+          git worktree add --detach "$RUNNER_TEMP/extension-index" FETCH_HEAD
+          npm run extensions:registry -- --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --out "$ARTIFACTS" --previous "$RUNNER_TEMP/extension-index/extensions-registry.json"
+      - name: Publish verified assets without replacing the primary marketplace release
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/extension-draft"; then
+            [[ "$(cat "$RUNNER_TEMP/extension-draft")" == false ]]
+            mkdir "$RUNNER_TEMP/published-extensions"
+            gh release download "$RELEASE_TAG" --pattern '*.zip' --dir "$RUNNER_TEMP/published-extensions"
+            for artifact in "$ARTIFACTS"/*.zip; do cmp "$artifact" "$RUNNER_TEMP/published-extensions/${artifact##*/}"; done
+          else
+            gh release create "$RELEASE_TAG" "$ARTIFACTS"/*.zip --verify-tag --latest=false --title "$RELEASE_TAG" --notes 'Workbench driver packages. Import ZIPs in the corresponding workbench market.'
+          fi
+      - name: Merge the index into main without overwriting concurrent releases
+        run: |
+          index="$RUNNER_TEMP/extension-index"
+          git -C "$index" config user.name 'github-actions[bot]'
+          git -C "$index" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git -C "$index" fetch --no-tags origin main
+            git -C "$index" switch --detach FETCH_HEAD
+            npm run extensions:registry -- --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --out "$ARTIFACTS" --previous "$index/extensions-registry.json"
+            cp "$ARTIFACTS/extensions-registry.json" "$index/extensions-registry.json"
+            git -C "$index" add extensions-registry.json
+            if git -C "$index" diff --cached --quiet; then exit 0; fi
+            git -C "$index" commit -m "Update workbench driver index for $RELEASE_TAG"
+            if git -C "$index" push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          exit 1

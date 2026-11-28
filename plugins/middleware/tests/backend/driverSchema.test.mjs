@@ -1,21 +1,23 @@
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const root = fileURLToPath(new URL('../../backend/', import.meta.url))
+const extensions = new URL('../../../../extensions/middleware/', import.meta.url)
+const ids = readdirSync(extensions, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
+const descriptors = ids.map(id => JSON.parse(readFileSync(new URL(`${id}/extension.json`, extensions), 'utf8')).descriptor)
 
-/** 离线打包驱动注册表（重依赖 external，http 客户端 stub） */
-async function registry() {
+async function drivers() {
   const adapters = {
     kafkajs: 'export default {}',
     amqplib: 'export default {}',
     mqtt: 'export default {}',
-    ioredis: 'export default {}',
     ws: 'export default {}'
   }
   const result = await build({
-    entryPoints: [root + 'drivers/index.ts'],
+    stdin: { resolveDir: fileURLToPath(extensions), contents: ids.map(id => `export { default as ${id} } from './${id}/backend/index'`).join('\n') },
     bundle: true, write: false, platform: 'node', format: 'esm',
     tsconfig: root + 'tsconfig.json', logLevel: 'silent',
     plugins: [{
@@ -35,11 +37,8 @@ const KNOWN_FORMATS = ['text', 'mono', 'num', 'compact', 'bytes', 'ms', 'datetim
 const KNOWN_UNITS = ['count', 'bytes', 'ms', 'percent', 'rate', 'text']
 const KNOWN_PATTERNS = ['https-url', 'mqtt-url', 'host-ports', 'redis-url']
 
-test('driver registry exposes seven kinds with schema descriptors and stable method surface', async () => {
-  const { mwDriverDescriptors, MW_DRIVER_REGISTRY } = await registry()
-  const descriptors = mwDriverDescriptors()
-  assert.deepEqual(descriptors.map(d => d.kind), ['kafka', 'rabbitmq', 'mqtt', 'rocketmq', 'activemq', 'redis', 'pulsar'])
-  assert.equal(Object.keys(MW_DRIVER_REGISTRY).length, 7)
+test('six independent middleware extensions expose schema descriptors', () => {
+  assert.deepEqual(descriptors.map(d => d.kind), ['activemq', 'kafka', 'mqtt', 'pulsar', 'rabbitmq', 'rocketmq'])
   for (const descriptor of descriptors) {
     assert.ok(descriptor.label, `${descriptor.kind} 缺 label`)
     assert.ok(Array.isArray(descriptor.connectionFields) && descriptor.connectionFields.length, `${descriptor.kind} 缺 connectionFields`)
@@ -67,25 +66,23 @@ test('driver registry exposes seven kinds with schema descriptors and stable met
 })
 
 test('every driver implements the full MwDriver method surface including queueTemplate', async () => {
-  const { MW_DRIVER_REGISTRY } = await registry()
   const required = ['test', 'open', 'close', 'overview', 'topicsList', 'topicDescribe', 'topicCreate', 'topicUpdate', 'topicDelete', 'topicPurge', 'partitionsGrow', 'exchangesList', 'exchangeCreate', 'exchangeDelete', 'bindingsList', 'bindingCreate', 'bindingDelete', 'groupsList', 'groupDescribe', 'groupResetOffsets', 'clientsList', 'clientKick', 'messagesQuery', 'messageGet', 'messageSend', 'messageResend', 'configsDescribe', 'configsAlter', 'traceMessage', 'retainedList', 'retainedDelete', 'queueTemplate', 'tailStart']
-  for (const [kind, driver] of Object.entries(MW_DRIVER_REGISTRY)) {
+  for (const [kind, driver] of Object.entries(await drivers())) {
+    assert.equal(driver.kind, kind)
     for (const method of required) assert.equal(typeof driver[method], 'function', `${kind} 缺方法 ${method}`)
   }
 })
 
-test('connection fields declare required endpoint keys the drivers validate', async () => {
-  const { mwDriverDescriptors } = await registry()
+test('connection fields declare required endpoint keys the drivers validate', () => {
   const endpoints = {
     kafka: 'bootstrapServers',
     rabbitmq: 'managementUrl',
     mqtt: 'brokerUrl',
     rocketmq: 'dashboardUrl',
     activemq: 'jolokiaUrl',
-    redis: 'redisUrl',
     pulsar: 'serviceUrl'
   }
-  for (const descriptor of mwDriverDescriptors()) {
+  for (const descriptor of descriptors) {
     const requiredKey = endpoints[descriptor.kind]
     const field = descriptor.connectionFields.find(f => f.key === requiredKey)
     assert.ok(field, `${descriptor.kind} 连接表单缺必填字段 ${requiredKey}`)

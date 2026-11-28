@@ -1,4 +1,6 @@
 import { createCommandActions } from './commandActions.js'
+import { createInlineDraft } from './inlineDraft.js'
+import { createLibrary } from './packs/library.js'
 import { decodeTerminalData } from './terminalData.js'
 import { mountPaper, watchPaperChanges } from './paper-theme.js'
 import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.js'
@@ -16,15 +18,33 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   const $ = (id) => document.getElementById(id)
 
   const sessions = new Map()
+  const canOpenLocal = () => /Mac/.test(navigator.platform) && !!api.raw?.backend
+  const localCall = (method, ...args) => api.raw.backend.call(`local.${method}`, args)
+  const foreground = () => sshIndexedView.isForeground() && !document.hidden
+  const pendingSizes=new Map()
+  const terminalWrite = (id, data) => {
+    const write=()=>{if (!id.startsWith('local:')) return api.sshWrite(id,data);if(!foreground())throw Error('本机终端不在前台');return localCall('write',id,data)}
+    return (pendingSizes.get(id)?.done||Promise.resolve()).then(write)
+  }
+  const terminalResize = (id,cols,rows) => {
+    let state=pendingSizes.get(id);if(state){state.next=[cols,rows];return state.done}
+    state={next:[cols,rows]};pendingSizes.set(id,state)
+    state.done=(async()=>{try{while(state.next){const size=state.next;state.next=null;if(id.startsWith('local:'))await localCall('resize',id,...size);else await api.sshResize(id,...size)}}finally{pendingSizes.delete(id)}})();return state.done
+  }
+  const terminalClose = id => id.startsWith('local:') ? localCall('close',id) : api.sshDisconnect(id)
+  const library = createLibrary({ storage:api.raw?.storage, changed:() => window.dispatchEvent(new Event('ssh-completion-settings-change')) })
+  const historyOwner = session => session?.kind === 'local' ? 'local:mac' : session?.profileId
+  const remoteSession = () => activeSession()?.kind === 'local' ? null : activeSession()
+  let defaultConsidered = false, defaultPending = false, localSequence = 0
+  const allowCommand = async (command,session) => {
+    const danger = dict.matchDanger(command,store.findProfile(session.profileId)?.env)
+    return !danger || confirmDialog(danger.reason + '\n\n' + command, { title:'危险命令', okText:'仍要执行', danger:true })
+  }
+  const recordCommand = (command,session) => { if (store.state.ui.recordHistory) store.pushHistory({ profileId:historyOwner(session), command, ts:Date.now() }); if ($('drawer')?.classList.contains('open')) renderRight() }
   const commandActions = createCommandActions({
-    getSession: activeSession,
-    send: (sessionId, data) => api.sshWrite(sessionId, data),
-    beforeExecute: async (command, session) => {
-      const danger = dict.matchDanger(command, store.findProfile(session.profileId)?.env)
-      if (!danger) return true
-      return confirmDialog(danger.reason + '\n\n' + command, { title: '危险命令', okText: '仍要执行', danger: true })
-    },
-    onExecuted: (command, session) => { store.pushHistory({ profileId: session.profileId, command, ts: Date.now() }); session.lastCommand = ''; getCompletion().hide(); if ($('drawer')?.classList.contains('open')) renderRight() },
+    getSession: () => activeSession()?.draft?.active ? null : activeSession(),
+    send: terminalWrite, beforeExecute: allowCommand,
+    onExecuted: (command, session) => { recordCommand(command,session); session.lastCommand = ''; getCompletion().hide() },
     onInserted: () => { getCompletion().hide(); renderHintMeta() },
     onError: error => toast(api.errMessage(error), 'warn'),
   })
@@ -35,6 +55,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   let followShellTheme = true
   let ctxCloseHandler = null
   let ctxReturnFocus = null
+  let ctxBookmark=null
 
   /* ========== utils ========== */
   function toast(msg, type) {
@@ -104,7 +125,8 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       document.removeEventListener('contextmenu', ctxCloseHandler, true)
       ctxCloseHandler = null
     }
-    if (restoreFocus && ctxReturnFocus?.isConnected) ctxReturnFocus.focus()
+    if (restoreFocus && ctxReturnFocus?.isConnected) { if(ctxBookmark){if(ctxBookmark.owner===activeSession())ctxBookmark.owner.draft.focus(ctxBookmark.selection)} else ctxReturnFocus.focus({preventScroll:true}) }
+    ctxBookmark=null;ctxReturnFocus=null
   }
 
   function showContextMenu(x, y, items) {
@@ -112,6 +134,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!menu || !items || !items.length) return
     closeContextMenu()
     ctxReturnFocus = document.activeElement
+    if(ctxReturnFocus?.closest('.ssh-inline-draft')&&activeSession()?.draft?.active)ctxBookmark={owner:activeSession(),selection:activeSession().draft.rememberSelection()}
 
     const html = items
       .map((it, i) => {
@@ -141,11 +164,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     const vh = window.innerHeight
     menu.style.left = '0px'
     menu.style.top = '0px'
-    const rect = menu.getBoundingClientRect()
-    let left = x
-    let top = y
-    if (left + rect.width > vw - 8) left = Math.max(8, vw - rect.width - 8)
-    if (top + rect.height > vh - 8) top = Math.max(8, vh - rect.height - 8)
+    const left = Math.max(8,Math.min(x,vw-menu.offsetWidth-8)), top = Math.max(8,Math.min(y,vh-menu.offsetHeight-8))
     menu.style.left = left + 'px'
     menu.style.top = top + 'px'
     menu.onkeydown = event => {
@@ -160,15 +179,17 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       const btn = ev.target.closest('.ctx-item')
       if (!btn || btn.disabled) return
       const item = items[Number(btn.dataset.idx)]
-      closeContextMenu()
-      if (item && typeof item.onAct === 'function') void item.onAct()
+      closeContextMenu(true)
+      if (item && typeof item.onAct === 'function') Promise.resolve().then(item.onAct).catch(error=>toast(err(error),'error'))
     }
 
     ctxCloseHandler = (ev) => {
       if (menu.contains(ev.target)) return
       closeContextMenu()
     }
+    const listener=ctxCloseHandler
     setTimeout(() => {
+      if(ctxCloseHandler!==listener)return
       document.addEventListener('click', ctxCloseHandler, true)
       document.addEventListener('keydown', ctxCloseHandler, true)
       document.addEventListener('contextmenu', ctxCloseHandler, true)
@@ -647,6 +668,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   function sessionTabMenuItems(tabId) {
     const s = sessions.get(tabId)
     if (!s) return null
+    if (s.kind === 'local') return [{ label:'新建本机终端', onAct:() => openLocal() }, { label:'关闭本机终端', onAct:() => closeTab(tabId) }]
     return [
       {
         primary: true,
@@ -888,7 +910,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
   async function clearHistory() {
     const scope = store.state.ui.historyScope
-    const pid = activeSession()?.profileId
+    const pid = historyOwner(activeSession())
     const msg = scope === 'current' && pid ? '清空当前连接历史？' : '清空全部历史？'
     if (!(await confirmDialog(msg, { title: '清空历史', danger: true, okText: '清空' }))) return
     if (scope === 'current' && pid) {
@@ -1044,6 +1066,26 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     return { tabId, profileId, sessionId: null, status: 'idle', error: '', buffer: '', metrics: [], metricsOn: false, metricsTimer: null, term: null, sftp: { path: '.', entries: [], error: '', selected: '' }, lastCommand: '', commandStart: 0, title: '', pinned: false }
   }
 
+  async function openLocal(existing) {
+    if (!canOpenLocal() || !foreground()) return null
+    const session = existing || { ...createSession(null), kind:'local', title:`本机 Mac${++localSequence > 1 ? ' · ' + localSequence : ''}` }
+    if (session.sessionId) return session
+    const sid = 'local:' + crypto.randomUUID(); session.promptToken = crypto.randomUUID().replaceAll('-','')
+    session.sessionId = sid; session.status = 'connecting'; session.error = ''; sessions.set(session.tabId,session); setActiveTab(session.tabId)
+    const owns = () => sessions.get(session.tabId) === session && session.sessionId === sid
+    let opened = false
+    try {
+      const size = session.term.getSize(), result = await localCall('open',sid,session.promptToken,size.cols,size.rows)
+      opened = true
+      if (!owns()) { await terminalClose(sid); return null }
+      session.target = result.target; session.status = 'connected'; library.prime(session.target)
+      const fitted = session.term.getSize(); await terminalResize(sid,fitted.cols,fitted.rows)
+      if (!owns()) return null
+      if (foreground() && activeSession() === session) window.dispatchEvent(new Event('ssh-activate-terminal'))
+    } catch (error) { if (!owns()) return null; if (opened) await terminalClose(sid).catch(() => {}); session.sessionId = null; session.status = 'disconnected'; session.error = '本机终端启动失败：' + err(error); toast(session.error,'error') }
+    renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); if (foreground() && activeSession() === session) termFocus(); return session
+  }
+
   function ensureSession(profileId, forceNew) {
     // 同一 profile 已有非 exited 会话时复用，避免重复 Tab
     for (const s of sessions.values()) {
@@ -1063,6 +1105,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   function setActiveTab(tabId) {
+    activeSession()?.draft?.rememberSelection()
     activeSessionId = tabId
     queueMicrotask(() => window.dispatchEvent(new Event('ssh-workspace-change')))
     persistWorkspace()
@@ -1115,7 +1158,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!compact && terminalLayout !== 'single' && JSON.stringify(ids) !== JSON.stringify(splitTabs)) { splitTabs = ids; persistWorkspace() }
     if (!active) {
       panel.dataset.layout = 'single'
-      panel.innerHTML = '<div class="term-wrap" id="term-wrap"><div class="term-empty pk-empty-state"><strong class="pk-empty-title">暂无终端会话</strong><p class="pk-empty-hint">从连接面板选择服务器后开始。</p></div></div>'
+      panel.innerHTML = '<div class="term-wrap" id="term-wrap"><div class="term-empty pk-empty-state"><strong class="pk-empty-title">暂无终端会话</strong><p class="pk-empty-hint">从连接面板选择服务器，或用标签栏的 ＋ 新建终端。</p></div></div>'
       ensureCompletionLayer($('term-wrap')); return
     }
     panel.dataset.layout = ids.length > 1 ? terminalLayout : 'single'
@@ -1130,17 +1173,20 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
         const host = document.createElement('div'); host.className = 'term-host'
         const banner = document.createElement('div'); banner.className = 'term-banner'
         wrap.append(title, banner, host)
+        panel.insertBefore(wrap,panel.children[ids.indexOf(id)] || null)
         wrap.addEventListener('pointerdown', () => { if (activeSessionId !== id) setActiveTab(id) }, true)
         wrap.addEventListener('focusin', () => { if (activeSessionId !== id) setActiveTab(id) })
         if (!session.term) {
           session.term = Term.createTerminal(host, {
-            onData(data) { if (activeSessionId !== id) setActiveTab(id); void sendInput(data) },
+            onData(data) { if (activeSessionId === id) void sendInput(data) },
+            promptToken: () => session.promptToken,
             onKeyEvent(event) { return getCompletion().keydown(event, session) },
             onCommandState(event) { getCompletion().terminalState(session, event) },
-            onResize(cols, rows) { if (session.sessionId) void api.sshResize(session.sessionId, cols, rows).catch(() => {}) },
+            onResize(cols, rows) { session.draft?.position(); if (session.status === 'connected' && session.sessionId) void terminalResize(session.sessionId, cols, rows).catch(() => {}) },
             onSelection(text) { if (text && store.state.ui.selectCopy) void api.copyText(text).catch(() => {}) },
             onSelectionState() { if (activeSessionId === id) window.dispatchEvent(new Event('ssh-selection-change')) },
           })
+          if (session.term.kind === 'xterm') session.draft = createInlineDraft(session,{ current:activeSession, foreground, suggest:() => getCompletion().run(), keys:(event,target) => getCompletion().keydown(event,target), hide:() => completionController?.hide(), refresh:renderHintMeta, confirm:allowCommand, intercept:(...args)=>window.SshWorkbenchBridge?.fileIntent?.(...args), preferFile:(line,target)=>!completionController?.hasSelection()&&window.SshWorkbenchBridge?.matchFile?.(line,target), write:terminalWrite, remember:recordCommand, warn:message => toast(message,'warn') })
           if (session.buffer) session.term.write(session.buffer)
         } else host.replaceWith(session.term.el)
       }
@@ -1156,7 +1202,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
         const reconnect = document.createElement('button'); reconnect.className = 'btn sm'; reconnect.textContent = '连接'; reconnect.onclick = () => { setActiveTab(id); void connectActive(true) }
         banner.append(text, reconnect)
       }
-      panel.append(wrap)
+      if (panel.children[ids.indexOf(id)] !== wrap) panel.insertBefore(wrap,panel.children[ids.indexOf(id)] || null)
     }
     for (const child of [...panel.children]) if (!ids.includes(child.dataset.termWrapper)) child.remove()
     const wrap = [...panel.children].find(x => x.dataset.termWrapper === activeSessionId)
@@ -1166,14 +1212,22 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
   async function sendInput(data) {
     const s = activeSession()
-    if (!s || !s.sessionId) return
+    if (!s?.sessionId || s.kind === 'local' && !foreground()) return
+    if (s.draft?.active) { s.draft.focus(); return }
+    if ((store.state.ui.completion?.enabled !== false || store.state.ui.openFileCommands) && s.draft?.begin(data)) return
     const snapshot = s.term?.readCommand?.()
+    if (data === '\r' && snapshot?.text && dict.matchDanger(snapshot.text,store.findProfile(s.profileId)?.env)) {
+      if (s.confirmingInput) return
+      const sid = s.sessionId; s.confirmingInput = true
+      try { if (!await allowCommand(snapshot.text,s) || activeSession() !== s || s.sessionId !== sid || s.term.readCommand()?.revision !== snapshot.revision || document.hidden) return }
+      finally { s.confirmingInput = false }
+    }
     getCompletion().input(data, s)
     s.term?.noteInput?.(data)
     try {
-      await api.sshWrite(s.sessionId, data)
+      await terminalWrite(s.sessionId, data)
       if (data === '\r' || data === '\n') {
-        if (snapshot?.text.trim() && store.state.ui.recordHistory) store.pushHistory({ profileId: s.profileId, command: snapshot.text, ts: Date.now() })
+        if (snapshot?.text.trim()) recordCommand(snapshot.text,s)
         s.lastCommand = ''
       }
     } catch (e) { s.term?.invalidateCommand?.(); toast(api.errMessage(e), 'error') }
@@ -1181,14 +1235,14 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
   function termFocus() {
     const s = activeSession()
-    if (s?.term?.focus) s.term.focus()
+    if (s?.draft?.active) s.draft.focus(); else s?.term?.focus()
   }
 
   async function resizePty(cols, rows) {
     const s = activeSession()
     if (!s || !s.sessionId) return
     try {
-      await api.sshResize(s.sessionId, cols, rows)
+      await terminalResize(s.sessionId, cols, rows)
     } catch {
       /* silent */
     }
@@ -1249,6 +1303,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     s.connectRevision = revision
     const ownsConnection = () => sessions.get(s.tabId) === s && s.connectRevision === revision
     const payload = buildConnectPayload(profile, opts?.ephemeralPassword, opts?.jumpPassword)
+    s.promptToken = crypto.randomUUID().replaceAll('-',''); payload.promptToken = s.promptToken; payload.attachTerminal = true
     s.status = 'connecting'
     s.error = ''
     renderSessionTabs()
@@ -1266,6 +1321,10 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       if (!sessionId) throw new Error('ssh.connect 未返回 sessionId')
       if (!ownsConnection()) { await api.sshDisconnect(sessionId).catch(() => {}); return null }
       s.sessionId = sessionId
+      s.target = res.target
+      if (s.target) library.prime(s.target)
+      try { await api.raw.backend.call('ssh.attach',[sessionId]) } catch (error) { await api.sshDisconnect(sessionId).catch(() => {}); s.sessionId = null; throw error }
+      if (!ownsConnection() || s.sessionId !== sessionId) return null
       s.outputDecoder = null
       s.status = 'connected'
       s.restored = false
@@ -1304,6 +1363,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   async function connectActive(reconnect) {
     const s = activeSession()
     if (!s) return
+    if (s.kind === 'local') return openLocal(s)
     const profile = store.findProfile(s.profileId)
     if (!profile) {
       toast('连接配置不存在', 'error')
@@ -1327,11 +1387,12 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
   async function disconnectSession(s, silent) {
     if (!s) return
+    s.draft?.close(); s.term?.invalidateCommand?.()
     s.connectRevision = (s.connectRevision || 0) + 1
     if (s.metricsOn) await stopMetrics(s)
     if (s.sessionId) {
       try {
-        await api.sshDisconnect(s.sessionId)
+        await terminalClose(s.sessionId)
       } catch (e) {
         if (!silent) {
           const msg = err(e)
@@ -1353,7 +1414,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!s) return
     if (s.pinned && !(await confirmDialog('关闭这个固定标签？', { title: '关闭固定标签', okText: '关闭' }))) return
     if (s.status === 'connected' || s.status === 'connecting') {
-      const ok = await confirmDialog('断开并关闭？', {
+      const ok = await confirmDialog(window.SshWorkbenchBridge?.hasDirtyFile?.(s.sessionId) ? '文件编辑器中还有未保存的修改。放弃修改并关闭会话？' : '断开并关闭？', {
         title: '关闭会话',
         okText: '关闭',
         danger: true,
@@ -1365,7 +1426,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (s.metricsOn) await stopMetrics(s)
     if (s.sessionId) {
       try {
-        await api.sshDisconnect(s.sessionId)
+        await terminalClose(s.sessionId)
       } catch {
         /* ignore */
       }
@@ -1373,6 +1434,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     }
     if (s.term) {
       try {
+        s.draft?.dispose()
         s.term.dispose()
       } catch {
         /* ignore */
@@ -1415,11 +1477,11 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       const d = payload || {}
       const sid = d.sessionId || d.id
       for (const s of sessions.values()) {
-        if (s.sessionId === sid || (!sid && s.sessionId && d.profileId === s.profileId)) {
+        if (sid ? s.sessionId === sid : s.kind !== 'local' && s.sessionId && d.profileId && d.profileId === s.profileId) {
           s.status = 'exited'
           const code = d.code != null ? d.code : d.exitCode
           s.error = '已退出' + (code != null ? ' (' + code + ')' : '')
-          if (s.term) s.term.writeln('\r\n\x1b[31m[SSH]\x1b[0m ' + s.error + '\r\n')
+          if (s.term) s.term.writeln(`\r\n\x1b[31m[${s.kind === 'local' ? '本机' : 'SSH'}]\x1b[0m ${s.error}\r\n`)
           if (s.metricsOn) void stopMetrics(s)
           s.sessionId = null
           s.outputDecoder = null
@@ -1435,7 +1497,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       const sid = d.sessionId || d.id
       const message = d.message || d.error || 'SSH 错误'
       for (const s of sessions.values()) {
-        if (!sid || s.sessionId === sid) {
+        if (sid ? s.sessionId === sid : s.kind !== 'local') {
           s.error = String(message)
           if (s.term) s.term.writeln('\r\n\x1b[31m[SSH]\x1b[0m ' + s.error + '\r\n')
         }
@@ -1518,7 +1580,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function startMetrics(s) {
-    if (!s || !s.sessionId) {
+    if (!s || s.kind === 'local' || !s.sessionId) {
       toast('请先连接', 'warn')
       return
     }
@@ -1873,8 +1935,8 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
   /* ========== sftp ========== */
   async function sftpRefresh() {
-    const s = activeSession()
-    if (!s || !s.sessionId) {
+    const s = remoteSession()
+    if (!s || s.kind === 'local' || !s.sessionId) {
       toast('请先连接', 'warn')
       return
     }
@@ -1905,7 +1967,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpDownload() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -1951,7 +2013,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpUpload() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -2005,7 +2067,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpMkdir() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -2024,7 +2086,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpRename() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -2053,7 +2115,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpDelete() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -2097,7 +2159,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   }
 
   async function sftpChmod() {
-    const s = activeSession()
+    const s = remoteSession()
     if (!s || !s.sessionId) {
       toast('请先连接', 'warn')
       return
@@ -2392,23 +2454,24 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   /* ========== completion（跟随终端输入，不单独命令框） ========== */
   function terminalCommand() {
     const s = activeSession()
-    return s?.term?.readCommand?.()?.text || ''
+    return s?.draft?.active ? s.draft.text : s?.term?.readCommand?.()?.text || ''
   }
 
   function getCompletion() {
     if (!completionController) completionController = window.SshCompletion.create({
       getSession: activeSession,
+      library: () => library,
       getSources: () => ({
         shortcuts: window.SshWorkbenchBridge?.completionShortcuts?.(),
         hasCommandRegistry: !!window.SshWorkbenchBridge?.completionShortcuts,
-        profileId: activeSession()?.profileId,
+        profileId: historyOwner(activeSession()),
         environment: store.findProfile(activeSession()?.profileId)?.env,
         history: store.state.history,
-        snippets: store.state.snippets,
+        snippets: store.state.snippets.filter(item => dict.matchesSnippet(item,activeSession()?.target)),
         fontSize: store.state.ui.fontSize,
-        preferences: store.state.ui.completion,
+        preferences: { ...store.state.ui.completion, userCommands:[] },
       }),
-      send: (session, data) => api.sshWrite(session.sessionId, data),
+      send: (session, data) => terminalWrite(session.sessionId, data),
       readDirectory: input => api.sftpList(input.sessionId, input.path),
       readCommands: input => api.sshExec(input),
       onStatus: renderHintMeta,
@@ -2433,7 +2496,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!hostSshReady && api.raw) bits.push('<span>功能未就绪</span>')
     if (s && s.status !== 'connected' && cmd.trim()) bits.push('<span>未连接</span>')
     meta.dataset.state = bits.length ? 'warning' : 'hint'
-    if (s && s.status === 'connected') bits.push('<span>直接在终端输入，回车执行</span>')
+    if (s && s.status === 'connected') bits.push(`<span>${s.draft?.phase === 'slots' && s.draft.active ? `${escapeHtml(s.draft.slotLabel)} · Enter 下一项 · Shift+Enter 上一项` : s.draft?.phase === 'review' && s.draft.active ? '可继续编辑 · Enter 执行' : '在终端输入 · ↑ ↓ 选择候选'}</span>`)
     meta.innerHTML = bits.join(' ')
     meta.title = meta.textContent.replace(/\s+/g, ' ').trim()
   }
@@ -3492,7 +3555,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       const scope = store.state.ui.historyScope || 'current'
       const query = isQuickSurface() ? '' : ($('right-search')?.value || store.state.ui.historyQuery || '').trim()
       let list = store.state.history
-      const pid = activeSession()?.profileId
+      const pid = historyOwner(activeSession())
       if (scope === 'current' && pid) list = list.filter((h) => h.profileId === pid)
       const hasHistory = list.length > 0
       if (query) {
@@ -3576,7 +3639,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     }
     // 分屏命令作用于活动会话：没有会话时不渲染，避免空态留下一条只有分屏按钮的空白条。
     if (sessions.size) html += '<div class="wb-session-actions"><button data-terminal-command="split-horizontal" title="左右分屏">左右分屏</button><button data-terminal-command="split-vertical" title="上下分屏">上下</button><button data-terminal-command="unsplit" title="合并分屏">合并</button></div>'
-    el.innerHTML = html
+    el.innerHTML = html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
     el.querySelectorAll('[data-tab]').forEach(tab => {
       tab.onkeydown = event => {
         if (event.target !== tab) return
@@ -3590,6 +3653,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       tab.ondrop = event => { event.preventDefault(); const from = event.dataTransfer.getData('application/x-enest-ssh-tab'), target = tab.dataset.tab; if (!sessions.has(from) || from === target) return; const order = [...sessions.keys()].filter(id => id !== from); order.splice(order.indexOf(target), 0, from); const values = order.map(id => sessions.get(id)); sessions.clear(); for (const value of values) sessions.set(value.tabId, value); orderPinnedTabs(); persistWorkspace(); renderSessionTabs() }
     })
     el.onclick = (ev) => {
+      const add = ev.target.closest('[data-add-terminal]'); if (add) { showMenuFromEl(add,[...(canOpenLocal() ? [{ label:'新建本机终端', onAct:() => openLocal() }] : []),{ label:'新建 SSH 连接', onAct:() => openProfileForm(null) }]); return }
       const action = ev.target.closest('[data-terminal-command]'); if (action) { window.dispatchEvent(new CustomEvent('ssh-terminal-command', { detail: action.dataset.terminalCommand })); return }
       const close = ev.target.closest('[data-close]')
       if (close) {
@@ -3951,7 +4015,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
 
     try {
       api.raw?.onBeforeClose?.(() => store.flushAll())
-      api.raw?.onDestroy?.(() => completionController?.dispose())
+      api.raw?.onDestroy?.(() => { completionController?.dispose(); library.dispose() })
     } catch {
       /* ignore */
     }
@@ -3993,6 +4057,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     setDrawerOpen(!!store.state.ui.drawerOpen, false)
 
     restoreWorkspace()
+    try { await library.load(store.state.ui.completion?.userCommands) } catch (error) { toast('命令库加载失败：'+err(error),'error') }
 
     renderLeft()
     renderRight()
@@ -4006,7 +4071,19 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!api.raw) toast('预览模式：功能未就绪', 'warn')
     else if (!hostSshReady) toast('功能未就绪', 'warn')
 
+    const openDefault = async () => {
+      if (!defaultPending || defaultConsidered || !foreground()) return
+      defaultConsidered = true; defaultPending = false
+      if (!sessions.size) await openLocal()
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void openDefault() })
+    api.raw?.onOut?.(() => { defaultPending = false; completionController?.hide() })
     sshIndexedView.setEnterHandler(async event => {
+      if (event.code !== 'connect-profile') {
+        defaultPending = !defaultConsidered && event.mode === 'shell'; await openDefault()
+        return
+      }
+      defaultConsidered = true
       const payload = event.payload
       if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length !== 1) throw new Error('连接入口只接受已保存的连接标识')
       const id = savedProfileId(payload.profileId)
@@ -4018,6 +4095,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       await actions.connectProfileById(id)
     })
         window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, setTerminalLayout, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: (el) => showMenuFromEl(el, sideMoreItems()), toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
+    Object.assign(window.SshWorkbenchBridge,{ openLocal, library })
     window.dispatchEvent(new Event('ssh-workbench-ready'))
     setInterval(renderTopStatus, 30000)
   }

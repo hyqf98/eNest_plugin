@@ -2,93 +2,35 @@
  * EMQX 管理面适配（v5 18083 /api/v5 与 v4 8081 /api/v4 自动探测，Basic(apiKey:secret)）。
  * 运行于 mwUtility。MQTT 模型无 Topic 实体/历史消息：相关能力声明为不支持或待配置。 */
 import type { MqttClient } from 'mqtt'
+import manifest from '../extension.json'
 import type {
   MwClient,
   MwConnectionConfig,
-  MwConnectionField,
   MwConsumerGroup,
   MwConsumerGroupDetail,
   MwMessage,
   MwMessageQueryInput,
   MwMessageSendInput,
   MwOverview,
-  MwMetricSpec,
-  MwPageColumns,
   MwTopic,
   MwTrace,
-  MwSendField,
   MwBindingCreateInput,
   MwTopicCreateInput,
-  MwCapability
+  MwCapability,
+  MwDriverDescriptor
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
-import { mwHttpJson } from '../../../../packages/middleware-driver/httpRequest'
+import { mwHttp, mwHttpJson } from '../../../../packages/middleware-driver/httpRequest'
 import { createLazyResource } from '../../../../packages/middleware-driver/lazyResource'
 
-const NOT_CONFIGURED = '启用连接配置中的 EMQX 管理适配后可用'
+const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 const mqttModule = createLazyResource(() => import('mqtt').then(module => module.default))
 
-function baseCaps(): Record<string, MwCapability> {
-  return {
-    topicCrud: { state: 'unsupported', reason: 'MQTT 无 Topic 实体，topic 仅是路由模式' },
-    partitions: { state: 'unsupported', reason: 'MQTT 无分区概念' },
-    exchanges: { state: 'unsupported', reason: 'MQTT 无交换机概念' },
-    bindings: { state: 'unsupported', reason: 'MQTT 无绑定概念' },
-    consumerGroups: { state: 'unsupported', reason: 'MQTT 无消费组概念；EMQX 适配后按客户端聚合展示订阅' },
-    offsetReset: { state: 'unsupported', reason: 'MQTT 无消费位点' },
-    clients: { state: 'not-configured', reason: NOT_CONFIGURED },
-    clientKick: { state: 'not-configured', reason: NOT_CONFIGURED },
-    messageQuery: { state: 'not-configured', reason: '通用 MQTT 仅 retained 快照；EMQX 适配后可列出 retained 消息' },
-    tail: { state: 'available' },
-    publish: { state: 'available' },
-    resend: { state: 'available', reason: '重新 publish' },
-    trace: { state: 'unsupported', reason: 'MQTT 无消息轨迹' },
-    retained: { state: 'not-configured', reason: NOT_CONFIGURED },
-    configMgmt: { state: 'unsupported', reason: 'MQTT 无 topic 配置面' },
-    monitor: { state: 'not-configured', reason: '$SYS 监控视 broker 而定；EMQX 适配后走管理 API' },
-    dlqBrowse: { state: 'unsupported', reason: 'MQTT 无死信概念' }
-  }
-}
 
-const CONNECTION_FIELDS: MwConnectionField[] = [
-  { key: 'brokerUrl', label: 'Broker URL', type: 'text', required: true, pattern: 'mqtt-url', placeholder: 'mqtt://10.2.1.31:1883 或 mqtts:// wss://', tip: '默认端口 1883；EMQX 管理面默认 18083（v4 为 8081）' },
-  { key: 'username', label: '用户名', type: 'text', half: true },
-  { key: 'secret', label: '密码', type: 'password', vaultSlot: 'primary', half: true },
-  { key: 'clientId', label: 'ClientId（缺省自动生成）', type: 'text', placeholder: 'enest-mw-…' },
-  { key: 'emqx', label: 'EMQX 管理适配：启用客户端/订阅/retained 管理与完整监控', type: 'switch', path: 'emqx.enabled', default: false },
-  { key: 'emqxApiUrl', label: 'EMQX 管理端点', type: 'text', path: 'emqx.apiUrl', placeholder: 'http://10.2.1.31:18083（v4 填 8081）', visibleWhen: { field: 'emqx' } },
-  { key: 'emqxApiKey', label: 'API Key', type: 'text', path: 'emqx.apiKey', half: true, visibleWhen: { field: 'emqx' } },
-  { key: 'emqxApiSecret', label: 'API Secret', type: 'password', vaultSlot: 'emqx', secretRefPath: 'emqx.apiSecretRef', ephemeralSecretPath: 'emqx.ephemeralSecret', half: true, visibleWhen: { field: 'emqx' } }
-]
 
-const PAGE_COLUMNS: MwPageColumns[] = [
-  { page: 'subscriptions', columns: [
-    { key: 'name', title: '主题 Filter', format: 'mono', width: '38%' },
-    { key: 'qos', title: 'QoS', format: 'num', from: 'extras' },
-    { key: 'clientId', title: '客户端', format: 'mono', from: 'extras' }
-  ] },
-  { page: 'clients', columns: [
-    { key: 'clientId', title: 'Client ID', format: 'mono', width: '30%' },
-    { key: 'host', title: '来源地址', format: 'mono' },
-    { key: 'connectedAt', title: '连接时间', format: 'datetime' },
-    { key: 'subscriptionsCount', title: '订阅数', format: 'num' }
-  ] }
-]
 
-const METRICS_SPEC: MwMetricSpec[] = [
-  { key: 'version', label: '版本', unit: 'text' },
-  { key: 'connections', label: '连接', unit: 'count' },
-  { key: 'topics', label: 'Topic', unit: 'count' },
-  { key: 'subscriptions', label: '订阅', unit: 'count' },
-  { key: 'retained', label: 'Retained 消息', unit: 'count' },
-  { key: 'messagesReceived', label: '接收消息', unit: 'count' }
-]
 
-const SEND_FIELDS: MwSendField[] = [
-  { key: 'qos', label: 'QoS', type: 'select', default: '0', options: [{ value: '0', label: 'QoS 0' }, { value: '1', label: 'QoS 1' }, { value: '2', label: 'QoS 2' }], half: true },
-  { key: 'retain', label: 'Retained（保留消息，新订阅者立即收到）', type: 'switch', default: false }
-]
 
 interface EmqxMgmt {
   version: 'v4' | 'v5'
@@ -100,6 +42,8 @@ interface EmqxMgmt {
 
 interface MqttRuntime {
   client: MqttClient
+  signal: AbortSignal
+  subscriptions: Map<string, { count: number; ready: Promise<unknown>; closing?: Promise<void> }>
   mgmt?: EmqxMgmt
   mgmtError?: string
   detachAbort?: () => void
@@ -211,25 +155,65 @@ async function emqxGet<T>(mgmt: EmqxMgmt, path: string): Promise<T> {
 
 async function emqxDelete(mgmt: EmqxMgmt, path: string): Promise<void> {
   const versionPath = mgmt.version === 'v5' ? '/api/v5' : '/api/v4'
-  const { mwHttp } = await import('@backend/httpRequest')
   await mwHttp(`${mgmt.base}${versionPath}${path}`, { method: 'DELETE', ...emqxAuth(mgmt) })
 }
 
-function onMessageOnce(client: MqttClient, topicFilter: string, timeoutMs: number): Promise<{ topic: string; payload: string; retain: boolean } | null> {
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { cleanup(); resolve(null) }, timeoutMs)
-    const handler = (topic: string, payload: Buffer, packet: { retain?: boolean }) => {
-      cleanup()
-      resolve({ topic, payload: payload.toString('utf8'), retain: !!packet.retain })
-    }
-    function cleanup() {
-      clearTimeout(timer)
-      client.off('message', handler)
-      void client.unsubscribeAsync(topicFilter).catch(() => undefined)
-    }
-    client.on('message', handler)
-    void client.subscribeAsync(topicFilter, { qos: 1 }).catch(() => { cleanup(); resolve(null) })
+function matchesTopic(filter: string, topic: string): boolean {
+  const parts = filter.replace(/^\$share\/[^/]+\//, '').split('/')
+  const levels = topic.split('/')
+  if (topic.startsWith('$') && !parts[0].startsWith('$')) return false
+  for (const [index, part] of parts.entries()) {
+    if (part === '#') return index === parts.length - 1
+    if (levels[index] === undefined || part !== '+' && part !== levels[index]) return false
+  }
+  return parts.length === levels.length
+}
+
+function withAbort<Value>(promise: Promise<Value>, signal: AbortSignal): Promise<Value> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+    if (signal.aborted) abort()
   })
+}
+
+async function subscribe(runtime: MqttRuntime, filter: string, signal: AbortSignal) {
+  signal.throwIfAborted()
+  let entry = runtime.subscriptions.get(filter)
+  if (entry?.closing) { await entry.closing; return subscribe(runtime, filter, signal) }
+  if (!entry) {
+    entry = { count: 0, ready: runtime.client.subscribeAsync(filter, { qos: 1 }) }
+    runtime.subscriptions.set(filter, entry)
+  }
+  const subscription = entry
+  subscription.count++
+  let released = false
+  const release = async () => {
+    if (released) return
+    released = true
+    if (--subscription.count > 0) return
+    subscription.closing = withAbort(runtime.client.unsubscribeAsync(filter), AbortSignal.timeout(4000)).then(() => undefined)
+      .finally(() => { if (runtime.subscriptions.get(filter) === subscription) runtime.subscriptions.delete(filter) })
+    await subscription.closing
+  }
+  try { await withAbort(subscription.ready, AbortSignal.any([signal, AbortSignal.timeout(5000)])); return release }
+  catch (error) { await release().catch(() => {}); throw error }
+}
+
+async function onMessageOnce(runtime: MqttRuntime, topicFilter: string, timeoutMs: number): Promise<{ topic: string; payload: string; retain: boolean } | null> {
+  const signal = AbortSignal.any([runtime.signal, AbortSignal.timeout(timeoutMs)])
+  let handler: (topic: string, payload: Buffer, packet: { retain?: boolean }) => void
+  const response = new Promise<{ topic: string; payload: string; retain: boolean }>(resolve => {
+    handler = (topic, payload, packet) => {
+      if (packet.retain && matchesTopic(topicFilter, topic)) resolve({ topic, payload: payload.toString('utf8'), retain: true })
+    }
+    runtime.client.on('message', handler)
+  })
+  let release: (() => Promise<void>) | undefined
+  try { release = await subscribe(runtime, topicFilter, signal); return await withAbort(response, signal) }
+  catch { return null }
+  finally { runtime.client.off('message', handler!); await release?.().catch(() => {}) }
 }
 
 function toMwMessage(topic: string, payload: string, extras: Record<string, string | number | boolean> = {}): MwMessage {
@@ -245,16 +229,7 @@ function toMwMessage(topic: string, payload: string, extras: Record<string, stri
 }
 
 export const mqttDriver: MwDriver = {
-  kind: 'mqtt',
-  label: 'MQTT',
-  transport: 'native',
-  defaultPort: 1883,
-  capabilities: baseCaps(),
-  messageQueryModes: [],
-  connectionFields: CONNECTION_FIELDS,
-  pageColumns: PAGE_COLUMNS,
-  metricsSpec: METRICS_SPEC,
-  sendFields: SEND_FIELDS,
+  ...descriptor,
 
   async test(config, password) {
     const started = Date.now()
@@ -269,13 +244,13 @@ export const mqttDriver: MwDriver = {
 
   async open(config, password, ctx) {
     const client = await connectClient(config, password, ctx.signal)
-    const runtime: MqttRuntime = { client }
+    const runtime: MqttRuntime = { client, signal: ctx.signal, subscriptions: new Map() }
     const aborted = () => { client.end(true) }
     runtime.detachAbort = () => ctx.signal.removeEventListener('abort', aborted)
     ctx.signal.addEventListener('abort', aborted, { once: true })
     try {
       ctx.signal.throwIfAborted()
-      const capabilities = baseCaps()
+      const capabilities = structuredClone(descriptor.capabilities)
       if (config.emqx?.enabled) {
         const probed = await probeEmqx(config, password)
         ctx.signal.throwIfAborted()
@@ -338,16 +313,18 @@ export const mqttDriver: MwDriver = {
     }
     // 通用：订阅 $SYS/# 采样 2 秒
     const metrics: Record<string, string | number> = {}
-    await new Promise<void>(resolve => {
-      const timer = setTimeout(() => { cleanup(); resolve() }, 2000)
-      const handler = (topic: string, payload: Buffer) => {
+    const sample = AbortSignal.any([r.signal, AbortSignal.timeout(2000)])
+    const handler = (topic: string, payload: Buffer) => {
+      if (matchesTopic('$SYS/#', topic)) {
         const key = topic.replace(/^\$SYS\/[^/]+\//, '')
         metrics[key] = payload.toString('utf8')
       }
-      function cleanup() { clearTimeout(timer); r.client.off('message', handler); void r.client.unsubscribeAsync('$SYS/#').catch(() => undefined) }
-      r.client.on('message', handler)
-      void r.client.subscribeAsync('$SYS/#').catch(() => { cleanup(); resolve() })
-    })
+    }
+    let releaseSample: (() => Promise<void>) | undefined
+    r.client.on('message', handler)
+    try { releaseSample = await subscribe(r, '$SYS/#', sample); await withAbort(new Promise<void>(() => {}), sample) }
+    catch { /* A sampling deadline is expected. */ }
+    finally { r.client.off('message', handler); await releaseSample?.().catch(() => {}) }
     const notes = [
       r.mgmtError ? `EMQX 探测失败：${r.mgmtError}` : '深度监控需 EMQX 管理适配；当前为 $SYS 主题采样（取决于 broker 是否开放）'
     ]
@@ -445,7 +422,7 @@ export const mqttDriver: MwDriver = {
       } catch { /* 探测失败回退订阅方式 */ }
     }
     // 通用回退：订阅收 retained 快照
-    const got = await onMessageOnce(r.client, input.topic, 1500)
+    const got = await onMessageOnce(r, input.topic, 1500)
     return got ? [toMwMessage(got.topic, got.payload, { mode: 'retained-snapshot' })] : []
   },
 
@@ -497,17 +474,22 @@ export const mqttDriver: MwDriver = {
   queueTemplate: async () => unsupported('死信/延迟模板'),
 
   async tailStart(h, input, sink) {
-    const client = rt(h).client
-    await client.subscribeAsync(input.topic, { qos: 1 })
+    const runtime = rt(h)
+    const { client } = runtime
+    const signal = AbortSignal.any([runtime.signal, input.signal])
     const handler = (topic: string, payload: Buffer, packet: { retain?: boolean; qos?: number }) => {
+      if (signal.aborted || !matchesTopic(input.topic, topic)) return
       if (input.filter && !topic.includes(input.filter) && !payload.toString('utf8').includes(input.filter)) return
       sink(toMwMessage(topic, payload.toString('utf8'), { mode: 'live', qos: packet.qos ?? 0, fresh: !packet.retain }))
     }
     client.on('message', handler)
+    let release: () => Promise<void>
+    try { release = await subscribe(runtime, input.topic, signal) }
+    catch (error) { client.off('message', handler); throw error }
     return {
       stop: async () => {
         client.off('message', handler)
-        await client.unsubscribeAsync(input.topic).catch(() => undefined)
+        await release()
       }
     }
   }

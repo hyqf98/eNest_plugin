@@ -43,7 +43,7 @@ export function mountEnumEditor(root, context) {
   function renderStatus() {
     const item = current()
     root.querySelector('[data-enum-issues]').textContent = rowIssues(item).map(issue => `${issue.path}：${issue.message}`).join('\n')
-    const dialect = getDialect(item.scope?.dialectId || context.getScope().dialectId || 'mysql')
+    const dialect = getDialect(item.scope?.dialectId || context.getScope().dialectId || 'sql')
     const valid = rows(item).map(parseEnumValue).filter(parsed => !parsed.error)
     root.querySelector('[data-enum-preview]').textContent = `字面量预览（${dialect.id}）：${valid.slice(0, 10).map(parsed => dialect.literal(parsed.value)).join(' · ') || '尚无有效值'}${valid.length > 10 ? ` · 共 ${valid.length} 项` : ''}`
   }

@@ -21,6 +21,7 @@ export function rowChangeSql(change: RowChange, flavor: 'mysql' | 'postgres' | '
 }
 
 export function attachRowEditing(driver: DbDriver, flavor: 'mysql' | 'postgres' | 'sqlite'): void {
+  driver.importPreview = (_handle, change) => rowChangeSql(change, flavor).sql + ';'
   driver.applyBatch = async (h, changes, mode) => {
     if (h.readOnly) throw new Error('Read-only connection rejects changes')
     if (!driver.transaction) throw new Error('Safe row editing requires transaction support')

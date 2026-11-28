@@ -93,8 +93,22 @@ export interface MwDriverDescriptor {
   sendFields?: MwSendField[]
   ui?: MwDriverPresentation
   completionRules?: Array<Record<string, unknown>>
+  completionProvider?: boolean
   settings?: Array<Record<string, unknown>>
   views?: unknown
+}
+
+export interface MwNameCompletionInput {
+  field: 'topic' | 'header'
+  value: string
+  caret: number
+}
+
+export interface MwNameCompletionItem {
+  label: string
+  text: string
+  from: number
+  to: number
 }
 
 export interface MwDriverPresentation {

@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { restoreTasks, taskId, bindTaskApi } from '../src/js/workspace.js'
 import { jsonSuggestions, collectJsonKeys, newlineEdit } from '../src/js/editorSuggestions.js'
+import { initKinds } from '../src/js/kinds.js'
+
+const drivers = ['kafka', 'rocketmq'].map(kind => JSON.parse(readFileSync(new URL(`../../../extensions/middleware/${kind}/extension.json`, import.meta.url), 'utf8')).descriptor)
+globalThis.enest = { backend: { call: async () => drivers } }
+await initKinds()
+delete globalThis.enest
 
 const connections = [{ id: 'a', kind: 'kafka' }, { id: 'b', kind: 'rocketmq' }]
 test('restores legacy connection tabs and filters duplicate or incompatible tasks', () => {

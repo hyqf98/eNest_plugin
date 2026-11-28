@@ -25,7 +25,6 @@ import {
   loadSessions, sessionIndex, getSession, createSession, deleteSession,
   renameSession, persistSession, relativeTime, summaryOf, flushSessions
 } from './sessions.mjs'
-import { listProviders, defaultProvider, normalizeBaseUrl } from './models.mjs'
 import { mountModelMenu } from './modelMenu.mjs'
 
 const FAB_SIZE = 40

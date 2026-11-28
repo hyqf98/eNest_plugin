@@ -2,8 +2,9 @@
  * editor.js — 轻量多 Tab SQL 编辑器（DB-E1）
  * textarea + 高亮层叠加；补全浮层；快捷键
  */
-import { highlightHtml, statementAtCursor } from './tokenizer.js'
+import { highlightHtml, highlightJsonHtml } from './tokenizer.js'
 import { resolveExecutionRange } from './executionRange.js'
+import { driverEditorMode } from './driverDirectory.js'
 import {
   requestCompletion,
   ensureCompletionColumns,
@@ -80,13 +81,13 @@ export class SqlEditor {
     this.onExecuteAll = opts.onExecuteAll || (() => {})
     this.onSave = opts.onSave || (() => {})
     this.getSessionKey = opts.getSessionKey || (() => '')
-    this.getDialect = opts.getDialect || (() => 'mysql')
+    this.getDialect = opts.getDialect || (() => this.dialect)
     this.getCompletionScope = opts.getCompletionScope || (() => ({}))
     this.completionSequence = 0
     this.completionTimer = null
     this.completionState = null
     this.completionAcceptanceSequence = 0
-    this.dialect = 'mysql'
+    this.dialect = 'sql'
     this.perfMode = false
     this._build()
     this._bind()
@@ -103,7 +104,7 @@ export class SqlEditor {
           </div>
           <div class="current-line" data-el="curline"></div>
         </div>
-        <div class="completion-popup" data-el="popup" role="listbox" aria-label="SQL 补全" hidden></div>
+        <div class="completion-popup" data-el="popup" role="listbox" aria-label="查询补全" hidden></div>
       </div>
     `
     this.el = {
@@ -165,7 +166,7 @@ export class SqlEditor {
   }
 
   setDialect(dialect) {
-    this.dialect = dialect || 'mysql'
+    this.dialect = dialect || 'sql'
     this._highlight()
   }
 
@@ -328,8 +329,8 @@ export class SqlEditor {
   }
 
   toggleComment() {
-    const ta = this.el.ta, prefix = /^(flux|influxdb2?|cypher|neo4j)$/.test(this.getDialect()) ? '//' : '--'
-    const edit = commentEdit(ta.value, ta.selectionStart, ta.selectionEnd, prefix)
+    if (driverEditorMode(this.getDialect()) !== 'sql') return
+    const ta = this.el.ta, edit = commentEdit(ta.value, ta.selectionStart, ta.selectionEnd)
     this._replaceRange(edit.start, edit.end, edit.text, edit.selectionStart, edit.selectionEnd)
   }
 
@@ -387,19 +388,10 @@ export class SqlEditor {
   _highlight() {
     const sql = this.el.ta.value
     const dialect = this.getDialect() || this.dialect
-    if (this.perfMode) {
-      this.el.hl.textContent = sql
-      this.el.gutter.textContent = sql
-        .split('\n')
-        .map((_, i) => i + 1)
-        .join('\n')
-    } else {
-      this.el.hl.innerHTML = highlightHtml(sql, dialect) + '\n'
-      const lineCount = sql.split('\n').length
-      let gut = ''
-      for (let i = 1; i <= lineCount; i++) gut += i + '\n'
-      this.el.gutter.textContent = gut
-    }
+    const mode = driverEditorMode(dialect)
+    if (this.perfMode || mode === 'text') this.el.hl.textContent = sql + '\n'
+    else this.el.hl.innerHTML = (mode === 'json' ? highlightJsonHtml(sql) : highlightHtml(sql, dialect)) + '\n'
+    this.el.gutter.textContent = sql.split('\n').map((_, index) => index + 1).join('\n') + '\n'
     this._highlightCurrentLine()
   }
 
@@ -434,7 +426,6 @@ export class SqlEditor {
       this.closeCompletion()
       return
     }
-    const stmt = statementAtCursor(sql, cursor)
     const sessionKey = this.getSessionKey()
     const dialect = this.getDialect() || this.dialect
     const scope = this.completionScope(), key = completionContextKey(scope), sequence = ++this.completionSequence
@@ -447,7 +438,6 @@ export class SqlEditor {
         sql,
         cursor,
         dialect,
-        statementSql: stmt.sql,
         ...scope
       }, { waitForMetadata: true, signal: controller.signal })
       if (sequence !== this.completionSequence || ta.value !== sql || ta.selectionStart !== cursor || key !== completionContextKey(this.completionScope())) return

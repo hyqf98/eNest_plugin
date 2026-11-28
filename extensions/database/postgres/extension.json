@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1, "target": "database", "id": "postgres", "name": "PostgreSQL", "version": "0.0.1", "apiVersion": 1,
+  "entry": "backend/index.cjs",
+  "descriptor": {
+    "label": "PostgreSQL", "family": "postgres", "language": "sql", "transport": "native", "defaultPort": 5432,
+    "capabilities": {
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "explain": {"state":"available"}, "transaction": {"state":"available"}, "crud": {"state":"available"}, "edit": {"state":"available"}, "import": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}, "compare": {"state":"available"}, "tableDesign": {"state":"available"}, "tablePage": {"state":"available"}, "isolatedReadOnly": {"state":"available"}
+    },
+    "connectionFields": [{"key":"ssl","label":"TLS 加密连接","type":"checkbox"}],
+    "editor": {
+      "mode":"sql",
+      "quote":"\"", "fold":"lower", "structure":true, "formatDialect":"postgresql",
+      "keywords":["RETURNING","ILIKE","CONFLICT","LATERAL","FILTER","OVER","JSONB","ARRAY","WINDOW","RECURSIVE"],
+      "functions":[
+        {"name":"DATE_TRUNC","parameters":["precision","timestamp"],"returns":"temporal"}, {"name":"STRING_AGG","parameters":["value","delimiter"]}, {"name":"NOW","parameters":[]},
+        {"name":"JSONB_BUILD_OBJECT","parameters":["key","value","...pairs"]}, {"name":"ARRAY_AGG","parameters":["expression"]}, {"name":"GENERATE_SERIES","parameters":["start","stop","step"]}
+      ]
+    }
+  }
+}

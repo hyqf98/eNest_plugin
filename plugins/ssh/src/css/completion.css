@@ -38,8 +38,8 @@
 .ssh-command-name { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-weight: 500; }
 .ssh-command-arguments { color: var(--text-3); font: .85em/1.5 var(--mono, monospace); }
 .ssh-command-description { color: var(--text-2); font-size: .88em; text-align: right; }
-.ssh-command-option.is-destructive .ssh-command-description { color: var(--danger); }
-.ssh-command-keys { flex: 0 0 auto; display: flex; flex-direction: column; gap: .25em; padding: .45em .7em .15em; color: var(--text-3); font-size: .75em; line-height: 1.5; }
+.ssh-command-option.is-destructive .ssh-command-kind { color: var(--danger); }
+.ssh-command-keys { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: .25em 1em; padding: .45em .7em .15em; color: var(--text-3); font-size: max(11px,.85em); line-height: 1.5; }
 .ssh-command-keys > span { color: var(--text-2); }
 .ssh-command-keys > .ssh-remote-status { color: var(--text-3); }
 .ssh-command-option[data-source] .ssh-command-kind { color: var(--accent); }
@@ -54,3 +54,36 @@
 @media (forced-colors: active) {
   .ssh-command-option[aria-selected=true] { outline-color: Highlight; }
 }
+.ssh-inline-draft { position:absolute; z-index:4; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--term-fg,var(--text)); pointer-events:none; scrollbar-width:thin; }
+.ssh-inline-draft [contenteditable] { display:inline; pointer-events:auto; outline:none; font:inherit; color:inherit; caret-color:var(--term-cursor,currentColor); background:var(--term-bg,var(--surface)); user-select:text; }
+.ssh-inline-draft [contenteditable]:focus-visible { outline:0;box-shadow:none; }
+.ssh-inline-draft [data-placeholder]:empty::before { content:attr(data-placeholder); color:var(--text-3); }
+.ssh-inline-draft [data-placeholder]:focus { box-shadow:0 1px var(--accent); }
+.ssh-inline-draft [data-placeholder][aria-invalid=true] { box-shadow:0 1px var(--danger); }
+::highlight(ssh-syntax-command) { color: var(--ssh-syntax-command); }
+::highlight(ssh-syntax-option) { color: var(--ssh-syntax-option); }
+::highlight(ssh-syntax-string) { color: var(--ssh-syntax-string); }
+::highlight(ssh-syntax-variable) { color: var(--ssh-syntax-variable); }
+::highlight(ssh-syntax-number) { color: var(--ssh-syntax-number); }
+::highlight(ssh-syntax-operator) { color: var(--ssh-syntax-operator); }
+::highlight(ssh-syntax-comment) { color: var(--ssh-syntax-comment); }
+::highlight(ssh-syntax-keyword) { color: var(--ssh-syntax-keyword); }
+.ssh-syntax-colors { display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 16px; }
+.wb-settings-form .ssh-syntax-colors label { display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px; }
+.wb-settings-form .ssh-syntax-colors input[type=color] { width:36px;min-height:26px;padding:2px;cursor:pointer; }
+.ssh-syntax-example { display:block;padding:12px;background:var(--term-bg);color:var(--term-fg);font:var(--ssh-ui-size)/1.6 var(--mono);border:1px solid var(--border);border-radius:5px;overflow-wrap:anywhere; }
+.ssh-drafting .xterm-cursor { visibility:hidden; }
+.wb-add-terminal { flex:none; align-self:center; font:inherit; color:var(--text-2); border:0; background:transparent; cursor:pointer; padding:3px 8px; }
+.wb-add-terminal:hover { background:var(--surface-2); color:var(--text); }
+.ssh-packs { max-width:820px; }
+.ssh-packs .pack-toolbar,.ssh-packs .pack-meta,.ssh-packs .pack-slot { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin:10px 0; }
+.ssh-packs .pack-meta { border-top:1px solid var(--border); padding-top:14px; }
+.ssh-packs .pack-meta span,.ssh-packs small,.ssh-packs .pack-list span { color:var(--text-2); }
+.ssh-packs .pack-list { border-block:1px solid var(--border); }
+.ssh-packs .pack-list button { display:grid; grid-template-columns:minmax(10ch,1fr) minmax(8ch,.8fr); gap:12px; text-align:left; width:100%; border-bottom:1px solid var(--border); white-space:normal; }
+.ssh-packs .pack-list code,.ssh-packs .pack-list span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ssh-packs pre,.ssh-packs output { white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--mono); background:var(--surface-2); padding:8px; }
+.ssh-packs pre { max-height:250px; overflow:auto; }
+.ssh-packs output em { color:var(--text-3); font-style:normal; border-bottom:1px dotted; }
+.ssh-packs .pack-slot input:not([type=checkbox]) { width:10ch; }
+.ssh-packs [data-feedback][data-error] { color:var(--danger); }

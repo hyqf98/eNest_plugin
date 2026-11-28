@@ -3,7 +3,7 @@ import { el, payloadHighlight } from '@mw/components.js'
 import { attachJsonEditor, attachSuggestions } from '@mw/editorAssist.js'
 import { commands, displayShortcut } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
-import { sendFieldsOf, TOPIC_LABELS } from '@mw/kinds.js'
+import { descriptorOf, sendFieldsOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
 
 export default {
   id: 'publish',
@@ -12,8 +12,10 @@ export default {
     const { api, conn } = ctx
     const kind = conn.kind
     const sendFields = sendFieldsOf(kind)
-    const topicWord = TOPIC_LABELS[kind] ?? 'Topic'
+    const topicWord = topicLabelOf(kind)
+    const showHeaders = presentationOf(kind).publishHeaders !== false
     const getPreferences = () => ctx.store.ui.productivity.completion
+    const completeName = field => (value, caret) => descriptorOf(kind)?.completionProvider ? api.completeName(field, value, caret) : []
 
     /* —— Topic（datalist 下拉候选 + 手输）—— */
     let topicNames = []
@@ -68,11 +70,9 @@ export default {
         }, '✕')
       ])
       kvBody.appendChild(row)
-      assistants.push(attachSuggestions(ki, { label: 'Header 名称建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { kind: 'header', names: ['content-type', 'correlation-id', 'traceparent', 'message-id'], connection: conn, preferences: getPreferences() }) }))
+      assistants.push(attachSuggestions(ki, { label: 'Header 名称建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { kind: 'header', connection: conn, preferences: getPreferences() }), getProviderItems: completeName('header') }))
     }
     addKvRow()
-    const headersSupported = !['mqtt'].includes(kind) && !specRows.length ? true : !['mqtt'].includes(kind)
-    void headersSupported
 
     /* —— payload：编辑 / 预览双态 —— */
     const payloadIn = el('textarea', {
@@ -107,7 +107,6 @@ export default {
     }, '预览')
 
     /* —— kind 自适应字段组（sendFields 描述符 + headers/payload 统一段） —— */
-    const showHeaders = kind !== 'mqtt'
     const form = el('div', { class: 'publish-form' }, [
       el('div', { class: 'form-cols' }, [
         el('div', { class: 'form-row' }, [
@@ -115,7 +114,7 @@ export default {
         ])
       ]),
       ...specRows,
-      kind === 'mqtt' ? el('div', { class: 'editor-status' }, '当前 MQTT 驱动支持 Topic、QoS 与 Retained，不转发自定义发布属性。') : el('div', { class: 'form-row', style: 'margin-bottom:8px' }, [
+      !showHeaders ? el('div', { class: 'editor-status' }, '当前驱动不支持自定义消息头。') : el('div', { class: 'form-row', style: 'margin-bottom:8px' }, [
         el('label', {}, 'Headers'),
         kvBody,
         el('button', { class: 'btn ghost sm', style: 'margin-top:6px', onclick: () => addKvRow() }, '＋ 添加一项')
@@ -138,7 +137,7 @@ export default {
     ])
 
     root.append(form, foot)
-    assistants.push(attachSuggestions(topicIn, { label: '发布目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }) }))
+    assistants.push(attachSuggestions(topicIn, { label: '发布目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }), getProviderItems: completeName('topic') }))
     if (ctx.mode === 'quick') hint.textContent = 'quick 只读模式：发送已禁用'
 
     /* —— Topic 候选懒加载 —— */
@@ -178,14 +177,9 @@ export default {
       hint.textContent = `正在发送到 ${topic}…`
       try {
         const res = await api.mw('messages.send', input)
-        // RabbitMQ 管理面返回 routed 标志；routed=false 提示无人消费
-        if (kind === 'rabbitmq' && res && (typeof res.routed === 'boolean' || typeof res.detail === 'string')) {
-          const routed = res.routed ?? !res.detail.includes('未路由')
-          api.toast(routed ? '已发送（已路由到队列）' : '已发送但未路由：无匹配队列/绑定', routed ? 'success' : 'warn')
-        } else {
-          api.toast('发送成功', 'success')
-        }
-        hint.textContent = kind === 'rabbitmq' && (res?.routed === false || res?.detail?.includes('未路由')) ? '已发送但未路由：无匹配队列或绑定' : `已发送到 ${topic} · 内容已保留`
+        if (res?.ok === false) throw new Error(res.detail || '驱动未确认发送')
+        api.toast(res?.detail || '发送成功', res?.routed === false ? 'warn' : 'success')
+        hint.textContent = res?.detail || `已发送到 ${topic} · 内容已保留`
         // 连发测试场景：成功后不清空表单
       } catch (e) {
         hint.textContent = `发送失败：${e.message}`

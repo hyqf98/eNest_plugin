@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
+import { unixGrammar } from '../src/js/packs/unixGrammar.js'
 
 const root = new URL('../src/js/', import.meta.url)
 const window = {}
 for (const file of ['dict.js', 'commandCompletion.js']) new Function('window', readFileSync(new URL(file, root), 'utf8'))(window)
 const engine = window.SshCommandCompletion
-const suggest = (line, sources = {}) => engine.suggest(line, { force: true, ...sources })
+const suggest = (line, sources = {}) => engine.suggest(line, { force: true, dictionary:unixGrammar, ...sources })
 const names = items => items.map(item => item.label)
 
 test('command suggestions preserve spaces and append only the missing case-sensitive suffix', () => {
@@ -66,7 +67,7 @@ test('custom commands and settings apply without changing the dictionary and do 
   assert.deepEqual(suggest('doc', { preferences: { enabled: false } }), [])
   assert.deepEqual(engine.suggest('d', { preferences: { minChars: 2 } }), [])
   assert.deepEqual(engine.suggest('docker', { preferences: { autoSuggest: false } }), [])
-  assert.equal(engine.preferences({ maxItems: 99 }).maxItems, 12)
+  assert.equal(engine.preferences({ maxItems: 99 }).maxItems, 8)
 })
 
 test('acceptance requires the exact prompt, revision, cursor, directory and line snapshot', () => {

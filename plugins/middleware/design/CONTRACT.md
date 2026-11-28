@@ -57,18 +57,17 @@ export default {
 - MwTrace: `{ key, messageId?, steps:[{phase:'produced'|'stored'|'consume-attempt', timestamp, status, actor, detail?{}, costMs?}] }`
 - action 清单（api.mw 第一个参数）：`overview / topics.list / topic.describe / topic.create / topic.update / topic.delete / topic.purge / partitions.grow / exchanges.list / exchange.create / exchange.delete / bindings.list / binding.create / binding.delete / groups.list / group.describe / group.resetOffsets / clients.list / client.kick / messages.query / messages.get / messages.send / messages.resend / tail.start / tail.stop / configs.describe / configs.alter / trace.message / retained.list / retained.delete / queue.template`（输入字段见 mw-workbench.ts；sessionKey 由 api.mw 自动注入）
 
-## 驱动描述符（Schema 驱动，0.5.0 起）
-每个驱动在 `backend/drivers/*.ts` 声明四类描述符，经 `kinds.list` 下发，前端统一渲染：
+## 驱动描述符
+每个驱动在 `extensions/middleware/<kind>/extension.json` 声明描述符，经 `kinds.list` 下发，前端统一渲染：
 - `connectionFields: MwConnectionField[]` —— 连接抽屉表单（type: text/password/select/switch/number；`path` 支持嵌套如 `emqx.enabled`；`visibleWhen:{field,equals,not}` 条件显隐；`vaultSlot:'primary'|'emqx'` 凭据走 vault；`pattern` 前端预检）
 - `pageColumns: MwPageColumns[]` —— 列表列（page: topics/queues/exchanges/bindings/subscriptions/groups/clients；format: text/mono/num/compact/bytes/ms/datetime/chip/bool/lag/health/type；`from:'extras'` 取特有字段；`route:true` 渲染 source→destination）
 - `metricsSpec: MwMetricSpec[]` —— 指标卡（key/label/unit: count/bytes/ms/percent/rate/text；运行时 `MwOverview.metricSpecs` 可覆盖）
 - `sendFields: MwSendField[]` —— 发消息页特有字段（key 与 MwMessageSendInput 同名）
 
 ### 新增中间件接入指南
-1. `backend/contracts/mw-workbench.ts`：`MwKind` 加成员 + `MwConnectionConfig` 加该 kind 字段段
-2. 新建 `backend/drivers/<kind>.ts`：实现 `MwDriver`（35 方法，不适用的 `unsupported()`）+ 四类描述符声明
-3. `backend/drivers/index.ts`：注册进 `MW_DRIVER_REGISTRY`
-4. 完成——前端零改动（表单/列/指标/发送字段全部描述符驱动）；仅 `src/js/kinds.js` 的 KIND_COLORS 需补一个色值（纯视觉）
+1. 在 `extensions/middleware/<kind>/` 创建扩展清单和独立包。连接字段、列、指标、发送字段与配色由描述符声明。
+2. `backend/index.ts` 默认导出符合 `packages/middleware-driver/types.ts` 的 `MwDriver`；未实现的操作标记为不支持。不需要在工作台注册驱动。
+3. 可选的 `completion` 命名导出只处理目标或消息头名称，不读取协议句柄。请求和候选类型见 `packages/middleware-driver/mw-workbench.ts`。
 
 ### RabbitMQ 死信/延迟（0.5.0）
 - 队列列表 `extras.dlx/dlk/ttl` 结构化透出（「死信去向」「TTL」列）

@@ -1,80 +1,26 @@
-import { Worker } from 'node:worker_threads'
 import { mkdirSync, existsSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, isAbsolute } from 'node:path'
 import type { DbDriver, DriverHandle } from '@backend/drivers'
 import { adapterBase } from '@backend/adapterUtils'
 import { normalizeLimit, quoteIdentifier } from '@backend/queryPolicy'
-import type { QueryResult } from '@backend/contracts/ssh-db'
 import { attachRowEditing } from '@backend/rowChanges'
-
-// The worker is an embedded build asset: no filesystem-relative worker path or eval of user SQL as JS.
-const source = `
-const { parentPort, workerData } = require('node:worker_threads');
-const { DatabaseSync } = require('node:sqlite');
-let db;
-try { db = new DatabaseSync(workerData.path, {readOnly:workerData.readOnly,allowExtension:false});
-  if(typeof db.setAuthorizer!=='function')throw new Error('SQLite host authorizer is unavailable');
-  db.exec('PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY');
-  const C=require('node:sqlite').constants;
-  db.setAuthorizer((action,arg1,arg2)=> {
-    if(action===C.SQLITE_ATTACH || action===C.SQLITE_DETACH)return C.SQLITE_DENY;
-    if(action===C.SQLITE_PRAGMA && ['temp_store_directory','data_store_directory','writable_schema','trusted_schema','temp_store'].includes(String(arg1).toLowerCase()))return C.SQLITE_DENY;
-    if(action===C.SQLITE_FUNCTION && ['load_extension','readfile','writefile','eval'].includes(String(arg2 || arg1).toLowerCase()))return C.SQLITE_DENY;
-    if(action===C.SQLITE_CREATE_VTABLE && !['fts3','fts4','fts5','rtree','rtree_i32'].includes(String(arg2).toLowerCase()))return C.SQLITE_DENY;
-    return C.SQLITE_OK;
-  }); parentPort.postMessage({ready:true}); }
-catch(e) { parentPort.postMessage({ready:false,error:e.message}); }
-function wire(v) { if(typeof v==='bigint')return v.toString(); if(v instanceof Uint8Array)return {$binary:Buffer.from(v).toString('base64')}; return v; }
-parentPort.on('message', ({id,sql,params,maxRows}) => {
-  try {
-    const started=Date.now(), stmt=db.prepare(sql); stmt.setReadBigInts(true); if(stmt.setReturnArrays)stmt.setReturnArrays(true);
-    const cols=stmt.columns().map(c=>({name:c.name,dataType:c.type})); let rows=[],affectedRows,truncated=false,bytes=0;
-    const bindings=Array.isArray(params)?params:(params?[params]:[]);
-    if(cols.length) { for(const row of stmt.iterate(...bindings)) { if(rows.length>=maxRows){truncated=true;break;} const values=Array.isArray(row)?row.map(wire):cols.map(c=>wire(row[c.name]));bytes+=Buffer.byteLength(JSON.stringify(values));if(bytes>6*1024*1024)throw new Error('Result exceeds 6 MiB; narrow the query');rows.push(values); } }
-    else {const result=stmt.run(...bindings);affectedRows=Number(result.changes);}
-    parentPort.postMessage({id,result:{sql,columns:cols,rows,rowCount:rows.length,affectedRows,truncated,durationMs:Date.now()-started}});
-  } catch(e) { parentPort.postMessage({id,error:e.message}); }
-});`
-
-class SqliteConnection {
-  readonly worker: Worker
-  readonly ready: Promise<void>
-  private sequence = 0
-  private pending = new Map<number, { resolve: (value: QueryResult) => void; reject: (error: Error) => void }>()
-  constructor(path: string, readOnly: boolean) {
-    this.worker = new Worker(source, { eval: true, workerData: { path, readOnly } })
-    this.ready = new Promise((resolve, reject) => {
-      this.worker.once('message', message => { if (message.ready) resolve(); else reject(new Error(message.error)) })
-      this.worker.once('error', reject)
-    })
-    this.worker.on('message', message => {
-      const pending = this.pending.get(message.id); if (!pending) return
-      this.pending.delete(message.id)
-      if (message.error) pending.reject(new Error(message.error)); else pending.resolve(message.result)
-    })
-    this.worker.on('error', error => this.fail(error))
-    this.worker.on('exit', () => this.fail(new Error('SQLite connection closed; reconnect to continue')))
-  }
-  fail(error: Error): void { for (const pending of this.pending.values()) pending.reject(error); this.pending.clear() }
-  async execute(sql: string, params?: unknown[] | Record<string, unknown>, maxRows = 1000): Promise<QueryResult> {
-    await this.ready
-    const id = ++this.sequence
-    return new Promise((resolve, reject) => { this.pending.set(id, { resolve, reject }); this.worker.postMessage({ id, sql, params, maxRows }) })
-  }
-  async close(): Promise<void> { await this.worker.terminate() }
-}
+import { attachTableOperations } from '@backend/tableOperations'
+import { SqliteConnection } from './connection'
 
 function sqliteAdapter(): DbDriver {
   const driver = adapterBase('sqlite', 'SQLite', 'sqlite')
   driver.capabilities = { ...driver.capabilities, explain: true, fileBased: true, ddl: true, updatableResult: true, import: true }
-  driver.open = async config => {
+  driver.open = async (config, _password, runtime) => {
     const path = config.filePath || config.sqlitePath
     if (!path) throw new Error('SQLite filePath is required')
+    if (!runtime || !isAbsolute(runtime.appExecPath)) throw new Error('SQLite requires a host-managed subprocess runtime')
     if (path !== ':memory:' && !config.createIfMissing && !existsSync(path)) throw new Error('SQLite file does not exist; enable createIfMissing to create it')
     if (config.createIfMissing && !config.options?.readOnly) mkdirSync(dirname(path), { recursive: true })
-    const raw = new SqliteConnection(path, !!config.options?.readOnly)
+    const raw = new SqliteConnection(path, !!config.options?.readOnly, runtime)
     try { await raw.ready } catch (error) { await raw.close(); throw error }
-    return { id: 'sqlite', raw, config, database: 'main', readOnly: !!config.options?.readOnly, runtime: { transaction: false } }
+    const handle: DriverHandle = { id: 'sqlite', raw, config, database: 'main', readOnly: !!config.options?.readOnly, runtime: { transaction: false } }
+    void raw.exited.then(() => { handle.closed = true })
+    return handle
   }
   driver.close = async h => { await (h.raw as SqliteConnection).close(); h.closed = true }
   driver.cancel = async h => { await driver.close(h); return true }
@@ -85,11 +31,11 @@ function sqliteAdapter(): DbDriver {
     try { return await (h.raw as SqliteConnection).execute(sql, opts?.params, normalizeLimit(opts?.maxRows)) }
     finally { opts?.signal?.removeEventListener('abort', abort) }
   }
-  driver.transaction = async (h, operation) => {
+  driver.transaction = async (h, operation, signal) => {
     if ((operation === 'begin') === !!h.runtime?.transaction) throw new Error('Invalid transaction state')
-    await driver.execute(h, operation.toUpperCase()); h.runtime!.transaction = operation === 'begin'
+    await driver.execute(h, operation.toUpperCase(), { signal }); h.runtime!.transaction = operation === 'begin'
   }
-  driver.explain = (h, sql) => driver.execute(h, `EXPLAIN QUERY PLAN ${sql}`)
+  driver.explain = (h, sql, options) => driver.execute(h, `EXPLAIN QUERY PLAN ${sql}`, options)
   driver.listDatabases = async () => ['main']
   driver.listTables = async h => {
     const result = await driver.execute(h, "SELECT name, type FROM sqlite_schema WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'", { maxRows: 10000 })
@@ -117,8 +63,14 @@ function sqliteAdapter(): DbDriver {
 }
 
 const driver = sqliteAdapter()
+driver.isolatedReadOnly = true
+driver.canCloneReadOnly = handle => (handle.config.filePath || handle.config.sqlitePath) !== ':memory:'
 attachRowEditing(driver, 'sqlite')
-driver.inspect = (handle, kind, signal) => kind === 'resources'
-  ? driver.execute(handle, 'SELECT page_count,page_size,page_count*page_size AS database_bytes,freelist_count FROM pragma_page_count(),pragma_page_size(),pragma_freelist_count()', { signal })
-  : Promise.resolve(undefined)
+attachTableOperations(driver, 'sqlite')
+const units: Record<string, string> = { page_count: 'pages', page_size: 'bytes/page', database_bytes: 'bytes', freelist_count: 'pages' }
+driver.inspect = async (handle, kind, signal) => {
+  if (kind !== 'resources') return undefined
+  const result = await driver.execute(handle, 'SELECT page_count,page_size,page_count*page_size AS database_bytes,freelist_count FROM pragma_page_count(),pragma_page_size(),pragma_freelist_count()', { signal })
+  return { ...result, columns: result.columns.map(column => ({ ...column, unit: units[column.name] })) }
+}
 export default driver

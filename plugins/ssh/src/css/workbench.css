@@ -114,7 +114,7 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-inspect { font: calc(var(--ssh-ui-size) * 0.846154)/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; color: var(--text-2); }
 .wb-broadcast-targets { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0; }
 .wb-broadcast-command { display: block; width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font: calc(var(--ssh-ui-size) * 0.923077) var(--mono); margin-bottom: 12px; }
-.wb-editor-pane { display: none; position: absolute; inset: 0 300px 0 0; z-index: 2; background: var(--surface); flex-direction: column; }
+.wb-editor-pane { display: none; position: absolute; inset: 0; z-index: 5; background: var(--surface); min-width: 0; flex-direction: column; }
 .wb-editor-pane.open { display: flex; }
 .wb-editor-tabs { display: flex; align-items: center; gap: 1px; overflow: auto; border-bottom: 1px solid var(--border); min-height: 34px; }
 .wb-editor-tabs button { font-size: calc(var(--ssh-ui-size) * 0.846154); padding: 8px; border-radius: 0; }
@@ -260,6 +260,11 @@ button:disabled { opacity: .4; cursor: default !important; }
    布局：.main 与 .wb-right 并列在 .app 的 grid 第二列里，由 .app[data-right-open] 控制。 */
 .wb-right { display: none; position: relative; flex-direction: column; min-width: 0; min-height: 0; border-left: 1.5px dashed var(--ink-line, var(--border)); background: var(--ssh-chrome, var(--surface)); overflow: hidden; }
 .app[data-right-open='true'] .wb-right { display: flex; }
+.app[data-right-overlay=true] > .wb-right { display:flex;position:absolute;top:0;right:0;bottom:0;z-index:35;box-shadow:-4px 0 18px color-mix(in srgb,var(--text) 14%,transparent); }
+.app[data-right-overlay=true] .wb-quick-terminal { display:block;align-self:flex-start;margin:4px 8px; }
+.app[data-right-overlay=true] .wb-right-resize { display:none; }
+.wb-focus-terminal:not([hidden]) { margin-inline-start:auto;flex:none;padding:3px 8px;border:1px solid var(--border);border-radius:5px;color:var(--text-2);background:var(--surface);font:inherit;cursor:pointer; }
+.wb-focus-terminal[aria-pressed=true] { color:var(--ok);background:var(--ok-soft); }
 .wb-right-resize { position: absolute; z-index: 6; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .wb-right-resize:hover::after, .wb-right-resize:focus-visible::after { content: ''; position: absolute; inset: 0 2px; background: var(--brand, var(--ok)); }
 .wb-right > .wb-resource-strip { display: flex; flex: none; flex-wrap: wrap; min-height: 0; border-bottom: 1.5px dashed var(--ink-line, var(--border)); }
@@ -273,7 +278,29 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-right .wb-resource-strip strong { font-size: calc(var(--ssh-ui-size) * 1.076923); }
 .wb-right .wb-resource-strip small { display: block; color: var(--text-3); font-size: calc(var(--ssh-ui-size) * 0.692308); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-right .wb-platform { margin-left: 0; }
-.wb-right > .wb-files { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; border-left: 0; overflow: hidden; }
+.wb-right > .wb-files { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; max-width: none; width: 100%; border-left: 0; overflow: hidden; }
+.wb-right[data-local=true] > :is(.wb-remote-explorer,.wb-resource-strip,.wb-dock), .wb-right:not([data-local=true]) > .wb-local-explorer { display: none !important; }
+.wb-right:has(> .wb-editor-pane.open) > :is(.wb-files,.wb-resource-strip,.wb-dock,.wb-quick-terminal) { visibility: hidden; }
+.wb-quick-terminal { display: none; }
+.wb-resume-files:not([hidden]) { text-align: left; padding: 6px 10px; font: inherit; color: var(--text-2); background: var(--surface-2); border: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.wb-preview-bar,.wb-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.wb-preview-bar strong { flex: 1; font-size: var(--ssh-ui-size); text-align: center; }
+.wb-preview-bar button,.wb-preview-actions button,.wb-quick-terminal { border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--text-2); font: inherit; padding: 4px 7px; cursor: pointer; }
+.wb-preview-actions [data-save]:not(:disabled),.wb-editor-tabs [aria-current=page] { color: var(--ok); background: var(--ok-soft); }
+.wb-preview-terminal { display:none; } .app[data-right-overlay=true] .wb-preview-terminal,:root[data-launch-mode=quick] .wb-preview-terminal { display:block; }
+.wb-right :is(.wb-preview-actions,.wb-preview-bar,.wb-file-actions,.wb-pane-title) button { min-height:28px;font-size:max(12px,.92em); }
+.wb-editor-tabs { flex: none; } .wb-editor-tabs button { white-space: nowrap; }
+.wb-editor-message { overflow-wrap:anywhere; } .wb-editor-path { display:flex;align-items:center;min-width:0; } .wb-editor-path span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font:inherit; } .wb-editor-path small { flex:none;font:inherit; }
+.wb-editor-host { overflow: auto; min-width: 0; } .wb-editor-host:has(.wb-media-preview) { display: grid; place-items: center; }
+.wb-media-preview { display: block; max-width: 100%; max-height: 100%; object-fit: contain; } .wb-media-preview:is(audio,video) { width: 100%; }
+.wb-text-preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; margin: 0; font: var(--ssh-ui-size)/1.6 var(--mono); user-select: text; }
+.wb-preview-empty { padding: 16px; color: var(--text-2); }
+.wb-local-location { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.wb-local-rows { overflow: auto; min-height: 0; padding-block: 4px; }
+.wb-local-entry { display: grid; grid-template-columns: 1em minmax(0,1fr) auto; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 6px 8px; font: inherit; color: var(--text); background: transparent; border: 0; }
+.wb-local-entry span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wb-local-entry small { color: var(--text-3); }
+.wb-local-entry:hover { background: var(--surface-2); } .wb-local-entry:focus { background: var(--accent-soft); outline-offset: -2px; }
+.wb-right .wb-file-actions { flex-wrap: wrap; } .wb-right .wb-file-actions button { white-space: nowrap; }
 /* 工具坞高度由用户拖拽（顶部把手），文件列表吃剩余空间。 */
 .wb-right > .wb-dock { display: none; flex: none; min-height: 0; max-height: none; border-top: 1.5px dashed var(--ink-line, var(--border)); }
 .wb-right > .wb-dock.open { display: flex; flex-direction: column; }
@@ -302,7 +329,8 @@ button:disabled { opacity: .4; cursor: default !important; }
 :root[data-launch-mode=quick] .app[data-workbench][data-view=files] .main,
 :root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .main { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right,
-:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right { flex: 1 1 auto; width: auto !important; border-left: 0; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right { display: flex; flex: 1 1 auto; width: auto !important; border-left: 0; }
+:root[data-launch-mode=quick] .wb-quick-terminal { display: block; align-self: flex-start; margin: 4px 8px; }
 :root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-resource-strip,
 :root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-resource-strip { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-files { flex: 1 1 auto; }
@@ -335,6 +363,13 @@ button:disabled { opacity: .4; cursor: default !important; }
 .app[data-workbench] .drawer-scrim { top: 0; left: var(--ssh-rail); background: color-mix(in srgb, var(--scrim) 7%, transparent); }
 .app[data-workbench] .wb-settings-page { inset: 0; background: var(--surface); z-index: 20; }
 .wb-settings-page[hidden] { display: none !important; }
+.wb-settings-layout { overflow:hidden; } .wb-settings-layout nav { overflow:auto; }
+@media (max-width:760px) {
+  .app .wb-settings-layout { display:flex; flex-direction:column; }
+  .app .wb-settings-layout nav { display:flex; flex:none; gap:4px; padding:6px 8px; border:0; border-bottom:1px solid var(--border); }
+  .app .wb-settings-layout nav button { flex:none;width:auto;margin:0; }
+  .app .wb-settings-content { flex:1;min-height:0; }
+}
 .wb-settings-page > header { min-height: 44px; height: 44px; padding: 6px 16px; }
 .wb-settings-layout { grid-template-columns: 156px minmax(0,1fr); }
 .wb-settings-layout nav { background: var(--ssh-chrome); padding: 12px 8px; }
@@ -360,8 +395,6 @@ button:disabled { opacity: .4; cursor: default !important; }
 .app[data-workbench][data-compact-navigation=true] .side-body { position: fixed; left: var(--ssh-rail); top: 0; bottom: 0; width: min(var(--ssh-sidebar-width), calc(100vw - 44px)); z-index: 50; background: var(--ssh-chrome); border-right: 1px solid var(--border-strong); box-shadow: 8px 0 30px color-mix(in srgb, var(--scrim) 13%, transparent); }
 .app[data-workbench][data-compact-navigation=true][data-sidebar-open=false] .side-body { pointer-events: none; padding: 8px; }
 .app[data-workbench][data-compact-navigation=true] .wb-sidebar-resize { display: none; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .workspace:has(.wb-editor-pane.open) .wb-right > .wb-files { display: none; }
-:root[data-launch-mode=quick] .app[data-workbench] .wb-editor-pane { inset: 0 !important; }
 @media (max-width: 719px) { .wb-session-status { display: none; } .wb-session-target { flex: 1; } .wb-session-context { padding-inline: 8px; gap: 6px; } .wb-session-context strong { max-width: 130px; } .wb-session-actions { display: none; } .wb-settings-content { padding: 16px; } .wb-settings-checks { grid-template-columns: 1fr; } .wb-custom-command { grid-template-columns: minmax(0, 1fr) 28px; } .wb-custom-command input:nth-child(2) { grid-row: 2; } .wb-custom-command button { grid-column: 2; grid-row: 1 / 3; } }
 @media (max-height: 340px) { .app[data-workbench] .side-rail { gap: 1px; padding-block: 2px; } .app[data-workbench] .rail-btn { height: 26px; } .wb-statusbar { display: none; } .wb-session-context { min-height: 30px; } .app[data-workbench] .session-tabs { min-height: 29px; } }
 @media (max-height: 340px) { .wb-statusbar:has(.hint-meta[data-state=warning]) { display: flex; } }

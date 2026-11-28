@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1, "target": "database", "id": "redis", "name": "Redis", "version": "0.0.1", "apiVersion": 1,
+  "entry": "backend/index.cjs", "completion": true,
+  "views": [{ "id": "messages", "title": "Streams 与 Pub/Sub", "type": "view", "entry": "views/messages/index.html", "actions": ["streams", "history", "groups", "consumers", "group.create", "group.reset", "group.delete", "append", "channels", "publish", "listen.start", "listen.poll", "listen.stop"] }],
+  "descriptor": {
+    "label": "Redis", "family": "redis", "language": "redis", "transport": "native", "defaultPort": 6379,
+    "capabilities": {
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}, "compare": {"state":"available"}, "keyScan": {"state":"available"}, "isolatedReadOnly": {"state":"available"}
+    },
+    "editor": {"mode":"json"},
+    "connectionFields": [{"key":"uri","label":"连接 URI","placeholder":"redis://host:6379/0"},{"key":"ssl","label":"TLS 加密连接","type":"checkbox"}],
+    "objectQuery": {"select":"[\"TYPE\",{{object}}]","count":"[\"EXISTS\",{{object}}]"},
+    "queryTemplates": [
+      {"label":"扫描键（有界分页）","text":"[\"SCAN\",\"0\",\"MATCH\",\"*\",\"COUNT\",\"100\"]"}, {"label":"读取字符串","text":"[\"GET\",\"key_name\"]"},
+      {"label":"读取 Hash","text":"[\"HGETALL\",\"key_name\"]"}, {"label":"读取列表","text":"[\"LRANGE\",\"key_name\",\"0\",\"99\"]"},
+      {"label":"键的到期时间","text":"[\"TTL\",\"key_name\"]"}
+    ]
+  }
+}

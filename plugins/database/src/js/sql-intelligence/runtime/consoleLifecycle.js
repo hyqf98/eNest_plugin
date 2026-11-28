@@ -1,5 +1,5 @@
 /** Keep engine identity even when the host reports a compatible wire-protocol dialect. */
-export const completionDialect = connection => connection?.driver || connection?.dialect || 'mysql'
+export const completionDialect = connection => connection?.driver || connection?.dialect || 'sql'
 
 /** A pending/failed close must never make an uncertain console look newly connected. */
 export function createCompletionConsoleLifecycle({ sessionKeys, generations, contexts, close, invalidate }) {

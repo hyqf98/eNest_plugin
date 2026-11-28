@@ -3,6 +3,7 @@ import { normalizeConfig, resolveConfig } from '@db/sql-intelligence/configurati
 import { EngineClient, analysisTaskKey } from '@db/sql-intelligence/runtime/EngineClient.js'
 import { sessionEffects } from '@db/sql-intelligence/runtime/sessionEffects.js'
 import { completionScopeIdentity, dependencySnapshot } from '@db/sql-intelligence/runtime/CompletionTicket.js'
+import { driverEditorDefinition } from '@db/driverDirectory.js'
 
 // This allowlist is the Worker boundary: credentials, connection options and host handles never cross it.
 export function engineRequest(request) {
@@ -10,6 +11,7 @@ export function engineRequest(request) {
   for (const key of ['dialect', 'database', 'schema', 'connectionId', 'consoleId', 'documentId']) if (typeof request[key] === 'string') result[key] = request[key]
   for (const key of ['modelVersion', 'contextRevision', 'sessionContextRevision']) if (Number.isFinite(request[key])) result[key] = request[key]
   if (typeof request.contextKnown === 'boolean') result.contextKnown = request.contextKnown
+  if (typeof request.connected === 'boolean') result.connected = request.connected
   if (Array.isArray(request.searchPath)) result.searchPath = request.searchPath.filter(value => typeof value === 'string')
   return result
 }
@@ -138,7 +140,7 @@ export class CompletionRuntime {
       if (waitForMetadata) await Promise.race([this.metadata.ensureObjects(scope), retired])
       if (!current()) return stale()
       let catalog = this.catalog(scope)
-      const execute = () => Promise.race([this.engine.run(method, engineRequest(scope), { config, catalog, usage }, { key, signal }), retired])
+      const execute = () => Promise.race([this.engine.run(method, engineRequest(scope), { config, catalog, usage, dialectDefinition: driverEditorDefinition(scope.dialect) }, { key, signal }), retired])
       let result = await execute()
       if (!current() || result?.cancelled) return stale()
       if (!result || method === 'signature') return result

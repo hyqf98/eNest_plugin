@@ -16,6 +16,7 @@
     "net.messaging.admin",
     "notify",
     "clipboard.write",
+    "fs.read",
     "backend.node"
   ],
   "window": {

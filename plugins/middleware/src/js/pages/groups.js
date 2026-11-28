@@ -3,7 +3,7 @@ import {
   fmt, chip, el, emptyState, gate, lagBar, escapeHtml, columnsFromSpec,
   simpleGrid, confirmDanger, infoDialog, showContextMenu
 } from '@mw/components.js'
-import { pageColumnsOf } from '@mw/kinds.js'
+import { pageColumnsOf, presentationOf } from '@mw/kinds.js'
 
 /* —— 表单原子（与 topics.js 同风格）—— */
 function fieldRow(label, input, tip) {
@@ -32,10 +32,11 @@ export default {
   id: 'groups',
   render(root, ctx) {
     const { api, conn, caps, mode } = ctx
-    const kind = conn?.kind ?? 'kafka'
-    const isRmq = kind === 'rabbitmq'
-    const isMqtt = kind === 'mqtt'
-    const isKafkaLike = !isRmq && !isMqtt // kafka / rocketmq
+    const kind = conn?.kind
+    const presentation = presentationOf(kind)
+    const isRmq = presentation.groupsModel === 'connections'
+    const isMqtt = presentation.groupsModel === 'clients'
+    const isKafkaLike = !isRmq && !isMqtt
 
     const clampRows = (rows) => (mode === 'quick' ? rows.slice(0, 200) : rows)
     const writeGuard = () => {
@@ -64,15 +65,14 @@ export default {
     ])
     const gridHost = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' })
     root.append(toolbar, loading, gridHost)
-    let viewSegment = 'groups' // rmq: groups | clients
+    let viewSegment = isMqtt ? 'clients' : 'groups'
 
     /* —— mqtt 无 EMQX：整页降级 —— */
     const clientsCap = gate(caps, 'clients')
     if (isMqtt && !clientsCap.enabled) {
       root.innerHTML = ''
-      root.append(emptyState('无法读取 MQTT 客户端', {
-        hint: clientsCap.reason || '编辑连接并填写 EMQX 管理端点后可查看客户端与订阅。',
-        action: el('button', { class: 'btn', onclick: () => load() }, '重试')
+      root.append(emptyState('无法读取客户端', {
+        hint: clientsCap.reason || presentation.groupsHint || '当前连接不提供客户端列表。'
       }))
       this.__cleanup = () => { destroyed = true }
       return

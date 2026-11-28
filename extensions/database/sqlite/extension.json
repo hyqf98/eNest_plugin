@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1, "target": "database", "id": "sqlite", "name": "SQLite", "version": "0.0.1", "apiVersion": 1,
+  "entry": "backend/index.cjs",
+  "descriptor": {
+    "label": "SQLite", "family": "sqlite", "language": "sql", "transport": "file",
+    "capabilities": {
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "explain": {"state":"available"}, "transaction": {"state":"available"}, "crud": {"state":"available"}, "edit": {"state":"available"}, "import": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}, "compare": {"state":"available"}, "tableDesign": {"state":"available"}, "tablePage": {"state":"available"}, "isolatedReadOnly": {"state":"available"}
+    },
+    "editor": {
+      "mode":"sql",
+      "quote":"\"", "structure":true, "booleanLiteral":"integer", "formatDialect":"sqlite",
+      "keywords":["PRAGMA","RETURNING","GLOB","WITHOUT","ROWID","AUTOINCREMENT","VACUUM","NULLS"],
+      "functions":[
+        {"name":"STRFTIME","parameters":["format","time","...modifiers"]}, {"name":"DATETIME","parameters":["time","...modifiers"]},
+        {"name":"JULIANDAY","parameters":["time","...modifiers"]}, {"name":"LAST_INSERT_ROWID","parameters":[]}, {"name":"IFNULL","parameters":["value","fallback"]}, {"name":"JSON_EXTRACT","parameters":["json","path"]}
+      ]
+    }
+  }
+}

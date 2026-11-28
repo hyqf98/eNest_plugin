@@ -16,7 +16,7 @@ export function createCatalogContext(analysis, request, catalog = {}) {
   const tableMatches = reference => allTables.filter(table => {
     if (!dialect.matches(table.name, reference.name, reference.quoted)) return false
     if (table.temporary && (reference.database || reference.schema) && !['temp', 'pg_temp'].includes(reference.schema)) return false
-    if (reference.database && !dialect.matches(table.database || request.database || '', reference.database, reference.parts?.at(-2)?.quoted)) return false
+    if (reference.database && !dialect.matches(table.database || request.database || '', reference.database, reference.parts?.at(reference.parts.length > 2 ? -3 : -2)?.quoted)) return false
     if (reference.schema && !dialect.matches(table.schema || '', reference.schema, reference.parts?.at(-2)?.quoted)) return false
     if (!reference.database && table.database && request.database && table.database !== request.database) return false
     return !['denied', 'failed'].includes(table.state)
@@ -81,10 +81,9 @@ export function scopeMatches(scope, request, table) {
   })
 }
 
-export function qualifiedTable(table, dialect, request) {
+export function qualifiedTable(table, dialect, request, typedQuote) {
   const parts = []
   if (table.database && table.database !== request.database && dialect.qualifier === 'database') parts.push(table.database)
   if (table.schema && (table.schema !== request.schema || request.alwaysQualify)) parts.push(table.schema)
-  parts.push(table.name)
-  return parts.map(part => dialect.quoteIdentifier(part)).join('.')
+  return [...parts.map(part => dialect.quoteIdentifier(part)), dialect.quoteIdentifier(table.name, typedQuote)].join('.')
 }

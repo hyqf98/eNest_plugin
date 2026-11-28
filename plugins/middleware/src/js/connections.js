@@ -7,7 +7,7 @@
  * - renderHome：store.connections 卡片 + overview 健康懒加载 + ⊕ 卡片
  */
 import { envChip, chip, escapeHtml, fmt } from './components.js'
-import { kindList, kindDot, descriptorOf, connectionFieldsOf } from './kinds.js'
+import { kindList, kindDot, descriptorOf, connectionFieldsOf, pathValue, presentationOf } from './kinds.js'
 import api from './api.js'
 import store from './store.js'
 import { renderTree } from './tree.js'
@@ -46,8 +46,7 @@ const esc = escapeHtml
 const PATTERNS = {
   'https-url': v => /^https?:\/\//.test(v) || '需以 http:// 或 https:// 开头',
   'mqtt-url': v => /^(mqtts?|wss?):\/\//.test(v) || '需以 mqtt:// mqtts:// ws:// wss:// 开头',
-  'host-ports': v => /^[^,\s]+:\d+(,[^,\s]+:\d+)*$/.test(v.replace(/\s/g, '')) || '格式：host:port，多个用逗号分隔',
-  'redis-url': v => /^[^:]+:\d+$/.test(v) || /^rediss?:\/\//.test(v) || /^sentinel:\/\//.test(v) || '格式：host:port 或 redis://…'
+  'host-ports': v => /^[^,\s]+:\d+(,[^,\s]+:\d+)*$/.test(v.replace(/\s/g, '')) || '格式：host:port，多个用逗号分隔'
 }
 
 /** 连接对象里按 path 取值（path=a.b → conn.a.b；缺省平铺顶层） */
@@ -63,8 +62,8 @@ function getByPath(obj, field) {
 
 /** 按 path 写值（组装嵌套对象） */
 function setByPath(obj, field, value) {
-  if (!field.path) { obj[field.key] = value; return }
-  const segs = field.path.split('.')
+  const segs = (field.path ?? field.key).split('.')
+  if (segs.some(segment => !/^[a-zA-Z][\w-]{0,63}$/.test(segment) || ['constructor', 'prototype'].includes(segment))) return
   let cur = obj
   for (let i = 0; i < segs.length - 1; i++) {
     if (!cur[segs[i]] || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {}
@@ -90,12 +89,13 @@ function fieldVisible(root, field) {
 
 export function openConnectionDrawer(existing = null) {
   if (drawerState) closeDrawer()
+  const kinds = kindList()
+  if (!kinds.length || existing && !descriptorOf(existing.kind)) { void api.toast('请先安装并启用所需驱动', 'warn'); return }
   const editing = !!existing
   const c = existing
     ? structuredClone(existing)
-    : { id: store.uid('mwc'), kind: 'kafka', name: '', env: 'dev', readOnly: false, note: '' }
+    : { id: store.uid('mwc'), kind: kinds[0].kind, name: '', env: 'dev', readOnly: false, note: '' }
 
-  const kinds = kindList()
   const fields = connectionFieldsOf(c.kind)
 
   const mask = document.createElement('div')
@@ -113,7 +113,7 @@ export function openConnectionDrawer(existing = null) {
       <div class="form-note"><span>🔐</span><span><b>密码只进保险库</b>：凭据经 enest.vault 存为 secretRef，明文不落盘、不出主进程。</span></div>
 
       <div class="form-row"><label>连接名称 <span class="req">*</span></label>
-        <input type="text" data-fk="name" value="${esc(c.name)}" placeholder="如 prod-kafka" />
+        <input type="text" data-fk="name" value="${esc(c.name)}" placeholder="如 生产消息集群" />
       </div>
       <div class="form-row"><label>环境</label>
         <select data-fk="env">${ENV_OPTIONS.map((o) => `<option value="${o.value}" ${c.env === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
@@ -224,12 +224,11 @@ export function openConnectionDrawer(existing = null) {
         if (value !== '') setByPath(conn, field, value)
       }
     }
-    // emqx 子对象整理：enabled=false 时保留结构但关开关（与旧版语义一致）
-    if (kind === 'mqtt') {
-      conn.emqx = { ...(c.emqx && typeof c.emqx === 'object' ? c.emqx : {}), ...(conn.emqx ?? {}) }
-      if (conn.emqx.enabled === undefined) conn.emqx.enabled = false
-      conn.emqx.version = conn.emqx.version || 'auto'
-      conn.emqx.apiSecretRef = c.emqx?.apiSecretRef
+    for (const field of connectionFieldsOf(kind)) {
+      if (field.type === 'password' && field.secretRefPath) {
+        const ref = pathValue(c, field.secretRefPath)
+        if (typeof ref === 'string') setByPath(conn, { path: field.secretRefPath }, ref)
+      }
     }
     return conn
   }
@@ -243,8 +242,7 @@ export function openConnectionDrawer(existing = null) {
         throw new Error(`请填写${field.label}`)
       }
       if (value !== undefined && value !== '' && field.pattern) {
-        const check = PATTERNS[field.pattern]
-        const result = check(String(value))
+        const result = PATTERNS[field.pattern]?.(String(value)) ?? true
         if (result !== true) throw new Error(`${field.label}${result}`)
       }
     }
@@ -253,31 +251,28 @@ export function openConnectionDrawer(existing = null) {
   /** 密码 → vault；返回待保存的 conn（secretRef 已回填） */
   async function persistSecrets(conn) {
     for (const field of connectionFieldsOf(conn.kind)) {
-      if (field.type !== 'password' || !field.vaultSlot) continue
+      if (field.type !== 'password' || !fieldVisible(root, field)) continue
       const el = root.querySelector(`[data-el=kindFields] [data-fk="${CSS.escape(field.key)}"]`)
       const value = el?.value ?? ''
       if (!value) continue
-      const vaultKey = field.vaultSlot === 'emqx' ? `mw:${conn.id}:emqx` : `mw:${conn.id}`
+      const slot = field.vaultSlot ?? 'primary'
+      if (!/^[\w-]{1,64}$/.test(slot)) throw new Error('驱动凭据槽无效')
+      const vaultKey = slot === 'primary' ? `mw:${conn.id}` : `mw:${conn.id}:${slot}`
       const ref = await api.vault.set(vaultKey, value)
-      if (field.vaultSlot === 'emqx') {
-        conn.emqx = { ...(conn.emqx ?? {}), apiSecretRef: ref }
-      } else {
-        conn.secretRef = ref
-      }
+      setByPath(conn, { path: field.secretRefPath ?? 'secretRef' }, ref)
     }
     return conn
   }
 
   /** 表单明文密码 → ephemeralSecret（仅测试连接用） */
-  function formSecrets() {
-    const secrets = {}
+  function applyTemporaryCredentials(config) {
     for (const field of connectionFieldsOf(c.kind)) {
-      if (field.type !== 'password') continue
+      if (field.type !== 'password' || !fieldVisible(root, field)) continue
       const el = root.querySelector(`[data-el=kindFields] [data-fk="${CSS.escape(field.key)}"]`)
       const value = el?.value ?? ''
-      if (value) secrets[field.vaultSlot ?? 'primary'] = value
+      if (value) setByPath(config, { path: field.ephemeralSecretPath ?? 'ephemeralSecret' }, value)
     }
-    return secrets
+    return config
   }
 
   root.querySelector('[data-act=test]').addEventListener('click', async (e) => {
@@ -289,10 +284,7 @@ export function openConnectionDrawer(existing = null) {
     try {
       const conn = readForm()
       validate(conn)
-      const secrets = formSecrets()
-      const overrides = secrets.primary ? { ephemeralSecret: secrets.primary } : {}
-      if (secrets.emqx && conn.emqx) overrides.emqx = { ...conn.emqx, ephemeralSecret: secrets.emqx }
-      const res = await api.testConnection(api.toMwConfig(conn, overrides))
+      const res = await api.testConnection(applyTemporaryCredentials(api.toMwConfig(conn)))
       setLatency(Number(res?.latencyMs), conn.id)
       const detail = [res?.message, res?.latencyMs ? `${res.latencyMs}ms` : null].filter(Boolean).join(' · ')
       if (res?.ok === true) {
@@ -369,7 +361,7 @@ function renderFieldHtml(field, c, editing) {
       ${tip}</div>`
   }
   if (field.type === 'password') {
-    const hasRef = field.vaultSlot === 'emqx' ? !!c.emqx?.apiSecretRef : !!c.secretRef
+    const hasRef = Boolean(pathValue(c, field.secretRefPath ?? 'secretRef'))
     return `<div class="form-row"><label>${label}</label>
       <input type="password" data-fk="${esc(field.key)}" placeholder="${editing && hasRef ? '留空保持不变' : '存入 vault'}" autocomplete="new-password" />
       ${tip}</div>`
@@ -406,18 +398,9 @@ function renderCardMetrics(card, conn, overview) {
 }
 
 function authLabel(conn) {
-  if (conn.kind === 'kafka') {
-    if (conn.saslMechanism && conn.saslMechanism !== 'none') {
-      const short = { 'scram-sha-512': 'SCRAM', 'scram-sha-256': 'SCRAM', plain: 'PLAIN', oauthbearer: 'OAUTH' }[conn.saslMechanism] || 'SASL'
-      return `SASL/${short}`
-    }
-    return conn.tls !== false ? 'TLS' : 'PLAINTEXT'
-  }
-  if (conn.kind === 'rabbitmq') return conn.username ? 'Basic' : '默认'
-  if (conn.kind === 'mqtt') return conn.emqx?.enabled ? 'EMQX' : (conn.username ? 'User/Pass' : '匿名')
-  if (conn.kind === 'redis') return conn.secretRef || (conn.redisUrl && /@/.test(conn.redisUrl)) ? 'Auth' : '无鉴权'
-  if (conn.kind === 'pulsar') return conn.secretRef ? 'JWT' : '匿名'
-  return conn.username ? 'Basic' : '无鉴权'
+  const { integrationBadge, authLabel: label } = presentationOf(conn.kind)
+  if (integrationBadge && pathValue(conn, integrationBadge.field)) return integrationBadge.label
+  return conn.secretRef || conn.username ? label ?? '已配置凭据' : '未配置凭据'
 }
 
 const homeOverviewCache = new Map() // connId -> { ts, overview, latency, error }
@@ -456,7 +439,8 @@ export function renderHome(root, ctx) {
   root.appendChild(home)
 
   const cards = new Map()
-  for (const conn of store.connections) {
+  const connections = store.connections.filter(conn => descriptorOf(conn.kind))
+  for (const conn of connections) {
     const card = cardShell(conn)
     cards.set(conn.id, card)
     grid.appendChild(card)
@@ -466,11 +450,11 @@ export function renderHome(root, ctx) {
   plus.setAttribute('role', 'button')
   plus.innerHTML = '<span class="plus-big">＋</span>新建连接'
   plus.addEventListener('click', () => openConnectionDrawer())
-  grid.appendChild(plus)
+  if (kindList().length) grid.appendChild(plus)
 
   // 懒加载 overview（仅 5 分钟内缓存有效；页面被替换后停止更新）
   void (async () => {
-    for (const conn of store.connections) {
+    for (const conn of connections) {
       if (!home.isConnected) return
       const card = cards.get(conn.id)
       if (!card || !card.isConnected) continue
@@ -528,13 +512,7 @@ function applyOverview(card, conn, entry) {
 
   const metrics = overview.metrics || {}
   const cluster = overview.clusterName ? ` · ${String(overview.clusterName).slice(0, 14)}` : ''
-  if (conn.kind === 'kafka') footLeft.textContent = `${brokers.length} brokers${cluster}`
-  else if (conn.kind === 'rabbitmq') footLeft.textContent = metrics.version ? `RabbitMQ ${metrics.version}` : 'RabbitMQ 管理面'
-  else if (conn.kind === 'mqtt') footLeft.textContent = conn.emqx?.enabled ? `EMQX${conn.emqx.version === 'v4' ? ' v4' : ''} 管理面已接入` : '通用 MQTT · 管理面未接入'
-  else if (conn.kind === 'redis') footLeft.textContent = `Redis ${metrics.version ?? ''}${conn.redisMode === 'pubsub' ? ' · Pub/Sub' : ''}`
-  else if (conn.kind === 'pulsar') footLeft.textContent = `Pulsar${metrics.brokers ? ` · ${metrics.brokers} brokers` : ''}`
-  else if (conn.kind === 'activemq') footLeft.textContent = `ActiveMQ ${metrics.version ?? ''}`
-  else footLeft.textContent = `经 rocketmq-dashboard${conn.readOnly ? ' · 🔒 只读' : ''}`
+  footLeft.textContent = [descriptorOf(conn.kind)?.label, metrics.version, brokers.length ? `${brokers.length} 节点${cluster}` : '', conn.readOnly ? '只读' : ''].filter(Boolean).join(' · ')
 }
 
 /** 连接配置变化后清首页缓存 */

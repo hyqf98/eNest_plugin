@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRemoteCompletion, mergeSuggestions } from '../src/js/remoteCompletion.js'
+import { unixGrammar } from '../src/js/packs/unixGrammar.js'
 
 const source = name => readFileSync(new URL(`../src/js/${name}`, import.meta.url), 'utf8')
 const tick = () => new Promise(resolve => setTimeout(resolve, 5))
@@ -15,6 +16,7 @@ function fixture() {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this) }
     setAttribute(key, value) { this.attrs.set(key, String(value)) }
     getAttribute(key) { return this.attrs.get(key) }
+    get parentElement() { return this.parent }
     removeAttribute(key) { this.attrs.delete(key) }
     addEventListener() {}
     contains(node) { return node === this || this.children.some(child => child.contains(node)) }
@@ -46,7 +48,7 @@ function fixture() {
     }
   } }
   const controller = window.SshCompletion.create({
-    getSession: () => session, getSources: () => ({ preferences: { remotePaths: true, remoteCommands: false } }),
+    getSession: () => session, getSources: () => ({ dictionary:unixGrammar, preferences: { remotePaths: true, remoteCommands: false } }),
     readDirectory: async () => { reads++; await new Promise(resolve => { release = resolve }); return [{ name: 'remote.txt', type: 'file' }] },
     send: async (_, data) => writes.push(data)
   })

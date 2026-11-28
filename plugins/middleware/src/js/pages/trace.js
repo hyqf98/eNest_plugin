@@ -26,7 +26,7 @@ export default {
     const { api } = ctx
 
     /* —— 检索条：Key / MsgId 二选一 —— */
-    const mode = 'id' // Existing RocketMQ host driver resolves a MsgId.
+    const mode = 'id'
     const input = el('input', {
       type: 'text', placeholder: '输入 MsgId', style: 'width:280px', autocomplete: 'off',
       onkeydown: (e) => { if (e.key === 'Enter') doQuery() }

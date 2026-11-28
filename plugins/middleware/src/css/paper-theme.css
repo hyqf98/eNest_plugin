@@ -2,7 +2,7 @@
  *
  * 手法（三层，从便宜到昂贵）：
  *  1) 令牌桥：在 :root[data-paper] 重定义宿主语义 token（bg/surface/border/text/
- *     accent/radius/shadow/font 系列）+ 本插件识别色（--c-kafka 等）与 JSON 着色。
+ *     accent/radius/shadow/font 系列）及 JSON 着色。
  *     middleware 现有规则全部经 var()/color-mix() 消费这些 token，换纸即全局换肤。
  *  2) 材质：body 纸面点阵（--bg-dot）、手写体 chrome、等宽数据区、虚线分隔、
  *     遮罩去毛玻璃。全部是普通声明，成本可忽略。
@@ -64,9 +64,6 @@
   --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
   --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
   /* 中间件识别色：全部落在纸面语义色里（赭/赤褐/蓝墨/苔绿/赭金/朱/紫墨），不留冷灰。 */
-  --c-kafka: #6d6049 !important; --c-rabbit: #a8452f !important;
-  --c-mqtt: #2f5f82 !important; --c-rocket: #3f7a4a !important;
-  --c-activemq: #8a6d2f !important; --c-redis: #a53232 !important; --c-pulsar: #5f4b8b !important;
   /* JSON 着色：键=墨棕、串=苔绿、数=朱、字面量=蓝墨。 */
   --j-k: #a89680; --j-s: #2f7a3a; --j-n: #a63a34; --j-b: #2f5f82;
   /* pk-ui 自己的柔光环也换成中性墨，避免控件聚焦时冒出蓝色光圈。 */
@@ -89,9 +86,6 @@
   --radius-pill: 999px !important;
   --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
   --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
-  --c-kafka: #72634c !important; --c-rabbit: #a8452f !important;
-  --c-mqtt: #33607f !important; --c-rocket: #4f8b3f !important;
-  --c-activemq: #8f7434 !important; --c-redis: #a8452f !important; --c-pulsar: #63548f !important;
   --j-k: #9c8a6f; --j-s: #2f7a3a; --j-n: #a8452f; --j-b: #33607f;
   --pk-focus-ring-color: rgba(67, 51, 29, 0.28) !important;
 }
@@ -112,9 +106,6 @@
   --radius-pill: 999px !important;
   --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
   --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
-  --c-kafka: #b9a67d !important; --c-rabbit: #d98070 !important;
-  --c-mqtt: #88b0cc !important; --c-rocket: #83bd8a !important;
-  --c-activemq: #c4b078 !important; --c-redis: #d9a294 !important; --c-pulsar: #b0a3cc !important;
   --j-k: #b8a888; --j-s: #83bd8a; --j-n: #d98070; --j-b: #88b0cc;
   --pk-focus-ring-color: rgba(236, 229, 211, 0.30) !important;
 }
@@ -135,9 +126,6 @@
   --radius-pill: 999px !important;
   --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
   --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
-  --c-kafka: #c2b68e !important; --c-rabbit: #d79180 !important;
-  --c-mqtt: #a0c2d4 !important; --c-rocket: #a8d0a0 !important;
-  --c-activemq: #ccbf96 !important; --c-redis: #dcab9e !important; --c-pulsar: #bcb5d6 !important;
   --j-k: #c2bfa8; --j-s: #a8d0a0; --j-n: #d79180; --j-b: #a0c2d4;
   --pk-focus-ring-color: rgba(233, 232, 214, 0.30) !important;
 }

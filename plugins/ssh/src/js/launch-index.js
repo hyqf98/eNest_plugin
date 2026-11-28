@@ -32,8 +32,11 @@ export const sshLaunchIndex = createLaunchIndex({
   onIndexError: () => report('连接已保存，Quick 目录同步失败，正在重试')
 })
 
+let foreground = false
+api?.onOut?.(() => { foreground = false })
 export const sshIndexedView = createIndexedView({
   api, index: sshLaunchIndex,
-  acceptsEnter: event => event?.code === SSH_CONNECT_CODE,
+  acceptsEnter: event => { foreground = true; return event?.code === SSH_CONNECT_CODE || event?.mode === 'shell' && (!event.code || event.code === 'main') },
   onError: error => report(error?.message || 'SSH 工作台启动失败，请重新打开插件')
 })
+sshIndexedView.isForeground = () => foreground

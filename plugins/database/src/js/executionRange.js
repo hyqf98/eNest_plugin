@@ -1,10 +1,9 @@
 import { planSqlScript } from '@db/executionParser.js'
 import { getDialect } from '@db/sql-intelligence/dialects/registry.js'
-
-const nonSql = /mongo|redis|elasticsearch|opensearch|influxdb|neo4j/i
+import { driverUsesSqlSyntax } from './driverDirectory.js'
 
 /** Backend-generated script grammar keeps caret, selection and execute-all boundaries identical. */
-export function executionStatements(source, dialectValue = 'mysql') {
+export function executionStatements(source, dialectValue = 'sql') {
   const sql = String(source ?? '')
   const dialect = typeof dialectValue === 'object' ? dialectValue : getDialect(dialectValue)
   return planSqlScript(sql, dialect.baseId || dialect.id, dialect.statementRules).map(unit => ({
@@ -19,7 +18,7 @@ export function executionStatements(source, dialectValue = 'mysql') {
   }))
 }
 
-export function currentExecutionStatement(source, cursor, dialect = 'mysql') {
+export function currentExecutionStatement(source, cursor, dialect = 'sql') {
   const sql = String(source ?? ''), position = Math.max(0, Math.min(sql.length, Number(cursor) || 0))
   const statements = executionStatements(sql, dialect)
   if (!statements.length) return { sql: '', start: position, end: position }
@@ -31,14 +30,15 @@ export function currentExecutionStatement(source, cursor, dialect = 'mysql') {
 }
 
 /** Selected text always wins; otherwise run the caret statement. Whole document is explicit. */
-export function resolveExecutionRange(source, { start = 0, end = start, cursor = start, mode = 'current', dialect = 'mysql' } = {}) {
+export function resolveExecutionRange(source, { start = 0, end = start, cursor = start, mode = 'current', dialect = 'sql' } = {}) {
   const sql = String(source ?? '')
   const from = Math.max(0, Math.min(sql.length, Math.min(start, end)))
   const to = Math.max(from, Math.min(sql.length, Math.max(start, end)))
   const selected = from !== to
-  if (mode === 'all' || selected || nonSql.test(typeof dialect === 'string' ? dialect : dialect.id)) {
+  const sqlSyntax = driverUsesSqlSyntax(typeof dialect === 'string' ? dialect : dialect.id)
+  if (mode === 'all' || selected || !sqlSyntax) {
     const range = mode === 'all' || !selected ? { sql, start: 0, end: sql.length } : { sql: sql.slice(from, to), start: from, end: to }
-    if (!nonSql.test(typeof dialect === 'string' ? dialect : dialect.id)) {
+    if (sqlSyntax) {
       const unsupported = executionStatements(range.sql, dialect).find(statement => statement.unsupportedReason)
       if (unsupported) range.unsupportedReason = unsupported.unsupportedReason
     }

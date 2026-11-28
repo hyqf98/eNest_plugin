@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Redis · Streams 与 Pub/Sub</title><link rel="stylesheet" href="view.css"><script defer src="view.js"></script></head><body>
+  <main><header><h1>消息浏览器</h1><p>查看 Stream 历史与消费组，或监听 Pub/Sub 的实时消息。</p></header>
+    <div class="fields"><label>模式<select id="mode"><option value="streams">Streams</option><option value="pubsub">Pub/Sub</option></select></label><label>Stream 或频道<input id="name" autocomplete="off" placeholder="例如：orders.events"></label></div>
+    <section><div class="row"><button data-action="streams" data-mode="streams">浏览 Streams</button><button data-action="history" data-mode="streams">最近消息</button><button data-action="channels" data-mode="pubsub" hidden>按前缀找频道</button><button data-action="listen.start">开始监听</button><button data-action="listen.stop" disabled>停止监听</button></div></section>
+    <details data-mode="streams"><summary>消费组</summary><div class="fields"><label>组名<input id="group" autocomplete="off"></label><label>位点<input id="position" value="$" autocomplete="off"></label></div><div class="row"><button data-action="groups">列出组</button><button data-action="consumers">查看消费者</button><button data-action="group.create">创建组</button><button data-action="group.reset">重设位点</button><button data-action="group.delete">删除组</button></div></details>
+    <details><summary>发送消息</summary><label data-mode="streams">字段名<input id="field" value="data" autocomplete="off"></label><label>消息内容<textarea id="payload" rows="3" maxlength="32768"></textarea></label><div class="row"><button data-action="append" data-mode="streams">写入 Stream</button><button data-action="publish" data-mode="pubsub" hidden>发布到频道</button></div></details>
+    <div id="status" role="status">正在连接工作台…</div><pre id="output" tabindex="0" aria-label="消息与操作结果">尚无结果。</pre>
+  </main>
+</body></html>

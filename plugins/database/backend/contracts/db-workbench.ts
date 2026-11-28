@@ -1,5 +1,5 @@
 import type { DbTablePage, DbTableDesign } from '@backend/contracts/db-table-operations'
-import type { DbConnectionConfig, DbExecuteInput, QueryResult, TableRef } from '@backend/contracts/ssh-db'
+import type { DbColumnMeta, DbConnectionConfig, DbExecuteInput, QueryResult, SchemaObject, TableRef } from '@backend/contracts/ssh-db'
 
 export type DbFeatureState = 'available' | 'unsupported' | 'permission-denied' | 'not-configured' | 'error'
 export interface DbCapability { state: DbFeatureState; reason?: string }
@@ -7,14 +7,19 @@ export interface DbDriverDescriptor {
   id: string
   label: string
   family: string
-  language: 'sql' | 'mongodb' | 'redis' | 'flux' | 'cypher' | 'cql' | 'json'
+  language: string
   defaultPort?: number
   transport: 'native' | 'http' | 'websocket' | 'file'
   compatibility?: string
   capabilities: Record<string, DbCapability>
-  editor?: Record<string, unknown>
+  editor?: Record<string, unknown> & { mode?: 'sql' | 'json' | 'text' }
+  completion?: boolean
   connectionFields?: Array<{ key: string; label: string; type?: 'text' | 'number' | 'checkbox'; placeholder?: string }>
-  views?: Array<{ id: string; label: string }>
+  settings?: Array<{ key: string; label: string; type: 'text' | 'number' | 'select' | 'boolean'; default?: unknown }>
+  queryTemplates?: Array<{ label: string; text: string }>
+  objectQuery?: { select?: string; count?: string }
+  objectDetails?: { groups: string[]; types: string[] }
+  views?: Array<{ id: string; title: string; type: 'view' | 'settings'; actions: string[] }>
 }
 export interface DbWorkbenchExecuteInput extends DbExecuteInput {
   executionId?: string
@@ -59,11 +64,28 @@ export interface DbCompareResult {
   columnMappings?: Array<{ left: string; right: string; rule: DbCompareValueRule }>
   coverage?: { leftRows: number; rightRows: number; leftTruncated: boolean; rightTruncated: boolean }
 }
+export interface DbKeyScanInput { sessionKey: string; cursor?: string; match?: string; count?: number }
+export interface DbKeyScanResult { cursor: string; keys: string[]; hasMore: boolean }
+export interface DbObjectScope { database?: string; schema?: string; type: SchemaObject['type'] }
+export interface DbObjectDetail {
+  state: 'available' | 'unavailable'
+  reason?: string
+  properties?: Array<[string, unknown]>
+  parameters?: Array<{ position: number; name: string; mode: string; dataType: string }>
+  parametersKnown?: boolean
+  columns?: DbColumnMeta[]
+  definition?: string
+  definitionLabel?: string
+  invocationTemplate?: string
+}
+
 export type DbWorkbenchRequest =
   | { action: 'drivers.list'; input?: Record<string, never> }
   | { action: 'driver.view'; input: { sessionKey: string; viewToken: string; operation: string; input?: unknown } }
   | { action: 'browse'; input: { sessionKey: string; table: TableRef; maxRows?: number; surface?: 'quick' | 'shell' } }
-  | { action: 'redis.scan'; input: { sessionKey: string; cursor?: string; match?: string; count?: number } }
+  | { action: 'keys.scan' | 'redis.scan'; input: DbKeyScanInput }
+  | { action: 'objects.list'; input: DbObjectScope & { sessionKey: string } }
+  | { action: 'objects.describe'; input: DbObjectScope & { sessionKey: string; name: string } }
   | { action: 'table.page'; input: DbTablePage & { sessionKey: string; surface?: 'quick' | 'shell' } }
   | { action: 'table.design.preview'; input: { sessionKey: string; design: DbTableDesign } }
   | { action: 'table.design.apply'; input: { sessionKey: string; design: DbTableDesign; confirmed?: boolean } }

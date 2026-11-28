@@ -7,7 +7,7 @@
     const result = { ...DEFAULTS }
     for (const key of ['enabled', 'autoSuggest', 'commands', 'options', 'snippets', 'history', 'remotePaths', 'remoteCommands']) if (typeof value[key] === 'boolean') result[key] = value[key]
     result.minChars = Math.max(1, Math.min(8, Number(value.minChars) || 1))
-    result.maxItems = Math.max(4, Math.min(12, Number(value.maxItems) || 8))
+    result.maxItems = Math.max(4, Math.min(8, Number(value.maxItems) || 8))
     result.userCommands = (Array.isArray(value.userCommands) ? value.userCommands : []).slice(0, 200).filter(item => item && typeof item.command === 'string' && item.command.trim() && !CONTROL.test(item.command)).map(item => ({ command: item.command.slice(0, 2000), description: String(item.description || '').slice(0, 300) }))
     return result
   }
@@ -58,7 +58,7 @@
     const prefs = preferences(sources.preferences)
     const parsed = context(line)
     if (!prefs.enabled || !parsed || !sources.force && (!prefs.autoSuggest || line.trim().length < prefs.minChars)) return []
-    const dictionary = sources.dictionary || global.SshDict?.DICT || []
+    const dictionary = sources.dictionary || []
     const items = [], seen = new Set()
     const add = (kind, label, fullCommand, detail, rank, args = '') => {
       // Prefix-only append is independent of remote shell keymaps and preserves the existing command.
@@ -103,8 +103,12 @@
       add('snippet', item.command, item.command, item.title || '快捷命令', 20)
     }
     if (prefs.history) {
-      const history = [...(sources.history || [])].filter(item => item.command && (!sources.profileId || item.profileId === sources.profileId)).sort((a, b) => (b.ts || 0) - (a.ts || 0))
-      for (const item of history) add('history', item.command, item.command, '当前连接的历史', 30)
+      let count = 0
+      for (const item of sources.history || []) {
+        if (!item.command || sources.profileId && item.profileId !== sources.profileId) continue
+        const before = items.length; add('history', item.command, item.command, '当前连接的历史', 30)
+        if (items.length !== before && ++count >= prefs.maxItems) break
+      }
     }
     return items.sort((a, b) => a.rank - b.rank).slice(0, prefs.maxItems)
   }

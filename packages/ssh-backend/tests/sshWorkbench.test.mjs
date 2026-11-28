@@ -1,5 +1,6 @@
 
 function dependency(name, mocks, fallback) {
+  if (name === './filePreview') return load('./filePreview.ts')
   if (name === './hostBridge') return Object.assign({ acquirePluginActivity: () => () => {} }, ...Object.entries(mocks).filter(([key]) => key.startsWith('@main/') && !key.startsWith('@main/ssh/') && !key.endsWith('PluginRuntimeScope')).map(([,value]) => value))
   if (name === './runtimeScope') return mocks['@main/plugin/PluginRuntimeScope']
   return mocks[name] ?? mocks[name.replace('./', '@main/ssh/')] ?? fallback(name)
@@ -77,10 +78,14 @@ test('host trust pins per plugin and rejects changed and strict unknown keys', a
   await trust.verifySshHost('p2', 'host', 22, 'SHA256:b')
   assert.equal((await trust.listTrustedHosts('p1'))[0].fingerprint, 'SHA256:a')
 })
-test('temporary shell integration preserves prompt commands and can be enabled twice', () => {
-  for (const shell of ['/bin/bash', '/bin/zsh']) {
-    const result = spawnSync(shell, ['-c', `PROMPT_COMMAND='echo before'; PS1='prompt'; PROMPT='prompt'; PS0='old'; ${workbench.INTEGRATION}\n${workbench.INTEGRATION}\nprintf 'CHECK:%s|%s' "$PROMPT_COMMAND" "$PS0"`], { encoding: 'utf8' })
-    assert.equal(result.status, 0, result.stderr)
-    if (shell.includes('bash')) { assert.match(result.stdout, /__enest_prompt;echo before/); assert.equal((result.stdout.match(/133;C/g) || []).length, 1); assert.match(result.stdout, /old$/) }
-  }
+test('new interactive shells only select markers for a recognized endpoint', async () => {
+  const startup = load('./shellStartup.ts',{}), marker = 'abcd'.repeat(8)
+  const detect = (...answers) => startup.remoteShellStartup(async () => answers.shift() || '',marker)
+  assert.deepEqual((await detect('enest:Linux:bash:/bin/bash:ubuntu')).target,{os:'linux',shell:'bash',distro:'ubuntu'})
+  assert.deepEqual((await detect('enest:Darwin:-zsh:/bin/zsh:')).target,{os:'macos',shell:'zsh',distro:''})
+  assert.deepEqual((await detect('',String.raw`enest:C:\Windows\System32\cmd.exe`)).target,{os:'windows',shell:'cmd'})
+  for (const [edition,shell] of [['Desktop','powershell'],['Core','pwsh']]) assert.deepEqual((await detect('','','enest:Win32NT:'+edition)).target,{os:'windows',shell})
+  assert.equal(await detect('enest:Linux:sh:/bin/fish:ubuntu'),null); assert.throws(()=>startup.zshStartup('bad marker'))
+  const setup = startup.bashStartup(marker), result = spawnSync('/bin/bash',['-c',`PS1='prefix'; PS0='prior'; ${setup}\n${setup}\nprintf 'CHECK:%s|%s' "$PS1" "$PS0"`],{encoding:'utf8'})
+  assert.equal(result.status,0); const rendered = result.stdout.split('CHECK:')[1]; assert.equal(rendered.split('133;B').length,2); assert.equal(rendered.split('133;C').length,2); assert.match(rendered,/prior$/)
 })

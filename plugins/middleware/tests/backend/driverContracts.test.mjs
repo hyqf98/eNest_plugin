@@ -7,9 +7,9 @@ async function fixture() {
   const adapters = {
     mqtt: 'export default {};',
     amqplib: 'export async function connect(){throw new Error("network disabled in fixture")}',
-    '@backend/httpRequest': `export const calls=[]; export let answer={}; export const respond=value=>{answer=value}; export async function mwHttpJson(url,options){calls.push({url,options});return answer};export const mwHttp=mwHttpJson;`
+    httpRequest: `export const calls=[]; export let answer={}; export const respond=value=>{answer=value}; export async function mwHttpJson(url,options){calls.push({url,options});return answer};export const mwHttp=mwHttpJson;`
   }
-  const result = await build({stdin:{resolveDir:fileURLToPath(new URL('../../backend/', import.meta.url)),contents:"export {mqttDriver} from '@backend/drivers/mqtt';export {rocketmqDriver} from '@backend/drivers/rocketmq';export {rabbitmqDriver} from '@backend/drivers/rabbitmq';export {calls,respond} from '@backend/httpRequest';"},tsconfig:fileURLToPath(new URL('../../backend/tsconfig.json', import.meta.url)),bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'offline-services',setup(b){b.onResolve({filter:/.*/},({path})=>path in adapters?{path,namespace:'stub'}:undefined);b.onLoad({filter:/.*/,namespace:'stub'},({path})=>({contents:adapters[path]}))}}]})
+  const result = await build({stdin:{resolveDir:fileURLToPath(new URL('../../../../', import.meta.url)),contents:"export {default as mqttDriver} from './extensions/middleware/mqtt/backend/index';export {default as rocketmqDriver} from './extensions/middleware/rocketmq/backend/index';export {default as rabbitmqDriver} from './extensions/middleware/rabbitmq/backend/index';export {calls,respond} from './packages/middleware-driver/httpRequest';"},tsconfig:fileURLToPath(new URL('../../backend/tsconfig.json', import.meta.url)),bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'offline-services',setup(b){b.onResolve({filter:/\/middleware-driver\/httpRequest$/},()=>({path:'httpRequest',namespace:'stub'}));b.onResolve({filter:/.*/},({path})=>path in adapters?{path,namespace:'stub'}:undefined);b.onLoad({filter:/.*/,namespace:'stub'},({path})=>({contents:adapters[path]}))}}]})
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text + `\n// ${Math.random()}`).toString('base64'))
 }
 

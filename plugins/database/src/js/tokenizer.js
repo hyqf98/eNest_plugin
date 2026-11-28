@@ -2,68 +2,21 @@
  * tokenizer.js — 轻量 SQL 语法高亮分词（无 Monaco/CDN）
  */
 
-const DIALECT_KEYWORDS = {
-  mysql: [
-    'SELECT','FROM','WHERE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','DATABASE','SCHEMA',
-    'DROP','ALTER','TRUNCATE','INDEX','VIEW','JOIN','LEFT','RIGHT','INNER','OUTER','FULL','CROSS','ON','AS','AND',
-    'OR','NOT','IN','EXISTS','BETWEEN','LIKE','ILIKE','IS','NULL','GROUP','BY','ORDER','HAVING','LIMIT','OFFSET',
-    'UNION','ALL','DISTINCT','CASE','WHEN','THEN','ELSE','END','ASC','DESC','PRIMARY','KEY','FOREIGN','REFERENCES',
-    'CONSTRAINT','DEFAULT','UNIQUE','CHECK','EXPLAIN','DESCRIBE','SHOW','USE','GRANT','REVOKE','BEGIN','COMMIT',
-    'ROLLBACK','TRANSACTION','IF','EXISTS','REPLACE','IGNORE','DUPLICATE','WITH','RECURSIVE','OVER','PARTITION',
-    'WINDOW','RANK','ROW_NUMBER','LATERAL','UNION','INTERSECT','EXCEPT','FOR','LOCK','SHARE','MODE','HAVING'
-  ],
-  sqlite: [
-    'SELECT','FROM','WHERE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','DROP','ALTER',
-    'INDEX','VIEW','TRIGGER','JOIN','LEFT','INNER','ON','AS','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE',
-    'GLOB','IS','NULL','GROUP','BY','ORDER','LIMIT','OFFSET','UNION','ALL','DISTINCT','CASE','WHEN','THEN','ELSE',
-    'END','ASC','DESC','PRIMARY','KEY','FOREIGN','REFERENCES','CONSTRAINT','DEFAULT','UNIQUE','CHECK','PRAGMA',
-    'EXPLAIN','QUERY','PLAN','BEGIN','COMMIT','ROLLBACK','TRANSACTION','IF','EXISTS','REPLACE','WITH','RETURNING',
-    'STRICT','WITHOUT','ROWID','TEMP','TEMPORARY','VIRTUAL','USING','NATURAL'
-  ],
-  postgres: [
-    'SELECT','FROM','WHERE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','SCHEMA','DATABASE',
-    'DROP','ALTER','INDEX','VIEW','MATERIALIZED','JOIN','LEFT','RIGHT','FULL','INNER','OUTER','ON','AS','AND','OR',
-    'NOT','IN','EXISTS','BETWEEN','LIKE','ILIKE','SIMILAR','IS','NULL','GROUP','BY','ORDER','HAVING','LIMIT','OFFSET',
-    'UNION','INTERSECT','EXCEPT','ALL','DISTINCT','CASE','WHEN','THEN','ELSE','END','ASC','DESC','PRIMARY','KEY',
-    'FOREIGN','REFERENCES','CONSTRAINT','DEFAULT','UNIQUE','CHECK','EXPLAIN','ANALYZE','BEGIN','COMMIT','ROLLBACK',
-    'RETURNING','WITH','RECURSIVE','OVER','PARTITION','WINDOW','SERIAL','BIGSERIAL','JSONB','ARRAY','ON','CONFLICT',
-    'DO','NOTHING','UPDATE','FILTER','WITHIN','GROUP','LATERAL','ONLY','TABLESAMPLE','FETCH','FIRST','ROWS','ONLY'
-  ],
-  influxql: [
-    'SELECT','FROM','WHERE','GROUP','BY','FILL','LIMIT','SLIMIT','ORDER','DESC','ASC','SHOW','MEASUREMENTS',
-    'TAG','KEYS','FIELD','KEYS','RETENTION','POLICIES','DATABASES','DROP','CREATE','DATABASE','RETENTION','POLICY',
-    'SHARD','DURATION','REPLICATION','NAME','RESAMPLE','INTO','EVERY','FOR','NOW','TZ','LIMIT'
-  ],
-  tdengine: [
-    'SELECT','FROM','WHERE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','STABLE','DATABASE',
-    'DROP','ALTER','INDEX','JOIN','ON','AS','AND','OR','NOT','IN','IS','NULL','GROUP','BY','ORDER','LIMIT','OFFSET',
-    'INTERVAL','STATEWINDOW','SESSION','SLIDING','FILL','SLIMIT','SOFFSET','PARTITION','TIMEDIFF','NOW','LAST','FIRST',
-    'TWA','IRATE','INTERP','DESC','ASC','EXPLAIN','DESCRIBE','SHOW','STABLES','TABLES','DATABASES','TAGS'
-  ]
-}
+import { driverEditorDefinition } from './driverDirectory.js'
 
-const DIALECT_FUNCTIONS = {
-  mysql: [
-    'COUNT','SUM','AVG','MIN','MAX','CONCAT','IFNULL','DATE_FORMAT','NOW','JSON_EXTRACT','COALESCE','ROUND',
-    'CAST','CONVERT','SUBSTRING','LENGTH','TRIM','UPPER','LOWER','ABS','FLOOR','CEIL','CURDATE','CURTIME',
-    'DATE_ADD','DATE_SUB','DATEDIFF','GROUP_CONCAT','IF','NULLIF','UUID','MD5','SHA1','RAND','LIMIT'
-  ],
-  sqlite: [
-    'COUNT','SUM','AVG','MIN','MAX','COALESCE','STRFTIME','TOTAL','RANDOM','ABS','ROUND','LENGTH','TRIM',
-    'UPPER','LOWER','SUBSTR','INSTR','PRINTF','GLOB','NULLIF','DATE','TIME','DATETIME','JULIANDAY','TYPEOF'
-  ],
-  postgres: [
-    'COUNT','SUM','AVG','MIN','MAX','COALESCE','NOW','DATE_TRUNC','GENERATE_SERIES','ROUND','CAST','TO_CHAR',
-    'TO_TIMESTAMP','LENGTH','TRIM','UPPER','LOWER','SUBSTRING','CONCAT','NULLIF','ARRAY_AGG','STRING_AGG',
-    'JSON_BUILD_OBJECT','ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD','NTILE','FIRST_VALUE','LAST_VALUE','MD5'
-  ],
-  influxql: [
-    'MEAN','SUM','LAST','FIRST','COUNT','MIN','MAX','MEDIAN','PERCENTILE','MODE','SPREAD','STDDEV','DIFF','ELAPSED'
-  ],
-  tdengine: [
-    'NOW','TIMEDIFF','LAST','FIRST','COUNT','SUM','AVG','MIN','MAX','ABS','FLOOR','CEIL','ROUND','CAST','TWA','IRATE'
-  ]
-}
+const SQL_KEYWORDS = [
+  'SELECT','FROM','WHERE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','CREATE','TABLE','DATABASE','SCHEMA',
+  'DROP','ALTER','TRUNCATE','INDEX','VIEW','JOIN','LEFT','RIGHT','INNER','OUTER','FULL','CROSS','ON','USING','AS',
+  'AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','IS','NULL','TRUE','FALSE','GROUP','BY','ORDER','HAVING','LIMIT',
+  'OFFSET','UNION','ALL','DISTINCT','CASE','WHEN','THEN','ELSE','END','ASC','DESC','PRIMARY','KEY','FOREIGN','REFERENCES',
+  'CONSTRAINT','DEFAULT','UNIQUE','CHECK','EXPLAIN','GRANT','REVOKE','BEGIN','COMMIT','ROLLBACK','TRANSACTION','IF',
+  'WITH','RECURSIVE','OVER','PARTITION','WINDOW','LATERAL','INTERSECT','EXCEPT','FETCH','FIRST','ROWS','ONLY','FOR'
+]
+
+const SQL_FUNCTIONS = [
+  'COUNT','SUM','AVG','MIN','MAX','COALESCE','NULLIF','ROUND','CAST','SUBSTRING','LENGTH','TRIM','UPPER','LOWER','ABS',
+  'FLOOR','CEIL','ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD'
+]
 
 const BUILTIN_SNIPPETS = [
   { trigger: 'sel', insert: 'SELECT * FROM ${table} WHERE 1=1 LIMIT 200;', doc: '基础查询' },
@@ -76,39 +29,34 @@ const BUILTIN_SNIPPETS = [
 ]
 
 export function keywordsFor(dialect) {
-  return DIALECT_KEYWORDS[dialect] || DIALECT_KEYWORDS.mysql
+  return [...SQL_KEYWORDS, ...(driverEditorDefinition(dialect)?.keywords || [])]
 }
 
 export function functionsFor(dialect) {
-  return DIALECT_FUNCTIONS[dialect] || DIALECT_FUNCTIONS.mysql
+  return [...SQL_FUNCTIONS, ...(driverEditorDefinition(dialect)?.functions || []).map(fn => fn.name)]
 }
 
 export function snippets() {
   return BUILTIN_SNIPPETS
 }
 
-const KW_RE_CACHE = new Map()
-function kwSet(dialect) {
-  if (!KW_RE_CACHE.has(dialect)) {
-    KW_RE_CACHE.set(dialect, new Set(keywordsFor(dialect).map((k) => k.toUpperCase())))
-  }
-  return KW_RE_CACHE.get(dialect)
-}
-
-const FN_RE_CACHE = new Map()
-function fnSet(dialect) {
-  if (!FN_RE_CACHE.has(dialect)) {
-    FN_RE_CACHE.set(dialect, new Set(functionsFor(dialect).map((k) => k.toUpperCase())))
-  }
-  return FN_RE_CACHE.get(dialect)
+const SQL_VOCABULARY = { keywords: new Set(SQL_KEYWORDS), functions: new Set(SQL_FUNCTIONS) }
+const editorVocabularies = new WeakMap()
+function sqlVocabulary(dialect) {
+  const definition = driverEditorDefinition(dialect)
+  if (!definition) return SQL_VOCABULARY
+  if (!editorVocabularies.has(definition)) editorVocabularies.set(definition, {
+    keywords: new Set(keywordsFor(dialect).map(keyword => keyword.toUpperCase())),
+    functions: new Set(functionsFor(dialect).map(name => name.toUpperCase()))
+  })
+  return editorVocabularies.get(definition)
 }
 
 /** 分词：[{ type, value }] type: kw|fn|string|comment|number|ident|op|punct */
-export function tokenize(sql, dialect = 'mysql') {
+export function tokenize(sql, dialect = 'sql') {
   const out = []
   if (!sql) return out
-  const kws = kwSet(dialect)
-  const fns = fnSet(dialect)
+  const { keywords, functions } = sqlVocabulary(dialect)
   const n = sql.length
   let i = 0
   let line = 1
@@ -131,11 +79,6 @@ export function tokenize(sql, dialect = 'mysql') {
     // line comment
     if (ch === '-' && sql[i + 1] === '-') {
       i += 2
-      while (i < n && sql[i] !== '\n') i++
-      out.push({ type: 'comment', value: sql.slice(start, i), line })
-      continue
-    }
-    if (ch === '#') {
       while (i < n && sql[i] !== '\n') i++
       out.push({ type: 'comment', value: sql.slice(start, i), line })
       continue
@@ -192,8 +135,8 @@ export function tokenize(sql, dialect = 'mysql') {
       const word = sql.slice(start, i)
       const up = word.toUpperCase()
       let type = 'ident'
-      if (kws.has(up)) type = 'kw'
-      else if (fns.has(up)) type = 'fn'
+      if (keywords.has(up)) type = 'kw'
+      else if (functions.has(up)) type = 'fn'
       // function call heuristic
       if (type === 'ident' && sql[i] === '(') type = 'fn'
       out.push({ type, value: word, line })
@@ -225,7 +168,18 @@ export function escapeHtml(s) {
     .replace(/"/g, '&quot;')
 }
 
-export function highlightHtml(sql, dialect = 'mysql') {
+export function highlightJsonHtml(text) {
+  let html = '', offset = 0
+  for (const match of text.matchAll(/"(?:\\[^\r\n]|[^"\\\r\n])*"?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)) {
+    const token = match[0]
+    const className = token.startsWith('"') ? 'tok-str' : /^[-\d]/.test(token) ? 'tok-num' : 'tok-kw'
+    html += escapeHtml(text.slice(offset, match.index)) + `<span class="${className}">${escapeHtml(token)}</span>`
+    offset = match.index + token.length
+  }
+  return html + escapeHtml(text.slice(offset))
+}
+
+export function highlightHtml(sql, dialect = 'sql') {
   const tokens = tokenize(sql, dialect)
   let html = ''
   for (const t of tokens) {

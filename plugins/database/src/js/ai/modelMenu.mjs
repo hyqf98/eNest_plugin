@@ -90,6 +90,7 @@ export function mountModelMenu(root, { onChange } = {}) {
   function closeMenu(restoreFocus = false) {
     if (!open) return
     open = false
+    document.removeEventListener('keydown', onKeyDown, true)
     pane = 'root'
     query = ''
     trigger.setAttribute('aria-expanded', 'false')
@@ -110,6 +111,7 @@ export function mountModelMenu(root, { onChange } = {}) {
     menuEl.className = 'dbai-model-menu'
     menuEl.setAttribute('role', 'menu')
     document.body.append(menuEl)
+    document.addEventListener('keydown', onKeyDown, true)
     renderMenu()
     positionMenu()
     // 点外部关闭；菜单内部点击不关（各行的 onclick 自己决定）
@@ -253,14 +255,14 @@ export function mountModelMenu(root, { onChange } = {}) {
 
   /** 键盘：↑/↓ 移动、Enter 激活、Escape/Shift+Tab 逐级退出。 */
   function onKeyDown(event) {
+    if (!open || event.isComposing || event.defaultPrevented) return
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      if (open && pane !== 'root') { pane = 'root'; query = ''; renderMenu(); positionMenu(); return }
+      if (pane !== 'root') { pane = 'root'; query = ''; renderMenu(); positionMenu(); return }
       closeMenu(true)
       return
     }
-    if (!open) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const rows = [...menuEl.querySelectorAll('.dbai-menu-option, .dbai-menu-cell')]
@@ -288,7 +290,6 @@ export function mountModelMenu(root, { onChange } = {}) {
       onKeyDown(event)
     }
   })
-  document.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('resize', () => { if (open) positionMenu() })
 
   void reload()
@@ -297,7 +298,6 @@ export function mountModelMenu(root, { onChange } = {}) {
     refresh: () => { void reload() },
     destroy() {
       closeMenu()
-      document.removeEventListener('keydown', onKeyDown, true)
       trigger.remove()
     }
   }

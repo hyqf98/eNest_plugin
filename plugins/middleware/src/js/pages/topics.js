@@ -3,7 +3,7 @@ import {
   fmt, chip, el, gate, capTitle, escapeHtml, columnsFromSpec,
   simpleGrid, confirmDanger, infoDialog, showContextMenu
 } from '@mw/components.js'
-import { pageColumnsOf } from '@mw/kinds.js'
+import { pageColumnsOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
 
 /* —— 表单原子 —— */
 function fieldRow(label, input, tip) {
@@ -31,9 +31,10 @@ export default {
   id: 'topics',
   render(root, ctx) {
     const { api, conn, caps, mode } = ctx
-    const kind = conn?.kind ?? 'kafka'
-    const isRmq = kind === 'rabbitmq'
-    const isMqtt = kind === 'mqtt'
+    const kind = conn?.kind
+    const presentation = presentationOf(kind)
+    const isRmq = presentation.topicsModel === 'queues'
+    const isMqtt = presentation.topicsModel === 'subscriptions'
     const crud = () => gate(caps, 'topicCrud')
     const writeGuard = () => {
       if (conn?.readOnly) return { blocked: true, reason: '只读连接，写操作被宿主拦截' }
@@ -209,7 +210,7 @@ export default {
         menuItem('查看消息', '📄', { onClick: () => gotoMessages(row.name) }),
         menuItem('编辑配置…', '⚙', { write: true, onClick: () => editTopicConfigs(row) }),
         'hr',
-        kind === 'kafka' ? menuItem('扩容分区…', '＋', { write: true, onClick: () => growPartitions(row) }) : null,
+        presentation.topicForm === 'partitioned' ? menuItem('扩容分区…', '＋', { write: true, onClick: () => growPartitions(row) }) : null,
         menuItem('清空消息…', '🧹', { danger: true, onClick: () => purgeTopic(row) }),
         menuItem('删除 Topic…', '🗑', { danger: true, onClick: () => deleteTopic(row) })
       ].filter((x) => x !== null && x !== false))
@@ -337,7 +338,7 @@ export default {
       const cur = Number(row.partitions) || 0
       const input = numInput(cur + 1, { min: String(cur + 1), step: '1', style: 'width:100%' })
       const dlg = infoDialog({ title: `扩容分区 · ${row.name}`, width: 420 })
-      dlg.body.appendChild(fieldRow(`目标分区数（当前 ${cur}，只增不减）`, input, 'Kafka 分区只能增加，不能减少'))
+      dlg.body.appendChild(fieldRow(`目标分区数（当前 ${cur}，只增不减）`, input, '分区只能增加，不能减少'))
       dialogButtons(dlg, {
         submitLabel: '扩容',
         onSubmit: async () => {
@@ -356,7 +357,7 @@ export default {
 
     /* —— 编辑配置 —— */
     async function editTopicConfigs(row) {
-      if (kind === 'rabbitmq') return editRmqQueue(row)
+      if (isRmq) return editRmqQueue(row)
       try {
         const res = await api.mw('configs.describe', { sessionKey: ctx.sessionKey, name: row.name })
         const raw = res?.configs ?? res?.entries ?? res?.config ?? res
@@ -431,8 +432,17 @@ export default {
       if (wg.blocked) return api.toast(wg.reason, 'warn')
       if (isRmq && segment === 'exchanges') return createExchange()
       if (isRmq) return createQueue()
-      if (kind === 'kafka') return createKafkaTopic()
-      if (kind === 'rocketmq') return createRocketTopic()
+      if (presentation.topicForm === 'partitioned') return createKafkaTopic()
+      if (presentation.topicForm === 'queue-count') return createRocketTopic()
+      const dialog = infoDialog({ title: `新建${topicLabelOf(kind)}`, width: 440 })
+      const name = textInput()
+      dialog.body.append(fieldRow('名称', name))
+      dialogButtons(dialog, { submitLabel: '创建', onSubmit: async () => {
+        const value = name.value.trim()
+        if (!value) return api.toast('请输入名称', 'warn')
+        try { await api.mw('topic.create', { name: value }); dialog.close(); void load() }
+        catch (error) { void api.toast(error.message, 'error') }
+      } })
     }
 
     function createKafkaTopic() {
@@ -563,9 +573,7 @@ export default {
       const g = crud()
       const note = el('div', { class: 'form-note', style: 'margin:12px 16px 0' }, [
         el('span', {}, g.enabled ? 'ℹ️' : '⚠️'),
-        el('span', { html: g.enabled
-          ? '通用 MQTT 无 Topic 实体与历史消息管理，本页仅展示 <b>EMQX 订阅关系</b>。'
-          : `MQTT 无 Topic 管理${g.reason ? `（${escapeHtml(g.reason)}）` : ''}；仅支持 pub/sub 与 retained 快照。` })
+        el('span', {}, g.enabled ? '此页面展示订阅关系。' : g.reason || '当前连接不能管理消息主题。')
       ])
       const retainedNote = el('div', { class: 'form-note', style: 'margin:8px 16px 0' }, [
         el('span', {}, '💡'),

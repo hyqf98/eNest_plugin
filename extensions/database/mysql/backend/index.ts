@@ -1,16 +1,17 @@
 import { attachRelationalMetadata } from '@backend/relationalMetadata'
-import { adapterBase, withConnectionTest } from '@backend/adapterUtils'
+import { adapterBase } from '@backend/adapterUtils'
 import { attachRowEditing } from '@backend/rowChanges'
+import { attachTableOperations } from '@backend/tableOperations'
 import type { DbDriver, DriverHandle } from '@backend/drivers'
 import type { QueryResult } from '@backend/contracts/ssh-db'
 import { normalizeLimit, isReadQuery, sqlTokens, wireValue, ResultBudget } from '@backend/queryPolicy'
+import { attachObjectMetadata } from './objectMetadata'
 
 interface MysqlRuntime { session?: import('mysql2/promise').PoolConnection; lease?: import('mysql2/promise').PoolConnection; active?: import('mysql2/promise').PoolConnection; transaction?: boolean; created: number; activeCount: number }
 function mysqlRuntime(h: DriverHandle): MysqlRuntime { return h.runtime as unknown as MysqlRuntime }
 
 /** Fixed transaction lease, bounded streaming and actual protocol cancellation. */
-function upgradeMysql(base: DbDriver): DbDriver {
-  const driver: DbDriver = { ...base }
+function upgradeMysql(driver: DbDriver): DbDriver {
   driver.open = async (config, password) => {
     const mysql = await import('mysql2/promise')
     const pool = mysql.createPool({ host: config.host, port: config.port ?? 3306, user: config.username, password, database: config.database,
@@ -106,7 +107,7 @@ function upgradeMysql(base: DbDriver): DbDriver {
     }
   }
   driver.close = async h => { try { if (mysqlRuntime(h).transaction) await driver.transaction!(h, 'rollback') } finally { mysqlRuntime(h).session?.release(); await (h.raw as import('mysql2/promise').Pool).end(); h.closed = true } }
-  driver.explain = (h, sql) => driver.execute(h, `EXPLAIN ${sql}`)
+  driver.explain = (h, sql, options) => driver.execute(h, `EXPLAIN ${sql}`, options)
   attachRelationalMetadata(driver, 'mysql')
   return driver
 }
@@ -114,12 +115,26 @@ function upgradeMysql(base: DbDriver): DbDriver {
 const base = adapterBase('mysql', 'MySQL', 'mysql', 3306)
 base.capabilities = { ...base.capabilities, multiStatement: true, explain: true, updatableResult: true, ddl: true, import: true }
 const driver = upgradeMysql(base)
+driver.isolatedReadOnly = true
+driver.clientTransport = 'client pool'
 const inspections: Partial<Record<string, string>> = {
   sessions: 'SHOW FULL PROCESSLIST',
   resources: "SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected','Threads_running','Connections','Questions','Bytes_received','Bytes_sent','Uptime','Innodb_buffer_pool_bytes_data')",
   locks: 'SELECT * FROM performance_schema.data_lock_waits LIMIT 200',
   queries: 'SELECT DIGEST_TEXT, COUNT_STAR, SUM_TIMER_WAIT, SUM_ROWS_EXAMINED FROM performance_schema.events_statements_summary_by_digest ORDER BY SUM_TIMER_WAIT DESC LIMIT 100'
 }
-driver.inspect = async (handle, kind, signal) => inspections[kind] ? driver.execute(handle, inspections[kind]!, { signal, maxRows: 500 }) : undefined
+const resourceUnits: Record<string, string> = { threads_connected: 'connections', threads_running: 'threads', connections: 'connections (cumulative)', questions: 'queries', bytes_received: 'bytes', bytes_sent: 'bytes', uptime: 's', innodb_buffer_pool_bytes_data: 'bytes' }
+const queryUnits: Record<string, string> = { count_star: 'count', sum_timer_wait: 'ps', sum_rows_examined: 'rows' }
+driver.inspect = async (handle, kind, signal) => {
+  if (!inspections[kind]) return undefined
+  const result = await driver.execute(handle, inspections[kind]!, { signal, maxRows: 500 })
+  if (kind === 'resources' && result.columns.length === 2) {
+    return { ...result, columns: [{ ...result.columns[0]!, unit: 'label' }, { ...result.columns[1]!, unit: 'see unit column' }, { name: 'unit' }],
+      rows: result.rows.map(row => [...row, resourceUnits[String(row[0]).toLowerCase()] || 'unit unavailable']) }
+  }
+  return { ...result, columns: result.columns.map(column => ({ ...column, unit: queryUnits[column.name.toLowerCase()] })) }
+}
 attachRowEditing(driver, 'mysql')
-export default withConnectionTest(driver)
+attachTableOperations(driver, 'mysql')
+attachObjectMetadata(driver)
+export default driver

@@ -2,7 +2,7 @@
   "id": "com.github.eNest.database",
   "name": "数据库",
   "version": "0.0.1",
-  "description": "多数据库工作台：离线编辑器、查询与结果编辑、结构关系、资源中心和只读数据比较",
+  "description": "多数据库工作台：按需安装驱动，支持离线编辑、查询与结果编辑、结构浏览和只读数据比较",
   "author": "eNest Labs",
   "main": "index.html",
   "activation": { "indexSync": true },
@@ -39,7 +39,7 @@
       {
         "id": "connection.open",
         "title": "Open a database connection",
-        "description": "Open a saved connection by id and return a sessionKey. Later tools (query, explain, schema.*, applyChanges, importCsv, cancel) can omit sessionKey and just pass connectionId; this tool caches the mapping. Read-only connections reject write statements. Local sqlite/duckdb files need a host-authorized file handle; if missing, the error is returned for the user to authorize in the plugin UI.",
+        "description": "Open a saved connection using an installed, enabled driver and return a sessionKey. Later tools can omit sessionKey and pass connectionId. Read-only connections reject writes. Local SQLite requires a host-authorized file handle; missing drivers or handles require user action in the workbench and are never installed or authorized by this tool.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -598,7 +598,7 @@
       {
         "id": "dialects.list",
         "title": "List supported drivers",
-        "description": "List supported database drivers with id, label, language and transport; use the id as driver in connection.save.",
+        "description": "List installed and enabled database drivers with id, label, language and transport; use the id as driver in connection.save.",
         "inputSchema": {
           "type": "object",
           "properties": {},
@@ -612,7 +612,7 @@
       {
         "id": "connection.save",
         "title": "Create or update a connection",
-        "description": "Create a connection or update an existing one by id (omitted fields keep their current value). Credentials are never accepted in plaintext: optionally pass secretRef (a host vault reference name); passwords must be entered in the plugin UI. Local file drivers (sqlite/duckdb) require a host-authorized file handle and can only be created from the plugin UI. Updating closes this connection's MCP session and is rejected while a transaction is open.",
+        "description": "Create a connection using an installed driver or update one by id (omitted fields keep their current value). Credentials are never accepted in plaintext. Local SQLite requires a host-authorized file handle and can only be configured in the plugin UI. Updating closes this connection's MCP session and is rejected while a transaction is open.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -792,14 +792,14 @@
       "SQL",
       "MySQL",
       "PostgreSQL",
+      "Redis",
       "MongoDB",
-      "TDengine"
+      "TDengine",
+      "SQLite"
     ],
     "readme": "assets/market/README.md",
     "screenshots": [
-      "assets/market/screenshots/01-main.png",
-      "assets/market/screenshots/02-table-data.webp",
-      "assets/market/screenshots/03-table-structure.webp"
+      "assets/market/screenshots/01-main.png"
     ]
   },
   "development": {

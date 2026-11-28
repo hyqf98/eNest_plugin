@@ -1,8 +1,8 @@
 import { createServer, createConnection, type Server, type Socket } from 'node:net'
 import { randomUUID } from 'node:crypto'
-import { requireOwnedSshSession, sshWrite, sshRespondAuth } from './sshSessionManager'
-import { shellQuote, remotePlatform, systemSnapshot, listProcesses, listPorts, signalProcess, listServices, serviceAction, dockerOperation } from './sshSystem'
-import { fileInfo, readRemoteFile, writeRemoteFile, startTransfer, startRemoteCopy, listTransfers, cancelTransfer, retryTransfer, renameBatch, copyOrMoveRemote, prepareRemoteDrag } from './sshFiles'
+import { requireOwnedSshSession, sshRespondAuth } from './sshSessionManager'
+import { systemSnapshot, listProcesses, listPorts, signalProcess, listServices, serviceAction, dockerOperation } from './sshSystem'
+import { fileInfo, readRemoteFile, previewRemoteFile, writeRemoteFile, startTransfer, startRemoteCopy, listTransfers, cancelTransfer, retryTransfer, renameBatch, copyOrMoveRemote, prepareRemoteDrag } from './sshFiles'
 import { listTrustedHosts, removeTrustedHost } from './sshTrust'
 import { importSshConfig } from './sshConfig'
 import type { SshWorkbenchRequest } from './contracts'
@@ -59,24 +59,6 @@ async function openTunnel(pluginId: string, request: SshWorkbenchRequest) {
   return publicTunnel(tunnel)
 }
 
-export const INTEGRATION = `if [ -n "$BASH_VERSION" ]; then
-  __enest_prompt(){ __enest_code=$?; printf '\\033]133;D;%s\\007\\033]7;file://localhost%s\\007\\033]133;A\\007' "$__enest_code" "$PWD"; return "$__enest_code"; }
-  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a'* ]]; then
-    case ";\${PROMPT_COMMAND[*]};" in *__enest_prompt*) ;; *) PROMPT_COMMAND=(__enest_prompt "\${PROMPT_COMMAND[@]}");; esac
-  else
-    case "$PROMPT_COMMAND" in *__enest_prompt*) ;; *) PROMPT_COMMAND="__enest_prompt\${PROMPT_COMMAND:+;$PROMPT_COMMAND}";; esac
-  fi
-  case "$PS1" in *'133;B'*) ;; *) PS1="$PS1"'\\[\\e]133;B\\a\\]';; esac
-  case "$PS0" in *'133;C'*) ;; *) PS0='\\e]133;C\\a'"$PS0";; esac
-elif [ -n "$ZSH_VERSION" ]; then
-  __enest_precmd(){ printf '\\033]133;D;%s\\007\\033]7;file://localhost%s\\007\\033]133;A\\007' "$?" "$PWD"; }
-  __enest_preexec(){ printf '\\033]133;C\\007'; }
-  typeset -ga precmd_functions preexec_functions
-  (( \${precmd_functions[(Ie)__enest_precmd]} )) || precmd_functions+=(__enest_precmd)
-  (( \${preexec_functions[(Ie)__enest_preexec]} )) || preexec_functions+=(__enest_preexec)
-  [[ "$PROMPT" == *'133;B'* ]] || PROMPT="$PROMPT"$'%{\\e]133;B\\a%}'
-fi`
-
 export async function sshWorkbench(pluginId: string, request: SshWorkbenchRequest): Promise<unknown> {
   const action = String(request?.action || ''), sessionId = String(request?.sessionId || '')
   if (action === 'auth.respond') return sshRespondAuth(pluginId, String(request.id || ''), request.answers || null)
@@ -108,19 +90,15 @@ export async function sshWorkbench(pluginId: string, request: SshWorkbenchReques
     case 'docker.action':
       if (!['logs', 'inspect'].includes(String(request.operation)) && !request.confirmed) throw new Error('请先确认容器操作')
       return dockerOperation(pluginId, sessionId, String(request.operation || ''), request.id)
-    case 'shell.integrate': {
-      if (await remotePlatform(pluginId, sessionId) === 'win32') throw new Error('Windows 终端使用原生 shell 补全；临时增强提示支持 Bash / Zsh')
-      // Explicit UI action at an idle shell prompt. No user rc files are changed.
-      sshWrite(pluginId, sessionId, 'eval ' + shellQuote(INTEGRATION) + '\r')
-      return true
-    }
+    case 'shell.integrate': throw new Error('请新建交互终端以自动识别 shell；不会向正在运行的会话注入脚本')
     case 'files.stat': return fileInfo(pluginId, sessionId, String(request.path || '.'))
     case 'files.read': return readRemoteFile(pluginId, sessionId, String(request.path || ''))
+    case 'files.preview': case 'files.previewChunk': return previewRemoteFile(pluginId,sessionId,request)
     case 'files.write': return writeRemoteFile(pluginId, sessionId, request)
     case 'files.renameBatch': return renameBatch(pluginId, sessionId, request.entries || [])
     case 'files.copy': case 'files.move': return copyOrMoveRemote(pluginId, request)
     case 'files.prepareDrag': return prepareRemoteDrag(pluginId, request)
-    case 'transfer.upload': case 'transfer.download': return startTransfer(pluginId, request)
+    case 'transfer.upload': case 'transfer.download': if(request.overwrite&&!request.confirmed)throw Error('覆盖目标文件前需要确认');return startTransfer(pluginId, request)
     case 'transfer.remoteCopy': return startRemoteCopy(pluginId, request)
     case 'tunnel.open': return openTunnel(pluginId, request)
     default: throw new Error(`不支持的 SSH 操作：${action}`)

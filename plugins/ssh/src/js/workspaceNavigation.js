@@ -15,7 +15,7 @@ const icon = key => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none"
 export function createWorkspaceNavigation({ app, bridge, changeView, openSettings, onLayout }) {
   const store = bridge.store, sidebar = app.querySelector('#sidebar'), rail = app.querySelector('#side-rail')
   const narrowQuery = matchMedia('(max-width: 719px)')
-  let mode = 'shell', opened = false, returnFocus = null, drag = null, currentView = 'terminal', lastCompact, disposed = false
+  let mode = 'shell', opened = false, roomLimited=false, returnFocus = null, drag = null, currentView = 'terminal', lastCompact, disposed = false
   let flyouts = []
   const sideBody = app.querySelector('#side-body')
   let overlayPosition = -1, overlayVelocity = 0, overlayTarget = -1, overlayFrame = 0, overlayTime = 0
@@ -25,7 +25,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   // - 终端/文件/资源不再是互斥视图（文件与资源常驻右侧工作列），保留为「聚焦到那一列」；
   // - 历史与常用是同一个抽屉的两个标签，合并成一个入口，标签在抽屉里切换；
   // - 新建连接在侧栏搜索行已有 ＋，不在这里重复。
-  rail.innerHTML = [['connections','连接'],['files','文件'],['resources','资源']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id)}</button>`).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id)}</button>`).join('') + '<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作">⋯</button>'
+  rail.innerHTML = [['connections','连接'],['files','文件'],['resources','资源'],['library','命令库']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id === 'library' ? 'snippets' : id)}</button>`).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id)}</button>`).join('') + '<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作">⋯</button>'
   // 全插件唯一的「更多」入口：rail 在侧栏展开与收起两种状态下都存在，
   // 顶栏不再重复放 ⋯（会话级动作另有会话标签右键菜单）。
   rail.querySelector('[data-more]').onclick = event => bridge.showMoreMenu(event.currentTarget)
@@ -33,7 +33,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   connectionButton.setAttribute('aria-controls', 'side-body')
   const resize = document.createElement('div'); resize.className = 'wb-sidebar-resize'; resize.tabIndex = 0; resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', '连接面板宽度'); resize.setAttribute('aria-orientation', 'vertical'); resize.setAttribute('aria-valuemin', '220'); resize.setAttribute('aria-valuemax', '360'); sidebar.append(resize)
   const scrim = document.createElement('button'); scrim.className = 'wb-navigation-scrim'; scrim.setAttribute('aria-label', '关闭连接面板'); scrim.hidden = true; app.append(scrim)
-  const compact = () => mode === 'quick' || narrowQuery.matches
+  const compact = () => mode === 'quick' || roomLimited || narrowQuery.matches
   function paintOverlay() {
     sideBody.style.transform = `translateX(${overlayPosition * 100}%)`
     sideBody.style.visibility = overlayTarget === -1 && overlayPosition <= -.999 ? 'hidden' : 'visible'
@@ -91,6 +91,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
     if (target === 'connections') return revealConnections()
     if (compact()) closeConnections(false)
     if (target === 'settings') return openSettings()
+    if (target === 'library') return openSettings('library')
     if (target === 'history') return bridge.openCollection('history')
     return changeView(target)
   }
@@ -148,6 +149,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   resize.onpointerup = () => stopResize(); resize.onpointercancel = () => stopResize(true); resize.onlostpointercapture = () => stopResize()
   resize.onkeydown = event => { const value = { ArrowLeft: width - 10, ArrowRight: width + 10, Home: 220, End: 360 }[event.key]; if (value !== undefined) { event.preventDefault(); setWidth(value) } }
   function onKey(event) {
+    if (event.target.closest?.('.ssh-inline-draft,.xterm') && (bridge.completionVisible?.() || bridge.activeSession()?.draft?.active)) return
     if (event.key !== 'Escape' || event.defaultPrevented) return
     if (drag) { event.preventDefault(); stopResize(true); resize.focus(); return }
     if (app.querySelector('#drawer.open') && !document.querySelector('.modal-root.show,dialog[open]')) { event.preventDefault(); bridge.setDrawerOpen(false); rail.querySelector(`[data-navigation="${store.state.ui.rightTab || 'history'}"]`)?.focus(); return }
@@ -164,6 +166,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   window.addEventListener('pagehide', dispose)
   layout()
   return {
+    width:()=>width,closeOverlay(){if(compact()&&opened)closeConnections(false)},setRoom(compactRoom){if(roomLimited===compactRoom)return;roomLimited=compactRoom;opened=false;layout()},
     setMode(next) { hideFlyouts(); mode = next; opened = false; layout() }, revealConnections, closeConnections,
     setView(view) { currentView = view; for (const button of rail.querySelectorAll('[data-navigation]')) if (button !== connectionButton) { const selected = button.dataset.navigation === view; button.classList.toggle('active', selected); button.setAttribute('aria-current', selected ? 'page' : 'false') } },
     dispose,

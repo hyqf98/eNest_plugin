@@ -93,7 +93,7 @@ export function mountProfileEditor(root, context) {
     if (target.dataset.selectProfile) { selectedId = target.dataset.selectProfile; render(); return }
     if (target.hasAttribute('data-new-profile')) {
       const active = context.getScope()
-      const item = { id: uid('profile'), label: '新局部规则', scope: active.connectionId ? { connectionId: active.connectionId } : { dialectId: active.dialectId || 'mysql' }, overrides: {} }
+      const item = { id: uid('profile'), label: '新局部规则', scope: active.connectionId ? { connectionId: active.connectionId } : { dialectId: active.dialectId || 'sql' }, overrides: {} }
       items().push(item); selectedId = item.id
     } else if (target.hasAttribute('data-copy-profile') && current()) {
       const item = { ...clone(current()), id: uid('profile'), label: `${current().label || '规则'} · 副本` }

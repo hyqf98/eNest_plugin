@@ -15,4 +15,5 @@
 .driver-market .dm-field { display: grid; gap: 5px; align-items: start; font-size: 13px; }
 .driver-market .dm-field input[type=checkbox] { justify-self: start; accent-color: var(--accent); }
 .driver-market .dm-view { display: block; inline-size: 100%; block-size: min(62dvh, 540px); border: 0; background: var(--surface); }
+.driver-market .dm-settings-view { block-size: min(58dvh, 400px); }
 .driver-market.wb-dialog .wb-dialog-body:has(.dm-view) { padding: 0; }

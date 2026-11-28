@@ -321,10 +321,17 @@ const RUNNERS = {
     }
     if (!conn.name) fail('缺少必填参数：name')
     if (!conn.driver) fail('缺少必填参数：driver')
-    if (['sqlite', 'duckdb'].includes(conn.driver) && !conn.fileHandleId && conn.database !== ':memory:') {
-      fail('本地文件驱动（sqlite/duckdb）需要宿主授权的文件句柄，请在插件界面中创建该连接')
+    const driver = (await DbHost.dialectsList()).find(item => item.id === conn.driver)
+    if (!driver) fail(`数据库驱动不可用：${conn.driver}。请在工作台安装或启用后重试。`)
+    if (existing && existing.driver !== conn.driver) fail('不能更改已保存连接的驱动，请新建连接')
+    for (const key of ['uri', 'endpoint']) if (conn.options[key]) {
+      const url = new URL(String(conn.options[key]))
+      if (url.password || [...url.searchParams.keys()].some(name => FORBIDDEN_OPTION_KEY.test(name))) fail('连接地址不能包含凭据')
     }
-    if (!['sqlite', 'duckdb'].includes(conn.driver) && !conn.host && !conn.options?.uri && !conn.options?.endpoint && !conn.options?.connectString) {
+    if (driver.transport === 'file' && !conn.fileHandleId && conn.database !== ':memory:') {
+      fail('本地文件驱动需要宿主授权的文件句柄，请在插件界面中创建该连接')
+    }
+    if (driver.transport !== 'file' && !conn.host && !conn.options?.uri && !conn.options?.endpoint && !conn.options?.connectString) {
       fail('网络驱动需要 host 或 options.uri / options.endpoint / options.connectString')
     }
     if (existing) {

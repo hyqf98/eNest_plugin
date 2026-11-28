@@ -178,7 +178,7 @@ export type SshPluginEvent =
 
 // —— Database ——
 
-export type DbDriverId = 'mysql' | 'mariadb' | 'postgres' | 'sqlite' | 'influxdb' | 'influxdb1' | 'influxdb3' | 'timescale' | 'tdengine' | 'mongodb' | 'redis' | 'clickhouse' | 'mssql' | 'duckdb' | 'oracle' | 'cassandra' | 'scylladb' | 'neo4j' | 'elasticsearch' | 'opensearch' | 'tidb' | 'oceanbase' | 'cockroachdb' | 'yugabytedb' | 'questdb' | 'doris' | 'starrocks'
+export type DbDriverId = string
 
 export type DbDialect = 'mysql' | 'sqlite' | 'postgres' | 'influxql' | 'tdengine' | string
 
@@ -287,6 +287,7 @@ export interface DbApplyChangesInput {
 export interface QueryResultColumn {
   name: string
   dataType?: string
+  unit?: string
   nullable?: boolean
   primaryKey?: boolean
 }
@@ -322,7 +323,7 @@ export interface DbSchemaTreeInput {
 
 export interface SchemaObject {
   name: string
-  type: 'database' | 'schema' | 'table' | 'view' | 'measurement' | 'supertable' | 'collection' | 'key' | 'column' | 'other'
+  type: 'database' | 'schema' | 'table' | 'view' | 'materialized_view' | 'procedure' | 'function' | 'trigger' | 'event' | 'measurement' | 'supertable' | 'collection' | 'key' | 'column' | 'notice' | 'other'
   database?: string
   schema?: string
   comment?: string
@@ -413,6 +414,7 @@ export interface DbCompletionInput {
   cursor?: number
   database?: string
   schema?: string
+  providerOnly?: boolean
   usageBoost?: Record<string, number>
 }
 

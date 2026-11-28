@@ -8,7 +8,7 @@
  *   - JOIN ON 同名列 / 后缀关联（user_id↔id）/ FK 元数据（driver 提供时）的完整条件建议
  *   - 子序列模糊匹配（精确 > 前缀 > 子序列），matchRanges 供前端高亮
  * 被 dbSessionManager.dbCompletion 调用；catalog 由各 driver 提供。
- * 关键依赖：@backend/contracts/ssh-db、@backend/dialects。
+ * 方言专用词库由已安装驱动或目录元数据提供。
  */
 import type {
   CompletionCatalog,

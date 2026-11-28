@@ -17,7 +17,7 @@ import {
   hostLag,
   toConnectionInput,
   sessionKeyOf,
-  StorageKeys,
+  acceptDatabaseFileHandle,
   saveTextFile,
   clipboardWrite
 } from './api.js'
@@ -88,6 +88,9 @@ import { databaseIndexedView, databaseLaunchIndex, savedConnectionId } from './l
 import { registerDatabaseMcp } from './mcp.mjs'
 import { openCtxMenu, closeCtxMenu } from './ctxMenu.js'
 import { bindIconTips } from './tips.js'
+import { driverDescriptor, driverUsesSqlSyntax, replaceDriverDirectory, loadDriverPreferences, refreshDriverPreferences, saveDriverPreferences } from './driverDirectory.js'
+import { replaceRegisteredDialects } from '@db/sql-intelligence/dialects/registry.js'
+import { importLegacyRedisConnection, openDriverMarket, openDriverSettings, openDriverSettingsPage, openExtensionView } from '@enest/workbench-market'
 
 const $ = (sel) => document.querySelector(sel)
 /** 本模块由 view.js 动态 import，模块顶层的 DOM 查询可能早于 React 提交外壳。 */
@@ -174,6 +177,7 @@ function completionScopeFromSessionKey(sessionKey) {
 
 async function recordExecutionForCompletion(context, sql, success, sessionKey) {
   const scope = completionScopeFor(context.session, context.connection, { documentId: context.editor?.id || context.session?.activeEditorId, sessionKey, connected: !!sessionKey, surface: context.surface || context.session?.origin || 'shell', generation: context.generation })
+  if (!driverUsesSqlSyntax(scope.dialect)) return
   try {
     const result = await recordCompletionExecution(scope, { sql, success })
     if (contextValid(context) && result) completionContexts.set(context.session.id, {
@@ -408,7 +412,7 @@ function consoleConnectionInput(conn, session, database) {
   return input
 }
 function currentDialect() {
-  return completionDialect(currentConnection())
+  return currentConnection() ? completionDialect(currentConnection()) : 'sql'
 }
 function currentResultState() {
   const ed = currentEditor()
@@ -520,6 +524,9 @@ async function boot() {
     },
     onConnectionAction: (id, act) => onConnectionAction(id, act),
     onConnectionContext: (id, ev) => void connectionContext(id, ev),
+    onOpenDriverMarket: () => void showDriverMarket(),
+    onOpenDriverSettings: id => void showDriverSettings(id),
+    onImportLegacyRedis: () => void importRedisConnection(),
     onExportConnections: (list) => void exportConnections(list),
     onExportSessions: (list) => void exportSessions(list),
     onExportHistory: (list) => void exportHistory(list),
@@ -571,7 +578,7 @@ async function boot() {
     editor: () => editor, connection: currentConnection, session: currentSession, sessionKey: currentSessionKey,
     isConnected: currentConnected,
     execute, cancel: cancelQuery, save: saveSessionNow, export: openExportMenu, message: showLocalToast,
-    newConnection: openConnectionForm,
+    newConnection: openConnectionForm, openDriverSettings: showDriverSettings, openDriverMarket: showDriverMarket,
     onPageChange: (page) => side?.setPage(page),
     browse: (node, connection, view = 'data', forceRefresh = false) => openTableData(node, connection || currentConnection(), view, forceRefresh),
     surfaceChanged: refreshResultSurface,
@@ -647,9 +654,10 @@ async function boot() {
       if (event.code === 'open-file' && /\.(sql|csv)$/i.test(handle.name || '')) {
         void openSqlFile(handle)
       } else {
+        acceptDatabaseFileHandle(handle)
         const label = handle.displayPath || handle.name || 'SQLite 文件'
-        void openConnectionForm({
-          id: uid('conn'), name: handle.name || label, driver: 'sqlite', env: 'dev', options: {},
+        void openConnectionForm(null, {
+          name: handle.name || label, driver: 'sqlite', env: 'dev', options: {},
           fileHandleId: handle.id, fileLabel: label, readOnly: true
         })
       }
@@ -768,14 +776,16 @@ function renderToolbar() {
 /** 顶栏 ⋯：执行 + 次要操作 */
 function openChromeMenu(ev) {
   if (!['query', 'object'].includes(activeWorkspaceTab()?.kind)) {
-    openCtxMenu(ev, [['new-connection', '新建连接'], ['new-query', '新建查询'], ['documents', '查询文档'], ['history', '查询历史'], ['settings', '设置与快捷键']], (action) => {
+    openCtxMenu(ev, [['new-connection', '新建连接'], ['driver-market', '驱动市场'], ['new-query', '新建查询'], ['documents', '查询文档'], ['history', '查询历史'], ['settings', '设置与快捷键']], (action) => {
       if (action === 'new-connection') void openConnectionForm()
+      else if (action === 'driver-market') void showDriverMarket()
       else if (action === 'new-query') void newQueryDocument()
       else workbench.navigate(action === 'documents' ? 'documents' : action)
     })
     return
   }
   const conn = currentConnection()
+  const descriptor = driverDescriptor(conn?.driver)
   const open = currentConnected()
   const busy = !!state.runtime.executing
   const dirty = !!(grid && grid.pendingChanges().length)
@@ -786,6 +796,9 @@ function openChromeMenu(ev) {
     busy ? ['cancel', '取消查询'] : null,
     'sep',
     ['connect', open ? '断开连接' : '连接'],
+    ['driver-market', '驱动市场'],
+    hasDriverSettings(descriptor?.id) ? ['driver-settings', `${descriptor.label} 驱动设置`] : null,
+    ...(descriptor?.views || []).filter(view => view.type === 'view').map(view => [`driver-view:${view.id}`, view.title]),
     ['save', '保存会话'],
     ['format', '注释'],
     ['complete', '代码提示'],
@@ -802,6 +815,9 @@ function openChromeMenu(ev) {
     else if (k === 'run-sel') void execute({ mode: 'selection' })
     else if (k === 'new-session') void newSession()
     else if (k === 'connect') void toggleConnect(false)
+    else if (k === 'driver-market') void showDriverMarket()
+    else if (k === 'driver-settings') void showDriverSettings(conn?.driver)
+    else if (k.startsWith('driver-view:')) void showDriverView(k.slice('driver-view:'.length))
     else if (k === 'save') void saveSessionNow()
     else if (k === 'explain') void execute({ mode: 'current', explain: true })
     else if (k === 'format') editor?.toggleComment()
@@ -890,7 +906,7 @@ function loadResultIntoGrid() {
     else grid.setResult({ ...options, result: tab?.result || null, tableRef: tab?.tableRef || rs?.tableRefOverride || null, driverUpdatable: capability ? capability.state === 'available' : !/influx|tdengine|redis/.test(conn?.driver || '') })
     displayedResult = tab || null; displayedResultData = tab?.result || null
   }
-  grid.setDialect?.(conn?.driver || 'mysql')
+  grid.setDialect?.(conn?.driver || 'sql')
   grid.setViewOptions(options)
   renderServerPager(tab); renderQuickResultBar(tab)
 }
@@ -1177,17 +1193,88 @@ function zipCols(values) {
 async function loadDialects() {
   try {
     const list = await DbHost.dialectsList()
-    state.runtime.dialects = Array.isArray(list) ? list : list?.dialects || []
+    state.runtime.dialects = Array.isArray(list) ? list : []
+    state.runtime.driverError = ''
   } catch {
-    state.runtime.dialects = [
-      { id: 'mysql', label: 'MySQL' },
-      { id: 'sqlite', label: 'SQLite' },
-      { id: 'postgres', label: 'PostgreSQL' },
-      { id: 'timescale', label: 'TimescaleDB' },
-      { id: 'influxdb', label: 'InfluxDB' },
-      { id: 'tdengine', label: 'TDengine' }
-    ]
+    state.runtime.dialects = []
+    state.runtime.driverError = '无法读取已安装数据库驱动，请更新宿主或重试。'
   }
+  replaceDriverDirectory(state.runtime.dialects)
+  replaceRegisteredDialects(state.runtime.dialects)
+  try { await refreshDriverPreferences(api?.storage) }
+  catch (error) { showLocalToast(`读取驱动设置失败：${error?.message || error}`, 'warn') }
+}
+
+function extensionCall(method, args, options) {
+  if (typeof api?.backend?.call !== 'function') throw new Error('当前宿主不支持驱动扩展')
+  return api.backend.call(method, args, options)
+}
+
+async function showDriverMarket(onClose) {
+  try {
+    await workbench.openShellAnd(null, async () => {
+      const market = await openDriverMarket({ target: 'database', call: extensionCall, hasSettings: hasDriverSettings, onSettings: showDriverSettings, onChange: async () => {
+        await loadDialects()
+        for (const connection of state.connections) invalidateConnectionCompletion(connection.id, '驱动目录已更新')
+        editor?.setDialect(currentDialect())
+        side?.render()
+        renderAll()
+        workbench.renderDriverSettings()
+      } })
+      if (onClose) market.dialog.addEventListener('close', () => { void onClose().catch(error => showLocalToast(error.message, 'warn')) }, { once: true })
+    })
+  } catch (error) { showLocalToast(error.message, 'warn') }
+}
+
+async function offerDriverMarket(driver, onClose) {
+  const detail = driver ? `驱动 ${driverLabel(driver)} 尚未安装、启用或授权。现有连接与查询草稿不会被删除。` : (state.runtime.driverError || '还没有可用的数据库驱动。')
+  if (await requestDialog({ title: '需要数据库驱动', message: `${detail} 要打开驱动市场吗？`, confirm: '打开驱动市场' })) await showDriverMarket(onClose)
+}
+
+function hasDriverSettings(id) {
+  const driver = driverDescriptor(id)
+  return !!(driver?.settings?.length || driver?.views?.some(item => item.type === 'settings'))
+}
+
+async function showDriverSettings(id, viewId) {
+  const driver = driverDescriptor(id)
+  if (!driver) return
+  const view = driver.views?.find(item => item.type === 'settings' && (viewId === undefined || item.id === viewId))
+  const fields = driver.settings || []
+  if (!view && (viewId || !fields.length)) return
+  const isCurrent = () => driverDescriptor(id) === driver
+  const load = () => loadDriverPreferences(api?.storage, driver)
+  const save = next => saveDriverPreferences(api?.storage, driver, next)
+  try {
+    await workbench.openShellAnd(null, async () => {
+      if (!isCurrent()) throw new Error('驱动目录已改变，请重新打开设置')
+      if (view) await openDriverSettingsPage({ call: extensionCall, extensionId: id, view, fields, load, save, isCurrent })
+      else await openDriverSettings({ title: `${driver.label} 驱动设置`, fields, values: await load(), onSave: save })
+    })
+  } catch (error) { showLocalToast(error.message, 'warn') }
+}
+
+async function showDriverView(viewId) {
+  const connection = currentConnection(), session = currentSession(), descriptor = driverDescriptor(connection?.driver)
+  const view = descriptor?.views?.find(item => item.id === viewId && item.type === 'view')
+  if (!view || !session) return
+  try {
+    await workbench.openShellAnd(null, async () => {
+      if (currentSession() !== session || getConnection(connection.id) !== connection) throw new Error('控制台上下文已改变，请重试')
+      const sessionKey = await ensureConsoleConnected({ session, connection })
+      await openExtensionView({ call: extensionCall, extensionId: descriptor.id, viewId, title: view.title, invoke: (operation, input, { token, signal }) => {
+        if (signal.aborted || state.runtime.consoleSessionKeys.get(session.id) !== sessionKey) throw new Error('数据库会话已断开，请重新打开页面')
+        return DbHost.workbench('driver.view', { sessionKey, viewToken: token, operation, input })
+      } })
+    })
+  } catch (error) { showLocalToast(error.message, 'warn') }
+}
+
+async function importRedisConnection() {
+  try {
+    const record = await importLegacyRedisConnection()
+    if (record) await openConnectionForm(null, record)
+  } catch (error) { showLocalToast(error.message, 'warn') }
 }
 
 function selectSession(id) {
@@ -1333,6 +1420,7 @@ async function onConnectionAction(id, act) {
 async function testConnectionById(id) {
   const conn = getConnection(id)
   if (!conn) return
+  if (!driverDescriptor(conn.driver)) return offerDriverMarket(conn.driver)
   try {
     const res = await DbHost.test(toConnectionInput(conn))
     showLocalToast(
@@ -1447,6 +1535,7 @@ async function ensureConsoleConnected(context) {
   if (completionConsoleLifecycle.isClosing(session.id)) throw new Error('此控制台正在断开，请稍后重试')
   const existing = state.runtime.consoleSessionKeys.get(session.id)
   if (existing) return existing
+  if (!driverDescriptor(connection.driver)) throw new Error(`驱动不可用：${driverLabel(connection.driver)}。请在驱动市场安装或启用后重试。`)
   if (connectingConsoles.has(session.id)) return connectingConsoles.get(session.id)
   const generation = consoleGenerations.get(session.id) || 0
   const promise = (async () => {
@@ -1492,6 +1581,7 @@ async function toggleConnect(forceOpen, sourceSession = currentSession()) {
   const conn = getConnection(sourceSession.connectionId)
   try {
     if (state.runtime.consoleSessionKeys.has(sourceSession.id) && !forceOpen) { await closeConsole(sourceSession); showLocalToast('已断开此控制台') }
+    else if (!state.runtime.consoleSessionKeys.has(sourceSession.id) && conn && !driverDescriptor(conn.driver)) await offerDriverMarket(conn.driver)
     else { await ensureConsoleConnected({ session: sourceSession, connection: conn }); showLocalToast('连接已打开', 'success') }
   } catch (error) { showLocalToast(error.message, 'error') }
   renderToolbar(); side?.render()
@@ -1517,17 +1607,17 @@ async function execute({ mode = 'current', explain = false } = {}) {
   if (stmt.unsupportedReason) { showLocalToast(stmt.unsupportedReason, 'warn'); return }
   const sql = (stmt.sql || '').trim()
   if (!sql) {
-    showLocalToast('没有可执行的 SQL', 'warn')
+    showLocalToast('没有可执行的查询', 'warn')
     return
   }
-  const nativeQuery = /mongo|redis|neo4j|influx|elastic|opensearch/.test(conn.driver)
+  const nativeQuery = !driverUsesSqlSyntax(conn.driver)
   const executionPlan = nativeQuery ? [] : planSqlScript(sql, conn.driver)
   const transactionStatements = executionPlan.filter(unit => unit.kind !== 'definition' && unit.kind !== 'directive').map(unit => maskSql(unit.sql, conn.driver).trim())
   const rollsBack = transactionStatements.some(statement => /^(ROLLBACK|ABORT)\b/i.test(statement))
   const fullRollback = transactionStatements.some(statement => /^(ROLLBACK|ABORT)\b/i.test(statement) && !/^ROLLBACK(?:\s+WORK)?\s+TO\b/i.test(statement))
   if (rollsBack && consoleHasLocalChanges(s)) { showLocalToast('此控制台还有本地待提交变更，请先写入事务或放弃本地变更，再回滚', 'warn'); return }
 
-  if (!DbHost.supportsWorkbench() && (workbench?.mode === 'quick' || s.origin === 'quick') && !/mongo|redis|neo4j|influx|elastic|opensearch/.test(conn.driver) && !isReadQuery(sql)) {
+  if (!DbHost.supportsWorkbench() && (workbench?.mode === 'quick' || s.origin === 'quick') && !nativeQuery && !isReadQuery(sql)) {
     showLocalToast('Quick 仅执行单条只读查询；请在完整工作台继续', 'warn')
     return
   }
@@ -1750,7 +1840,7 @@ function openExportMenu(initialScope = 'all') {
     const indices = [...chosen].sort((a, b) => a - b), source = scopes[select.value]
     const cols = indices.map(index => source.cols[index]), rows = source.rows.map(row => indices.map(index => row[index]))
     const raw = button.dataset.f, format = raw.replace(/-(copy|file)$/, '')
-    const options = { ...state.ui, filename: root.querySelector('[data-export-name]').value, driver: context.connection?.driver || 'mysql', delimiter: root.querySelector('[data-export-delimiter]').value === 'tab' ? '\t' : root.querySelector('[data-export-delimiter]').value, exportBom: root.querySelector('[data-export-bom]').checked, headers: root.querySelector('[data-export-headers]').checked, transaction: root.querySelector('[data-export-transaction]').checked }
+    const options = { ...state.ui, filename: root.querySelector('[data-export-name]').value, driver: context.connection?.driver || 'sql', delimiter: root.querySelector('[data-export-delimiter]').value === 'tab' ? '\t' : root.querySelector('[data-export-delimiter]').value, exportBom: root.querySelector('[data-export-bom]').checked, headers: root.querySelector('[data-export-headers]').checked, transaction: root.querySelector('[data-export-transaction]').checked }
     button.disabled = true
     try {
       if (raw.endsWith('-copy')) { await copyResult(format, cols, rows, tableRef, options); modal.close() }
@@ -1899,57 +1989,70 @@ function kvToOptions(rows) {
   return out
 }
 
-function defaultPortFor(driver) {
-  return state.runtime.dialects.find((item) => item.id === driver)?.defaultPort ?? ({ mysql: 3306, mariadb: 3306, timescale: 5432, postgres: 5432, influxdb: 8086, influxdb2: 8086, influxdb3: 8181, tdengine: 6041, mongodb: 27017, redis: 6379, sqlserver: 1433, oracle: 1521, clickhouse: 8123 })[driver]
-}
-
-async function openConnectionForm(existing) {
-  const c = existing ? structuredClone(existing) : { id: uid('conn'), name: '', driver: 'mysql', port: 3306, env: 'dev', options: {} }
-  const dialects = state.runtime.dialects.length ? state.runtime.dialects : [{ id: 'mysql', label: 'MySQL' }, { id: 'sqlite', label: 'SQLite' }]
-  const fields = ['uri', 'endpoint', 'ssl', 'org', 'bucket', 'authSource', 'localDataCenter', 'connectString']
-  let kvRows = optionsToKv(Object.fromEntries(Object.entries(c.options || {}).filter(([key]) => !fields.includes(key) && !['file', 'filePath', 'sqlitePath'].includes(key))))
+async function openConnectionForm(existing, seed) {
+  const dialects = state.runtime.dialects
+  const driver = existing?.driver || seed?.driver || dialects[0]?.id
+  if (!driverDescriptor(driver)) {
+    return offerDriverMarket(driver, async () => {
+      if (!(driver ? driverDescriptor(driver) : state.runtime.dialects.length)) return
+      if (!existing || getConnection(existing.id) === existing) await openConnectionForm(existing, seed)
+    })
+  }
+  const c = existing ? structuredClone(existing) : { id: uid('conn'), name: '', env: 'dev', options: {}, ...seed, driver, port: seed?.port ?? driverDescriptor(driver)?.defaultPort }
+  const getFields = id => {
+    const declared = driverDescriptor(id)?.connectionFields
+    return Array.isArray(declared) ? declared.filter(field => /^[a-z][a-zA-Z0-9_]{0,63}$/.test(field.key) && !/password|secret|token|api.?key|^(file|readOnly|requireConfirm)/i.test(field.key) && typeof field.label === 'string') : []
+  }
+  let fields = getFields(c.driver)
+  let kvRows = optionsToKv(Object.fromEntries(Object.entries(c.options || {}).filter(([key]) => !fields.some(field => field.key === key) && !['file', 'filePath', 'sqlitePath'].includes(key))))
   const value = (key) => esc(c.options?.[key] ?? c[key] ?? '')
   const modal = createDialog({ title: existing ? '编辑连接' : '新建连接', className: 'wb-connection-dialog', content: `
     <div class="form-grid">
       <h3 class="span2 form-section-title">基本信息</h3>
       <label class="span2">名称<input data-k="name" value="${value('name')}" placeholder="例如：订单库 · 开发"></label>
-      <label>数据库类型<select data-k="driver">${dialects.map((d) => `<option value="${esc(d.id)}" ${c.driver === d.id ? 'selected' : ''}>${esc(d.label || d.id)}</option>`).join('')}</select></label>
+      <label>数据库类型<select data-k="driver" ${existing || seed ? 'disabled' : ''}>${dialects.map((d) => `<option value="${esc(d.id)}" ${c.driver === d.id ? 'selected' : ''}>${esc(d.label || d.id)}</option>`).join('')}</select></label>
       <label>环境<select data-k="env">${Object.entries({ dev: '开发', staging: '预发', prod: '生产', test: '测试' }).map(([id, label]) => `<option value="${id}" ${c.env === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       <p class="span2 muted" data-description></p>
       <label data-f="net">主机<input data-k="host" value="${value('host')}" placeholder="127.0.0.1"></label>
       <label data-f="net">端口<input data-k="port" type="number" min="1" max="65535" value="${value('port')}"></label>
-      <label class="span2" data-f="uri">连接 URI<input data-k="uri" value="${value('uri')}" placeholder="留空时使用主机与端口；密码请填写在下方"></label>
-      <label class="span2" data-f="http">HTTP 端点<input data-k="endpoint" value="${value('endpoint')}" placeholder="https://database.example.com:8086"></label>
       <label data-f="net">数据库 / Keyspace<input data-k="database" value="${value('database')}"></label>
       <label data-f="net">用户名<input data-k="username" value="${value('username')}" autocomplete="off"></label>
       <h3 class="span2 form-section-title" data-f="net">身份与安全</h3>
       <label class="span2" data-f="net">密码 / Token<input data-k="secret" type="password" autocomplete="new-password" placeholder="${c.secretRef ? '已保存，留空保留' : '仅保存在本机凭据库'}"></label>
       <label class="span2" data-f="file">数据库文件<div class="row"><input data-k="fileLabel" readonly value="${esc(c.fileLabel || c.filePath || c.sqlitePath || '')}" placeholder="通过宿主选择文件并授权"><button class="btn" data-act="pick-sqlite">选择文件</button><button class="btn" data-act="create-sqlite">新建文件</button></div></label>
-      <label data-f="influx">组织 Org<input data-k="org" value="${value('org')}"></label><label data-f="influx">Bucket<input data-k="bucket" value="${value('bucket')}"></label>
-      <label data-f="mongo">认证数据库<input data-k="authSource" value="${value('authSource')}" placeholder="admin"></label>
-      <label data-f="cassandra">本地数据中心<input data-k="localDataCenter" value="${value('localDataCenter')}" placeholder="datacenter1"></label>
-      <label class="span2" data-f="oracle">Oracle 连接串<input data-k="connectString" value="${value('connectString')}" placeholder="host:1521/service"></label>
-      <div class="form-check-row span2"><label><input data-k="readOnly" type="checkbox" ${c.readOnly ? 'checked' : ''}> 只读</label><label><input data-k="favorite" type="checkbox" ${c.favorite ? 'checked' : ''}> 收藏</label><label data-f="net"><input data-k="ssl" type="checkbox" ${c.options?.ssl ? 'checked' : ''}> TLS 加密连接</label></div>
+      <div class="span2 form-grid" data-el="driver-fields"></div>
+      <div class="form-check-row span2"><label><input data-k="readOnly" type="checkbox" ${c.readOnly ? 'checked' : ''}> 只读</label><label><input data-k="favorite" type="checkbox" ${c.favorite ? 'checked' : ''}> 收藏</label></div>
       <details class="span2"><summary>高级选项与备注</summary><label>备注<input data-k="note" value="${value('note')}"></label><p class="muted">驱动选项支持字符串、数字、布尔值和 JSON。密码、Token 请使用上方凭据字段。</p><div data-el="kv"></div><button class="btn" data-act="kv-add">添加选项</button></details>
     </div><p class="hint" data-el="form-hint" role="status"></p><div class="form-actions"><button class="btn" data-act="test">测试连接</button><button class="btn" data-act="clear-secret" ${c.secretRef ? '' : 'disabled'}>清除密码</button><span class="spacer"></span><button class="btn" data-act="close">取消</button><button class="btn primary" data-act="save">保存</button></div>` })
   const root = modal.body, get = (key) => root.querySelector(`[data-k=${key}]`), hint = root.querySelector('[data-el=form-hint]')
   const fail = (message) => { hint.textContent = message; hint.classList.add('hint-error') }
   const renderKv = () => { root.querySelector('[data-el=kv]').innerHTML = kvRows.map((row, i) => `<div class="kv-row"><input data-index="${i}" data-part="key" value="${esc(row.key)}" placeholder="选项名"><input data-index="${i}" data-part="value" value="${esc(row.value)}" placeholder="值"><button class="btn" data-remove="${i}" aria-label="删除选项">×</button></div>`).join(''); root.querySelectorAll('[data-index]').forEach((input) => input.oninput = () => kvRows[input.dataset.index][input.dataset.part] = input.value); root.querySelectorAll('[data-remove]').forEach((button) => button.onclick = () => { kvRows.splice(Number(button.dataset.remove), 1); renderKv() }) }
   const sync = () => {
-    const driver = get('driver').value, descriptor = dialects.find((item) => item.id === driver), file = ['sqlite', 'duckdb'].includes(driver)
-    const visible = { file, net: !file, uri: ['mongodb', 'redis', 'neo4j', 'tdengine'].includes(driver), http: ['influxdb', 'influxdb1', 'influxdb3', 'elasticsearch', 'opensearch', 'clickhouse'].includes(driver), influx: /^influx/.test(driver), mongo: driver === 'mongodb', cassandra: ['cassandra', 'scylladb'].includes(driver), oracle: driver === 'oracle' }
+    const selected = get('driver').value, descriptor = driverDescriptor(selected), file = descriptor?.transport === 'file'
+    const visible = { file, net: !file }
     root.querySelectorAll('[data-f]').forEach((field) => field.hidden = !visible[field.dataset.f])
     root.querySelector('[data-description]').textContent = descriptor?.capabilities?.connect?.reason || `${descriptor?.language || 'SQL'} · ${file ? '本地文件' : descriptor?.transport || '数据库原生协议'}。连接后按驱动能力显示可用操作。`
+    fields = getFields(selected)
+    root.querySelector('[data-el=driver-fields]').innerHTML = fields.map(field => {
+      const initial = selected === c.driver ? c.options?.[field.key] : undefined
+      const key = esc(field.key), label = esc(field.label)
+      return field.type === 'checkbox' ? `<label><input type="checkbox" data-driver-option="${key}" ${initial === true ? 'checked' : ''}> ${label}</label>` : `<label>${label}<input type="${field.type === 'number' ? 'number' : 'text'}" data-driver-option="${key}" value="${esc(initial ?? '')}" placeholder="${esc(field.placeholder || '')}"></label>`
+    }).join('')
     hint.textContent = ''; hint.classList.remove('hint-error')
   }
   const read = () => {
-    const driver = get('driver').value, file = ['sqlite', 'duckdb'].includes(driver), options = kvToOptions(kvRows)
-    for (const key of fields) { if (key === 'ssl') { options.ssl = get(key).checked; continue } const field = get(key); if (!field.closest('[hidden]') && field.value.trim()) options[key] = field.value.trim() }
+    const driver = get('driver').value, file = driverDescriptor(driver)?.transport === 'file', options = kvToOptions(kvRows)
+    for (const field of root.querySelectorAll('[data-driver-option]')) {
+      if (field.type === 'checkbox') options[field.dataset.driverOption] = field.checked
+      else if (field.value.trim()) options[field.dataset.driverOption] = field.type === 'number' ? Number(field.value) : field.value.trim()
+    }
     return { ...c, driver, dialect: driver, name: get('name').value.trim(), host: file ? '' : get('host').value.trim(), port: file ? undefined : Number(get('port').value) || undefined, database: file ? '' : get('database').value.trim(), username: file ? '' : get('username').value.trim(), fileHandleId: file ? c.fileHandleId : undefined, fileLabel: file ? get('fileLabel').value : undefined, env: get('env').value, readOnly: get('readOnly').checked, favorite: get('favorite').checked, note: get('note').value.trim(), options }
   }
   const validate = (form) => {
     if (!form.name) throw new Error('请填写连接名称')
-    if (['sqlite', 'duckdb'].includes(form.driver)) { if (!form.fileHandleId && !form.fileLabel) throw new Error('请选择并授权数据库文件') }
+    const descriptor = driverDescriptor(form.driver)
+    if (!descriptor) throw new Error('驱动不可用，请在驱动市场检查安装状态')
+    if (descriptor.transport === 'file') { if (!form.fileHandleId && !form.fileLabel && form.database !== ':memory:') throw new Error('请选择并授权数据库文件') }
     else if (!form.host && !form.options.uri && !form.options.endpoint && !form.options.connectString) throw new Error('请填写主机、连接 URI 或 HTTP 端点')
     if (form.port && (form.port < 1 || form.port > 65535)) throw new Error('端口范围为 1–65535')
     for (const key of ['uri', 'endpoint']) if (form.options[key]) { let parsed; try { parsed = new URL(form.options[key]) } catch { throw new Error(`${key === 'uri' ? '连接 URI' : 'HTTP 端点'}格式不正确`) } if (parsed.password || [...parsed.searchParams.keys()].some((name) => /password|token|secret|api.?key/i.test(name))) throw new Error('连接地址中不能包含密码或 Token，请移至凭据字段') }
@@ -1957,7 +2060,7 @@ async function openConnectionForm(existing) {
   }
   root.querySelector('[data-act=close]').onclick = modal.close
   root.querySelector('[data-act=kv-add]').onclick = () => { kvRows.push({ key: '', value: '' }); renderKv() }
-  get('driver').onchange = () => { get('port').value = defaultPortFor(get('driver').value) ?? ''; sync() }
+  get('driver').onchange = () => { get('port').value = driverDescriptor(get('driver').value)?.defaultPort ?? ''; sync() }
   get('readOnly').onchange = () => { c.fileHandleId = undefined }
   root.querySelector('[data-act=create-sqlite]').onclick = async () => { try { const picked = await DbHost.pickSqliteFile({ createIfMissing: true }); if (picked?.id) { c.fileHandleId = picked.id; c.createIfMissing = true; get('readOnly').checked = false; get('fileLabel').value = picked.displayPath || picked.name } } catch (error) { fail(error.message) } }
   root.querySelector('[data-act=pick-sqlite]').onclick = async () => { try { const picked = await DbHost.pickSqliteFile({ readOnly: get('readOnly').checked }); if (picked?.id) { c.fileHandleId = picked.id; get('fileLabel').value = picked.displayPath || picked.name } } catch (error) { fail(error.message) } }
@@ -1966,8 +2069,7 @@ async function openConnectionForm(existing) {
     button.disabled = true; hint.classList.remove('hint-error')
     try {
       const form = read(); delete form.filePath; delete form.sqlitePath; validate(form)
-      if (get('secret').value) { const result = await Vault.set(`conn:${form.id}:auth`, get('secret').value); form.secretRef = result?.secretRef || result; if (!form.secretRef) throw new Error('凭据库未返回引用，连接未保存'); c.secretRef = form.secretRef }
-      if (test) { hint.textContent = '正在测试连接…'; const result = await DbHost.test(toConnectionInput(form)); if (!result?.ok) throw new Error(result?.message || '连接失败'); hint.textContent = `连接成功 ${result.version || ''}` }
+      if (test) { hint.textContent = '正在测试连接…'; const result = await DbHost.test(toConnectionInput(form, get('secret').value ? { ephemeralSecret: get('secret').value } : {})); if (!result?.ok) throw new Error(result?.message || '连接失败'); hint.textContent = `连接成功 ${result.version || ''}` }
       else {
         hint.textContent = '正在保存…'
         if (existing) {
@@ -1976,6 +2078,7 @@ async function openConnectionForm(existing) {
           if (sessions.some(session => state.runtime.activeQuery?.consoleId === session.id || state.runtime.activeQuery?.consoleIds?.includes(session.id))) throw new Error('此连接仍有任务，请先等待完成')
           for (const session of sessions) await closeConsole(session)
         }
+        if (get('secret').value) { const result = await Vault.set(`conn:${form.id}:auth`, get('secret').value); form.secretRef = result?.secretRef || result; if (!form.secretRef) throw new Error('凭据库未返回引用，连接未保存'); c.secretRef = form.secretRef }
         const saved = await saveConnection(form)
         connectionConfigRevisions.set(saved.id, (connectionConfigRevisions.get(saved.id) || 0) + 1)
         invalidateConnectionCompletion(saved.id, '连接配置已保存', false)

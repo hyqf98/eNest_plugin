@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "eNest SSH 命令包 v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["format", "schemaVersion", "id", "version", "target", "commands"],
+  "properties": {
+    "format": { "const": "enest.ssh.command-pack" }, "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" }, "version": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,39}$" }, "name": { "$ref": "#/$defs/name" },
+    "target": { "type": "object", "additionalProperties": false, "properties": {
+      "os": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["macos", "linux", "windows"] } },
+      "shell": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["zsh", "bash", "cmd", "powershell", "pwsh"] } },
+      "distro": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" } }
+    } },
+    "commands": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": false, "required": ["id", "name", "template", "description"], "properties": {
+      "id": { "$ref": "#/$defs/id" }, "name": { "$ref": "#/$defs/name" }, "template": { "$ref": "#/$defs/text", "maxLength": 2000 },
+      "description": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "zh": { "$ref": "#/$defs/description" }, "en": { "$ref": "#/$defs/description" } } },
+      "aliases": { "type": "array", "maxItems": 24, "items": { "$ref": "#/$defs/name" } },
+      "placeholders": { "type": "array", "maxItems": 24, "items": { "type": "object", "additionalProperties": false, "required": ["key", "type", "required"], "properties": { "key": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$" }, "type": { "enum": ["text", "pid", "number", "path"] }, "required": { "type": "boolean" } } } },
+      "grammar": { "$ref": "#/$defs/grammar" }
+    } } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$" },
+    "text": { "type": "string", "minLength": 1, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]+$" },
+    "name": { "$ref": "#/$defs/text", "maxLength": 120 }, "description": { "$ref": "#/$defs/text", "maxLength": 300 },
+    "grammar": { "type": "object", "additionalProperties": false, "properties": { "usage": { "$ref": "#/$defs/text", "maxLength": 160 }, "flags": { "$ref": "#/$defs/flags" }, "subcommands": { "$ref": "#/$defs/subcommands" } } },
+    "flags": { "type": "array", "maxItems": 64, "items": { "type": "object", "additionalProperties": false, "required": ["name", "desc"], "properties": { "name": { "$ref": "#/$defs/text", "maxLength": 100 }, "desc": { "$ref": "#/$defs/description" }, "value": { "$ref": "#/$defs/text", "maxLength": 80 }, "values": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/text", "maxLength": 100 } } } } },
+    "subcommands": { "type": "array", "maxItems": 64, "items": { "type": "object", "additionalProperties": false, "required": ["name", "desc"], "properties": { "name": { "$ref": "#/$defs/text", "maxLength": 100 }, "desc": { "$ref": "#/$defs/description" }, "usage": { "$ref": "#/$defs/text", "maxLength": 160 }, "flags": { "$ref": "#/$defs/flags" }, "subcommands": { "$ref": "#/$defs/subcommands" } } } }
+  }
+}

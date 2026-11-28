@@ -3,5 +3,6 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "enestExtension": { "omitOptional": ["supports-color"] },
   "dependencies": { "mqtt": "^5.16.0" }
 }

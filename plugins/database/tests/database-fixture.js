@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test'
+import { driverManifests } from './driver-manifests.fixture.mjs'
 
-export async function fixture(page, mode = 'shell', { connectionDriver } = {}) {
-  await page.addInitScript(({ mode, connectionDriver }) => {
+export async function fixture(page, mode = 'shell', { connectionDriver, drivers = driverManifests } = {}) {
+  await page.addInitScript(({ mode, connectionDriver, drivers }) => {
     // Same strict JSON contract as the host: IPC/storage never retains references.
     const strictClone = (value) => {
       const seen = new Set()
@@ -43,7 +44,7 @@ export async function fixture(page, mode = 'shell', { connectionDriver } = {}) {
     window.enest = {
       getLaunchMode: async () => mode, onModeChange: (callback) => window.__mode = callback, onEnter: (callback) => window.__entered = callback, onBeforeClose: callback => { window.__beforeClose = callback },
       shell: { saveTextFile: async (input) => { window.__calls.push(['saveTextFile', input]); return { ok: true, path: `/tmp/${input.defaultName}` } } },
-      storage: { get: async (key) => data[key] === undefined ? undefined : strictClone(data[key]), set: async (key, value) => { if (window.__storageFail) throw new Error('存储空间不足'); if (window.__storageReject) return false; data[key] = strictClone(value); sessionStorage.setItem('database-fixture-storage', JSON.stringify(data)); return true } },
+      storage: { get: async (key) => data[key] === undefined ? undefined : strictClone(data[key]), set: async (key, value) => { if (window.__storageFail) throw new Error('存储空间不足'); if (window.__storageReject) return false; data[key] = strictClone(value); sessionStorage.setItem('database-fixture-storage', JSON.stringify(data)); return true }, commit: async operations => { for (const { key, value } of operations) { if (!await window.enest.storage.set(key, value)) throw new Error('存储拒绝提交') } }, flush: async () => true },
       settings: { register: async () => {}, get: async () => true },
       ui: { setTitle: async () => {}, toast: async (input) => window.__toasts.push(input), setInputContext: async (context) => window.__context = context, openInShell: async () => { window.__mode('shell'); return true }, focusSearch: async () => true },
       vault: { set: async () => { if (window.__vaultFail) throw new Error('凭据库不可用'); return 'secret:test' } }, clipboard: { writeText: async () => true }, notify: async () => true,
@@ -74,7 +75,7 @@ export async function fixture(page, mode = 'shell', { connectionDriver } = {}) {
           window.__calls.push([action, input])
           if (['execute', 'table.page'].includes(action)) assertIdle(action, input.sessionKey)
           if (['execute', 'table.page'].includes(action) && input.surface === 'quick' && !window.__sessions[input.sessionKey]?.readOnly) throw new Error('Quick requires an independent read-only console')
-          if (action === 'drivers.list') return [...new Set(['mysql', 'tdengine', 'mongodb', 'sqlite', 'duckdb', 'influxdb2', ...(connectionDriver ? [connectionDriver] : [])])].map((id) => ({ id, label: id === 'mysql' ? 'MySQL' : id, family: 'sql', language: 'sql', transport: 'native', capabilities: Object.fromEntries(['query', 'schema', 'edit', 'crud', 'explain', 'transaction', 'compare', 'ddl', 'tablePage', 'tableDesign'].map((key) => [key, { state: 'available' }])) }))
+          if (action === 'drivers.list') return drivers
           if (action === 'execute') {
             const response = { executionId: input.executionId, results: [window.__manyRows ? { ...result, rows: Array.from({ length: window.__manyRows }, (_, i) => [i + 1, `item-${i + 1}`]), rowCount: window.__manyRows } : window.__documentResult ? { ...result, columns: [{ name: 'document' }], rows: [[{ _id: { $oid: 'abc' }, user: { name: 'Ada', active: true }, metrics: [1, 2, null] }]], format: 'document', editable: false } : window.__queryEcho ? { ...result, rows: [[1, input.sql]] } : result], state: 'completed' }
             if (window.__deferExecution) return new Promise((resolve, reject) => window.__pendingExecutions.push({ input, finish: () => resolve(response), reject }))
@@ -94,10 +95,22 @@ export async function fixture(page, mode = 'shell', { connectionDriver } = {}) {
           if (action === 'transaction') return { ok: true, active: input.operation === 'begin' }
           if (action === 'cancel') { window.__pendingExecutions.splice(0).forEach(item => item.reject(new Error('查询已取消'))); return { ok: true } }
           return { items: [] }
-        }
+        },
+        completion: { suggest: async request => { window.__calls.push(['completion.suggest', request]); return { items: [], replace: { from: request.cursor, to: request.cursor } } } }
       }
     }
-  }, { mode, connectionDriver })
+    window.enest.backend = {
+      call: async (method, args) => {
+        if (method === 'db.authorize') return true
+        const path = method.split('.')
+        const name = path.pop()
+        const owner = path.reduce((value, part) => value?.[part], window.enest)
+        if (typeof owner?.[name] !== 'function') throw new Error(`Unsupported fixture backend method ${method}`)
+        return owner[name](...args)
+      },
+      stop: async () => true
+    }
+  }, { mode, connectionDriver, drivers })
   await page.goto('/plugins/database/index.html')
   await expect(page.locator('.nav-connections')).toBeAttached()
 }

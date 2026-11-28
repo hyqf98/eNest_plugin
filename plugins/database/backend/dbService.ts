@@ -40,8 +40,7 @@ import { isReadQuery, normalizeLimit, ResultBudget } from '@backend/queryPolicy'
 import { planSqlScript } from '@backend/sqlScript'
 import type { SqlScriptUnit } from '@backend/sqlScript'
 import { transactionCommand, validateExecutionPlan } from '@backend/executionPolicy'
-import { isStructuredRead, DRIVER_FAMILIES, supportsIsolatedReadOnly } from '@backend/driverCatalog'
-import { rowChangeSql } from '@backend/rowChanges'
+import type { DbKeyScanInput, DbKeyScanResult, DbObjectDetail, DbObjectScope } from '@backend/contracts/db-workbench'
 const logInfo = (_source: string, _message: string): void => {}
 const logWarn = (_source: string, _message: string): void => {}
 import type { DbDriver, DriverHandle } from '@backend/drivers'
@@ -51,6 +50,7 @@ export interface DbSession {
   pluginId: string
   driverId: DbDriverId
   driver: DbDriver
+  driverCompletion: boolean
   releaseDriver(): void
   handle: DriverHandle
   config: DbConnectionConfig
@@ -86,7 +86,7 @@ export function requireSession(pluginId: string, sessionKey: string): DbSession 
 
 export async function dbTest(pluginId: string, config: DbConnectionConfig): Promise<DbTestResult> {
   const lease = await acquireDriver(config.driver)
-  try { return await lease.provider.test(config, config.ephemeralSecret) }
+  try { return await lease.provider.test(config, config.ephemeralSecret, lease.processRuntime) }
   finally { lease.release() }
 }
 
@@ -116,12 +116,12 @@ export async function dbOpen(
     if (previous) await closeSession(previous)
     const driver = lease.provider
     const readOnly = normalizeReadOnly(config)
-    const handle = await driver.open({ ...config, options: { ...(config.options ?? {}), readOnly } }, password)
+    const handle = await driver.open({ ...config, options: { ...(config.options ?? {}), readOnly } }, password, lease.processRuntime)
     if (stopped || opening.get(key) !== epoch) { await driver.close(handle); throw new Error('database opening cancelled') }
     handle.controller = new AbortController()
     handle.readOnly = readOnly
     const session: DbSession = {
-      sessionKey: key, pluginId, driverId: config.driver, driver, releaseDriver: lease.release,
+      sessionKey: key, pluginId, driverId: config.driver, driver, driverCompletion: lease.completion, releaseDriver: lease.release,
       handle, config, readOnly, openedAt: Date.now(), running: new Map()
     }
     sessions.set(key, session)
@@ -183,8 +183,10 @@ function assertWriteConfirmed(s: DbSession, confirmed?: boolean, action = 'write
   }
 }
 
-export function dbListSessions(pluginId: string): DbSessionInfo[] {
-  return [...sessions.values()].filter((s) => s.pluginId === pluginId && !s.handle.closed).map(toSessionInfo)
+export async function dbListSessions(pluginId: string): Promise<DbSessionInfo[]> {
+  const owned = [...sessions.values()].filter(session => session.pluginId === pluginId)
+  await Promise.allSettled(owned.filter(session => session.handle.closed && !session.running.size && !session.busyOperation).map(closeSession))
+  return owned.filter(session => sessions.get(session.sessionKey) === session && !session.handle.closed).map(toSessionInfo)
 }
 
 export async function dbTransaction(pluginId: string, input: { sessionKey: string; operation: 'begin' | 'commit' | 'rollback' }): Promise<{ active: boolean }> {
@@ -195,20 +197,21 @@ export async function dbTransaction(pluginId: string, input: { sessionKey: strin
   return inSession(s, 'transaction control', async () => { await driver.transaction!(s.handle, input.operation); return { active: !!s.handle.runtime?.transaction } })
 }
 
-export async function dbExecute(pluginId: string, input: DbExecuteInput): Promise<QueryResult> {
+export async function dbExecute(pluginId: string, input: DbExecuteInput, purpose: 'query' | 'explain' = 'query'): Promise<QueryResult> {
   const s = requireSession(pluginId, input.sessionKey), driver = s.driver
   const sql = String(input.sql ?? '')
   if (!sql.trim()) throw new Error('Query text is required')
   if (s.running.size || s.busyOperation) throw new Error('This console already has an active query; use another console for concurrent work')
   if (input.surface === 'quick' && s.handle.runtime?.transaction) throw new Error('Quick needs a separate console while a desktop transaction is active')
-  if (input.surface === 'quick' && (!s.readOnly || !supportsIsolatedReadOnly(s.driverId))) throw new Error('Quick requires an independent read-only console supported by this driver; reopen with options.readOnly=true or continue in the desktop workspace')
-  const structuredRead = isStructuredRead(s.driverId, sql)
-  const dialect = DRIVER_FAMILIES[s.driverId] || driver.dialect
+  if (input.surface === 'quick' && (!s.readOnly || !driver.isolatedReadOnly)) throw new Error('Quick requires an independent read-only console supported by this driver; reopen with options.readOnly=true or continue in the desktop workspace')
+  const structuredRead = driver.isStructuredRead?.(sql)
+  const dialect = driver.dialect
   const plan: SqlScriptUnit[] = structuredRead === undefined ? planSqlScript(sql, dialect) : [{ sql, start: 0, end: sql.length, contentEnd: sql.length, line: 1, endLine: 1, kind: 'statement', delimiter: ';' }]
   if (structuredRead === undefined) validateExecutionPlan(plan, dialect, !!s.handle.runtime?.transaction, !!driver.transaction)
   const statements = plan.filter(unit => unit.kind !== 'directive')
   if (!statements.length) throw new Error('Query text contains no executable SQL')
   const read = structuredRead ?? isReadQuery(sql, dialect)
+  if (purpose === 'explain' && (!driver.explain || !read || statements.length !== 1)) throw new Error(!driver.explain ? 'Execution plan unavailable for this driver' : 'Execution plan accepts exactly one read query')
   if ((s.readOnly || input.surface === 'quick') && !read) throw new Error('Read-only/Quick console rejects writes; continue in the desktop workspace')
   if (!read) assertWriteConfirmed(s, input.confirmed, 'database write')
   if (input.surface === 'quick' && statements.length !== 1) throw new Error('Quick accepts one read-only statement at a time')
@@ -228,12 +231,14 @@ export async function dbExecute(pluginId: string, input: DbExecuteInput): Promis
       controller.signal.throwIfAborted()
       try {
         if (structuredRead === undefined) validateExecutionPlan([unit], dialect, !!s.handle.runtime?.transaction, !!driver.transaction)
-        const control = structuredRead === undefined ? transactionCommand(unit, dialect) : undefined
+        const control = purpose === 'query' && structuredRead === undefined ? transactionCommand(unit, dialect) : undefined
+        const options = { maxRows: normalizeLimit(input.maxRows, input.surface === 'quick'), timeoutMs: input.timeoutMs, params: input.params, signal: controller.signal, executionId: runId }
         let result: QueryResult
-        if (control) {
-          await driver.transaction!(s.handle, control)
+        if (purpose === 'explain') result = await driver.explain!(s.handle, unit.sql, options)
+        else if (control) {
+          await driver.transaction!(s.handle, control, controller.signal)
           result = { columns: [], rows: [], rowCount: 0, durationMs: 0, sql: unit.sql }
-        } else result = await driver.execute(s.handle, unit.sql, { maxRows: normalizeLimit(input.maxRows, input.surface === 'quick'), timeoutMs: input.timeoutMs, params: input.params, signal: controller.signal, executionId: runId })
+        } else result = await driver.execute(s.handle, unit.sql, options)
         if (sessions.get(s.sessionKey) !== s || active.aborted || controller.signal.aborted) throw new Error('database query cancelled')
         // A procedure/batch may return multiple recordsets. Keep their independent schemas
         // and the single originating execution id instead of nesting/mixing their rows.
@@ -255,10 +260,28 @@ export async function dbExecute(pluginId: string, input: DbExecuteInput): Promis
 }
 
 export async function dbExplain(pluginId: string, input: { sessionKey: string; sql: string }): Promise<QueryResult> {
-  const s = requireSession(pluginId, input.sessionKey)
-  if (!s.driver.explain) throw new Error('Execution plan unavailable for this driver')
-  if (!isReadQuery(input.sql, DRIVER_FAMILIES[s.driverId])) throw new Error('Execution plan only accepts read queries')
-  return dbExecute(pluginId, { ...input, sql: `${s.driverId === 'sqlite' ? 'EXPLAIN QUERY PLAN' : 'EXPLAIN'} ${input.sql}` })
+  return dbExecute(pluginId, input, 'explain')
+}
+
+export async function dbScanKeys(pluginId: string, input: DbKeyScanInput): Promise<DbKeyScanResult> {
+  const session = requireSession(pluginId, input.sessionKey), driver = session.driver
+  if (!driver.scanKeys) throw new Error('This driver does not provide key scanning')
+  for (const value of [input.cursor, input.match]) if (value !== undefined && (typeof value !== 'string' || value.length > 1024)) throw new Error('Invalid key scan cursor or pattern')
+  return inSession(session, 'key scanning', () => driver.scanKeys!(session.handle, { cursor: input.cursor, match: input.match, count: normalizeLimit(input.count, true) },
+    AbortSignal.any([session.handle.controller!.signal, AbortSignal.timeout(5000)])))
+}
+
+export async function dbObjectsList(pluginId: string, input: DbObjectScope & { sessionKey: string }): Promise<SchemaObject[]> {
+  const session = requireSession(pluginId, input.sessionKey), driver = session.driver
+  if (!driver.listObjects) throw new Error('This driver does not provide a named object catalog')
+  return inSession(session, 'object catalog', () => driver.listObjects!(session.handle, input, AbortSignal.any([session.handle.controller!.signal, AbortSignal.timeout(8000)])))
+}
+
+export async function dbObjectDetails(pluginId: string, input: DbObjectScope & { sessionKey: string; name: string }): Promise<DbObjectDetail> {
+  const session = requireSession(pluginId, input.sessionKey), driver = session.driver
+  if (!driver.describeObject) throw new Error('This driver does not provide extended object metadata')
+  if (typeof input.name !== 'string' || !input.name || input.name.length > 256 || input.name.includes('\0')) throw new Error('Invalid object name')
+  return inSession(session, 'extended object metadata', () => driver.describeObject!(session.handle, input, AbortSignal.any([session.handle.controller!.signal, AbortSignal.timeout(8000)])))
 }
 
 export async function dbCancel(pluginId: string, input: string | { sessionKey?: string; executionId?: string }): Promise<boolean> {
@@ -271,7 +294,7 @@ export async function dbCancel(pluginId: string, input: string | { sessionKey?: 
   if (!running.length) { if (s.busyOperation) await dbClose(pluginId, key); return true }
   for (const [, run] of running) { run.aborted = true; run.controller.abort(new Error('database query cancelled')) }
   const driver = s.driver
-  if (!driver.cancel && !['mongodb','influxdb','influxdb1','influxdb3','elasticsearch','opensearch','neo4j'].includes(s.driverId)) { await dbClose(pluginId, key); return true }
+  if (!driver.cancel && !driver.isStructuredRead) { await dbClose(pluginId, key); return true }
   await Promise.all(running.map(([, run]) => run.finished))
   return true
 }
@@ -389,6 +412,9 @@ export async function dbCompletion(
 ): Promise<CompletionResponse> {
   const s = requireSession(pluginId, input.sessionKey)
   const driver = s.driver
+  const empty = () => { const cursor = input.cursor ?? input.sql.length; return { items: [], replace: { from: cursor, to: cursor } } }
+  const complete = s.driverCompletion && typeof driver.complete === 'function' ? driver.complete.bind(driver) : undefined
+  if (input.providerOnly && !complete) return empty()
   const database = input.database ?? s.config.database
   const schema = input.schema ?? s.config.options?.schema
   let catalog: CompletionCatalog | null = getCatalog(s.sessionKey, database, schema)
@@ -402,7 +428,7 @@ export async function dbCompletion(
       catalog = null
     }
   }
-  return driver.complete?.(input, catalog) || buildCompletion({ input, dialect: driver.dialect, catalog })
+  return complete?.(input, catalog) || (input.providerOnly ? empty() : buildCompletion({ input, dialect: driver.dialect, catalog }))
 }
 
 export const dbDialectsList = driverDescriptors
@@ -476,7 +502,8 @@ async function* csvRows(input: { csvText?: string; filePath?: string; options?: 
 }
 
 export async function dbImportPreview(pluginId: string, input: DbImportPreviewInput): Promise<DbImportPreviewResult> {
-  const s = requireSession(pluginId, input.sessionKey)
+  const s = requireSession(pluginId, input.sessionKey), driver = s.driver
+  if (!driver.capabilities.import || !driver.importPreview) throw new Error('Import preview is unavailable for this driver')
   const sampleN = Math.max(1, Math.min(100, input.options?.sampleRows || 20))
   let columns: string[] = [], count = 0
   const sampleRows: string[][] = []
@@ -491,11 +518,9 @@ export async function dbImportPreview(pluginId: string, input: DbImportPreviewIn
     if (sampleRows.length < sampleN) sampleRows.push(row)
   }
   const targetCols = input.options?.columns ?? columns
-  const family = DRIVER_FAMILIES[s.driverId]
-  if (!['mysql','postgres','sqlite'].includes(family)) throw new Error('Import preview is unavailable for this driver')
   return { columns, sampleRows, totalRowsEstimate: count,
     mappedColumns: columns.map((c, i) => ({ source: c, target: targetCols[i] ?? c })),
-    sqlPreview: sampleRows.slice(0, 3).map(row => rowChangeSql({ type: 'insert', table: input.table, values: Object.fromEntries(targetCols.map((name, i) => [name, row[i]])) }, family as 'mysql'|'postgres'|'sqlite').sql + ';') }
+    sqlPreview: sampleRows.slice(0, 3).map(row => driver.importPreview!(s.handle, { type: 'insert', table: input.table, values: Object.fromEntries(targetCols.map((name, i) => [name, row[i]])) })) }
 }
 
 async function importRun(pluginId: string, input: DbImportRunInput): Promise<DbImportRunResult> {

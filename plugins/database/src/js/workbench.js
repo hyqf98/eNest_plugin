@@ -2,18 +2,18 @@ import { CommandRegistry, createDialog, escapeHtml as esc, normalizeShortcut as 
 import { api, DbHost, StorageKeys, storageSet, saveTextFile, setFollowShellTheme, getFollowShellTheme, applyShellTheme } from './api.js'
 import { state, setUiPref, getConnection } from './store.js'
 import { structureDiff } from './comparison.js'
-import { queryTemplates, objectInvocationTemplate } from './queryTemplates.js'
-import { objectPolicy, readDatabaseObject, renderDatabaseObjectDetails } from './databaseObjectDetails.js'
+import { queryTemplates } from './queryTemplates.js'
+import { hasExtendedDetails, objectPolicy, readDatabaseObject, renderDatabaseObjectDetails } from './databaseObjectDetails.js'
 import { openTableDesigner } from './tableDesigner.js'
 import { getWorkspace, activeWorkspaceTab, openWorkspaceTab, activateWorkspaceTab, removeWorkspaceTab, moveWorkspaceTab, ensureQueryTab, persistWorkspace } from './workspaceState.js'
 import { NavigationMotion } from './navigationMotion.js'
-import { queryLanguage } from './monacoEditor.js'
 import { runDatabaseTask } from './operationTask.js'
 import { openCtxMenu } from './ctxMenu.js'
 import { svg as navIcon } from './schemaTree.js'
 import { getCompletionCatalog, warmCompletionCatalog, ensureCompletionColumns, previewSqlCompletion, completionContextKey, captureCompletionMetadataRead, validateCompletionMetadataRead } from './completion.js'
 import { PAPER_OPTIONS, applyPaper, normalizePaper } from './paper-theme.js'
 import { infoTip } from './settingsTip.js'
+import { driverDescriptor, driverUsesSqlCompletion } from './driverDirectory.js'
 import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchModels, normalizeBaseUrl } from './ai/models.mjs'
 import { getAiPanel } from './ai/registry.mjs'
 
@@ -490,7 +490,7 @@ export class DatabaseWorkbench {
   }
   openTemplates() {
     const connection = this.ctx.connection(); if (!connection) return this.ctx.message('请先选择数据库连接', 'warn')
-    if (queryLanguage(connection.driver) === 'sql') return this.ctx.editor().showTemplates()
+    if (driverUsesSqlCompletion(connection.driver)) return this.ctx.editor().showTemplates()
     const templates = queryTemplates(connection.driver, connection)
     const modal = createDialog({ title: `${connection.driver} 查询模板`, content: `<p class="muted">选择后在新查询中打开，修改对象名称后执行。文档数据可双击单元格查看 JSON 树。</p><div class="wb-command-list">${templates.map((item, index) => `<button data-template="${index}">${esc(item.label)}</button>`).join('')}</div>` })
     modal.body.querySelectorAll('[data-template]').forEach((button) => button.onclick = async () => { await this.ctx.newQuery(); this.ctx.editor().setValue(templates[Number(button.dataset.template)].text); modal.close(); this.navigate('query') })
@@ -527,7 +527,22 @@ export class DatabaseWorkbench {
     void this.bindCompletionSettings().catch(error => this.ctx.message(error.message, 'error'))
     this.pageRoot.querySelector('[data-reset-layout]').onclick = () => { for (const [key, value] of Object.entries({ leftWidth: 240, rightWidth: 280, bottomHeight: 300, resultDock: 'bottom', sidebarCollapsed: false })) setUiPref(key, value); this.root.dataset.resultDock = 'bottom'; this.ctx.resetLayout(); this.ctx.message('默认布局已恢复', 'success') }
     this.pageRoot.querySelector('[data-clear-history]').onclick = async () => { try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; this.ctx.message('查询历史已清空', 'success') } catch (error) { this.ctx.message(error.message, 'error') } }
+    this.pageRoot.querySelector('#settings-shortcuts').insertAdjacentHTML('beforebegin', '<section class="wb-settings-section" id="settings-drivers"><div class="wb-section-heading"><h2>数据库驱动</h2><button type="button" class="btn" data-driver-market>驱动市场</button></div><div data-driver-settings-list></div></section>')
+    this.pageRoot.querySelector('[data-driver-market]').onclick = () => this.ctx.openDriverMarket?.()
+    this.renderDriverSettings()
     this.bindSettingsObserver()
+  }
+  renderDriverSettings() {
+    const root = this.pageRoot.querySelector('[data-driver-settings-list]')
+    if (!root) return
+    const rows = state.runtime.dialects.flatMap(driver => {
+      const views = (driver.views || []).filter(view => view.type === 'settings')
+      if (!driver.settings?.length && !views.length) return []
+      const setting = `<button type="button" class="btn" data-driver-settings="${esc(driver.id)}" data-driver-settings-view="">通用设置</button>`
+      return [`<div class="wb-setting-row"><div class="wb-setting-label">${esc(driver.label)}</div><div class="wb-setting-control">${driver.settings?.length ? setting : ''}${views.map(view => `<button type="button" class="btn" data-driver-settings="${esc(driver.id)}" data-driver-settings-view="${esc(view.id)}">${esc(view.title)}</button>`).join('')}</div></div>`]
+    })
+    root.innerHTML = rows.join('') || '<p class="muted">没有已启用的驱动提供设置。</p>'
+    root.querySelectorAll('[data-driver-settings]').forEach(button => button.onclick = () => this.ctx.openDriverSettings?.(button.dataset.driverSettings, button.dataset.driverSettingsView))
   }
   /** 设置目录滚动联动：进入视口的区块高亮左侧目录项 */
   bindSettingsObserver() {
@@ -792,7 +807,7 @@ export class DatabaseWorkbench {
     const designCapability = state.runtime.dialects.find((driver) => driver.id === this.ctx.connection()?.driver)?.capabilities?.tableDesign
     const create = this.pageRoot.querySelector('[data-create-table]'); create.disabled = designCapability?.state !== 'available'; create.title = designCapability?.reason || (create.disabled ? '当前驱动不支持结构设计' : '预览并执行建表 DDL')
     create.onclick = () => this.createTableDesigner()
-    if (this.ctx.connection()?.driver === 'redis') return this.renderRedisKeys()
+    if (driverDescriptor(this.ctx.connection()?.driver)?.capabilities?.keyScan?.state === 'available') return this.renderScannableKeys()
     try {
       const list = await DbHost.schema.tables({ sessionKey: this.ctx.sessionKey(), database: this.ctx.session()?.database || this.ctx.connection()?.database, schema: this.ctx.session()?.schema })
       if (this.page !== 'structure') return
@@ -802,12 +817,12 @@ export class DatabaseWorkbench {
       this.pageRoot.querySelectorAll('[data-object]').forEach((button) => button.onclick = () => void this.showDefinition(button.dataset.object))
     } catch (error) { if (this.page === 'structure') this.pageRoot.querySelector('[data-objects]').textContent = error.message }
   }
-  async renderRedisKeys() {
-    const target = this.pageRoot.querySelector('[data-objects]'); let cursor = '0', keys = new Set()
-    target.innerHTML = '<label class="wb-field">键模式 MATCH<input data-pattern value="*" aria-label="Redis 键模式"></label><button class="btn" data-scan>扫描</button><div class="wb-object-list"></div><button class="btn" data-scan-more hidden>继续扫描</button><p class="muted" data-scan-status></p>'
+  async renderScannableKeys() {
+    const target = this.pageRoot.querySelector('[data-objects]'); let cursor, keys = new Set()
+    target.innerHTML = '<label class="wb-field">键模式<input data-pattern value="*" aria-label="键模式"></label><button class="btn" data-scan>扫描</button><div class="wb-object-list"></div><button class="btn" data-scan-more hidden>继续扫描</button><p class="muted" data-scan-status></p>'
     const scan = async (restart) => {
-      const status = target.querySelector('[data-scan-status]'); if (restart) { cursor = '0'; keys = new Set() }; status.textContent = '扫描中…'
-      try { const result = await DbHost.workbench('redis.scan', { sessionKey: this.ctx.sessionKey(), cursor, match: target.querySelector('[data-pattern]').value || '*', count: 200 }); if (!target.isConnected) return; cursor = result.cursor; result.keys.forEach((key) => keys.add(key)); target.querySelector('.wb-object-list').innerHTML = [...keys].map((key) => `<button data-object="${esc(key)}">${esc(key)}</button>`).join(''); target.querySelectorAll('[data-object]').forEach((button) => button.onclick = () => void this.showDefinition(button.dataset.object)); target.querySelector('[data-scan-more]').hidden = cursor === '0'; status.textContent = `已扫描 ${keys.size} 个键${cursor === '0' ? ' · 本轮完成' : ' · 仍有后续游标'}` } catch (error) { status.textContent = error.message }
+      const status = target.querySelector('[data-scan-status]'); if (restart) { cursor = undefined; keys = new Set() }; status.textContent = '扫描中…'
+      try { const result = await DbHost.workbench('keys.scan', { sessionKey: this.ctx.sessionKey(), cursor, match: target.querySelector('[data-pattern]').value || '*', count: 200 }); if (!target.isConnected) return; cursor = result.cursor; result.keys.forEach((key) => keys.add(key)); target.querySelector('.wb-object-list').innerHTML = [...keys].map((key) => `<button data-object="${esc(key)}">${esc(key)}</button>`).join(''); target.querySelectorAll('[data-object]').forEach((button) => button.onclick = () => void this.showDefinition(button.dataset.object)); target.querySelector('[data-scan-more]').hidden = !result.hasMore; status.textContent = `已扫描 ${keys.size} 个键${result.hasMore ? ' · 仍有后续游标' : ' · 本轮完成'}` } catch (error) { status.textContent = error.message }
     }
     target.querySelector('[data-scan]').onclick = () => void scan(true); target.querySelector('[data-scan-more]').onclick = () => void scan(false); await scan(true)
   }
@@ -820,8 +835,9 @@ export class DatabaseWorkbench {
     const connection = context.connection
     try {
       if (!req.sessionKey) { target.innerHTML = '<div class="wb-empty"><strong>尚未重新读取</strong><p>连接后读取此对象的字段、索引和关系。</p><button class="btn primary" data-read-definition>连接并读取</button></div>'; target.querySelector('[data-read-definition]').onclick = async () => { try { await this.ctx.ensureConnected(context); if (target.isConnected && ticket === this.definitionTicket) await this.showDefinition(table) } catch (error) { this.ctx.message(error.message, 'error') } }; return }
-      const policy = objectPolicy(objectTab?.objectType || 'table')
-      if (policy.special || policy.type === 'view' && ['mysql', 'mariadb'].includes(connection?.driver)) {
+      const isKeyStore = driverDescriptor(connection?.driver)?.capabilities?.keyScan?.state === 'available'
+      const policy = objectPolicy(objectTab?.objectType || (isKeyStore ? 'key' : 'table'))
+      if (policy.special || hasExtendedDetails(connection?.driver, policy.type)) {
         const object = { name: table, type: policy.type, database: req.database, schema: req.schema }
         const detail = await readDatabaseObject(connection, object, { surface: this.mode, isCurrent: () => target.isConnected && ticket === this.definitionTicket && this.ctx.contextValid(context) })
         if (!target.isConnected || ticket !== this.definitionTicket || !this.ctx.contextValid(context)) return
@@ -829,7 +845,7 @@ export class DatabaseWorkbench {
         target.querySelector('[data-browse]')?.addEventListener('click', () => this.ctx.browse(object, connection, 'data'))
         const definition = target.querySelector('[data-object-definition]'); definition.disabled = !detail.definition; definition.title = detail.definition ? '打开为查询文档，确认后手动执行' : detail.reason || '服务器未返回定义'; definition.onclick = () => this.ctx.openSqlDocument(context, detail.definition, `${table}.definition.sql`)
         const invocation = target.querySelector('[data-invocation]')
-        if (invocation) { invocation.disabled = detail.state !== 'available' || detail.parametersKnown === false; invocation.title = invocation.disabled ? '未完整读取参数，不能生成调用模板' : '生成带参数说明的注释模板，不自动执行'; invocation.onclick = () => this.ctx.openSqlDocument(context, objectInvocationTemplate(connection.driver, { ...object, parametersKnown: detail.parametersKnown }, detail.parameters), `${table}.call.sql`) }
+        if (invocation) { invocation.disabled = detail.state !== 'available' || !detail.invocationTemplate; invocation.title = invocation.disabled ? '当前对象未提供可用的调用模板' : '生成带参数说明的注释模板，不自动执行'; invocation.onclick = () => this.ctx.openSqlDocument(context, detail.invocationTemplate, `${table}.call.sql`) }
         target.querySelector('[data-refresh-definition]').onclick = () => void this.showDefinition(table)
         return
       }
@@ -837,7 +853,7 @@ export class DatabaseWorkbench {
       if (!target.isConnected || ticket !== this.definitionTicket || !this.ctx.contextValid(context)) return
       if (metadata.state !== 'available') { target.innerHTML = renderDatabaseObjectDetails(metadata); return }
       const detail = metadata.describe || { columns: metadata.columns || [] }
-      if (connection?.driver === 'redis') {
+      if (isKeyStore && policy.type === 'key') {
         const metadata = detail.metadata || {}, ttl = metadata.ttlState === 'persistent' ? '永不过期' : metadata.ttlState === 'expired' ? '键已不存在' : metadata.ttlSeconds !== undefined ? `${metadata.ttlSeconds} 秒（本次采样）` : '未返回'
         target.innerHTML = `<div class="wb-section-heading"><h2>${esc(table)}</h2><button class="btn" data-browse>读取值</button><button class="btn" data-key-refresh>刷新</button></div>${tableHtml([{ name: '属性' }, { name: '值' }], [['类型', metadata.type || '未返回'], ['TTL', ttl]])}<p class="muted">读取时按键类型选择命令。列表、集合和流使用有界范围；大型值可通过原生查询继续读取。</p>`
         target.querySelector('[data-browse]').onclick = () => this.ctx.browse({ name: table, type: objectTab?.objectType || 'key', origin: objectTab?.origin, database: req.database }, connection); target.querySelector('[data-key-refresh]').onclick = () => void this.showDefinition(table); return

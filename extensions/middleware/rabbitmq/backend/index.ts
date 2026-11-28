@@ -1,24 +1,22 @@
 /** RabbitMQ 驱动：管理面走 15672 Management HTTP API；实时监听走 amqplib 直连
  * （consume 不 ack，channel 关闭时未确认消息自动回队，无副作用）。运行于 mwUtility。 */
 import type { ChannelModel } from 'amqplib'
+import manifest from '../extension.json'
 import type {
   MwClient,
   MwConnectionConfig,
-  MwConnectionField,
   MwConsumerGroup,
   MwConsumerGroupDetail,
   MwMessage,
   MwMessageQueryInput,
   MwMessageSendInput,
   MwOverview,
-  MwMetricSpec,
-  MwPageColumns,
   MwTopic,
   MwTrace,
-  MwSendField,
   MwBindingCreateInput,
   MwTopicCreateInput,
-  MwQueueTemplateInput
+  MwQueueTemplateInput,
+  MwDriverDescriptor
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
@@ -27,33 +25,8 @@ import { createLazyResource, type LazyResource } from '../../../../packages/midd
 
 const amqpModule = createLazyResource(() => import('amqplib'))
 
-const CAPS: Record<string, { state: 'available' | 'unsupported'; reason?: string }> = {
-  topicCrud: { state: 'available', reason: '对应队列的创建/编辑/删除' },
-  partitions: { state: 'unsupported', reason: 'AMQP 无分区概念' },
-  exchanges: { state: 'available' },
-  bindings: { state: 'available' },
-  consumerGroups: { state: 'available', reason: '以队列维度展示消费者' },
-  offsetReset: { state: 'unsupported', reason: 'AMQP 模型无消费位点；对应 requeue/purge' },
-  clients: { state: 'available', reason: '连接（connections）列表' },
-  clientKick: { state: 'available', reason: '强制断开连接' },
-  messageQuery: { state: 'available', reason: '仅队头 peek（get+requeue）：消息会被确认后重新入队，顺序变化且带 redelivered 标记' },
-  tail: { state: 'available', reason: 'amqplib 订阅，停止时未确认消息自动回队' },
-  publish: { state: 'available' },
-  resend: { state: 'available' },
-  trace: { state: 'unsupported', reason: 'RabbitMQ 无消息轨迹' },
-  retained: { state: 'unsupported', reason: 'AMQP 无 retained 概念' },
-  configMgmt: { state: 'available', reason: '队列 arguments/policy' },
-  monitor: { state: 'available' },
-  dlqBrowse: { state: 'available', reason: '浏览死信队列（DLX 目标队列）后 get 重发' },
-  dlqTemplates: { state: 'available', reason: '模板化死信/延迟队列一条龙' }
-}
+const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 
-const CONNECTION_FIELDS: MwConnectionField[] = [
-  { key: 'managementUrl', label: '管理端点', type: 'text', required: true, pattern: 'https-url', placeholder: 'http://10.2.1.21:15672', tip: '15672 管理面 API · 默认端口 15672' },
-  { key: 'username', label: '用户名', type: 'text', placeholder: 'management 用户（guest 仅本机）', half: true },
-  { key: 'secret', label: '密码', type: 'password', vaultSlot: 'primary', half: true },
-  { key: 'vhost', label: 'vhost', type: 'text', placeholder: '/' }
-]
 
 /** 死信/延迟相关 arguments 的结构化提取（列表「死信去向」列与详情用） */
 function dlqExtras(args?: Record<string, unknown>): Record<string, string | number | boolean> {
@@ -68,60 +41,8 @@ function dlqExtras(args?: Record<string, unknown>): Record<string, string | numb
   return out
 }
 
-const PAGE_COLUMNS: MwPageColumns[] = [
-  { page: 'queues', columns: [
-    { key: 'name', title: '队列', format: 'mono', width: '26%' },
-    { key: 'type', title: '类型', format: 'chip' },
-    { key: 'messageCount', title: '消息数', format: 'compact' },
-    { key: 'ready', title: '就绪', format: 'num', from: 'extras' },
-    { key: 'consumerCount', title: '消费者', format: 'num' },
-    { key: 'dlx', title: '死信去向', format: 'text', from: 'extras' },
-    { key: 'ttl', title: 'TTL', format: 'ms', from: 'extras' },
-    { key: 'durable', title: '持久化', format: 'bool' }
-  ] },
-  { page: 'exchanges', columns: [
-    { key: 'name', title: '交换机', format: 'mono', width: '30%' },
-    { key: 'type', title: '类型', format: 'chip' },
-    { key: 'durable', title: '持久化', format: 'bool' },
-    { key: 'autoDelete', title: '自动删除', format: 'bool' },
-    { key: 'internal', title: '内部', format: 'bool' }
-  ] },
-  { page: 'bindings', columns: [
-    { key: 'source', title: 'Source → Destination', format: 'mono', width: '40%', route: true },
-    { key: 'routing_key', title: 'Routing Key', format: 'mono' },
-    { key: 'properties_key', title: 'Properties Key', format: 'mono' }
-  ] },
-  { page: 'groups', columns: [
-    { key: 'groupId', title: '队列（伪分组）', format: 'mono', width: '28%' },
-    { key: 'members', title: '消费者', format: 'num' },
-    { key: 'messageCount', title: '消息数', format: 'compact' },
-    { key: 'ready', title: '就绪', format: 'num', from: 'extras' },
-    { key: 'unacked', title: '未确认', format: 'num', from: 'extras' }
-  ] },
-  { page: 'clients', columns: [
-    { key: 'clientId', title: '连接（Client ID）', format: 'mono', width: '30%' },
-    { key: 'host', title: '来源地址', format: 'mono' },
-    { key: 'connectedAt', title: '连接时间', format: 'datetime' },
-    { key: 'subscriptionsCount', title: 'Channel/订阅', format: 'num' },
-    { key: 'state', title: '状态', format: 'chip', from: 'extras' }
-  ] }
-]
 
-const METRICS_SPEC: MwMetricSpec[] = [
-  { key: 'version', label: '版本', unit: 'text' },
-  { key: 'queues', label: '队列', unit: 'count' },
-  { key: 'messages', label: '消息总数', unit: 'count' },
-  { key: 'messagesReady', label: '就绪消息', unit: 'count' },
-  { key: 'messagesUnacked', label: '未确认消息', unit: 'count' },
-  { key: 'consumers', label: '消费者', unit: 'count' },
-  { key: 'connections', label: '连接数', unit: 'count' },
-  { key: 'publishRate', label: '发布速率', unit: 'rate' },
-  { key: 'deliverRate', label: '投递速率', unit: 'rate' }
-]
 
-const SEND_FIELDS: MwSendField[] = [
-  { key: 'routingKey', label: 'Routing Key（可选）', type: 'text', placeholder: '默认交换机按队列名路由' }
-]
 
 interface RmqRuntime {
   base: string
@@ -211,16 +132,7 @@ function toMessage(queue: string, m: RmqMessage): MwMessage {
 }
 
 export const rabbitmqDriver: MwDriver = {
-  kind: 'rabbitmq',
-  label: 'RabbitMQ',
-  transport: 'http',
-  defaultPort: 15672,
-  capabilities: CAPS,
-  messageQueryModes: [],
-  connectionFields: CONNECTION_FIELDS,
-  pageColumns: PAGE_COLUMNS,
-  metricsSpec: METRICS_SPEC,
-  sendFields: SEND_FIELDS,
+  ...descriptor,
 
   async test(config, password) {
     const started = Date.now()
@@ -248,7 +160,7 @@ export const rabbitmqDriver: MwDriver = {
       }).catch(() => [] as RmqExchange[])
     ])
     ctx.signal.throwIfAborted()
-    const capabilities: Record<string, { state: 'available' | 'unsupported'; reason?: string }> = { ...CAPS }
+    const capabilities = { ...descriptor.capabilities }
     if ((exchanges ?? []).some(e => e.type === 'x-delayed-message')) {
       capabilities.delayQueue = { state: 'available', reason: 'x-delayed-message 插件已安装，支持延迟交换机' }
     } else {
@@ -528,7 +440,7 @@ export const rabbitmqDriver: MwDriver = {
         payload_encoding: input.payloadEncoding === 'base64' ? 'base64' : 'string'
       })
     })
-    return { ok: true, detail: result?.routed ? '已路由到队列' : '未路由（无匹配绑定）' }
+    return { ok: true, routed: result?.routed === true, detail: result?.routed ? '已路由到队列' : '未路由（无匹配绑定）' }
   },
 
   async messageResend(h, input) {
@@ -659,11 +571,16 @@ export const rabbitmqDriver: MwDriver = {
   },
 
   async tailStart(h, input, sink) {
+    input.signal.throwIfAborted()
     const conn = await amqpOf(h)
+    input.signal.throwIfAborted()
     const channel = await conn.createChannel()
-    await channel.prefetch(50)
-    await channel.consume(input.topic, msg => {
-      if (!msg) return
+    const stop = () => channel.close()
+    try {
+      await channel.prefetch(50)
+      input.signal.throwIfAborted()
+      await channel.consume(input.topic, msg => {
+      if (!msg || input.signal.aborted) return
       const payload = msg.content.toString('utf8')
       const trimmed = payload.trim()
       const headers: Record<string, string> = {}
@@ -680,12 +597,9 @@ export const rabbitmqDriver: MwDriver = {
         extras: { routing_key: msg.fields.routingKey, exchange: msg.fields.exchange, mode: 'consume-requeue' }
       })
       // 永不 ack：channel 关闭时未确认消息自动回队
-    }, { noAck: false })
-    return {
-      stop: async () => {
-        await channel.close().catch(() => undefined)
-      }
-    }
+      }, { noAck: false })
+      return { stop }
+    } catch (error) { await stop(); throw error }
   }
 }
 

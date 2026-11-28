@@ -73,7 +73,11 @@ export function identifierAt(sql, cursor, tokens) {
   const token = tokens.find(item => isName(item) && item.start <= cursor && item.end >= cursor)
   let from = token?.start ?? cursor, to = token?.end ?? cursor
   let prefix = token ? sql.slice(token.start + (token.quoted ? 1 : 0), cursor) : ''
-  if (token?.quoted && prefix.endsWith(token.quote === '[' ? ']' : token.quote)) prefix = prefix.slice(0, -1)
+  if (token?.quoted) {
+    const close = token.quote === '[' ? ']' : token.quote
+    if (!token.incomplete && cursor === token.end) prefix = prefix.slice(0, -1)
+    prefix = prefix.replaceAll(close + close, close)
+  }
   const before = tokens.filter(item => item.end <= from && item.kind !== 'comment')
   const parts = []
   for (let index = before.length - 1; index >= 1 && before[index]?.value === '.' && isName(before[index - 1]); index -= 2) parts.unshift(before[index - 1])

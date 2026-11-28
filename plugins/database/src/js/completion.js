@@ -1,6 +1,7 @@
 /** Editor/store adapter. SQL syntax, providers, metadata and configuration live in sql-intelligence/. */
 import { DbHost } from './api.js'
 import { state, bumpCompletionUsage, bumpScopedCompletionUsage } from './store.js'
+import { driverDescriptor, driverDirectoryRevision, driverEditorDefinition, driverUsesSqlCompletion } from './driverDirectory.js'
 
 const KIND_META = {
   keyword: { color: 'var(--tok-kw)', label: '关键字', mark: 'K' },
@@ -37,7 +38,7 @@ export const validateCompletionItem = (item, scope, options = {}) => runtime().t
 let configGeneration = 0, lastConfiguration
 export function completionContextKey(scope) {
   if (lastConfiguration !== state.ui.completion) { lastConfiguration = state.ui.completion; configGeneration++ }
-  return JSON.stringify([configGeneration,scope.dialect, scope.searchPath, scope.configRevision, scope.sessionKey, scope.connectionId, scope.consoleId, scope.documentId, scope.database, scope.schema, scope.surface, scope.generation, scope.contextRevision, scope.sessionContextRevision, scope.contextKnown])
+  return JSON.stringify([configGeneration,driverDirectoryRevision(),scope.dialect, scope.searchPath, scope.configRevision, scope.sessionKey, scope.connectionId, scope.consoleId, scope.documentId, scope.database, scope.schema, scope.surface, scope.generation, scope.contextRevision, scope.sessionContextRevision, scope.contextKnown])
 }
 export function getCompletionBehavior(scope = {}) {
   if (behaviorConfig !== state.ui.completion) { behaviorConfig = state.ui.completion; behaviorCache.clear() }
@@ -51,24 +52,51 @@ export function getCompletionBehavior(scope = {}) {
 export async function requestCompletion(request, options = {}) {
   const service = await runtime()
   const scope = service.scope(request)
-  if (/mongo|redis|elasticsearch|opensearch|influx|neo4j/.test(request.dialect || '')) {
+  const descriptor = driverDescriptor(scope.dialect)
+  const connected = scope.connected === true && scope.contextKnown !== false
+  const key = completionContextKey(scope)
+  const pending = () => !options.signal?.aborted && key === completionContextKey(service.scope(request)) && service.metadataReadCurrent(scope, metadataTicket)
+  const metadataTicket = connected ? service.captureMetadataRead(scope) : undefined
+  const driverCompletion = () => service.metadata.withMetadataSession(scope, ({ sessionKey }) => options.signal?.aborted ? null : DbHost.completion({ sessionKey, sql: request.sql, cursor: request.cursor, database: scope.database, schema: scope.schema, providerOnly: true }))
+  const config = () => service.config(scope, state.ui.completion, state.ui)
+  const empty = { items: [], isIncomplete: false }
+  if (!driverUsesSqlCompletion(scope.dialect)) {
     if (options.method === 'signature') return null
-    // Native languages keep their existing driver provider on an isolated read-only session.
-    if (scope.connected !== true || scope.contextKnown === false) return { items: [], isIncomplete: false }
-    const result = await service.metadata.withMetadataSession(scope, ({ sessionKey }) => DbHost.completion({ sessionKey, sql: request.sql, cursor: request.cursor, database: scope.database, schema: scope.schema }))
-    return service.ticketedResult(result, scope, service.catalog(scope), service.config(scope, state.ui.completion, state.ui))
+    if (!connected || descriptor?.completion !== true || options.signal?.aborted || options.channel === 'diagnostics') return empty
+    const result = await driverCompletion()
+    if (!pending()) return { ...empty, stale: true }
+    const resolved = config()
+    const prefix = request.sql.slice(result?.replace?.from ?? request.cursor, request.cursor).replace(/^"/, '')
+    return service.ticketedResult({ ...(result || empty), _unified: true, config: resolved.behavior, context: { prefix } }, scope, service.catalog(scope), resolved)
   }
   const usagePrefix = JSON.stringify([scope.connectionId, scope.dialect, scope.database || '', scope.schema || '']) + ':'
   const usage = Object.fromEntries(Object.entries(state.completionUsage).filter(([key]) => key.startsWith(usagePrefix)).map(([key, count]) => [key.slice(usagePrefix.length), count]))
-  const result = await service.complete(request, { rawConfig: state.ui.completion, legacy: state.ui, usage, ...options })
+  let result = await service.complete(request, { rawConfig: state.ui.completion, legacy: state.ui, usage, ...options })
   if (!result?.items) return result
+  if (descriptor?.completion === true && connected && !result.stale && !result.context?.suppressed && !result.context?.limited && !options.signal?.aborted && (!options.method || options.method === 'complete') && !['diagnostics', 'accept'].includes(options.channel)) {
+    const provided = await driverCompletion().catch(() => null)
+    const range = provided?.replace
+    if (pending() && Number.isInteger(range?.from) && Number.isInteger(range?.to) && range.from >= 0 && range.to >= range.from && range.to <= request.sql.length && Array.isArray(provided.items)) {
+      const resolved = config()
+      const limit = Math.max(1, Math.min(Number(resolved.behavior?.maxItems) || 100, 500))
+      const items = provided.items.slice(0, limit).flatMap(item => typeof item?.label === 'string' && typeof item.insertText === 'string' ? [{
+        id: JSON.stringify(['driver', scope.dialect, item.kind, item.label, item.insertText]), source: 'driver',
+        kind: item.kind, label: item.label, insertText: item.insertText, filterText: item.filterText, detail: item.detail, doc: item.doc,
+        editPlan: { from: range.from, to: range.to, text: item.insertText, documentId: scope.documentId, expectedModelVersion: scope.modelVersion }
+      }] : [])
+      const driverItems = service.ticketedResult({ items }, scope, service.catalog(scope), resolved).items
+      const append = result.items.filter(item => !driverItems.some(driverItem => driverItem.label === item.label && driverItem.kind === item.kind && driverItem.insertText === (item.editPlan?.text ?? item.insertText)))
+      result = { ...result, items: driverItems.concat(append).slice(0, limit), isIncomplete: result.isIncomplete || provided.isIncomplete || driverItems.length + append.length > limit }
+    }
+  }
   return { ...result, items: result.items.map(item => ({ ...item, _usageKey: usagePrefix + item.id, _learnUsage: result.config?.learnUsage !== false })) }
 }
 export const requestSignatureHelp = request => requestCompletion(request, { method: 'signature' })
 export async function previewSqlCompletion({ text, cursorOffset, scope, config, catalog }) {
   const service = await runtime()
   const { engineRequest } = await import('./sql-intelligence/index.js')
-  return service.engine.run('complete', engineRequest({ ...scope, dialect: scope.dialect || scope.dialectId, sql: text, cursor: cursorOffset }), { catalog, config: service.config(scope, config, state.ui), usage: {} })
+  const dialect = scope.dialect || scope.dialectId
+  return service.engine.run('complete', engineRequest({ ...scope, dialect, sql: text, cursor: cursorOffset }), { catalog, config: service.config(scope, config, state.ui), usage: {}, dialectDefinition: driverEditorDefinition(dialect) })
 }
 
 export function applyCompletionItem(item) {

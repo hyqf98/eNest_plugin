@@ -10,7 +10,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 
 const require = createRequire(import.meta.url), module = { exports: {} }
-const js = ts.transpileModule(readFileSync(new URL('../../backend/httpRequest.ts', import.meta.url), 'utf8'), {
+const js = ts.transpileModule(readFileSync(new URL('../../../../packages/middleware-driver/httpRequest.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 new Function('require', 'module', 'exports', js)(require, module, module.exports)

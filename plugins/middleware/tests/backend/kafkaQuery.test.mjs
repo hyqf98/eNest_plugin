@@ -3,10 +3,12 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
-const js = ts.transpileModule(readFileSync(new URL('../../backend/drivers/kafka.ts', import.meta.url), 'utf8'), {
+const driver = new URL('../../../../extensions/middleware/kafka/', import.meta.url)
+const manifest = JSON.parse(readFileSync(new URL('extension.json', driver), 'utf8'))
+const js = ts.transpileModule(readFileSync(new URL('backend/index.ts', driver), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
-const lazy = ts.transpileModule(readFileSync(new URL('../../backend/lazyResource.ts', import.meta.url), 'utf8'), {
+const lazy = ts.transpileModule(readFileSync(new URL('../../../../packages/middleware-driver/lazyResource.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 function fixture() {
@@ -24,7 +26,8 @@ function fixture() {
   new Function('require', 'module', 'exports', lazy)(() => { throw new Error('lazyResource has no imports') }, lazyModule, lazyModule.exports)
   new Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', js)(
     name => name === 'kafkajs' ? { default: {} }
-      : name === '@backend/lazyResource' ? lazyModule.exports
+      : name === '../extension.json' ? { default: manifest }
+      : name.endsWith('/middleware-driver/lazyResource') ? lazyModule.exports
       : { unsupported() { throw new Error('unsupported') } },
     module, module.exports, setTimer, id => timers.delete(id)
   )

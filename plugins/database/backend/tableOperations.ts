@@ -1,6 +1,7 @@
 /** Shared SQL providers: deterministic DDL previews and parameterized table browsing. */
 import type { TableRef } from '@backend/contracts/ssh-db'
 import type { DbScalar, DbDesignColumn, DbTableDesign, DbTablePage, DbDdlPreview } from '@backend/contracts/db-table-operations'
+import type { DbDriver } from '@backend/drivers'
 
 type Flavor = 'mysql' | 'postgres' | 'sqlite'
 const mysql = new Set(['mysql', 'mariadb', 'tidb', 'oceanbase'])
@@ -21,6 +22,12 @@ function identifier(value: string, flavor: Flavor): string {
 function tableName(table: TableRef, flavor: Flavor): string {
   const scope = flavor === 'mysql' ? table.database || table.schema : table.schema
   return [scope, table.table].filter((value): value is string => value !== undefined && value !== '').map(value => identifier(value, flavor)).join('.')
+}
+
+export function attachTableOperations(driver: DbDriver, flavor: Flavor): void {
+  driver.browseQuery = (handle, table, limit) => `SELECT * FROM ${tableName({ ...table, database: table.database || handle.database }, flavor)} LIMIT ${limit + 1}`
+  driver.tablePage = (_handle, input, columns, keys) => buildBrowseQuery(flavor, input, columns, keys)
+  driver.tableDesign = (_handle, input) => previewTableDesign(flavor, input)
 }
 function scalar(value: unknown): DbScalar {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return value

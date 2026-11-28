@@ -1,0 +1,1 @@
+{"name":"@enest/database-postgres-driver","version":"0.0.1","private":true,"dependencies":{"pg":"^8.23.0","pg-query-stream":"^4.17.1"},"devDependencies":{"@types/pg":"^8.23.1","@types/pg-query-stream":"^1.0.3"}}

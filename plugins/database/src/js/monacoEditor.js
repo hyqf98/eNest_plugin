@@ -4,7 +4,11 @@ import { requestCompletion, requestSignatureHelp, applyCompletionItem, completio
 import { api, toast } from './api.js'
 import { loadMonaco as loadRuntime } from '@enest/plugin-kit/workbench'
 
-export const queryLanguage = (driver) => /mongo|redis|elasticsearch|opensearch/.test(driver) ? 'json' : driver === 'influxdb' || driver === 'influxdb2' ? 'flux' : driver === 'neo4j' ? 'cypher' : 'sql'
+import { driverDescriptor, driverEditorMode, driverUsesSqlCompletion } from './driverDirectory.js'
+const modelLanguage = driver => {
+  const mode = driverEditorMode(driver)
+  return mode === 'text' ? 'plaintext' : mode
+}
 
 /** One retained model per document across Quick and desktop surfaces. */
 export class SqlEditor extends LightweightEditor {
@@ -43,18 +47,13 @@ export class SqlEditor extends LightweightEditor {
   async enhance() {
     const { monaco } = await loadRuntime()
     this.monaco = monaco
-    if (!monaco.languages.getLanguages().some((language) => language.id === 'flux')) {
-      monaco.languages.register({ id: 'flux' })
-      monaco.languages.setMonarchTokensProvider('flux', { tokenizer: { root: [[/\/\/.*$/, 'comment'], [/"(?:[^"\\]|\\.)*"/, 'string'], [/\b(?:from|range|filter|map|yield|aggregateWindow|group|pivot|keep|drop|sort|limit|join|union)\b/, 'keyword'], [/\b\d+(?:\.\d+)?(?:ms|s|m|h|d|w)?\b/, 'number'], [/[|>=!:]+/, 'operator']] } })
-    }
-    if (!monaco.languages.getLanguages().some((language) => language.id === 'cypher')) { monaco.languages.register({ id: 'cypher' }); monaco.languages.setMonarchTokensProvider('cypher', { tokenizer: { root: [[/\/\/.*$/, 'comment'], [/"[^"]*"|'[^']*'/, 'string'], [/\b(?:MATCH|WHERE|RETURN|WITH|OPTIONAL|CREATE|MERGE|SET|DELETE|DETACH|UNWIND|ORDER|BY|LIMIT|SKIP|AS)\b/i, 'keyword'], [/\b\d+\b/, 'number']] } }) }
     this.instance = monaco.editor.create(this.monacoHost, {
       automaticLayout: true, model: null, minimap: { enabled: false }, ...this.editorFontOptions(),
       fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mono'),
       lineNumbersMinChars: 3, scrollBeyondLastLine: false, padding: { top: 14, bottom: 14 },
       fixedOverflowWidgets: true, tabSize: 2, insertSpaces: true, wordWrap: 'off',
       autoIndent: 'full', autoClosingBrackets: 'always', autoClosingQuotes: 'languageDefined', formatOnPaste: false,
-      accessibilitySupport: 'auto', ariaLabel: 'SQL 查询编辑器', quickSuggestions: true,
+      accessibilitySupport: 'auto', ariaLabel: '查询编辑器', quickSuggestions: true,
       wordBasedSuggestions: 'off', parameterHints: { enabled: false },
       suggest: { showKeywords: true, snippetsPreventQuickSuggestions: false, showInlineDetails: true, showStatusBar: false },
       theme: ['dark', 'board'].includes(document.documentElement.dataset.paper) || document.documentElement.dataset.theme === 'dark' ? 'vs-dark' : 'vs'
@@ -69,7 +68,10 @@ export class SqlEditor extends LightweightEditor {
     this.instance.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Tab, () => { this.instance.trigger('enest.sql', 'hideSuggestWidget', {}); this.completionWanted = false; this.indentSelection(-1) }, 'suggestWidgetVisible && enestSqlTabAcceptanceDisabled && !inSnippetMode')
     this.disposables.push(this.instance.onDidCompositionStart(() => { this.composing = true; this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null; this.instance.trigger('enest.sql', 'hideSuggestWidget', {}) }))
     this.disposables.push(this.instance.onDidCompositionEnd(() => { this.composing = false }))
-    this.disposables.push(this.instance.onKeyDown(event => { if (event.keyCode === monaco.KeyCode.Escape) { this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null } }))
+    this.disposables.push(this.instance.onKeyDown(event => {
+      if (event.keyCode !== monaco.KeyCode.Escape || this.composing || event.browserEvent.isComposing) return
+      this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null
+    }))
     this.disposables.push(this.instance.onDidBlurEditorText(() => { this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null }))
     this.disposables.push(this.instance.onDidChangeCursorPosition(() => { this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null }))
     this.disposables.push(this.instance.onDidChangeModelContent(() => {
@@ -110,10 +112,12 @@ export class SqlEditor extends LightweightEditor {
           // trigger action cannot refresh an already-visible empty suggest widget.
           // Metadata is isolated, cached and coalesced; editing cancels this result.
           const result = this.completionNotice ? { items: [this.completionNotice], replace: { from: cursor, to: cursor } } : await requestCompletion(request, { waitForMetadata: true, signal: controller.signal })
-          if (token.isCancellationRequested || !this.completionWanted || model !== this.instance.getModel() || model.getVersionId() !== version || model.getOffsetAt(this.instance.getPosition()) !== cursor || key !== completionContextKey(this.completionScope())) return { suggestions: [] }
+          if (controller.signal.aborted || token.isCancellationRequested || !this.completionWanted || model !== this.instance.getModel() || model.getVersionId() !== version || model.getOffsetAt(this.instance.getPosition()) !== cursor || key !== completionContextKey(this.completionScope())) return { suggestions: [] }
           this.updateCompletionOptions(result.config)
           if (automatic && (result.config?.automatic === false || result.context?.prefix?.length < (result.config?.minPrefixLength || 0) && !completionTriggerCharacters.includes(trigger.triggerCharacter))) return { suggestions: [] }
           const replace = result.replace || { from: cursor, to: cursor }
+          const typed = replace.from <= cursor ? model.getValueInRange(rangeAt(model, replace.from, cursor)) : ''
+          const literalPrefix = ['"', '`', '['].includes(typed[0])
           // Every acceptance is validated before changing text. Refetch after typing so a
           // cached Monaco candidate cannot carry edits for an older document snapshot.
           const items = filterCompletionSources(result.items, sources)
@@ -121,7 +125,7 @@ export class SqlEditor extends LightweightEditor {
             const presentation = completionPresentation(item)
             const range = rangeAt(model, replace.from, replace.to)
             return { label: { label: item.label, detail: presentation.type ? `  ${presentation.type}` : '', description: presentation.description }, insertText: model.getValueInRange(range),
-              filterText: sources?.length || item.nonInsert ? model.getValueInRange(range) || item.label : typeof item.filterText === 'string' ? item.filterText : Array.isArray(item.filterText) ? item.filterText.join(' ') : item.label,
+              filterText: sources?.length || item.nonInsert || literalPrefix ? typed || item.label : typeof item.filterText === 'string' ? item.filterText : Array.isArray(item.filterText) ? item.filterText.join(' ') : item.label,
               // Revealing row 1 on first layout clips a leading signature row.
               // Keep the first row visible; informational rows accept as a no-op.
               preselect: index === 0,
@@ -130,15 +134,15 @@ export class SqlEditor extends LightweightEditor {
               command: { id: acceptCommand, title: item.nonInsert ? '提示信息' : '应用 SQL 补全', arguments: [item, sql, key, replace, { model, modelVersion: version, cursor }] }
             }
           }) }
-        } catch (error) { console.warn('SQL completion unavailable', error); return { suggestions: [] } }
+        } catch (error) { if (!controller.signal.aborted) console.warn('SQL completion unavailable', error); return { suggestions: [] } }
         finally { cancellation.dispose(); if (this.completionAbortController === controller) this.completionAbortController = null }
       }
     }
-    for (const language of ['sql', 'json', 'flux', 'cypher']) this.disposables.push(monaco.languages.registerCompletionItemProvider(language, completionProvider))
+    for (const language of ['sql', 'json', 'plaintext']) this.disposables.push(monaco.languages.registerCompletionItemProvider(language, completionProvider))
     this.disposables.push(monaco.languages.registerSignatureHelpProvider('sql', {
       signatureHelpTriggerCharacters: ['(', ','],
       provideSignatureHelp: async (model, position, token) => {
-        if (model !== this.instance.getModel()) return null
+        if (model !== this.instance.getModel() || !driverUsesSqlCompletion(this.getDialect())) return null
         const version = model.getVersionId(), scope = this.completionScope(), key = completionContextKey(scope)
         const value = await requestSignatureHelp({ ...scope, sql: model.getValue(), cursor: model.getOffsetAt(position), dialect: this.getDialect() }).catch(() => null)
         if (!value || token.isCancellationRequested || model !== this.instance.getModel() || model.getVersionId() !== version || key !== completionContextKey(this.completionScope())) return null
@@ -170,14 +174,21 @@ export class SqlEditor extends LightweightEditor {
     this.disposables.push(monaco.languages.registerDocumentRangeFormattingEditProvider('sql', {
       provideDocumentRangeFormattingEdits: (model, range, _options, token) => formattingEdits(model, range, token)
     }))
+    let appliedTheme
     const syncTheme = () => {
       const app = document.querySelector('#app')
       const style = getComputedStyle(app || document.documentElement), dark = style.colorScheme === 'dark' || document.documentElement.dataset.scheme === 'dark' || document.documentElement.dataset.theme === 'dark'
       const color = (key, fallback) => { const v = style.getPropertyValue(key).trim(); if (/^#[a-f\d]{3}$/i.test(v)) return '#' + v.slice(1).split('').map((c) => c + c).join(''); if (/^#[a-f\d]{6,8}$/i.test(v)) return v.slice(0, 7); const match = v.match(/rgba?\(\s*(\d+)[, ]+\s*(\d+)[, ]+\s*(\d+)/); return match ? '#' + match.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('') : fallback }
       const bg = color('--bg', dark ? '#202228' : '#ffffff'), fg = color('--text', dark ? '#dedee3' : '#252932'), accent = color('--accent', '#517ad4')
-      monaco.editor.defineTheme('enest-workbench', { base: dark ? 'vs-dark' : 'vs', inherit: true, rules: [], colors: { 'editor.background': bg, 'editor.foreground': fg, 'editorGutter.background': bg, 'editorLineNumber.foreground': color('--text-3', '#8d9098'), 'editorCursor.foreground': accent, 'editor.selectionBackground': accent + '40', 'editorWidget.background': color('--surface', bg), 'editorWidget.border': color('--border', '#999999'), 'focusBorder': accent } })
+      const base = dark ? 'vs-dark' : 'vs'
+      const colors = { 'editor.background': bg, 'editor.foreground': fg, 'editorGutter.background': bg, 'editorLineNumber.foreground': color('--text-3', '#8d9098'), 'editorCursor.foreground': accent, 'editor.selectionBackground': accent + '40', 'editorWidget.background': color('--surface', bg), 'editorWidget.border': color('--border', '#999999'), 'focusBorder': accent }
+      const font = { fontFamily: style.getPropertyValue('--mono'), ...this.editorFontOptions() }
+      const signature = JSON.stringify([base, colors, font])
+      if (appliedTheme === signature) return
+      appliedTheme = signature
+      monaco.editor.defineTheme('enest-workbench', { base, inherit: true, rules: [], colors })
       monaco.editor.setTheme('enest-workbench')
-      this.instance.updateOptions({ fontFamily: style.getPropertyValue('--mono'), ...this.editorFontOptions() })
+      this.instance.updateOptions(font)
     }
     syncTheme()
     this.themeObserver = new MutationObserver(syncTheme)
@@ -202,7 +213,8 @@ export class SqlEditor extends LightweightEditor {
     clearTimeout(this.diagnosticTimer)
     this.diagnosticTimer = setTimeout(async () => {
       const model = this.instance?.getModel()
-      if (!model || model.getLanguageId() !== 'sql') return
+      if (!model) return
+      if (!driverUsesSqlCompletion(this.getDialect())) { this.monaco.editor.setModelMarkers(model, 'enest.sql', []); return }
       const version = model.getVersionId(), scope = this.completionScope(), key = completionContextKey(scope)
       const result = await requestCompletion({ ...scope, sql: model.getValue(), cursor: model.getOffsetAt(this.instance.getPosition()), dialect: this.getDialect(), modelVersion: version }, { channel: 'diagnostics' }).catch(() => null)
       if (!result || model.isDisposed() || model !== this.instance.getModel() || model.getVersionId() !== version || key !== completionContextKey(this.completionScope())) return
@@ -229,7 +241,7 @@ export class SqlEditor extends LightweightEditor {
     const a = model.getPositionAt(prepared.selection.from), b = model.getPositionAt(prepared.selection.to)
     this.instance.setSelection(new this.monaco.Selection(a.lineNumber, a.column, b.lineNumber, b.column)); this.instance.focus(); this.completionWanted = false
   }
-  formatDialect() { return ({ mysql: 'mysql', mariadb: 'mariadb', postgres: 'postgresql', timescale: 'postgresql', cockroachdb: 'postgresql', yugabytedb: 'postgresql', questdb: 'postgresql', tidb: 'mysql', oceanbase: 'mysql', doris: 'mysql', starrocks: 'mysql', mssql: 'transactsql', sqlserver: 'transactsql', oracle: 'plsql', sqlite: 'sqlite' })[this.getDialect()] || 'sql' }
+  formatDialect() { return driverDescriptor(this.getDialect())?.editor?.formatDialect || 'sql' }
   activateDocument(id, sql = '', cursor) {
     if (this.instance?.getModel() && this.documentId !== id) this.viewStates.set(this.documentId, this.instance.saveViewState())
     if (this.documentId !== id) this.root.querySelector('.db-editor-find')?.setAttribute('hidden', '')
@@ -244,10 +256,10 @@ export class SqlEditor extends LightweightEditor {
     // Textarea normalizes CRLF to LF. Once retained, the model is authoritative;
     // a toolbar/surface refresh must not turn that mirror into a full-document edit.
     if (sql === undefined) sql = model?.getValue() ?? this.el.ta.value
-    if (!model) { model = this.monaco.editor.createModel(sql, queryLanguage(this.getDialect()), this.monaco.Uri.parse(`enest-query:///${this.documentId}`)); this.models.set(this.documentId, model) }
+    if (!model) { model = this.monaco.editor.createModel(sql, modelLanguage(this.getDialect()), this.monaco.Uri.parse(`enest-query:///${this.documentId}`)); this.models.set(this.documentId, model) }
     else if (model.getValue() !== sql) { this.syncing = true; model.pushStackElement(); model.pushEditOperations([], [{ range: model.getFullModelRange(), text: sql }], () => null); model.pushStackElement(); this.syncing = false }
     if (this.instance.getModel() !== model) { this.instance.setModel(model); this.instance.restoreViewState(this.viewStates.get(this.documentId) || null) }
-    this.monaco.editor.setModelLanguage(model, queryLanguage(this.getDialect()))
+    this.monaco.editor.setModelLanguage(model, modelLanguage(this.getDialect()))
     this.updateCompletionOptions()
     this.scheduleDiagnostics()
   }
@@ -263,9 +275,16 @@ export class SqlEditor extends LightweightEditor {
   getValue() { return this.usingMonaco ? this.instance.getValue() : super.getValue() }
   getCursor() { const position = this.usingMonaco ? this.instance.getPosition() : null; return position ? { line: position.lineNumber - 1, ch: position.column - 1 } : super.getCursor() }
   setValue(sql, options = {}) { super.setValue(sql, { ...options, silent: true }); if (this.instance) this.activateModel(sql); if (!options.silent) this.onChange(sql, this.getCursor()) }
-  setDialect(dialect) { super.setDialect(dialect); if (this.instance?.getModel()) this.monaco.editor.setModelLanguage(this.instance.getModel(), queryLanguage(dialect)) }
+  setDialect(dialect) {
+    super.setDialect(dialect)
+    const model = this.instance?.getModel()
+    if (!model) return
+    const language = modelLanguage(dialect)
+    if (model.getLanguageId() !== language) this.monaco.editor.setModelLanguage(model, language)
+    this.scheduleDiagnostics()
+  }
   focus() { if (this.usingMonaco) this.instance.focus(); else super.focus() }
-  toggleComment() { if (this.usingMonaco) this.instance.getAction('editor.action.commentLine').run(); else super.toggleComment() }
+  toggleComment() { if (driverEditorMode(this.getDialect()) !== 'sql') return; if (this.usingMonaco) this.instance.getAction('editor.action.commentLine').run(); else super.toggleComment() }
   showCompletionStatus(message) {
     if (!this.usingMonaco) return super.showCompletionStatus(message)
     this.triggerCompletion(true, { notice: { kind: 'info', nonInsert: true, label: message, presentation: { type: '', description: '' } } })
@@ -290,12 +309,12 @@ export class SqlEditor extends LightweightEditor {
     return super.openFind(replace)
   }
   async loadFormatter() {
-    if (!this.format && queryLanguage(this.getDialect()) === 'sql') this.format = (await import('sql-formatter')).format
+    if (!this.format && driverEditorMode(this.getDialect()) === 'sql') this.format = (await import('sql-formatter')).format
   }
   formatSql(value) {
-    const language = queryLanguage(this.getDialect())
-    if (language === 'json') return JSON.stringify(JSON.parse(value), null, 2)
-    if (language !== 'sql') throw new Error('当前原生查询语言暂不支持自动格式化')
+    const mode = driverEditorMode(this.getDialect())
+    if (mode === 'json') return JSON.stringify(JSON.parse(value), null, 2)
+    if (mode !== 'sql') throw new Error('纯文本查询不支持自动格式化')
     return this.format(value, { language: this.formatDialect(), keywordCase: 'upper', tabWidth: 2, linesBetweenQueries: 1 })
   }
   async formatDocument(selectionOnly = false) {

@@ -1,11 +1,13 @@
 import { attachRelationalMetadata } from '@backend/relationalMetadata'
-import { adapterBase, withConnectionTest } from '@backend/adapterUtils'
+import { adapterBase } from '@backend/adapterUtils'
 import { attachRowEditing } from '@backend/rowChanges'
+import { attachTableOperations } from '@backend/tableOperations'
 import type { DriverHandle } from '@backend/drivers'
 import type { QueryResult } from '@backend/contracts/ssh-db'
 import { normalizeLimit, sqlTokens, wireValue, ResultBudget } from '@backend/queryPolicy'
 
 const driver = adapterBase('postgres', 'PostgreSQL', 'postgres', 5432)
+driver.isolatedReadOnly = true
 driver.capabilities = { ...driver.capabilities, multiStatement: true, explain: true, schemas: true, updatableResult: true, ddl: true, import: true }
 driver.open = async (config, password) => {
   const pg = await import('pg')
@@ -59,14 +61,20 @@ driver.transaction = async (handle, operation) => {
   await (handle.raw as import('pg').Client).query(operation.toUpperCase()); handle.runtime!.transaction = operation === 'begin'
 }
 driver.close = async handle => { await (handle.raw as import('pg').Client).end(); handle.closed = true }
-driver.explain = (handle, sql) => driver.execute(handle, `EXPLAIN ${sql}`)
+driver.explain = (handle, sql, options) => driver.execute(handle, `EXPLAIN ${sql}`, options)
 const inspections: Partial<Record<string, string>> = {
   sessions: 'SELECT pid, usename, datname, application_name, client_addr::text, state, wait_event_type, wait_event, query_start, query FROM pg_stat_activity',
   resources: 'SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, tup_returned, tup_fetched, deadlocks FROM pg_stat_database',
   locks: 'SELECT a.pid, a.query, a.wait_event, pg_blocking_pids(a.pid)::text AS blocked_by FROM pg_stat_activity a WHERE cardinality(pg_blocking_pids(a.pid)) > 0',
   queries: 'SELECT query, calls, total_exec_time, rows FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 100'
 }
-driver.inspect = async (handle, kind, signal) => inspections[kind] ? driver.execute(handle, inspections[kind]!, { signal, maxRows: 500 }) : undefined
+const units: Record<string, string> = { numbackends: 'connections', xact_commit: 'transactions', xact_rollback: 'transactions', blks_read: 'blocks', blks_hit: 'blocks', tup_returned: 'rows', tup_fetched: 'rows', deadlocks: 'count', calls: 'count', total_exec_time: 'ms', rows: 'rows' }
+driver.inspect = async (handle, kind, signal) => {
+  if (!inspections[kind]) return undefined
+  const result = await driver.execute(handle, inspections[kind]!, { signal, maxRows: 500 })
+  return { ...result, columns: result.columns.map(column => ({ ...column, unit: units[column.name] })) }
+}
 attachRelationalMetadata(driver, 'postgres')
 attachRowEditing(driver, 'postgres')
-export default withConnectionTest(driver)
+attachTableOperations(driver, 'postgres')
+export default driver

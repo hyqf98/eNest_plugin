@@ -59,6 +59,12 @@ export async function mw(action, input = {}, options = {}) {
   }
 }
 
+export function callBackend(method, args, options) {
+  const runtime = host()?.backend
+  if (!runtime?.call) throw new Error(MSG.hostLag)
+  return runtime.call(method, args, options)
+}
+
 /* —— 键约定 —— */
 
 export const sessionKeyOf = (connId) => `mw:${connId}`
@@ -87,6 +93,7 @@ function getPath(obj, path) {
 
 function setPath(obj, path, value) {
   const segs = path.split('.')
+  if (segs.some(segment => !/^[a-zA-Z][\w-]{0,63}$/.test(segment) || ['constructor', 'prototype'].includes(segment))) return
   let cur = obj
   for (let i = 0; i < segs.length - 1; i++) {
     if (!cur[segs[i]] || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {}
@@ -105,27 +112,24 @@ export function toMwConfig(conn, overrides = {}) {
     secretRef: conn.secretRef
   })
   const fields = descriptorFieldsOf(conn.kind)
-  if (!fields.length) {
-    // 描述符未就绪：全量拷贝 kind 专属字段（排除前端管理字段），老连接仍可打开
-    const reserved = new Set(['id', 'kind', 'name', 'env', 'readOnly', 'note', 'secretRef'])
-    for (const [k, v] of Object.entries(conn)) {
-      if (!reserved.has(k) && v !== undefined && v !== null && v !== '') config[k] = v
-    }
-  } else {
-    for (const field of fields) {
-      const source = field.path ? getPath(conn, field.path) : conn[field.key]
-      if (source === undefined || source === null || source === '') continue
-      if (field.path) setPath(config, field.path, source)
-      else config[field.key] = source
-    }
+  for (const field of fields) {
+    if (field.type === 'password' && !field.secretRefPath) continue
+    const path = field.type === 'password' ? field.secretRefPath : field.path ?? field.key
+    const source = getPath(conn, path)
+    if (source === undefined || source === null || source === '') continue
+    setPath(config, path, source)
   }
   if (conn.options && typeof conn.options === 'object') config.options = conn.options
+  const settings = readDriverSettings(conn.kind)
+  if (settings) config.settings = settings
   return { ...config, ...overrides }
 }
 
 /* —— kinds 注册表桥（kinds.js 延迟回填，避免与 api.js 循环 import） —— */
 
 let kindsBridge = null
+let readDriverSettings = () => undefined
+export function bindDriverSettings(read) { readDriverSettings = read }
 /** kinds.js 启动时注入自身（initKinds 调用）；未注入时 connectionFieldsOf 返回 [] */
 export function bindKindsBridge(module) {
   kindsBridge = module
@@ -136,19 +140,9 @@ function descriptorFieldsOf(kind) {
 
 /* —— 高层封装 —— */
 
-let kindsPromise = null
-
-/** kinds.list → 描述符数组；宿主失败时回落静态描述符（经 kinds.js FALLBACK） */
 export async function kinds() {
-  if (!kindsPromise) {
-    kindsPromise = mw('kinds.list', {})
-      .then((list) => (Array.isArray(list) ? list : list?.kinds || []))
-      .catch((e) => {
-        if (e?.code === 'PERM') throw e
-        return []
-      })
-  }
-  return kindsPromise
+  const list = await mw('kinds.list', {})
+  return Array.isArray(list) ? list : []
 }
 
 export async function testConnection(config) {
@@ -244,6 +238,10 @@ export const storage = {
     } catch (e) {
       throw new Error(`保存失败：${e?.message || e}`)
     }
+  },
+  async flush() {
+    const storage = host()?.storage
+    if (!storage?.flush || await storage.flush() === false) throw new Error('宿主未能确认保存')
   },
   async remove(key) {
     try {

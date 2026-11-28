@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1, "target": "database", "id": "mysql", "name": "MySQL", "version": "0.0.1", "apiVersion": 1,
+  "entry": "backend/index.cjs",
+  "views": [{ "id": "pool-settings", "title": "连接池设置", "type": "settings", "entry": "views/pool-settings/index.html", "actions": ["settings.read", "settings.save"] }],
+  "descriptor": {
+    "label": "MySQL", "family": "mysql", "language": "sql", "transport": "native", "defaultPort": 3306,
+    "capabilities": {
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "explain": {"state":"available"}, "transaction": {"state":"available"}, "crud": {"state":"available"}, "edit": {"state":"available"}, "import": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}, "compare": {"state":"available"}, "tableDesign": {"state":"available"}, "tablePage": {"state":"available"}, "isolatedReadOnly": {"state":"available"}
+    },
+    "objectDetails": {"groups":["procedure","function","trigger","event"],"types":["procedure","function","trigger","event","view"]},
+    "connectionFields": [{"key":"ssl","label":"TLS 加密连接","type":"checkbox"}],
+    "settings": [{"key":"poolSize","label":"最大连接池大小","type":"number","default":5,"min":1,"max":20}],
+    "editor": {
+      "mode":"sql",
+      "quote":"`", "qualifier":"database", "structure":true, "formatDialect":"mysql",
+      "keywords":["REPLACE","DUPLICATE","KEY","ENGINE","CHARSET","COLLATE","AUTO_INCREMENT","WINDOW","OVER","PARTITION","RECURSIVE"],
+      "functions":[
+        {"name":"IFNULL","parameters":["value","fallback"]}, {"name":"DATE_FORMAT","parameters":["date","format"]}, {"name":"NOW","parameters":[]},
+        {"name":"CONCAT","parameters":["a","b","...values"]}, {"name":"GROUP_CONCAT","parameters":["expression"]}, {"name":"JSON_EXTRACT","parameters":["json","path"]},
+        {"name":"SUBSTRING","parameters":["text","start","length"]}, {"name":"DATEDIFF","parameters":["day1","day2"]}, {"name":"ROW_NUMBER","parameters":[]}
+      ]
+    }
+  }
+}

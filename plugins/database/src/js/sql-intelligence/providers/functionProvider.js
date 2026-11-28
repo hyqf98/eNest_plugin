@@ -12,11 +12,12 @@ export function functionDefinitions(dialect, config, request, table) {
 
 export function functionProvider({ analysis, request, config, boundTable }) {
   if (analysis.identifier.qualifier || !['select', 'where', 'having', 'on', 'order', 'group', 'updateSet', 'values'].includes(analysis.clause)) return []
+  const existingCall = analysis.tokens.find(token => token.start >= analysis.identifier.to && token.kind !== 'comment')?.value === '('
   return functionDefinitions(analysis.dialect, config, request, boundTable).map(fn => {
     const parameters = fn.parameters || []
     const body = `${fn.name}(${parameters.map((parameter, index) => '${' + (index + 1) + ':' + parameter.replace(/[}$]/g, '') + '}').join(', ')})$0`
     const signature = fn.signature || `${fn.name}(${parameters.join(', ')})`
-    return candidate(analysis, { kind: 'function', label: fn.name, insertText: `${fn.name}(`, detail: signature, doc: fn.description, presentation: { type: fn.returns || '', description: signature }, source: fn.custom ? 'user' : 'dialect', semanticRank: 60, editPlan: { from: analysis.identifier.from, to: analysis.identifier.to, text: `${fn.name}(${parameters.join(', ')})`, snippet: body, additionalEdits: [] } })
+    return candidate(analysis, { kind: 'function', label: fn.name, insertText: existingCall ? fn.name : `${fn.name}(`, detail: signature, doc: fn.description, presentation: { type: fn.returns || '', description: signature }, source: fn.custom ? 'user' : 'dialect', semanticRank: 60, editPlan: { from: analysis.identifier.from, to: analysis.identifier.to, text: existingCall ? fn.name : `${fn.name}(${parameters.join(', ')})`, snippet: existingCall ? undefined : body, additionalEdits: [] } })
   })
 }
 
@@ -24,7 +25,7 @@ export function keywordProvider({ analysis, config }) {
   if (analysis.identifier.qualifier) return []
   if (analysis.expectsTable) return []
   const allowed = {
-    statementStart: ['SELECT', 'WITH', 'INSERT', 'UPDATE', 'DELETE', 'EXPLAIN'],
+    statementStart: ['SELECT', 'WITH', 'INSERT', 'UPDATE', 'DELETE', 'EXPLAIN', ...(analysis.identifier.prefix ? analysis.dialect.extraKeywords || [] : [])],
     select: ['DISTINCT', 'FROM', 'CASE', 'NULL'], table: ['JOIN', 'LEFT', 'RIGHT', 'INNER', 'WHERE', 'AS', ...(analysis.scope.tables.at(-1)?.join ? ['ON', 'USING'] : [])],
     where: ['AND', 'OR', 'NOT', 'NULL', 'IS', 'IN', 'EXISTS', 'LIKE', 'BETWEEN', 'ORDER', 'GROUP', 'LIMIT'],
     on: ['AND', 'OR', 'IS', 'NULL'], order: ['BY', 'ASC', 'DESC', 'NULLS', 'FIRST', 'LAST'],
@@ -33,7 +34,7 @@ export function keywordProvider({ analysis, config }) {
   }[analysis.clause] || []
   const prefix = analysis.identifier.prefix
   const lower = config.behavior?.keywordCase === 'lower' || config.behavior?.keywordCase === 'preserve' && prefix && prefix === prefix.toLowerCase()
-  return allowed.filter(word => analysis.dialect.keywords.includes(word)).map(word => candidate(analysis, { kind: 'keyword', label: word, insertText: lower ? word.toLowerCase() : word, detail: `${analysis.dialect.id} 关键字`, source: 'dialect', semanticRank: 20 }))
+  return [...new Set(allowed)].filter(word => analysis.dialect.keywords.includes(word)).map(word => candidate(analysis, { kind: 'keyword', label: word, insertText: lower ? word.toLowerCase() : word, detail: `${analysis.dialect.id} 关键字`, source: 'dialect', semanticRank: 20 }))
 }
 
 export function enumProvider({ analysis, metadata, request, config }) {

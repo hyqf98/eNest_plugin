@@ -12,10 +12,10 @@ export function activeSignature(analysis, config, request, boundTable) {
     else if (token.value === ')') stack.pop()
     else if (token.value === ',' && stack.length && token.depth === stack.at(-1).depth + 1) stack.at(-1).parameter++
   }
-  const active = stack.at(-1)
-  if (!active?.name) return null
-  const definitions = functionDefinitions(analysis.dialect, config, request, boundTable).filter(fn => fn.name.toLowerCase() === active.name.toLowerCase())
-  if (!definitions.length) return null
+  const functions = functionDefinitions(analysis.dialect, config, request, boundTable)
+  const active = stack.findLast(frame => frame.name && functions.some(fn => fn.name.toLowerCase() === frame.name.toLowerCase()))
+  if (!active) return null
+  const definitions = functions.filter(fn => fn.name.toLowerCase() === active.name.toLowerCase())
   return { active, signatures: definitions.map(fn => ({ label: fn.signature || `${fn.name}(${(fn.parameters || []).join(', ')})`, documentation: fn.description || '', parameters: (fn.parameters || []).map(label => ({ label })) })) }
 }
 

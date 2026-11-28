@@ -3,13 +3,8 @@ import { DbHost, hostLag, toConnectionInput, toast } from './api.js'
 import { state, getConnection, setUiPref, saveConnection } from './store.js'
 import { openCtxMenu } from './ctxMenu.js'
 import { objectPolicy, groupDatabaseObjects, listDatabaseObjects, serializeMetadata } from './databaseObjectDetails.js'
+import { driverDescriptor } from './driverDirectory.js'
 
-const DRIVER_LABEL = {
-  mysql: 'MySQL', mariadb: 'MariaDB', sqlite: 'SQLite', duckdb: 'DuckDB', postgres: 'PostgreSQL',
-  timescale: 'TimescaleDB', influxdb: 'InfluxDB', influxdb1: 'InfluxDB', influxdb3: 'InfluxDB',
-  tdengine: 'TDengine', mongodb: 'MongoDB', redis: 'Redis', mssql: 'SQL Server', oracle: 'Oracle',
-  clickhouse: 'ClickHouse', elasticsearch: 'Elasticsearch', opensearch: 'OpenSearch', neo4j: 'Neo4j'
-}
 const ENV_LABEL = { dev: '开发', staging: '预发', prod: '生产', production: '生产', test: '测试', default: '其它连接' }
 const OBJECT_TYPES = new Set(['table', 'view', 'materialized_view', 'procedure', 'function', 'trigger', 'event', 'measurement', 'supertable', 'collection', 'key', 'other'])
 const NODE_LABEL = { database: '数据库', schema: '模式', group: '', table: '表', view: '视图', materialized_view: '物化视图', procedure: '过程', function: '函数', trigger: '触发器', event: '事件', measurement: '时序数据', supertable: '超级表', collection: '集合', key: '键', column: '字段', other: '对象' }
@@ -41,7 +36,7 @@ const rootKey = (id) => `conn:${part(id)}`
 
 export function driverMeta(driver) {
   const key = String(driver || '').toLowerCase()
-  return { label: DRIVER_LABEL[key] || key || '数据库', cls: `d-${key.replace(/[^a-z0-9]/g, '')}` }
+  return { label: driverDescriptor(key)?.label || key || '数据库', cls: `d-${key.replace(/[^a-z0-9]/g, '')}` }
 }
 export function driverLabel(driver) { return driverMeta(driver).label }
 
@@ -59,7 +54,7 @@ export class SidePanel {
     this.generations = new Map()
     this.metadataSessions = new Map()
     this.openingSessions = new Map()
-    this.redisScans = new Map()
+    this.keyScans = new Map()
     this.connecting = new Set()
     this.initializedGroups = new Set()
     this.instanceId = Math.random().toString(36).slice(2, 10)
@@ -85,6 +80,7 @@ export class SidePanel {
           ['settings-appearance', '界面主题', '石墨控制室 · 冷调纸面'],
           ['settings-editor', '编辑器与查询', '行数上限 · 字号 · 自动刷新'],
           ['settings-layout', '布局与数据', '结果区位置 · 历史清理'],
+          ['settings-drivers', '数据库驱动', '已启用驱动 · 驱动市场'],
           ['settings-shortcuts', '快捷键', '命令绑定 · 分组与搜索'],
           ['settings-completion', 'SQL 补全', '触发方式 · 元数据读取']
         ].map(([id, title, desc]) => `<button type="button" data-settings-jump="${id}"><strong>${title}</strong><span>${desc}</span></button>`).join('')}</div>
@@ -135,11 +131,17 @@ export class SidePanel {
     if (!button || button.disabled) return
     const data = button.dataset
     if ('new' in data) return this.h.onSideAction?.('connections')
+    if ('driverMarket' in data) return this.h.onOpenDriverMarket?.()
     if ('navMore' in data) {
       const { right, top } = button.getBoundingClientRect()
-      const items = [['new', '新建连接']]
+      const items = [['new', '新建连接'], ['market', '驱动市场'], ['redis-import', '导入旧 Redis 连接配置']]
       if (state.connections.length) items.push(['export', '导出全部连接配置'])
-      return openCtxMenu({ target: button, clientX: right + 4, clientY: top }, items, (action) => action === 'new' ? this.h.onSideAction?.('connections') : this.h.onExportConnections?.(state.connections))
+      return openCtxMenu({ target: button, clientX: right + 4, clientY: top }, items, (action) => {
+        if (action === 'new') this.h.onSideAction?.('connections')
+        else if (action === 'market') this.h.onOpenDriverMarket?.()
+        else if (action === 'redis-import') this.h.onImportLegacyRedis?.()
+        else this.h.onExportConnections?.(state.connections)
+      })
     }
     if (data.nav) return this.navigate(data.nav)
     if (data.settingsJump) { document.getElementById(data.settingsJump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
@@ -190,13 +192,17 @@ export class SidePanel {
   _connectionMenu(id, event) {
     const conn = getConnection(id)
     if (!conn) return
+    const driver = driverDescriptor(conn.driver)
     const connected = state.runtime.sessionKeys.has(id) || [...this.metadataSessions.values()].some((entry) => entry.connectionId === id)
     openCtxMenu(event, [
       ['connect', '打开查询'], ...(connected ? [['disconnect', '断开连接']] : []), ['edit', '编辑连接'], ['test', '测试连接'], ['favorite', conn.favorite ? '取消收藏' : '收藏连接'],
+      ...(driver?.settings?.length ? [['driver-settings', `${driver.label} 驱动设置`]] : driver ? [] : [['driver-market', '打开驱动市场']]),
       ['readonly', conn.readOnly ? '取消只读' : '设为只读'], ['refresh', '刷新对象'], ['dup', '复制连接'], ['export', '导出配置'], 'sep', ['del', '删除连接', { danger: true }]
     ], (action) => {
       if (action === 'favorite') void saveConnection({ ...conn, favorite: !conn.favorite }).then(() => this.render()).catch(() => {})
       else if (action === 'refresh') void this.refreshTree(conn)
+      else if (action === 'driver-settings') this.h.onOpenDriverSettings?.(conn.driver)
+      else if (action === 'driver-market') this.h.onOpenDriverMarket?.()
       else void this.h.onConnectionAction?.(id, action)
     })
   }
@@ -208,7 +214,7 @@ export class SidePanel {
     }
     if (!this.selectedKey && typeof state.ui.treeSelectedKey === 'string') this.selectedKey = state.ui.treeSelectedKey
     if (this.lastSurface && this.lastSurface !== this.surface) {
-      this.treeData.clear(); this.nodes.clear(); this.errors.clear(); this.redisScans.clear(); this.requests.clear()
+      this.treeData.clear(); this.nodes.clear(); this.errors.clear(); this.keyScans.clear(); this.requests.clear()
     }
     this.lastSurface = this.surface
   }
@@ -254,20 +260,22 @@ export class SidePanel {
     const active = conn.id === state.selectedConnectionId
     const connected = state.runtime.sessionKeys.has(conn.id)
     const metadata = [...this.metadataSessions.values()].some((entry) => entry.connectionId === conn.id)
-    const address = conn.host || conn.fileLabel || (['sqlite', 'duckdb'].includes(conn.driver) ? '本地文件' : conn.database || '未设置地址')
-    const status = connected ? '已连接' : metadata ? '对象浏览已连接' : '未连接'
+    const address = conn.host || conn.fileLabel || (driverDescriptor(conn.driver)?.transport === 'file' ? '本地文件' : conn.database || '未设置地址')
+    const unavailable = !driverDescriptor(conn.driver)
+    const status = connected ? '已连接' : metadata ? '对象浏览已连接' : unavailable ? '驱动不可用' : '未连接'
     return `<div class="nav-connection${active ? ' active' : ''}" data-connection="${esc(conn.id)}">
       <div class="nav-connection-row${active ? ' active' : ''}" data-connection-id="${esc(conn.id)}">
         <button type="button" class="nav-disclosure${open ? ' open' : ''}" data-expand-connection="${esc(conn.id)}" aria-label="${open ? '收起' : '展开'} ${esc(conn.name)}" aria-expanded="${open}">${svg('chevron')}</button>
-        <button type="button" class="nav-connection-main" role="treeitem" data-select-connection="${esc(conn.id)}" data-focus-key="${esc(key)}" aria-level="1" aria-expanded="${open}" aria-selected="${active}" tabindex="-1" title="${esc(`${conn.name} · ${meta.label} · ${address} · ${status}`)}"><span class="nav-engine ${meta.cls}">${svg('connection')}</span><span class="nav-connection-copy"><span class="nav-connection-name">${esc(conn.name || conn.id)}${conn.readOnly ? '<span class="nav-readonly">只读</span>' : ''}</span><span class="nav-connection-detail">${esc(meta.label)} <span aria-hidden="true">·</span> ${esc(address)}</span></span><span class="nav-status-dot${connected ? ' online' : metadata ? ' browsing' : ''}" aria-label="${status}"></span></button>
+        <button type="button" class="nav-connection-main" role="treeitem" data-select-connection="${esc(conn.id)}" data-focus-key="${esc(key)}" aria-level="1" aria-expanded="${open}" aria-selected="${active}" tabindex="-1" title="${esc(`${conn.name} · ${meta.label} · ${address} · ${status}`)}"><span class="nav-engine ${meta.cls}">${svg('connection')}</span><span class="nav-connection-copy"><span class="nav-connection-name">${esc(conn.name || conn.id)}${conn.readOnly ? '<span class="nav-readonly">只读</span>' : ''}</span><span class="nav-connection-detail">${esc(meta.label)} <span aria-hidden="true">·</span> ${esc(unavailable ? status : address)}</span></span><span class="nav-status-dot${connected ? ' online' : metadata ? ' browsing' : ''}" aria-label="${status}"></span></button>
         <span class="nav-connection-actions"><button type="button" class="nav-small-button" data-connect="${esc(conn.id)}" ${this.connecting.has(conn.id) ? 'disabled' : ''} title="打开 ${esc(conn.name)} 的查询">${this.connecting.has(conn.id) ? '连接中…' : connected ? '打开' : '连接'}</button><button type="button" class="nav-icon-button" data-edit-connection="${esc(conn.id)}" aria-label="编辑 ${esc(conn.name)}" title="编辑连接">${svg('edit')}</button><button type="button" class="nav-icon-button" data-connection-more="${esc(conn.id)}" aria-label="${esc(conn.name)} 的更多操作" title="更多操作">${svg('more')}</button></span>
-      </div>${open ? `<div class="nav-connection-children" role="group">${this._renderChildren(key, conn, query, 1)}${this.redisScans.get(key)?.cursor !== '0' && this.redisScans.has(key) ? `<button type="button" class="nav-scan-more" data-scan-more="${esc(conn.id)}" ${this.requests.has(key) ? 'disabled' : ''}>继续扫描键</button>` : ''}</div>` : ''}
+      </div>${open ? `<div class="nav-connection-children" role="group">${this._renderChildren(key, conn, query, 1)}${this.keyScans.get(key)?.hasMore ? `<button type="button" class="nav-scan-more" data-scan-more="${esc(conn.id)}" ${this.requests.has(key) ? 'disabled' : ''}>继续扫描键</button>` : ''}</div>` : ''}
     </div>`
   }
 
   _renderChildren(key, conn, query, depth) {
     const parent = this.nodes.get(key)
     if (parent?.data.unsupportedReason) return `<div class="nav-tree-state" role="status">${esc(parent.data.unsupportedReason)}</div>`
+    if (key === rootKey(conn.id) && !this.treeData.has(key) && !driverDescriptor(conn.driver)) return '<div class="nav-tree-state" role="status"><span>驱动不可用</span><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>'
     if (this.requests.has(key) && !this.treeData.has(key)) return '<div class="nav-tree-state loading" role="status">正在读取对象…</div>'
     if (this.errors.has(key)) return `<div class="nav-tree-state error" role="status"><span>${esc(this.errors.get(key))}</span><button type="button" class="nav-small-button" data-load-node="${esc(key)}">重试</button></div>`
     if (!this.treeData.has(key)) return `<div class="nav-tree-state"><button type="button" class="nav-small-button" data-load-node="${esc(key)}">读取对象</button><span>展开位置已恢复</span></div>`
@@ -356,6 +364,7 @@ export class SidePanel {
     if (existing?.generation === generation) return existing.sessionKey
     const pending = this.openingSessions.get(scope.key)
     if (pending?.generation === generation) return pending.promise
+    if (!driverDescriptor(conn.driver)) throw new Error('驱动不可用，请在驱动市场安装或启用后重试。')
     const sessionKey = `db-nav:${this.instanceId}:${scope.key}:g${generation}`
     const config = toConnectionInput(conn, { database: scope.database, readOnly: true, createIfMissing: false })
     config.options = { ...config.options, schema: scope.schema, readOnly: true, createIfMissing: false }
@@ -388,13 +397,13 @@ export class SidePanel {
           if (!valid()) return []
           let result
           if (node.type === 'group') {
-            result = await listDatabaseObjects({ driver: conn.driver, sessionKey, database: node.database, type: node.data.groupType, surface })
-          } else if (conn.driver === 'redis' && node.type === 'root' && DbHost.supportsWorkbench()) {
-            const scan = await DbHost.workbench('redis.scan', { sessionKey, cursor: more ? this.redisScans.get(key)?.cursor || '0' : '0', match: '*', count: 200 })
+            result = await listDatabaseObjects({ driver: conn.driver, sessionKey, database: node.database, schema: node.schema, type: node.data.groupType })
+          } else if (driverDescriptor(conn.driver)?.capabilities?.keyScan?.state === 'available' && node.type === 'root' && DbHost.supportsWorkbench()) {
+            const scan = await DbHost.workbench('keys.scan', { sessionKey, cursor: more ? this.keyScans.get(key)?.cursor : undefined, match: '*', count: 200 })
             if (!valid()) return
-            const keys = new Set(more ? this.redisScans.get(key)?.keys || [] : [])
+            const keys = new Set(more ? this.keyScans.get(key)?.keys || [] : [])
             for (const item of scan.keys || []) keys.add(item)
-            this.redisScans.set(key, { cursor: String(scan.cursor), keys })
+            this.keyScans.set(key, { cursor: scan.cursor, hasMore: scan.hasMore, keys })
             result = [...keys].map((name) => ({ name, type: 'key', expandable: false, database: node.database ?? conn.database }))
           } else {
             try {
@@ -475,7 +484,7 @@ export class SidePanel {
     for (const [key, node] of this.nodes) if (node.connectionId === id) this.nodes.delete(key)
     for (const key of [...this.errors.keys()]) if (key === root || key.startsWith(`${root}/`)) this.errors.delete(key)
     for (const [key, request] of this.requests) if (request.connectionId === id) this.requests.delete(key)
-    this.redisScans.delete(root)
+    this.keyScans.delete(root)
     const entries = [...this.metadataSessions.entries()].filter(([, entry]) => entry.connectionId === id)
     for (const [key] of entries) this.metadataSessions.delete(key)
     this.render()

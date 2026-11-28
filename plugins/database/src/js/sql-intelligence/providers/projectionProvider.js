@@ -6,6 +6,7 @@ export function visibleColumns(columns) { return columns.filter(column => !colum
 export function projectionProvider({ analysis, metadata, request, config }) {
   if (!analysis.dialect.capabilities.projectionRewrite || request.contextKnown === false || analysis.unsafeProjection || analysis.clause !== 'select') return []
   const { dialect, scope, cursor } = analysis
+  if (new Set(scope.tables.map(table => dialect.normalize(table.alias, table.aliasQuoted))).size !== scope.tables.length) return []
   const projection = scope.projections.find(item => item.star && item.start <= cursor && item.end >= cursor)
   const items = []
   const ready = reference => {

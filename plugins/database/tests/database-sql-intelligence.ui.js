@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { fixture, connect, editorCommand, setQuery, navigate } from './database-fixture.js'
+import { driverManifests } from './driver-manifests.fixture.mjs'
+import { loadCompletionProvider } from './database-provider.fixture.mjs'
 
 async function editorAction(page, action, offset) {
   return page.evaluate(async ({ action, offset }) => {
@@ -13,6 +15,94 @@ async function editorAction(page, action, offset) {
   }, { action, offset })
 }
 const labels = page => page.locator('.suggest-widget.visible .monaco-list-row .label-name')
+const candidateLabel = (page, label) => labels(page).filter({ hasText: new RegExp(`^${RegExp.escape(label)}$`) })
+
+test('production Worker drives qualifying, quoted replacement, CTE and correlated subquery completion in Monaco', async ({ page }) => {
+  const worker = page.waitForEvent('worker', { predicate: item => /\/engineWorker-/.test(item.url()) })
+  await fixture(page)
+  await page.evaluate(() => {
+    const describe = enest.db.schema.describe
+    enest.db.schema.describe = async request => {
+      const detail = await describe(request)
+      if (request.table !== 'order_items') return detail
+      return { ...detail, columns: [{ name: 'customer_id', type: 'INT' }], foreignKeys: [{ name: 'item_customer', columns: ['customer_id'], referencedColumns: ['id'], referencedTable: 'customers' }] }
+    }
+  })
+  await connect(page)
+  for (const [marked, label, expected] of [
+    ['SELECT orders.customers.`na|Old` FROM orders.customers;', 'name', 'SELECT orders.customers.`name` FROM orders.customers;'],
+    ['SELECT * FROM customers c JOIN order_items i ON |', 'i.customer_id = c.id', 'SELECT * FROM customers c JOIN order_items i ON i.customer_id = c.id'],
+    ['WITH recent AS (SELECT c.name AS customer_name FROM customers c) SELECT r.cu| FROM recent r;', 'customer_name', 'WITH recent AS (SELECT c.name AS customer_name FROM customers c) SELECT r.customer_name FROM recent r;'],
+    ['SELECT * FROM customers c WHERE EXISTS (SELECT c.na| FROM customers inner_customer WHERE inner_customer.id = c.id);', 'name', 'SELECT * FROM customers c WHERE EXISTS (SELECT c.name FROM customers inner_customer WHERE inner_customer.id = c.id);']
+  ]) {
+    const sql = marked.replace('|', '')
+    await setQuery(page, sql); await editorAction(page, 'suggest', marked.indexOf('|'))
+    const candidate = candidateLabel(page, label)
+    await expect(candidate).toBeVisible()
+    await candidate.click()
+    await expect.poll(() => editorAction(page)).toBe(expected)
+  }
+  expect((await worker).url()).toContain('/engineWorker-')
+  expect(await page.evaluate(() => window.__calls.some(([name]) => name === 'execute'))).toBe(false)
+})
+
+test('offline Query Editor uses the real Worker without querying host metadata', async ({ page }) => {
+  const worker = page.waitForEvent('worker', { predicate: item => /\/engineWorker-/.test(item.url()) })
+  await fixture(page, 'shell', { drivers: [] })
+  await expect(page.locator('#app')).toHaveAttribute('data-page', 'empty')
+  await editorCommand(page, 'newQuery')
+  const editor = page.locator('textarea[aria-label="查询编辑器"]')
+  await editor.fill('SELECT COU')
+  await editor.evaluate(element => { element.focus(); element.setSelectionRange(element.value.length, element.value.length) })
+  await editor.press('Control+Space')
+  await expect(page.locator('.completion-popup:not([hidden]) .comp-label').filter({ hasText: /^COUNT/ })).toBeVisible()
+  expect((await worker).url()).toContain('/engineWorker-')
+  expect(await page.evaluate(() => window.__calls.some(([name]) => ['open', 'schema.tree', 'schema.describe', 'completion.suggest'].includes(name)))).toBe(false)
+})
+
+for (const scenario of [
+  { id: 'redis', marked: '["GE|other", "cache:active"]', label: 'GET', expected: ['GET', 'cache:active'] },
+  { id: 'mongodb', marked: '{"collection":"orders","operation":"agg|op","pipeline":[]}', label: 'aggregate', expected: { collection: 'orders', operation: 'aggregate', pipeline: [] } }
+]) test(`${scenario.id} JSON mode consumes the real extension provider through the read-only completion bridge`, async ({ page }) => {
+  const provider = await loadCompletionProvider(scenario.id)
+  await page.exposeFunction('__provideDriverCompletion', request => provider(request, null))
+  await fixture(page, 'shell', { connectionDriver: scenario.id })
+  await page.evaluate(() => {
+    enest.db.completion.suggest = async request => {
+      window.__calls.push(['completion.suggest', request]); return window.__provideDriverCompletion(request)
+    }
+  })
+  await connect(page)
+  await setQuery(page, scenario.marked.replace('|', '')); await editorAction(page, 'suggest', scenario.marked.indexOf('|'))
+  const candidate = candidateLabel(page, scenario.label)
+  await expect(candidate).toBeVisible()
+  await candidate.click()
+  await expect.poll(async () => JSON.parse(await editorAction(page))).toEqual(scenario.expected)
+  const calls = await page.evaluate(() => window.__calls)
+  expect(calls.some(([name, request]) => name === 'completion.suggest' && request.providerOnly && request.sessionKey.startsWith('db-nav:'))).toBe(true)
+  expect(calls.some(([name]) => name === 'execute')).toBe(false)
+})
+
+test('SQL Worker combines declared completions with an opted-in provider without calling it for diagnostics', async ({ page }) => {
+  const worker = page.waitForEvent('worker', { predicate: item => /\/engineWorker-/.test(item.url()) })
+  const mysql = driverManifests.find(driver => driver.id === 'mysql')
+  await fixture(page, 'shell', { drivers: [{ ...mysql, completion: true, editor: { ...mysql.editor, functions: [...mysql.editor.functions, { name: 'ORDERS_DECLARED', parameters: ['value'] }] } }] })
+  await page.evaluate(() => {
+    enest.db.completion.suggest = async request => {
+      window.__calls.push(['completion.suggest', request]); const from = request.sql.lastIndexOf(' ', request.cursor - 1) + 1
+      return { replace: { from, to: request.cursor }, items: [{ kind: 'function', label: 'ORDERS_PROVIDER', insertText: 'ORDERS_PROVIDER()', sortText: '0' }] }
+    }
+  })
+  await connect(page)
+  const sql = 'SELECT ORDERS_'
+  await setQuery(page, sql); await editorAction(page, 'suggest', sql.length)
+  await expect(candidateLabel(page, 'ORDERS_DECLARED')).toBeVisible()
+  await expect(candidateLabel(page, 'ORDERS_PROVIDER')).toBeVisible()
+  await candidateLabel(page, 'ORDERS_PROVIDER').click()
+  await expect.poll(() => editorAction(page)).toBe('SELECT ORDERS_PROVIDER()')
+  expect((await worker).url()).toContain('/engineWorker-')
+  expect(await page.evaluate(() => window.__calls.every(([name, request]) => name !== 'completion.suggest' || request.providerOnly))).toBe(true)
+})
 
 test('Monaco completes a column before FROM on isolated lazy metadata and accepts in one undo', async ({ page }) => {
   await fixture(page); await connect(page)

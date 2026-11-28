@@ -19,6 +19,7 @@ import type { MwDriver, MwDriverContext, MwDriverHandle } from '@backend/types'
 export interface MiddlewareRuntime {
   getDriver(kind: string): MwDriver | Promise<MwDriver>
   acquireDriver?(kind: string): Promise<{ provider: MwDriver; release(): void }>
+  prepareConfig?(config: MwConnectionConfig, driver: MwDriver): Promise<MwConnectionConfig>
   descriptors(): MwDriverDescriptor[] | Promise<MwDriverDescriptor[]>
   emit(event: 'mw.data' | 'mw.error', payload: Record<string, unknown>): void
   acquire(token: string, reason: string): Promise<void>
@@ -33,7 +34,7 @@ export interface MwSession {
   controller: AbortController
   /** 进行中的实时监听：tailId → stop 句柄 */
   tails: Map<string, () => Promise<void>>
-  startingTails: Map<string, Promise<void>>
+  startingTails: Map<string, { pending: Promise<void>; controller: AbortController }>
   connectedAt: number
   token: string
   releaseDriver(): void
@@ -80,7 +81,11 @@ async function mwTest(pluginId: string, config: MwConnectionConfig): Promise<MwT
   void pluginId
   if (stopped) throw new Error('middleware service is closing')
   const lease = await acquireDriver(config.kind)
-  try { return await lease.provider.test(config, config.ephemeralSecret) }
+  try {
+    const prepared = await runtime.prepareConfig?.(config, lease.provider) ?? config
+    if (stopped) throw new Error('middleware service is closing')
+    return await lease.provider.test(prepared, prepared.ephemeralSecret)
+  }
   finally { lease.release() }
 }
 
@@ -111,11 +116,13 @@ function mwOpen(
       driverLease = await acquireDriver(config.kind)
       controller.signal.throwIfAborted()
       const driver = driverLease.provider
+      const prepared = await runtime.prepareConfig?.(config, driver) ?? config
+      controller.signal.throwIfAborted()
       const ctx: MwDriverContext = {
         emit: (event, payload) => { if (!controller.signal.aborted && !sessions.get(sessionKey)?.closing) postEvent(pluginId, event === 'data' ? 'mw.data' : 'mw.error', { ...payload, sessionKey }) },
         signal: controller.signal
       }
-      const handle = await driver.open(config, config.ephemeralSecret, ctx)
+      const handle = await driver.open(prepared, prepared.ephemeralSecret, ctx)
       if (stopped || controller.signal.aborted) {
         try { await driver.close(handle) }
         catch (error) { failedClosures.add(token); throw error }
@@ -145,10 +152,11 @@ async function closeSession(s: MwSession): Promise<void> {
   if (s.closing) return s.closing
   s.closing = (async () => {
     const starts = [...s.startingTails.values()]
-    s.controller.abort(new Error('middleware session closed'))
-    await Promise.allSettled(starts)
+    for (const { controller } of starts) controller.abort(new Error('middleware session closed'))
+    await Promise.allSettled(starts.map(({ pending }) => pending))
     const tails = await Promise.allSettled([...s.tails.values()].map(stop => stop()))
-    await s.driver.close(s.handle)
+    try { await s.driver.close(s.handle) }
+    finally { s.controller.abort(new Error('middleware session closed')) }
     if (tails.some(result => result.status === 'rejected')) throw new Error('middleware tail cleanup failed')
     s.handle.closed = true
     s.tails.clear()
@@ -177,6 +185,11 @@ function mwListSessions(pluginId: string): MwSessionInfo[] {
   return [...sessions.values()].filter(s => s.pluginId === pluginId && !s.closing && !s.handle.closed).map(toSessionInfo)
 }
 
+function sessionIdentity(pluginId: string, sessionKey: string, kind: string): string | undefined {
+  const session = sessions.get(sessionKey)
+  if (!stopped && session && session.pluginId === pluginId && session.handle.kind === kind && !session.closing && !session.handle.closed) return session.token
+}
+
 async function releaseMwSessions(pluginId: string): Promise<void> {
   stopped = true
   const attempts = [...opening.values()].filter(attempt => attempt.pluginId === pluginId)
@@ -195,14 +208,20 @@ function assertNotReadOnly(s: MwSession, action: string): void {
 
 async function startTail(s: MwSession, input: { tailId: string; topic: string; filter?: string }): Promise<void> {
   if (s.tails.has(input.tailId) || s.startingTails.has(input.tailId)) throw new Error(`tail already started: ${input.tailId}`)
+  if (s.tails.size + s.startingTails.size >= 16) throw new Error('middleware subscription limit reached')
+  const controller = new AbortController()
   const pending = (async () => {
-    const stopHandle = await s.driver.tailStart(s.handle, { tailId: input.tailId, topic: input.topic, filter: input.filter }, message => {
-      if (!s.closing && !s.controller.signal.aborted) ctxEmit(s, 'data', { sessionKey: s.sessionKey, tailId: input.tailId, message })
+    const stopHandle = await s.driver.tailStart(s.handle, { ...input, signal: controller.signal }, message => {
+      if (!s.closing && !controller.signal.aborted && !s.controller.signal.aborted) ctxEmit(s, 'data', { sessionKey: s.sessionKey, tailId: input.tailId, message })
     })
-    if (s.closing || s.controller.signal.aborted || s.handle.closed || sessions.get(s.sessionKey) !== s) { await stopHandle.stop(); throw new Error('mw session closed during tail start') }
-    s.tails.set(input.tailId, () => stopHandle.stop())
+    if (s.closing || controller.signal.aborted || s.controller.signal.aborted || s.handle.closed || sessions.get(s.sessionKey) !== s) { await stopHandle.stop(); throw new Error('mw session closed during tail start') }
+    let stopping: Promise<void> | undefined
+    s.tails.set(input.tailId, () => {
+      controller.abort(new Error('middleware subscription stopped'))
+      return stopping ??= Promise.resolve().then(() => stopHandle.stop())
+    })
   })()
-  s.startingTails.set(input.tailId, pending)
+  s.startingTails.set(input.tailId, { pending, controller })
   try { await pending } finally { s.startingTails.delete(input.tailId) }
 }
 
@@ -226,6 +245,20 @@ async function mwWorkbenchService(pluginId: string, request: MwWorkbenchRequest)
   }
   // —— 会话内 action ——
   if (!('sessionKey' in input) || typeof input.sessionKey !== 'string') throw new Error('sessionKey required')
+  if (action === 'tail.stop') {
+    const session = sessions.get(input.sessionKey)
+    if (!session || session.closing) return true
+    if (session.pluginId !== pluginId) throw new Error('session does not belong to this plugin')
+    const started = session.startingTails.get(request.input.tailId)
+    if (started) {
+      started.controller.abort(new Error('middleware subscription stopped'))
+      await started.pending.catch(() => {})
+    }
+    const stop = session.tails.get(request.input.tailId)
+    if (stop) await stop()
+    session.tails.delete(request.input.tailId)
+    return true
+  }
   const s = requireSession(pluginId, input.sessionKey)
   assertNotReadOnly(s, action)
   const h = s.handle
@@ -242,14 +275,6 @@ async function mwWorkbenchService(pluginId: string, request: MwWorkbenchRequest)
     case 'messages.query': return s.driver.messagesQuery(h, request.input)
     case 'messages.get': return s.driver.messageGet(h, { topic: request.input.topic, messageId: request.input.messageId, partition: request.input.partition, offset: request.input.offset })
     case 'tail.start': return startTail(s, { tailId: request.input.tailId, topic: request.input.topic, filter: request.input.filter })
-    case 'tail.stop': {
-      await s.startingTails.get(request.input.tailId)?.catch(() => {})
-      const stop = s.tails.get(request.input.tailId)
-      if (!stop) return true
-      await stop()
-      s.tails.delete(request.input.tailId)
-      return true
-    }
     case 'configs.describe': return s.driver.configsDescribe(h, { topic: request.input.topic })
     case 'trace.message': return s.driver.traceMessage(h, { key: request.input.key })
     case 'retained.list': return s.driver.retainedList(h, { search: request.input.search })
@@ -274,5 +299,5 @@ async function mwWorkbenchService(pluginId: string, request: MwWorkbenchRequest)
   }
 }
 
-return { mwWorkbenchService, mwTest, mwOpen, mwClose, mwListSessions, releaseMwSessions }
+return { mwWorkbenchService, mwTest, mwOpen, mwClose, mwListSessions, sessionIdentity, releaseMwSessions }
 }
