@@ -12,7 +12,7 @@ const paths = {
 }
 const icon = key => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]}</svg>`
 
-export function createWorkspaceNavigation({ app, bridge, changeView, openSettings, onLayout }) {
+export function createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings, onLayout }) {
   const store = bridge.store, sidebar = app.querySelector('#sidebar'), rail = app.querySelector('#side-rail')
   const narrowQuery = matchMedia('(max-width: 719px)')
   let mode = 'shell', opened = false, roomLimited=false, returnFocus = null, drag = null, currentView = 'terminal', lastCompact, disposed = false
@@ -20,20 +20,41 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   const sideBody = app.querySelector('#side-body')
   let overlayPosition = -1, overlayVelocity = 0, overlayTarget = -1, overlayFrame = 0, overlayTime = 0
   let width = sidebarWidth(store.state.ui.sidebarWidth)
-  rail.setAttribute('aria-label', 'SSH 工作区导航')
-  // rail 只留「切到某处」的真实入口，不做同义重复：
-  // - 终端/文件/资源不再是互斥视图（文件与资源常驻右侧工作列），保留为「聚焦到那一列」；
-  // - 历史与常用是同一个抽屉的两个标签，合并成一个入口，标签在抽屉里切换；
-  // - 新建连接在侧栏搜索行已有 ＋，不在这里重复。
-  rail.innerHTML = [['connections','连接'],['files','文件'],['resources','资源'],['library','命令库']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id === 'library' ? 'snippets' : id)}</button>`).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id)}</button>`).join('') + '<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作">⋯</button>'
-  // 全插件唯一的「更多」入口：rail 在侧栏展开与收起两种状态下都存在，
-  // 顶栏不再重复放 ⋯（会话级动作另有会话标签右键菜单）。
-  rail.querySelector('[data-more]').onclick = event => bridge.showMoreMenu(event.currentTarget)
+  rail.setAttribute('role', 'navigation'); rail.setAttribute('aria-label', 'SSH 工作区导航')
+  const railButton = ([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id === 'library' ? 'snippets' : id)}</button>`
+  rail.innerHTML = [['connections','连接'],['terminal','终端'],['files','文件'],['resources','资源'],['library','命令库']].map(railButton).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(railButton).join('') + '<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">⋯</button>'
+  rail.querySelector('[data-more]').onclick = event => { hideFlyouts(); bridge.showMoreMenu(event.currentTarget) }
+  const navButtons = [...rail.querySelectorAll('[data-navigation]')], drawer = app.querySelector('#drawer'), historyButton = rail.querySelector('[data-navigation="history"]')
+  historyButton.setAttribute('aria-controls', 'drawer')
   const connectionButton = rail.querySelector('[data-navigation="connections"]')
   connectionButton.setAttribute('aria-controls', 'side-body')
   const resize = document.createElement('div'); resize.className = 'wb-sidebar-resize'; resize.tabIndex = 0; resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', '连接面板宽度'); resize.setAttribute('aria-orientation', 'vertical'); resize.setAttribute('aria-valuemin', '220'); resize.setAttribute('aria-valuemax', '360'); sidebar.append(resize)
   const scrim = document.createElement('button'); scrim.className = 'wb-navigation-scrim'; scrim.setAttribute('aria-label', '关闭连接面板'); scrim.hidden = true; app.append(scrim)
   const compact = () => mode === 'quick' || roomLimited || narrowQuery.matches
+  const collectionOpen = () => drawer.classList.contains('open')
+  function unavailable(target) {
+    const session = bridge.activeSession(), live = session?.status === 'connected' && session.sessionId
+    if (target === 'terminal' && !session) return '请先打开终端'
+    if (target === 'files' && !live) return '请先打开本机终端或连接 SSH 服务器'
+    if (target === 'resources' && (!live || session.kind === 'local')) return '资源监控仅适用于已连接的 SSH 服务器'
+    return ''
+  }
+  function frontView() {
+    if (collectionOpen()) return 'history'
+    if (compact() && opened || currentView === 'terminal' && !bridge.activeSession() && app.dataset.sidebarOpen === 'true') return 'connections'
+    return currentView
+  }
+  function syncRail() {
+    const current = frontView()
+    for (const button of navButtons) {
+      const target = button.dataset.navigation, reason = unavailable(target), selected = target === current && !reason
+      button.classList.toggle('active', selected); button.setAttribute('aria-current', selected ? 'true' : 'false')
+      if (reason) { button.setAttribute('aria-disabled', 'true'); button.setAttribute('aria-description', reason) }
+      else { button.removeAttribute('aria-disabled'); button.removeAttribute('aria-description') }
+      const label = button.getAttribute('aria-label'); button.dataset.tip = reason ? `${label} · ${reason}` : label
+    }
+    historyButton.setAttribute('aria-expanded', String(collectionOpen()))
+  }
   function paintOverlay() {
     sideBody.style.transform = `translateX(${overlayPosition * 100}%)`
     sideBody.style.visibility = overlayTarget === -1 && overlayPosition <= -.999 ? 'hidden' : 'visible'
@@ -64,7 +85,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
     app.dataset.compactNavigation = String(compact()); app.dataset.sidebarOpen = String(!collapsed)
     sidebar.dataset.collapsed = collapsed ? '1' : '0'; app.classList.toggle('side-collapsed', collapsed)
     app.style.setProperty('--ssh-sidebar-width', `${width}px`)
-    connectionButton.classList.toggle('active', !collapsed); connectionButton.setAttribute('aria-expanded', String(!collapsed))
+    connectionButton.setAttribute('aria-expanded', String(!collapsed)); syncRail()
     sideBody.inert = collapsed
     resize.setAttribute('aria-valuenow', String(width)); resize.tabIndex = collapsed || compact() ? -1 : 0
     scrim.hidden = !compact() || !opened
@@ -75,10 +96,11 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   function closeConnections(restoreFocus = true) {
     if (compact()) opened = false
     else store.setUi({ sidebarCollapsed: true })
-    layout(); if (restoreFocus) (returnFocus?.isConnected ? returnFocus : connectionButton).focus()
+    layout(); if (restoreFocus) (returnFocus?.isConnected && returnFocus !== document.body && !returnFocus.closest('[inert]') && returnFocus.checkVisibility() ? returnFocus : connectionButton).focus({ preventScroll: true })
   }
   function revealConnections() {
     hideFlyouts()
+    if (collectionOpen()) bridge.setDrawerOpen(false)
     returnFocus = document.activeElement
     if (compact()) opened = true
     else store.setUi({ sidebarCollapsed: false })
@@ -86,27 +108,41 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
     const focusTarget = mode === 'quick' ? app.querySelector('.tree [data-profile]') || app.querySelector('#btn-new-connection') : app.querySelector('#search-input')
     focusTarget?.focus({ preventScroll: true })
   }
-  function navigate(target) {
+  function dismissOverlays() {
     hideFlyouts()
-    if (target === 'connections') return revealConnections()
-    if (compact()) closeConnections(false)
+    if (collectionOpen()) bridge.setDrawerOpen(false)
+    if (compact() && opened) closeConnections(false)
+  }
+  function onCollectionChange() {
+    if (collectionOpen()) { hideFlyouts(); if (compact() && opened) closeConnections(false) }
+    syncRail()
+  }
+  drawer.addEventListener('toggle', onCollectionChange)
+  function navigate(target, toggle = false) {
+    const reason = unavailable(target); if (reason) return bridge.api.toast(reason, 'info')
+    const current = frontView()
+    hideFlyouts()
+    if (target === 'history') return bridge.openCollection()
+    if (target === 'connections') {
+      if (toggle && !collectionOpen() && app.dataset.sidebarOpen === 'true') return closeConnections()
+      return revealConnections()
+    }
+    dismissOverlays()
+    if (toggle && current === target && (target === 'files' || target === 'resources')) return closeToolView(target)
     if (target === 'settings') return openSettings()
     if (target === 'library') return openSettings('library')
-    if (target === 'history') return bridge.openCollection('history')
     return changeView(target)
   }
-  for (const button of rail.querySelectorAll('[data-navigation]')) button.onclick = () => {
-    const target = button.dataset.navigation
-    if (target === 'connections' && app.dataset.sidebarOpen === 'true') return closeConnections()
-    return navigate(target)
-  }
+  for (const button of navButtons) button.onclick = () => navigate(button.dataset.navigation, true)
   function flyoutItems() {
     const drawerOpen = app.querySelector('#drawer')?.classList.contains('open')
     const items = [
       { key: 'connections', label: mode === 'quick' ? '连接' : '连接与搜索', hint: `${store.state.profiles.length} 个连接` },
-      { key: 'files', label: '文件（右侧工作列）', checked: currentView === 'files' },
-      { key: 'resources', label: '资源（右侧工作列）', checked: currentView === 'resources' },
+      { key: 'terminal', label: '终端', checked: currentView === 'terminal', disabled: !!unavailable('terminal') },
+      { key: 'files', label: '文件', checked: currentView === 'files', disabled: !!unavailable('files') },
+      { key: 'resources', label: '资源', checked: currentView === 'resources', disabled: !!unavailable('resources') },
       'sep',
+      { key: 'library', label: '命令库', checked: currentView === 'library' },
       { key: 'history', label: '历史与常用', checked: drawerOpen },
       { key: 'settings', label: '设置', checked: currentView === 'settings' },
       'sep',
@@ -138,8 +174,9 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
     }).catch(error => bridge.api.toast(error.message || String(error), 'error'))
   }
   if (window.PluginKit?.hoverFlyout) {
-    const options = { enabled: () => !disposed && app.dataset.sidebarOpen === 'false', handleClick: false, onPick: pickFlyout, side: 'right', delay: 120, hideDelay: 300, ariaLabel: 'SSH 工作区导航与连接' }
+    const options = { enabled: () => !disposed && store.state.profiles.length > 0 && app.dataset.sidebarOpen === 'false' && !collectionOpen() && !document.querySelector('#ctx-menu.show,.modal-root.show,dialog[open]'), handleClick: false, onPick: pickFlyout, onOpenChange: show => { if (show) window.EnestTips?.hide() }, side: 'right', delay: 260, hideDelay: 300, ariaLabel: 'SSH 工作区导航与连接' }
     flyouts = [window.PluginKit.hoverFlyout(connectionButton, flyoutItems, options)]
+    connectionButton.setAttribute('aria-controls', `side-body ${connectionButton.getAttribute('aria-controls')}`)
   }
   scrim.onclick = () => closeConnections()
   function setWidth(value, persist = true) { width = sidebarWidth(value); layout(); if (persist) store.setUi({ sidebarWidth: width }) }
@@ -150,14 +187,15 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   resize.onkeydown = event => { const value = { ArrowLeft: width - 10, ArrowRight: width + 10, Home: 220, End: 360 }[event.key]; if (value !== undefined) { event.preventDefault(); setWidth(value) } }
   function onKey(event) {
     if (event.target.closest?.('.ssh-inline-draft,.xterm') && (bridge.completionVisible?.() || bridge.activeSession()?.draft?.active)) return
-    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('#ctx-menu.show,.pk-flyout:not([hidden]),.modal-root.show,dialog[open]') || event.target.closest?.('[role="menu"],[role="listbox"],[aria-expanded="true"][aria-haspopup="listbox"]')) return
     if (drag) { event.preventDefault(); stopResize(true); resize.focus(); return }
-    if (app.querySelector('#drawer.open') && !document.querySelector('.modal-root.show,dialog[open]')) { event.preventDefault(); bridge.setDrawerOpen(false); rail.querySelector(`[data-navigation="${store.state.ui.rightTab || 'history'}"]`)?.focus(); return }
-    if (compact() && opened && !document.querySelector('.modal-root.show,dialog[open]')) { event.preventDefault(); closeConnections() }
+    if (collectionOpen()) { event.preventDefault(); event.stopPropagation(); bridge.setDrawerOpen(false); historyButton.focus(); return }
+    if (compact() && opened) { event.preventDefault(); event.stopPropagation(); closeConnections() }
   }
   function dispose() {
     if (disposed) return
     disposed = true
+    drawer.removeEventListener('toggle', onCollectionChange)
     flyouts.forEach(flyout => flyout.destroy()); flyouts = []
     document.removeEventListener('keydown', onKey, true); narrowQuery.removeEventListener('change', layout); window.removeEventListener('pagehide', dispose); stopResize(true); cancelAnimationFrame(overlayFrame)
   }
@@ -166,9 +204,9 @@ export function createWorkspaceNavigation({ app, bridge, changeView, openSetting
   window.addEventListener('pagehide', dispose)
   layout()
   return {
-    width:()=>width,closeOverlay(){if(compact()&&opened)closeConnections(false)},setRoom(compactRoom){if(roomLimited===compactRoom)return;roomLimited=compactRoom;opened=false;layout()},
+    width:()=>width, navigate, dismissOverlays, syncRail, closeOverlay(){if(compact()&&opened)closeConnections(false)},setRoom(compactRoom){if(roomLimited===compactRoom)return;roomLimited=compactRoom;opened=false;layout()},
     setMode(next) { hideFlyouts(); mode = next; opened = false; layout() }, revealConnections, closeConnections,
-    setView(view) { currentView = view; for (const button of rail.querySelectorAll('[data-navigation]')) if (button !== connectionButton) { const selected = button.dataset.navigation === view; button.classList.toggle('active', selected); button.setAttribute('aria-current', selected ? 'page' : 'false') } },
+    setView(view) { currentView = view; syncRail() },
     dispose,
   }
 }

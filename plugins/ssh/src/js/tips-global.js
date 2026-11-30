@@ -50,6 +50,7 @@
   }
 
   function placeTip(el, text) {
+    if (!el.isConnected || el.closest('#side-rail') && (document.querySelector('#ctx-menu.show,.pk-flyout:not([hidden])') || !el.matches(':hover,:focus-visible'))) return hideTip()
     var tip = ensureTipEl()
     themeTip(tip)
     tip.textContent = text
@@ -60,6 +61,7 @@
     var gap = 6
     var left = rect.left + rect.width / 2 - tw / 2
     var top = rect.top - th - gap
+    if (el.closest('#side-rail')) { left = rect.right + gap; top = rect.top + (rect.height - th) / 2 }
     if (top < 4) top = rect.bottom + gap
     if (top + th > window.innerHeight - 4) top = Math.max(4, window.innerHeight - th - 4)
     if (left < 4) left = 4
@@ -69,6 +71,7 @@
   }
 
   function hideTip() {
+    clearTimeout(hideTimer)
     if (tipEl) tipEl.style.opacity = '0'
   }
 
@@ -129,6 +132,8 @@
       true
     )
     document.addEventListener('focusout', onOut, true)
+    document.addEventListener('pointerdown', hideTip, true)
+    document.addEventListener('click', hideTip, true)
     document.addEventListener('scroll', hideTip, true)
     window.addEventListener('resize', hideTip)
     var obs = new MutationObserver(function (muts) {
@@ -160,5 +165,5 @@
     el.setAttribute('aria-label', text)
   }
 
-  window.EnestTips = { bindIconTips: bindIconTips, setTip: setTip, scanTips: scanTips }
+  window.EnestTips = { bindIconTips: bindIconTips, setTip: setTip, scanTips: scanTips, hide: hideTip }
 })()

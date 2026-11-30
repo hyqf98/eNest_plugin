@@ -82,14 +82,15 @@ export class RemoteFiles {
     const showFilter = this.ctx.mode?.() !== 'quick'
     const start = rows.length > 250 ? Math.max(0, Math.floor((state.scrollTop || 0) / 29) - 12) : 0, end = rows.length > 250 ? Math.min(rows.length, start + 100) : rows.length
     const visibleRows = rows.slice(start, end)
-    const empty = showFilter && state.filter.trim() ? '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">没有匹配的文件</strong></div>' : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">目录为空</strong><p class="pk-empty-hint">可将文件拖到这里上传。</p></div>'
+    const empty = `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${showFilter && state.filter.trim() ? '没有匹配的文件' : '目录为空'}</strong></div>`
     this.el.innerHTML = `<div class="wb-pane-title"><strong>远程文件</strong><span>${selected.size ? selected.size + ' 项已选' : ''}</span><button data-act="local" title="本地 / 远程双栏">双栏</button><button data-act="view">${state.view === 'tree' ? '列表' : '树形'}</button></div>
       <div class="wb-file-path"><button data-act="back" title="返回">←</button><button data-act="up" title="上一级">↑</button><input aria-label="远程路径" value="${escape(state.path)}"><button data-act="refresh" title="刷新">↻</button></div>
-      <div class="wb-file-actions"><button data-act="upload" ${connected ? '' : 'disabled'}>上传文件</button><button data-act="upload-folder" ${connected ? '' : 'disabled'}>上传文件夹</button><button data-act="download" ${selected.size ? '' : 'disabled'}>下载${selected.size > 1 ? ' (' + selected.size + ')' : ''}</button><button data-act="new" ${connected ? '' : 'disabled'}>新建</button><button data-act="hidden" title="显示隐藏文件" aria-pressed="${state.hidden}">隐藏项</button>${showFilter ? `<input type="search" data-file-filter placeholder="过滤目录" aria-label="过滤远程文件" value="${escape(state.filter)}">` : ''}</div>
-      <div class="wb-file-list" role="tree" aria-label="远程目录" aria-multiselectable="true">${!connected ? '<div class="pk-empty-state"><strong class="pk-empty-title">尚未连接服务器</strong><p class="pk-empty-hint">连接后浏览远程文件。</p></div>' : state.loading ? '<div class="pk-empty-state" role="status">正在读取目录…</div>' : state.error ? `<div class="wb-inline-error">${escape(state.error)}<button data-act="refresh">重试</button></div>` : rows.length ? `<div style="height:${start * 29}px"></div>` + visibleRows.map(row => `<div class="wb-file-row ${selected.has(row.path) ? 'selected' : ''}" role="treeitem" tabindex="-1" aria-selected="${selected.has(row.path)}" ${row.type === 'dir' ? `aria-expanded="${state.expanded.has(row.path)}"` : ''} draggable="true" data-path="${escape(row.path)}" style="--depth:${row.depth}"><button class="wb-file-expand" aria-label="展开目录" tabindex="-1">${row.type === 'dir' ? state.expanded.has(row.path) ? '⌄' : '›' : '·'}</button><span class="wb-file-name">${escape(row.name)}</span><span class="wb-file-size">${row.type === 'dir' ? '目录' : size(row.size)}</span><span class="wb-file-time">${row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span></div>`).join('') + `<div style="height:${(rows.length - end) * 29}px"></div>` : empty}</div>
+      <div class="wb-file-actions"><button data-act="upload" ${connected ? '' : 'disabled'}>上传文件</button><button data-act="download" ${selected.size ? '' : 'disabled'}>下载${selected.size > 1 ? ' (' + selected.size + ')' : ''}</button>${showFilter ? `<input type="search" data-file-filter placeholder="过滤目录" aria-label="过滤远程文件" value="${escape(state.filter)}">` : ''}<button type="button" data-file-more aria-label="远程文件更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false" ${connected ? '' : 'disabled'}>更多</button></div>
+      <div class="wb-file-list" role="tree" aria-label="远程目录" aria-multiselectable="true">${!connected ? '<div class="pk-empty-state"><strong class="pk-empty-title">尚未连接服务器</strong></div>' : state.loading ? '<div class="pk-empty-state" role="status">正在读取目录…</div>' : state.error ? `<div class="wb-inline-error">${escape(state.error)}<button data-act="refresh">重试</button></div>` : rows.length ? `<div style="height:${start * 29}px"></div>` + visibleRows.map(row => `<div class="wb-file-row ${selected.has(row.path) ? 'selected' : ''}" role="treeitem" tabindex="-1" aria-selected="${selected.has(row.path)}" ${row.type === 'dir' ? `aria-expanded="${state.expanded.has(row.path)}"` : ''} draggable="true" data-path="${escape(row.path)}" style="--depth:${row.depth}"><button class="wb-file-expand" aria-label="展开目录" tabindex="-1">${row.type === 'dir' ? state.expanded.has(row.path) ? '⌄' : '›' : '·'}</button><span class="wb-file-name">${escape(row.name)}</span><span class="wb-file-size">${row.type === 'dir' ? '目录' : size(row.size)}</span><span class="wb-file-time">${row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span></div>`).join('') + `<div style="height:${(rows.length - end) * 29}px"></div>` : empty}</div>
       ${this.exportId ? '<div class="wb-export" draggable="true">文件已准备好 · 从这里拖到桌面<button data-act="export-dismiss">×</button></div>' : ''}
       ${this.local ? `<div class="wb-local-title"><strong>本地目录</strong><button data-act="local">更换</button><button data-act="local-close">×</button></div><div class="wb-local-path">${escape(this.local.displayPath)}</div><div class="wb-local-list" tabindex="0"><span>将远程所选文件拖到这里下载</span></div>` : ''}`
     this.el.querySelectorAll('[data-act]').forEach(button => button.onclick = () => void this.action(button.dataset.act).catch(error => this.ctx.error(error)))
+    const more = this.el.querySelector('[data-file-more]'); more.onclick = () => this.directoryMenu(more)
     const list = this.el.querySelector('.wb-file-list'); list.scrollTop = state.scrollTop || 0; list.scrollLeft = state.scrollLeft || 0
     list.querySelectorAll('[data-path]').forEach(row => { row.title = row.dataset.path })
     list.onscroll = () => { state.scrollTop = list.scrollTop; state.scrollLeft = list.scrollLeft; if (rows.length > 250 && Math.abs(Math.max(0, Math.floor(list.scrollTop / 29) - 12) - start) > 8) this.render() }
@@ -242,6 +243,24 @@ export class RemoteFiles {
     const handles = await window.enest.localFiles.fromDrop(Array.from(event.dataTransfer.files || []))
     return this.upload(handles, destination, sessionId)
   }
+  directoryActions(item) {
+    return [item('上传文件夹…', 'upload-folder'), item('新建文件夹…', 'new'), item('新建文件…', 'new-file')]
+  }
+  directoryMenu(anchor) {
+    const sessionId = this.session?.sessionId
+    if (!sessionId) return
+    const state = this.state, directory = state.path
+    const snapshot = { state, selected: [], directory, destination: directory }
+    const item = (label, action) => ({ label, onAct: async () => {
+      try {
+        if (this.session?.sessionId !== sessionId) return
+        await this.action(action, snapshot)
+        if (action === 'hidden' && this.session?.sessionId === sessionId) this.el.querySelector('[data-file-more]')?.focus({ preventScroll: true })
+      } catch (error) { this.ctx.error(error) }
+    } })
+    const bounds = anchor.getBoundingClientRect()
+    this.ctx.menu(bounds.left, bounds.bottom + 4, [...this.directoryActions(item), { sep: true }, item(state.hidden ? '不显示隐藏项' : '显示隐藏项', 'hidden')], anchor)
+  }
   menu(event) {
     if (!this.session?.sessionId) return
     const row = event.target.closest('[data-path]'), state=this.state
@@ -252,7 +271,7 @@ export class RemoteFiles {
     if (selected.length) {
       if (selected.length === 1) { if(selected[0].type==='dir')entries.push(item('进入文件夹','open'),item('上传文件到此文件夹…','upload'),item('上传文件夹到此文件夹…','upload-folder'));else entries.push(item('打开 / 编辑','open'),item('只读预览','preview')) }
       entries.push(item(selected.length===1&&selected[0].type==='dir'?'下载整个文件夹…':`下载所选 (${selected.length})`, 'download'), item('准备拖到桌面', 'drag'), { sep: true }, item('复制', 'copy'), item('剪切', 'cut'), item(selected.length > 1 ? '批量重命名…' : '重命名', 'rename'), item('复制路径', 'path'), item('权限…', 'permissions'), item('属性', 'properties'), { sep: true }, item('删除…', 'delete', { danger: true }))
-    } else entries.push(item('上传文件…', 'upload'),item('上传文件夹…','upload-folder'), item('新建文件夹…', 'new'), item('新建文件…', 'new-file'))
+    } else entries.push(item('上传文件…', 'upload'), ...this.directoryActions(item))
     entries.push({ sep: true }, item('粘贴到当前目录', 'paste', { disabled: !this.clipboard }), item('刷新', 'refresh'))
     const bounds=(row||this.el).getBoundingClientRect();this.ctx.menu(event.clientX||bounds.left+8, event.clientY||bounds.top+8, entries)
   }

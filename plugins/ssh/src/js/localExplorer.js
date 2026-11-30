@@ -24,7 +24,7 @@ export function createLocalExplorer(element,{host,session,open,menu,error,format
     const held=state(),id=session().sessionId
     element.innerHTML=`<div class="wb-pane-title"><strong>本机文件</strong><button data-choose-root>${held?'更换目录':'选择目录…'}</button></div>`
     element.querySelector('[data-choose-root]').onclick=act(choose)
-    if (!held) { element.insertAdjacentHTML('beforeend','<div class="pk-empty-state"><strong>选择一个本机目录</strong><p>仅浏览和编辑你选中的目录，不会自动扫描主目录。</p></div>');return }
+    if (!held) { element.insertAdjacentHTML('beforeend','<div class="pk-empty-state" role="status"><strong>未选择目录</strong></div>');return }
     element.insertAdjacentHTML('beforeend',`<div class="wb-file-path"><button data-up ${held.relative?'':'disabled'} aria-label="上一级">↑</button><span class="wb-local-location">${esc(held.directory?.displayPath||held.root.displayPath)}</span><button data-refresh aria-label="刷新">↻</button></div><div class="wb-local-rows" role="list" aria-label="本机文件"></div>`)
     element.querySelector('[data-up]').onclick=act(()=>refresh(held.relative.split('/').slice(0,-1).join('/')));element.querySelector('[data-refresh]').onclick=act(()=>refresh())
     const list=element.querySelector('[role=list]')

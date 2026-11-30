@@ -14,10 +14,11 @@ export async function sshFixture(page, mode = 'shell') {
       'ssh.snippets': [{ id: 'logs', title: '跟踪应用日志', command: 'tail -f /var/log/app.log', tags: ['日志'] }],
       'ssh.ui': { recordHistory: true, selectCopy: false, fontSize: 13 }
     }
-    const listeners = new Map(), sessions = new Map(), beforeClose = []
+    const listeners = new Map(), sessions = new Map(), enterListeners = new Set(), beforeClose = []
     let sequence = 0, currentMode = mode
     window.__data = data; window.__calls = []; window.__toasts = []; window.__sshEcho = true
     window.__emit = (name, value) => { for (const callback of listeners.get(name) || []) callback(value) }
+    window.__enter = value => { for (const callback of enterListeners) callback(value) }
     window.__sshData = (sessionId, value) => window.__emit('ssh.data', { sessionId, data: value })
     const activeId = () => window.SshWorkbenchBridge?.activeSession()?.sessionId
     window.__sshPrompt = (text = '', sessionId = activeId(), integrated = true) => {
@@ -63,7 +64,7 @@ export async function sshFixture(page, mode = 'shell') {
     window.__mode = value => { currentMode = value; window.__onMode?.(value) }
     window.enest = {
       getLaunchMode: () => currentMode, onModeChange: callback => { window.__onMode = callback },
-      onEnter: callback => { window.__enter = callback }, onBeforeClose: callback => { beforeClose.push(callback); window.__beforeClose = () => Promise.all(beforeClose.map(fn => fn())) }, onDestroy: () => () => {},
+      onEnter: callback => { enterListeners.add(callback); return () => enterListeners.delete(callback) }, onBeforeClose: callback => { beforeClose.push(callback); window.__beforeClose = () => Promise.all(beforeClose.map(fn => fn())) }, onDestroy: () => () => {},
       on: (name, callback) => { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback) },
       off: (name, callback) => listeners.get(name)?.delete(callback),
       storage: { get: async key => clone(data[key]), set: async (key, value) => { if (window.__storageFail) throw new Error('存储失败'); data[key] = clone(value); sessionStorage.setItem('ssh-fixture-storage', JSON.stringify(data)); return true }, remove: async key => { delete data[key] } },

@@ -89,9 +89,8 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
         row.append(kind, name, args, detail); list.append(row)
       })
       const help = document.createElement('div'); help.className = 'ssh-command-keys'
-      const choose = document.createElement('span'); choose.textContent = '↑ ↓ 选择 · Enter 填入，不执行'
-      const mode = document.createElement('span'); mode.textContent = 'Esc 收起 · Tab 原生补全'
-      help.append(choose, mode)
+      const choose = document.createElement('span'); choose.textContent = '↑ ↓ 选择 · Enter 填入，不执行 · Esc 收起'
+      help.append(choose)
       if (remoteStatus) { const status = document.createElement('span'); status.className = 'ssh-remote-status'; status.role = 'status'; status.textContent = remoteStatus; help.prepend(status) }
       box.append(list, help); document.body.append(box)
       box.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault() })

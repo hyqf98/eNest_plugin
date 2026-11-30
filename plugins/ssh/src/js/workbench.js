@@ -129,11 +129,10 @@ async function boot() {
      有会话后让位给终端；进入页面即对能免交互登录的服务器建立后台监控连接（不开 shell、
      不进会话表），需要人工的连接只标出来、绝不弹窗。 */
   const overview = document.createElement('section'); overview.className = 'sov'; overview.hidden = true; overview.setAttribute('aria-label', '服务器总览')
-  overview.innerHTML = `<div class="sov-toolbar"><span class="sov-summary"></span><span class="sov-toolbar-end"><button type="button" data-overview-refresh title="重新读取全部服务器">刷新</button></span></div><div class="sov-scroller"><div class="sov-list"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong><p class="pk-empty-hint"></p></div></div>`
+  overview.innerHTML = `<div class="sov-toolbar"><span class="sov-summary"></span><span class="sov-toolbar-end"><button type="button" data-overview-refresh title="重新读取全部服务器">刷新</button></span></div><div class="sov-scroller"><div class="sov-list"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong></div></div>`
   workspace.prepend(overview)
   const overviewEmpty = overview.querySelector('.sov-empty')
   const overviewTitle = overviewEmpty.querySelector('.pk-empty-title')
-  const overviewHint = overviewEmpty.querySelector('.pk-empty-hint')
   let trustedHosts = null
   const monitorApi = () => host?.ssh?.monitor
   const overviewData = createServerOverview({
@@ -163,9 +162,7 @@ async function boot() {
     if (!rows.length) {
       const hasProfiles = store.state.profiles.length > 0
       const title = hasProfiles ? '没有匹配的服务器' : '暂无服务器连接'
-      const hint = hasProfiles ? '调整左侧搜索或取消最近连接筛选。' : '在左侧点击 ＋ 新建连接。'
       if (overviewTitle.textContent !== title) overviewTitle.textContent = title
-      if (overviewHint.textContent !== hint) overviewHint.textContent = hint
     }
     overview.querySelector('[data-overview-refresh]').disabled = !rows.length
     overviewView.render(rows, id => byId[id] || { id })
@@ -249,9 +246,10 @@ async function boot() {
     download:doc=>doc.sessionId.startsWith('local:')?host.localFiles.reveal(doc.handleId):files.download([doc.path]),
   })
   bridge.hasDirtyFile=id=>filePane.hasDirty(id)
-  let layoutFrame=0,focusOnly=false,focusReturn='terminal',settingsOpen=false
+  let layoutFrame=0,focusOnly=false,focusReturn='terminal',settingsOpen=false,settingsReturnFocus=null
   function scheduleLayout(){if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;paintRight();bridge.activeSession()?.term?.fit()})}
-  const navigation = createWorkspaceNavigation({ app, bridge, changeView, openSettings: section => void settings(section), onLayout:scheduleLayout })
+  const navigation = createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings: section => void settings(section), onLayout:scheduleLayout })
+  bridge.navigate = navigation.navigate
 
   /* 右侧工作列：只有进入服务器后才出现（未连接时列里全是空态，纯噪音）。
      用户的显隐偏好记在 ui.rightOpen；quick 小窗放不下并列，改整屏接管。 */
@@ -262,7 +260,7 @@ async function boot() {
     const overlay=shellMode&&width<reserve+260+chrome,visible=!settingsOpen&&!focusOnly&&(shellMode?rightOpen&&(connected()||local&&view==='files')&&(!overlay||toolView):toolView)
     const leftOverlay=local&&!store.state.profiles.length||width<reserve+navigation.width()+chrome+(visible&&!overlay?preferred:0)
     navigation.setRoom(focusOnly||leftOverlay)
-    right.dataset.local=String(local)
+    right.dataset.local=String(local); app.dataset.settingsOpen=String(settingsOpen)
     app.dataset.rightOpen=String(shellMode&&visible&&!overlay);app.dataset.rightOverlay=String(visible&&overlay)
     right.style.maxWidth=!shellMode?'none':overlay?'calc(100% - var(--ssh-rail) - 12px)':`${Math.max(260,width-chrome-reserve-(leftOverlay||store.state.ui.sidebarCollapsed?0:navigation.width()))}px`
     right.hidden = !visible
@@ -279,11 +277,18 @@ async function boot() {
   function toggleFocus(){if(focusOnly){focusOnly=false;changeView(focusReturn)}else{focusReturn=view;focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
   focusButton.onclick=toggleFocus
   function setRightOpen(open) { rightOpen = !!open; if (!rightOpen) filePane.hide(); store.setUi({ rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
-  contextActions.querySelector('[data-side-toggle]').onclick = () => {if(right.hidden){focusOnly=false;changeView('files')}else setRightOpen(false)}
+  function closeToolView(target) {
+    if (target === 'files' && editorPane.classList.contains('open')) return changeView('files')
+    if (mode !== 'quick' && app.dataset.rightOverlay !== 'true') setRightOpen(false)
+    changeView('terminal')
+  }
+  contextActions.querySelector('[data-side-toggle]').onclick = () => {if(right.hidden){focusOnly=false;changeView('files')}else closeToolView()}
 
-  function changeView(next) {
+  function changeView(next, dismissOverlays = true) {
     if (next === 'resources' && bridge.activeSession()?.kind === 'local') return toast('服务器资源仅在 SSH 会话中可用')
     if (next === 'connections') { navigation.revealConnections(); return }
+    if (dismissOverlays) navigation.dismissOverlays()
+    if (next === 'terminal' && overviewPinned) { overviewPinned = false; syncOverviewVisibility() }
     const settingsPage = main.querySelector('.wb-settings-page'); if (settingsPage) settingsPage.hidden = true
     settingsOpen=false;if(next!=='terminal')focusOnly=false
     view = next; app.dataset.view = view; document.documentElement.dataset.sshView = view
@@ -294,8 +299,15 @@ async function boot() {
       if (bridge.activeSession()?.kind==='local') localFiles.render()
       else if (!files.state.entries.length) void files.refresh(); else files.render()
     }
-    if (next === 'resources') { if (mode === 'quick') openTool(tool); else { if (!rightOpen) setRightOpen(true); if (!dock.classList.contains('open')) { dock.classList.add('open'); void loadTool() } dock.scrollIntoView({ block: 'nearest' }) } }
-    if (next === 'terminal') { editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active'); requestAnimationFrame(() => { bridge.activeSession()?.term?.fit(); if (sshIndexedView.isForeground() && !document.hidden) bridge.termFocus() }) }
+    if (next === 'resources') { if (mode !== 'quick' && !rightOpen) setRightOpen(true); dock.classList.add('open'); void loadTool(); dock.scrollIntoView({ block: 'nearest' }) }
+    if (next === 'terminal') {
+      editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active')
+      const opener = document.activeElement
+      requestAnimationFrame(() => {
+        bridge.activeSession()?.term?.fit()
+        if (document.activeElement === opener && view === 'terminal' && !settingsOpen && !(app.dataset.compactNavigation === 'true' && app.dataset.sidebarOpen === 'true') && !document.querySelector('#drawer.open,#ctx-menu.show,.modal-root.show,dialog[open]') && sshIndexedView.isForeground() && !document.hidden) bridge.termFocus()
+      })
+    }
   }
   function setMode(next) {
     mode = next; document.documentElement.dataset.launchMode = mode
@@ -304,8 +316,8 @@ async function boot() {
     navigation.setMode(mode)
     if (mode === 'quick') void host?.ui?.resize?.({ width: 720, height: 420 })
     paintRight()
-    changeView(view)
-    if (!terminalReady() && mode === 'quick') navigation.revealConnections()
+    if (!settingsOpen) changeView(view, false)
+    if (!terminalReady() && mode === 'quick' && !settingsOpen && !app.querySelector('#drawer.open')) navigation.revealConnections()
     bridge.mountActiveTerminal()
     requestAnimationFrame(() => bridge.activeSession()?.term?.fit())
   }
@@ -313,7 +325,7 @@ async function boot() {
   setMode(host?.getLaunchMode?.() || mode)
   contextActions.querySelectorAll('[data-command]').forEach(button => button.onclick = () => safe(() => registry.run(button.dataset.command))())
   dock.querySelectorAll('[data-tool]').forEach(button => button.onclick = () => openTool(button.dataset.tool))
-  dock.querySelector('[data-tool-close]').onclick = () => { dock.classList.remove('open'); bridge.activeSession()?.term?.fit() }
+  dock.querySelector('[data-tool-close]').onclick = () => { dock.classList.remove('open'); if (view === 'resources') changeView(mode === 'quick' ? 'terminal' : 'files'); else bridge.activeSession()?.term?.fit() }
   dock.querySelector('[data-tool-refresh]').onclick = safe(() => loadTool())
   dock.querySelector('input').oninput = () => renderTool()
 
@@ -344,7 +356,7 @@ async function boot() {
   command('split-session', '同一服务器新会话', async () => { const s = bridge.activeSession(), profile = store.findProfile(s?.profileId); if (profile) await bridge.connectProfile(profile, { newSession: true }) }, '', { enabled: connected })
   command('split-horizontal', '左右分屏终端', () => splitTerminal('horizontal'), 'Mod+Shift+\\', { enabled: terminalReady, inEditor: true })
   command('split-vertical', '上下分屏终端', () => splitTerminal('vertical'), '', { enabled: terminalReady })
-  command('unsplit', '合并终端分屏', () => bridge.setTerminalLayout('single'), '', { enabled: terminalReady })
+  command('unsplit', '合并终端分屏', () => bridge.setTerminalLayout('single'), '', { enabled: bridge.canMergeTerminalSplit })
   command('broadcast', '广播命令到多个会话', broadcast, '', { enabled: connected })
   command('export-log', '导出当前终端日志', async () => {
     const session = bridge.activeSession(), buffer = session?.term?.raw?.buffer?.active
@@ -372,7 +384,7 @@ async function boot() {
   const authDialogs = new Map()
   host?.on('ssh.auth', event => {
     let answered = false
-    const dialog = createDialog({ title: `服务器认证 · ${event.host}`, content: `<p>${esc(event.instructions || '请输入服务器请求的认证信息；回答只用于本次连接。')}</p><form class="wb-settings-form">${event.prompts.map((p,i) => `<label>${esc(p.prompt)}<input data-answer="${i}" type="${p.echo ? 'text' : 'password'}" autocomplete="off" required></label>`).join('')}<button class="btn primary">继续连接</button></form>`, onClose: () => { authDialogs.delete(event.sessionId); if (!answered) void request('auth.respond', { id: event.challengeId }).catch(() => {}) } })
+    const dialog = createDialog({ title: `服务器认证 · ${event.host}`, content: `${event.instructions ? `<p>${esc(event.instructions)}</p>` : ''}<form class="wb-settings-form">${event.prompts.map((p,i) => `<label>${esc(p.prompt)}<input data-answer="${i}" type="${p.echo ? 'text' : 'password'}" autocomplete="off" required></label>`).join('')}<button class="btn primary">继续连接</button></form>`, onClose: () => { authDialogs.delete(event.sessionId); if (!answered) void request('auth.respond', { id: event.challengeId }).catch(() => {}) } })
     authDialogs.set(event.sessionId, dialog)
     dialog.body.querySelector('form').onsubmit = formEvent => { formEvent.preventDefault(); void safe(async () => { const answers = [...dialog.body.querySelectorAll('[data-answer]')].map(input => input.value); await request('auth.respond', { id: event.challengeId, answers }); answered = true; dialog.close() })() }
     dialog.body.querySelector('input')?.focus()
@@ -382,7 +394,7 @@ async function boot() {
   async function splitTerminal(layout) {
     const original = bridge.activeSession()
     const others = [...bridge.sessions.values()].filter(s => s !== original && s.sessionId)
-    const dialog = createDialog({ title: layout === 'horizontal' ? '左右分屏' : '上下分屏', content: `<p>选择另一会话并排显示；每个终端独立输入。</p><select class="wb-split-target"><option value="new">为当前服务器新建会话</option>${others.map(s => `<option value="${esc(s.tabId)}">${esc(s.title || store.findProfile(s.profileId)?.name || s.profileId)}</option>`).join('')}</select><button class="btn primary" data-split>分屏</button>` })
+    const dialog = createDialog({ title: layout === 'horizontal' ? '左右分屏' : '上下分屏', content: `<label>另一侧会话<select class="wb-split-target"><option value="new">${original.kind === 'local' ? '新建本机终端' : '为当前服务器新建会话'}</option>${others.map(s => `<option value="${esc(s.tabId)}">${esc(s.title || store.findProfile(s.profileId)?.name || s.profileId)}</option>`).join('')}</select></label><button class="btn primary" data-split>分屏</button>` })
     dialog.body.querySelector('[data-split]').onclick = safe(async () => {
       const value = dialog.body.querySelector('select').value; dialog.close()
       const next = value === 'new' ? original.kind === 'local' ? await bridge.openLocal() : await bridge.connectProfile(store.findProfile(original.profileId), { newSession: true }) : bridge.sessions.get(value)
@@ -405,7 +417,7 @@ async function boot() {
 
   function palette(kind = 'all') {
     let current = 0, items = []
-    const dialog = createDialog({ title: kind === 'history' ? '命令历史' : '快捷命令', className: 'wb-palette', content: '<input class="wb-palette-search" placeholder="搜索操作、常用命令或历史" aria-label="搜索命令"><div class="wb-palette-items" role="listbox"></div><small>↑ ↓ 循环选择 · Enter 选择 · Esc 关闭。历史与常用命令只填入，不自动执行。</small>' })
+    const dialog = createDialog({ title: kind === 'history' ? '命令历史' : '快捷命令', className: 'wb-palette', content: '<input class="wb-palette-search" placeholder="搜索操作、常用命令或历史" aria-label="搜索命令"><div class="wb-palette-items" role="listbox"></div><details class="ssh-inline-help"><summary>键盘操作</summary><p><kbd>↑</kbd> <kbd>↓</kbd> 循环选择，<kbd>Enter</kbd> 确认，<kbd>Esc</kbd> 关闭。历史与常用命令只填入，不自动执行。</p></details>' })
     const input = dialog.body.querySelector('input'), list = dialog.body.querySelector('[role=listbox]')
     function render() {
       const q = input.value.toLowerCase(), profileId = bridge.activeSession()?.profileId
@@ -439,7 +451,7 @@ async function boot() {
   }
   async function broadcast() {
     const sessions = [...bridge.sessions.values()].filter(s => s.kind !== 'local' && s.sessionId && s.status === 'connected')
-    const dialog = createDialog({ title: '广播命令', content: `<p>独立执行通道，逐台返回结果；不会修改当前交互终端输入。</p><div class="wb-broadcast-targets">${sessions.map(s => `<label><input type="checkbox" value="${esc(s.sessionId)}">${esc(store.findProfile(s.profileId)?.name || s.profileId)}</label>`).join('')}</div><textarea class="wb-broadcast-command" rows="4" placeholder="输入要执行的命令"></textarea><button class="btn primary" data-run>执行到所选服务器</button><pre class="wb-inspect" data-result></pre>` })
+    const dialog = createDialog({ title: '广播命令', content: `<div class="wb-broadcast-targets" role="group" aria-label="目标服务器">${sessions.map(s => `<label><input type="checkbox" value="${esc(s.sessionId)}">${esc(store.findProfile(s.profileId)?.name || s.profileId)}</label>`).join('')}</div><textarea class="wb-broadcast-command" rows="4" placeholder="输入要执行的命令" aria-label="广播命令"></textarea><button class="btn primary" data-run>执行到所选服务器</button><pre class="wb-inspect" data-result></pre>` })
     dialog.body.querySelector('[data-run]').onclick = safe(async () => {
       const targets = [...dialog.body.querySelectorAll('input:checked')].map(x => x.value), commandText = dialog.body.querySelector('textarea').value.trim()
       if (!targets.length || !commandText) throw new Error('请选择目标服务器并输入命令')
@@ -454,13 +466,9 @@ async function boot() {
   }
 
   function openTool(next) {
-    filePane.hide()
-    tool = next; dock.classList.add('open')
+    tool = next
     dock.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool))
-    // 壳模式：工具坞常驻右列，直接就地切换；quick 小窗空间不足，非历史/传输类工具转整屏。
-    if ((mode==='quick' || right.hidden) && view!=='resources') { changeView('resources');if(mode!=='quick')void loadTool();return }
-    if (mode !== 'quick' && !rightOpen) setRightOpen(true)
-    void loadTool(); bridge.activeSession()?.term?.fit()
+    changeView('resources')
   }
   const transferStatuses = new Map()
   async function loadTool(silent = false) {
@@ -477,7 +485,7 @@ async function boot() {
         }
       }
       else if (selectedTool === 'tunnels') data = await request('tunnel.list')
-      else if (!connected()) { toolData = []; body.innerHTML = '<div class="pk-empty-state"><strong class="pk-empty-title">尚未连接服务器</strong><p class="pk-empty-hint">连接后查看资源列表。</p></div>'; return }
+      else if (!connected()) { toolData = []; body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">尚未连接服务器</strong></div>'; return }
       else {
         ;[data, platform] = await Promise.all([request(`system.${selectedTool}`, { sessionId }), lastSample ? Promise.resolve(lastSample) : request('system.snapshot', { sessionId })])
       }
@@ -497,7 +505,7 @@ async function boot() {
     const noMatches = !!(toolData.length && query)
     dock.querySelector('.wb-tool-status').textContent = `${data.length} 项${lastSample?.platform ? ' · ' + ({ linux: 'Linux', darwin: 'macOS', win32: 'Windows' })[lastSample.platform] : ''}`
     if (tool === 'tunnels') {
-      body.innerHTML = `<div class="wb-table-actions"><button data-create-tunnel ${connected() ? '' : 'disabled'}>新建隧道</button><small>本地与远程监听均仅绑定 127.0.0.1</small></div>` + (data.length ? table(['方向', '本地端口', '目标', '操作'], data.map(x => `<tr><td>${x.direction === 'local' ? '本地转发' : '远程转发'}</td><td>${x.localPort}</td><td>${esc(x.remoteHost)}:${x.remotePort}</td><td><button data-close-tunnel="${esc(x.id)}">关闭</button></td></tr>`)) : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的隧道' : '暂无隧道'}</strong></div>`)
+      body.innerHTML = `<div class="wb-table-actions"><button data-create-tunnel ${connected() ? '' : 'disabled'}>新建隧道</button></div>` + (data.length ? table(['方向', '本地端口', '目标', '操作'], data.map(x => `<tr><td>${x.direction === 'local' ? '本地转发' : '远程转发'}</td><td>${x.localPort}</td><td>${esc(x.remoteHost)}:${x.remotePort}</td><td><button data-close-tunnel="${esc(x.id)}">关闭</button></td></tr>`)) : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的隧道' : '暂无隧道'}</strong></div>`)
       body.querySelector('[data-create-tunnel]').onclick = newTunnel
       body.querySelectorAll('[data-close-tunnel]').forEach(b => b.onclick = safe(async () => { await request('tunnel.close', { id: b.dataset.closeTunnel }); await loadTool() })); return
     }
@@ -531,7 +539,7 @@ async function boot() {
   }
   function newTunnel() {
     const sessionId = bridge.activeSession()?.sessionId
-    const dialog = createDialog({ title: '新建 SSH 隧道', content: '<form class="wb-settings-form"><label>方向<select name="direction"><option value="local">本地 → 服务器</option><option value="remote">服务器 → 本地</option></select></label><label>本地端口<input name="localPort" type="number" min="1" max="65535" required value="13306"></label><label>远程目标主机<input name="remoteHost" value="127.0.0.1" required></label><label>远程端口<input name="remotePort" type="number" min="1" max="65535" required value="3306"></label><small>反向转发目标固定为本机 127.0.0.1。若目标拒绝转发，请检查 sshd 配置。</small><button class="btn primary" type="submit">建立隧道</button></form>' })
+    const dialog = createDialog({ title: '新建 SSH 隧道', content: '<form class="wb-settings-form"><label>方向<select name="direction"><option value="local">本地 → 服务器</option><option value="remote">服务器 → 本地</option></select></label><label>本地端口<input name="localPort" type="number" min="1" max="65535" required value="13306"></label><label>远程目标主机<input name="remoteHost" value="127.0.0.1" required></label><label>远程端口<input name="remotePort" type="number" min="1" max="65535" required value="3306"></label><details class="ssh-inline-help"><summary>监听范围</summary><p>本地与远端监听均仅绑定 127.0.0.1；反向转发目标固定为本机 127.0.0.1。若转发被拒绝，请检查 sshd 配置。</p></details><button class="btn primary" type="submit">建立隧道</button></form>' })
     dialog.body.querySelector('form').onsubmit = event => { event.preventDefault(); void safe(async () => { const values = Object.fromEntries(new FormData(event.target)); await request('tunnel.open', { sessionId, ...values, localPort: Number(values.localPort), remotePort: Number(values.remotePort) }); dialog.close(); await loadTool() })() }
   }
 
@@ -575,6 +583,11 @@ async function boot() {
     statusbar.querySelector('.wb-connection-state').textContent = session ? `${session.title || profile?.name || session.profileId} · ${session.status === 'connected' ? (session.target?.shell || '已连接') : session.status === 'connecting' ? '连接中' : '未连接'}` : '未连接'
     statusbar.querySelector('.wb-connection-state').title = statusbar.querySelector('.wb-connection-state').textContent
     const changed = key !== activeKey
+    if ((view === 'resources' && !connected()) || (view === 'files' && !terminalReady())) {
+      if (settingsOpen) { view = 'terminal'; app.dataset.view = view; document.documentElement.dataset.sshView = view }
+      else changeView('terminal', false)
+    }
+    navigation.syncRail()
     const liveIds=new Set([...bridge.sessions.values()].map(item=>item.sessionId).filter(Boolean));filePane.sync(liveIds);localFiles.sync(liveIds);files.sync(liveIds)
     publishResourceState({
       sessionId: remoteSession()?.sessionId || null,
@@ -593,7 +606,7 @@ async function boot() {
       void sample()
       if (dock.classList.contains('open')) void loadTool()
     }
-    if (event?.detail?.connected) { if (app.dataset.compactNavigation === 'true') navigation.closeConnections(false); changeView('terminal') }
+    if (event?.detail?.connected && !settingsOpen && !app.querySelector('#drawer.open')) changeView('terminal')
   }
   window.addEventListener('ssh-workspace-change', onWorkspaceChange)
   host?.on('ssh.exit', () => setTimeout(onWorkspaceChange, 0))
@@ -661,21 +674,21 @@ async function boot() {
   }
 
   async function settings(section = 'terminal') {
-    filePane.hide(); if (mode==='quick' && ['files','resources'].includes(view)) changeView('terminal')
+    navigation.dismissOverlays(); filePane.hide()
+    if (!settingsOpen || !document.activeElement?.closest('.wb-settings-page')) settingsReturnFocus = document.activeElement
     settingsOpen=true;paintRight()
     let existing = document.querySelector('.wb-settings-page'); if (existing) { existing.hidden = false; navigation.setView('settings'); existing.querySelector(`[data-section="${section}"]`)?.click(); existing.querySelector('[data-back]').focus(); return }
-    const returnFocus = document.activeElement
     const page = document.createElement('section'); page.className = 'wb-settings-page'; page.setAttribute('aria-label', 'SSH 设置'); main.append(page); navigation.setView('settings')
-    page.innerHTML = `<header><button data-back>← 返回工作区</button><strong>SSH 设置</strong><span>仅作用于 SSH 插件</span></header><div class="wb-settings-layout"><nav>${[['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']].map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
+    page.innerHTML = `<header><button data-back>← 返回工作区</button><strong>SSH 设置</strong></header><div class="wb-settings-layout"><nav>${[['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']].map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
     const content = page.querySelector('.wb-settings-content')
-    const close = () => { page.hidden = true;settingsOpen=false;paintRight(); navigation.setView(view); if (returnFocus?.isConnected) returnFocus.focus(); else bridge.termFocus() }
+    const close = () => { page.hidden = true;settingsOpen=false;paintRight(); navigation.setView(view); if (settingsReturnFocus?.isConnected && settingsReturnFocus.checkVisibility()) settingsReturnFocus.focus({preventScroll:true}); else bridge.termFocus() }
     page.querySelector('[data-back]').onclick = close
     page.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } })
     async function show(next) {
       section = next; navigation.setView(next === 'library' ? 'library' : 'settings'); page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
       if (next === 'appearance') {
         const paper = normalizePaper(store.state.ui.paper)
-        content.innerHTML = `<h2>界面主题</h2><p>纸感手绘主题：墨色描边与纸面色板，仅作用于 SSH 插件界面；终端区保持等宽字体与自身底色。「跟随明暗」在浅色环境用白纸、深色环境用墨纸。</p><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="wb-theme-copy"><strong>${item.label}</strong><small>${item.desc}</small></span></button>`).join('')}</div><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随壳子主题配色（关闭后使用本插件纸面色板）</label></form>`
+        content.innerHTML = `<h2>界面主题</h2><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><strong>${item.label}</strong></button>`).join('')}</div><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随 eNest 主题配色</label></form>`
         content.querySelectorAll('[data-paper-option]').forEach((button) => button.onclick = () => {
           const next2 = normalizePaper(button.dataset.paperOption)
           store.setUi({ paper: next2 }, true)
@@ -689,12 +702,12 @@ async function boot() {
       if (next === 'completion') renderCompletionSettings(content, { store, toast, openLibrary:() => show('library') })
       if (next === 'library') renderPackLibrary(content,{ library:bridge.library,host,confirm:bridge.confirmDialog,menu:bridge.showContextMenu,copy:bridge.api.copyText })
       if (next === 'terminal') {
-        content.innerHTML = `<h2>终端与历史</h2><form class="wb-settings-form"><label>终端字号<input name="fontSize" type="number" min="10" max="28" value="${store.state.ui.fontSize || 13}"></label><label><input type="checkbox" name="selectCopy" ${store.state.ui.selectCopy ? 'checked' : ''}>选中后复制</label><label><input type="checkbox" name="recordHistory" ${store.state.ui.recordHistory ? 'checked' : ''}>记录增强提示识别到的命令历史</label><label><input type="checkbox" name="maskHistory" ${store.state.ui.maskHistory ? 'checked' : ''}>历史中的常见密钥字段脱敏</label><p>历史仅采集明确的 Bash / Zsh 命令提示符。密码提示和全屏程序不参与采集。</p><button class="btn primary" type="submit">保存</button></form>`
-        const form=content.querySelector('form'); form.querySelector('[type=submit]').insertAdjacentHTML('beforebegin',`<label><input type="checkbox" name="openFileCommands" ${store.state.ui.openFileCommands?'checked':''}>在侧栏打开单文件 cat / vim 等命令</label><small>默认保留原生 shell。开启后，只接管空闲 Bash / Zsh 中的单个字面路径；管道、选项与多文件命令仍在终端运行。也可按 ${mac?'⌘':'Ctrl'}+Shift+O 单次打开。</small>`)
+        content.innerHTML = `<h2>终端与历史</h2><form class="wb-settings-form"><label>终端字号<input name="fontSize" type="number" min="10" max="28" value="${store.state.ui.fontSize || 13}"></label><label><input type="checkbox" name="selectCopy" ${store.state.ui.selectCopy ? 'checked' : ''}>选中后复制</label><label><input type="checkbox" name="recordHistory" ${store.state.ui.recordHistory ? 'checked' : ''}>记录识别到的命令历史</label><label><input type="checkbox" name="maskHistory" ${store.state.ui.maskHistory ? 'checked' : ''}>历史中的常见密钥字段脱敏</label><label><input type="checkbox" name="openFileCommands" ${store.state.ui.openFileCommands?'checked':''}>在侧栏打开单文件 cat / vim 等命令</label><button class="btn primary" type="submit">保存</button></form><details class="ssh-inline-help"><summary>历史采集与侧栏文件范围</summary><p>历史仅采集识别到的 Bash / Zsh 命令提示符，跳过密码输入和全屏程序。</p><p>侧栏打开仅接管空闲 Bash / Zsh 中的单个字面路径；管道、选项和多文件命令仍在终端执行。也可按 <kbd>${mac?'⌘':'Ctrl'}+Shift+O</kbd> 单次打开。</p></details>`
+        const form=content.querySelector('form')
         form.onsubmit = event => { event.preventDefault(); store.setUi({ fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))), selectCopy: form.selectCopy.checked, recordHistory: form.recordHistory.checked, maskHistory: form.maskHistory.checked, openFileCommands:form.openFileCommands.checked }, true); for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize); toast('设置已保存') }
       }
       if (next === 'shortcuts') {
-        content.innerHTML = `<h2>快捷键</h2><p>当前平台使用 ${mac ? 'Command / Option' : 'Ctrl / Alt'}。点击输入框后按新组合键；Backspace 清除。系统保留组合与终端原生 Ctrl 键不应覆盖。</p><div class="wb-shortcut-list">${registry.list().map(command => `<label><span>${esc(command.label)}</span><input readonly data-binding="${command.id}" value="${esc(displaySshShortcut(registry.shortcut(command.id), mac))}" placeholder="未设置"></label>`).join('')}</div><button data-reset>恢复默认快捷键</button><h3>远端 shell 常用快捷键</h3><p><kbd>Ctrl+C</kbd> 中断 · <kbd>Ctrl+D</kbd> EOF / 退出 · <kbd>Ctrl+Z</kbd> 挂起 · <kbd>Ctrl+L</kbd> 清屏<br><kbd>Ctrl+A / E</kbd> 行首 / 行尾 · <kbd>Ctrl+U / K</kbd> 删至行首 / 行尾 · <kbd>Ctrl+W</kbd> 删前词 · <kbd>Ctrl+R</kbd> 搜索历史</p><small>这些按键原样发送给服务器；实际行为由远端 shell 决定。</small>`
+        content.innerHTML = `<h2>快捷键</h2><details class="ssh-inline-help"><summary>修改方法与常用按键</summary><p>聚焦输入框后按组合键；按 <kbd>Backspace</kbd> 清除。此平台使用 ${mac ? 'Command / Option' : 'Ctrl / Alt'}，系统及终端保留键不可覆盖。</p><p>文件编辑：<kbd>Ctrl / ⌘ + S</kbd> 保存，写入前校验文件版本。</p><p>远端 shell：<kbd>Ctrl+C</kbd> 中断 · <kbd>Ctrl+D</kbd> EOF / 退出 · <kbd>Ctrl+Z</kbd> 挂起 · <kbd>Ctrl+L</kbd> 清屏<br><kbd>Ctrl+A / E</kbd> 行首 / 行尾 · <kbd>Ctrl+U / K</kbd> 删至行首 / 行尾 · <kbd>Ctrl+W</kbd> 删前词 · <kbd>Ctrl+R</kbd> 搜索历史。实际行为由远端 shell 决定。</p></details><div class="wb-shortcut-list">${registry.list().map(command => `<label><span>${esc(command.label)}</span><input readonly data-binding="${command.id}" value="${esc(displaySshShortcut(registry.shortcut(command.id), mac))}" placeholder="未设置"></label>`).join('')}</div><button data-reset>恢复默认快捷键</button>`
         content.querySelectorAll('[data-binding]').forEach(input => input.onkeydown = event => {
           event.preventDefault(); event.stopPropagation(); if (event.isComposing || ['Meta','Control','Shift','Alt'].includes(event.key)) return
           const value = event.key === 'Backspace' && !event.metaKey && !event.ctrlKey ? '' : [event.metaKey || event.ctrlKey ? 'Mod' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', event.code === 'Space' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join('+')
@@ -704,12 +717,12 @@ async function boot() {
         content.querySelector('[data-reset]').onclick = () => { registry.bindings = {}; prefs.shortcuts = {}; void host.storage.set(PREFERENCES, prefs); void show('shortcuts') }
       }
       if (next === 'monitor') {
-        content.innerHTML = `<h2>资源采集</h2><form class="wb-settings-form"><label>刷新间隔<select name="interval">${[2000,5000,10000,30000].map(n => `<option value="${n}" ${Number(prefs.monitorInterval) === n ? 'selected' : ''}>${n / 1000} 秒</option>`).join('')}</select></label><p>打开工作台时，会对所有已保存的服务器读取资源：能直接登录的后台连接，需要密码、私钥授权或双因素的只标记出来，不会弹出任何窗口。有终端会话的服务器沿用该连接，不重复登录。CPU 与网络速率按服务器独立计算。</p><button class="btn primary">保存</button></form>`
+        content.innerHTML = `<h2>资源采集</h2><form class="wb-settings-form"><label>刷新间隔<select name="interval">${[2000,5000,10000,30000].map(n => `<option value="${n}" ${Number(prefs.monitorInterval) === n ? 'selected' : ''}>${n / 1000} 秒</option>`).join('')}</select></label><button class="btn primary">保存</button></form><details class="ssh-inline-help"><summary>采集范围</summary><p>打开工作台后，在后台读取可直接登录的已保存服务器，已有终端会话时复用该连接。需要密码、私钥授权或双因素时只标记，不弹窗。CPU 与网络速率按服务器独立计算。</p></details>`
         content.querySelector('form').onsubmit = event => { event.preventDefault(); applyMonitorInterval(Number(event.target.interval.value)); void host.storage.set(PREFERENCES, prefs); toast('刷新间隔已更新') }
       }
       if (next === 'trust') {
-        content.innerHTML = '<h2>可信服务器</h2><p>首次连接记录指纹，后续指纹变化会阻止连接。移除前请通过其他渠道核实服务器身份。</p>'
-        try { const hosts = await request('trust.list'); content.insertAdjacentHTML('beforeend', hosts.length ? table(['主机','指纹','首次连接','操作'], hosts.map((x,i) => `<tr><td>${esc(x.host)}:${x.port}</td><td><code>${esc(x.fingerprint)}</code></td><td>${new Date(x.firstSeen).toLocaleString()}</td><td><button data-forget="${i}">移除</button></td></tr>`)) : '<div class="wb-empty">尚无信任记录</div>'); content.querySelectorAll('[data-forget]').forEach(button => button.onclick = safe(async () => { const item = hosts[Number(button.dataset.forget)]; if (!await bridge.confirmDialog(`移除 ${item.host}:${item.port} 的已保存指纹？下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })) return; await request('trust.remove', { name: `${item.host}:${item.port}`, confirmed: true }); await show('trust') })) } catch (e) { content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`) }
+        content.innerHTML = '<h2>可信服务器</h2><details class="ssh-inline-help"><summary>指纹校验说明</summary><p>首次信任时记录服务器指纹，后续指纹变化会阻止连接。</p></details>'
+        try { const hosts = await request('trust.list'); content.insertAdjacentHTML('beforeend', hosts.length ? table(['主机','指纹','首次连接','操作'], hosts.map((x,i) => `<tr><td>${esc(x.host)}:${x.port}</td><td><code>${esc(x.fingerprint)}</code></td><td>${new Date(x.firstSeen).toLocaleString()}</td><td><button data-forget="${i}">移除</button></td></tr>`)) : '<div class="wb-empty">尚无信任记录</div>'); content.querySelectorAll('[data-forget]').forEach(button => button.onclick = safe(async () => { const item = hosts[Number(button.dataset.forget)]; if (!await bridge.confirmDialog(`移除 ${item.host}:${item.port} 的已保存指纹？请先通过其他渠道核实服务器身份。下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })) return; await request('trust.remove', { name: `${item.host}:${item.port}`, confirmed: true }); await show('trust') })) } catch (e) { content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`) }
       }
     }
     page.querySelectorAll('[data-section]').forEach(button => button.onclick = () => void show(button.dataset.section))

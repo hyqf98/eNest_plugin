@@ -55,6 +55,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   let followShellTheme = true
   let ctxCloseHandler = null
   let ctxReturnFocus = null
+  let ctxAnchor = null
   let ctxBookmark=null
 
   /* ========== utils ========== */
@@ -114,6 +115,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
   /* ========== context menu ========== */
   function closeContextMenu(restoreFocus = false) {
     const menu = $('ctx-menu')
+    ctxAnchor?.setAttribute('aria-expanded', 'false'); ctxAnchor = null
     if (menu) {
       menu.classList.remove('show')
       menu.hidden = true
@@ -129,10 +131,11 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     ctxBookmark=null;ctxReturnFocus=null
   }
 
-  function showContextMenu(x, y, items) {
+  function showContextMenu(x, y, items, anchor = null) {
     const menu = $('ctx-menu')
     if (!menu || !items || !items.length) return
     closeContextMenu()
+    ctxAnchor = anchor; ctxAnchor?.setAttribute('aria-expanded', 'true')
     ctxReturnFocus = document.activeElement
     if(ctxReturnFocus?.closest('.ssh-inline-draft')&&activeSession()?.draft?.active)ctxBookmark={owner:activeSession(),selection:activeSession().draft.rememberSelection()}
 
@@ -184,7 +187,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     }
 
     ctxCloseHandler = (ev) => {
-      if (menu.contains(ev.target)) return
+      if (menu.contains(ev.target) || ev.type === 'click' && ctxAnchor?.contains(ev.target)) return
       closeContextMenu()
     }
     const listener=ctxCloseHandler
@@ -200,6 +203,12 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!el) return
     const r = el.getBoundingClientRect()
     showContextMenu(r.left, r.bottom + 4, items)
+  }
+
+  function showRailMore(el) {
+    if (ctxAnchor === el) return closeContextMenu(true)
+    const bounds = el.getBoundingClientRect()
+    showContextMenu(bounds.right + 6, bounds.top, sideMoreItems(), el)
   }
 
   function bindCtx(el, builder) {
@@ -241,6 +250,8 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     const drawer = $('drawer')
     const scrim = $('drawer-scrim')
     const isOpen = !!open
+    const changed = !!drawer && drawer.classList.contains('open') !== isOpen
+    const returnToRail = changed && !isOpen && (drawer.contains(document.activeElement) || document.activeElement === scrim)
     if (drawer) {
       drawer.classList.toggle('open', isOpen)
       drawer.setAttribute('aria-hidden', isOpen ? 'false' : 'true')
@@ -250,16 +261,18 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     // 抽屉盖在终端区之上（z-index:40 > term-search 所在层）；
     // 打开时收起终端搜索浮层，关闭时恢复，避免搜索 UI 半截被埋在抽屉下
     if (isOpen && termSearch.visible) closeTermSearch()
-    document.querySelectorAll('#rail-drawer, [data-navigation="history"], [data-navigation="snippets"]').forEach((button) => {
-      button.classList.toggle('active', isOpen && (!button.dataset.navigation || button.dataset.navigation === store.state.ui.rightTab))
-    })
+    $('rail-drawer')?.classList.toggle('active', isOpen)
+    if (changed) drawer.dispatchEvent(new Event('toggle'))
+    if (returnToRail) document.querySelector('[data-navigation="history"],#rail-drawer')?.focus({preventScroll:true})
     if (persist !== false) store.setUi({ drawerOpen: isOpen })
   }
 
-  function openCollection(tab) {
+  function openCollection(tab = store.state.ui.rightTab || 'history') {
     const open = $('drawer').classList.contains('open') && store.state.ui.rightTab === tab
-    store.setUi({ rightTab: tab }); renderRight(); setDrawerOpen(!open)
-    if (!open) (isQuickSurface() ? document.querySelector('.drawer-tabs .active') : $('right-search'))?.focus()
+    if (open) return setDrawerOpen(false)
+    store.setUi({ rightTab: tab }); renderRight(); setDrawerOpen(true)
+    const target = isQuickSurface() ? document.querySelector('.drawer-tabs .active') : $('right-search')
+    target?.focus({preventScroll:true})
   }
 
   function toggleDrawer() {
@@ -355,7 +368,8 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     const p = id ? store.findProfile(id) : null
     if (!p) {
       bar.hidden = true
-      bar.innerHTML = ''
+      bar.replaceChildren()
+      bar.onclick = null
       return
     }
     bar.hidden = false
@@ -511,39 +525,23 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       if (s) setActiveTab(s.tabId)
       renderRight()
     },
-    async toggleMetricsFor(id) {
-      let s = Array.from(sessions.values()).find((x) => x.profileId === id)
-      if (!s) {
-        const p = store.findProfile(id)
-        if (!p) return
-        s = ensureSession(p.id)
-      }
-      if (s.tabId !== activeSessionId) setActiveTab(s.tabId)
-      store.setUi({ centerTab: 'metrics' })
-      renderCenterTabs()
-      if (s.metricsOn) {
-        await stopMetrics(s)
-        store.setUi({ monitorOn: false })
-      } else if (s.sessionId) {
-        syncMetricsInterval()
-        await startMetrics(s)
-      } else {
-        toast('请先连接', 'warn')
-      }
-      renderMetrics()
-    },
-    openSftpFor(id) {
-      const s = Array.from(sessions.values()).find((x) => x.profileId === id)
-      if (s) setActiveTab(s.tabId)
-      store.setUi({ centerTab: 'sftp' })
-      renderCenterTabs()
-      renderSftp()
-    },
+  }
+
+  function sessionToolItems(session) {
+    const sessionId = session?.sessionId, local = session?.kind === 'local'
+    const live = () => !!sessionId && session.status === 'connected' && sessions.get(session.tabId) === session && session.sessionId === sessionId
+    return [['resources','监控'],['files',local ? '本机文件' : 'SFTP']].map(([view,label]) => ({ label, disabled: !live() || local && view === 'resources', onAct: () => {
+      if (!live()) return toast('该会话已断开，请先重新连接', 'warn')
+      if (session.tabId !== activeSessionId) setActiveTab(session.tabId)
+      return window.SshWorkbenchBridge?.navigate?.(view)
+    } }))
   }
 
   function profileMenuItems(profileId) {
     const p = store.findProfile(profileId)
     if (!p) return null
+    const connected = session => session?.profileId === profileId && session.status === 'connected'
+    const target = connected(activeSession()) ? activeSession() : [...sessions.values()].find(connected)
     return [
       { primary: true, label: '连接', onAct: () => void actions.connectProfileById(profileId) },
       { label: '终端', onAct: () => void actions.openTerminalFor(profileId) },
@@ -555,8 +553,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       { label: '历史', onAct: () => actions.viewHistoryFor(profileId) },
       { label: '移动分组', onAct: () => void actions.moveProfileToGroup(profileId) },
       { label: '复制命令', onAct: () => void actions.copySshCommand(profileId) },
-      { label: '监控', onAct: () => void actions.toggleMetricsFor(profileId) },
-      { label: 'SFTP', onAct: () => actions.openSftpFor(profileId) },
+      ...sessionToolItems(target),
       { label: '导出', onAct: () => void actions.exportOneProfile(profileId) },
     ]
   }
@@ -688,8 +685,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       { label: '关闭', danger: true, onAct: () => void closeTab(tabId) },
       { sep: true },
       { label: '历史', onAct: () => actions.viewHistoryFor(s.profileId) },
-      { label: '监控', onAct: () => void actions.toggleMetricsFor(s.profileId) },
-      { label: 'SFTP', onAct: () => actions.openSftpFor(s.profileId) },
+      ...sessionToolItems(s),
     ]
   }
 
@@ -778,16 +774,17 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
         onAct: () => {
           store.setUi({ filterRecent: !store.state.ui.filterRecent })
           renderLeft()
+          window.SshWorkbenchBridge?.navigate?.('connections')
         },
       },
       { sep: true },
-      { label: '历史与常用', onAct: () => toggleDrawer() },
+      { label: '历史与常用', onAct: () => openCollection() },
       { label: '导出', onAct: () => void exportAssets(true) },
       { label: '导入', onAct: () => void importAssets() },
       { sep: true },
       {
         label: '重连',
-        disabled: !s,
+        disabled: !s || s.status === 'connecting' || s.kind === 'local' && !!s.sessionId,
         onAct: () => { if (!s || sessions.get(s.tabId) !== s) return; setActiveTab(s.tabId); void connectActive(true) },
       },
       {
@@ -798,26 +795,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
           await disconnectSession(s)
         },
       },
-      {
-        label: '监控',
-        disabled: !s,
-        onAct: () => {
-          if (!s) return
-          store.setUi({ centerTab: 'metrics' })
-          renderCenterTabs()
-          renderMetrics()
-        },
-      },
-      {
-        label: 'SFTP',
-        disabled: !s,
-        onAct: () => {
-          if (!s) return
-          store.setUi({ centerTab: 'sftp' })
-          renderCenterTabs()
-          renderSftp()
-        },
-      },
+      ...sessionToolItems(s),
       { label: '字号 +', onAct: () => bumpFont(1) },
       { label: '字号 −', onAct: () => bumpFont(-1) },
     ]
@@ -1145,6 +1123,10 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     mountActiveTerminal()
   }
 
+  function canMergeTerminalSplit() {
+    return ['horizontal', 'vertical'].includes($('panel-term')?.dataset.layout)
+  }
+
   function mountActiveTerminal() {
     const panel = $('panel-term'), active = activeSession()
     if (!panel) return
@@ -1156,12 +1138,17 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     }
     if (!ids.length && active) ids = [active.tabId]
     if (!compact && terminalLayout !== 'single' && JSON.stringify(ids) !== JSON.stringify(splitTabs)) { splitTabs = ids; persistWorkspace() }
+    panel.dataset.layout = active && ids.length > 1 ? terminalLayout : 'single'
+    const tabs = $('session-tabs'), merge = tabs?.querySelector('[data-terminal-command="unsplit"]')
+    if (merge) {
+      const hide = !canMergeTerminalSplit(), restoreFocus = hide && document.activeElement === merge
+      merge.hidden = hide
+      if (restoreFocus) tabs.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })
+    }
     if (!active) {
-      panel.dataset.layout = 'single'
-      panel.innerHTML = '<div class="term-wrap" id="term-wrap"><div class="term-empty pk-empty-state"><strong class="pk-empty-title">暂无终端会话</strong><p class="pk-empty-hint">从连接面板选择服务器，或用标签栏的 ＋ 新建终端。</p></div></div>'
+      panel.innerHTML = '<div class="term-wrap" id="term-wrap"><div class="term-empty pk-empty-state"><strong class="pk-empty-title">暂无终端会话</strong></div></div>'
       ensureCompletionLayer($('term-wrap')); return
     }
-    panel.dataset.layout = ids.length > 1 ? terminalLayout : 'single'
     // Keep terminal instances and DOM alive; only move their wrapper when splitting.
     const wrappers = new Map([...panel.querySelectorAll('[data-term-wrapper]')].map(el => [el.dataset.termWrapper, el]))
     for (const id of ids) {
@@ -1407,6 +1394,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     mountActiveTerminal()
     renderTopStatus()
     updateFab()
+    if (!silent) window.dispatchEvent(new Event('ssh-workspace-change'))
   }
 
   async function closeTab(tabId) {
@@ -2496,7 +2484,10 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     if (!hostSshReady && api.raw) bits.push('<span>功能未就绪</span>')
     if (s && s.status !== 'connected' && cmd.trim()) bits.push('<span>未连接</span>')
     meta.dataset.state = bits.length ? 'warning' : 'hint'
-    if (s && s.status === 'connected') bits.push(`<span>${s.draft?.phase === 'slots' && s.draft.active ? `${escapeHtml(s.draft.slotLabel)} · Enter 下一项 · Shift+Enter 上一项` : s.draft?.phase === 'review' && s.draft.active ? '可继续编辑 · Enter 执行' : '在终端输入 · ↑ ↓ 选择候选'}</span>`)
+    if (s?.status === 'connected' && s.draft?.active) {
+      if (s.draft.phase === 'slots') bits.push(`<span>${escapeHtml(s.draft.slotLabel)} · Enter 下一项 · Shift+Enter 上一项</span>`)
+      if (s.draft.phase === 'review') bits.push('<span>可继续编辑 · Enter 执行</span>')
+    }
     meta.innerHTML = bits.join(' ')
     meta.title = meta.textContent.replace(/\s+/g, ' ').trim()
   }
@@ -2533,8 +2524,17 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       tree.innerHTML = html.join('')
     }
 
-    tree.onclick = onTreeClick
-    tree.ondblclick = event => { const card = event.target.closest('[data-profile]'); if (card) void connectProfile(store.findProfile(card.dataset.profile)) }
+    let firstClick = null
+    tree.onclick = event => {
+      const id = event.target.closest('[data-profile]')?.dataset.profile
+      if (event.detail === 1) firstClick = id
+      if (event.detail < 2 || id === firstClick) return onTreeClick(event)
+    }
+    tree.ondblclick = event => {
+      const id = event.target.closest('[data-profile]')?.dataset.profile
+      if (id && id === firstClick) void connectProfile(store.findProfile(id))
+      firstClick = null
+    }
     tree.onkeydown = event => {
       const card = event.target.closest('[data-profile]'); if (!card) return
       if (event.key === 'Enter') { event.preventDefault(); void connectProfile(store.findProfile(card.dataset.profile)); return }
@@ -2723,50 +2723,60 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     $('f-form-error').classList.remove('show')
     $('form-test-status').textContent = ''
     setColorPopOpen(false)
-    const adv = $('adv-block')
-    if (adv) adv.open = false
+    $('form-metadata').open = !!(profile && (p.groupId || p.color || p.tags?.length || p.note || p.favorite))
+    $('adv-block').open = false
+    $('adv-block').querySelector('.ssh-inline-help').open = false
 
-    updateSecretState(p)
     updateAuthFields()
     const gid = p.groupId || ''
     $('f-group').dataset.former = gid
     setGroupSelectValue(gid)
     initJumpFormFields(p.jump || null)
     $('form-root').classList.add('show')
+    $('form-root').querySelector('.modal-body').scrollTop = 0
     // 回填走原生 .value，kit 触发器标签需要显式同步
     syncSelectLabels()
   }
 
-  function updateSecretState(p) {
-    const el = $('secret-state')
-    const hasRef = !!(p && p.secretRef)
-    el.innerHTML =
-      (hasRef ? '<span class="badge ok">密码已保存</span>' : '<span class="badge">未保存密码</span>') +
-      (hasRef
-        ? ' <button type="button" class="btn sm danger" id="btn-clear-secret">清除</button>'
-        : '')
-    const clearBtn = $('btn-clear-secret')
-    if (clearBtn) {
-      clearBtn.onclick = async () => {
-        const prof = formProfileId ? store.findProfile(formProfileId) : null
-        if (prof?.secretRef) {
-          try {
-            await api.vaultRemove(prof.secretRef)
-          } catch {
-            /* ignore */
-          }
-          store.upsertProfile({ ...prof, secretRef: undefined })
-          updateSecretState(store.findProfile(formProfileId))
-        }
+  function updateSecretState(auth) {
+    const keyAuth = auth === 'key'
+    const field = keyAuth ? 'passphrase' : 'password'
+    const label = keyAuth ? '私钥口令' : '密码'
+    const state = $(field + '-secret-state'), hint = $(field + '-secret-hint')
+    const profile = formProfileId ? store.findProfile(formProfileId) : null
+    const saved = !!profile?.secretRef && (profile.authType || 'password') === auth
+    hint.textContent = saved ? `${label}已保存，留空保留` : `未保存${label}`
+    state.querySelector('button')?.remove()
+    if (!saved) return
+    const clear = document.createElement('button')
+    clear.type = 'button'
+    clear.className = 'btn sm danger'
+    clear.textContent = `清除${label}`
+    clear.onclick = async () => {
+      const current = store.findProfile(profile.id)
+      if (formProfileId !== profile.id || current?.secretRef !== profile.secretRef) return
+      try { await api.vaultRemove(current.secretRef) }
+      catch { /* ignore */ }
+      const latest = store.findProfile(profile.id)
+      if (latest?.secretRef === current.secretRef) await store.upsertProfile({ ...latest, secretRef: undefined })
+      if (formProfileId === profile.id && $('f-auth').value === auth && $('form-root').classList.contains('show')) {
+        $('f-' + field).focus({ preventScroll: true })
+        updateSecretState(auth)
       }
     }
+    state.append(clear)
   }
 
   function updateAuthFields() {
     const auth = $('f-auth').value
-    $('f-keypath-wrap').style.display = auth === 'key' ? '' : 'none'
-    $('f-password-wrap').style.display = auth === 'password' ? '' : 'none'
-    $('f-passphrase-wrap').style.display = auth === 'key' ? '' : 'none'
+    $('f-keypath-wrap').hidden = auth !== 'key'
+    $('f-password-wrap').hidden = auth !== 'password'
+    $('f-passphrase-wrap').hidden = auth !== 'key'
+    const help = $('f-auth-help')
+    help.textContent = auth === 'agent' ? '使用系统 SSH Agent，连接时由宿主单独请求授权。'
+      : auth === 'keyboard-interactive' ? '连接时按服务器提示输入，不在此处保存认证信息。' : ''
+    help.hidden = !help.textContent
+    if (auth === 'password' || auth === 'key') updateSecretState(auth)
     updateJumpAuthFields()
   }
 
@@ -3511,6 +3521,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     const tab = store.state.ui.rightTab || 'history'
     document.querySelectorAll('.drawer-tabs button').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === tab)
+      b.setAttribute('aria-selected', String(b.dataset.tab === tab))
     })
     const scopeEl = $('right-scope')
     if (scopeEl) {
@@ -3623,13 +3634,15 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     let html = ''
     for (const s of sessions.values()) {
       const p = store.findProfile(s.profileId)
-      const title = s.title || (p ? profileTitle(p) : s.profileId)
+      const local = s.kind === 'local'
+      const title = s.title || (local ? '本机 Mac' : p ? profileTitle(p) : s.profileId || 'SSH 会话')
+      const details = [title, p && !local ? p.username + '@' + p.host : null, statusLabel(s.status)].filter(Boolean).join(' · ')
       html +=
         '<div class="session-tab ' +
         (s.tabId === activeSessionId ? 'active' : '') +
         '" draggable="true" data-tab="' +
         escapeHtml(s.tabId) +
-        '" role="tab" tabindex="' + (s.tabId === activeSessionId ? '0' : '-1') + '" aria-selected="' + (s.tabId === activeSessionId) + '" title="' + escapeHtml(title + ' · ' + (p ? p.username + '@' + p.host : s.profileId) + ' · ' + statusLabel(s.status)) + '"><span class="status-dot ' +
+        '" role="tab" tabindex="' + (s.tabId === activeSessionId ? '0' : '-1') + '" aria-selected="' + (s.tabId === activeSessionId) + '" title="' + escapeHtml(details) + '"><span class="status-dot ' +
         escapeHtml(s.status) +
         '"></span><span class="title">' +
         escapeHtml(title) +
@@ -3638,7 +3651,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
         '" title="关闭">×</button>') + '</div>'
     }
     // 分屏命令作用于活动会话：没有会话时不渲染，避免空态留下一条只有分屏按钮的空白条。
-    if (sessions.size) html += '<div class="wb-session-actions"><button data-terminal-command="split-horizontal" title="左右分屏">左右分屏</button><button data-terminal-command="split-vertical" title="上下分屏">上下</button><button data-terminal-command="unsplit" title="合并分屏">合并</button></div>'
+    if (sessions.size) html += `<div class="wb-session-actions"><button type="button" data-terminal-command="split-horizontal" aria-label="左右分屏（终端）">左右分屏</button><button type="button" data-terminal-command="split-vertical" aria-label="上下分屏（终端）">上下分屏</button><button type="button" data-terminal-command="unsplit" aria-label="合并分屏（终端）"${canMergeTerminalSplit() ? '' : ' hidden'}>合并分屏</button></div>`
     el.innerHTML = html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
     el.querySelectorAll('[data-tab]').forEach(tab => {
       tab.onkeydown = event => {
@@ -3849,10 +3862,6 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
     }
 
     $('btn-form-cancel').onclick = () => {
-      closeDropdown()
-      $('form-root').classList.remove('show')
-    }
-    $('btn-form-cancel-foot').onclick = () => {
       closeDropdown()
       $('form-root').classList.remove('show')
     }
@@ -4094,7 +4103,7 @@ import { sshIndexedView, sshLaunchIndex, savedProfileId } from './launch-index.j
       }
       await actions.connectProfileById(id)
     })
-        window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, setTerminalLayout, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: (el) => showMenuFromEl(el, sideMoreItems()), toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
+        window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, setTerminalLayout, canMergeTerminalSplit, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: showRailMore, toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
     Object.assign(window.SshWorkbenchBridge,{ openLocal, library })
     window.dispatchEvent(new Event('ssh-workbench-ready'))
     setInterval(renderTopStatus, 30000)

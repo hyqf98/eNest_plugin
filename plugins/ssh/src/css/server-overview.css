@@ -1,21 +1,11 @@
-/* Server overview: one card per saved server. Colours name the metric; amber and red are
-   reserved for thresholds so "what is this" and "is it in trouble" never share a hue.
-   Surfaces come from the theme tokens, so every paper theme and both modes resolve themselves. */
-
 .sov {
-  --m-cpu: #e0704f;
-  --m-memory: #2f9e8f;
-  --m-disk: #c9962e;
-  --m-gpu: #8a6cc9;
-  --m-net: #3d8ec9;
-  --sov-gap: 8px;
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--ssh-chrome, var(--bg));
+  background: var(--surface);
 }
 /* `display: flex` above outranks the hidden attribute, so it is restated with the same specificity. */
 .sov[hidden] { display: none; }
@@ -24,22 +14,6 @@
 /* Pinned over live terminals: the workspace is the positioning context, so the list covers every pane. */
 .app[data-workbench] .workspace.has-overview > .sov { position: absolute; inset: 0; z-index: 8; }
 .app[data-workbench] .workspace.has-overview > #panel-term { visibility: hidden; }
-/* Dark paper needs lighter inks for the same contrast; paper themes set data-theme on <html>. */
-:root[data-theme='dark'] .sov {
-  --m-cpu: #f0926f;
-  --m-memory: #4fc0ae;
-  --m-disk: #dfb256;
-  --m-gpu: #b39ae6;
-  --m-net: #74b4e6;
-}
-/* Follow-shell mode leaves data-theme unset; the bridge resolves it on <html data-paper>. */
-:root[data-paper='dark'] .sov, :root[data-paper='board'] .sov {
-  --m-cpu: #f0926f;
-  --m-memory: #4fc0ae;
-  --m-disk: #dfb256;
-  --m-gpu: #b39ae6;
-  --m-net: #74b4e6;
-}
 
 .sov-toolbar {
   display: flex;
@@ -48,7 +22,7 @@
   flex: none;
   min-height: 36px;
   padding: 4px 12px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: calc(var(--ssh-ui-size) * 0.846154);
 }
 .sov-toolbar strong { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -60,10 +34,10 @@
 .sov-dot[data-level='off'] { background: var(--text-3); }
 .sov-toolbar-end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .sov-toolbar button {
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid var(--wb-button-border, var(--border));
+  background: var(--wb-button-bg, var(--surface));
   color: var(--text-2);
-  border-radius: 5px;
+  border-radius: var(--wb-button-radius, var(--radius-sm));
   min-height: 24px;
   padding: 3px 9px;
   font-family: inherit;
@@ -71,10 +45,9 @@
   line-height: 1.4;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .08s ease;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
-.sov-toolbar button:hover { background: var(--surface-2); color: var(--text); }
-.sov-toolbar button:active { transform: scale(.97); }
+.sov-toolbar button:hover:not(:disabled) { background: var(--wb-button-hover, var(--surface-2)); color: var(--text); }
 .sov-toolbar button:disabled { opacity: .45; cursor: default; }
 
 .sov-scroller {
@@ -87,11 +60,11 @@
   scrollbar-gutter: stable;
   padding: 0 12px 12px;
 }
-.sov-list { display: flex; flex: none; flex-direction: column; gap: var(--sov-gap); }
+.sov-list { display: flex; flex: none; flex-direction: column; }
 .sov-list[hidden] { display: none; }
 
 .sov-card {
-  --m: var(--text-3);
+  --m: var(--accent);
   position: relative;
   display: grid;
   grid-template-columns: minmax(190px, 1.4fr) repeat(5, minmax(96px, 1fr)) minmax(112px, auto) auto;
@@ -99,17 +72,17 @@
   gap: 12px;
   flex: none;
   padding: 9px 10px 9px 14px;
-  border-radius: 10px;
-  background: var(--ink-card-bg, var(--surface));
-  border: 1px solid transparent;
+  background: var(--surface);
+  border-block-end: 1px solid var(--wb-rule, var(--border));
   outline: none;
   content-visibility: auto;
   contain-intrinsic-size: auto 66px;
-  transition: background-color .16s ease, border-color .16s ease;
+  transition: background-color .12s ease;
 }
+.sov-card:first-child { border-block-start: 1px solid var(--wb-rule, var(--border)); }
 .sov-card[hidden] { display: none; }
-.sov-card:hover { background: color-mix(in srgb, var(--surface) 92%, var(--bg)); border-color: color-mix(in srgb, var(--text) 10%, transparent); }
-.sov-card:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent); }
+.sov-card:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.sov-card:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: -2px; }
 
 /* The sentinel must stay laid out while rows are still hidden: a display:none element never
    intersects, so hiding it there would deadlock paging. It only disappears once it has no text. */
@@ -120,8 +93,8 @@
   left: 0;
   top: 10px;
   bottom: 10px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
+  width: 2px;
+  border-radius: 2px;
   background: var(--text-3);
   opacity: .5;
   transition: background-color .2s ease, opacity .2s ease;
@@ -130,7 +103,7 @@
 .sov-card.is-stale .sov-rail { background: var(--warn); opacity: .85; }
 .sov-card.is-failed .sov-rail { background: var(--danger); opacity: .9; }
 .sov-card[data-state='manual'] .sov-rail, .sov-card[data-state='connecting'] .sov-rail { background: var(--text-3); opacity: .4; }
-.sov-card[data-state='connecting'] .sov-rail { animation: sov-breathe 1.6s ease-in-out infinite; }
+.sov-card[data-state='connecting'] .sov-rail { background: var(--accent); opacity: .7; }
 .sov-card:has([data-level='danger']) .sov-rail { background: var(--danger); opacity: 1; }
 .sov-card:has([data-level='warn']):not(:has([data-level='danger'])) .sov-rail { background: var(--warn); opacity: 1; }
 
@@ -138,8 +111,7 @@
 .sov-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sov-name {
   font-size: calc(var(--ssh-ui-size) * 1.076923);
-  font-weight: 620;
-  letter-spacing: -.2px;
+  font-weight: 600;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,7 +138,7 @@
   display: flex;
   align-items: baseline;
   min-width: 0;
-  font-family: var(--mono);
+  font-family: var(--wb-mono-font, var(--mono));
   font-size: calc(var(--ssh-ui-size) * 0.769231);
   color: var(--text-2);
   white-space: nowrap;
@@ -187,13 +159,11 @@
 /* Label and value share one line. At the 96px column floor "网络 2.1 MB/s" does not fit, and as
    plain inline content the value would drop to a second line and make that row taller than the rest. */
 .sov-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
-/* Captions use --text-2 rather than --text-3: on the cream and board papers --text-3 only reaches
-   3.3-3.8:1 against the card, under the 4.5:1 a label this size needs to stay legible. */
-.sov-metric-label { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); line-height: 1.3; font-weight: 600; letter-spacing: .04em; white-space: nowrap; overflow: hidden; }
+.sov-metric-label { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .sov-metric-value {
   flex: none;
   color: var(--text);
-  font-family: var(--mono);
+  font-family: var(--wb-mono-font, var(--mono));
   font-size: calc(var(--ssh-ui-size) * 1.076923);
   font-weight: 600;
   line-height: 1.2;
@@ -201,7 +171,7 @@
   letter-spacing: -.02em;
   white-space: nowrap;
 }
-.sov-track { height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--m) 18%, transparent); overflow: hidden; }
+.sov-track { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
 .sov-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--m); transition: width .5s cubic-bezier(.2,.8,.2,1), background-color .2s ease; }
 .sov-spark { width: 100%; height: 16px; display: block; flex: none; }
 .sov-metric-sub {
@@ -214,12 +184,6 @@
   min-height: 1.35em;
 }
 .sov-metric-sub:empty { visibility: hidden; }
-.sov-metric[data-metric='cpu'] { --m: var(--m-cpu); }
-.sov-metric[data-metric='memory'] { --m: var(--m-memory); }
-.sov-metric[data-metric='disk'] { --m: var(--m-disk); }
-.sov-metric[data-metric='gpu'] { --m: var(--m-gpu); }
-.sov-metric[data-metric='net'] { --m: var(--m-net); }
-/* Thresholds override the metric hue for the fill only; the icon and sparkline keep their identity. */
 .sov-metric[data-level='warn'] .sov-fill { background: var(--warn); }
 .sov-metric[data-level='danger'] .sov-fill { background: var(--danger); }
 .sov-metric[data-level='warn'] .sov-metric-value { color: var(--warn); }
@@ -242,7 +206,7 @@
 }
 .sov-facts > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .sov-facts dt { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); line-height: 1.3; }
-.sov-facts dd { margin: 0; color: var(--text-2); font-family: var(--mono); font-size: calc(var(--ssh-ui-size) * 0.846154); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sov-facts dd { margin: 0; color: var(--text-2); font-family: var(--wb-mono-font, var(--mono)); font-size: calc(var(--ssh-ui-size) * 0.846154); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .sov-actions { display: flex; align-items: center; gap: 6px; justify-self: end; }
 .sov-btn {
@@ -251,22 +215,21 @@
   gap: 5px;
   min-height: 26px;
   padding: 3px 10px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  background: var(--surface);
+  border-radius: var(--wb-button-radius, var(--radius-sm));
+  border: 1px solid var(--wb-button-border, var(--border));
+  background: var(--wb-button-bg, var(--surface));
   color: var(--text-2);
   font-family: inherit;
   font-size: calc(var(--ssh-ui-size) * 0.769231);
   line-height: 1.4;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .08s ease;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
-.sov-btn:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--text); }
-.sov-btn:active { transform: scale(.96); }
+.sov-btn:hover { background: var(--wb-button-hover, var(--surface-2)); border-color: var(--wb-field-border, var(--border-strong)); color: var(--text); }
 .sov-btn[hidden] { display: none; }
-.sov-btn-signin { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 36%, transparent); }
-.sov-btn-signin:hover { background: var(--accent-soft); color: var(--accent); }
+.sov-btn[data-act='signin'] { color: var(--accent); }
+.sov-btn[data-act='signin']:hover { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); }
 
 /* The note is the reason a server needs attention, so it is set like body text, not like a caption. */
 .sov-note {
@@ -289,8 +252,6 @@
 .sov-sentinel { flex: none; padding: 10px 0 4px; text-align: center; color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); }
 .sov-sentinel:empty { display: none; }
 
-
-@keyframes sov-breathe { 50% { opacity: .15; } }
 
 /* The first reading arrives after two samples; a quiet placeholder keeps the row's shape. */
 .sov-card[data-state='connecting'] .sov-metric-value { color: var(--text-3); font-weight: 500; }
@@ -323,16 +284,21 @@
   .sov-card {
     grid-template-columns: repeat(2, minmax(0, 170px)) minmax(0, 1fr);
     grid-template-areas:
-      'identity identity identity actions'
-      'cpu memory . facts';
+      'identity identity actions'
+      'cpu memory facts';
   }
   .sov-metric[data-metric='disk'] { display: none; }
 }
 
-/* Paper themes trade crisp edges for ink lines; the card follows that language when it is active. */
-:root[data-paper] .sov-card { border-radius: var(--ink-radius-pop); }
-:root[data-paper] .sov-rail { border-radius: 2px 5px 4px 6px / 4px 6px 3px 5px; }
-:root[data-paper] .sov-track { border-radius: 4px 6px 5px 7px / 6px 4px 7px 5px; }
+@media (max-width: 560px) {
+  .sov-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'identity actions' 'cpu memory' 'facts facts';
+    column-gap: 12px;
+  }
+  .sov-facts { justify-self: start; display: flex; flex-wrap: wrap; }
+  .sov-facts:empty { display: none; }
+}
 
 /* Layout change must not read as motion, and no motion at all when the user asks for less. */
 @media (prefers-reduced-motion: reduce) {

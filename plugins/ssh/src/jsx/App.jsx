@@ -194,61 +194,68 @@ function AppSkeleton() {
                   <option value="keyboard-interactive">交互认证 / 双因素</option>
                 </select>
               </label>
-              <label className="field span2">标签（逗号分隔）<input id="f-tags" type="text" placeholder="production, api" /></label>
-              <label className="field"><span><input id="f-favorite" type="checkbox" /> 收藏连接</span></label>
-              <label className="field" id="f-password-wrap">密码
-                <input id="f-password" type="password" placeholder="••••" autoComplete="new-password" />
-              </label>
-              <div className="field" id="f-keypath-wrap">
-                <span className="field-lbl">私钥文件</span>
-                <div className="input-row">
-                  <input id="f-keypath" type="text" readOnly placeholder="通过宿主选择文件并授权" />
-                  <button type="button" className="btn sm" id="btn-keypath-browse" title="从电脑选择私钥文件">选择文件</button>
+              <div className="connection-auth span2" role="group" aria-label="认证凭据">
+                <div className="field" id="f-password-wrap">
+                  <label htmlFor="f-password">密码</label>
+                  <input id="f-password" type="password" placeholder="••••" autoComplete="new-password" aria-describedby="password-secret-hint" />
+                  <div className="secret-state" id="password-secret-state"><span id="password-secret-hint" role="status"></span></div>
                 </div>
+                <div className="field" id="f-keypath-wrap" hidden>
+                  <label htmlFor="f-keypath">私钥文件</label>
+                  <div className="input-row">
+                    <input id="f-keypath" type="text" readOnly placeholder="通过宿主选择文件并授权" />
+                    <button type="button" className="btn sm" id="btn-keypath-browse" title="从电脑选择私钥文件">选择文件</button>
+                  </div>
+                </div>
+                <div className="field" id="f-passphrase-wrap" hidden>
+                  <label htmlFor="f-passphrase">私钥口令（选填）</label>
+                  <input id="f-passphrase" type="password" placeholder="••••" autoComplete="new-password" aria-describedby="passphrase-secret-hint" />
+                  <div className="secret-state" id="passphrase-secret-state"><span id="passphrase-secret-hint" role="status"></span></div>
+                </div>
+                <p id="f-auth-help" className="connection-auth-help" hidden></p>
               </div>
-              <label className="field" id="f-passphrase-wrap">口令
-                <input id="f-passphrase" type="password" placeholder="••••" autoComplete="new-password" />
-              </label>
-              <div className="field span2 secret-state" id="secret-state"></div>
-              <div className="field">
-                <span className="field-lbl">分组</span>
-                <button type="button" className="cs-trigger" id="f-group" data-value="" aria-haspopup="listbox" aria-expanded="false">
-                  <span className="cs-label">未分组</span>
-                  <span className="cs-caret">▾</span>
-                </button>
-              </div>
-              <div className="field">
-                <span className="field-lbl">颜色</span>
-                {/* 色卡不再平铺在表单里（16 个色块把两列网格挤变形）：
-                    平时只显示当前色 + 色值，点击才弹出面板——大色轮 + 预设 + 手填。 */}
-                <div className="color-pick">
-                  <button type="button" className="color-trigger" id="f-color-trigger" aria-haspopup="dialog" aria-expanded="false">
-                    <span className="color-chip" id="f-color-chip" data-empty="true"></span>
-                    <span className="color-value" id="f-color-value">未设置</span>
+            </div>
+            <details className="adv-block" id="form-metadata">
+              <summary>分组、标签与备注</summary>
+              <div className="form-grid adv-grid">
+                <div className="field">
+                  <span className="field-lbl" id="f-group-label">分组</span>
+                  <button type="button" className="cs-trigger" id="f-group" data-value="" aria-labelledby="f-group-label f-group-value" aria-haspopup="listbox" aria-expanded="false">
+                    <span className="cs-label" id="f-group-value">未分组</span>
                     <span className="cs-caret">▾</span>
                   </button>
-                  <div className="color-pop" id="f-color-pop" role="dialog" aria-label="选择颜色" hidden>
-                    <div className="color-wheel">
-                      <canvas id="f-color-wheel" width="176" height="176" role="application" aria-label="色轮，点击取色" />
-                    </div>
-                    <label className="color-brightness">
-                      <span>明度</span>
-                      <input id="f-color-brightness" type="range" min="0" max="100" defaultValue="100" aria-label="明度" />
-                    </label>
-                    <div className="color-swatches" id="f-color-swatches"></div>
-                    <div className="color-custom">
-                      <input id="f-color" type="text" className="color-hex" placeholder="#5b8cff" maxLength={9} spellCheck="false" />
-                      <button type="button" className="btn sm ghost" id="btn-color-clear" title="清除颜色">清除</button>
+                </div>
+                <div className="field">
+                  <span className="field-lbl" id="f-color-label">颜色</span>
+                  <div className="color-pick">
+                    <button type="button" className="color-trigger" id="f-color-trigger" aria-labelledby="f-color-label f-color-value" aria-haspopup="dialog" aria-expanded="false">
+                      <span className="color-chip" id="f-color-chip" data-empty="true"></span>
+                      <span className="color-value" id="f-color-value">未设置</span>
+                      <span className="cs-caret">▾</span>
+                    </button>
+                    <div className="color-pop" id="f-color-pop" role="dialog" aria-label="选择颜色" hidden>
+                      <div className="color-wheel">
+                        <canvas id="f-color-wheel" width="176" height="176" role="application" aria-label="色轮，点击取色" />
+                      </div>
+                      <label className="color-brightness">
+                        <span>明度</span>
+                        <input id="f-color-brightness" type="range" min="0" max="100" defaultValue="100" aria-label="明度" />
+                      </label>
+                      <div className="color-swatches" id="f-color-swatches"></div>
+                      <div className="color-custom">
+                        <input id="f-color" type="text" className="color-hex" placeholder="#5b8cff" maxLength={9} spellCheck="false" />
+                        <button type="button" className="btn sm ghost" id="btn-color-clear" title="清除颜色">清除</button>
+                      </div>
                     </div>
                   </div>
                 </div>
+                <label className="field span2">标签（逗号分隔）<input id="f-tags" type="text" placeholder="production, api" /></label>
+                <label className="field span2">备注<textarea id="f-note" placeholder="备注"></textarea></label>
+                <label className="connection-favorite span2"><input id="f-favorite" type="checkbox" /> 收藏连接</label>
               </div>
-              <label className="field span2">备注
-                <textarea id="f-note" placeholder="备注"></textarea>
-              </label>
-            </div>
+            </details>
             <details className="adv-block" id="adv-block">
-              <summary>高级</summary>
+              <summary>高级连接选项</summary>
               <div className="form-grid adv-grid">
                 <label className="field">保活（秒）
                   <input id="f-keepalive" type="number" defaultValue="30" min="0" />
@@ -272,10 +279,8 @@ function AppSkeleton() {
                 <label className="field">行数
                   <input id="f-rows" type="number" defaultValue="32" />
                 </label>
-                <label className="field span2">SSH Agent<small>使用系统 SSH Agent，连接时由宿主请求单独授权。</small></label>
                 <label className="field span2">此连接的网络代理
                   <select id="f-proxy-type" aria-label="网络代理类型"><option value="">直连</option><option value="http-connect">HTTP CONNECT</option><option value="socks5">SOCKS5</option></select>
-                  <small>仅代理第一跳；有跳板时代理连接到首台跳板。不使用壳软件的 HTTP 代理设置。</small>
                 </label>
                 <div className="form-grid span2 wb-proxy-fields" id="f-proxy-fields" hidden>
                   <label className="field">代理主机<input id="f-proxy-host" type="text" placeholder="127.0.0.1" autoComplete="off" /></label>
@@ -283,9 +288,13 @@ function AppSkeleton() {
                   <label className="field">代理用户名<input id="f-proxy-user" type="text" placeholder="留空表示不认证" autoComplete="off" /></label>
                   <label className="field">代理密码<input id="f-proxy-password" type="password" placeholder="留空保留已保存密码" autoComplete="new-password" /></label>
                   <div className="field span2" id="proxy-secret-state"></div>
-                  <small className="span2">密码仅保存在凭据库。HTTP CONNECT 使用 Basic 认证；SOCKS5 支持无认证和用户名密码认证。</small>
                 </div>
-                <label className="field span2">多级跳板链（每行一个已有连接名称，按连接顺序填写）<textarea id="f-jumps" rows="3" placeholder={'公网跳板\n内网跳板'}></textarea><small>填写后优先使用此链；最多 8 层，各跳板沿用其认证方式。</small></label>
+                <label className="field span2">多级跳板链<textarea id="f-jumps" rows="3" placeholder={'公网跳板\n内网跳板'}></textarea></label>
+                <details className="ssh-inline-help span2">
+                  <summary>代理与跳板填写说明</summary>
+                  <p>代理只用于第一跳，不读取 eNest 的 HTTP 代理设置。HTTP CONNECT 使用 Basic 认证；SOCKS5 可免认证或使用用户名和密码。密码仅保存在凭据库。</p>
+                  <p>跳板链按连接顺序填写，每行一个已有连接名称，最多 8 层。填写后优先于单级跳板，各跳板沿用自己的认证方式。</p>
+                </details>
                 <div className="field span2">
                   <span className="field-lbl">单级跳板机</span>
                   <button type="button" className="cs-trigger" id="f-jump-profile" data-value="" aria-haspopup="listbox" aria-expanded="false">
@@ -319,12 +328,11 @@ function AppSkeleton() {
                 </div>
               </div>
             </details>
-            <div className="host-status" id="form-test-status"></div>
+            <div className="host-status" id="form-test-status" role="status"></div>
           </div>
           <div className="modal-foot">
-            <button className="btn ghost" id="btn-form-test" title="测试连接" aria-label="测试连接">测试</button>
-            <button className="btn ghost" id="btn-form-cancel-foot" title="取消" aria-label="取消">取消</button>
-            <button className="btn primary" id="btn-form-save" title="保存连接" aria-label="保存连接">保存</button>
+            <button className="btn ghost" id="btn-form-test">测试连接</button>
+            <button className="btn primary" id="btn-form-save">保存连接</button>
           </div>
         </div>
       </div>

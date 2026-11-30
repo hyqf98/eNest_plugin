@@ -1,61 +1,19 @@
-/* paper-theme — 纸感手绘主题层（移植自 ai-canvas / database 的纸面令牌桥）。
- *
- * 手法：在 :root[data-paper] 重定义宿主语义 token（bg/surface/border/text/accent/
- * brand/term/radius/shadow/font 系列）。ssh 现有规则几乎全部经 var()/color-mix()
- * 消费这些 token，故换纸即全局换肤，不逐组件重写。
- *
- * 宿主 token 由 api.js applyThemeTokens 以 element.style.setProperty 内联注入，
- * 故桥接值一律 !important，且全部写具体量（hex/color-mix 字面）—— term.js/tips 经
- * getComputedStyle().getPropertyValue 读变量，var() 链在 JS 里不会被解析。
- * 偏好 auto 由 applyPaper 解析成具体纸面（浅色=paper / 深色=dark），故桥始终生效。
- *
- * 终端区保持等宽矩形（只换纸面底色与 ANSI 色板），UI chrome 用手写体。
- */
+@import '@enest/plugin-kit/paper-workbench.css';
 
-:root {
-  --ink-hand: 'LXGW WenKai Lite', 'Kaiti SC', 'STKaiti', serif;
-  /* 墨迹圆角：像素值不对称四值（百分比在大尺寸会摊成椭圆）。 */
-  --ink-radius-card: 14px 18px 15px 19px / 17px 14px 19px 15px;
-  --ink-radius-pop: 13px 17px 14px 18px / 16px 13px 18px 14px;
-  --ink-radius-input: 8px 11px 9px 12px / 11px 8px 12px 9px;
-  /* 小圆钮/圆点：百分比在这里是对的——元素本身就是小方块，椭圆半径才是"笔尖画圆"。 */
-  --ink-radius-ctl: 48% 52% 46% 54% / 54% 46% 55% 45%;
-  --ink-speed: 0.16s;
-  /* 墨色发丝线/纸片混色：与 database 同一套语义（值里引用 --text，消费处解析，
-     四套纸各自成立）。细线一律真 border，不用位移滤镜（滤镜区按边框盒百分比算，细线会被整条推出裁掉）。 */
-  --ink-line: color-mix(in srgb, var(--text) 34%, transparent);
-  --ink-line-soft: color-mix(in srgb, var(--text) 20%, transparent);
-  --ink-card-bg: color-mix(in srgb, var(--surface) 82%, var(--bg));
-  --ink-well-bg: color-mix(in srgb, var(--bg) 58%, var(--surface));
+:root[data-paper] {
+  --ssh-muted: var(--text-3);
+  --ssh-chrome: var(--wb-card-nav);
+  --font: var(--wb-ui-font, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif) !important;
+  --ssh-paper-label-size: max(12px, calc(var(--ssh-ui-size) * .923077));
+  --ssh-paper-input-size: max(12px, var(--ssh-ui-size));
 }
-/* 纸面下把 kit 的内缩契约抬到与间隙同量级（database 同款）：
-   三面圆角必须有外边距才成立，贴窗圆角只会像"窗口缺角"。 */
-:root[data-paper] { --appearance-inset: 12px; }
 
 /* ══ 白纸 paper ══ */
 :root[data-paper='paper'] {
-  color-scheme: light !important;
-  --ac-edge: #a89680; --ac-shadow: rgba(60, 56, 48, 0.10);
-  --bg-dot: rgba(120, 112, 100, 0.22);
   --scrim: #33302b !important;
-  --bg: #fbfbf8 !important;
-  --surface: #ffffff !important;
-  --surface-2: #f1f1ec !important;
-  --surface-3: #e7e5e5 !important;
-  --brand: var(--accent, #bd542b) !important;
-  --brand-strong: var(--accent, #bd542b) !important;
-  --brand-soft: var(--accent-soft, color-mix(in srgb, #bd542b 12%, transparent)) !important;
-  --line: rgba(51, 48, 43, 0.24) !important;
-  --wash: #ffffff !important;
   --term-bg: #ffffff !important;
   --term-fg: #33302b !important;
   --term-cursor: #2f5f82 !important;
-  --font: var(--ink-hand) !important;
-  --radius-xs: 6px !important; --radius-sm: 8px !important;
-  --radius-md: 10px !important; --radius-lg: 12px !important;
-  --radius-xl: 14px !important; --radius-pill: 999px !important;
-  --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
-  --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
   /* 终端 ANSI 16 色：暖墨版（xterm 从这些变量重建色板） */
   --ansi-0: #625847; --ansi-1: #a63a34; --ansi-2: #3f9b57; --ansi-3: #8e744c;
   --ansi-4: #2f5f82; --ansi-5: #7c3aed; --ansi-6: #0e7490; --ansi-7: #5c523e;
@@ -65,28 +23,10 @@
 
 /* ══ 米黄 cream ══ */
 :root[data-paper='cream'] {
-  color-scheme: light !important;
-  --ac-edge: #9c8a6f; --ac-shadow: rgba(64, 60, 50, 0.11);
-  --bg-dot: rgba(124, 116, 100, 0.22);
   --scrim: #3a362e !important;
-  --bg: #f9f7f1 !important;
-  --surface: #fdfcf8 !important;
-  --surface-2: #efebe1 !important;
-  --surface-3: #dcd9d1 !important;
-  --brand: var(--accent, #bd542b) !important;
-  --brand-strong: var(--accent, #bd542b) !important;
-  --brand-soft: var(--accent-soft, color-mix(in srgb, #bd542b 12%, transparent)) !important;
-  --line: rgba(58, 54, 46, 0.24) !important;
-  --wash: #fdfcf8 !important;
   --term-bg: #fdfcf8 !important;
   --term-fg: #3a362e !important;
   --term-cursor: #33607f !important;
-  --font: var(--ink-hand) !important;
-  --radius-xs: 6px !important; --radius-sm: 8px !important;
-  --radius-md: 10px !important; --radius-lg: 12px !important;
-  --radius-xl: 14px !important; --radius-pill: 999px !important;
-  --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
-  --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
   --ansi-0: #625847; --ansi-1: #a8452f; --ansi-2: #4f8b3f; --ansi-3: #91794e;
   --ansi-4: #33607f; --ansi-5: #7c3aed; --ansi-6: #0e7490; --ansi-7: #5c523e;
   --ansi-8: #767065; --ansi-9: #a87a68; --ansi-10: #5fa04f; --ansi-11: #9b8a68;
@@ -95,28 +35,10 @@
 
 /* ══ 深色 dark ══ */
 :root[data-paper='dark'] {
-  color-scheme: dark !important;
-  --ac-edge: #b8a888; --ac-shadow: rgba(0, 0, 0, 0.4);
-  --bg-dot: rgba(160, 150, 132, 0.22);
   --scrim: #222220 !important;
-  --bg: #222220 !important;
-  --surface: #2a2a27 !important;
-  --surface-2: #32322e !important;
-  --surface-3: #47423a !important;
-  --brand: var(--accent, #e98654) !important;
-  --brand-strong: var(--accent, #e98654) !important;
-  --brand-soft: var(--accent-soft, color-mix(in srgb, #e98654 16%, transparent)) !important;
-  --line: rgba(232, 229, 221, 0.28) !important;
-  --wash: #2a2a27 !important;
   --term-bg: #222220 !important;
   --term-fg: #e8e5dd !important;
   --term-cursor: #88b0cc !important;
-  --font: var(--ink-hand) !important;
-  --radius-xs: 6px !important; --radius-sm: 8px !important;
-  --radius-md: 10px !important; --radius-lg: 12px !important;
-  --radius-xl: 14px !important; --radius-pill: 999px !important;
-  --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
-  --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
   --ansi-0: #4a4438; --ansi-1: #d98070; --ansi-2: #83bd8a; --ansi-3: #b9a67d;
   --ansi-4: #88b0cc; --ansi-5: #c79ae0; --ansi-6: #6fc4d4; --ansi-7: #a5a094;
   --ansi-8: #6a624e; --ansi-9: #d3a596; --ansi-10: #9bd2a2; --ansi-11: #c1b79f;
@@ -125,271 +47,215 @@
 
 /* ══ 黑板 board ══ */
 :root[data-paper='board'] {
-  color-scheme: dark !important;
-  --ac-edge: #c2bfa8; --ac-shadow: rgba(0, 0, 0, 0.38);
-  --bg-dot: rgba(170, 168, 152, 0.22);
   --scrim: #293029 !important;
-  --bg: #293029 !important;
-  --surface: #30372f !important;
-  --surface-2: #383f37 !important;
-  --surface-3: #4a584a !important;
-  --brand: var(--accent, #e98654) !important;
-  --brand-strong: var(--accent, #e98654) !important;
-  --brand-soft: var(--accent-soft, color-mix(in srgb, #e98654 16%, transparent)) !important;
-  --line: rgba(230, 229, 218, 0.28) !important;
-  --wash: #30372f !important;
   --term-bg: #293029 !important;
   --term-fg: #e6e5da !important;
   --term-cursor: #a0c2d4 !important;
-  --font: var(--ink-hand) !important;
-  --radius-xs: 6px !important; --radius-sm: 8px !important;
-  --radius-md: 10px !important; --radius-lg: 12px !important;
-  --radius-xl: 14px !important; --radius-pill: 999px !important;
-  --shadow-soft: 2px 3px 0 var(--ac-shadow) !important;
-  --shadow-float: 3px 5px 0 var(--ac-shadow) !important;
   --ansi-0: #4a5a4c; --ansi-1: #d79180; --ansi-2: #a8d0a0; --ansi-3: #c2b68e;
   --ansi-4: #a0c2d4; --ansi-5: #cfaee8; --ansi-6: #8fd4d8; --ansi-7: #a6ab9c;
   --ansi-8: #6b7a6d; --ansi-9: #d4b3a6; --ansi-10: #bcdaaf; --ansi-11: #c9c2ad;
   --ansi-12: #b6d4e4; --ansi-13: #ddc4f0; --ansi-14: #b0e2e6; --ansi-15: #f2f1de;
 }
 
-/* ── 数据/终端保持等宽；chrome 用 --font（手写体） ── */
-:root[data-paper] .term-host, :root[data-paper] .term-fallback,
-:root[data-paper] .xterm, :root[data-paper] .file-list, :root[data-paper] code,
-:root[data-paper] .mono, :root[data-paper] .cs-opt-hint {
-  font-family: var(--mono) !important;
+:root[data-paper] :is(.term-host, .term-fallback, .xterm) { font-family: var(--mono) !important; }
+:root[data-paper] :is(code, .mono, .cs-opt-hint, .wb-file-path input, #sftp-path, .wb-shortcut-list input, .wb-editor-path input) {
+  font-family: var(--wb-mono-font, var(--mono)) !important;
 }
-:root[data-paper] .pk-select-trigger, :root[data-paper] .pk-select-value,
-:root[data-paper] .pk-dialog-content, :root[data-paper] .pk-menu, :root[data-paper] .pk-menu-item,
-:root[data-paper] .pk-input, :root[data-paper] .pk-btn {
-  font-family: var(--ink-hand) !important;
+:root[data-paper] :is(.modal, .wb-dialog) :is(.field, .field-lbl, .color-value, .secret-state, .host-status, .connection-auth-help, .connection-favorite, .adv-block summary, .prompt-note, .wb-settings-form label, .wb-settings-form small, button) {
+  font-size: var(--ssh-paper-label-size);
+}
+:root[data-paper] :is(.modal, .wb-dialog) :is(input, select, textarea, .pk-select-trigger, .cs-trigger, .color-trigger) {
+  font-family: var(--font);
+  font-size: var(--ssh-paper-input-size);
+}
+:root[data-paper] .wb-dialog-head [data-dialog-close] { font-size: 20px; }
+:root[data-paper] .app[data-workbench] :is(.session-tab, .side-search-row input, .wb-session-context button, .wb-session-status, .wb-session-actions button, .drawer-tabs button, .side-new-label, .profile-card .meta),
+:root[data-paper] :is(.ctx-item, .cs-option, .pk-flyout .pk-menu-item, .pk-flyout .pk-menu-hint) {
+  font-size: var(--ssh-paper-label-size);
 }
 
-/* ══════════════════════════════════════════════════════════════
-   面板骨架：纸底点阵 + 纸片浮起（对齐 database 的三纸片语言）
-   ══════════════════════════════════════════════════════════════ */
-/* 纸底点阵：铺在 body/#root（.app 的 grid 子面板各自有底色，缝隙透出点阵）。 */
-:root[data-paper] body { background-color: var(--bg) !important; }
-:root[data-paper] body,
-:root[data-paper] #root {
-  background-image: radial-gradient(circle, var(--bg-dot) 1px, transparent 1.2px) !important;
-  background-size: 22px 22px !important;
-  background-position: 6px 8px !important;
+:root[data-paper] body {
+  background: var(--bg);
 }
-/* 四边留白：kit 的 padding 契约写在 .app 上，只给 .app 留白会让它内缩、与壳的窗口边错位。
-   改为 #root 统一留白 + .app 归零，上下左右一致。
-   Quick 沿用 kit 的原门禁（小窗单任务不内缩）。 */
+:root[data-paper] .pk-appearance[data-plugin='ssh']::before,
+:root[data-paper] .pk-appearance[data-plugin='ssh']::after {
+  opacity: 0 !important;
+  animation: none !important;
+}
 :root[data-paper]:not([data-mode='quick']):not([data-launch-mode='quick']) #root {
   display: flex; flex-direction: column;
-  padding: var(--appearance-inset);
+  padding: var(--wb-frame-inset);
 }
 :root[data-paper] .pk-appearance[data-plugin='ssh'] .app { padding: 0 !important; }
-/* 高度契约：#root 留白后交给 flex 分配，.app 吃掉全部剩余高度（顶部已无独立标题行）。 */
 :root[data-paper]:not([data-mode='quick']):not([data-launch-mode='quick']) .app[data-workbench] {
   height: auto; flex: 1; min-height: 0;
-  gap: var(--workbench-gap, 12px);
+  gap: var(--wb-frame-gap);
 }
-/* 侧栏纸片：整张卡（rail + 列表），半透混色让点阵隐约透出。
-   不加 overflow:hidden —— .wb-sidebar-resize 是 right:-3px 的外扩把手，裁了只剩一半。 */
-:root[data-paper] .app .sidebar {
-  background: color-mix(in srgb, var(--surface) 84%, var(--bg));
-  border: 1.5px solid var(--border);
-  border-radius: var(--appearance-panel-radius, 10px);
-  box-shadow: 2px 3px 0 var(--ac-shadow);
-}
-:root[data-paper] .app .side-rail { border-right: 1.4px solid var(--border); background: transparent; }
-/* 紧凑导航（窄屏）下 .side-body 是 fixed 浮层，自己成卡。 */
-:root[data-paper] .app[data-compact-navigation='true'] .side-body {
-  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
-  border: 1.5px solid var(--border);
-  border-radius: var(--appearance-panel-radius, 10px);
-  box-shadow: 3px 5px 0 var(--ac-shadow) !important;
-}
-/* 主区纸片：header 内的会话条/上下文条/终端区/状态栏合为一张卡。
-   终端本身保持等宽矩形（xterm 铺满 .term-wrap，底色走 --ink-card-bg）。 */
-:root[data-paper] .app .main {
-  background: var(--ink-card-bg);
-  border: 1.5px solid var(--border);
-  border-radius: var(--appearance-panel-radius, 10px);
-  box-shadow: 2px 3px 0 var(--ac-shadow);
-  overflow: hidden;
-}
-/* 主区内的横向 chrome：各自纸片底 + 虚线分界（对齐 database 的 mid-chrome/wb-status）。 */
-:root[data-paper] .app .session-tabs {
-  background: color-mix(in srgb, var(--surface) 80%, var(--bg));
-  border-bottom: 1.5px solid var(--border);
-}
-:root[data-paper] .app .wb-session-context {
-  background: color-mix(in srgb, var(--surface) 78%, var(--bg));
-  border-bottom: 1.4px solid var(--border);
-}
-:root[data-paper] .app .wb-statusbar {
-  background: color-mix(in srgb, var(--surface) 72%, var(--bg));
-  border-top: 1.5px solid var(--border);
-}
-/* 文件视图右缘 / 工具坞顶缘分界换墨线。 */
-:root[data-paper] .app .wb-files { border-left: 1.4px solid var(--border); background: transparent; }
-:root[data-paper] .app .wb-dock { border-top: 1.5px solid var(--border); background: transparent; }
-/* 右侧工作列：与侧栏/主区同级的第三张纸片（连接后出现）。 */
-:root[data-paper] .app .wb-right {
-  background: color-mix(in srgb, var(--surface) 82%, var(--bg));
-  border: 1.5px solid var(--border);
-  border-radius: var(--appearance-panel-radius, 10px);
-  box-shadow: 2px 3px 0 var(--ac-shadow);
-}
-/* 资源概览在列内是 2×2 网格，1px 网格线走墨色而非边框色。 */
-:root[data-paper] .app .wb-right > .wb-resource-strip { border-bottom-color: var(--ink-line-soft); background: var(--ink-line-soft); }
-:root[data-paper] .app .wb-right > .wb-resource-strip > button,
-:root[data-paper] .app .wb-right > .wb-resource-strip > span { background: color-mix(in srgb, var(--surface) 82%, var(--bg)); }
-:root[data-paper] .app .wb-right > .wb-dock { border-top-color: var(--ink-line); }
-:root[data-paper] .app .wb-pane-title,
-:root[data-paper] .app .wb-file-path,
-:root[data-paper] .app .wb-file-actions,
-:root[data-paper] .app .wb-tool-tabs,
-:root[data-paper] .app .wb-tool-toolbar { border-bottom-color: var(--ink-line-soft); }
-/* 抽屉浮层：纸片 + 硬偏移投影（main.css 的 40px 高斯投影在纸面上发糊）。 */
-:root[data-paper] .app .drawer,
-:root[data-paper] .app[data-workbench] .drawer {
+:root[data-paper] .app[data-workbench] > :is(.sidebar, .main, .wb-right) {
   background: var(--surface);
-  border-left: 1.5px solid var(--border);
-  border-radius: var(--ink-radius-pop) 0 0 var(--ink-radius-pop);
-  box-shadow: -3px 4px 0 var(--ac-shadow) !important;
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius);
+  box-shadow: var(--wb-card-shadow);
 }
-/* 空态：虚线墨圈 + 中心墨点（替换圆角方块 + 点）。 */
-:root[data-paper] .empty::before {
-  width: 44px; height: 44px;
-  border-radius: var(--ink-radius-ctl);
-  border: 1.5px dashed var(--ink-line);
-  background: radial-gradient(circle at 50% 50%, var(--ink-line) 3px, transparent 3.6px);
-  background-color: transparent;
-  transform: rotate(-5deg);
-  margin-bottom: 4px;
+:root[data-paper] .app[data-workbench] > .sidebar {
+  background: var(--wb-card-nav);
 }
-/* 输入凹槽：侧栏搜索等 chrome 输入给纸面凹痕（终端/xterm 不动）。
-   排除 .wb-code-fallback（Monaco 回退编辑器是数据区，必须等宽+实底）。 */
-:root[data-paper] .app :is(input, select, textarea):where(:not([type='checkbox']):not([type='radio']):not(.inputarea):not(.wb-code-fallback):not(.xterm-helper-textarea):not(.term-host *)) {
-  background: var(--ink-well-bg) !important;
-  border: 1.4px solid var(--ink-line) !important;
-  border-radius: var(--ink-radius-input) !important;
-  font-family: var(--ink-hand);
+:root[data-paper] .app .side-rail { border-right: 1px solid var(--wb-rule, var(--border)); background: transparent; }
+:root[data-paper] .app[data-workbench]:is(.side-collapsed, [data-compact-navigation='true']) .side-rail { border-right: 0; }
+:root[data-paper] .app[data-compact-navigation='true'] .side-body {
+  background: var(--surface);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius);
 }
-/* 路径/快捷键这类"数据文本"输入保持等宽（对齐 database 的数据区纪律）。 */
-:root[data-paper] .app .wb-file-path input,
-:root[data-paper] .app #sftp-path,
-:root[data-paper] .app .wb-shortcut-list input,
-:root[data-paper] .app .wb-editor-path input { font-family: var(--mono) !important; }
-:root[data-paper] .app .side-tools input[type='search'],
-:root[data-paper] .app .wb-tool-toolbar input { font-family: var(--ink-hand) !important; }
-/* 终端区底色统一走 --term-bg（四套纸各自重定义），与纸片卡协调。 */
+:root[data-paper] .app :is(.session-tabs, .wb-session-context) {
+  background: var(--surface);
+  border-bottom: 1px solid var(--wb-rule, var(--border));
+}
+:root[data-paper] .app .wb-session-actions { background: var(--surface); }
+:root[data-paper] .app[data-workbench] .wb-statusbar {
+  flex: none;
+  background: var(--surface);
+  border-top: 1px solid var(--wb-rule, var(--border));
+  color: var(--ssh-muted);
+  font-size: var(--ssh-paper-label-size);
+  line-height: 1.4;
+  min-height: 0;
+  padding: 2px 6px;
+  gap: 6px;
+}
+:root[data-paper] .wb-statusbar :is(button, .hint-meta) { font: inherit; }
+:root[data-paper] .app[data-workbench] .main:has(.session-tab.active) > .wb-statusbar,
+:root[data-paper] .app[data-workbench] .wb-statusbar:has(.hint-meta:not(:empty), .wb-focus-terminal:not([hidden])) { display: flex; }
+:root[data-paper] .app[data-workbench] .main:not(:has(.session-tab.active)) > .wb-statusbar:not(:has(.hint-meta:not(:empty), .wb-focus-terminal:not([hidden]))),
+:root[data-paper]:is([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .main > .wb-statusbar:not(:has(.hint-meta:not(:empty))) { display: none; }
+:root[data-paper] .app[data-workbench] .wb-statusbar .hint-meta:not(:empty) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root[data-paper] .app[data-workbench] .main > .workspace.has-overview ~ .wb-statusbar {
+  display: none;
+}
+:root[data-paper] .app[data-workbench] .main > .workspace.has-overview ~ .wb-statusbar:has(.hint-meta:not(:empty), .wb-focus-terminal[aria-pressed='true']:not([hidden])) {
+  display: flex;
+}
+:root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .main:has(> .session-tabs .session-tab.active):not(:has(> .workspace.has-overview, > .wb-statusbar .hint-meta:not(:empty))) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(max(100px, 35%));
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'tabs status' 'context context' 'workspace workspace';
+}
+:root[data-paper] .app[data-workbench] .main > .session-tabs { grid-area: tabs; }
+:root[data-paper] .app[data-workbench] .main > .wb-session-context { grid-area: context; }
+:root[data-paper] .app[data-workbench] .main > .workspace { grid-area: workspace; }
+:root[data-paper] .app[data-workbench] .main > .wb-statusbar { grid-area: status; min-inline-size: 0; }
+:root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .session-tabs:has(.session-tab.active) ~ .workspace:not(.has-overview) ~ .wb-statusbar:not(:has(.hint-meta:not(:empty))) {
+  --ssh-status-direction: rtl;
+  border-top: 0;
+  border-inline-start: 0;
+  border-bottom: 1px solid var(--wb-rule, var(--border));
+}
+:root[data-paper] .wb-statusbar .wb-connection-state {
+  flex: 0 1 auto;
+  max-inline-size: min(18ch, 19vw);
+  direction: var(--ssh-status-direction, inherit);
+}
+:root[data-paper] .app[data-workbench][data-right-overlay='true'] > .wb-right { box-shadow: var(--ssh-overlay-shadow); }
+@media (width > 760px) and (height > 380px) {
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-settings-open='true'] > .main { border: 0; border-radius: 0; background: var(--wb-frame-canvas, var(--bg)); }
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .wb-settings-page { column-gap: var(--wb-frame-gap); background: var(--wb-frame-canvas, var(--bg)); }
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) :is(.wb-settings-page > header, .wb-settings-page .wb-settings-layout > nav, .wb-settings-page .wb-settings-content) { border: 1px solid var(--wb-prefs-edge); }
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .wb-settings-page > header { border-block-end: 0; border-radius: var(--wb-card-radius) var(--wb-card-radius) 0 0; }
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .wb-settings-page .wb-settings-layout > nav { border-block-start: 0; border-radius: 0 0 var(--wb-card-radius) var(--wb-card-radius); }
+  :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .wb-settings-page .wb-settings-content { border-radius: var(--wb-card-radius); background: var(--wb-prefs-canvas); }
+}
 :root[data-paper] .app .term-wrap,
 :root[data-paper] .app .term-host { background: var(--term-bg); }
-
-/* ── 手绘签名：浮层/弹框墨边 + 硬偏移投影 + 入场动画 ── */
-:root[data-paper] .ctx-menu, :root[data-paper] .cs-dropdown {
-  border: 0 !important;
-  border-radius: var(--ink-radius-pop) !important;
-  box-shadow: 3px 4px 0 var(--ac-shadow) !important;
-  animation: ink-pop var(--ink-speed) ease-out;
+:root[data-paper] .wb-dialog {
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius);
+  box-shadow: var(--ssh-overlay-shadow);
 }
-:root[data-paper] .ctx-menu::before, :root[data-paper] .cs-dropdown::before {
-  content: ''; position: absolute; inset: -2px; pointer-events: none; z-index: 1;
-  border: 1.4px solid var(--text); border-radius: var(--ink-radius-pop);
-  filter: url(#ink-rough-fine); opacity: .72;
+:root[data-paper] .wb-dialog::backdrop { background: color-mix(in srgb, var(--scrim) 30%, transparent); backdrop-filter: none; }
+body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) > .modal {
+  --ssh-prefs-dialog-pad: var(--wb-prefs-card-pad, 16px);
+  width: min(100%, 440px);
+  max-block-size: 100%;
+  border: 1px solid var(--wb-prefs-edge, var(--border));
+  border-radius: 10px;
 }
-/* 自绘弹窗 .modal-root/.modal（main.css）与 kit .wb-dialog：纸面实底遮罩，去毛玻璃。 */
-:root[data-paper] .modal-root { backdrop-filter: none !important; background: color-mix(in srgb, var(--text) 34%, transparent) !important; }
-:root[data-paper] .modal {
-  position: relative; border: 0 !important;
-  border-radius: var(--ink-radius-card) !important;
-  box-shadow: 3px 4px 0 var(--ac-shadow) !important;
-  animation: ink-pop var(--ink-speed) ease-out;
+body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) .modal-head {
+  padding: var(--ssh-prefs-dialog-pad) var(--ssh-prefs-dialog-pad) 0;
+  border: 0;
 }
-:root[data-paper] .modal::before {
-  content: ''; position: absolute; inset: -3px; pointer-events: none; z-index: 3;
-  border: 1.6px solid var(--text); border-radius: var(--ink-radius-card);
-  filter: url(#ink-rough); opacity: .8;
+body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) .modal-body {
+  padding: 9px var(--ssh-prefs-dialog-pad) var(--ssh-prefs-dialog-pad);
+  scrollbar-gutter: auto;
 }
-body:has(.app[data-paper]) dialog::backdrop { backdrop-filter: none !important; }
-/* kit 弹窗：overflow:hidden 会把 ::before 墨边（inset:-3px）连同圆角一起裁掉，
-   改为可见；滚动交给 .wb-dialog-body，头部与按钮区固定不动。 */
-body:has(.app[data-paper]) :is(.wb-dialog, .modal) {
-  position: relative; border: 0 !important;
-  border-radius: var(--ink-radius-card) !important;
-  box-shadow: 3px 4px 0 var(--ac-shadow) !important;
+body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) .modal-foot {
+  flex-wrap: wrap;
+  padding: 0 var(--ssh-prefs-dialog-pad) var(--ssh-prefs-dialog-pad);
+  border: 0;
 }
-body:has(.app[data-paper]) .wb-dialog {
-  overflow: visible;
-  display: flex; flex-direction: column;
+body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) :is(.modal-foot > button, #prompt-input) {
+  min-block-size: var(--wb-prefs-control, 32px);
 }
-body:has(.app[data-paper]) .wb-dialog-body { min-height: 0; }
-body:has(.app[data-paper]) :is(.wb-dialog, .modal)::before {
-  content: ''; position: absolute; inset: -3px; pointer-events: none; z-index: 3;
-  border: 1.6px solid var(--text); border-radius: var(--ink-radius-card);
-  filter: url(#ink-rough); opacity: .8;
+body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywhere; }
+:root[data-paper] .app[data-workbench] :is(
+  .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
+  :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
+    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions, .wb-connection-actions) > button
+):where(:not(.btn, .pk-btn)) {
+  background: var(--wb-button-bg);
+  border: 1px solid var(--wb-button-border);
+  border-radius: var(--wb-button-radius);
+  color: var(--text-2);
 }
-/* 输入框墨角圆角 */
-body:has(.app[data-paper]) input:not([type=checkbox]):not([type=radio]),
-body:has(.app[data-paper]) select, body:has(.app[data-paper]) textarea { border-radius: var(--ink-radius-input); }
-
-/* 活动态统一墨下划线（替换绿环/铜橙/蓝多种写法）。 */
-:root[data-paper] .session-tab.active { box-shadow: inset 0 -2px 0 var(--text) !important; }
-:root[data-paper] .rail-btn.active, :root[data-paper] .icon-btn.active {
+:root[data-paper] .app[data-workbench] :is(
+  .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
+  :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
+    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions, .wb-connection-actions) > button
+):hover:where(:not(.btn, .pk-btn, :disabled, [aria-disabled='true'])) {
+  background: var(--wb-button-hover);
+  border-color: var(--wb-field-border, var(--border-strong));
   color: var(--text);
-  background: color-mix(in srgb, var(--text) 10%, transparent) !important;
-  border-color: color-mix(in srgb, var(--text) 35%, transparent) !important;
+}
+:root[data-paper] .app[data-workbench] :is(
+  .icon-btn, .wb-focus-terminal,
+  :where(.wb-session-context, .wb-context-actions) > button
+):is(.active, [aria-pressed='true'], [aria-current='page']):where(:not(.btn, .pk-btn)) {
+  background: var(--wb-selection, var(--accent-soft));
+  border-color: var(--wb-button-border);
+  color: var(--accent);
+}
+:root[data-paper] .app[data-workbench] .wb-selection-actions button { color: var(--accent); }
+:root[data-paper] .app[data-workbench] :where(.wb-context-actions, .wb-session-actions, .wb-selection-actions) > button:where(:not(.btn, .pk-btn, [aria-pressed='true'], [aria-current='page'])):not(:hover) {
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-paper] .app[data-workbench] .wb-preview-actions [data-save]:not(:disabled) {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
 }
 
-/* 连接卡选中：墨边手绘。 */
-:root[data-paper] .profile-card {
-  position: relative;
-  border-radius: var(--ink-radius-pop);
-}
-:root[data-paper] .profile-card.selected { border-radius: var(--ink-radius-pop); }
-:root[data-paper] .profile-card.selected::before {
-  content: ''; position: absolute; inset: -2px; pointer-events: none;
-  border: 1.4px solid var(--text); border-radius: var(--ink-radius-pop);
-  filter: url(#ink-rough-fine); opacity: .6;
-}
-
-/* 浮动 tooltip（tips-global.js 内联硬编码 rgba 阴影/边框）在纸面下走令牌：
- * 内联样式需 !important 才能覆盖。 */
 :root[data-paper] .enest-float-tip {
-  font-family: var(--ink-hand) !important;
-  border-radius: 8px 11px 9px 12px !important;
-  box-shadow: 2px 3px 0 var(--ac-shadow) !important;
-}
-
-/* ── 焦点环：中性墨色收紧（打掉 workbench 绿环 / brand 铜橙环 / accent 蓝环）── */
-:root[data-paper] :focus-visible:not(:where(.ssh-inline-draft [contenteditable])) {
-  outline: 2px solid transparent !important;
-  outline-offset: 0 !important;
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--text) 55%, transparent) !important;
-}
-
-/* ── hover 微旋转 + 按压物理感 ── */
-:root[data-paper] .btn, :root[data-paper] .rail-btn, :root[data-paper] .icon-btn {
-  transition: background var(--ink-speed) ease, color var(--ink-speed) ease,
-    border-color var(--ink-speed) ease, transform 0.09s ease;
-}
-:root[data-paper] .rail-btn:hover, :root[data-paper] .icon-btn:hover { transform: rotate(-5deg) scale(1.08); }
-:root[data-paper] .btn:active:not(:disabled) { transform: scale(0.96) !important; }
-
-/* ── 滚动条跟随纸面 ── */
-:root[data-paper] ::-webkit-scrollbar { width: 9px; height: 9px; }
-:root[data-paper] ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--ac-edge) 42%, transparent) !important;
-  border-radius: 6px 8px 7px 9px !important; border: 2px solid transparent; background-clip: padding-box;
-}
-:root[data-paper] ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ac-edge) 68%, transparent) !important; }
-:root[data-paper] ::-webkit-scrollbar-track, :root[data-paper] ::-webkit-scrollbar-corner { background: transparent !important; }
-
-@keyframes ink-pop {
-  from { opacity: 0; transform: translateY(-4px) rotate(-0.6deg); }
-  to { opacity: 1; transform: none; }
+  font-family: var(--font);
+  font-size: var(--ssh-paper-label-size) !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--wb-rule, var(--border)) !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: var(--ssh-overlay-shadow) !important;
 }
 
 /* ── 动画档位降级 ── */
 :root[data-paper][data-anim='low'] * { animation: none !important; transition-duration: 0.001ms !important; }
 @media (prefers-reduced-motion: reduce) {
   :root[data-paper] * { animation: none !important; transition-duration: 0.001ms !important; }
+}
+@media (forced-colors: active) {
+  :root[data-paper] :is(.rail-btn.active, .session-tab.active, .profile-card.selected, .wb-file-row.selected) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }

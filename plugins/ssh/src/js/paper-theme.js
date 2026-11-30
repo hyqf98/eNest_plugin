@@ -6,11 +6,11 @@
  */
 
 export const PAPER_OPTIONS = [
-  { id: 'auto', label: '跟随明暗', desc: '浅色自动白纸、深色自动墨纸', swatch: ['#f7f3e8', '#26231e'] },
-  { id: 'paper', label: '白纸', desc: '暖白纸面与棕墨描边', swatch: ['#f7f3e8', '#fffdf6', '#a61e1e'] },
-  { id: 'cream', label: '米黄', desc: '旧纸色调，适合长时阅读', swatch: ['#f3e9d2', '#faf3e0', '#b0431f'] },
-  { id: 'dark', label: '深色', desc: '深色纸与暖金墨线', swatch: ['#26231e', '#302c25', '#e0705c'] },
-  { id: 'board', label: '黑板', desc: '墨绿板面与粉笔线条', swatch: ['#2c3a2f', '#344537', '#e8937a'] }
+  { id: 'auto', label: '跟随明暗', swatch: ['#f7f3e8', '#26231e'] },
+  { id: 'paper', label: '白纸', swatch: ['#f7f3e8', '#fffdf6', '#a61e1e'] },
+  { id: 'cream', label: '米黄', swatch: ['#f3e9d2', '#faf3e0', '#b0431f'] },
+  { id: 'dark', label: '深色', swatch: ['#26231e', '#302c25', '#e0705c'] },
+  { id: 'board', label: '黑板', swatch: ['#2c3a2f', '#344537', '#e8937a'] }
 ]
 
 export function normalizePaper(value) {
