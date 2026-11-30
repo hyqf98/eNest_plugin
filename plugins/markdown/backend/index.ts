@@ -44,6 +44,7 @@ const port: ParentPort = maybePort
 const PLUGIN_ID = 'com.github.eNest.markdown'
 /** init 握手后冻结的宿主上下文（appDataPath 为宿主授权数据目录） */
 let appDataPath = ''
+let allowLegacyHomeMigration = false
 let owner: string | undefined
 
 /* ---------------- 宿主控制通道（storage / secret / log） ---------------- */
@@ -578,6 +579,7 @@ async function deleteThemeCss(name: string): Promise<void> {
 /* ---------------- 旧数据迁移（~/.eNest/plugins/com.github.eNest.markdown） ---------------- */
 /** 旧自管数据目录：仅迁移期读取（读旧数据 + 拷贝 assets），迁移完成后不再 touch */
 function legacyRoot(): string {
+  if (!allowLegacyHomeMigration) return ''
   const home = process.env.HOME || process.env.USERPROFILE || ''
   if (!home) return ''
   return join(home, '.eNest', 'plugins', 'com.github.eNest.markdown')
@@ -894,8 +896,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   /** 迁移状态探测：旧目录存在且未 migrated 时返回待迁移清单 */
   'legacy.inspect': async () => {
     const root = legacyRoot()
+    if (!root) return { needed: false, done: false, legacyRoot: '' }
     const cfg = await loadConfig()
-    if (!root) return { needed: false, done: cfg.migrated, legacyRoot: '' }
     const exists = await pathExists(root)
     return { needed: exists && !cfg.migrated, done: cfg.migrated, legacyRoot: root }
   },
@@ -909,6 +911,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
    * KV set 幂等覆盖：中途失败下次启动重试不会损坏已写数据。
    */
   'legacy.commit': async ([payload]) => {
+    const root = legacyRoot()
+    if (!root) throw new Error('当前环境不允许导入用户旧目录')
     const input = (payload ?? {}) as {
       config?: Record<string, unknown>
       recent?: unknown[]
@@ -947,8 +951,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       if (theme?.name && typeof theme.css === 'string') await writeThemeCss(cleanThemeName(theme.name), theme.css)
     }
     // 旧 assets 逐文件拷贝到新授权目录（保留原目录不删；旧 cache 不迁）
-    const root = legacyRoot()
-    if (root && await pathExists(join(root, 'assets'))) {
+    if (await pathExists(join(root, 'assets'))) {
       const targetDir = join(dataLocalRoot(), 'assets')
       await ensureDir(targetDir)
       grant(targetDir)
@@ -1007,7 +1010,7 @@ port.on('message', ({ data: request }) => {
   if (request.type === 'init') {
     if (owner || typeof request.pluginId !== 'string') return
     // 仿 dsh runtimeContext：校验后冻结宿主上下文（appDataPath 是唯一授权数据目录）
-    const ctx = request.context as { protocolVersion?: unknown; appDataPath?: unknown } | undefined
+    const ctx = request.context as { protocolVersion?: unknown; appDataPath?: unknown; allowLegacyHomeMigration?: unknown } | undefined
     const valid = request.pluginId === PLUGIN_ID
       && Number.isSafeInteger(request.generation) && Number(request.generation) >= 1
       && Number.isSafeInteger(request.wcId)
@@ -1016,6 +1019,7 @@ port.on('message', ({ data: request }) => {
     if (!valid) return
     owner = request.pluginId
     appDataPath = String(ctx.appDataPath)
+    allowLegacyHomeMigration = ctx.allowLegacyHomeMigration === true
     return
   }
   if (!Number.isSafeInteger(request.id)) return
