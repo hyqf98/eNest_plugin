@@ -1,0 +1,19 @@
+@import './driverIdentity.css';
+
+.wd-settings-list { list-style: none; margin: 0; padding: 0; min-inline-size: 0; max-block-size: min(18rem, 50dvh); overflow: hidden auto; overscroll-behavior: contain; }
+.wd-driver-entry + .wd-driver-entry { border-block-start: 1px solid var(--wb-rule, var(--border)); }
+.wd-settings-heading, .wd-settings-list .wd-settings-link { box-sizing: border-box; display: grid; grid-template-columns: 34px minmax(0, 1fr) 14px; align-items: center; gap: 10px; inline-size: 100%; min-inline-size: 0; min-block-size: var(--wb-prefs-row, 42px); padding: 6px 3px; }
+.wd-settings-list .wd-settings-link { border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.wd-settings-copy { grid-column: 2; display: grid; gap: 1px; min-inline-size: 0; }
+.wd-settings-name { color: var(--text); font-size: 14px; font-weight: 625; }
+.wd-settings-destination { color: var(--text-2); font-size: 12px; }
+.wd-settings-name, .wd-settings-destination { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.wd-settings-heading ~ .wd-settings-link { padding-block: 3px; min-block-size: var(--wb-prefs-control, 32px); }
+.wd-settings-heading ~ .wd-settings-link .wd-settings-destination { font-size: 13px; }
+.wd-settings-link::after { content: ''; grid-column: 3; justify-self: center; inline-size: 6px; block-size: 6px; border-block-start: 1.5px solid currentColor; border-inline-end: 1.5px solid currentColor; color: var(--text-2); transform: rotate(45deg); }
+.wd-settings-list .wd-settings-link:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.wd-settings-link:is(:hover, :focus-visible)::after { color: var(--accent); }
+.wd-settings-list .wd-settings-link:active { background: var(--wb-selection, var(--surface-2)); }
+.wd-settings-list .wd-settings-link:focus-visible { outline: 2px solid var(--accent, Highlight); outline-offset: -2px; }
+.wb-dialog.wd-settings-picker { inline-size: min(480px, calc(100vw - 24px)); max-block-size: min(var(--wb-dialog-panel-height, 420px), calc(100dvh - 24px)); }
+.wd-settings-picker .wd-settings-list { max-block-size: none; overflow: clip; }

@@ -1,24 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { driverIdentity } from './driverIdentity.js'
+import { catalogEntries, catalogFailureSource, driverBadge, readPackageFolder } from './catalog.js'
 import './style.css'
 
-const emptyState = { installed: [], catalog: [], sources: [], errors: [] }
 const markets = new Map()
+const folderHandles = new Map()
 const maxRemoteOperations = 4
 const formatSize = bytes => !Number.isSafeInteger(bytes) || bytes < 1 ? '' : bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1048576).toFixed(2)} MiB`
 const errorText = error => String(error?.message || error || '操作失败').slice(0, 500)
 const driverResource = id => `driver:${id.toLowerCase()}`
 const sourceResource = source => `source:${source.toLowerCase()}`
+const permissionDenied = error => ['permission-denied', 'needs-consent', 'interaction-required'].includes(error?.code) || /^permission (?:denied|requires consent)(?::|$)/i.test(errorText(error))
+const backendUnavailable = error => (permissionDenied(error) && /\bbackend\.node\b/i.test(errorText(error))) || /^(?:plugin (?:runtime is closing or stale|backend (?:closed|exited|failed|replaced|initialization failed|request timed out))|previous plugin backend is still retiring|extension runtime is disposed)$/i.test(errorText(error)) || /^(?:当前宿主不支持驱动扩展|插件缺少本机后端|插件「[^」]+」(?:缺少本机后端入口|的本机后端尚未构建))/.test(errorText(error))
+const marketAuthority = () => ({ ready: false, reading: false, refreshing: false, local: null, remote: new Set(), reconciled: Promise.resolve() })
+const listOf = (value, valid) => Array.isArray(value) && value.every(valid)
+const isText = value => typeof value === 'string'
+const isDriver = item => item && [item.id, item.name, item.version, item.source].every(value => isText(value) && value.length)
 
 function marketState(result) {
-  if (!result || !Array.isArray(result.installed) || !Array.isArray(result.catalog) || !Array.isArray(result.sources) || !Array.isArray(result.errors)) throw new Error('驱动市场返回了不兼容的数据，请更新工作台。')
+  if (!result || !listOf(result.installed, isDriver) || !listOf(result.catalog, isDriver) || !listOf(result.sources, source => source && isText(source.id) && source.id.length && (source.label === undefined || isText(source.label))) || !listOf(result.errors, isText)) throw new Error('驱动市场返回了不兼容的数据，请更新工作台。')
   return result
 }
 
-function mount(title, render, onClose) {
-  const sheet = createDialog({ title, className: 'driver-market', onClose: () => { root.unmount(); onClose?.() } })
+function mount(title, render, { settings = false, onClose } = {}) {
+  const sheet = createDialog({ title, className: settings ? 'driver-market driver-settings dm-form-dialog' : 'driver-market dm-catalog-dialog', onClose: () => { root.unmount(); onClose?.() } })
   const root = createRoot(sheet.body)
   root.render(render(sheet.close))
   return sheet
@@ -28,139 +36,327 @@ function Button({ children, primary, ...props }) {
   return <button type="button" className={`pk-btn${primary ? ' pk-btn-primary' : ''}`} {...props}>{children}</button>
 }
 
-function MarketPanel({ target, call, onChange, hasSettings, onSettings }) {
-  const [state, setState] = useState(emptyState)
+function DriverRow({ driverId, name, origin, badge, ready, version, releaseCount, size, children, versions }) {
+  const [expanded, setExpanded] = useState(false), versionId = useId()
+  const identity = driverId && driverIdentity(driverId, name)
+  return <li className="dm-entry">
+    <div className="dm-row">
+      <div className="dm-identity"><span className="wd-driver-mark" data-ink={identity?.ink ?? 'source'} aria-hidden="true">{identity ? identity.letters : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 8v8m2-4h4a4 4 0 0 0 4-4"/><circle cx="7" cy="5" r="2.5"/><circle cx="17" cy="5" r="2.5"/><circle cx="7" cy="19" r="2.5"/></svg>}</span>
+        <div className="dm-copy"><strong>{name}</strong>{origin && <small>{origin}</small>}</div>
+      </div>
+      <div className="dm-metadata">{version ? <span>v{version}</span> : releaseCount > 1 && <small>{releaseCount} 个版本</small>}{size && <small>{size}</small>}</div>
+      {badge && <span className={`dm-badge${ready ? ' dm-ready' : ''}`}>{badge}</span>}
+      <div className="dm-actions">{children}{versions && <Button data-versions-toggle="" aria-expanded={expanded} aria-controls={versionId} onClick={() => setExpanded(value => !value)}>选择版本</Button>}</div>
+    </div>
+    {versions && <div className="dm-versions" id={versionId} hidden={!expanded}>{expanded && versions}</div>}
+  </li>
+}
+
+function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSettings }) {
+  const [{ state, problem }, setSnapshot] = useState({ state: null, problem: null })
+  const loaded = !!state
   const [tab, setTab] = useState('catalog')
   const [search, setSearch] = useState('')
   const [repository, setRepository] = useState('')
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState({ local: { action: 'state' }, remote: [] })
+  const [folder, setFolder] = useState(null)
+  const [folderError, setFolderError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
+  const [busy, setBusy] = useState({ local: null, remote: [] })
   const [refreshing, setRefreshing] = useState(false)
-  const mounted = useRef(false)
-  const pending = useRef({ local: null, remote: new Set() })
-  const refreshingNow = useRef(false)
-  const reconciled = useRef(Promise.resolve())
+  const authority = useRef(null)
+  const active = scope => !!scope && authority.current === scope
+  const showBusy = scope => setBusy({ local: scope.local, remote: [...scope.remote] })
 
-  function reconcile(changed = false) {
-    const update = reconciled.current.then(async () => {
-      const result = marketState(await call('extensions.state', [{}], { timeoutMs: 60000 }))
-      if (mounted.current) setState(result)
+  async function reportReadStatus(scope, issue) {
+    try { await onReadStatus?.(issue) }
+    catch (error) { if (!issue && active(scope)) setMessage(errorText(error)) }
+  }
+
+  function invalidate(scope, error) {
+    if (!active(scope)) return
+    authority.current = marketAuthority()
+    folderHandles.delete(target)
+    const issue = { denied: permissionDenied(error), code: error?.code, detail: errorText(error) }
+    setSnapshot({ state: null, problem: issue })
+    setFolder(null); setFolderError(''); setRefreshError(''); setMessage('')
+    setRepository(''); setSearch(''); setRefreshing(false)
+    showBusy(authority.current)
+    void reportReadStatus(authority.current, issue)
+  }
+
+  function reconcile(scope, changed = false) {
+    const update = scope.reconciled.then(async () => {
+      if (!active(scope)) return
+      let result
+      try { result = marketState(await call('extensions.state', [{}], { timeoutMs: 60000 })) }
+      catch (error) { invalidate(scope, error); return }
+      if (!active(scope)) return
+      if (!scope.ready && onReadStatus) await reportReadStatus(scope, null)
+      if (!active(scope)) return
+      scope.ready = true
+      setSnapshot({ state: result, problem: null })
       if (changed) await onChange?.(result)
       return result
     })
-    reconciled.current = update.catch(() => {})
+    scope.reconciled = update.catch(() => {})
     return update
   }
 
   async function perform(action, resource, task) {
-    const jobs = pending.current, remote = action === 'install' || action === 'addSource'
-    if (!mounted.current || jobs.remote.has(resource)) return
-    if (remote ? jobs.remote.size >= maxRemoteOperations || jobs.local?.action === 'state' || jobs.local?.resource === resource : jobs.local) return
-    if (remote) jobs.remote.add(resource)
-    else jobs.local = { action, resource }
-    const showBusy = () => setBusy({ local: jobs.local, remote: [...jobs.remote] })
-    showBusy(); setMessage('')
+    const scope = authority.current, remote = action === 'install' || action === 'addSource'
+    if (!scope?.ready || scope.remote.has(resource)) return
+    if (remote ? scope.remote.size >= maxRemoteOperations || scope.local?.resource === resource : scope.local) return
+    if (remote) scope.remote.add(resource)
+    else scope.local = { action, resource }
+    showBusy(scope); setMessage('')
     try {
-      return await task()
-    } catch (error) { if (mounted.current) setMessage(errorText(error)) }
-    finally {
-      if (remote) jobs.remote.delete(resource)
-      else jobs.local = null
-      if (mounted.current) showBusy()
+      const result = await task(scope)
+      if (active(scope)) return result
+    } catch (error) {
+      if (active(scope)) {
+        if (backendUnavailable(error)) invalidate(scope, error)
+        else setMessage(errorText(error))
+      }
+    } finally {
+      if (remote) scope.remote.delete(resource)
+      else scope.local = null
+      if (active(scope)) showBusy(scope)
     }
   }
 
-  async function mutate(action, input, { changed = false, note = '' } = {}) {
-    marketState(await call(`extensions.${action}`, [input], { timeoutMs: 300000 }))
-    const result = await reconcile(changed)
-    if (mounted.current && note) setMessage(note)
+  async function reconcileFailure(scope, error) {
+    if (!active(scope)) return
+    if (backendUnavailable(error)) { invalidate(scope, error); return }
+    return reconcile(scope)
+  }
+
+  async function mutate(scope, action, input, { changed = false, note = '' } = {}) {
+    if (!active(scope)) return
+    try { marketState(await call(`extensions.${action}`, [input], { timeoutMs: 300000 })) }
+    catch (error) {
+      if (await reconcileFailure(scope, error)) throw error
+      return
+    }
+    if (!active(scope)) return
+    const result = await reconcile(scope, changed)
+    if (!result || !active(scope)) return
+    if (note) setMessage(note)
     return result
   }
 
   function run(action, input, options) {
     const resource = input.id ? driverResource(input.id) : sourceResource(input.repository ?? input.source)
-    return perform(action, resource, () => mutate(action, input, options))
+    return perform(action, resource, scope => mutate(scope, action, input, options))
   }
 
-  async function refresh(ifStale = false) {
-    if (refreshingNow.current) return
-    refreshingNow.current = true; setRefreshing(true)
+  async function refresh(scope, ifStale = false) {
+    if (!active(scope) || !scope.ready || scope.refreshing) return
+    scope.refreshing = true; setRefreshing(true)
     try {
-      marketState(await call('extensions.refresh', [{ ifStale }], { timeoutMs: 60000 }))
-      if (mounted.current) await reconcile()
-    } catch (error) { if (mounted.current) setState(previous => ({ ...previous, errors: [errorText(error)] })) }
-    finally { refreshingNow.current = false; if (mounted.current) setRefreshing(false) }
+      try { marketState(await call('extensions.refresh', [{ ifStale }], { timeoutMs: 60000 })) }
+      catch (error) {
+        const current = await reconcileFailure(scope, error)
+        if (current && active(scope)) setRefreshError(errorText(error))
+        return
+      }
+      if (await reconcile(scope) && active(scope)) setRefreshError('')
+    } finally {
+      scope.refreshing = false
+      if (active(scope)) setRefreshing(false)
+    }
+  }
+
+  async function loadState() {
+    const scope = authority.current
+    if (!scope || scope.ready || scope.reading) return
+    scope.reading = true
+    setSnapshot({ state: null, problem: null })
+    const result = await reconcile(scope)
+    scope.reading = false
+    if (!result || !active(scope)) return
+    const handleId = folderHandles.get(target)
+    if (handleId) void perform('folder', 'folder', current => readFolder(current, handleId))
+    await refresh(scope, true)
   }
 
   useEffect(() => {
-    mounted.current = true
-    void (async () => {
-      const snapshot = await perform('state', '', reconcile)
-      if (mounted.current && snapshot) await refresh(true)
-    })()
-    return () => { mounted.current = false }
+    authority.current = marketAuthority()
+    const host = window.enest
+    const onBackendEvent = event => {
+      if (event?.event === 'backend.exit' && (authority.current?.ready || authority.current?.reading)) {
+        const code = event.data?.code
+        invalidate(authority.current, Number.isInteger(code) ? `本机驱动后端已退出（退出码 ${code}）` : '本机驱动后端已退出')
+      }
+    }
+    let unsubscribe
+    try { unsubscribe = host?.on?.('backend.event', onBackendEvent) } catch {}
+    void loadState()
+    return () => {
+      authority.current = null
+      try {
+        if (typeof unsubscribe === 'function') unsubscribe()
+        else host?.off?.('backend.event', onBackendEvent)
+      } catch {}
+    }
   }, [])
 
   function importZip() {
-    return perform('importLocal', '', async () => {
+    return perform('importLocal', '', async scope => {
       const [file] = await window.enest.localFiles.pick({ kind: 'file', access: 'read', multiple: false })
-      if (!mounted.current || !file) return
+      if (!active(scope) || !file) return
       if (!/\.zip$/i.test(file.name)) throw new Error('请选择标准驱动 ZIP，不是源码包或 .enestplugin。')
-      await mutate('importLocal', { handleId: file.id }, { changed: true, note: '本地包已导入。请在「已安装」中查看来源与信任状态。' })
+      await mutate(scope, 'importLocal', { handleId: file.id }, { changed: true, note: '已导入驱动' })
     })
   }
 
-  const sourceLabel = id => !id || id === 'local' ? '本地导入' : state.sources.find(source => source.id === id)?.label || id
-  const query = search.trim().toLocaleLowerCase()
-  const matches = item => !query || [item.name, item.id, item.description, item.source].some(value => String(value || '').toLocaleLowerCase().includes(query))
-  const rows = (tab === 'installed' ? state.installed : state.catalog).filter(matches)
-  const labels = { catalog: '可安装', installed: `已安装 (${state.installed.length})`, sources: '来源' }
-  const remoteBlocked = resource => busy.local?.action === 'state' || busy.local?.resource === resource || busy.remote.length >= maxRemoteOperations || busy.remote.includes(resource)
-  const localBlocked = resource => !!busy.local || busy.remote.includes(resource)
-  const progress = busy.local ? busy.local.action === 'state' ? '正在读取本机驱动…' : '正在处理本地操作，请留意原生确认窗口…'
-    : busy.remote.length ? `正在处理 ${busy.remote.length} 项在线操作，本地驱动仍可使用…` : refreshing && tab === 'catalog' ? '正在刷新在线目录，本地驱动仍可使用…' : ''
+  function failFolder(scope, error) {
+    if (!active(scope)) return
+    folderHandles.delete(target)
+    setFolder(null)
+    setFolderError(errorText(error))
+  }
 
-  return <section className="dm-panel" aria-label="驱动管理">
-    <p className="dm-lead">{target === 'middleware' ? '中间件' : '数据库'}驱动按需安装，离线仍可使用。驱动能以当前用户身份运行本机代码，请只安装你信任的来源。</p>
-    <div className="dm-toolbar"><ToggleGroup.Root className="pk-segmented" type="single" value={tab} onValueChange={value => { if (value) setTab(value) }} aria-label="市场分类">
-      {Object.entries(labels).map(([value, label]) => <ToggleGroup.Item className="pk-segmented-item" key={value} value={value}>{label}</ToggleGroup.Item>)}
-    </ToggleGroup.Root><div className="dm-actions"><Button disabled={localBlocked('')} onClick={importZip}>导入 ZIP</Button><Button disabled={busy.local?.action === 'state' || refreshing} onClick={() => refresh()}>刷新目录</Button></div></div>
-    {tab !== 'sources' && <input className="pk-input dm-search" type="search" aria-label="搜索驱动" placeholder="搜索名称、驱动 ID 或来源" value={search} onChange={event => setSearch(event.target.value)} />}
-    <div role="status" aria-live="polite" className="dm-status">{[progress, message].filter(Boolean).join(' ')}</div>
-    {state.errors.length > 0 && <div className="dm-notice" role="status">{state.errors.map((error, index) => <div key={index}>{errorText(error?.message || error?.error || error)}</div>)}</div>}
-    {tab === 'sources' ? <>
-      <ul className="dm-list">{state.sources.map(source => <li key={source.id} className="dm-row"><div className="dm-copy"><strong>{source.label || source.id}</strong><small>{source.official ? '官方 GitHub 发布源' : '用户添加的 GitHub 发布源'} · {source.repository || source.id}</small></div>{!source.official && <Button disabled={localBlocked(sourceResource(source.id))} onClick={() => run('removeSource', { source: source.id })}>移除来源</Button>}</li>)}</ul>
-      <form className="dm-add" onSubmit={async event => {
-        event.preventDefault()
-        const selected = repository.trim()
-        if (selected && await run('addSource', { repository: selected }) && mounted.current) setRepository(current => current.trim() === selected ? '' : current)
-      }}>
-        <label htmlFor="dm-repository">添加第三方 GitHub 仓库</label><div className="dm-toolbar"><input id="dm-repository" className="pk-input" placeholder="owner/repository" value={repository} onChange={event => setRepository(event.target.value)} required maxLength={256} /><button type="submit" className="pk-btn" disabled={!repository.trim() || remoteBlocked(sourceResource(repository.trim()))}>添加来源</button></div>
-        <small>读取仓库的标准发布索引。添加来源并不授权执行其中的代码。</small>
-      </form>
-    </> : <ul className="dm-list">{rows.map(item => {
-      const installed = state.installed.find(entry => entry.id === item.id)
-      const same = installed?.version === item.version && installed.source === item.source
-      const blocked = !!installed && installed.source !== item.source
-      const resource = driverResource(item.id), localDisabled = localBlocked(resource)
-      const size = tab === 'installed' ? formatSize(item.installedBytes) : formatSize(item.size)
-      const footprint = size && (tab === 'installed' ? `占用 ${size}${item.rollbackBytes ? `（含回退版本 ${formatSize(item.rollbackBytes)}）` : ''}` : `下载 ${size}`)
-      return <li key={`${item.source}:${item.id}:${item.version}`} className="dm-row"><div className="dm-copy"><strong>{item.name || item.id}</strong><small>{[item.version, sourceLabel(item.source), footprint].filter(Boolean).join(' · ')}</small>{item.description && <span>{item.description}</span>}{tab === 'installed' && <small>{!item.trusted ? '未信任，不会执行' : item.enabled ? '已启用' : '已停用'}</small>}</div>
-        <div className="dm-actions">{tab === 'installed' ? <>
-          {item.enabled && item.trusted && onSettings && hasSettings?.(item.id) && <Button disabled={localDisabled} onClick={() => perform('settings', resource, () => onSettings(item.id))}>设置</Button>}
-          {!item.trusted ? <Button primary disabled={localDisabled} onClick={() => run('trust', { id: item.id }, { changed: true })}>确认信任</Button> : <Button disabled={localDisabled} onClick={() => run(item.enabled ? 'disable' : 'enable', { id: item.id }, { changed: true })}>{item.enabled ? '停用' : '启用'}</Button>}
-          {item.canRollback && <Button disabled={localDisabled} onClick={() => run('rollback', { id: item.id }, { changed: true })}>回退版本</Button>}
-          <Button disabled={localDisabled} onClick={() => run('uninstall', { id: item.id }, { changed: true })}>卸载</Button>
-        </> : <Button primary={!same && !blocked} disabled={remoteBlocked(resource) || same || blocked} onClick={() => run('install', { id: item.id, source: item.source, version: item.version }, { changed: true, note: '安装完成，请在「已安装」中查看状态。' })}>{same ? '已安装' : blocked ? '已绑定其他来源' : installed ? '安装此版本' : '安装'}</Button>}</div></li>
-    })}{!rows.length && <li className="dm-empty">{query ? '没有匹配的驱动。' : tab === 'installed' ? '还没有安装驱动。可从目录选择，也可以导入本地 ZIP。' : '本地目录暂无可用驱动。可刷新目录、添加 GitHub 来源或导入离线 ZIP。'}</li>}</ul>}
+  async function readFolder(scope, handleId) {
+    if (!active(scope)) return
+    setFolder(null); setFolderError('')
+    try {
+      const next = await readPackageFolder(target, handleId, window.enest.localFiles)
+      if (!active(scope)) return
+      folderHandles.set(target, next.id)
+      setFolder(next); setFolderError('')
+      return next
+    } catch (error) { failFolder(scope, error) }
+  }
+
+  function chooseFolder() {
+    return perform('folder', 'folder', async scope => {
+      let selected
+      try { [selected] = await window.enest.localFiles.pick({ kind: 'directory', access: 'read', multiple: false }) }
+      catch (error) { failFolder(scope, error); return }
+      if (!active(scope) || !selected) return
+      folderHandles.delete(target)
+      const next = await readFolder(scope, selected.id)
+      if (!next || !active(scope)) return
+      if (next.packages.length) { setTab('catalog'); setSearch('') }
+      else setMessage('此目录没有匹配的驱动包')
+    })
+  }
+
+  function removeFolder() {
+    const scope = authority.current
+    if (!scope?.ready || scope.local) return
+    folderHandles.delete(target)
+    setFolder(null); setFolderError(''); setMessage('')
+  }
+
+  function refreshCatalog() {
+    const scope = authority.current
+    if (!scope?.ready || scope.local || scope.refreshing) return
+    setMessage('')
+    if (folder) void perform('folder', 'folder', current => readFolder(current, folder.id))
+    return refresh(scope)
+  }
+
+  const sourceLabel = id => id === 'builtin' ? '内置' : id === 'local' ? '本地 ZIP' : state?.sources.find(source => source.id.toLowerCase() === id.toLowerCase())?.label || id
+  const query = search.trim().toLocaleLowerCase()
+  const results = useRef(null)
+  useLayoutEffect(() => { if (results.current) results.current.scrollTop = 0 }, [tab, query, loaded])
+  const entries = useMemo(() => state ? catalogEntries(refreshError ? { ...state, catalog: [] } : state, folder?.packages ?? []) : [], [state, folder, refreshError])
+  const rows = entries.filter(row => {
+    if (tab === 'installed' && !row.installed) return false
+    if (!query) return true
+    const versions = tab === 'installed' ? [row.installed] : [row.installed, ...row.releases]
+    return [row.name, row.id, ...versions.filter(Boolean).map(item => sourceLabel(item.source))].some(value => value?.toLocaleLowerCase().includes(query))
+  })
+  const labels = { catalog: '驱动目录', installed: loaded ? `已安装 (${state.installed.length})` : '已安装', sources: '来源' }
+  const sourceIds = new Set(state?.sources.map(source => source.id.toLowerCase()))
+  const onlineErrors = state?.errors.filter(error => sourceIds.has(catalogFailureSource(error))) ?? []
+  const catalogErrors = state?.errors.filter(error => !sourceIds.has(catalogFailureSource(error))) ?? []
+  const remoteBlocked = resource => busy.local?.resource === resource || busy.remote.length >= maxRemoteOperations || busy.remote.includes(resource)
+  const localBlocked = resource => !!busy.local || busy.remote.includes(resource)
+
+  function installedActions(item) {
+    const resource = driverResource(item.id), disabled = localBlocked(resource)
+    return <>
+      {item.enabled && item.trusted && onSettings && hasSettings?.(item.id) && <Button aria-disabled={disabled} onClick={event => {
+        if (disabled) return
+        event.currentTarget.focus({ preventScroll: true })
+        return perform('settings', resource, async scope => {
+          const current = await reconcile(scope)
+          if (active(scope) && current?.installed.some(driver => driver.id === item.id && driver.enabled && driver.trusted)) await onSettings(item.id)
+        })
+      }}>设置</Button>}
+      {tab === 'installed' && !item.builtin && <>
+        {!item.trusted ? <Button primary disabled={disabled} onClick={() => run('trust', { id: item.id }, { changed: true })}>确认信任</Button> : <Button disabled={disabled} onClick={() => run(item.enabled ? 'disable' : 'enable', { id: item.id }, { changed: true })}>{item.enabled ? '停用' : '启用'}</Button>}
+        {item.canRollback && <Button disabled={disabled} onClick={() => run('rollback', { id: item.id }, { changed: true })}>回退版本</Button>}
+        <Button disabled={disabled} onClick={() => run('uninstall', { id: item.id }, { changed: true })}>{item.builtinVersion ? '恢复内置版' : '卸载'}</Button>
+      </>}
+    </>
+  }
+
+  function installButton(item, installed) {
+    const resource = driverResource(item.id), local = !!item.handleId
+    const conflict = installed && !installed.builtin && installed.source.toLowerCase() !== item.source.toLowerCase()
+    const pendingInstall = busy.remote.includes(resource) || busy.local?.action === 'importLocal' && busy.local?.resource === resource
+    return <Button disabled={conflict || (local ? localBlocked(resource) : remoteBlocked(resource))} onClick={() => run(local ? 'importLocal' : 'install', { id: item.id, version: item.version, ...(local ? { handleId: item.handleId } : { source: item.source }) }, { changed: true, note: '已安装驱动' })}>{pendingInstall ? '安装中…' : conflict ? '已绑定其他来源' : '安装'}</Button>
+  }
+
+  function driverRow(row) {
+    const { id, name, installed, releases } = row
+    const choices = tab === 'catalog' ? releases : [], single = !installed && choices.length === 1 ? choices[0] : null
+    const size = installed && formatSize(installed.builtin ? installed.bundledBytes : installed.installedBytes)
+    const footprint = size && `${installed.builtin ? '随包' : '占用'} ${size}${installed.rollbackBytes ? `（含回退 ${formatSize(installed.rollbackBytes)}）` : ''}`
+    const source = installed ? !installed.builtin && installed.source : single && !single.handleId && single.source
+    const versions = !single && choices.length > 0 && <ul>{choices.map(item => <li key={`${item.source}:${item.version}`}><span><b>v{item.version}</b><small>{[sourceLabel(item.source), formatSize(item.size)].filter(Boolean).join(' · ')}</small></span>{installButton(item, installed)}</li>)}</ul>
+    return <DriverRow key={id} driverId={id} name={name} origin={source && sourceLabel(source)} version={installed?.version ?? single?.version} releaseCount={choices.length} size={footprint || (single && formatSize(single.size))} badge={driverBadge(row, loaded)} ready={installed?.enabled && installed.trusted} versions={versions}>{installed ? installedActions(installed) : single && installButton(single, null)}</DriverRow>
+  }
+
+  if (!loaded) return <section className="dm-panel dm-unavailable" aria-label="驱动管理">
+    <div className="dm-results" aria-busy={!problem}>
+      {problem ? <div className="dm-problem">
+        <strong role="status">{problem.denied ? '未获本机后端授权' : '无法读取本机驱动'}</strong>
+        <Button onClick={loadState}>重试</Button>
+        <details><summary>错误详情</summary><small>{problem.detail}</small></details>
+      </div> : <p className="dm-empty" role="status">正在读取本机驱动…</p>}
+    </div>
+  </section>
+
+  return <section className="dm-panel" data-short-list={tab !== 'sources' && entries.length <= 2 ? Math.max(1, entries.length) : undefined} aria-label="驱动管理">
+    <div className="dm-controls">
+      <div className="dm-toolbar"><ToggleGroup.Root className="pk-segmented" type="single" value={tab} onValueChange={value => { if (value) { setTab(value); setMessage('') } }} aria-label="市场分类">
+        {Object.entries(labels).map(([value, label]) => <ToggleGroup.Item className="pk-segmented-item" key={value} value={value}>{label}</ToggleGroup.Item>)}
+      </ToggleGroup.Root>{tab !== 'sources' && <div className="dm-actions"><Button disabled={localBlocked('')} onClick={importZip}>导入 ZIP</Button>{tab === 'catalog' && <Button disabled={!!busy.local || refreshing} onClick={refreshCatalog}>{refreshing ? '刷新中…' : '刷新目录'}</Button>}</div>}</div>
+      {tab !== 'sources' && <input className="pk-input dm-search" type="search" aria-label="搜索驱动" placeholder="搜索驱动" value={search} onChange={event => setSearch(event.target.value)} />}
+    </div>
+    <div role="status" aria-live="polite" className="dm-status">{message}</div>
+    <div className="dm-results" ref={results} role="region" tabIndex={0} aria-label={tab === 'sources' ? '驱动来源' : '驱动列表'}>
+      {tab !== 'installed' && <>
+        {onlineErrors.length > 0 && <details className="dm-notice"><summary>部分在线来源未能更新</summary>{onlineErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
+        {catalogErrors.length > 0 && <details className="dm-notice"><summary>驱动目录提示</summary>{catalogErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
+        {refreshError && <details className="dm-notice"><summary>未能刷新在线来源</summary><small>{refreshError}</small></details>}
+        {folderError && <details className="dm-notice"><summary>无法读取本地目录，请重新选择</summary><small>{folderError}</small></details>}
+      </>}
+      {tab === 'sources' ? <>
+        {!!state.sources.length && <ul className="dm-list" aria-label="GitHub 发布源">{state.sources.map(source => <DriverRow key={source.id} name={source.label || source.id} badge={source.official ? '官方' : '第三方'}>{!source.official && <Button disabled={localBlocked(sourceResource(source.id))} onClick={() => run('removeSource', { source: source.id })}>移除来源</Button>}</DriverRow>)}</ul>}
+        <form className="dm-add" onSubmit={async event => {
+          event.preventDefault()
+          const selected = repository.trim(), scope = authority.current
+          if (selected && await run('addSource', { repository: selected }) && active(scope)) setRepository(current => current.trim() === selected ? '' : current)
+        }}>
+          <label htmlFor="dm-repository">GitHub 仓库</label><div className="dm-toolbar"><input id="dm-repository" className="pk-input" placeholder="owner/repository" value={repository} onChange={event => setRepository(event.target.value)} required maxLength={256} /><button type="submit" className="pk-btn" disabled={!repository.trim() || remoteBlocked(sourceResource(repository.trim()))}>添加来源</button></div>
+        </form>
+        <div className="dm-folder"><div><strong>本地包目录</strong>{folder && <small>{folder.name} · {folder.packages.length} 个包</small>}</div><div className="dm-actions"><Button disabled={!!busy.local} onClick={chooseFolder}>{folder ? '更换目录' : '选择目录'}</Button>{folder && <Button disabled={!!busy.local} onClick={removeFolder}>移除来源</Button>}</div></div>
+      </> : rows.length ? <ul className={`dm-list${tab === 'catalog' ? ' dm-catalog' : ''}`} aria-label={tab === 'installed' ? '已安装驱动' : '驱动目录'}>{rows.map(driverRow)}</ul> : <p className="dm-empty">{query ? '没有匹配的驱动' : tab === 'installed' ? '暂无已安装驱动' : '暂无驱动'}</p>}
+    </div>
   </section>
 }
 
-export function openDriverMarket({ target, call, onChange, hasSettings, onSettings }) {
+export function openDriverMarket({ target, call, onChange, onReadStatus, hasSettings, onSettings }) {
   if (typeof call !== 'function' || !['database', 'middleware'].includes(target)) throw new Error('无效的驱动市场上下文')
   const current = markets.get(target)
   if (current?.dialog.open) { current.dialog.focus(); return current }
-  const sheet = mount('驱动市场', () => <MarketPanel {...{ target, call, onChange, hasSettings, onSettings }} />, () => markets.delete(target))
+  const sheet = mount('驱动市场', () => <MarketPanel {...{ target, call, onChange, onReadStatus, hasSettings, onSettings }} />, { onClose: () => markets.delete(target) })
   markets.set(target, sheet)
   return sheet
 }
@@ -194,9 +390,11 @@ function settingValue(field, value) {
 }
 
 function SettingsForm({ fields, values, onSave, close }) {
+  const formId = useId()
   const [draft, setDraft] = useState(() => Object.fromEntries(fields.map(field => [field.key, values[field.key] ?? field.default ?? (field.type === 'boolean' ? false : '')])))
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const set = (key, value) => setDraft(previous => ({ ...previous, [key]: value }))
+  const documented = fields.filter(field => field.description)
   return <form className="dm-settings" onSubmit={async event => {
     event.preventDefault(); if (busy) return; setBusy(true); setError('')
     try {
@@ -206,17 +404,27 @@ function SettingsForm({ fields, values, onSave, close }) {
       await onSave(output); close()
     } catch (reason) { setError(errorText(reason)); setBusy(false) }
   }}>
-    {fields.map(field => <label className="dm-field" key={field.key}><span>{field.label || field.key}</span>
-      {field.type === 'boolean' ? <input type="checkbox" checked={draft[field.key] === true} onChange={event => set(field.key, event.target.checked)} /> : field.type === 'select' ? <select className="pk-input" value={draft[field.key]} required={field.required} onChange={event => set(field.key, event.target.value)}><option value="">请选择</option>{field.options.map(option => <option key={String(option.value)} value={option.value}>{option.label}</option>)}</select> : <input className="pk-input" type={field.type} value={draft[field.key]} min={field.min} max={field.max} required={field.required} maxLength={2048} onChange={event => set(field.key, event.target.value)} />}
-      {field.description && <small>{field.description}</small>}</label>)}
-    {error && <p role="alert">{error}</p>}<div className="dm-actions"><Button disabled={busy} onClick={close}>取消</Button><button className="pk-btn pk-btn-primary" type="submit" disabled={busy}>{busy ? '保存中…' : '保存'}</button></div>
+    <div className="dm-fields" role="region" aria-label="驱动设置字段" tabIndex={0}>{fields.map(field => {
+      const id = `${formId}-field-${field.key}`, hintId = `${formId}-hint-${field.key}`, boolean = field.type === 'boolean'
+      const accessible = { id, 'aria-describedby': field.description ? hintId : undefined }
+      return <div className={boolean ? 'dm-field dm-check' : 'dm-field'} key={field.key}><label htmlFor={id}>{field.label}</label>
+        {boolean ? <input {...accessible} type="checkbox" checked={draft[field.key] === true} onChange={event => set(field.key, event.target.checked)} />
+          : field.type === 'select' ? <select {...accessible} className="pk-input" data-pk-native="" value={draft[field.key]} required={field.required} onChange={event => set(field.key, event.target.value)}>
+            <option value="">请选择</option>{field.options.map(option => <option key={String(option.value)} value={option.value}>{option.label}</option>)}
+          </select>
+            : <input {...accessible} className="pk-input" type={field.type} value={draft[field.key]} min={field.min} max={field.max} required={field.required} maxLength={field.type === 'text' ? 2048 : undefined} onChange={event => set(field.key, event.target.value)} />}
+      </div>
+    })}
+    {!!documented.length && <details className="dm-help"><summary>参数说明</summary><dl>{documented.map(field => <React.Fragment key={field.key}><dt>{field.label}</dt><dd id={`${formId}-hint-${field.key}`}>{field.description}</dd></React.Fragment>)}</dl></details>}</div>
+    {error && <p role="alert">{error}</p>}
+    <div className="dm-actions"><Button disabled={busy} onClick={close}>取消</Button><button className="pk-btn pk-btn-primary" type="submit" disabled={busy}>{busy ? '保存中…' : '保存'}</button></div>
   </form>
 }
 
 export function openDriverSettings({ title, fields, values = {}, onSave }) {
   assertFields(fields)
   if (typeof onSave !== 'function') throw new Error('缺少驱动设置保存入口')
-  return mount(title || '驱动设置', close => <SettingsForm {...{ fields, values, onSave, close }} />)
+  return mount(title || '驱动设置', close => <SettingsForm {...{ fields, values, onSave, close }} />, { settings: true })
 }
 
 function assertFields(fields) {

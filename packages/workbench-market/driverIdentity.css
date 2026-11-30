@@ -1,0 +1,20 @@
+.wd-driver-mark {
+  --wd-pigment: #526ab4;
+  --wd-ink: color-mix(in srgb, var(--wd-pigment) 57%, var(--text));
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--wd-ink) 11%, var(--surface));
+  color: var(--wd-ink);
+  font: 650 14px/1 var(--wb-ui-font, system-ui);
+  letter-spacing: -.035em;
+  user-select: none;
+}
+.wd-driver-mark[data-ink='teal'] { --wd-pigment: #32776e; }
+.wd-driver-mark[data-ink='plum'] { --wd-pigment: #955c85; }
+.wd-driver-mark[data-ink='ochre'] { --wd-pigment: #a16432; }
+.wd-driver-mark[data-ink='source'] { --wd-ink: var(--text-2); }
+:root[data-paper='dark'] .wd-driver-mark, :root[data-paper='board'] .wd-driver-mark { --wd-ink: color-mix(in srgb, var(--wd-pigment) 33%, var(--text)); }

@@ -3,7 +3,7 @@ import './style.css'
 
 const maxInputBytes = 65536
 const encoder = new TextEncoder()
-const themeNames = ['--bg', '--surface', '--surface-2', '--text', '--text-2', '--border', '--accent', '--appearance-control-radius']
+const themeNames = ['--bg', '--surface', '--surface-2', '--text', '--text-2', '--border', '--border-strong', '--accent', '--accent-contrast', '--danger', '--appearance-control-radius']
 
 function themeSnapshot() {
   const style = getComputedStyle(document.body)
@@ -20,19 +20,29 @@ export async function openExtensionView({ call, extensionId, viewId, viewType = 
     const url = new URL(grant.url)
     if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || url.username || url.password || !Array.isArray(grant.actions) || typeof grant.token !== 'string') throw new Error('扩展页面地址或能力无效')
     const abort = new AbortController(), actions = new Set(grant.actions), pending = new Set()
-    let port, themeObserver
-    const sheet = createDialog({ title: title || grant.title || '驱动视图', className: 'driver-market', onClose: () => {
-      abort.abort(); port?.close(); themeObserver?.disconnect(); void release().catch(error => console.warn('无法撤销扩展视图', error)); onClose?.()
+    const settings = viewType === 'settings'
+    let port, themeObserver, resizeFrame, contentHeight
+    const sheet = createDialog({ title: title || grant.title || '驱动视图', className: settings ? 'driver-market driver-settings' : 'driver-market', onClose: () => {
+      abort.abort(); port?.close(); themeObserver?.disconnect(); cancelAnimationFrame(resizeFrame); void release().catch(error => console.warn('无法撤销扩展视图', error)); onClose?.()
     } })
     const frame = document.createElement('iframe')
-    frame.className = viewType === 'settings' ? 'dm-view dm-settings-view' : 'dm-view'; frame.title = title || grant.title || '驱动视图'; frame.sandbox = 'allow-scripts'; frame.referrerPolicy = 'no-referrer'
+    frame.className = settings ? 'dm-view dm-settings-view' : 'dm-view'; frame.title = title || grant.title || '驱动视图'; frame.sandbox = 'allow-scripts'; frame.referrerPolicy = 'no-referrer'
     let loadCount = 0
     frame.addEventListener('load', () => {
       if (abort.signal.aborted) return
       if (++loadCount > 1) { sheet.close(); return }
       const channel = new MessageChannel(); port = channel.port1
       port.onmessage = async ({ data }) => {
-        if (abort.signal.aborted || !data || !Number.isSafeInteger(data.id) || data.id <= 0 || pending.has(data.id)) return
+        if (abort.signal.aborted || !data) return
+        if (settings && data.type === 'layout') {
+          if (!Number.isSafeInteger(data.contentHeight) || data.contentHeight <= 0) return
+          const height = Math.min(640, Math.max(96, data.contentHeight))
+          if (height === contentHeight) return
+          contentHeight = height
+          resizeFrame ??= requestAnimationFrame(() => { resizeFrame = undefined; frame.style.setProperty('--dm-content-height', `${contentHeight}px`) })
+          return
+        }
+        if (!Number.isSafeInteger(data.id) || data.id <= 0 || pending.has(data.id)) return
         const respond = result => { if (!abort.signal.aborted) port.postMessage({ id: data.id, ...result }) }
         if (!actions.has(data.action) || !invoke || pending.size >= 8) { respond({ error: '扩展视图无权执行该操作或请求过多' }); return }
         pending.add(data.id)

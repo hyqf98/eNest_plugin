@@ -2,20 +2,32 @@ import { Module, createRequire, isBuiltin } from 'node:module'
 import { dirname, isAbsolute, join } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { hash, inspectZip, readLocalExtensionZip } from '#extension-archive'
-import { ENTRY, MAX_ZIP_BYTES, OFFICIAL_REPOSITORY, compatible, extensionId, record, repositoryName, targetName, text, versionNumber } from '#extension-contract'
+import { ENTRY, MAX_ZIP_BYTES, OFFICIAL_REPOSITORY, compatible, extensionId, record, repositoryName, targetName, text, validateManifest, versionNumber } from '#extension-contract'
 import type { ExtensionAsset, ExtensionDescriptor, ExtensionTarget } from '#extension-contract'
 import { createExtensionFetch, fetchAsset, fetchRegistry } from '#extension-network'
 import type { ExtensionFetch } from '#extension-network'
-import { MAX_INSTALLED, MAX_SOURCES, MAX_STORAGE_BYTES, collectGarbage, loadStore, saveObject, saveStore, verifyInstalledManifest, verifyObject } from '#extension-store'
-import type { DriverRecord, ExtensionStore, Installation } from '#extension-store'
+import { MAX_INSTALLED, MAX_SOURCES, MAX_STORAGE_BYTES, collectGarbage, loadStore, ownedDirectory, saveObject, saveStore, verifyInstalledManifest, verifyObject, verifyPackageContent, verifyPackageManifest } from '#extension-store'
+import type { DriverRecord, ExtensionContent, ExtensionStore, Installation } from '#extension-store'
 
 export { readLocalExtensionZip, createExtensionFetch }
 export type { ExtensionDescriptor, ExtensionTarget }
+
+export interface BundledExtension extends ExtensionContent {
+  viewFiles: Readonly<Record<string, string>>
+}
+
+interface BundledVersion extends BundledExtension {
+  object: string
+  directory: string
+  sha256: string
+}
+type DriverVersion = Installation | BundledVersion
 
 export interface ExtensionRuntimeOptions {
   target: ExtensionTarget
   owner: string
   root?: string
+  bundled?: { root: string, entries: readonly BundledExtension[] }
   host: {
     confirm(title: string, message: string, detail?: string): boolean | Promise<boolean>
     readLocal?(handleId: string): Promise<Uint8Array>
@@ -26,7 +38,7 @@ export interface ExtensionRuntimeOptions {
 }
 
 export interface ExtensionState {
-  installed: (ExtensionDescriptor & { enabled: boolean, trusted: boolean, source: string, sha256: string, canRollback: boolean, installedBytes: number, rollbackBytes: number })[]
+  installed: (ExtensionDescriptor & { enabled: boolean, trusted: boolean, source: string, sha256: string, canRollback: boolean, installedBytes: number, rollbackBytes: number, builtin: boolean, builtinVersion?: string, bundledBytes?: number })[]
   catalog: (ExtensionAsset & { source: string })[]
   sources: { id: string, label: string, official: boolean }[]
   errors: string[]
@@ -70,6 +82,16 @@ function copyStore(current: ExtensionStore): ExtensionStore {
 export function createExtensionRuntime<Provider = unknown>(options: ExtensionRuntimeOptions): ExtensionRuntime<Provider> {
   const target = targetName(options.target), owner = text(options.owner, 180, 'parent plugin ID'), root = options.root
   if (root !== undefined && !isAbsolute(root)) throw new Error('Extension directory is not an absolute host path')
+  const builtins = new Map<string, BundledVersion>()
+  if (options.bundled) {
+    if (!isAbsolute(options.bundled.root)) throw new Error('Bundled extension directory is not an absolute plugin package path')
+    for (const entry of options.bundled.entries) {
+      const manifest = validateManifest(entry.manifest, target)
+      if (builtins.has(manifest.id)) throw new Error('Duplicate bundled extension ID')
+      if (!compatible(manifest)) continue
+      builtins.set(manifest.id, { ...copy(entry), manifest, object: `builtin:${manifest.id}`, directory: join(options.bundled.root, manifest.id), sha256: entry.tree })
+    }
+  }
   const abort = new AbortController(), versions = new Map<string, number>(), catalogs = new Map<string, ExtensionAsset[]>()
   const modules = new Map<string, { default: Provider, completion?: (input: unknown) => unknown }>()
   const remoteRequests = new Map<string, { changed: boolean }>()
@@ -111,14 +133,28 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     return state
   }
   const listedSources = (state: ExtensionStore) => [OFFICIAL_REPOSITORY, ...state.sources.filter(source => !sameSource(source, OFFICIAL_REPOSITORY))]
+  const listedIds = (state: ExtensionStore) => new Set([...builtins.keys(), ...Object.keys(state.drivers)])
   const snapshot = (state: ExtensionStore): ExtensionState => copy({
-    installed: Object.values(state.drivers).map(driver => ({ ...driver.active.manifest, enabled: driver.enabled, trusted: isApproved(driver.active), source: driver.active.source, sha256: driver.active.sha256, canRollback: !!driver.previous && isApproved(driver.previous), installedBytes: driver.active.bytes + (driver.previous?.bytes ?? 0), rollbackBytes: driver.previous?.bytes ?? 0 })),
+    installed: [
+      ...[...builtins.values()].filter(item => !state.drivers[item.manifest.id]).map(item => ({ ...item.manifest, enabled: true, trusted: true, source: 'builtin', sha256: item.sha256, canRollback: false, installedBytes: 0, rollbackBytes: 0, builtin: true, builtinVersion: item.manifest.version, bundledBytes: item.bytes })),
+      ...Object.entries(state.drivers).map(([id, driver]) => {
+        const builtinVersion = builtins.get(id)?.manifest.version, rollbackBytes = driver.previous?.bytes ?? 0
+        return { ...driver.active.manifest, enabled: driver.enabled, trusted: isApproved(driver.active), source: driver.active.source, sha256: driver.active.sha256, canRollback: !!driver.previous && isApproved(driver.previous), installedBytes: driver.active.bytes + rollbackBytes, rollbackBytes, builtin: false, ...(builtinVersion ? { builtinVersion } : {}) }
+      })
+    ],
     catalog: listedSources(state).flatMap(source => (catalogs.get(source.toLowerCase()) ?? []).map(item => ({ ...item, source }))),
     sources: listedSources(state).map(source => ({ id: source, label: source, official: sameSource(source, OFFICIAL_REPOSITORY) })),
     errors
   })
-  const ensureIdle = (driver?: DriverRecord): void => {
-    if (driver && versions.has(driver.active.object)) throw new Error('The driver has active sessions or views; close them first')
+  const selectedVersion = (state: ExtensionStore, id: string): DriverVersion | undefined => state.drivers[id]?.active ?? builtins.get(id)
+  const availableVersion = (state: ExtensionStore, id: string): DriverVersion | undefined => {
+    const driver = state.drivers[id]
+    if (driver) return driver.enabled && isApproved(driver.active) ? driver.active : undefined
+    return builtins.get(id)
+  }
+  const ensureIdle = (state: ExtensionStore, id: string): void => {
+    const item = selectedVersion(state, id)
+    if (item && versions.has(item.object)) throw new Error('The driver has active sessions or views; close them first')
   }
   const assertInstallIdentity = (existing: DriverRecord | undefined, source: string, version: string, digest: string): void => {
     if (existing && !sameSource(existing.active.source, source)) throw new Error('此驱动 ID 已由另一来源安装。请先卸载现有驱动，再切换来源。')
@@ -134,7 +170,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     const idle = [...modules.keys()].filter(key => !versions.has(key))
     for (const expired of idle.slice(0, -MAX_IDLE_MODULES)) modules.delete(expired)
   }
-  const pin = (item: Installation): (() => void) => {
+  const pin = (item: DriverVersion): (() => void) => {
     versions.set(item.object, (versions.get(item.object) ?? 0) + 1)
     let released = false
     return () => {
@@ -147,15 +183,17 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
       } else if (count !== undefined) versions.set(item.object, count - 1)
     }
   }
-  const approved = async (key: string): Promise<Installation | undefined> => {
-    const driver = (await store()).drivers[extensionId(key)]
+  const approved = async (key: string): Promise<DriverVersion | undefined> => {
+    const item = availableVersion(await store(), extensionId(key))
     assertCurrent()
-    return driver?.enabled && isApproved(driver.active) ? driver.active : undefined
+    return item
   }
-  const driverModule = async (item: Installation) => {
+  const driverModule = async (item: DriverVersion) => {
     const cached = modules.get(item.object)
     if (cached) return cached
-    const { directory, code } = await verifyObject(requireRoot(), item, true)
+    const { directory, code } = 'directory' in item
+      ? await verifyPackageContent(item.directory, item, true)
+      : await verifyObject(requireRoot(), item, true)
     assertCurrent()
     if (!code) throw new Error('Verified driver entry is missing')
     const entry = join(directory, ENTRY), module = new Module(entry), builtinRequire = createRequire(entry)
@@ -177,7 +215,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     modules.set(item.object, result)
     return result
   }
-  const leaseModule = async (item: Installation) => {
+  const leaseModule = async (item: DriverVersion) => {
     const release = pin(item)
     try {
       const driver = await driverModule(item)
@@ -195,7 +233,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     await saveStore(directory, next, assertCurrent)
     loaded = next
     if (changedDriver) invalidate(`driver:${changedDriver}`)
-    const kept = new Set(Object.values(next.drivers).filter(driver => driver.enabled).map(driver => driver.active.object))
+    const kept = new Set([...listedIds(next)].map(id => availableVersion(next, id)?.object))
     for (const object of modules.keys()) {
       if (kept.has(object) || versions.has(object)) continue
       modules.delete(object)
@@ -219,22 +257,28 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
       if (sourcesRevision === start.revision) {
         errors = []
         for (const result of results) {
-          if (result.registry) catalogs.set(result.source.toLowerCase(), result.registry.extensions.filter(item => item.target === target && compatible(item)))
-          else errors.push(`${result.source}: ${result.error}`)
+          const sourceKey = result.source.toLowerCase()
+          if (result.registry) catalogs.set(sourceKey, result.registry.extensions.filter(item => item.target === target && compatible(item)))
+          else {
+            catalogs.delete(sourceKey)
+            errors.push(`${result.source}: ${result.error}`)
+          }
         }
         refreshedAt = Date.now()
       }
       return snapshot(state)
     })
   }
-  const install = async (state: ExtensionStore, bytes: Uint8Array, source: string, expected?: ExtensionAsset): Promise<void> => {
+  const install = async (state: ExtensionStore, bytes: Uint8Array, source: string, expected?: ExtensionAsset | Pick<ExtensionAsset, 'id' | 'version'>): Promise<void> => {
     if (!(bytes instanceof Uint8Array) || bytes.byteLength <= 0 || bytes.byteLength > MAX_ZIP_BYTES) throw new Error('Driver ZIP exceeds the supported size')
     const packageBytes = Buffer.from(bytes)
-    if (expected && (packageBytes.length !== expected.size || hash(packageBytes) !== expected.sha256)) throw new Error('ZIP size or SHA-256 does not match its release index')
+    const published = expected && 'sha256' in expected ? expected : undefined
+    if (published && (packageBytes.length !== published.size || hash(packageBytes) !== published.sha256)) throw new Error('ZIP size or SHA-256 does not match its release index')
     const archive = inspectZip(packageBytes, target), manifest = archive.manifest
-    if (!compatible(manifest) || (expected && (manifest.id !== expected.id || manifest.version !== expected.version || manifest.target !== expected.target || JSON.stringify(manifest.platforms ?? []) !== JSON.stringify(expected.platforms ?? [])))) throw new Error('Driver package identity or compatibility does not match the requested release')
+    if (expected && (manifest.id !== expected.id || manifest.version !== expected.version)) throw new Error('驱动包清单与所选的驱动或版本不符')
+    if (!compatible(manifest) || (published && (manifest.target !== published.target || JSON.stringify(manifest.platforms ?? []) !== JSON.stringify(published.platforms ?? [])))) throw new Error('Driver package is not compatible with the requested release')
     const existing = state.drivers[manifest.id]
-    ensureIdle(existing)
+    ensureIdle(state, manifest.id)
     assertInstallIdentity(existing, source, manifest.version, archive.sha256)
     const repairing = existing?.active.manifest.version === manifest.version
     if (existing && repairing && isApproved(existing.active) && await verifyObject(requireRoot(), existing.active).catch(() => null)) return
@@ -242,7 +286,8 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     const bytesStored = [...archive.files.values()].reduce((size, file) => size + file.length, 0)
     const retained = Object.values(state.drivers).reduce((size, driver) => size + driver.active.bytes + (driver.previous?.bytes ?? 0), 0) - ((repairing ? existing?.active : existing?.previous)?.bytes ?? 0)
     if (retained + bytesStored > MAX_STORAGE_BYTES) throw new Error('Private extension storage quota reached')
-    await confirm('信任并安装驱动', `${manifest.name} ${manifest.version} 可在该工作台中执行本机代码。请核对来源和摘要，仅安装您信任的驱动。`, `工作台：${owner}\n驱动 ID：${manifest.id}\n来源：${source === 'local' ? '本地 ZIP' : source}\nSHA-256：${archive.sha256}`)
+    const override = builtins.has(manifest.id) ? '\n安装后将使用此版本覆盖随插件提供的版本；卸载此安装版本可恢复内置版本。' : ''
+    await confirm('信任并安装驱动', `${manifest.name} ${manifest.version} 可在该工作台中执行本机代码。请核对来源和摘要，仅安装您信任的驱动。${override}`, `工作台：${owner}\n驱动 ID：${manifest.id}\n来源：${source === 'local' ? '本地 ZIP' : source}\nSHA-256：${archive.sha256}`)
     await collectGarbage(requireRoot(), state, assertCurrent)
     const item = await saveObject(requireRoot(), archive, source, assertCurrent)
     const previous = repairing ? existing?.previous : existing?.active
@@ -256,14 +301,16 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
   }
   const mutateDriver = async (state: ExtensionStore, action: keyof typeof confirmations, id: string): Promise<void> => {
     const driver = state.drivers[id]
-    if (!driver) throw new Error('Driver is not installed')
+    if (!driver) throw new Error(builtins.has(id) ? '内置驱动只读，可安装扩展版本覆盖。' : 'Driver is not installed')
     if ((action === 'enable' && driver.enabled && isApproved(driver.active)) || (action === 'disable' && !driver.enabled)) return
-    ensureIdle(driver)
+    ensureIdle(state, id)
     const selected = action === 'rollback' ? driver.previous : driver.active
     if (!selected || (action === 'rollback' && !isApproved(selected))) throw new Error('No approved prior driver version is available')
     if (['enable', 'trust', 'rollback'].includes(action)) await verifyObject(requireRoot(), selected)
     if (action === 'enable' && !isApproved(selected)) throw new Error('Driver must be explicitly trusted before enabling')
-    await confirm(confirmations[action], `${selected.manifest.name} ${selected.manifest.version}`, `工作台：${owner}\n来源：${selected.source === 'local' ? '本地 ZIP' : selected.source}\nSHA-256：${selected.sha256}`)
+    const restoringBuiltin = action === 'uninstall' && builtins.has(id)
+    const restore = restoringBuiltin ? '\n将卸载当前安装版本，恢复随插件提供的内置版本。' : ''
+    await confirm(restoringBuiltin ? '恢复内置版' : confirmations[action], `${selected.manifest.name} ${selected.manifest.version}${restore}`, `工作台：${owner}\n来源：${selected.source === 'local' ? '本地 ZIP' : selected.source}\nSHA-256：${selected.sha256}`)
     if (action === 'uninstall') delete state.drivers[id]
     else if (action === 'enable' || action === 'disable') driver.enabled = action === 'enable'
     else if (action === 'trust') driver.active.approved = selected.sha256
@@ -318,7 +365,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
         const source = listedSources(state).find(registered => sameSource(registered, repository))
         if (!source) throw new Error('Unknown extension source')
         const existing = state.drivers[id]
-        ensureIdle(existing)
+        ensureIdle(state, id)
         const asset = (catalogs.get(source.toLowerCase()) ?? []).find(candidate => candidate.id === id && candidate.version === version)
         if (!asset) throw new Error('Driver release is not in the verified source index; refresh and retry')
         assertInstallIdentity(existing, source, asset.version, asset.sha256)
@@ -339,10 +386,11 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
 
   return {
     descriptors: () => serial(async () => {
-      const manifests: ExtensionDescriptor[] = []
-      for (const driver of Object.values((await store()).drivers)) {
-        if (!driver.enabled || !isApproved(driver.active)) continue
-        const valid = await verifyInstalledManifest(requireRoot(), driver.active).catch(() => null)
+      const state = await store(), manifests: ExtensionDescriptor[] = []
+      for (const id of listedIds(state)) {
+        const item = availableVersion(state, id)
+        if (!item) continue
+        const valid = await ('directory' in item ? verifyPackageManifest(item.directory, item) : verifyInstalledManifest(requireRoot(), item)).catch(() => null)
         assertCurrent()
         if (valid) manifests.push(valid)
       }
@@ -360,9 +408,16 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
       const item = await approved(key)
       const view = item?.manifest.views?.find(view => view.id === extensionId(viewId))
       if (!view || !item) return null
-      const found = await verifyObject(requireRoot(), item)
-      assertCurrent()
       const prefix = `views/${view.id}/`
+      const found = 'directory' in item
+        ? { directory: item.directory, files: new Map(Object.entries(item.viewFiles)) }
+        : await verifyObject(requireRoot(), item)
+      if ('directory' in item) {
+        await verifyPackageManifest(item.directory, item)
+        await ownedDirectory(join(item.directory, 'views', view.id))
+        if (!found.files.has(view.entry)) throw new Error('Bundled driver view entry is missing from the package inventory')
+      }
+      assertCurrent()
       const files = Object.fromEntries([...found.files].filter(([name]) => name.startsWith(prefix)).map(([name, digest]) => [name.slice(prefix.length), digest]))
       return { type: view.type ?? 'view', root: join(found.directory, 'views', view.id), entry: view.entry.slice(prefix.length), digest: item.sha256, files, actions: [...(view.actions ?? [])], title: view.title, release: pin(item) }
     }),
@@ -396,7 +451,8 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
           catalogs.delete(key)
         } else if (action === 'importLocal') {
           if (!options.host.readLocal) throw new Error('Local driver ZIP import is not available')
-          await install(state, await options.host.readLocal(text(params.handleId, 512, 'ZIP handle')), 'local')
+          const expected = params.id === undefined && params.version === undefined ? undefined : { id: extensionId(params.id), version: versionNumber(params.version) }
+          await install(state, await options.host.readLocal(text(params.handleId, 512, 'ZIP handle')), 'local', expected)
         } else if (Object.hasOwn(confirmations, action)) await mutateDriver(state, action as keyof typeof confirmations, extensionId(params.id))
         else throw new Error('Unknown extension market operation')
         assertCurrent()

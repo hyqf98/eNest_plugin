@@ -11,14 +11,16 @@ export const MAX_STORAGE_BYTES = 512 * 1024 * 1024
 const MAX_STATE_BYTES = 5 * 1024 * 1024
 const objectIdPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 
-export interface Installation {
-  object: string
+export interface ExtensionContent {
   manifest: ExtensionDescriptor
-  source: string
-  sha256: string
   manifestSha256: string
   tree: string
   bytes: number
+}
+export interface Installation extends ExtensionContent {
+  object: string
+  source: string
+  sha256: string
   approved: string | null
 }
 export interface DriverRecord {
@@ -105,7 +107,7 @@ async function syncDirectory(path: string): Promise<void> {
   finally { await handle.close().catch(() => {}) }
 }
 
-function fingerprint(entries: [string, string][]): string {
+export function fingerprint(entries: [string, string][]): string {
   return createHash('sha256').update(JSON.stringify(entries.sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0))).digest('hex')
 }
 
@@ -135,19 +137,24 @@ export async function saveObject(root: string, archive: {files: Map<string, Buff
   } finally { await rm(stage, { force: true, recursive: true }).catch(() => {}) }
 }
 
-export async function verifyInstalledManifest(root: string, installation: Installation): Promise<ExtensionDescriptor> {
-  const objects = await ownedDirectory(join(root, 'objects'))
-  const directory = await ownedDirectory(join(objects, installation.object))
-  const contents = await readBoundedFile(join(directory, MANIFEST), MAX_MANIFEST_BYTES)
-  if (hash(contents) !== installation.manifestSha256) throw new Error('Installed extension manifest digest changed')
-  const manifest = validateManifest(parseJson(contents, MAX_MANIFEST_BYTES, 'installed extension manifest'), installation.manifest.target)
-  if (JSON.stringify(manifest) !== JSON.stringify(installation.manifest)) throw new Error('Installed extension manifest changed')
+export async function verifyPackageManifest(directory: string, content: ExtensionContent): Promise<ExtensionDescriptor> {
+  const contents = await readBoundedFile(join(await ownedDirectory(directory), MANIFEST), MAX_MANIFEST_BYTES)
+  if (hash(contents) !== content.manifestSha256) throw new Error('Extension manifest digest changed')
+  const manifest = validateManifest(parseJson(contents, MAX_MANIFEST_BYTES, 'extension manifest'), content.manifest.target)
+  if (JSON.stringify(manifest) !== JSON.stringify(content.manifest)) throw new Error('Extension manifest changed')
   return manifest
 }
 
-export async function verifyObject(root: string, installation: Installation, includeEntry = false): Promise<{ directory: string, files: Map<string, string>, code?: Buffer }> {
-  const objects = await ownedDirectory(join(root, 'objects'))
-  const object = await ownedDirectory(join(objects, installation.object))
+export function verifyInstalledManifest(root: string, installation: Installation): Promise<ExtensionDescriptor> {
+  return verifyPackageManifest(join(root, 'objects', installation.object), installation)
+}
+
+export function verifyObject(root: string, installation: Installation, includeEntry = false) {
+  return verifyPackageContent(join(root, 'objects', installation.object), installation, includeEntry)
+}
+
+export async function verifyPackageContent(path: string, content: ExtensionContent, includeEntry = false): Promise<{ directory: string, files: Map<string, string>, code?: Buffer }> {
+  const object = await ownedDirectory(path)
   const digests: [string, string][] = [], visited = new Set<string>()
   let total = 0, count = 0, code: Buffer | undefined
   const visit = async (directory: string, prefix: string): Promise<void> => {
@@ -156,18 +163,18 @@ export async function verifyObject(root: string, installation: Installation, inc
       if (++count > MAX_FILES * 4 || !packagePath(rel) || visited.has(folded)) throw new Error('Unexpected installed extension file')
       visited.add(folded)
       if (item.isDirectory() && (rel === 'backend' || rel === 'views' || rel.startsWith('views/'))) { await visit(await ownedDirectory(path), rel + '/'); continue }
-      if (!item.isFile() || !extensionFile(rel) || digests.length >= MAX_FILES) throw new Error('Unexpected installed extension entry')
+      if (!item.isFile() || !extensionFile(rel) || digests.length >= MAX_FILES) throw new Error('Unexpected extension entry')
       const bytes = await readBoundedFile(path, rel === MANIFEST ? MAX_MANIFEST_BYTES : MAX_FILE_BYTES)
       const digest = hash(bytes)
       total += bytes.length
-      if (total > installation.bytes) throw new Error('Installed extension exceeds approved content size')
-      if (rel === MANIFEST && (digest !== installation.manifestSha256 || JSON.stringify(validateManifest(parseJson(bytes, MAX_MANIFEST_BYTES, 'installed extension manifest'), installation.manifest.target)) !== JSON.stringify(installation.manifest))) throw new Error('Installed extension manifest changed')
+      if (total > content.bytes) throw new Error('Extension exceeds approved content size')
+      if (rel === MANIFEST && (digest !== content.manifestSha256 || JSON.stringify(validateManifest(parseJson(bytes, MAX_MANIFEST_BYTES, 'extension manifest'), content.manifest.target)) !== JSON.stringify(content.manifest))) throw new Error('Extension manifest changed')
       if (rel === ENTRY && includeEntry) code = bytes
       digests.push([rel, digest])
     }
   }
   await visit(object, '')
-  if (installation.bytes !== total || !visited.has(ENTRY) || !visited.has(MANIFEST) || fingerprint(digests) !== installation.tree) throw new Error('Installed extension bytes differ from the approved ZIP')
+  if (content.bytes !== total || !visited.has(ENTRY) || !visited.has(MANIFEST) || fingerprint(digests) !== content.tree) throw new Error('Extension bytes differ from the approved package')
   return { directory: object, files: new Map(digests), code }
 }
 
