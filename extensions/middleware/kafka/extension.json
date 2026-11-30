@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1, "target": "middleware", "id": "kafka", "name": "Apache Kafka", "version": "0.0.1", "apiVersion": 1, "entry": "backend/index.cjs",
+  "schemaVersion": 1, "target": "middleware", "id": "kafka", "name": "Apache Kafka", "version": "0.0.2", "apiVersion": 1, "entry": "backend/index.cjs",
   "completion": "completion",
   "descriptor": {
     "kind": "kafka",

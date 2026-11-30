@@ -7,7 +7,7 @@ let port, request = 0
 
 function theme(value) {
   document.documentElement.style.colorScheme = value?.dark ? 'dark' : 'light'
-  for (const [key, token] of Object.entries(value?.tokens ?? {})) if (/^--[a-z-]+$/.test(key) && typeof token === 'string') document.documentElement.style.setProperty(key, token)
+  for (const [key, token] of Object.entries(value?.tokens ?? {})) if (/^--[a-z][a-z0-9-]*$/.test(key) && typeof token === 'string') document.documentElement.style.setProperty(key, token)
 }
 
 function load() {
@@ -32,6 +32,7 @@ window.addEventListener('message', event => {
     status.textContent = brokers.length ? `${brokers.length} 个 Broker` : '未返回 Broker 节点'
     rows.replaceChildren(...brokers.map(broker => {
       const row = document.createElement('tr')
+      row.dataset.offline = String(broker.alive === false)
       for (const item of [broker.id, broker.host, broker.roles === 'controller' ? 'Controller' : broker.roles, broker.alive === false ? '离线' : '在线']) {
         const cell = document.createElement('td'); cell.textContent = item ?? '—'; row.append(cell)
       }

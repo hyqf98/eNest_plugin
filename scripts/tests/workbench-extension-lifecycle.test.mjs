@@ -37,7 +37,8 @@ async function fixture(context) {
 }
 
 async function loadArtifact(target, id) {
-  const path = await realpath(resolve(artifactDirectory, `${target}-${id}-0.0.1.zip`))
+  const { version } = JSON.parse(await readFile(new URL(`../../extensions/${target}/${id}/extension.json`, import.meta.url), 'utf8'))
+  const path = await realpath(resolve(artifactDirectory, `${target}-${id}-${version}.zip`))
   return bundle(await readLocalExtensionZip(path))
 }
 
@@ -50,6 +51,11 @@ function repack(pkg, version) {
   const manifest = { ...pkg.manifest, version }
   const files = { ...pkg.files, 'extension.json': Buffer.from(JSON.stringify(manifest)) }
   return bundle(zipSync(files, { mtime: new Date('2001-01-01T00:00:00') }))
+}
+
+function nextPatch(pkg, offset = 1) {
+  const [major, minor, patch] = pkg.manifest.version.split('-')[0].split('.').map(Number)
+  return `${major}.${minor}.${patch + offset}`
 }
 
 function asset(pkg, overridden = {}) {
@@ -105,7 +111,10 @@ test('stalled GitHub indexes do not block offline operations or overwrite newer 
   try {
     const refresh = instance.market('refresh'), duplicate = instance.market('refresh')
     await waiting.promise
-    const { installed: [installed] } = await instance.market('importLocal', { handleId: 'disk' })
+    await assert.rejects(instance.market('importLocal', { handleId: 'disk', id: 'different', version: manifest.version }), /驱动包清单/)
+    await assert.rejects(instance.market('importLocal', { handleId: 'disk', id: manifest.id, version: '2.0.0' }), /驱动包清单/)
+    assert.deepEqual(mock.confirmations, [])
+    const { installed: [installed] } = await instance.market('importLocal', { handleId: 'disk', id: manifest.id, version: manifest.version })
     assert.equal(installed.installedBytes, Object.values(pkg.files).reduce((total, bytes) => total + bytes.byteLength, 0))
     assert.equal(installed.rollbackBytes, 0)
     const active = await instance.acquire('offline'); assert.equal(active.provider.offline, true); active.release()
@@ -292,7 +301,7 @@ test('real Redis ZIP: offline cancel, import, view/session leases, owner state a
 test('real ZIP bytes via mocked GitHub: digest checks, origin pinning, updates, rollback and release cleanup', realPackageSupport, async context => {
   const { roots, runtime } = await fixture(context)
   const redis = await loadArtifact('database', 'redis'), rabbit = await loadArtifact('middleware', 'rabbitmq')
-  const update = repack(redis, '0.0.2'), differentBytes = repack(redis, redis.manifest.version)
+  const update = repack(redis, nextPatch(redis)), differentBytes = repack(redis, redis.manifest.version)
   const first = asset(redis), second = asset(update), officialAsset = asset(rabbit)
   const cdn = 'https://release-assets.githubusercontent.com/github-production-release-asset/fixture.zip'
   let entries = [first, asset(update, { sha256: 'f'.repeat(64) })]
@@ -398,7 +407,7 @@ test('all 12 built ZIPs install and expose their provider without opening connec
 test('stalled GitHub downloads leave offline operations usable and cannot overwrite later driver decisions', { ...realPackageSupport, timeout: 7000 }, async context => {
   const { runtime } = await fixture(context)
   const redis = await loadArtifact('database', 'redis'), postgres = await loadArtifact('database', 'postgres')
-  const second = repack(redis, '0.0.2'), third = repack(redis, '0.0.3')
+  const second = repack(redis, nextPatch(redis)), third = repack(redis, nextPatch(redis, 2))
   const entries = [asset(redis), asset(second), asset(third)]
   const urls = new Map([[registryUrl(official), () => registry(official, entries)]])
   const response = pkg => () => new Response(pkg.bytes)

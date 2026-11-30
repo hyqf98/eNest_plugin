@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1, "target": "database", "id": "mysql", "name": "MySQL", "version": "0.0.1", "apiVersion": 1,
+  "schemaVersion": 1, "target": "database", "id": "mysql", "name": "MySQL", "version": "0.0.2", "apiVersion": 1,
   "entry": "backend/index.cjs",
-  "views": [{ "id": "pool-settings", "title": "连接池设置", "type": "settings", "entry": "views/pool-settings/index.html", "actions": ["settings.read", "settings.save"] }],
+  "views": [{ "id": "pool-settings", "title": "MySQL 连接池设置", "type": "settings", "entry": "views/pool-settings/index.html", "actions": ["settings.read", "settings.save"] }],
   "descriptor": {
     "label": "MySQL", "family": "mysql", "language": "sql", "transport": "native", "defaultPort": 3306,
     "capabilities": {

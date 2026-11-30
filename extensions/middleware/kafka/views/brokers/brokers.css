@@ -1,4 +1,16 @@
-:root{color-scheme:light dark;font:14px/1.6 system-ui,sans-serif;background:var(--bg,Canvas);color:var(--text,CanvasText)}
-body{margin:0;padding:20px}header{display:flex;justify-content:space-between;align-items:start;gap:12px}h1{font-size:19px;margin:0}p{margin:.3em 0 1em;color:var(--text-2,CanvasText)}
-button{font:inherit;color:inherit;background:var(--surface,ButtonFace);border:1px solid var(--border,GrayText);border-radius:var(--appearance-control-radius,6px);padding:4px 12px}button:focus-visible{outline:2px solid var(--accent,Highlight);outline-offset:2px}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border,GrayText);overflow-wrap:anywhere}th{background:var(--surface-2,Canvas)}
+:root { color-scheme: light dark; font: 13px/1.55 system-ui, sans-serif; background: var(--surface, Canvas); color: var(--text, CanvasText); }
+body { margin: 0; padding: 12px 14px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#cluster { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+p { margin: 4px 0 12px; color: var(--text-2, CanvasText); font-variant-numeric: tabular-nums; }
+p:empty { display: none; }
+button { font: inherit; font-weight: 550; color: var(--accent, LinkText); background: transparent; border: 0; border-radius: 5px; padding: 4px 8px; min-height: 28px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--surface-2, ButtonFace); }
+button:disabled { color: var(--text-2, GrayText); cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent, Highlight); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: start; padding: 6px 8px; overflow-wrap: anywhere; }
+th { color: var(--text-2, CanvasText); background: var(--surface-2, ButtonFace); font-weight: 550; }
+td:is(:first-child, :nth-child(2)) { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
+tbody tr:hover { background: var(--surface-2, ButtonFace); }
+tr[data-offline='true'] td:last-child { color: var(--danger, CanvasText); font-weight: 600; }

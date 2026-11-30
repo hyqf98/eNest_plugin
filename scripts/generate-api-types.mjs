@@ -41,7 +41,7 @@ for(const file of files){
 }
 const printer=ts.createPrinter({newLine:ts.NewLineKind.LineFeed})
 // Manifest-only contributions are public even when no runtime method references their types.
-const queue=['EnestPluginApi','EnestHomeApi','EnestWorkspaceApi','EnestQuickApi','ThemeChromeApi','EnestSettingsApi','PluginBackgroundBridge','AuxiliaryPageApi','McpToolDeclaration','McpErrorCode','OpenWithContribution','OpenWithEnterPayload','PluginFeature'],seen=new Set(queue),blocks=[]
+const queue=['EnestPluginApi','EnestHomeApi','EnestWorkspaceApi','EnestQuickApi','ThemeChromeApi','EnestSettingsApi','PluginBackgroundBridge','AuxiliaryPageApi','McpToolDeclaration','McpErrorCode','OpenWithContribution','OpenWithEnterPayload','PluginFeature','PluginBackendContext'],seen=new Set(queue),blocks=[]
 while(queue.length){
  const name=queue.shift();const entry=declarations.get(name)
  if(!entry)throw new Error(`Missing public API type ${name}`)

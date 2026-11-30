@@ -1,16 +1,21 @@
-:root { font: 13px/1.55 system-ui,sans-serif; color: var(--text,#222); background: var(--surface,#fff); }
+:root { color-scheme: light dark; font: 13px/1.55 system-ui, sans-serif; color: var(--text,CanvasText); background: var(--surface,Canvas); }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { padding: 16px; display: grid; gap: 12px; }
-h1 { font-size: 16px; margin: 0; }
-p, #status { color: var(--text-2,#60656d); margin: 0; }
-label { display: grid; gap: 4px; margin-block: 4px; }
+main { padding: 12px 14px; display: grid; gap: 10px; min-inline-size: 0; }
+#status { color: var(--text-2,CanvasText); margin: 0; overflow-wrap: anywhere; }
+label { display: grid; gap: 4px; margin-block: 3px; min-inline-size: 0; font-weight: 550; }
 .fields,.row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
 .fields label { flex: 1 1 135px; }
-input,select,textarea,button { font: inherit; color: inherit; background: var(--surface,#fff); border: 1px solid var(--border,#cdd1d5); border-radius: var(--appearance-control-radius,6px); padding: 4px 9px; min-height: 28px; }
+input,select,textarea,button { min-inline-size: 0; font: inherit; font-weight: 400; color: inherit; background: var(--surface,Canvas); border: 1px solid var(--border-strong, var(--border, GrayText)); border-radius: var(--appearance-control-radius,6px); padding: 4px 9px; min-height: 30px; }
 textarea { resize: vertical; width: 100%; }
-details { padding: 8px 0; border-block-start: 1px solid var(--border,#cdd1d5); }
-summary,button { cursor: pointer; } button:hover:not(:disabled) { background: var(--surface-2,#f1f2f3); } button:disabled { opacity: .55; cursor: default; }
-:focus-visible { outline: 2px solid var(--accent,#3761ab); outline-offset: 2px; }
-pre { margin: 0; min-height: 70px; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--surface-2,#f4f5f6); border-radius: var(--appearance-control-radius,6px); }
+details { padding-block: 2px; }
+summary { inline-size: fit-content; color: var(--text-2,CanvasText); cursor: pointer; }
+button { font-weight: 500; border-color: var(--border,GrayText); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--surface-2,ButtonFace); }
+button[data-action='streams'], button[data-action='channels'] { background: var(--accent,Highlight); color: var(--accent-contrast,HighlightText); border-color: transparent; }
+button:is([data-action='streams'], [data-action='channels']):hover:not(:disabled) { background: color-mix(in srgb, var(--accent,Highlight) 92%, var(--text,CanvasText)); }
+button[data-action='group.delete'] { color: var(--danger,CanvasText); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent,Highlight); outline-offset: 1px; }
+pre { margin: 0; min-height: 70px; max-height: min(220px, 50dvh); overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; background: var(--surface-2,ButtonFace); border-radius: 5px; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
 [hidden] { display: none !important; }

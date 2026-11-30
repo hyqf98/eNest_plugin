@@ -70,8 +70,13 @@ export async function buildBackend(source, destination, { root = repositoryRoot,
   const entry = localFile(source, spec.entry), target = join(destination, 'backend')
   await rm(target, { recursive: true, force: true }); await mkdir(target, { recursive: true })
   for (const name of spec.dependencies) if (!pkg.dependencies?.[name]) throw new Error(`${pkg.name}: backend dependency ${name} must be declared directly`)
+  const define = {}
+  if (spec.bundledExtensions !== undefined) {
+    const { buildBundledExtensions } = await import('./bundled-extensions.mjs')
+    define.__ENEST_BUNDLED_EXTENSIONS__ = JSON.stringify(await buildBundledExtensions(spec.bundledExtensions, target, root))
+  }
   await build({ entryPoints: [entry], outfile: join(target, 'index.cjs'), bundle: true, platform: 'node', format: 'cjs', target: 'node24', sourcemap: false,
-    alias: { '@backend': join(source, 'backend') }, external: spec.dependencies, logLevel: 'warning', metafile: true,
+    alias: { '@backend': join(source, 'backend') }, external: spec.dependencies, define, logLevel: 'warning', metafile: true,
     plugins: [{ name: 'forbid-host-imports', setup(builder) { builder.onResolve({ filter: /^(?:electron|@main\/|@preload\/|@renderer\/|@shared\/)/ }, args => ({ errors: [{ text: `Plugin backend cannot import host code: ${args.path}` }] })) } }]
   })
   const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'))

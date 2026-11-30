@@ -1,6 +1,6 @@
 const fields = document.querySelector('fieldset'), save = document.getElementById('save')
 const pool = document.getElementById('pool-size'), status = document.getElementById('status')
-let port, sequence = 0, deadline
+let port, sequence = 0, deadline, sizing
 
 function applyTheme(theme) {
   for (const [name, value] of Object.entries(theme?.tokens ?? {})) document.documentElement.style.setProperty(name, value)
@@ -24,6 +24,8 @@ window.addEventListener('message', event => {
     pool.value = String(data.value.poolSize); fields.disabled = false
     status.textContent = sequence === 1 ? '' : '已保存，下次连接时生效。'
   }
+  sizing = new ResizeObserver(([entry]) => port.postMessage({ type: 'layout', contentHeight: Math.ceil(entry.borderBoxSize[0].blockSize) }))
+  sizing.observe(document.querySelector('main'), { box: 'border-box' })
   request('settings.read')
 })
 function saveSettings() {
@@ -33,4 +35,4 @@ save.addEventListener('click', saveSettings)
 pool.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); saveSettings() }
 })
-window.addEventListener('pagehide', () => { clearTimeout(deadline); port?.close() }, { once: true })
+window.addEventListener('pagehide', () => { clearTimeout(deadline); sizing?.disconnect(); port?.close() }, { once: true })

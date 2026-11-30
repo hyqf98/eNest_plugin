@@ -43,7 +43,7 @@ async function licensedDependencies(result, root) {
   return licenses.sort().join('\n\n----------------------------------------\n\n')
 }
 
-export async function buildExtension({ source, manifest }, { root = repositoryRoot } = {}) {
+export async function buildExtension({ source, manifest }, { root = repositoryRoot, output = join(source, 'dist') } = {}) {
   root = await realpath(root)
   const pkg = JSON.parse(await readFile(localFile(source, 'package.json'), 'utf8'))
   if (pkg.version !== manifest.version) throw new Error('Extension package and manifest versions differ')
@@ -63,8 +63,10 @@ export async function buildExtension({ source, manifest }, { root = repositoryRo
     if (original !== join(dependencyRoot, moduleFile.slice(name.length + 1)) || !pathFrom(root, original).split('/').includes('node_modules') || replacements.has(original)) throw new Error(`Replacement target is not inside its locked npm package: ${moduleFile}`)
     replacements.set(original, localFile(source, shim))
   }
-  const stage = await mkdtemp(join(source, '.extension-build-'))
-  const destination = join(source, 'dist')
+  const destination = resolve(output), parent = dirname(destination)
+  await mkdir(parent, { recursive: true })
+  await regularDirectory(parent)
+  const stage = await mkdtemp(join(parent, '.extension-build-'))
   let backup
   try {
     const result = await build({
@@ -108,7 +110,7 @@ export async function buildExtension({ source, manifest }, { root = repositoryRo
     await packageFiles(stage, manifest)
     if (await existing(destination)) {
       await regularDirectory(destination)
-      backup = await mkdtemp(join(source, '.extension-previous-'))
+      backup = await mkdtemp(join(parent, '.extension-previous-'))
       await rename(destination, join(backup, 'dist'))
     }
     try { await rename(stage, destination) }

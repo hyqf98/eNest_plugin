@@ -2,12 +2,11 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MySQL 连接池设置</title><link rel="stylesheet" href="./view.css"><script type="module" src="./view.js"></script></head>
 <body><main>
-  <fieldset disabled>
-    <legend>MySQL 连接池</legend>
+  <fieldset disabled aria-label="MySQL 连接池">
     <label for="pool-size">每个连接的最大并发数</label>
     <input id="pool-size" type="number" min="1" max="20" step="1" required aria-describedby="pool-note">
-    <p id="pool-note">范围 1–20，默认 5。保存后重新连接生效；已有会话不受影响。</p>
-    <button type="button" id="save">保存设置</button>
+    <details><summary>参数说明</summary><p id="pool-note">1–20，默认 5。下次连接时生效。</p></details>
+    <div class="actions"><button type="button" id="save">保存设置</button></div>
   </fieldset>
   <p id="status" role="status" aria-live="polite">正在读取设置…</p>
 </main></body></html>

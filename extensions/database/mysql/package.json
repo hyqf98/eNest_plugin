@@ -1,1 +1,1 @@
-{"name":"@enest/database-mysql-driver","version":"0.0.1","private":true,"dependencies":{"mysql2":"^3.24.4"}}
+{"name":"@enest/database-mysql-driver","version":"0.0.2","private":true,"dependencies":{"mysql2":"^3.24.4"}}

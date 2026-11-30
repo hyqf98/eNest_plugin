@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1, "target": "database", "id": "redis", "name": "Redis", "version": "0.0.1", "apiVersion": 1,
+  "schemaVersion": 1, "target": "database", "id": "redis", "name": "Redis", "version": "0.0.2", "apiVersion": 1,
   "entry": "backend/index.cjs", "completion": true,
   "views": [{ "id": "messages", "title": "Streams 与 Pub/Sub", "type": "view", "entry": "views/messages/index.html", "actions": ["streams", "history", "groups", "consumers", "group.create", "group.reset", "group.delete", "append", "channels", "publish", "listen.start", "listen.poll", "listen.stop"] }],
   "descriptor": {

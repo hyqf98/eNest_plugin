@@ -1,11 +1,17 @@
-:root { color-scheme: light dark; font: 14px/1.5 system-ui, sans-serif; color: var(--text, CanvasText); background: var(--surface, Canvas); }
+:root { color-scheme: light dark; font: 13px/1.5 system-ui, sans-serif; color: var(--text, CanvasText); background: var(--surface, Canvas); }
 body { margin: 0; }
-main { padding: 22px; max-inline-size: 34rem; }
-fieldset { display: grid; gap: 8px; min-inline-size: 0; border: 0; margin: 0; padding: 0; }
-legend { padding: 0; margin-block-end: 16px; font-size: 1.1rem; font-weight: 650; }
-input, button { box-sizing: border-box; padding: 7px 10px; font: inherit; color: inherit; background: var(--surface-2, Canvas); border: 1px solid var(--border, GrayText); border-radius: var(--appearance-control-radius, 6px); }
-input { inline-size: min(100%, 12rem); font-variant-numeric: tabular-nums; }
-button { justify-self: start; margin-block-start: 8px; cursor: pointer; }
+main { padding: 12px 14px; }
+fieldset { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, 7rem); align-items: center; gap: 5px 12px; min-inline-size: 0; border: 0; margin: 0; padding: 0; }
+label { font-weight: 600; }
+input, button { box-sizing: border-box; min-block-size: 30px; padding: 3px 10px; font: inherit; color: inherit; background: var(--surface-2, Canvas); border: 1px solid var(--border, GrayText); border-radius: var(--appearance-control-radius, 6px); }
+input { inline-size: 100%; min-inline-size: 0; font-variant-numeric: tabular-nums; }
+fieldset details, .actions { grid-column: 1 / -1; }
+summary { width: fit-content; cursor: pointer; color: var(--text-2, CanvasText); font-size: 12px; }
+.actions { display: flex; justify-content: flex-end; margin-block-start: 8px; }
+button { color: var(--accent-contrast, HighlightText); background: var(--accent, Highlight); border-color: transparent; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, Highlight) 93%, var(--text, CanvasText)); }
+button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent, Highlight); outline-offset: 2px; }
-p { margin: 0; color: var(--text-2, GrayText); }
-#status { margin-block-start: 12px; }
+p { margin: 0; color: var(--text-2, CanvasText); font-size: 12px; }
+#status:not(:empty) { margin-block-start: 6px; }
+@media (max-width: 320px) { fieldset { grid-template-columns: minmax(0, 1fr); } }

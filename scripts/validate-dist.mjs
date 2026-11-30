@@ -60,6 +60,13 @@ export async function validateDistribution(directory, { release = true, requireR
   for (const path of markdownImagePaths(readme)) if (release) reference(manifest.market.readme, path)
   if (source) {
     if (readManifest(source).id !== manifest.id) throw new Error('Build extension source must match the distribution')
+    if (manifest.backend) {
+      const packageData = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'))
+      if (packageData.enestBackend?.bundledExtensions !== undefined) {
+        const { validateBundledExtensions } = await import('./bundled-extensions.mjs')
+        await validateBundledExtensions(packageData.enestBackend.bundledExtensions, join(directory, 'backend'), repositoryRoot)
+      }
+    }
     const hooks = await loadPluginBuildHooks(source)
     await hooks.validateDistribution?.({ source, directory, repositoryRoot, target, release, requireRuntime })
   }
