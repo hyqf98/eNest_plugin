@@ -1,87 +1,80 @@
-/* Settings share the workbench's solid reading surfaces and host typography. */
-.mw-settings-page { overflow: hidden; font-size: var(--font-size-base, 13px); }
-/* 右侧动作区与 28px 按钮同一水平中线：状态文字不再随字号上下漂。 */
-.mw-settings-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex: none; }
-.mw-settings-header > div { margin-right: auto; min-width: 0; }
-.mw-settings-header h1 { font-size: 15px; font-weight: 600; line-height: 1.5; }
-.mw-settings-header p, .mw-settings-help { color: var(--text-2); font-size: 12px; line-height: 1.65; }
-.mw-settings-header .btn { flex: none; }
-.mw-settings-status { color: var(--text-2); font-size: 12px; line-height: 28px; max-width: 34em; }
-.mw-settings-status[data-state=error], .mw-rule-validation[data-state=error] { color: var(--danger); }
-.mw-settings-layout { display: flex; flex: 1; min-height: 0; overflow: hidden; }
-.mw-settings-nav { flex: 0 0 10.5em; padding: .75em; border-right: 1px solid var(--border); background: var(--surface); }
-.mw-settings-nav button { display: block; width: 100%; min-height: 32px; padding: 6px 11px; margin-bottom: 2px; border-radius: 8px; text-align: left; font-size: calc(var(--font-size-base, 13px) * 0.961538); }
-/* 与壳设置页同语言：浅 accent 底 + 左侧 2px 强调条，不做整块灰底。 */
-.mw-settings-nav button[aria-current=page] { background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
-.mw-settings-content { flex: 1; min-width: 0; overflow: auto; padding: 1.25em; overscroll-behavior: contain; }
-.mw-settings-content h2 { font-size: 1.08em; font-weight: 600; margin-bottom: .35em; }
-.mw-settings-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .7em; margin: 1em 0; }
-.mw-settings-toolbar input { flex: 1; min-width: 12em; }
-/* 文本框与壳设置页同档：32px 高、8px 圆角、12.5px 字（原 em 内距随字号浮动，各页不齐）。 */
-.mw-settings-page input:not([type=checkbox]), .mw-settings-page select, .mw-settings-page textarea {
-  border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg);
-  min-height: 32px; padding: 4px 12px; font: inherit; font-size: calc(var(--font-size-base, 13px) * 0.961538);
-  line-height: 1.4; min-width: 0; color: var(--text);
+.mw-settings-page > .wb-prefs-content { flex: 1; }
+.mw-settings-stack { max-inline-size: var(--wb-prefs-max, 816px); min-inline-size: 0; }
+.mw-settings-header { margin-block-end: var(--wb-prefs-gap, 12px); background: var(--wb-prefs-canvas, var(--bg)); }
+.mw-settings-header:has(.mw-settings-actions:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 70; padding-block-end: 6px; }
+.mw-settings-page:has(.mw-settings-actions:not([hidden])) .wb-prefs-content { scroll-padding-block-start: min(4.5rem, 30%); }
+.mw-settings-header > .wb-prefs-heading { margin: 0; }
+.mw-settings-actions, .mw-settings-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; max-inline-size: 100%; }
+.mw-settings-status { margin-block-start: 5px; max-block-size: min(64px, 20dvh); overflow: auto; overflow-wrap: anywhere; color: var(--text-2); font-size: .92em; }
+.mw-settings-status:empty { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+.mw-settings-status[data-state='error'], .mw-rule-validation[data-state='error'] { color: var(--danger); }
+.mw-settings-body { min-inline-size: 0; container: mw-settings / inline-size; }
+.mw-settings-body > .wb-prefs-card { min-inline-size: 0; }
+.mw-settings-body .btn, .mw-settings-actions .btn { min-block-size: var(--wb-prefs-control, 32px); }
+.mw-settings-tools > input { inline-size: min(var(--wb-prefs-field, 252px), 100%); }
+.mw-settings-tools:has(> [data-shortcut-search]) { justify-content: flex-end; }
+.mw-settings-tools > [data-shortcut-search] { flex: none; inline-size: var(--wb-prefs-field, 252px); min-inline-size: 0; }
+.mw-settings-tools > .btn { flex: none; }
+.mw-settings-tools > :is(select, .pk-select) { min-inline-size: 0; max-inline-size: 100%; }
+.mw-settings-page :is(input:not([type='checkbox']), select, textarea, .pk-select-trigger) {
+  border-color: var(--wb-prefs-edge, var(--mw-field));
+  min-block-size: var(--wb-prefs-control, 32px);
+  max-inline-size: 100%;
+  padding: 4px 8px;
+  font: .96em/1.4 var(--font);
 }
-.mw-settings-page textarea { padding: 8px 12px; min-height: 5em; }
-.mw-settings-page input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; vertical-align: middle; }
-.mw-settings-page .btn { font-size: 12.5px; }
-.mw-settings-page button:active:not(:disabled) { background-color: var(--surface-3); }
-.mw-shortcut-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-.mw-shortcut-row { display: grid; grid-template-columns: minmax(11em, 1fr) minmax(11em, 16em) auto auto; align-items: center; gap: .6em; padding: .8em 0; border-bottom: 1px solid var(--border); }
-.mw-shortcut-row strong, .mw-rule-item strong { display: block; font-size: .96em; font-weight: 500; }
-.mw-shortcut-row small, .mw-rule-item small { display: block; color: var(--text-2); font-size: .85em; line-height: 1.5; margin-top: .2em; }
-.mw-shortcut-row input { cursor: pointer; font-variant-numeric: tabular-nums; }
-.mw-completion-options { display: flex; gap: 1.5em; flex-wrap: wrap; margin-top: 1em; }
-.mw-rules-layout { display: grid; grid-template-columns: minmax(12em, 30%) minmax(0, 1fr); gap: 1.25em; align-items: start; }
-.mw-rule-list { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.mw-rule-list > p { padding: 1em; }
-.mw-rule-item { display: block; width: 100%; text-align: left; padding: .8em; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.mw-rule-item:last-child { border-bottom: none; }
-.mw-rule-item[aria-pressed=true] { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
-.mw-rule-editor { min-width: 0; }
-.mw-rule-editor-head { display: flex; gap: .6em; align-items: center; justify-content: space-between; margin-bottom: .8em; }
-.mw-rule-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9em; }
-.mw-rule-form label { display: flex; flex-direction: column; gap: .35em; font-size: .93em; color: var(--text-2); min-width: 0; }
-.mw-rule-form .wide { grid-column: 1 / -1; }
-.mw-rule-form textarea { resize: vertical; min-height: 5em; font-family: var(--mono); }
-.mw-rule-editor .mw-settings-help { margin: .8em 0; overflow-wrap: anywhere; }
-.mw-rule-editor > small { color: var(--text-2); }
-.mw-rule-preview { display: block; padding: .7em .8em; margin-top: .3em; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: .92em/1.6 var(--mono); }
-.mw-rule-validation { min-height: 1.6em; margin-top: .5em; font-size: .88em; color: var(--text-2); }
-.tree-foot { display: flex; gap: .4em; }
-.tree-foot [data-open-settings] { width: 100%; white-space: nowrap; }
-@media (max-width: 1050px) {
-  .mw-settings-nav { flex-basis: 8.5em; }
-  .mw-shortcut-row { grid-template-columns: minmax(10em, 1fr) minmax(10em, 1fr) auto; }
-  .mw-shortcut-row [data-reset-shortcut] { grid-column: 3; }
-  .mw-rules-layout { grid-template-columns: minmax(0, 1fr); }
-  .mw-rule-list { display: flex; overflow-x: auto; }
-  .mw-rule-item { min-width: 12em; max-width: 19em; border-bottom: none; border-right: 1px solid var(--border); }
-}
-@media (max-width: 719px), (max-height: 420px) {
-  .mw-settings-header { padding: .55em .75em; }
-  .mw-settings-header p { display: none; }
-  .mw-settings-header .mw-settings-status { width: 100%; order: 5; }
-  .mw-settings-layout { flex-direction: column; }
-  .mw-settings-nav { display: flex; flex: none; border-right: none; border-bottom: 1px solid var(--border); padding: .3em .5em; gap: .4em; }
-  .mw-settings-nav button { width: auto; margin: 0; padding: .3em .6em; }
-  .mw-settings-content { padding: .75em; }
-  .mw-shortcut-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .mw-shortcut-row > div { grid-column: 1 / -1; }
-  .mw-shortcut-row [data-reset-shortcut] { grid-column: auto; }
-}
-@media (prefers-contrast: more) { .mw-shortcut-list, .mw-shortcut-row, .mw-rule-list, .mw-rule-preview { border-color: var(--text-2); } }
+.mw-settings-page :is(input, select, textarea, .pk-select-trigger):focus-visible { border-color: var(--accent); }
+.mw-settings-page input[type='checkbox'] { accent-color: var(--accent); inline-size: 16px; block-size: 16px; }
+.mw-settings-page input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+.mw-settings-help { color: var(--text-2); font-size: .92em; line-height: 1.5; padding-block: 6px; }
+.mw-settings-body .mw-disclosure > summary { padding-inline-start: 0; color: var(--text-2); }
 
-/* —— 纸面主题选择卡（设置页「界面主题」分区）—— */
-.mw-theme-options { display: grid; grid-template-columns: repeat(2, minmax(200px, 1fr)); gap: 9px; width: 100%; max-width: 720px; margin-top: 14px; }
-.mw-theme-option { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 11px; align-items: center; min-height: 62px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text-2); cursor: pointer; text-align: left; transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease; }
-.mw-theme-option:hover { border-color: var(--text); background: var(--surface-2); color: var(--text); }
-.mw-theme-option:active { transform: translateY(1px); }
-.mw-theme-option[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); color: var(--text); box-shadow: inset 2px 0 0 var(--text); }
-.mw-theme-swatch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 6px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
-.mw-theme-swatch i { height: 16px; border-radius: 3px; }
-.mw-theme-copy { display: grid; gap: 3px; min-width: 0; }
-.mw-theme-copy strong { font-size: .96em; font-weight: 620; color: inherit; }
-.mw-theme-copy small { font-size: .85em; line-height: 1.5; color: var(--text-3); }
-@media (max-width: 640px) { .mw-theme-options { grid-template-columns: 1fr; } }
+.mw-shortcut-row strong, .mw-rule-item strong { display: block; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.mw-shortcut-row small, .mw-rule-item small { display: block; color: var(--text-2); font-size: .87em; line-height: 1.4; overflow-wrap: anywhere; }
+.mw-shortcut-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(88px, max-content); align-items: center; gap: 6px; min-inline-size: 0; }
+.mw-settings-body .mw-shortcut-controls input { inline-size: 100%; min-inline-size: 0; max-inline-size: var(--wb-prefs-field, 252px); padding-inline: 5px; cursor: pointer; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
+.mw-shortcut-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.mw-settings-body .mw-shortcut-actions .btn { min-block-size: 28px; padding-inline: 5px; }
+
+.mw-completion-option { cursor: pointer; }
+.mw-completion-option input { justify-self: start; }
+.mw-rules-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; }
+.mw-rule-list { display: grid; align-content: start; gap: 2px; min-inline-size: 0; max-block-size: min(28rem, max(8rem, 54dvh)); overflow: auto; overscroll-behavior: contain; }
+.mw-rule-item { display: block; inline-size: 100%; min-inline-size: 0; padding: 5px 7px; border-radius: 5px; text-align: start; }
+.mw-rule-item:hover { background: var(--mw-hover); }
+.mw-rule-item[aria-pressed='true'] { background: var(--mw-selection); color: var(--accent); }
+.mw-rule-editor { min-inline-size: 0; padding-block-start: 6px; border-block-start: 1px solid var(--wb-prefs-edge, var(--mw-rule)); container: mw-rule-editor / inline-size; }
+.mw-rule-editor-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; min-block-size: var(--wb-prefs-control, 32px); margin-block-end: 3px; gap: 5px 8px; }
+.mw-rule-editor-head label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); font-weight: 600; }
+.mw-rule-editor .wb-prefs-field { max-inline-size: var(--wb-prefs-field, 252px); }
+.mw-rule-editor .wb-prefs-field:has([data-rule-field='value']) { max-inline-size: none; }
+.mw-rule-editor :is(.pk-select, .pk-select-trigger) { inline-size: 100%; min-inline-size: 0; }
+.mw-rule-editor textarea { min-block-size: 68px; resize: vertical; font-family: var(--mono); }
+.mw-rule-editor :is([data-rule-field='field'], [data-rule-field='value']) { font-family: var(--mono); }
+.mw-rule-preview { display: block; min-inline-size: 0; padding: 4px 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: .94em/1.55 var(--mono); }
+.mw-rule-validation { margin-block: 4px; color: var(--text-2); font-size: .9em; overflow-wrap: anywhere; }
+
+.mw-driver-list > .wd-settings-list { max-inline-size: none; max-block-size: none; overflow: visible; }
+.mw-driver-list .wd-settings-link { min-block-size: var(--wb-prefs-row, 42px); }
+.mw-legacy-row > .btn { justify-self: start; max-inline-size: 100%; white-space: normal; }
+.mw-legacy-row > span { overflow-wrap: anywhere; }
+
+@container mw-settings (min-width: 610px) {
+  .mw-rules-layout:has(.mw-rule-editor:not([hidden])) { grid-template-columns: minmax(142px, 27%) minmax(0, 1fr); }
+  .mw-rule-editor { padding-block-start: 0; padding-inline-start: 10px; border-block-start: 0; border-inline-start: 1px solid var(--wb-prefs-edge, var(--mw-rule)); }
+}
+@container mw-settings (max-width: 609px) {
+  .mw-rule-list:has(.mw-rule-item) { display: flex; }
+  .mw-rule-item { flex: 0 0 auto; inline-size: auto; max-inline-size: min(16rem, 84%); }
+}
+@container mw-rule-editor (max-width: 306px) {
+  .mw-rule-editor .wb-prefs-row { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-block: 5px; }
+}
+@container mw-settings (max-width: 380px) {
+  .mw-settings-tools, .mw-settings-tools > input, .mw-settings-tools > [data-shortcut-search] { inline-size: 100%; }
+  .mw-shortcut-row, .mw-legacy-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 5px; }
+}
+@media (max-height: 300px) {
+  .mw-settings-header:has(.mw-settings-actions:not([hidden])) { position: static; }
+  .mw-settings-page:has(.mw-settings-actions:not([hidden])) .wb-prefs-content { scroll-padding-block-start: 0; }
+}

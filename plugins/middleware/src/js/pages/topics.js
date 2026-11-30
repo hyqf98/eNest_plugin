@@ -1,28 +1,21 @@
 /** Topic·队列页：列定义从驱动 pageColumns 描述符渲染（kafka/rocketmq=topics；rabbitmq=queues/exchanges/bindings；mqtt=订阅降级） */
 import {
   fmt, chip, el, gate, capTitle, escapeHtml, columnsFromSpec,
-  simpleGrid, confirmDanger, infoDialog, showContextMenu
+  simpleGrid, confirmDanger, infoDialog, showContextMenu, fieldRow, helpDisclosure, dialogButtons, searchField
 } from '@mw/components.js'
 import { pageColumnsOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
 
 /* —— 表单原子 —— */
-function fieldRow(label, input, tip) {
-  const row = el('div', { class: 'form-row' }, [el('label', {}, label), input])
-  if (tip) row.appendChild(el('div', { class: 'tip' }, tip))
-  return row
-}
 function switchRow(label, initial) {
-  const sw = el('button', { class: `switch ${initial ? 'on' : ''}`, type: 'button' })
+  const sw = el('button', { class: `switch ${initial ? 'on' : ''}`, type: 'button', role: 'switch', 'aria-checked': String(!!initial), 'aria-label': label })
   const state = { value: !!initial }
-  sw.addEventListener('click', () => { state.value = !state.value; sw.classList.toggle('on', state.value) })
+  sw.addEventListener('click', () => {
+    state.value = !state.value
+    sw.classList.toggle('on', state.value)
+    sw.setAttribute('aria-checked', String(state.value))
+  })
   const row = el('div', { class: 'switch-row' }, [sw, el('span', { class: 'sl' }, label)])
   return { row, get: () => state.value }
-}
-function dialogButtons(dlg, { submitLabel = '确定', onSubmit, danger = false }) {
-  const box = dlg.footer.firstElementChild
-  const cancel = el('button', { class: 'btn', onclick: () => dlg.close() }, '取消')
-  const ok = el('button', { class: `btn ${danger ? 'danger' : 'primary'}`, onclick: () => onSubmit() }, submitLabel)
-  box.append(cancel, ok)
 }
 function textInput(attrs = {}) { return el('input', { type: 'text', autocomplete: 'off', ...attrs }) }
 function numInput(value, attrs = {}) { return el('input', { type: 'number', value: String(value), ...attrs }) }
@@ -59,10 +52,10 @@ export default {
       class: 'btn primary write',
       title: capTitle(caps, 'topicCrud', ''),
       onclick: () => openCreate()
-    }, '⊕ 新建')
-    const refreshBtn = el('button', { class: 'btn ghost', title: '刷新', onclick: () => load() }, '⟳')
+    }, '新建')
+    const refreshBtn = el('button', { class: 'btn ghost', onclick: () => load() }, '刷新')
     const count = el('span', { class: 'count' })
-    const gridHost = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' })
+    const gridHost = el('div', { class: 'mw-grid-host' })
     const toolbar = el('div', { class: 'toolbar' })
 
     let seg = null
@@ -82,7 +75,7 @@ export default {
 
     function syncToolbar() {
       toolbar.innerHTML = ''
-      toolbar.appendChild(el('div', { class: 'search' }, ['🔍', search]))
+      toolbar.appendChild(searchField(search))
       if (seg) toolbar.appendChild(seg)
       if (showCreate()) toolbar.appendChild(newBtn)
       toolbar.appendChild(refreshBtn)
@@ -190,7 +183,7 @@ export default {
         : allRows
       grid?.update(rows, keyword && allRows.length ? '没有符合筛选条件的结果' : undefined)
       const unit = isMqtt ? '条订阅' : isRmq ? ({ queues: '个队列', exchanges: '个交换机', bindings: '条绑定' }[segment] ?? '项') : '个 Topic'
-      count.innerHTML = `共 <b>${fmt.num(rows.length)}</b> ${unit}${isRmq || isMqtt ? '' : ' · 右键行查看操作'}`
+      count.innerHTML = `共 <b>${fmt.num(rows.length)}</b> ${unit}`
     }
 
     /* —— 右键菜单 —— */
@@ -247,7 +240,7 @@ export default {
           if (wg.blocked) return api.toast(wg.reason, 'warn')
           const ok = await confirmDanger({
             title: '删除交换机',
-            message: `将删除交换机 <b>${escapeHtml(String(row.name))}</b>，其绑定关系一并失效，不可恢复。`,
+            message: `将删除交换机「${row.name}」，其绑定关系一并失效，不可恢复。`,
             requireText: String(row.name),
             confirmLabel: '删除'
           })
@@ -269,7 +262,7 @@ export default {
           const label = `${bindField(row, 'source')}→${bindField(row, 'destination')}`
           const ok = await confirmDanger({
             title: '删除绑定',
-            message: `将删除绑定 <b>${escapeHtml(String(label))}</b>（routing key: ${escapeHtml(String(bindField(row, 'routingKey') ?? ''))}）。`,
+            message: `将删除绑定「${label}」（Routing Key：${bindField(row, 'routingKey') ?? ''}）。`,
             requireText: String(label),
             confirmLabel: '删除'
           })
@@ -304,7 +297,7 @@ export default {
       if (wg.blocked) return api.toast(wg.reason, 'warn')
       const ok = await confirmDanger({
         title: '清空消息',
-        message: `将清空 <b>${escapeHtml(String(row.name))}</b> 的全部消息，消息一旦清空不可恢复。`,
+        message: `将清空「${row.name}」的全部消息，无法恢复。`,
         requireText: String(row.name),
         confirmLabel: '清空'
       })
@@ -321,7 +314,7 @@ export default {
       if (wg.blocked) return api.toast(wg.reason, 'warn')
       const ok = await confirmDanger({
         title: isRmq ? '删除队列' : '删除 Topic',
-        message: `将删除 <b>${escapeHtml(String(row.name))}</b> 及其全部数据，不可恢复。`,
+        message: `将删除「${row.name}」及其全部数据，无法恢复。`,
         requireText: String(row.name),
         confirmLabel: '删除'
       })
@@ -338,7 +331,7 @@ export default {
       const cur = Number(row.partitions) || 0
       const input = numInput(cur + 1, { min: String(cur + 1), step: '1', style: 'width:100%' })
       const dlg = infoDialog({ title: `扩容分区 · ${row.name}`, width: 420 })
-      dlg.body.appendChild(fieldRow(`目标分区数（当前 ${cur}，只增不减）`, input, '分区只能增加，不能减少'))
+      dlg.body.appendChild(fieldRow(`目标分区数（当前 ${cur}，只增不减）`, input))
       dialogButtons(dlg, {
         submitLabel: '扩容',
         onSubmit: async () => {
@@ -394,18 +387,18 @@ export default {
 
     function editRmqQueue(row) {
       const dlg = infoDialog({ title: `编辑队列参数 · ${row.name}`, width: 460 })
-      const autoDelete = switchRow('<b>autoDelete</b>：最后一个消费者断开后自动删除', !!row.autoDelete)
-      dlg.body.appendChild(el('div', { class: 'form-note' }, [
-        el('span', {}, '⚠️'),
-        el('span', { html: `durable 在队列创建后不可变更（当前：<b>${row.durable ? '持久' : '易失'}</b>）。` })
-      ]))
+      const autoDelete = switchRow('最后一个消费者断开时自动删除', !!row.autoDelete)
+      dlg.body.appendChild(el('span', { class: 'chip' }, row.durable ? '持久队列' : '易失队列'))
       dlg.body.appendChild(autoDelete.row)
       const argsInput = el('textarea', {
         rows: '4', spellcheck: 'false',
         placeholder: '{}'
       })
       try { argsInput.value = JSON.stringify(row.extras?.arguments ?? row.arguments ?? {}, null, 2) } catch { argsInput.value = '{}' }
-      dlg.body.appendChild(fieldRow('arguments（JSON）', argsInput, 'x-arguments：如 {"x-message-ttl":60000}'))
+      dlg.body.append(fieldRow('arguments（JSON）', argsInput), helpDisclosure('队列参数说明', [
+        el('p', {}, '队列创建后不可修改 durable（持久化标志）。'),
+        el('p', {}, 'arguments 示例：{"x-message-ttl":60000}')
+      ]))
       dialogButtons(dlg, {
         submitLabel: '保存',
         onSubmit: async () => {
@@ -513,8 +506,8 @@ export default {
     function createQueue() {
       const dlg = infoDialog({ title: '新建队列', width: 460 })
       const name = textInput({ placeholder: '如 order.queue' })
-      const durable = switchRow('<b>durable</b> 持久化', true)
-      const autoDelete = switchRow('<b>autoDelete</b> 自动删除', false)
+      const durable = switchRow('durable（持久化）', true)
+      const autoDelete = switchRow('autoDelete（自动删除）', false)
       const args = el('textarea', { rows: '3', spellcheck: 'false', placeholder: '{\n  "x-message-ttl": 60000\n}' })
       dlg.body.appendChild(fieldRow('名称', name))
       dlg.body.appendChild(durable.row)
@@ -544,8 +537,8 @@ export default {
       const dlg = infoDialog({ title: '新建交换机', width: 460 })
       const name = textInput({ placeholder: '如 order.exchange' })
       const type = el('select', {}, ['direct', 'topic', 'fanout', 'headers'].map((t) => el('option', { value: t }, t)))
-      const durable = switchRow('<b>durable</b> 持久化', true)
-      const autoDelete = switchRow('<b>autoDelete</b> 自动删除', false)
+      const durable = switchRow('durable（持久化）', true)
+      const autoDelete = switchRow('autoDelete（自动删除）', false)
       dlg.body.appendChild(fieldRow('名称', name))
       dlg.body.appendChild(fieldRow('类型', type))
       dlg.body.appendChild(durable.row)
@@ -571,15 +564,10 @@ export default {
     /* —— mqtt：无 topic 管理，降级说明 + 订阅关系 —— */
     if (isMqtt) {
       const g = crud()
-      const note = el('div', { class: 'form-note', style: 'margin:12px 16px 0' }, [
-        el('span', {}, g.enabled ? 'ℹ️' : '⚠️'),
-        el('span', {}, g.enabled ? '此页面展示订阅关系。' : g.reason || '当前连接不能管理消息主题。')
-      ])
-      const retainedNote = el('div', { class: 'form-note', style: 'margin:8px 16px 0' }, [
-        el('span', {}, '💡'),
-        el('span', { html: 'Retained 保留消息请前往 <b>消息</b> 页查看与清理。' })
-      ])
-      root.insertBefore(el('div', { style: 'flex:none' }, [note, retainedNote]), gridHost)
+      root.insertBefore(el('div', { class: 'mw-view-notes' }, helpDisclosure('订阅与保留消息', [
+        el('p', {}, g.enabled ? '此页面展示订阅关系。' : g.reason || '当前连接不能管理消息主题。'),
+        el('p', {}, '前往「消息」查看与清理 Retained 保留消息。')
+      ])), gridHost)
     }
 
     /* —— RabbitMQ 死信/延迟模板 —— */
@@ -638,11 +626,15 @@ export default {
         }
       }, r.label))
       routeSeg.append(...routeButtons)
-      dlg.body.appendChild(fieldRow('路线', routeSeg, delayGate.enabled ? '插件路线按消息 x-delay 头延迟；TTL 路线队列级固定延迟' : `插件未安装（${delayGate.reason ?? ''}），仅 TTL 路线可用`))
+      dlg.body.appendChild(fieldRow('路线', routeSeg))
+      if (!delayGate.enabled) dlg.body.appendChild(el('p', { class: 'mw-field-status' }, delayGate.reason || '仅 TTL 路线可用。'))
       dlg.body.appendChild(fieldRow('目标队列', queue))
       const ttl = numInput(60000, { min: '1', step: '1000', style: 'width:100%' })
-      const ttlRow = fieldRow('延迟毫秒（TTL 路线）', ttl, '消息在缓冲队列滞留该时长后转入目标队列')
-      dlg.body.appendChild(ttlRow)
+      const ttlRow = fieldRow('延迟毫秒（TTL 路线）', ttl)
+      dlg.body.append(ttlRow, helpDisclosure('延迟路线说明', [
+        el('p', {}, 'TTL 路线让消息在缓冲队列等待固定时长，再转入目标队列。'),
+        delayGate.enabled ? el('p', {}, '插件路线按每条消息的 x-delay 头设置延迟。') : null
+      ]))
       dialogButtons(dlg, {
         submitLabel: '创建',
         onSubmit: async () => {

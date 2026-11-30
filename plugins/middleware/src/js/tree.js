@@ -2,26 +2,30 @@
  * tree.js — 左侧连接树
  * 按 KIND_META 顺序分组（kafka/rabbitmq/mqtt/rocketmq）；连接项 = 名称 + env chip + 只读🔒 + EMQX 适配◐
  * 点击 = 打开/激活 Tab；右键菜单 = 打开/编辑/复制配置/切换只读/删除（confirmDanger 两段式）
- * 底部 ⊕ 新建连接；#resizer-tree 拖宽持久化 store.ui.treeWidth
+ * 树头 ⊕ 新建连接；#resizer-tree 拖宽持久化 store.ui.treeWidth
  */
-import { kindLabel, kindDot, kindList, pathValue, presentationOf, connectionFieldsOf } from './kinds.js'
+import { kindLabel, kindList, pathValue, presentationOf, connectionFieldsOf, descriptorOf, driverCatalogIssue } from './kinds.js'
 import { emptyState, envChip, showContextMenu, confirmDanger, escapeHtml } from './components.js'
 import api from './api.js'
 import store from './store.js'
-import { renderAll, activateWithPage, closeConnTab, forgetSessionCaps, openSettings } from './tabs.js'
-import { forgetStatus } from './status.js'
+import { renderAll, activateWithPage, closeConnTab, forgetSessionCaps, openSettings, showConnections } from './tabs.js'
 
 let resizeBound = false
 let searchText = ''
 let navigationMode = 'shell'
 let drawerOpen = false
+let drawerTrigger = null
 let navigationCleanup = null
+const MIN_TREE_WIDTH = 204
+const MAX_TREE_WIDTH = 398
+const DEFAULT_TREE_WIDTH = 240
+const clampTreeWidth = width => Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, Math.round(width)))
 
 export function renderTree() {
   const root = document.getElementById('tree')
   if (!root) return
   const focused = document.activeElement?.id === 'connection-search'
-  const selection = focused ? document.activeElement.selectionStart : null
+  const selection = focused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null
   const installed = kindList()
   const showSearch = !isCompact() && store.connections.some(connection => installed.some(driver => driver.kind === connection.kind))
   const query = showSearch ? searchText.trim().toLowerCase() : ''
@@ -31,15 +35,18 @@ export function renderTree() {
   head.className = 'tree-head'
   const headLabel = document.createElement('span')
   headLabel.textContent = '连接'
-  const headAdd = document.createElement('button')
-  headAdd.type = 'button'
-  headAdd.title = '新建连接'
-  headAdd.disabled = installed.length === 0
-  headAdd.textContent = '＋'
-  headAdd.addEventListener('click', () => {
-    import('./connections.js').then(({ openConnectionDrawer }) => openConnectionDrawer())
-  })
-  head.append(headLabel, headAdd)
+  head.append(headLabel)
+  if (installed.length) {
+    const headAdd = document.createElement('button')
+    headAdd.type = 'button'
+    headAdd.title = '新建连接'
+    headAdd.setAttribute('aria-label', '新建连接')
+    headAdd.textContent = '＋'
+    headAdd.addEventListener('click', () => {
+      import('./connections.js').then(({ openConnectionDrawer }) => openConnectionDrawer())
+    })
+    head.append(headAdd)
+  }
   root.appendChild(head)
   const search = document.createElement('input')
   search.id = 'connection-search'
@@ -48,7 +55,13 @@ export function renderTree() {
   search.placeholder = '搜索连接、环境或类型'
   search.setAttribute('aria-label', '搜索连接')
   search.value = searchText
-  search.addEventListener('input', () => { searchText = search.value; renderTree() })
+  const updateSearch = event => {
+    if (event.isComposing || searchText === search.value) return
+    searchText = search.value
+    renderTree()
+  }
+  search.addEventListener('input', updateSearch)
+  search.addEventListener('compositionend', updateSearch)
   if (showSearch) root.append(search)
 
   const scroll = document.createElement('div')
@@ -70,13 +83,14 @@ export function renderTree() {
     label.type = 'button'
     label.setAttribute('aria-expanded', String(!collapsed))
     label.className = 'g-label'
-    label.style.cursor = 'pointer'
+    label.dataset.connectionGroup = kind
     label.title = collapsed ? '展开分组' : '折叠分组'
-      label.innerHTML = `${kindDot(kind)}<span>${escapeHtml(kindLabel(kind))}</span><span class="cnt">${conns.length}</span>`
+    label.innerHTML = `<span class="group-caret" aria-hidden="true"></span><span>${escapeHtml(kindLabel(kind))}</span><span class="cnt">${conns.length}</span>`
     label.addEventListener('click', () => {
       const list = store.ui.collapsedGroups ?? []
       store.setUi('collapsedGroups', list.includes(kind) ? list.filter((k) => k !== kind) : [...list, kind])
       renderTree()
+      root.querySelector(`[data-connection-group="${CSS.escape(kind)}"]`)?.focus()
     })
     group.appendChild(label)
 
@@ -88,24 +102,15 @@ export function renderTree() {
     scroll.appendChild(group)
   }
 
-  if (!scroll.childElementCount) scroll.append(emptyState(query ? '没有匹配的连接' : installed.length ? '暂无连接' : '先从驱动市场安装驱动'))
+  if (!scroll.childElementCount) {
+    const issue = driverCatalogIssue()
+    const title = issue?.title ?? (query ? '没有匹配的连接' : installed.length ? '暂无连接' : '暂无可用驱动')
+    scroll.append(emptyState(title))
+  }
   root.appendChild(scroll)
 
-  // 新建入口只在树头留一个“＋”：底部再放一条同名按钮会让同一动作出现两处。
-  const foot = document.createElement('div')
-  foot.className = 'tree-foot'
-  const settings = document.createElement('button')
-  settings.className = 'tree-foot-btn'; settings.textContent = '设置'; settings.dataset.openSettings = ''
-  settings.title = '界面主题、快捷键与输入提示'
-  settings.onclick = () => { closeNavigation(); openSettings() }
-  const market = document.createElement('button')
-  market.type = 'button'; market.className = 'tree-foot-btn'; market.textContent = '驱动市场'
-  market.onclick = () => { closeNavigation(); void import('./extensions.js').then(({ showDriverMarket }) => showDriverMarket()).catch(error => api.toast(error.message, 'error')) }
-  foot.append(market, settings)
-  root.appendChild(foot)
-
   bindTreeResize()
-  if (focused && showSearch) { search.focus(); search.setSelectionRange(selection, selection) }
+  if (focused && showSearch) { search.focus(); search.setSelectionRange(...selection) }
 }
 
 function renderTreeItem(conn) {
@@ -122,15 +127,16 @@ function renderTreeItem(conn) {
   const name = document.createElement('span')
   name.className = 'tname'
   name.textContent = conn.name || conn.id
-  item.appendChild(elHtml(kindDot(conn.kind)))
   item.appendChild(name)
   item.insertAdjacentHTML('beforeend', envChip(conn.env))
 
   if (conn.readOnly) {
     const lock = document.createElement('span')
     lock.className = 'lock'
-    lock.textContent = '🔒'
+    lock.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>'
     lock.title = '只读'
+    lock.setAttribute('role', 'img')
+    lock.setAttribute('aria-label', '只读')
     item.appendChild(lock)
   }
   const badge = presentationOf(conn.kind).integrationBadge
@@ -173,12 +179,6 @@ function renderTreeItem(conn) {
   return item
 }
 
-function elHtml(html) {
-  const t = document.createElement('template')
-  t.innerHTML = html.trim()
-  return t.content.firstChild
-}
-
 export function showConnectionMenu(conn, x, y) {
   showContextMenu(x, y, [
     { label: '打开', icon: '↗', onClick: () => activateWithPage(conn.id) },
@@ -202,7 +202,6 @@ async function duplicateConnection(conn) {
     copy.secretRef = undefined // 凭据不复制，需重新输入密码
     delete copy.secretRef
     store.upsertConnection(copy)
-    renderTree()
     renderAll()
     void api.toast('已复制连接配置（凭据需重新填写）', 'success')
   } catch (e) {
@@ -216,7 +215,6 @@ async function toggleReadOnly(conn) {
   try {
     forgetSessionCaps(conn.id)
     store.upsertConnection({ ...fresh, readOnly: !fresh.readOnly })
-    renderTree()
     renderAll()
     void api.toast(fresh.readOnly ? '已取消只读' : '已设为只读', 'success')
   } catch (e) {
@@ -248,9 +246,7 @@ async function removeConnectionFlow(conn) {
   await Promise.allSettled([...refs].filter(Boolean).map(ref => api.vault.remove(ref)))
   if (store.tabs.includes(conn.id)) closeConnTab(conn.id)
   await api.forgetConnection(conn.id).catch(() => {})
-  forgetStatus(conn.id)
   store.removeConnection(conn.id)
-  renderTree()
   renderAll()
   void api.toast(`已删除连接「${name}」`, 'success')
 }
@@ -259,21 +255,21 @@ async function removeConnectionFlow(conn) {
 function bindTreeResize() {
   if (resizeBound) return
   const handle = document.getElementById('resizer-tree')
-  const tree = document.getElementById('tree')
-  if (!handle || !tree) return
+  const side = document.getElementById('mw-side')
+  if (!handle || !side) return
   resizeBound = true
   let drag = null
   const apply = width => {
-    const value = Math.min(398, Math.max(258, Math.round(width)))
-    tree.style.width = `${value}px`
+    const value = clampTreeWidth(width)
+    side.style.setProperty('--mw-side-width', `${value}px`)
     handle.setAttribute('aria-valuenow', String(value))
     return value
   }
-  handle.setAttribute('aria-valuemin', '258')
-  handle.setAttribute('aria-valuemax', '398')
+  handle.setAttribute('aria-valuemin', String(MIN_TREE_WIDTH))
+  handle.setAttribute('aria-valuemax', String(MAX_TREE_WIDTH))
   handle.addEventListener('pointerdown', event => {
     if (isCompact() || event.button !== 0) return
-    drag = { x: event.clientX, width: tree.getBoundingClientRect().width, id: event.pointerId }
+    drag = { x: event.clientX, width: side.getBoundingClientRect().width, id: event.pointerId }
     handle.setPointerCapture(event.pointerId)
     handle.classList.add('active')
     event.preventDefault()
@@ -283,8 +279,8 @@ function bindTreeResize() {
     if (!drag) return
     const current = drag
     drag = null
-    if (cancelled) apply(current.width)
-    else store.setUi('treeWidth', tree.getBoundingClientRect().width)
+    if (cancelled || isCompact() || side.closest('.navigation-hidden')) apply(current.width)
+    else store.setUi('treeWidth', side.getBoundingClientRect().width)
     handle.classList.remove('active')
     if (handle.hasPointerCapture(current.id)) handle.releasePointerCapture(current.id)
   }
@@ -295,29 +291,57 @@ function bindTreeResize() {
   handle.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const width = event.key === 'Home' ? 258 : event.key === 'End' ? 398 : tree.getBoundingClientRect().width + (event.key === 'ArrowRight' ? 10 : -10)
+    const width = event.key === 'Home' ? MIN_TREE_WIDTH : event.key === 'End' ? MAX_TREE_WIDTH : side.getBoundingClientRect().width + (event.key === 'ArrowRight' ? 10 : -10)
     store.setUi('treeWidth', apply(width))
   })
 }
 function isCompact() { return navigationMode === 'quick' || window.innerWidth < 720 }
+function isSettingsActive() { return store.tasks.some(task => task.id === store.activeTask && task.pageId === 'settings') }
 function updateNavigation() {
   const compact = isCompact()
+  const settings = isSettingsActive()
+  const app = document.getElementById('app')
+  if (!compact || app.classList.contains('settings-active') !== settings) {
+    drawerOpen = false
+    drawerTrigger = null
+  }
   const hidden = compact ? !drawerOpen : !!store.ui.navigationCollapsed
-  document.getElementById('app').classList.toggle('navigation-compact', compact)
-  document.getElementById('app').classList.toggle('navigation-hidden', hidden)
-  document.getElementById('app').classList.toggle('navigation-open', compact && !hidden)
-  const tree = document.getElementById('tree')
-  tree.inert = hidden
-  tree.setAttribute('aria-hidden', String(hidden))
-  document.getElementById('nav-toggle').setAttribute('aria-expanded', String(!hidden))
+  app.classList.toggle('settings-active', settings)
+  app.classList.toggle('navigation-compact', compact)
+  app.classList.toggle('navigation-hidden', hidden)
+  app.classList.toggle('navigation-open', compact && !hidden)
+  document.getElementById('tree').hidden = settings
+  document.getElementById('mw-settings-nav').hidden = !settings
+  const panel = document.getElementById('mw-nav-panel')
+  panel.inert = hidden
+  panel.setAttribute('aria-hidden', String(hidden))
+  for (const [id, current] of [['nav-connections', !settings], ['nav-settings', settings]]) {
+    const button = document.getElementById(id)
+    button.setAttribute('aria-current', current ? 'page' : 'false')
+    button.setAttribute('aria-expanded', String(current && !hidden))
+  }
+  const toggle = document.getElementById('nav-toggle')
+  toggle.setAttribute('aria-expanded', String(!hidden))
+  toggle.title = hidden ? '展开侧栏' : '收起侧栏'
+  toggle.setAttribute('aria-label', toggle.title)
   document.getElementById('nav-scrim').hidden = !compact || hidden
 }
 export function closeNavigation() {
-  if (!drawerOpen) return false
+  if (!drawerOpen || !isCompact()) return false
   drawerOpen = false
+  const focus = drawerTrigger
+  drawerTrigger = null
   updateNavigation()
-  document.getElementById('nav-toggle').focus()
+  focus?.focus({ preventScroll: true })
   return true
+}
+export function focusConnectionNavigation() {
+  if (isSettingsActive()) return
+  const toggle = document.getElementById('nav-toggle')
+  if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
+  const tree = document.getElementById('tree')
+  const target = tree.querySelector('[aria-current="true"]') || tree.querySelector('[data-connection]') || tree.querySelector('[data-connection-group]') || toggle
+  target.focus()
 }
 export function disposeNavigation() {
   navigationCleanup?.()
@@ -326,41 +350,79 @@ export function disposeNavigation() {
 export function initializeNavigation(mode) {
   disposeNavigation()
   navigationMode = mode
+  const rail = document.getElementById('mw-nav-rail')
+  const connectionsButton = document.getElementById('nav-connections')
+  const settingsButton = document.getElementById('nav-settings')
+  const categories = document.getElementById('mw-settings-nav')
   const toggle = document.getElementById('nav-toggle')
   const scrim = document.getElementById('nav-scrim')
   const shell = document.getElementById('open-shell')
-  const flyout = window.PluginKit.hoverFlyout(toggle, () => [
-    ...store.connections.map(conn => ({
-      key: 'connection:' + conn.id,
-      label: conn.name || conn.id,
-      hint: kindLabel(conn.kind),
-      checked: store.activeTab === conn.id,
-    })),
-    ...(store.connections.length ? ['sep'] : []),
-    { key: 'new', label: '新建连接' },
-    { key: 'settings', label: '设置' },
-  ], {
-    enabled: () => isCompact() ? !drawerOpen : !!store.ui.navigationCollapsed,
+  const flyout = window.PluginKit.hoverFlyout(toggle, () => {
+    const connections = store.connections.filter(conn => descriptorOf(conn.kind))
+    return [
+      ...connections.map(conn => ({
+        key: 'connection:' + conn.id,
+        label: conn.name || conn.id,
+        hint: kindLabel(conn.kind),
+        checked: store.activeTab === conn.id,
+      })),
+      ...(connections.length ? ['sep'] : []),
+      { key: 'new', label: '新建连接' }
+    ]
+  }, {
+    enabled: () => !isSettingsActive() && kindList().length > 0 && (isCompact() ? !drawerOpen : !!store.ui.navigationCollapsed),
     handleClick: false,
     side: 'right', delay: 120, hideDelay: 300, ariaLabel: '收起连接导航快捷入口',
     onPick: key => {
       if (key.startsWith('connection:')) activateWithPage(key.slice(11))
       if (key === 'new') void import('./connections.js').then(({ openConnectionDrawer }) => openConnectionDrawer())
-      if (key === 'settings') openSettings()
     },
   })
-  const onToggle = () => {
-    flyout.hide()
-    if (isCompact()) drawerOpen = !drawerOpen
-    else store.setUi('navigationCollapsed', !store.ui.navigationCollapsed)
+  const showDrawer = trigger => {
+    drawerOpen = true
+    drawerTrigger = trigger
     updateNavigation()
-    if (drawerOpen && isCompact()) {
-      const tree = document.getElementById('tree')
-      const target = tree.querySelector('[aria-current="true"]') || tree.querySelector('[data-connection]') || tree.querySelector('.tree-head button')
-      target?.focus()
+  }
+  const selectNavigation = (button, switching, activate) => {
+    flyout.hide()
+    if (switching) activate()
+    if (isCompact()) {
+      if (switching || !drawerOpen) showDrawer(button)
+      else closeNavigation()
+    } else if (store.ui.navigationCollapsed) {
+      store.setUi('navigationCollapsed', false)
+      updateNavigation()
     }
   }
-  const onNavigation = () => { renderTree(); updateNavigation() }
+  const onConnections = () => selectNavigation(connectionsButton, isSettingsActive(), showConnections)
+  const onSettings = () => selectNavigation(settingsButton, !isSettingsActive(), openSettings)
+  const onToggle = () => {
+    flyout.hide()
+    if (isCompact()) {
+      if (closeNavigation()) return
+      showDrawer(toggle)
+      document.querySelector('#mw-nav-panel > :not([hidden]) :is([aria-current="page"], [aria-current="true"], [data-connection], .tree-head button)')?.focus()
+    } else {
+      store.setUi('navigationCollapsed', !store.ui.navigationCollapsed)
+      updateNavigation()
+    }
+  }
+  const onRailKey = event => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+    const buttons = [...rail.querySelectorAll('button:not([hidden])')]
+    const current = buttons.indexOf(event.target)
+    if (current < 0) return
+    event.preventDefault()
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
+    buttons[index]?.focus()
+  }
+  const onCategory = event => {
+    if (event.target.closest('[data-settings-section]') && closeNavigation()) document.querySelector('.mw-settings-page:not([hidden]) .wb-prefs-title')?.focus({ preventScroll: true })
+  }
+  const onNavigation = () => {
+    if (isSettingsActive()) flyout.hide()
+    renderTree(); updateNavigation()
+  }
   const onResize = () => {
     flyout.hide()
     const compactChanged = document.getElementById('app').classList.contains('navigation-compact') !== isCompact()
@@ -368,6 +430,10 @@ export function initializeNavigation(mode) {
     if (compactChanged) renderTree()
   }
   const onShell = () => api.openInShell()
+  connectionsButton.addEventListener('click', onConnections)
+  settingsButton.addEventListener('click', onSettings)
+  rail.addEventListener('keydown', onRailKey)
+  categories.addEventListener('click', onCategory)
   toggle.addEventListener('click', onToggle)
   scrim.addEventListener('click', closeNavigation)
   document.addEventListener('mw-navigation-changed', onNavigation)
@@ -375,6 +441,10 @@ export function initializeNavigation(mode) {
   shell.addEventListener('click', onShell)
   navigationCleanup = () => {
     flyout.destroy()
+    connectionsButton.removeEventListener('click', onConnections)
+    settingsButton.removeEventListener('click', onSettings)
+    rail.removeEventListener('keydown', onRailKey)
+    categories.removeEventListener('click', onCategory)
     toggle.removeEventListener('click', onToggle)
     scrim.removeEventListener('click', closeNavigation)
     document.removeEventListener('mw-navigation-changed', onNavigation)
@@ -385,9 +455,11 @@ export function initializeNavigation(mode) {
 }
 export function applyTreeWidth(mode) {
   navigationMode = mode
-  const tree = document.getElementById('tree')
-  if (!tree) return
-  tree.style.width = `${Math.max(258, Math.min(398, Number(store.ui.treeWidth) || 278))}px`
+  const side = document.getElementById('mw-side')
+  if (!side) return
+  const width = clampTreeWidth(Number(store.ui.treeWidth) || DEFAULT_TREE_WIDTH)
+  side.style.setProperty('--mw-side-width', `${width}px`)
+  document.getElementById('resizer-tree')?.setAttribute('aria-valuenow', String(width))
   document.getElementById('open-shell').hidden = mode !== 'quick'
   updateNavigation()
 }

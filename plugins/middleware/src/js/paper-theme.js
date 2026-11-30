@@ -1,23 +1,12 @@
-/**
- * paper-theme.js — 纸感手绘主题（与 database/ssh 插件同构，移植自 ai-canvas/src/js/theme.mjs）。
- * paper 偏好：auto | paper | cream | dark | board；auto 解析为浅色纸白纸/深色深纸。
- * 解析结果写到 <html data-paper> 与 .app[data-paper]（CSS 令牌桥双挂点），
- * 并订阅系统明暗与宿主 data-theme 翻转。偏好持久化走 store.ui.paper（'mw.ui' 键）。
- */
+import { PAPER_OPTIONS } from '@enest/plugin-kit/paper-settings'
 
-export const PAPER_OPTIONS = [
-  { id: 'auto', label: '跟随明暗', desc: '浅色自动白纸、深色自动墨纸', swatch: ['#f7f3e8', '#26231e'] },
-  { id: 'paper', label: '白纸', desc: '暖白纸面与棕墨描边', swatch: ['#f7f3e8', '#fffdf6', '#a61e1e'] },
-  { id: 'cream', label: '米黄', desc: '旧纸色调，适合长时阅读', swatch: ['#f3e9d2', '#faf3e0', '#b0431f'] },
-  { id: 'dark', label: '深色', desc: '深色纸与暖金墨线', swatch: ['#26231e', '#302c25', '#e0705c'] },
-  { id: 'board', label: '黑板', desc: '墨绿板面与粉笔线条', swatch: ['#2c3a2f', '#344537', '#e8937a'] }
-]
+export { PAPER_OPTIONS }
 
 export function normalizePaper(value) {
   return PAPER_OPTIONS.some((option) => option.id === value) ? value : 'auto'
 }
 
-/** 把 auto 解析成具体纸面；宿主 data-theme 优先，其次系统偏好。 */
+/** 宿主 data-theme 优先，其次系统偏好。 */
 export function resolvePaper(paper) {
   if (paper !== 'auto') return paper
   const host = document.documentElement.dataset.theme || document.documentElement.dataset.scheme
@@ -26,7 +15,7 @@ export function resolvePaper(paper) {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper'
 }
 
-/** 应用纸面到 <html> 与 .app；返回实际生效的纸面 id。 */
+/** 应用主题到 <html> 与 .app；返回实际生效的主题 ID。 */
 export function applyPaper(paper) {
   const resolved = resolvePaper(paper)
   const root = document.documentElement
@@ -38,7 +27,7 @@ export function applyPaper(paper) {
   return resolved
 }
 
-/** 挂载入口：<html> 先落属性（首帧即有纸面），.app 由渲染后 observer 补挂。 */
+/** <html> 先应用主题，.app 可在渲染后补挂。 */
 export function mountPaper(getPref) {
   applyPaper(normalizePaper(getPref()))
   const appObserver = new MutationObserver(() => applyPaper(normalizePaper(getPref())))

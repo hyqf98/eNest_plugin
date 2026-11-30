@@ -262,7 +262,10 @@ test('six release ZIPs run through the real workbench against isolated wire fixt
     if (deferOverview && request.method === 'permission.authorize' && request.params.summary.endsWith('：overview')) { pendingOverview = request.id; return DEFER }
     return fixtureControl(request)
   }
-  for (const id of Object.keys(configs)) await copyFile(join(process.env.ENEST_MW_EXTENSION_ZIPS, `middleware-${id}-0.0.1.zip`), join(folder, `${id}.zip`))
+  for (const id of Object.keys(configs)) {
+    const { version } = JSON.parse(readFileSync(new URL(`../../../../extensions/middleware/${id}/extension.json`, import.meta.url), 'utf8'))
+    await copyFile(join(process.env.ENEST_MW_EXTENSION_ZIPS, `middleware-${id}-${version}.zip`), join(folder, `${id}.zip`))
+  }
   port.emit('message', { data: { type: 'init', pluginId: OWNER, generation: 1, wcId: 1, context: { protocolVersion: 1, appDataPath: folder, packagePath: folder, appExecPath: process.execPath, extensionRoot, pageOrigin: 'http://127.0.0.1:12345' } } })
   assert.deepEqual(await port.call('kinds.list'), [])
   const market = (action, params) => port.request(`extensions.${action}`, params)

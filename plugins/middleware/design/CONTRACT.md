@@ -4,13 +4,13 @@
 1. **只准用已存在的 eNest 插件 API**（见下），禁止调用想象中的 API；宿主 `mw.*` 经 `api.js` 封装调用，页面代码不得直接碰 `window.enest.mw`。
 2. 只写自己名下文件，禁止改动他人文件（骨架文件已就位：plugin.json / index.html / assets/css/main.css / assets/js/components.js / assets/js/pages/index.js）。
 3. import 别名：`@workbench/workbench.js`（共享 kit：escapeHtml/createDialog/CommandRegistry/bindDockResize/loadMonaco）、`./` 同目录相对导入、`../components.js`。**禁止** import 壳子仓任何东西。
-4. 视觉：全部用 CSS 变量 token（main.css 已定义），禁止写死与主题冲突的色值；布局骨架 B（连接即 Tab）、表格紧（28px）/表单松、弹窗按钮右对齐、危险操作用 confirmDanger 两段式。用户特别要求：**弹框与按钮对齐、间距统一**（按钮区统一 `display:flex; gap:10px; justify-content:flex-end`）。
+4. 视觉：使用 `@enest/plugin-kit/paper-workbench.css` 的配色、系统界面字体和等宽数据字体。连接导航与工作区保持独立卡片，各自滚动；窄窗口将导航收进抽屉。表格、筛选与表单用细分隔和紧凑间距，弹窗操作右对齐，危险操作保留两段式 `confirmDanger`。
 5. 中文文案；代码注释只写非显而易见约束。
 
 ## 已就位骨架
-- `index.html`：`#conn-tabs` / `#tree` / `#resizer-tree` / `#subnav` / `#page-host` / `#status-bar` / `#modal-root` / `#drawer-root` / `#ctx-root` / `#local-toast`
-- `assets/css/main.css`：完整设计系统（token/表格/卡片/抽屉/弹窗/菜单/轨迹/sparkline/quick 适配），含 `.write` 类（quick 模式自动隐藏写操作按钮）
-- `assets/js/components.js`：`fmt(num/compact/bytes/ms/datetime/datetimeMs)`、`KIND_META/kindDot/envChip`、`gate(caps,key)/capTitle`、`el()` DOM 助手、`chip/healthChip/lagBar`、`simpleGrid({columns,rowKey,onRowClick,onRowCtx,...})→{root,update,setSelected,getSelectedRow}`、`confirmDanger({title,message,requireText,confirmLabel})→Promise<bool>`、`infoDialog({title,width})→{close,body,footer}`、`showContextMenu(x,y,items)`、`payloadHighlight(text)`、`sparkline(values)`、`escapeHtml`
+- 工作台挂载点：`#conn-tabs` / `#tree` / `#resizer-tree` / `#subnav` / `#page-host` / `#ctx-root` / `#local-toast`。只读与活动会话最近的概览请求耗时显示在子导航。连接抽屉和表单弹窗使用 `createDialog` 挂载到 `body`。
+- `src/css/main.css` 定义双栏骨架、导航和标签；`src/css/workbench.css` 定义表格、过滤、抽屉、弹窗、指标与消息页面；`src/css/settings.css` 只补充中间件设置表单。Quick 模式自动隐藏 `.write` 操作。
+- `src/js/components.js`：`fmt(num/compact/bytes/ms/datetime/datetimeMs)`、`envChip`、`gate(caps,key)/capTitle`、`el()` DOM 助手、`chip/healthChip/lagBar`、`simpleGrid({columns,rowKey,onRowClick,onRowCtx,...})→{root,update,setSelected,getSelectedRow}`、`confirmDanger({title,message,requireText,confirmLabel})→Promise<bool>`、`infoDialog({title,width})→{close,body,footer}`、`showContextMenu(x,y,items)`、`payloadHighlight(text)`、`sparkline(values)`、`escapeHtml`
 - `assets/js/pages/index.js`：页面注册表（id/title/kinds/page loader），**不要改它**
 
 ## 宿主 API（api.js 提供，UI-A 实现；B/C 按 此签名调用）
@@ -42,7 +42,7 @@ export default {
   destroy() {}             // 可选：离开页面时停轮询/断监听，必须实现若有定时器
 }
 ```
-**ctx**：`{ api, store, conn, sessionKey, caps, queryModes, mode, switchPage(id), refreshStatus() }`
+**ctx**：`{ api, store, conn, sessionKey, caps, queryModes, mode, switchPage(id), reportLatency(ms) }`
 - `conn`：连接对象 `{ id, kind, name, env, readOnly, note, ...config }`（store.connections 里的原对象）
 - `caps`：会话能力 `Record<string,{state,reason}>`（open 时回填；未 open 用 kinds 静态）
 - `mode`：'quick'|'shell'——quick 下一切写操作按钮加 `.write` 类自动隐藏，数据量钳制 ≤200

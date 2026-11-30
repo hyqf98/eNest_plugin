@@ -1,24 +1,13 @@
 /** 消费组·订阅·客户端页：列定义从驱动 pageColumns 描述符渲染 */
 import {
   fmt, chip, el, emptyState, gate, lagBar, escapeHtml, columnsFromSpec,
-  simpleGrid, confirmDanger, infoDialog, showContextMenu
+  simpleGrid, confirmDanger, infoDialog, showContextMenu, fieldRow, helpDisclosure, dialogButtons, searchField
 } from '@mw/components.js'
 import { pageColumnsOf, presentationOf } from '@mw/kinds.js'
 
 /* —— 表单原子（与 topics.js 同风格）—— */
-function fieldRow(label, input, tip) {
-  const row = el('div', { class: 'form-row' }, [el('label', {}, label), input])
-  if (tip) row.appendChild(el('div', { class: 'tip' }, tip))
-  return row
-}
 function textInput(attrs = {}) { return el('input', { type: 'text', autocomplete: 'off', ...attrs }) }
 function numInput(value, attrs = {}) { return el('input', { type: 'number', value: String(value), ...attrs }) }
-function dialogButtons(dlg, { submitLabel = '确定', onSubmit, danger = false }) {
-  const box = dlg.footer.firstElementChild
-  const cancel = el('button', { class: 'btn', onclick: () => dlg.close() }, '取消')
-  const ok = el('button', { class: `btn ${danger ? 'danger' : 'primary'}`, onclick: () => onSubmit() }, submitLabel)
-  box.append(cancel, ok)
-}
 function stateChip(state) {
   if (!state) return '<span style="color:var(--text-3)">—</span>'
   const s = String(state).toLowerCase()
@@ -56,14 +45,14 @@ export default {
       type: 'search', placeholder: searchLabel, 'aria-label': searchLabel,
       oninput: (e) => { keyword = e.target.value.trim().toLowerCase(); applyFilter() }
     })
-    const refreshBtn = el('button', { class: 'btn ghost', title: '刷新', onclick: () => load() }, '⟳')
+    const refreshBtn = el('button', { class: 'btn ghost', onclick: () => load() }, '刷新')
     const count = el('span', { class: 'count' })
     const toolbar = el('div', { class: 'toolbar' }, [
-      el('div', { class: 'search' }, ['🔍', search]),
+      searchField(search),
       refreshBtn,
       count
     ])
-    const gridHost = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' })
+    const gridHost = el('div', { class: 'mw-grid-host' })
     root.append(toolbar, loading, gridHost)
     let viewSegment = isMqtt ? 'clients' : 'groups'
 
@@ -243,19 +232,16 @@ export default {
       if (wg.blocked) return api.toast(wg.reason, 'warn')
 
       const dlg = infoDialog({ title: `重置 Offset · ${row.groupId}`, width: 480 })
-      dlg.body.appendChild(el('div', { class: 'form-note', style: 'margin-top:0' }, [
-        el('span', {}, '⚠️'),
+      dlg.body.appendChild(el('div', { class: 'form-note warn' }, [
         el('span', { html: '重置 offset 会改变消费位点，<b>需组内无活跃消费者</b>，否则可能触发重复消费或丢消息。' })
       ]))
       const topicNames = Array.isArray(row.topics)
         ? row.topics.map((t) => (typeof t === 'string' ? t : t?.topic ?? t?.name)).filter(Boolean)
         : []
-      const topicSel = el('select', {}, topicNames.length
-        ? topicNames.map((t) => el('option', { value: t }, t))
-        : [el('option', { value: '' }, '（未获取到订阅 Topic，手动输入）')])
-      const topicInput = textInput({ placeholder: 'topic 名称（当下拉为空时填写）', style: 'margin-top:8px' })
-      dlg.body.appendChild(fieldRow('Topic', topicSel))
-      dlg.body.appendChild(topicInput)
+      const topicControl = topicNames.length
+        ? el('select', {}, topicNames.map((t) => el('option', { value: t }, t)))
+        : textInput({ placeholder: '输入 Topic 名称' })
+      dlg.body.appendChild(fieldRow('Topic', topicControl))
       const modeSeg = el('div', { class: 'seg' })
       const modes = ['earliest', 'latest', 'timestamp']
       let mode = 'earliest'
@@ -270,14 +256,14 @@ export default {
       }, { earliest: 'earliest', latest: 'latest', timestamp: 'timestamp' }[m])))
       dlg.body.appendChild(fieldRow('重置方式', modeSeg))
       const tsInput = numInput(Date.now(), { style: 'width:100%' })
-      const tsRow = fieldRow('时间戳（ms）', tsInput, '重置到该时间之后的第一条消息')
+      const tsRow = fieldRow('时间戳（ms）', tsInput)
       tsRow.style.display = 'none'
-      dlg.body.appendChild(tsRow)
+      dlg.body.append(tsRow, helpDisclosure('位点规则', '使用时间戳时，位点会重置到该时间之后的第一条消息。'))
       dialogButtons(dlg, {
         submitLabel: '下一步',
         onSubmit: async () => {
-          const topic = topicSel.value || topicInput.value.trim()
-          if (!topic) { topicInput.focus(); api.toast('请选择或输入 Topic', 'warn'); return }
+          const topic = topicNames.length ? topicControl.value : topicControl.value.trim()
+          if (!topic) { topicControl.focus(); api.toast('请选择或输入 Topic', 'warn'); return }
           let payload = { sessionKey: ctx.sessionKey, groupId: row.groupId, topic }
           if (mode === 'timestamp') {
             const ts = Number(tsInput.value)
@@ -287,7 +273,7 @@ export default {
           dlg.close()
           const ok = await confirmDanger({
             title: '确认重置 Offset',
-            message: `消费组 <b>${escapeHtml(String(row.groupId))}</b> 在 <b>${escapeHtml(topic)}</b> 上的位点将重置为 <b>${mode}</b>。执行前请确认组内无活跃消费者。`,
+            message: `消费组「${row.groupId}」在「${topic}」上的位点将重置为 ${mode}。执行前请确认组内无活跃消费者。`,
             requireText: String(row.groupId),
             confirmLabel: '重置'
           })
@@ -307,7 +293,7 @@ export default {
       if (wg.blocked) return api.toast(wg.reason, 'warn')
       const ok = await confirmDanger({
         title: isRmq ? '断开连接' : '踢出客户端',
-        message: `将断开 <b>${escapeHtml(String(row.clientId))}</b>（${escapeHtml(String(row.host ?? ''))}），其订阅与未确认消息将由 broker 依策略处理。`,
+        message: `将断开「${row.clientId}」${row.host ? `（${row.host}）` : ''}，其订阅与未确认消息将由 broker 依策略处理。`,
         requireText: String(row.clientId),
         confirmLabel: isRmq ? '断开' : '踢出'
       })

@@ -1,5 +1,5 @@
 /** 监控页：30s 轮询 overview，指标卡从 metricsSpec 描述符渲染；采样存 api.session；quick 模式禁自动轮询 */
-import { fmt, chip, el, emptyState, sparkline, escapeHtml, simpleGrid, fmtMetricValue } from '@mw/components.js'
+import { fmt, chip, el, emptyState, sparkline, escapeHtml, simpleGrid, fmtMetricValue, overviewNotes } from '@mw/components.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 
 const POLL_MS = 30_000
@@ -40,35 +40,25 @@ export default {
     let series = {} // key → number[]（最近 MAX_SAMPLES 个采样）
 
     const loading = el('div', { class: 'loading-bar' })
-    const statusText = el('span', { style: 'color:var(--text-3);font-size:calc(var(--font-size-base, 13px) * 0.884615)' }, '未开始采样')
+    const statusText = el('span', { class: 'request-status', role: 'status' })
 
     /* —— 自动刷新开关 + 手动刷新 —— */
-    const autoSwitch = el('button', { class: `switch ${autoOn ? 'on' : ''}`, type: 'button', title: '每 30 秒自动采样一次' })
-    const autoLabel = el('span', { class: 'sl', style: 'font-size:calc(var(--font-size-base, 13px) * 0.923077);color:var(--text-2)' }, '自动刷新')
-    const autoWrap = el('div', { class: 'switch-row switch-row-flush' }, [autoSwitch, autoLabel])
-    if (mode === 'quick') {
-      autoSwitch.disabled = true
-      autoSwitch.title = 'quick 模式禁用自动轮询，请手动刷新'
-      autoLabel.appendChild(el('span', { style: 'color:var(--text-3);font-size:calc(var(--font-size-base, 13px) * 0.846154);margin-left:4px' }, '（quick 只读，手动）'))
-    }
-    autoSwitch.addEventListener('click', () => {
-      if (mode === 'quick') return api.toast('quick 模式禁用自动轮询', 'warn')
-      setAuto(!autoOn)
-    })
+    const autoSwitch = el('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': '自动刷新', 'aria-checked': 'false', title: '每 30 秒自动采样一次', onclick: () => setAuto(!autoOn) })
+    const autoWrap = el('div', { class: 'switch-row switch-row-flush' }, [autoSwitch, el('span', { class: 'sl' }, '自动刷新')])
 
     const toolbar = el('div', { class: 'toolbar' }, [
-      autoWrap,
-      el('button', { class: 'btn', onclick: () => sample(true) }, '⟳ 立即刷新'),
-      el('span', { style: 'flex:1' }),
+      mode !== 'quick' ? autoWrap : null,
+      el('button', { class: 'btn', onclick: () => sample(true) }, '立即刷新'),
       statusText
     ])
-    const body = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto' })
+    const body = el('div', { class: 'mw-scroll-body' })
     root.append(toolbar, loading, body)
 
     function setAuto(on) {
       if (destroyed) return
       autoOn = on
       autoSwitch.classList.toggle('on', on)
+      autoSwitch.setAttribute('aria-checked', String(on))
       if (timer) { clearInterval(timer); timer = null }
       if (on) {
         timer = setInterval(() => sample(false), POLL_MS)
@@ -103,21 +93,21 @@ export default {
       if (destroyed) return
       if (loading.parentNode !== root) root.insertBefore(loading, body)
       try {
+        const started = performance.now()
         const ov = await api.mw('overview', { sessionKey: ctx.sessionKey })
         if (destroyed) return
+        ctx.reportLatency(performance.now() - started)
         pushSample(ov)
         renderData(ov)
         if (manual) api.toast('已采样', 'success')
       } catch (err) {
         if (destroyed) return
         statusText.textContent = `采样失败：${err?.message || err}`
+        statusText.dataset.state = 'error'
         if (!body.childElementCount) {
-          body.innerHTML = ''
-          body.appendChild(el('div', { class: 'empty-cap' }, [
-            el('div', { class: 'big' }, '⚠️'),
-            el('div', { style: 'margin-bottom:14px' }, `监控数据获取失败：${escapeHtml(err?.message || String(err))}`),
-            el('button', { class: 'btn primary', onclick: () => sample(true) }, '重试')
-          ]))
+          body.append(emptyState('监控数据获取失败', {
+            action: el('button', { class: 'btn', onclick: () => sample(true) }, '重试')
+          }))
         } else api.toast(err?.message || String(err), 'error')
       } finally {
         loading.remove()
@@ -143,11 +133,14 @@ export default {
       for (const k of Object.keys(series)) if (series[k].length > MAX_SAMPLES) series[k] = series[k].slice(-MAX_SAMPLES)
       try { api.session.set('monitor.series', series) } catch { /* 忽略 */ }
       const first = Object.keys(series)[0]
-      statusText.textContent = `采样 ${first ? series[first].length : 0}/${MAX_SAMPLES} · 每 ${POLL_MS / 1000}s 一点${autoOn ? '' : ' · 自动刷新关'}`
+      statusText.textContent = first ? `采样 ${series[first].length}/${MAX_SAMPLES}` : ''
+      statusText.dataset.state = 'complete'
     }
 
     function renderData(ov) {
       if (destroyed) return
+      const previousDisclosure = body.querySelector('.mw-disclosure')
+      const restoreDisclosureFocus = previousDisclosure?.contains(document.activeElement)
       body.innerHTML = ''
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       // 指标描述：运行时 metricSpecs 优先（EMQX 探测后），缺省用 kinds 描述符 metricsSpec
@@ -157,10 +150,6 @@ export default {
         // 描述符有声明：按声明顺序渲染（未出现在 metrics 的跳过）
         ? specList.map(s => [s.key, metrics[s.key]]).filter(([, v]) => v !== undefined)
         : Object.entries(metrics)
-      if (!entries.length && !Object.keys(series).length) {
-        body.append(emptyState('暂无监控采样', { hint: '点击「立即刷新」采集监控数据。' }))
-        return
-      }
       if (entries.length) {
         const grid = el('div', { class: 'metric-grid' })
         for (const [key, value] of entries) {
@@ -172,9 +161,6 @@ export default {
           ])
           const spark = sparkline(series[key] ?? [])
           if (spark) card.appendChild(el('div', { class: 'spark', html: spark }))
-          else if (Number.isFinite(Number(value))) {
-            card.appendChild(el('div', { class: 'spark', style: 'color:var(--text-3);font-size:calc(var(--font-size-base, 13px) * 0.807692);display:flex;align-items:center' }, '采样中…'))
-          }
           grid.appendChild(card)
         }
         body.appendChild(grid)
@@ -198,7 +184,7 @@ export default {
       const brokers = Array.isArray(ov?.brokers) ? ov.brokers : []
       if (brokers.length) {
         const section = el('div', { class: 'broker-list' }, [
-          el('div', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.961538);font-weight:600;color:var(--text);margin:4px 0 10px' }, `Broker 状态（${brokers.length}）`)
+          el('div', { class: 'broker-title' }, `Broker 状态（${brokers.length}）`)
         ])
         const g = simpleGrid({
           columns: [
@@ -220,21 +206,15 @@ export default {
         body.appendChild(section)
       }
 
-      const notes = Array.isArray(ov?.notes) ? ov.notes.filter(Boolean) : []
-      if (notes.length) {
-        body.appendChild(el('div', { class: 'broker-list' }, [
-          el('div', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.961538);font-weight:600;color:var(--text);margin:4px 0 10px' }, '说明'),
-          ...notes.map((n) => el('div', { class: 'form-note', style: 'margin-bottom:8px' }, [
-            el('span', {}, 'ℹ️'),
-            el('span', { html: escapeHtml(String(n)) })
-          ]))
-        ]))
-      }
-      if (conn?.readOnly) {
-        body.appendChild(el('div', { class: 'form-note', style: 'margin:0 16px 16px' }, [
-          el('span', {}, '🔒'),
-          el('span', {}, '只读连接：监控数据均为只读采样')
-        ]))
+      if (!body.childElementCount) body.append(emptyState('暂无监控采样'))
+      const notes = overviewNotes(ov)
+      if (notes) {
+        body.append(notes)
+        const disclosure = notes.querySelector('.mw-disclosure')
+        if (disclosure) {
+          disclosure.open = previousDisclosure?.open ?? false
+          if (restoreDisclosureFocus) disclosure.querySelector('summary').focus({ preventScroll: true })
+        }
       }
     }
 

@@ -1,5 +1,5 @@
 import { collectJsonKeys, jsonSuggestions, newlineEdit } from './editorSuggestions.js'
-import { commands, displayShortcut, isComposing } from './commands.js'
+import { commands, isComposing } from './commands.js'
 import { jsonRuleSuggestions } from './completionRules.js'
 
 let nextId = 0
@@ -146,9 +146,9 @@ export function attachJsonEditor(input, status, { getPreferences = () => ({}), c
     const found = collectJsonKeys(input.value)
     keys = [...new Set([...keys, ...found])].slice(0, 200)
     if (!status) return
-    if (!input.value.trim()) { status.textContent = `JSON 或纯文本 · ${displayShortcut(commands.shortcut('mw.complete'))} 提示`; status.dataset.state = 'idle'; return }
+    if (!input.value.trim()) { status.textContent = ''; status.dataset.state = 'idle'; return }
     try { JSON.parse(input.value); status.textContent = 'JSON 格式有效'; status.dataset.state = 'valid' }
-    catch { status.textContent = '纯文本 / 尚未完成的 JSON'; status.dataset.state = 'idle' }
+    catch { status.textContent = ''; status.dataset.state = 'idle' }
   }
   input.addEventListener('input', update)
   const suggestions = attachSuggestions(input, { label: 'JSON 建议', isActive, getPreferences, getItems: (value, caret) => {

@@ -6,13 +6,12 @@
  * - 编辑不回显密码（placeholder「留空保持不变」）
  * - renderHome：store.connections 卡片 + overview 健康懒加载 + ⊕ 卡片
  */
-import { envChip, chip, escapeHtml, fmt } from './components.js'
-import { kindList, kindDot, descriptorOf, connectionFieldsOf, pathValue, presentationOf } from './kinds.js'
+import { envChip, chip, escapeHtml, fmt, el, helpDisclosure } from './components.js'
+import { createDialog } from '@enest/plugin-kit/workbench'
+import { kindList, descriptorOf, connectionFieldsOf, pathValue, presentationOf, driverCatalogIssue } from './kinds.js'
 import api from './api.js'
 import store from './store.js'
-import { renderTree } from './tree.js'
-import { renderAll, openConnTab, forgetSessionCaps } from './tabs.js'
-import { setLatency } from './status.js'
+import { openConnTab, forgetSessionCaps } from './tabs.js'
 
 const ENV_OPTIONS = [
   { value: 'dev', label: '开发 dev' },
@@ -21,24 +20,7 @@ const ENV_OPTIONS = [
   { value: 'prod', label: '生产 prod' }
 ]
 
-let drawerState = null // { root, mask, close }
-
-export function isDrawerOpen() {
-  return !!drawerState
-}
-
-export function closeDrawer() {
-  if (!drawerState) return
-  const { root, mask } = drawerState
-  drawerState = null
-  root.classList.remove('on')
-  mask.classList.remove('on')
-  if (!document.querySelector('#drawer-root .drawer')) document.body.classList.remove('editable')
-  setTimeout(() => {
-    root.remove()
-    mask.remove()
-  }, 240)
-}
+let drawerState = null
 
 const esc = escapeHtml
 
@@ -77,20 +59,22 @@ function fieldVisible(root, field) {
   const cond = field.visibleWhen
   if (!cond) return true
   const control = root.querySelector(`[data-fk="${CSS.escape(cond.field)}"]`)
-  if (!control) return true
-  let actual
-  if (control.classList.contains('switch')) actual = control.classList.contains('on')
-  else actual = control.value
-  if (cond.equals !== undefined) return cond.not ? actual !== cond.equals : actual === cond.equals
-  return cond.not ? !!actual : !actual // 缺省 equals 视为真值
+  if (!control) return false
+  const actual = control.getAttribute('role') === 'switch' ? control.getAttribute('aria-checked') === 'true'
+    : control.type === 'number' ? control.valueAsNumber : control.value
+  const matches = cond.equals === undefined ? Boolean(actual) : actual === cond.equals
+  return cond.not ? !matches : matches
 }
 
 /* ———————————————— 抽屉 ———————————————— */
 
 export function openConnectionDrawer(existing = null) {
-  if (drawerState) closeDrawer()
+  if (drawerState?.open) return
   const kinds = kindList()
-  if (!kinds.length || existing && !descriptorOf(existing.kind)) { void api.toast('请先安装并启用所需驱动', 'warn'); return }
+  if (!kinds.length || existing && !descriptorOf(existing.kind)) {
+    void api.toast(driverCatalogIssue()?.title ?? '请先安装并启用所需驱动', 'warn')
+    return
+  }
   const editing = !!existing
   const c = existing
     ? structuredClone(existing)
@@ -98,72 +82,75 @@ export function openConnectionDrawer(existing = null) {
 
   const fields = connectionFieldsOf(c.kind)
 
-  const mask = document.createElement('div')
-  mask.className = 'mask'
-  mask.addEventListener('click', closeDrawer)
-
-  const root = document.createElement('aside')
-  root.className = 'drawer'
-  root.innerHTML = `
-    <div class="dh"><h2>${editing ? '编辑连接' : '新建连接'}</h2><button type="button" class="x" title="关闭">✕</button></div>
-    <div class="dbody">
-      <div class="type-seg" data-el="typeSeg">
-        ${kinds.map((d) => `<button type="button" data-kind="${d.kind}" class="${c.kind === d.kind ? 'on' : ''}" title="${esc(d.label)}${d.defaultPort ? ` · ${d.defaultPort}` : ''}">${kindDot(d.kind)}<span>${esc(d.label)}</span></button>`).join('')}
+  const title = editing ? '编辑连接' : '新建连接'
+  const content = `
+    <div class="form-row">
+      <span class="form-label" id="mw-connection-driver">连接类型</span>
+      <div class="type-seg" data-el="typeSeg" role="group" aria-labelledby="mw-connection-driver">
+        ${kinds.map(driver => `<button type="button" data-kind="${esc(driver.kind)}" aria-pressed="${c.kind === driver.kind}" title="${esc(driver.label)}${driver.defaultPort ? ` · ${esc(driver.defaultPort)}` : ''}"><span>${esc(driver.label)}</span></button>`).join('')}
       </div>
-      <div class="form-note"><span>🔐</span><span><b>密码只进保险库</b>：凭据经 enest.vault 存为 secretRef，明文不落盘、不出主进程。</span></div>
-
-      <div class="form-row"><label>连接名称 <span class="req">*</span></label>
-        <input type="text" data-fk="name" value="${esc(c.name)}" placeholder="如 生产消息集群" />
-      </div>
-      <div class="form-row"><label>环境</label>
-        <select data-fk="env">${ENV_OPTIONS.map((o) => `<option value="${o.value}" ${c.env === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
-      </div>
-
-      <div data-el="kindFields">
-        ${renderFieldsHtml(fields, c, editing)}
-      </div>
-
-      <div class="form-row" style="margin-top:16px"><label>备注</label>
-        <textarea data-fk="note" rows="2" placeholder="可选">${esc(c.note ?? '')}</textarea>
-      </div>
-      <div class="switch-row"><button type="button" class="switch ${c.readOnly ? 'on' : ''}" data-fk="readOnly" role="switch" aria-checked="${!!c.readOnly}"></button>
-        <span class="sl"><b>只读连接</b>：宿主层拦截全部变更操作（删 Topic / 清空 / 重置 offset / 发消息）</span>
-      </div>
-      <div class="tip" data-el="testTip" style="min-height:18px;margin-top:10px"></div>
     </div>
-    <div class="dfoot"><div class="right">
+    <div class="form-cols connection-identity">
+      <div class="form-row"><label for="mw-connection-name">连接名称 <span class="req" aria-hidden="true">*</span></label>
+        <input type="text" id="mw-connection-name" data-fk="name" value="${esc(c.name)}" placeholder="如 生产消息集群" aria-required="true" autofocus />
+      </div>
+      <div class="form-row"><label for="mw-connection-env">环境</label>
+        <select id="mw-connection-env" data-fk="env" aria-label="环境">${ENV_OPTIONS.map(option => `<option value="${option.value}" ${c.env === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div data-el="kindFields">${renderFieldsHtml(fields, c, editing)}</div>
+    <div class="switch-row"><button type="button" class="switch ${c.readOnly ? 'on' : ''}" id="mw-connection-readonly" data-fk="readOnly" role="switch" aria-checked="${!!c.readOnly}"></button>
+      <label class="sl" for="mw-connection-readonly">只读连接</label>
+    </div>
+    <details class="connection-optional"${c.note ? ' open' : ''}>
+      <summary>备注（可选）</summary>
+      <div class="form-row"><textarea id="mw-connection-note" data-fk="note" rows="2" aria-label="连接备注">${esc(c.note ?? '')}</textarea></div>
+    </details>`
+  const { dialog: root, close } = createDialog({ title, content, className: 'drawer', onClose: () => {
+    if (drawerState === root) drawerState = null
+  } })
+  drawerState = root
+  const helpList = el('ul')
+  const fieldHelp = helpDisclosure('连接参数说明', helpList)
+  const fieldHost = root.querySelector('[data-el=kindFields]')
+  fieldHost.after(fieldHelp)
+  const footer = document.createElement('footer')
+  footer.className = 'mw-dialog-footer connection-actions'
+  footer.innerHTML = `<div class="connection-status" role="status" data-el="testTip" hidden></div>
+    <div class="mw-dialog-actions">
       <button type="button" class="btn" data-act="test">测试连接</button>
       <button type="button" class="btn" data-act="cancel">取消</button>
       <button type="button" class="btn primary" data-act="save">保存并连接</button>
-    </div></div>
-  `
-
-  const drawerRoot = document.getElementById('drawer-root')
-  drawerRoot.append(mask, root)
-  document.body.classList.add('editable') // 表单区 user-select:text（main.css 约定）
-  requestAnimationFrame(() => {
-    root.classList.add('on')
-    mask.classList.add('on')
+    </div>`
+  root.append(footer)
+  let backdropPointer = false
+  const onBackdrop = ({ target, clientX, clientY }) => {
+    const { left, top, right, bottom } = root.getBoundingClientRect()
+    return target === root && (clientX < left || clientX >= right || clientY < top || clientY >= bottom)
+  }
+  root.addEventListener('pointerdown', event => { backdropPointer = onBackdrop(event) })
+  root.addEventListener('click', event => {
+    if (backdropPointer && onBackdrop(event)) close()
+    backdropPointer = false
   })
 
-  drawerState = { root, mask, close: closeDrawer }
   const setTip = (text, type = '') => {
     const el = root.querySelector('[data-el=testTip]')
     el.textContent = text || ''
-    el.style.color = type === 'ok' ? 'var(--ok)' : type === 'err' ? 'var(--danger)' : ''
+    el.dataset.state = type
+    el.hidden = !text
   }
 
-  root.querySelector('.dh .x').addEventListener('click', closeDrawer)
-  root.querySelector('[data-act=cancel]').addEventListener('click', closeDrawer)
+  root.querySelector('[data-act=cancel]').addEventListener('click', close)
 
   // 类型宫格：切换后整组重渲染（各类型已填值暂不跨类型保留，与旧版一致）
   root.querySelector('[data-el=typeSeg]').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-kind]')
-    if (!btn) return
+    if (!btn || btn.dataset.kind === c.kind) return
     c.kind = btn.dataset.kind
-    root.querySelectorAll('[data-el=typeSeg] button').forEach((b) => b.classList.toggle('on', b === btn))
-    const host = root.querySelector('[data-el=kindFields]')
-    host.innerHTML = renderFieldsHtml(connectionFieldsOf(c.kind), c, editing)
+    root.querySelectorAll('[data-el=typeSeg] button').forEach(button => button.setAttribute('aria-pressed', String(button === btn)))
+    fieldHost.innerHTML = renderFieldsHtml(connectionFieldsOf(c.kind), c, editing)
+    fieldHelp.open = false
     bindFieldEvents()
   })
 
@@ -176,22 +163,27 @@ export function openConnectionDrawer(existing = null) {
         applyVisibility()
       })
     })
-    // select 变化可能影响条件显隐（如 saslMechanism）
-    root.querySelectorAll('[data-el=kindFields] select[data-fk]').forEach((sel) => {
-      sel.addEventListener('change', applyVisibility)
-    })
     applyVisibility()
   }
 
+  const updateDependentFields = event => {
+    const key = event.target.dataset?.fk
+    if (key && connectionFieldsOf(c.kind).some(field => field.visibleWhen?.field === key)) applyVisibility()
+  }
+  root.addEventListener('input', updateDependentFields)
+  root.addEventListener('change', updateDependentFields)
+
   function applyVisibility() {
+    const notes = []
     for (const field of connectionFieldsOf(c.kind)) {
       const el = root.querySelector(`[data-el=kindFields] [data-fk="${CSS.escape(field.key)}"]`)
       if (!el) continue
-      const row = el.closest('.form-row, .switch-row')?.parentElement ?? el.closest('.form-row, .switch-row')
       const target = el.closest('.form-row, .switch-row') || el
-      void row
-      target.style.display = fieldVisible(root, field) ? '' : 'none'
+      target.hidden = !fieldVisible(root, field)
+      if (!target.hidden && field.tip) notes.push(`${field.label}：${field.tip}`)
     }
+    fieldHelp.hidden = !notes.length
+    helpList.replaceChildren(...notes.map(note => el('li', {}, note)))
   }
 
   bindFieldEvents()
@@ -285,7 +277,6 @@ export function openConnectionDrawer(existing = null) {
       const conn = readForm()
       validate(conn)
       const res = await api.testConnection(applyTemporaryCredentials(api.toMwConfig(conn)))
-      setLatency(Number(res?.latencyMs), conn.id)
       const detail = [res?.message, res?.latencyMs ? `${res.latencyMs}ms` : null].filter(Boolean).join(' · ')
       if (res?.ok === true) {
         setTip(`✅ 连接成功${detail ? ' · ' + detail : ''}`, 'ok')
@@ -311,18 +302,14 @@ export function openConnectionDrawer(existing = null) {
       store.upsertConnection(conn)
       store.flush().catch(() => {})
       invalidateHomeCache(conn.id) // 配置可能已变，首页卡片需重探
-      closeDrawer()
-      renderTree()
+      close()
       await openConnTab(conn.id)
-      renderAll()
       void api.toast(`连接「${conn.name}」已保存`, 'success')
     } catch (err) {
       setTip(`❌ ${err?.message || err}`, 'err')
       btn.disabled = false
     }
   })
-
-  setTimeout(() => root.querySelector('[data-fk=name]')?.focus(), 120)
 }
 
 /** 按 connectionFields 声明渲染字段组 HTML */
@@ -347,33 +334,34 @@ function renderFieldsHtml(fields, c, editing) {
 
 function renderFieldHtml(field, c, editing) {
   const current = getByPath(c, field)
-  const label = `${esc(field.label)}${field.required ? ' <span class="req">*</span>' : ''}`
-  const tip = field.tip ? `<div class="tip">${esc(field.tip)}</div>` : ''
+  const id = `mw-driver-field-${esc(field.key)}`
+  const label = `<label for="${id}">${esc(field.label)}${field.required ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>`
+  const attrs = `id="${id}" data-fk="${esc(field.key)}"${field.required ? ' aria-required="true"' : ''}`
   if (field.type === 'switch') {
     const on = current !== undefined ? !!current : !!field.default
-    return `<div class="switch-row"><button type="button" class="switch ${on ? 'on' : ''}" data-fk="${esc(field.key)}" role="switch" aria-checked="${on}"></button>
-      <span class="sl">${label}</span></div>`
+    return `<div class="switch-row"><button type="button" class="switch ${on ? 'on' : ''}" ${attrs} role="switch" aria-checked="${on}"></button>
+      <div class="sl">${label}</div></div>`
   }
   if (field.type === 'select') {
     const value = current !== undefined && current !== null ? String(current) : String(field.default ?? '')
-    return `<div class="form-row"><label>${label}</label>
-      <select data-fk="${esc(field.key)}">${(field.options ?? []).map((o) => `<option value="${esc(o.value)}" ${value === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
-      ${tip}</div>`
+    return `<div class="form-row">${label}
+      <select ${attrs} aria-label="${esc(field.label)}">${(field.options ?? []).map((o) => `<option value="${esc(o.value)}" ${value === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
+      </div>`
   }
   if (field.type === 'password') {
     const hasRef = Boolean(pathValue(c, field.secretRefPath ?? 'secretRef'))
-    return `<div class="form-row"><label>${label}</label>
-      <input type="password" data-fk="${esc(field.key)}" placeholder="${editing && hasRef ? '留空保持不变' : '存入 vault'}" autocomplete="new-password" />
-      ${tip}</div>`
+    return `<div class="form-row">${label}
+      <input type="password" ${attrs} placeholder="${editing && hasRef ? '留空保持不变' : ''}" autocomplete="new-password" />
+      </div>`
   }
   if (field.type === 'number') {
-    return `<div class="form-row"><label>${label}</label>
-      <input type="number" data-fk="${esc(field.key)}" value="${current !== undefined && current !== null ? esc(String(current)) : (field.default !== undefined ? esc(String(field.default)) : '')}" ${field.min !== undefined ? `min="${field.min}"` : ''} />
-      ${tip}</div>`
+    return `<div class="form-row">${label}
+      <input type="number" ${attrs} value="${current !== undefined && current !== null ? esc(String(current)) : (field.default !== undefined ? esc(String(field.default)) : '')}" ${field.min !== undefined ? `min="${field.min}"` : ''} />
+      </div>`
   }
-  return `<div class="form-row"><label>${label}</label>
-    <input type="text" data-fk="${esc(field.key)}" value="${current !== undefined && current !== null ? esc(String(current)) : ''}" placeholder="${esc(field.placeholder ?? '')}" autocomplete="off" />
-    ${tip}</div>`
+  return `<div class="form-row">${label}
+    <input type="text" ${attrs} value="${current !== undefined && current !== null ? esc(String(current)) : ''}" placeholder="${esc(field.placeholder ?? '')}" autocomplete="off" />
+    </div>`
 }
 
 /* ———————————————— 连接首页 ———————————————— */
@@ -386,13 +374,13 @@ function renderCardMetrics(card, conn, overview) {
   const fallback = spec.length ? spec : [{ key: '', label: '指标' }, { key: '', label: '指标' }, { key: '', label: '指标' }]
   metricsEl.innerHTML = ''
   for (const d of fallback) {
-    const m = document.createElement('div')
+    const m = document.createElement('span')
     m.className = 'm'
     const raw = metrics[d.key]
     const isLag = /lag|堆积|unack/i.test(`${d.key}${d.label}`)
     const warn = isLag && Number(raw) > 5000
     const text = raw === undefined || raw === null || raw === '' ? '—' : fmt.compact(raw)
-    m.innerHTML = `<div class="k">${esc(d.label)}</div><div class="v ${warn ? 'warn' : ''}">${esc(text)}</div>`
+    m.innerHTML = `<span class="k">${esc(d.label)}</span><span class="v ${warn ? 'warn' : ''}">${esc(text)}</span>`
     metricsEl.appendChild(m)
   }
 }
@@ -403,16 +391,17 @@ function authLabel(conn) {
   return conn.secretRef || conn.username ? label ?? '已配置凭据' : '未配置凭据'
 }
 
-const homeOverviewCache = new Map() // connId -> { ts, overview, latency, error }
+const homeOverviewCache = new Map() // connId -> { ts, overview, error }
 
 function cardShell(conn) {
-  const card = document.createElement('div')
+  const card = document.createElement('button')
+  card.type = 'button'
   card.className = 'conn-card'
   card.dataset.conn = conn.id
   card.innerHTML = `
-    <div class="row1">${kindDot(conn.kind)}<span class="cname">${esc(conn.name || conn.id)}</span>${envChip(conn.env)}<span style="margin-left:auto" data-el="health">${chip('检测中…', '')}</span></div>
-    <div class="metrics" data-el="metrics"></div>
-    <div class="foot"><span data-el="footLeft">—</span><span class="grow"></span><span data-el="footRight">${esc(authLabel(conn))}</span></div>
+    <span class="row1"><span class="cname">${esc(conn.name || conn.id)}</span>${envChip(conn.env)}<span data-el="health">${chip('检测中…', '')}</span></span>
+    <span class="metrics" data-el="metrics"></span>
+    <span class="foot"><span data-el="footLeft">—</span><span class="grow"></span><span data-el="footRight">${esc(authLabel(conn))}</span></span>
   `
   card.addEventListener('click', () => void openConnTab(conn.id))
   card.addEventListener('contextmenu', (e) => {
@@ -426,12 +415,8 @@ function cardShell(conn) {
 export function renderHome(root, ctx) {
   const home = document.createElement('div')
   home.className = 'home'
-  home.style.flex = '1'
-  home.style.minHeight = '0'
-  const labels = kindList().map(d => d.label).join(' · ')
   home.innerHTML = `
-    <h1>中间件控制台</h1>
-    <div class="sub">${esc(labels)} 统一管理 —— 连接、Topic、消息溯源、消费组与监控</div>
+    <h1>连接</h1>
     <div class="home-grid" data-el="grid"></div>
   `
   const grid = home.querySelector('[data-el=grid]')
@@ -445,9 +430,9 @@ export function renderHome(root, ctx) {
     cards.set(conn.id, card)
     grid.appendChild(card)
   }
-  const plus = document.createElement('div')
+  const plus = document.createElement('button')
+  plus.type = 'button'
   plus.className = 'conn-card new'
-  plus.setAttribute('role', 'button')
   plus.innerHTML = '<span class="plus-big">＋</span>新建连接'
   plus.addEventListener('click', () => openConnectionDrawer())
   if (kindList().length) grid.appendChild(plus)
@@ -478,15 +463,12 @@ async function fillCard(card, conn) {
   try {
     // 首页懒连接：先确保会话打开（已开则宿主复用/重开）
     await api.openConnection(conn)
-    const started = Date.now()
     const overview = await api.mw('overview', { sessionKey: api.sessionKeyOf(conn.id) })
-    const latency = Date.now() - started
-    setLatency(latency, conn.id)
-    const entry = { ts: Date.now(), overview, latency, error: null }
+    const entry = { ts: Date.now(), overview, error: null }
     homeOverviewCache.set(conn.id, entry)
     if (card.isConnected) applyOverview(card, conn, entry)
   } catch (e) {
-    homeOverviewCache.set(conn.id, { ts: Date.now(), overview: null, latency: null, error: e?.message || String(e) })
+    homeOverviewCache.set(conn.id, { ts: Date.now(), overview: null, error: e?.message || String(e) })
     if (!card.isConnected) return
     healthEl.innerHTML = chip('不可达', 'bad')
     footLeft.textContent = e?.message ? String(e.message).slice(0, 60) : '连接失败'
@@ -504,9 +486,9 @@ function applyOverview(card, conn, entry) {
   const brokers = Array.isArray(overview.brokers) ? overview.brokers : []
   const dead = brokers.filter((b) => b && b.alive === false).length
   const notes = Array.isArray(overview.notes) ? overview.notes : []
-  if (dead > 0) healthEl.innerHTML = chip('<span class="dot"></span>' + `${dead} 节点离线`, 'bad')
-  else if (notes.length) healthEl.innerHTML = chip('<span class="dot"></span>' + `${notes.length} 提示`, 'warn')
-  else healthEl.innerHTML = chip('<span class="dot"></span>健康', 'ok')
+  if (dead > 0) healthEl.innerHTML = chip(`${dead} 节点离线`, 'bad')
+  else if (notes.length) healthEl.innerHTML = chip(`${notes.length} 条提示`, 'warn')
+  else healthEl.innerHTML = chip('健康', 'ok')
 
   renderCardMetrics(card, conn, overview)
 

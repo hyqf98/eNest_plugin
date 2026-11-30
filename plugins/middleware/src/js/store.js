@@ -28,11 +28,12 @@ const state = {
   tabs: [],
   tasks: [],
   activeTask: null,
+  connectionTask: null,
   /** 当前激活 Tab 的连接 id | null */
   activeTab: null,
   ui: {
     treeWidth: 240,
-    paper: 'auto', // auto | paper | cream | dark | board（纸感手绘主题）
+    paper: 'auto',
     collapsedGroups: [],
     lastPage: {} // { connId: pageId }
   },
@@ -79,7 +80,7 @@ function schedule(key, value, delay = 800) {
 
 /** Tab 布局随 mw.ui 落盘，下次启动恢复 */
 function snapshotUi() {
-  state.ui.workspace = { version: 1, tabs: state.tasks.map(({ connectionId, pageId }) => ({ connectionId, pageId })), activeTask: state.activeTask }
+  state.ui.workspace = { version: 1, tabs: state.tasks.map(({ connectionId, pageId }) => ({ connectionId, pageId })), activeTask: state.activeTask, connectionTask: state.connectionTask }
   state.ui.openTabs = [...state.tabs]
   state.ui.activeTab = state.activeTab
   return state.ui
@@ -142,7 +143,8 @@ function upsertConnection(conn) {
 
 function removeConnection(id) {
   state.tasks = state.tasks.filter(task => task.connectionId !== id)
-  if (!state.tasks.some(task => task.id === state.activeTask)) state.activeTask = state.tasks.at(-1)?.id ?? null
+  if (state.activeTask && !state.tasks.some(task => task.id === state.activeTask)) state.activeTask = state.tasks.at(-1)?.id ?? null
+  if (state.connectionTask && !state.tasks.some(task => task.id === state.connectionTask)) state.connectionTask = null
   state.connections = state.connections.filter((c) => c.id !== id)
   const idx = state.tabs.indexOf(id)
   if (idx >= 0) state.tabs.splice(idx, 1)
@@ -165,7 +167,8 @@ function openTab(connId) {
 
 function closeTab(connId) {
   state.tasks = state.tasks.filter(task => task.connectionId !== connId)
-  if (!state.tasks.some(task => task.id === state.activeTask)) state.activeTask = state.tasks.at(-1)?.id ?? null
+  if (state.activeTask && !state.tasks.some(task => task.id === state.activeTask)) state.activeTask = state.tasks.at(-1)?.id ?? null
+  if (state.connectionTask && !state.tasks.some(task => task.id === state.connectionTask)) state.connectionTask = null
   const idx = state.tabs.indexOf(connId)
   if (idx < 0) return
   state.tabs.splice(idx, 1)
@@ -182,7 +185,7 @@ function setActiveTab(connId) {
 
 /** One task per full connection/page identity; drafts and result data remain in memory only. */
 function openTask(connectionId, pageId = 'overview') {
-  if (pageId === 'settings') connectionId = null
+  if (pageId === 'settings') { rememberConnectionTask(); connectionId = null }
   else if (!getConnection(connectionId)) return null
   const id = taskId(connectionId, pageId)
   if (!state.tasks.some(task => task.id === id)) state.tasks.push({ id, connectionId, pageId })
@@ -195,17 +198,25 @@ function openTask(connectionId, pageId = 'overview') {
 function closeTask(id) {
   const index = state.tasks.findIndex(task => task.id === id)
   if (index < 0) return
-  state.tasks.splice(index, 1)
-  if (state.activeTask === id) state.activeTask = state.tasks[Math.min(index, state.tasks.length - 1)]?.id ?? null
+  const [closed] = state.tasks.splice(index, 1)
+  if (id === state.connectionTask) state.connectionTask = null
+  if (state.activeTask === id) {
+    const previous = closed.pageId === 'settings' && state.tasks.find(task => task.id === state.connectionTask)
+    state.activeTask = previous?.id ?? state.tasks[Math.min(index, state.tasks.length - 1)]?.id ?? null
+  }
   state.activeTab = state.tasks.find(task => task.id === state.activeTask)?.connectionId ?? null
   state.tabs = [...new Set(state.tasks.map(task => task.connectionId).filter(Boolean))]
   persistUi()
 }
+function rememberConnectionTask() {
+  if (state.tasks.some(task => task.id === state.activeTask && task.connectionId)) state.connectionTask = state.activeTask
+}
 function activateTask(id) {
   const task = state.tasks.find(task => task.id === id)
-  if (!task) return false
+  if (!task && id !== null) return false
+  if (task?.pageId === 'settings') rememberConnectionTask()
   state.activeTask = id
-  state.activeTab = task.connectionId
+  state.activeTab = task?.connectionId ?? null
   persistUi(0)
   return true
 }
@@ -264,9 +275,12 @@ export async function load() {
     ? savedUi.activeTab
     : (savedTabs[savedTabs.length - 1] ?? null)
   state.tasks = restoreTasks(savedUi, state.connections)
-  state.activeTask = state.tasks.some(task => task.id === savedUi.workspace?.activeTask)
-    ? savedUi.workspace.activeTask : state.tasks.find(task => task.connectionId === state.activeTab)?.id ?? state.tasks.at(-1)?.id ?? null
-  state.activeTab = state.tasks.find(task => task.id === state.activeTask)?.connectionId ?? state.activeTab
+  const workspace = savedUi.workspace
+  const savedTask = workspace?.activeTask
+  state.activeTask = (workspace?.version === 1 && savedTask === null) || state.tasks.some(task => task.id === savedTask)
+    ? savedTask : state.tasks.find(task => task.connectionId === state.activeTab)?.id ?? state.tasks.at(-1)?.id ?? null
+  state.connectionTask = state.tasks.find(task => task.id === workspace?.connectionTask && task.connectionId)?.id ?? null
+  state.activeTab = state.tasks.find(task => task.id === state.activeTask)?.connectionId ?? null
   return state
 }
 
@@ -278,6 +292,7 @@ const store = {
   openTask, closeTask, activateTask,
   get tasks() { return state.tasks },
   get activeTask() { return state.activeTask },
+  get connectionTask() { return state.connectionTask },
   uid,
   save,
   flush,

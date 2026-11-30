@@ -1,5 +1,5 @@
 /** 消息浏览器：过滤查询 / 详情面板 / 重发 / 实时监听（视觉基准 = design/concept.html 页面 ③） */
-import { fmt, el, chip, simpleGrid, infoDialog, payloadHighlight, escapeHtml, showContextMenu } from '@mw/components.js'
+import { fmt, el, chip, simpleGrid, infoDialog, fieldRow, helpDisclosure, payloadHighlight, escapeHtml, showContextMenu } from '@mw/components.js'
 import { attachSuggestions } from '@mw/editorAssist.js'
 import { commands } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
@@ -46,12 +46,11 @@ export default {
 
     /* —— LIVE 条（未监听时隐藏）—— */
     const liveInfo = el('span', { class: 'info' }, '')
-    const pauseBtn = el('button', { class: 'btn ghost sm', onclick: togglePause }, '⏸ 暂停')
+    const pauseBtn = el('button', { class: 'btn ghost sm', onclick: togglePause }, '暂停')
     const liveBar = el('div', { class: 'live-bar', style: 'display:none' }, [
       el('span', { class: 'live-dot' }),
-      el('span', { class: 'live-tag' }, 'LIVE'),
+      el('span', { class: 'live-tag' }, '监听中'),
       liveInfo,
-      el('span', { class: 'grow' }),
       pauseBtn,
       el('button', { class: 'btn ghost sm', onclick: () => { rows = []; grid.update([]); } }, '清空'),
       el('button', { class: 'btn danger sm', onclick: () => stopTail(true) }, '停止监听')
@@ -60,31 +59,31 @@ export default {
     /* —— 过滤栏 —— */
     const requestState = el('div', { class: 'request-status', role: 'status', hidden: true })
     const topicInput = el('input', {
-      type: 'text', 'aria-label': '消息查询目标', placeholder: `${label}，可手输`,
-      style: 'width:200px', autocomplete: 'off',
+      type: 'text', 'aria-label': '消息查询目标', placeholder: `${label}，可手输`, autocomplete: 'off',
       onchange: () => { if (partitioned) loadPartitions(topicInput.value.trim()) }
     })
     const seg = modes.length
-      ? el('div', { class: 'seg' }, modes.map((m, i) => el('button', {
+      ? el('div', { class: 'seg', role: 'group', 'aria-label': '定位方式' }, modes.map((m, i) => el('button', {
+          type: 'button', 'aria-pressed': String(i === 0),
           class: i === 0 ? 'on' : '',
           onclick: (e) => {
             locate = m
-            seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget))
+            seg.querySelectorAll('button').forEach(button => {
+              const selected = button === e.currentTarget
+              button.classList.toggle('on', selected)
+              button.setAttribute('aria-pressed', String(selected))
+            })
             syncLocate()
           }
         }, MODE_LABEL[m] ?? m)))
       : null
-    const partsSel = el('select', { onchange: () => {} }, [el('option', { value: 'all' }, '全部')])
+    const partsSel = el('select', {}, [el('option', { value: 'all' }, '全部')])
     const offsetIn = el('input', { type: 'number', value: '0', style: 'width:96px' })
     const timeIn = el('input', { type: 'datetime-local', value: localInputValue(Date.now() - 15 * 60 * 1000), style: 'width:194px' })
     const textIn = el('input', { type: 'text', placeholder: '匹配 Key', style: 'width:150px', autocomplete: 'off' })
     const maxSel = el('select', {}, ['50', '100', '200'].map((n) => el('option', { value: n }, n)))
     const queryButton = el('button', { class: 'btn primary', onclick: doQuery }, '查询')
-    const countSpan = el('span', { style: 'color:var(--text-3);font-size:calc(var(--font-size-base, 13px) * 0.923077)' }, '')
-    const tailBtn = el('button', { class: 'btn ghost', style: 'margin-left:auto', onclick: startTail }, '📥 从查询结果转入监听')
-
-    const kindChips = []
-    if (presentation.messageHint) kindChips.push(el('span', { html: chip(escapeHtml(presentation.messageHint), 'warn') }))
+    const tailBtn = el('button', { class: 'btn ghost query-tail', onclick: startTail }, '开始监听')
 
     const shortWindow = window.matchMedia('(max-height: 420px)')
     let optionsTouched = false
@@ -95,12 +94,12 @@ export default {
       optionsButton.setAttribute('aria-expanded', String(!options.hidden))
     } }, '筛选')
     const options = el('div', { class: 'query-options', hidden: ctx.mode === 'quick' || shortWindow.matches }, [
-      ...kindChips, seg,
-      ...(partitioned ? [el('span', { class: 'fld' }, ['分区 ', partsSel])] : []),
-      el('span', { class: 'fld' }, ['起点 ', offsetIn]),
-      el('span', { class: 'fld' }, ['起点 ', timeIn]),
-      el('span', { class: 'fld' }, ['匹配 ', textIn]),
-      el('span', { class: 'fld' }, ['条数 ', maxSel]), tailBtn
+      seg,
+      ...(partitioned ? [el('label', { class: 'fld' }, ['分区 ', partsSel])] : []),
+      el('label', { class: 'fld' }, ['起点 ', offsetIn]),
+      el('label', { class: 'fld' }, ['起点 ', timeIn]),
+      el('label', { class: 'fld' }, ['匹配 ', textIn]),
+      el('label', { class: 'fld' }, ['条数 ', maxSel]), tailBtn
     ])
     const syncOptions = () => {
       if (optionsTouched) return
@@ -110,18 +109,18 @@ export default {
     shortWindow.addEventListener('change', syncOptions)
     const filterBar = el('div', { class: 'filter-bar query-toolbar' }, [
       el('div', { class: 'query-primary' }, [
-        el('span', { class: 'fld query-target' }, [`${label} `, topicInput]),
-        queryButton, optionsButton, detailButton, countSpan
+        el('label', { class: 'fld query-target' }, [`${label} `, topicInput]),
+        queryButton, optionsButton, detailButton,
+        presentation.messageHint ? helpDisclosure('读取范围', presentation.messageHint) : null
       ]), options
     ])
-    queryButton.title = presentation.messageHint || '按当前条件读取消息'
 
     /* —— 左表 + 右详情 —— */
     const columns = [
       { key: 'offset', title: 'OFFSET', num: true, width: '96px', render: (m) => m.offset != null ? fmt.num(m.offset) : escapeHtml(short(m.messageId ?? '—', 18)) },
-      { title: '时间', width: '158px', render: (m) => `<span style="font-family:var(--mono);font-size:calc(var(--font-size-base, 13px) * 0.923077)">${escapeHtml(fmt.datetimeMs(m.timestamp))}</span>` },
-      { key: 'key', title: 'KEY', width: '140px', render: (m) => escapeHtml(short(m.key ?? '', 16)) },
-      { key: 'payload', title: 'PAYLOAD 预览', mono: true, width: '320px', render: (m) => escapeHtml(preview80(m)) }
+      { title: '时间', mono: true, width: '175px', render: (m) => escapeHtml(fmt.datetimeMs(m.timestamp)) },
+      { key: 'key', title: 'Key', mono: true, width: '140px', render: (m) => escapeHtml(short(m.key ?? '', 16)) },
+      { key: 'payload', title: '内容预览', mono: true, width: '320px', render: (m) => escapeHtml(preview80(m)) }
     ]
     const grid = simpleGrid({
       columns,
@@ -131,22 +130,21 @@ export default {
         selected = m; renderDetail(m)
         showMsgMenu(e, m)
       },
-      emptyText: '输入条件后点击「查询」'
+      emptyText: '尚未查询'
     })
-    grid.root.classList.add('table-wrap-flush')
     const tablePane = el('div', { class: 'msg-table' }, [grid.root])
 
     const copyBtn = el('button', { class: 'btn sm', onclick: () => {
       if (!selected) return
       api.copy(JSON.stringify(selected, null, 2)).then(() => api.toast('已复制消息全文 JSON', 'success'), () => api.toast('复制失败', 'error'))
-    } }, '⧉ 复制')
-    const resendBtn = el('button', { class: 'btn accent sm write', onclick: () => selected && openResend(selected) }, '↪ 重发…')
+    } }, '复制')
+    const resendBtn = el('button', { class: 'btn sm write', onclick: () => selected && openResend(selected) }, '重发…')
     const metaDiv = el('div', { class: 'meta' })
     const payloadPane = el('div', { class: 'payload-pane' })
+    const detailBody = el('div', { class: 'msg-detail-body', role: 'region', 'aria-label': '消息内容', tabindex: '0' }, [metaDiv, payloadPane])
     const viewer = el('aside', { class: 'msg-viewer', hidden: true }, [
       el('div', { class: 'vh' }, ['消息详情', el('span', { class: 'grow' }), copyBtn, resendBtn, el('button', { class: 'btn ghost sm', 'aria-label': '关闭消息详情', onclick: () => { setDetailVisible(false); detailButton.focus() } }, '×')]),
-      metaDiv,
-      payloadPane
+      detailBody
     ])
 
     const loading = el('div', { class: 'loading-bar', style: 'display:none' })
@@ -226,10 +224,10 @@ export default {
         const list = Array.isArray(res) ? res : (res?.messages ?? res?.items ?? [])
         rows = list.slice(0, MAX_ROWS)
         stampRids(rows)
-        grid.update(rows)
-        requestState.textContent = rows.length ? `${topic} · 已读取 ${rows.length} 条` : `${topic} · 没有符合条件的消息`
+        grid.update(rows, '没有符合条件的消息')
+        requestState.textContent = rows.length ? `已读取 ${rows.length} 条` : ''
+        requestState.hidden = !rows.length
         requestState.dataset.state = 'complete'
-        countSpan.textContent = rows.length ? `共 ${rows.length} 条` : ''
         if (rows.length) { selected = rows[0]; grid.setSelected(rows[0].__rid); renderDetail(rows[0]) }
         else { selected = null; renderEmptyDetail() }
       } catch (e) {
@@ -251,8 +249,8 @@ export default {
       selected = null
       detailButton.disabled = true
       setDetailVisible(false)
-      metaDiv.innerHTML = '<span class="k">提示</span><span class="v" style="font-family:var(--font)">选择左侧消息查看详情</span>'
-      payloadPane.innerHTML = ''
+      metaDiv.replaceChildren()
+      payloadPane.replaceChildren()
     }
     function renderDetail(m) {
       detailButton.disabled = false
@@ -270,6 +268,8 @@ export default {
       row('properties', kvChips(m.properties))
       for (const [k, v] of Object.entries(m.extras ?? {})) row(k, escapeHtml(short(v, 80)))
       payloadPane.innerHTML = payloadHighlight(m.payload)
+      detailBody.scrollTop = 0
+      payloadPane.scrollLeft = 0
     }
 
     /* —— 右键菜单（复制 / 重发入口冗余）—— */
@@ -285,17 +285,13 @@ export default {
       if (conn.readOnly || ctx.mode === 'quick') { api.toast('只读连接（或 quick 模式）禁止重发', 'error'); return }
       const dlg = infoDialog({ title: '重发消息', width: 560 })
       const topicIn = el('input', { type: 'text', value: String(m.topic ?? ''), autocomplete: 'off' })
-      const bodyRows = [el('div', { class: 'form-row' }, [el('label', {}, `目标 ${label}`), topicIn])]
-      if (routesToQueue) {
-        bodyRows.push(el('div', { class: 'form-row' }, [
-          el('label', {}, 'Routing Key'),
-          el('input', { type: 'text', value: '', placeholder: '留空按目标队列名投递', autocomplete: 'off' }),
-          el('div', { class: 'tip' }, '经默认交换机按队列名路由，routing key 留空则按目标队列名投递')
-        ]))
-      }
+      const routingKey = routesToQueue ? el('input', { type: 'text', autocomplete: 'off' }) : null
+      const bodyRows = [fieldRow(`目标 ${label}`, topicIn)]
+      if (routingKey) bodyRows.push(fieldRow('Routing Key', routingKey))
       const payloadIn = el('textarea', { rows: '8' })
       payloadIn.value = String(m.payload ?? '')
-      bodyRows.push(el('div', { class: 'form-row' }, [el('label', {}, 'Payload（可编辑）'), payloadIn]))
+      bodyRows.push(fieldRow('消息内容', payloadIn))
+      if (routingKey) bodyRows.push(helpDisclosure('投递规则', 'Routing Key 留空时，经默认交换机按目标队列名投递。'))
       dlg.body.append(...bodyRows)
 
       const bar = dlg.footer?.firstElementChild ?? dlg.footer
@@ -308,7 +304,7 @@ export default {
           ok.disabled = true
           try {
             const input = { message: { ...m, payload: payloadIn.value }, targetTopic: target }
-            if (routesToQueue) input.routingKey = dlg.body.querySelectorAll('input')[1]?.value?.trim() ?? ''
+            if (routingKey) input.routingKey = routingKey.value.trim()
             await api.mw('messages.resend', input)
             api.toast(`已重发到 ${target}`, 'success')
             dlg.close()
@@ -360,7 +356,7 @@ export default {
     function togglePause() {
       if (!tail) return
       tail.paused = !tail.paused
-      pauseBtn.textContent = tail.paused ? '▶ 继续' : '⏸ 暂停'
+      pauseBtn.textContent = tail.paused ? '继续' : '暂停'
       if (!tail.paused) grid.update(rows)
     }
     async function stopTail(callStop) {
@@ -370,7 +366,7 @@ export default {
       unsub()
       liveBar.style.display = 'none'
       tailBtn.disabled = false
-      pauseBtn.textContent = '⏸ 暂停'
+      pauseBtn.textContent = '暂停'
       if (callStop) {
         try { await api.mw('tail.stop', { sessionKey: ctx.sessionKey, tailId }) } catch { /* 会话可能已关闭 */ }
       }

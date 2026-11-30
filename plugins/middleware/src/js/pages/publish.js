@@ -1,5 +1,5 @@
 /** 发消息工具：kind 特有字段从驱动 sendFields 描述符渲染，payload 可格式化预览，Mod+Enter 快捷发送 */
-import { el, payloadHighlight } from '@mw/components.js'
+import { el, fieldRow, helpDisclosure, payloadHighlight } from '@mw/components.js'
 import { attachJsonEditor, attachSuggestions } from '@mw/editorAssist.js'
 import { commands, displayShortcut } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
@@ -21,7 +21,7 @@ export default {
     let topicNames = []
     const assistants = []
     let sending = false
-    const topicIn = el('input', { type: 'text', 'aria-label': '发布目标', placeholder: '如 order-events', autocomplete: 'off' })
+    const topicIn = el('input', { type: 'text', 'aria-label': '发布目标', 'aria-required': 'true', placeholder: '如 order-events', autocomplete: 'off' })
 
     /* —— 描述符驱动的 kind 特有字段控件（key → { field, get }） —— */
     const specControls = {}
@@ -35,7 +35,10 @@ export default {
         if (spec.default !== undefined) control.value = String(spec.default)
         getValue = () => (/^-?\d+(\.\d+)?$/.test(control.value) ? Number(control.value) : control.value)
       } else if (spec.type === 'switch') {
-        control = el('button', { class: `switch ${spec.default === true || spec.default === 'true' ? 'on' : ''}`, role: 'switch', onclick: () => control.classList.toggle('on') })
+        const enabled = spec.default === true || spec.default === 'true'
+        control = el('button', { type: 'button', class: `switch ${enabled ? 'on' : ''}`, role: 'switch', 'aria-checked': String(enabled), onclick: () => {
+          control.setAttribute('aria-checked', String(control.classList.toggle('on')))
+        } })
         getValue = () => control.classList.contains('on')
       } else if (spec.type === 'number') {
         control = el('input', { type: 'number', placeholder: spec.placeholder ?? '', autocomplete: 'off', ...(spec.min !== undefined ? { min: String(spec.min) } : {}) })
@@ -44,28 +47,28 @@ export default {
         control = el('input', { type: 'text', placeholder: spec.placeholder ?? '', autocomplete: 'off' })
         getValue = () => control.value.trim() || undefined
       }
-      if (spec.tip) control.title = spec.tip
       specControls[spec.key] = getValue
-      const row = el('div', { class: 'form-row' }, [el('label', {}, spec.label), control])
-      if (spec.half && !pendingHalf) pendingHalf = row
-      else {
-        specRows.push(pendingHalf
-          ? el('div', { class: 'form-cols' }, [pendingHalf, row])
-          : row)
+      const row = fieldRow(spec.label, control)
+      if (!spec.half) {
+        if (pendingHalf) specRows.push(pendingHalf)
         pendingHalf = null
-      }
+        specRows.push(row)
+      } else if (pendingHalf) {
+        specRows.push(el('div', { class: 'form-cols' }, [pendingHalf, row]))
+        pendingHalf = null
+      } else pendingHalf = row
     }
     if (pendingHalf) specRows.push(pendingHalf)
 
     /* —— headers KV 行编辑器（mqtt 无 headers 通道则隐藏） —— */
-    const kvBody = el('div', { style: 'display:flex;flex-direction:column;gap:6px' })
+    const kvBody = el('div', { class: 'publish-header-fields' })
     function addKvRow(k = '', v = '') {
-      const ki = el('input', { type: 'text', placeholder: 'header 名', autocomplete: 'off', value: k, style: 'flex:1' })
-      const vi = el('input', { type: 'text', placeholder: '值', autocomplete: 'off', value: v, style: 'flex:1' })
-      const row = el('div', { style: 'display:flex;gap:6px' }, [
+      const ki = el('input', { type: 'text', 'aria-label': '消息头名称', placeholder: '名称', autocomplete: 'off', value: k })
+      const vi = el('input', { type: 'text', 'aria-label': '消息头值', placeholder: '值', autocomplete: 'off', value: v })
+      const row = el('div', { class: 'publish-header-row' }, [
         ki, vi,
         el('button', {
-          class: 'btn ghost sm', title: '删除此行',
+          class: 'btn ghost sm', 'aria-label': '删除此行', title: '删除此行',
           onclick: () => row.remove()
         }, '✕')
       ])
@@ -78,7 +81,7 @@ export default {
     const payloadIn = el('textarea', {
       class: 'payload-editor', 'aria-label': '消息内容', spellcheck: 'false'
     })
-    const payloadPreview = el('div', { class: 'payload-pane', style: 'display:none;border:1px solid var(--border);border-radius:var(--radius-sm);height:80%;min-height:220px' })
+    const payloadPreview = el('div', { class: 'payload-pane payload-preview', hidden: true, tabindex: '0', 'aria-label': '消息内容预览' })
     const editorStatus = el('div', { class: 'editor-status', role: 'status' })
     const jsonEditor = attachJsonEditor(payloadIn, editorStatus, { getPreferences, connection: conn, isActive: ctx.isActive })
     assistants.push(jsonEditor)
@@ -93,13 +96,13 @@ export default {
           let text = raw
           try { text = JSON.stringify(JSON.parse(raw), null, 2) } catch { /* 纯文本原样预览 */ }
           payloadPreview.innerHTML = payloadHighlight(text) || '<span style="color:var(--text-3)">（空）</span>'
-          payloadIn.style.display = 'none'
-          payloadPreview.style.display = ''
-          formatBtn.textContent = '✎ 继续编辑'
+          payloadIn.hidden = true
+          payloadPreview.hidden = false
+          formatBtn.textContent = '继续编辑'
           previewing = true
         } else {
-          payloadIn.style.display = ''
-          payloadPreview.style.display = 'none'
+          payloadIn.hidden = false
+          payloadPreview.hidden = true
           formatBtn.textContent = '预览'
           previewing = false
         }
@@ -107,38 +110,34 @@ export default {
     }, '预览')
 
     /* —— kind 自适应字段组（sendFields 描述符 + headers/payload 统一段） —— */
+    const shortcutHint = el('p')
     const form = el('div', { class: 'publish-form' }, [
-      el('div', { class: 'form-cols' }, [
-        el('div', { class: 'form-row' }, [
-          el('label', {}, [topicWord + ' ', el('span', { style: 'color:var(--accent)' }, '*')]), topicIn
-        ])
-      ]),
+      fieldRow([`${topicWord} `, el('span', { class: 'req', 'aria-hidden': 'true' }, '*')], topicIn),
       ...specRows,
-      !showHeaders ? el('div', { class: 'editor-status' }, '当前驱动不支持自定义消息头。') : el('div', { class: 'form-row', style: 'margin-bottom:8px' }, [
-        el('label', {}, 'Headers'),
-        kvBody,
-        el('button', { class: 'btn ghost sm', style: 'margin-top:6px', onclick: () => addKvRow() }, '＋ 添加一项')
-      ]),
+      showHeaders ? el('details', { class: 'publish-headers' }, [el('summary', {}, '消息头（可选）'), el('div', { class: 'form-row' }, [
+        kvBody, el('button', { class: 'btn ghost sm', onclick: () => addKvRow() }, '添加一项')
+      ])]) : null,
       el('div', { class: 'publish-editor-toolbar' }, [
-        el('label', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.923077);color:var(--text-2)' }, 'Payload'),
-        el('span', { style: 'flex:1' }),
+        el('span', {}, '消息内容'),
         jsonFormatBtn, formatBtn
       ]),
       payloadIn,
-      payloadPreview, editorStatus
+      payloadPreview, editorStatus,
+      helpDisclosure('发布说明', [
+        ...sendFields.filter(spec => spec.tip).map(spec => el('p', {}, [`${spec.label}：`, spec.tip])),
+        el('p', {}, '消息内容支持 JSON 和纯文本，发送后保留表单。'), shortcutHint
+      ])
     ])
 
     const sendBtn = el('button', { class: 'btn primary write', onclick: doSend }, '发送消息')
-    const hint = el('span', { class: 'publish-status', role: 'status' }, `${displayShortcut(commands.shortcut('mw.send'))} 发送 · Enter 换行 · 发送后保留表单`)
+    const hint = el('span', { class: 'publish-status', role: 'status' }, conn.readOnly || ctx.mode === 'quick' ? '只读，不能发送' : '')
     const foot = el('div', { class: 'toolbar publish-footer' }, [
       hint,
-      el('span', { style: 'flex:1' }),
       sendBtn
     ])
 
     root.append(form, foot)
     assistants.push(attachSuggestions(topicIn, { label: '发布目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }), getProviderItems: completeName('topic') }))
-    if (ctx.mode === 'quick') hint.textContent = 'quick 只读模式：发送已禁用'
 
     /* —— Topic 候选懒加载 —— */
     api.mw('topics.list', {}).then((res) => {
@@ -174,6 +173,7 @@ export default {
       }
       sending = true
       sendBtn.disabled = true
+      hint.dataset.state = ''
       hint.textContent = `正在发送到 ${topic}…`
       try {
         const res = await api.mw('messages.send', input)
@@ -194,8 +194,11 @@ export default {
     const removePreview = commands.register('mw.preview', { element: root, isActive: ctx.isActive, run: () => formatBtn.click() })
     const updateShortcuts = () => {
       jsonFormatBtn.title = displayShortcut(commands.shortcut('mw.formatJson'))
-      if (!sending) hint.textContent = ctx.mode === 'quick' ? 'quick 只读模式：发送已禁用' : `${displayShortcut(commands.shortcut('mw.send'))} 发送 · Enter 换行 · 发送后保留表单`
+      const sendShortcut = commands.shortcut('mw.send')
+      shortcutHint.hidden = !sendShortcut || conn.readOnly || ctx.mode === 'quick'
+      shortcutHint.textContent = sendShortcut ? `${displayShortcut(sendShortcut)} 发送，Enter 换行。` : ''
     }
+    updateShortcuts()
     document.addEventListener('mw-productivity-changed', updateShortcuts)
     this.__unbind = () => { removeSend(); removePreview(); document.removeEventListener('mw-productivity-changed', updateShortcuts); assistants.forEach(assistant => assistant.destroy()) }
   },

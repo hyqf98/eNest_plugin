@@ -2,8 +2,8 @@
  * api.js — window.enest 适配层（插件 backend + vault/storage/session/UI 通道）
  * 本文件是唯一允许触碰 window.enest 的模块；页面代码只经 ctx.api 调用。
  * 错误约定：
- *  - backend.call 缺失       → HOST_LAG（toast「壳子版本过低…」后 throw）
- *  - 错误消息含 permission denied → PERM（toast「权限不足…」后 throw）
+ *  - backend.call 缺失       → HOST_LAG
+ *  - 权限被拒绝或尚未授权 → PERM
  *  - 其余失败原样 reject Error；err.original 保留宿主原文
  */
 
@@ -21,18 +21,15 @@ function wrapError(e, fallback = '宿主调用失败') {
   return new Error(String(e?.message ?? e ?? fallback))
 }
 
-/** mw 通道错误转译：权限/HOST_LAG 转 toast + 中文 Error，其余保留原文 */
 function translateMwError(e) {
   const raw = String(e?.message ?? e ?? '')
   let err
-  if (/permission denied/i.test(raw)) {
+  if (['permission-denied', 'needs-consent'].includes(e?.code) || /permission (?:denied|requires consent)/i.test(raw)) {
     err = new Error(MSG.perm)
     err.code = 'PERM'
-    void toast(MSG.perm, 'error')
   } else if (/unknown method/i.test(raw)) {
     err = new Error(MSG.hostLag)
     err.code = 'HOST_LAG'
-    void toast(MSG.hostLag, 'warn')
   } else {
     err = wrapError(e)
   }
@@ -43,25 +40,25 @@ function translateMwError(e) {
 /* —— 插件私有 workbench 统一入口 —— */
 
 export async function mw(action, input = {}, options = {}) {
-  const runtime = host()?.backend
-  if (!runtime || typeof runtime.call !== 'function') {
-    const err = new Error(MSG.hostLag)
-    err.code = 'HOST_LAG'
-    void toast(MSG.hostLag, 'warn')
-    throw err
-  }
   try {
+    const runtime = host()?.backend
+    if (typeof runtime?.call !== 'function') throw Object.assign(new Error(MSG.hostLag), { code: 'HOST_LAG' })
     const timeoutMs = options.timeoutMs ?? (action === 'test' || action === 'session.close' ? 15000 : 30000)
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 250 || timeoutMs > 86400000) throw new Error('后端超时必须为 250ms 至 24h')
     return await runtime.call('workbench', [{ action, input }], { timeoutMs })
-  } catch (e) {
-    throw translateMwError(e)
+  } catch (error) {
+    const translated = translateMwError(error)
+    if (action !== 'kinds.list') {
+      if (translated.code === 'PERM') void toast(translated.message, 'error')
+      if (translated.code === 'HOST_LAG') void toast(translated.message, 'warn')
+    }
+    throw translated
   }
 }
 
 export function callBackend(method, args, options) {
   const runtime = host()?.backend
-  if (!runtime?.call) throw new Error(MSG.hostLag)
+  if (!runtime?.call) throw Object.assign(new Error(MSG.hostLag), { code: 'HOST_LAG' })
   return runtime.call(method, args, options)
 }
 
@@ -142,7 +139,8 @@ function descriptorFieldsOf(kind) {
 
 export async function kinds() {
   const list = await mw('kinds.list', {})
-  return Array.isArray(list) ? list : []
+  if (!Array.isArray(list)) throw new Error('驱动清单格式无效')
+  return list
 }
 
 export async function testConnection(config) {

@@ -1,5 +1,5 @@
 /** 概览页：overview action → 指标卡（metricsSpec 描述符） + broker 列表 + 能力说明（手动刷新，不轮询） */
-import { fmt, chip, el, emptyState, simpleGrid, escapeHtml, fmtMetricValue } from '@mw/components.js'
+import { fmt, chip, el, emptyState, simpleGrid, escapeHtml, fmtMetricValue, overviewNotes } from '@mw/components.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 
 function fmtMetric(specMap, key, value) {
@@ -25,29 +25,21 @@ export default {
     let destroyed = false
 
     const loading = el('div', { class: 'loading-bar' })
-    const toolbar = el('div', { class: 'toolbar' }, [
-      el('div', { style: 'display:flex;align-items:center;gap:8px;color:var(--text-3);font-size:calc(var(--font-size-base, 13px) * 0.923077)' }, [
-        '概览数据每连接会话缓存，手动刷新',
-        conn?.readOnly ? chip('只读连接', '') : ''
-      ]),
-      el('span', { style: 'flex:1' }),
+    const toolbar = el('div', { class: 'toolbar mw-toolbar-end' }, [
       el('button', {
         class: 'btn',
         onclick: () => load(true)
-      }, '⟳ 刷新')
+      }, '刷新')
     ])
 
-    const body = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto' })
+    const body = el('div', { class: 'mw-scroll-body' })
 
     root.append(toolbar, body)
 
     function renderError(message) {
-      body.innerHTML = ''
-      body.appendChild(el('div', { class: 'empty-cap' }, [
-        el('div', { class: 'big' }, '⚠️'),
-        el('div', { style: 'margin-bottom:14px' }, `获取概览失败：${message}`),
-        el('button', { class: 'btn primary', onclick: () => load(true) }, '重试')
-      ]))
+      body.replaceChildren(emptyState('获取概览失败', {
+        hint: message, role: 'alert', action: el('button', { class: 'btn', onclick: () => load(true) }, '重试')
+      }))
     }
 
     function renderOverview(ov) {
@@ -74,7 +66,7 @@ export default {
       const brokers = Array.isArray(ov?.brokers) ? ov.brokers : []
       if (brokers.length) {
         const section = el('div', { class: 'broker-list' }, [
-          el('div', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.961538);font-weight:600;color:var(--text);margin:4px 0 10px' },
+          el('div', { class: 'broker-title' },
             `Broker（${brokers.length}）`)
         ])
         const grid = simpleGrid({
@@ -101,20 +93,9 @@ export default {
       }
 
       // —— notes 能力/降级说明 ——
-      const notes = Array.isArray(ov?.notes) ? ov.notes.filter(Boolean) : []
-      if (notes.length) {
-        body.appendChild(el('div', { class: 'broker-list' }, [
-          el('div', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.961538);font-weight:600;color:var(--text);margin:4px 0 10px' }, '说明'),
-          ...notes.map((n) => el('div', { class: 'form-note', style: 'margin-bottom:8px' }, [
-            el('span', {}, 'ℹ️'),
-            el('span', { html: escapeHtml(String(n)) })
-          ]))
-        ]))
-      }
-
-      if (!entries.length && !brokers.length && !notes.length) {
-        body.append(emptyState('暂无概览数据', { hint: '当前实例未返回指标或节点信息。' }))
-      }
+      if (!entries.length && !brokers.length) body.append(emptyState('暂无概览数据'))
+      const notes = overviewNotes(ov)
+      if (notes) body.append(notes)
     }
 
     async function load(manual) {
@@ -123,8 +104,10 @@ export default {
         root.insertBefore(loading, body)
       }
       try {
+        const started = performance.now()
         const ov = await api.mw('overview', { sessionKey: ctx.sessionKey })
         if (destroyed) return
+        ctx.reportLatency(performance.now() - started)
         data = ov
         renderOverview(ov)
         if (manual) api.toast('已刷新', 'success')

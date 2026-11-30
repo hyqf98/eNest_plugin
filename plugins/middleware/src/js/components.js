@@ -6,7 +6,7 @@ export { escapeHtml }
 /** Adapt the installed kit's {dialog, body, close} shape once for local form callers. */
 function middlewareDialog(options) {
   const dialog = createDialog(options)
-  const footer = el('footer', { class: 'mw-dialog-footer' })
+  const footer = el('footer', { class: 'mw-dialog-footer' }, el('div', { class: 'mw-dialog-actions' }))
   dialog.dialog.append(footer)
   return { ...dialog, root: dialog.dialog, footer }
 }
@@ -85,6 +85,48 @@ export function el(tag, attrs = {}, children = []) {
     node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child)
   }
   return node
+}
+
+let fieldSequence = 0
+export function fieldRow(label, control) {
+  const id = control.id || `mw-form-field-${++fieldSequence}`
+  control.id = id
+  const labelable = control.matches('button, input, select, textarea')
+  const caption = labelable ? el('label', { for: id }, label) : el('span', { id: `${id}-label`, class: 'form-label' }, label)
+  if (!labelable) {
+    control.setAttribute('role', 'group')
+    control.setAttribute('aria-labelledby', caption.id)
+  }
+  return el('div', { class: 'form-row' }, [caption, control])
+}
+
+export function helpDisclosure(label, content) {
+  return el('details', { class: 'mw-disclosure' }, [el('summary', {}, label), el('div', { class: 'mw-disclosure-body' }, content)])
+}
+
+export function searchField(input) {
+  return el('div', { class: 'search' }, [
+    el('span', { class: 'mw-search-icon', 'aria-hidden': 'true' }), input
+  ])
+}
+
+export function overviewNotes(overview) {
+  const notes = Array.isArray(overview?.notes) ? overview.notes.filter(Boolean).map(String) : []
+  if (!notes.length) return null
+  const isProbeError = note => note.startsWith('EMQX 探测失败：')
+  const errors = notes.filter(isProbeError)
+  const coverage = notes.filter(note => !isProbeError(note))
+  return el('div', { class: 'mw-view-notes' }, [
+    ...errors.map(note => el('p', { class: 'request-status', 'data-state': 'error', role: 'status' }, note)),
+    coverage.length ? helpDisclosure('采集范围', el('ul', {}, coverage.map(note => el('li', {}, note)))) : null
+  ])
+}
+
+export function dialogButtons(dlg, { submitLabel = '确定', onSubmit, danger = false }) {
+  const cancel = el('button', { type: 'button', class: 'btn', onclick: dlg.close }, '取消')
+  const submit = el('button', { type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, onclick: onSubmit }, submitLabel)
+  dlg.footer.firstElementChild.append(cancel, submit)
+  return { cancel, submit }
 }
 
 export function emptyState(title, { hint, action, ...attrs } = {}) {
@@ -197,43 +239,29 @@ export function simpleGrid({ columns, rowKey, onRowClick, onRowCtx, onRowDblClic
  */
 export async function confirmDanger({ title, message, requireText, confirmLabel = '确认执行' }) {
   return new Promise(resolve => {
-    const body = el('div', {}, [])
-    if (message) body.appendChild(el('p', { style: 'font-size:calc(var(--font-size-base, 13px) * 0.961538);color:var(--text-2);line-height:1.7;margin-bottom:14px' }, message))
-    let input = null
-    if (requireText) {
-      body.appendChild(el('div', { class: 'form-row' }, [
-        el('label', {}, `输入 ${requireText} 以确认：`),
-        (input = el('input', { type: 'text', placeholder: requireText, autocomplete: 'off' }))
-      ]))
-    }
-    const footer = el('div', { class: 'mw-dialog-actions mw-danger-actions' })
+    let confirmed = false
     const dlg = middlewareDialog({
       title,
       className: 'mw-danger-dialog',
-      onClose: () => resolve(false)
+      onClose: () => resolve(confirmed)
     })
-    // createDialog 的 content 支持 HTML 字符串；按钮区固定右对齐
-    const hint = requireText
-      ? `<p class="mw-confirm-msg">${escapeHtml(message ?? '')}</p><div class="form-row"><label>输入 <b>${escapeHtml(requireText)}</b> 以确认：</label><input type="text" data-confirm-input placeholder="${escapeHtml(requireText)}" autocomplete="off" /></div>`
-      : `<p class="mw-confirm-msg">${escapeHtml(message ?? '')}</p>`
-    dlg.body.innerHTML = hint
-    dlg.footer.innerHTML = ''
-    const cancel = el('button', { class: 'btn', onclick: () => { dlg.close(); resolve(false) } }, '取消')
-    const ok = el('button', {
-      class: 'btn danger',
-      onclick: () => {
-        if (requireText) {
-          const val = dlg.body.querySelector('[data-confirm-input]')?.value?.trim()
-          if (val !== requireText) { dlg.body.querySelector('[data-confirm-input]')?.focus(); return }
-        }
+    if (message) dlg.body.append(el('p', { class: 'mw-confirm-msg' }, message))
+    const input = requireText ? el('input', { type: 'text', 'data-confirm-input': '', autocomplete: 'off' }) : null
+    if (input) dlg.body.append(fieldRow(`输入 ${requireText} 以确认`, input))
+    const { cancel, submit } = dialogButtons(dlg, {
+      submitLabel: confirmLabel, danger: true,
+      onSubmit: () => {
+        if (input && input.value.trim() !== requireText) return
+        confirmed = true
         dlg.close()
-        resolve(true)
       }
-    }, confirmLabel)
-    footer.append(cancel, ok)
-    dlg.footer.appendChild(footer)
-    body.remove()
-    setTimeout(() => dlg.body.querySelector('[data-confirm-input]')?.focus(), 30)
+    })
+    if (input) {
+      submit.disabled = true
+      input.addEventListener('input', () => { submit.disabled = input.value.trim() !== requireText })
+    }
+    const initialFocus = input || cancel
+    initialFocus.focus()
   })
 }
 
@@ -243,8 +271,6 @@ export async function confirmDanger({ title, message, requireText, confirmLabel 
 export function infoDialog({ title, width = 520 }) {
   const dlg = middlewareDialog({ title, className: 'mw-info-dialog' })
   if (width) dlg.root.style.maxWidth = `${width}px`
-  dlg.footer.innerHTML = ''
-  dlg.footer.appendChild(el('div', { class: 'mw-dialog-actions' }))
   return dlg
 }
 
