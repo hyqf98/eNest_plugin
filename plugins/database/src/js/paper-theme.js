@@ -1,29 +1,26 @@
 /**
- * paper-theme.js — 纸感手绘主题（移植自 ai-canvas/src/js/theme.mjs）。
- * paper 偏好：auto | paper | cream | dark | board；auto 解析为浅色纸白纸/深色深纸。
+ * 工作台主题。保留已有 paper 偏好键与主题 ID，自动模式跟随外部明暗。
  * 把解析结果写到 <html data-paper> 与 .app[data-paper]（CSS 令牌桥双挂点），
- * 并订阅系统明暗与宿主 data-theme 翻转。偏好持久化由调用方经 state.ui.paper 完成。
+ * 并按偏好选择 eNest 或系统明暗。纸面偏好持久化由调用方经 state.ui.paper 完成。
  */
 
-export const PAPER_OPTIONS = [
-  { id: 'auto', label: '跟随明暗', desc: '浅色自动白纸、深色自动墨纸', swatch: ['#f7f3e8', '#26231e'] },
-  { id: 'paper', label: '白纸', desc: '暖白纸面与棕墨描边', swatch: ['#f7f3e8', '#fffdf6', '#a61e1e'] },
-  { id: 'cream', label: '米黄', desc: '旧纸色调，适合长时阅读', swatch: ['#f3e9d2', '#faf3e0', '#b0431f'] },
-  { id: 'dark', label: '深色', desc: '深色纸与暖金墨线', swatch: ['#26231e', '#302c25', '#e0705c'] },
-  { id: 'board', label: '黑板', desc: '墨绿板面与粉笔线条', swatch: ['#2c3a2f', '#344537', '#e8937a'] }
-]
+import { getFollowShellTheme } from './api.js'
+import { PAPER_OPTIONS } from '@enest/plugin-kit/paper-settings'
+
+export { PAPER_OPTIONS }
 
 export function normalizePaper(value) {
   return PAPER_OPTIONS.some((option) => option.id === value) ? value : 'auto'
 }
 
-/** 把 auto 解析成具体纸面；宿主 data-theme 优先，其次系统偏好。 */
 export function resolvePaper(paper) {
   if (paper !== 'auto') return paper
-  const host = document.documentElement.dataset.theme || document.documentElement.dataset.scheme
-  if (host === 'dark') return 'dark'
-  if (host === 'light') return 'paper'
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper'
+  if (getFollowShellTheme()) {
+    const host = document.documentElement.dataset.theme || document.documentElement.dataset.scheme
+    if (host === 'dark') return 'dark'
+    if (host === 'light') return 'paper'
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'paper'
 }
 
 /** 应用纸面到 <html> 与 .app；返回实际生效的纸面 id。 */

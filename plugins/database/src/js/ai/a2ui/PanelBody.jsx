@@ -5,81 +5,16 @@
  *   user{content} / assistant{content, surfaces?} / assistant-turn{toolCalls[], content, surfaces?}
  * assistant 消息的 surfaces = 该轮 A2UI 线报产出的 surfaceId 列表（回放用 host.ledger 重放）。
  * 流式：agent 循环把当前轮的 live 状态（文本增量/当前 surfaces）推给 PanelBody。
- * markdown 用 @a2ui/markdown-it（DOMPurify 消毒），旧会话的 ```sql/```mermaid/```echarts
- * 围栏在 MarkdownBlock 里降级渲染（mermaid/echarts 走占位 + 懒渲染，保持旧回放可用）。
+ * MarkdownBlock 同时用于实时回答和历史回放，保留旧图表围栏支持。
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { A2uiSurface, MarkdownContext, useMarkdownRenderer } from '@a2ui/react'
-import { renderMarkdown } from '@a2ui/markdown-it'
-import { mountChartHolder, chartKindOfLegacy } from './legacyFence.mjs'
+import { A2uiSurface } from '@a2ui/react'
+import { MarkdownBlock } from './MarkdownBlock.jsx'
+import { InteractionContext } from './InteractionCards.jsx'
 import { summarizeArgs } from '../confirm.mjs'
-import { clipboardWrite } from '../../api.js'
-
-/* ── markdown 块（含旧围栏降级）── */
-
-function MarkdownBlock({ source, onOpenInEditor }) {
-  const renderer = useMarkdownRenderer()
-  const [html, setHtml] = useState('')
-  const ref = useRef(null)
-  useEffect(() => {
-    let alive = true
-    void renderer(source).then((out) => { if (alive) setHtml(out) }).catch(() => { if (alive) setHtml('') })
-    return () => { alive = false }
-  }, [renderer, source])
-
-  // 旧围栏（mermaid/echarts）经 markdown-it 输出 <pre><code class="language-xxx">，
-  // 渲染后扫描替换为懒渲染图表容器；sql 代码块挂复制/在编辑器打开
-  useEffect(() => {
-    const node = ref.current
-    if (!node || !html) return
-    for (const code of node.querySelectorAll('pre > code[class*="language-"]')) {
-      const lang = /language-([\w-]+)/.exec(code.className || '')?.[1]?.toLowerCase() || ''
-      const text = code.textContent || ''
-      const kind = chartKindOfLegacy(lang)
-      if (kind) {
-        const holder = mountChartHolder(kind, text)
-        code.parentElement.replaceWith(holder)
-      } else {
-        const pre = code.parentElement
-        const block = document.createElement('div')
-        block.className = 'dbai-codeblock'
-        const head = document.createElement('div')
-        head.className = 'dbai-code-head'
-        head.innerHTML = `<span class="dbai-code-lang">${lang || 'text'}</span>`
-        const actions = document.createElement('div')
-        actions.className = 'dbai-code-actions'
-        const copyBtn = document.createElement('button')
-        copyBtn.type = 'button'
-        copyBtn.className = 'dbai-iconbtn'
-        copyBtn.textContent = '复制'
-        copyBtn.onclick = async () => {
-          await clipboardWrite(text)
-          copyBtn.textContent = '已复制'
-          setTimeout(() => { copyBtn.textContent = '复制' }, 1500)
-        }
-        actions.append(copyBtn)
-        if (onOpenInEditor && ['sql', 'mysql', 'postgres', 'postgresql', 'sqlite'].includes(lang)) {
-          const openBtn = document.createElement('button')
-          openBtn.type = 'button'
-          openBtn.className = 'dbai-iconbtn'
-          openBtn.textContent = '在编辑器打开'
-          openBtn.onclick = () => onOpenInEditor(text)
-          actions.append(openBtn)
-        }
-        head.append(actions)
-        const body = document.createElement('pre')
-        body.className = 'dbai-code-body'
-        body.textContent = text
-        block.append(head, body)
-        pre.replaceWith(block)
-      }
-    }
-  }, [html, onOpenInEditor])
-
-  return <div ref={ref} className="dbai-md" dangerouslySetInnerHTML={{ __html: html }} />
-}
+import '../../../css/ai/content.css'
 
 /* ── 工具轮次块 ── */
 
@@ -93,12 +28,12 @@ function ToolRow({ entry }) {
   const summary = summarize(entry)
   return (
     <div className={`dbai-tool-row status-${entry.status || 'running'}`}>
-      <div className="dbai-tool-head" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="dbai-tool-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className={`dbai-tool-dot ${entry.status || 'running'}`} />
         <code className="dbai-tool-name">{entry.tool}</code>
         <span className="dbai-tool-summary">{summary}</span>
         <span className="dbai-tool-ms">{fmtDuration(entry.ms)}</span>
-      </div>
+      </button>
       {open ? (
         <div className="dbai-tool-detail">
           <pre className="dbai-tool-args">{safeJson(entry.args)}</pre>
@@ -166,7 +101,7 @@ function TurnBlock({ message, liveEntry }) {
   useEffect(() => { if (finished) setOpen(false) }, [finished])
   return (
     <div className={`dbai-turn${open ? ' open' : ''}${running ? ' running' : ''}`}>
-      <button type="button" className="dbai-turn-head" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="dbai-turn-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="dbai-turn-label">{label}</span>
         <span className="dbai-turn-chevron">⌄</span>
       </button>
@@ -214,7 +149,7 @@ function ReasoningRow({ text, streaming }) {
         <span className="dbai-reason-label">{label}</span>
         <span className="dbai-reason-chevron" aria-hidden="true">›</span>
       </button>
-      {open ? <div className="dbai-reason-body">{text}</div> : null}
+      {open ? <div className="dbai-reason-body"><MarkdownBlock source={text} streaming={streaming} /></div> : null}
     </div>
   )
 }
@@ -244,17 +179,21 @@ function EmptyState({ connection, onSuggest }) {
  * live：agent 循环推送的当前轮实时状态（panel 命令式侧 setLive 更新）：
  *   { phase: 'streaming'|'idle', text, turnEntries?: toolCall[], surfaces?: string[] }
  */
-export function PanelBody({ host, session, live, connection, onSuggest, onOpenInEditor }) {
-  const scrollRef = useRef(null)
+export function PanelBody({ host, session, live, connection, onSuggest, onOpenInEditor, messagesRevision }) {
   const messages = session?.messages || []
-
-  useLayoutEffect(() => {
-    const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages.length, live?.text, live?.revision])
+  const questionStatuses = useMemo(() => {
+    const receipts = (session?.messages || []).map((message) => message.questionReceipt).filter(Boolean)
+    return new Map(receipts.map(({ surfaceId, componentId, status }) => [JSON.stringify([surfaceId, componentId]), status]))
+  }, [session, messagesRevision])
+  const busy = live?.busy ?? (live?.phase === 'streaming' || !!live?.turnEntries?.length)
+  const interaction = useMemo(() => ({
+    busy, getApproval: host.getApproval, submitQuestion: host.submitQuestion,
+    questionStatus: (surfaceId, componentId) => questionStatuses.get(JSON.stringify([surfaceId, componentId]))
+  }), [host, busy, questionStatuses])
 
   return (
-    <div className="dbai-body-inner" ref={scrollRef}>
+    <InteractionContext.Provider value={interaction}>
+    <div className="dbai-body-inner" key={session?.id}>
       {!messages.length && !live?.text ? <EmptyState connection={connection} onSuggest={onSuggest} /> : null}
       {messages.map((message, i) => {
         if (message.role === 'user') {
@@ -268,8 +207,8 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
           return (
             <div key={i} className="dbai-msg assistant">
               {message.reasoning ? <ReasoningRow text={message.reasoning} /> : null}
+              {message.content ? <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} charts /> : null}
               {message.surfaces?.length ? <SurfaceList host={host} ids={message.surfaces} /> : null}
-              {message.content ? <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} /> : null}
             </div>
           )
         }
@@ -280,7 +219,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
               {message.surfaces?.length ? <SurfaceList host={host} ids={message.surfaces} /> : null}
               {message.content ? (
                 <div className="dbai-msg assistant">
-                  <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} />
+                  <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} charts />
                 </div>
               ) : null}
             </div>
@@ -294,7 +233,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
           {live.reasoning ? <ReasoningRow text={live.reasoning} streaming={live.phase === 'streaming' && !live.text} /> : null}
           {live.phase === 'streaming' && live.text ? (
             <div className="dbai-msg assistant streaming">
-              <div className="dbai-md dbai-stream-text">{live.text}<span className="dbai-cursor" /></div>
+              <MarkdownBlock source={live.text} onOpenInEditor={onOpenInEditor} streaming />
             </div>
           ) : null}
           {live.surfaces?.length ? <SurfaceList host={host} ids={live.surfaces} /> : null}
@@ -302,6 +241,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
       ) : null}
       {live?.notice ? <div className="dbai-msg assistant"><div className="dbai-error-notice">{live.notice}</div></div> : null}
     </div>
+    </InteractionContext.Provider>
   )
 }
 
@@ -310,13 +250,7 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
 export function mountPanelBody(container, getProps) {
   const root = createRoot(container)
   let props = getProps()
-  const render = () => {
-    root.render(
-      <MarkdownContext.Provider value={renderMarkdown}>
-        <PanelBody {...props} />
-      </MarkdownContext.Provider>
-    )
-  }
+  const render = () => root.render(<PanelBody {...props} />)
   render()
   return {
     update(next) { props = { ...props, ...next }; render() },

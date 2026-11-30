@@ -18,7 +18,7 @@ export function mountEnumEditor(root, context) {
   function render() {
     if (!current()) selectedId = items()[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>字段静态枚举</h3><button class="btn" data-new-enum>新建枚举</button></div><p class="muted">在字段等号右侧提示预设值。保留文本、数值、布尔值和 NULL 类型，由当前数据库方言生成字面量。</p><div class="sql-item-layout"><div class="sql-item-list" data-enum-list aria-label="字段静态枚举"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">例如为 status 配置 pending、active，为 enabled 配置 true、false。</p>'}</div></div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>字段静态枚举</h3><button class="btn" data-new-enum>新建枚举</button></div><div class="sql-item-layout"><div class="sql-item-list" data-enum-list aria-label="字段静态枚举"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">暂无静态枚举</p>'}</div></div>`
     renderList()
     if (item) renderRows()
   }

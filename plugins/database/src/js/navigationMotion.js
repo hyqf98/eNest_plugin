@@ -44,21 +44,38 @@ export class NavigationMotion {
     else { if (!this.opened && this.target !== 1) { this.position = 0; this.target = 0 }; this.paint() }
   }
   hideFlyouts() { this.flyouts.forEach((flyout) => flyout.hide()) }
-  open() {
+  open({ focus } = {}) {
     this.hideFlyouts()
-    if (!this.isCompact()) this.collapse(false)
-    else {
+    if (!this.isCompact()) {
+      if (state.ui.sidebarCollapsed) this.collapse(false)
+    } else if (!this.opened) {
       this.returnFocus = document.activeElement
       this.opened = true; this.target = 1; this.update(); this.animate()
     }
     const browser = this.side.querySelector('.nav-browser:not([hidden])')
-    const focusTarget = !browser ? this.side.querySelector('.nav-settings-list button') : this.root.dataset.surface === 'quick'
-      ? browser.querySelector('[role=treeitem][tabindex="0"]') || browser.querySelector('[data-new]')
-      : browser.querySelector('.nav-search')
-    focusTarget?.focus({ preventScroll: true })
+    if (!browser) {
+      const section = this.side.querySelector('.nav-settings-list [aria-current]') || this.side.querySelector('.nav-settings-list button')
+      section?.focus({ preventScroll: true })
+      return
+    }
+    const quick = this.root.dataset.surface === 'quick'
+    const connection = focus === 'connections' && (browser.querySelector('[data-select-connection][aria-selected=true]') || browser.querySelector('[data-select-connection]'))
+    const target = connection || (quick ? browser.querySelector('[role=treeitem][tabindex="0"]') : state.connections.length ? browser.querySelector('.nav-search') : null) || browser.querySelector('[data-new]')
+    if (connection) {
+      browser.querySelector('[role=treeitem][tabindex="0"]')?.setAttribute('tabindex', '-1')
+      target.tabIndex = 0
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
+    }
+    target?.focus({ preventScroll: true })
   }
-  close(restore = true) { if (!this.opened) return; this.opened = false; this.target = 0; this.root.dataset.navOpen = 'false'; this.side.inert = true; this.root.querySelector('.mid-col').inert = false; this.toggle.setAttribute('aria-expanded', 'false'); this.animate(); if (restore) (this.returnFocus?.isConnected ? this.returnFocus : this.toggle)?.focus() }
-  paint() { this.side.style.transform = `translateX(${(this.position - 1) * this.width}px)`; this.scrim.style.opacity = String(this.position * 0.2) }
+  close(restore = true) {
+    if (!this.opened) return
+    this.opened = false; this.target = 0; this.root.dataset.navOpen = 'false'; this.side.inert = true; this.root.querySelector('.mid-col').inert = false; this.toggle.setAttribute('aria-expanded', 'false'); this.animate()
+    const target = this.returnFocus
+    this.returnFocus = null
+    if (restore) (target?.isConnected && target !== document.body && !target.closest('[hidden], [inert]') ? target : this.toggle)?.focus({ preventScroll: true })
+  }
+  paint() { this.side.style.transform = `translateX(calc((100% + var(--wb-frame-inset, 0px) + 6px) * ${this.position - 1}))`; this.scrim.style.opacity = String(this.position * 0.2) }
   animate() {
     cancelAnimationFrame(this.frame)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.anim === 'low') { this.position = this.target; this.velocity = 0; this.paint(); return }

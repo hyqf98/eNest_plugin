@@ -2,6 +2,65 @@ import { test, expect } from '@playwright/test'
 
 import { fixture, connect, openNavigation, navigate, openObject, runCommand, runQuery, setQuery } from './database-fixture.js'
 
+test('tab action glyphs align and the welcome content stays centered when the sidebar collapses', async ({ page }) => {
+  await page.setViewportSize({ width: 1157, height: 758 })
+  await fixture(page, 'shell', { hasConnections: false })
+  const welcome = page.locator('.wb-start')
+  const toggle = page.locator('#side-toggle')
+  await expect(welcome.getByRole('heading', { name: '暂无数据库连接' })).toBeVisible()
+  for (const collapsed of [false, true]) {
+    if (collapsed) await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', String(!collapsed))
+    const offsets = await welcome.evaluate(section => {
+      const center = element => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2 }
+      }
+      const panel = center(section.closest('[role=tabpanel]'))
+      return [Math.abs(center(section).y - panel.y), ...Array.from(section.children, child => Math.abs(center(child).x - panel.x))]
+    })
+    expect(Math.max(...offsets)).toBeLessThanOrEqual(1)
+  }
+  const glyphCenters = await page.locator('.mid-chrome > .btn.icon.ghost > svg').evaluateAll(icons => icons.map(icon => {
+    const { x, y, width, height } = icon.getBBox()
+    return new DOMPoint(x + width / 2, y + height / 2).matrixTransform(icon.getScreenCTM()).y
+  }))
+  expect(glyphCenters).toHaveLength(3)
+  expect(Math.max(...glyphCenters) - Math.min(...glyphCenters)).toBeLessThanOrEqual(1)
+})
+
+for (const hasConnections of [false, true]) {
+  test(`connection navigation stays passive with ${hasConnections ? 'saved connections' : 'no connections'}`, async ({ page }) => {
+    await fixture(page, 'shell', { hasConnections })
+    await openNavigation(page)
+    const rail = page.getByRole('navigation', { name: '工作台工具' })
+    const tree = page.getByRole('tree', { name: '数据库连接与对象' })
+    const openDialogs = page.locator('dialog[open]')
+    await expect(openDialogs).toHaveCount(0)
+
+    await rail.getByRole('button', { name: '设置', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: '数据库设置目录' })).toBeVisible()
+    await expect(tree).toBeHidden()
+    await rail.getByRole('button', { name: '查询控制台', exact: true }).click()
+    await expect(tree).toBeVisible()
+    await expect(page.getByRole('navigation', { name: '数据库设置目录' })).toBeHidden()
+    await expect(tree.getByRole('treeitem')).toHaveCount(hasConnections ? 2 : 0)
+    if (hasConnections) {
+      await expect(tree.getByText('订单库 · 开发', { exact: true })).toBeVisible()
+      await expect(tree.getByText('时序分析', { exact: true })).toBeVisible()
+    } else {
+      await expect(tree.getByRole('status')).toHaveText('暂无连接')
+    }
+    await expect(openDialogs).toHaveCount(0)
+    await expect(page.locator('#query-surface')).toBeHidden()
+    expect(await page.evaluate(() => window.__calls.filter(([action]) => action === 'open'))).toEqual([])
+
+    await page.locator('.nav-browser').getByRole('button', { name: '新建连接', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: '新建连接' })).toBeVisible()
+    expect(await page.evaluate(() => window.__calls.filter(([action]) => action === 'open'))).toEqual([])
+  })
+}
+
 test('Quick is keyboard navigable at 480×240 and defers Monaco until query', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 240 }); const external = []
   page.on('request', (request) => { if (!request.url().startsWith(`http://127.0.0.1:${process.env.DB_UI_PORT || 4178}`) && !request.url().startsWith('data:')) external.push(request.url()) })
@@ -17,10 +76,11 @@ test('Quick is keyboard navigable at 480×240 and defers Monaco until query', as
   await runQuery(page)
   await expect.poll(() => page.evaluate(() => window.__calls.find((call) => call[0] === 'execute')?.[1]?.maxRows)).toBe(200)
   await page.mouse.move(475, 235)
-  await expect(page.locator('.wb-status')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-action=run]')).toHaveCount(0)
+  await expect(page.locator('.wb-querybar .wb-session-note')).toHaveText('只读 · 最多 200 行'); await expect(page.locator('[data-action=run]')).toHaveCount(0)
+  await expect(page.locator('.wb-quick-results-meta')).toContainText('4 ms')
   await page.screenshot({ path: 'test-results-db/database-quick-query.png' })
   await page.locator('[data-expand-results]').click(); await expect(page.locator('.grid-viewport')).toBeVisible(); await expect(page.locator('[data-expand-results]')).toHaveText('返回查询'); await page.screenshot({ path: 'test-results-db/database-quick-expanded.png' }); await page.locator('[data-export-results]').click(); await expect.poll(() => page.evaluate(() => window.__calls.find((call) => call[0] === 'saveTextFile')?.[1]?.content)).toContain('阿尔法')
-  await page.locator('[data-expand-results]').click(); await page.setViewportSize({ width: 720, height: 420 }); await expect(page.locator('.wb-status')).toBeInViewport({ ratio: 1 }); await page.mouse.move(710, 10); await page.screenshot({ path: 'test-results-db/database-quick-query-720.png' })
+  await page.locator('[data-expand-results]').click(); await page.setViewportSize({ width: 720, height: 420 }); await expect(page.locator('.wb-quick-results-meta')).toBeInViewport({ ratio: 1 }); await page.mouse.move(710, 10); await page.screenshot({ path: 'test-results-db/database-quick-query-720.png' })
   expect(external).toEqual([])
 })
 
@@ -171,7 +231,7 @@ test('Quick expanded results page and filter migrated loaded data at 480×240', 
   await page.locator('[data-quick-filter-column]').selectOption('name'); await page.locator('[data-quick-filter-text]').fill('item-999'); await expect(page.locator('[data-loaded-range]')).toContainText('1–1 / 1 行'); await expect(page.locator('.grid-viewport')).toContainText('item-999')
   await page.locator('[data-export-results]').click(); await expect.poll(() => page.evaluate(() => window.__calls.filter((call) => call[0] === 'saveTextFile').at(-1)?.[1]?.content)).toContain('item-999')
   await page.locator('[data-quick-filter-text]').fill('no-such-row'); await expect(page.locator('[data-loaded-range]')).toContainText('0–0 / 0 行'); await page.locator('[data-quick-filter-clear]').click(); await expect(page.locator('[data-loaded-range]')).toContainText('1–50 / 1000')
-  await expect(page.locator('.wb-status')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-pager=next]')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-quick-filter-text]')).toBeInViewport({ ratio: 1 }); await page.mouse.move(470, 232); await page.screenshot({ path: 'test-results-db/database-quick-paging.png' })
+  await expect(page.locator('.wb-quick-results-meta')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-pager=next]')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-quick-filter-text]')).toBeInViewport({ ratio: 1 }); await page.mouse.move(470, 232); await page.screenshot({ path: 'test-results-db/database-quick-paging.png' })
   await page.locator('[data-expand-results]').click(); await page.locator('[data-action=newQuick]').click(); await expect(page.locator('.monaco-editor').first()).toBeVisible()
   const models = await page.evaluate(async () => { const { monaco } = await import(performance.getEntriesByType('resource').find(entry => /\/assets\/app\/monaco-[^/]+\.js$/.test(entry.name)).name); return { active: monaco.editor.getEditors()[0].getValue(), values: monaco.editor.getModels().map((model) => model.getValue()), calls: window.__calls.filter((call) => ['open', 'execute'].includes(call[0])).length } })
   expect(models.active).toBe(''); expect(models.values).toContain('SELECT id, name FROM customers;'); expect(models.calls).toBe(priorCalls)
@@ -188,7 +248,7 @@ test('Quick expanded server results fetch pages and clear server filters', async
   await page.locator('[data-server-prev]').click(); await expect(page.locator('.wb-server-pager')).toContainText('1–200 行')
   await page.locator('[data-quick-filter-column]').selectOption('name'); await page.locator('[data-quick-filter-text]').fill('item-1499'); await page.locator('[data-quick-filter-apply]').click(); await expect(page.locator('.wb-server-pager')).toContainText('1–1 行 · 1 条件'); await expect(page.locator('.grid-viewport')).toContainText('item-1499'); await expect(page.locator('[data-server-next]')).toBeDisabled()
   await page.locator('[data-quick-filter-clear]').click(); await expect(page.locator('.wb-server-pager')).toContainText('1–200 行'); expect(await page.evaluate(() => window.__calls.filter((call) => call[0] === 'table.page').at(-1)[1].filters)).toEqual([])
-  await expect(page.locator('.wb-status')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-server-next]')).toBeInViewport({ ratio: 1 }); await page.mouse.move(470, 232); await page.screenshot({ path: 'test-results-db/database-quick-server-paging.png' })
+  await expect(page.locator('.wb-quick-results-meta')).toBeInViewport({ ratio: 1 }); await expect(page.locator('[data-server-next]')).toBeInViewport({ ratio: 1 }); await page.mouse.move(470, 232); await page.screenshot({ path: 'test-results-db/database-quick-server-paging.png' })
 })
 
 

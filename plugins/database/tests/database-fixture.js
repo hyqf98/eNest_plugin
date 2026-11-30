@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test'
 import { driverManifests } from './driver-manifests.fixture.mjs'
 
-export async function fixture(page, mode = 'shell', { connectionDriver, drivers = driverManifests } = {}) {
-  await page.addInitScript(({ mode, connectionDriver, drivers }) => {
+export async function fixture(page, mode = 'shell', { connectionDriver, drivers = driverManifests, hasConnections = true } = {}) {
+  await page.addInitScript(({ mode, connectionDriver, drivers, hasConnections }) => {
     // Same strict JSON contract as the host: IPC/storage never retains references.
     const strictClone = (value) => {
       const seen = new Set()
@@ -19,7 +19,7 @@ export async function fixture(page, mode = 'shell', { connectionDriver, drivers 
       visit(value); return JSON.parse(JSON.stringify(value))
     }
     const dbs = [{ id: 'dev', name: '订单库 · 开发', driver: 'mysql', host: '127.0.0.1', port: 3306, database: 'orders', env: 'dev', favorite: true }, { id: 'analytics', name: '时序分析', driver: 'tdengine', host: '127.0.0.1', port: 6041, database: 'telemetry' }]
-    const data = JSON.parse(sessionStorage.getItem('database-fixture-storage') || 'null') || { 'db.connections': dbs, 'db.sessions': [], 'db.queryHistory': [] }
+    const data = JSON.parse(sessionStorage.getItem('database-fixture-storage') || 'null') || { 'db.connections': hasConnections ? dbs : [], 'db.sessions': [], 'db.queryHistory': [] }
     // Seed before plugin boot. Mutating a running app's mock storage then reloading can
     // race its pending persistence and restore the old in-memory connection instead.
     if (connectionDriver) data['db.connections'] = data['db.connections'].map(connection => connection.id === 'dev' ? { ...connection, driver: connectionDriver, dialect: connectionDriver, name: `${connectionDriver} fixture` } : connection)
@@ -110,7 +110,7 @@ export async function fixture(page, mode = 'shell', { connectionDriver, drivers 
       },
       stop: async () => true
     }
-  }, { mode, connectionDriver, drivers })
+  }, { mode, connectionDriver, drivers, hasConnections })
   await page.goto('/plugins/database/index.html')
   await expect(page.locator('.nav-connections')).toBeAttached()
 }

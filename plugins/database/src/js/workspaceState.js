@@ -18,7 +18,9 @@ export function initWorkspace() {
   const unique = [...new Map(tabs.map((tab) => [tab.id, tab])).values()]
   const activeSession = state.sessions.find((session) => session.id === state.activeSessionId)
   const preferred = valid ? saved.activeTabId : activeSession ? `query:${activeSession.activeEditorId}` : null
-  state.ui.workspace = { version: 1, tabs: unique, activeTabId: unique.some((tab) => tab.id === preferred) ? preferred : unique[0]?.id || null }
+  const selectionValid = (valid && preferred === null) || unique.some((tab) => tab.id === preferred)
+  const activeTabId = selectionValid ? preferred : unique[0]?.id || null
+  state.ui.workspace = { version: 1, tabs: unique, activeTabId }
   // Persisting restoration must never open a database or execute a statement.
   persistWorkspace()
   return state.ui.workspace
@@ -42,7 +44,7 @@ export function openWorkspaceTab(input, { activate = true } = {}) {
 
 export function activateWorkspaceTab(id) {
   const workspace = getWorkspace()
-  if (!workspace.tabs.some((tab) => tab.id === id)) return null
+  if (id !== null && !workspace.tabs.some((tab) => tab.id === id)) return null
   workspace.activeTabId = id
   persistWorkspace()
   return activeWorkspaceTab()

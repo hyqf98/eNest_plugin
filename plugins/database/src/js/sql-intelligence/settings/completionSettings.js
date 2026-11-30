@@ -29,11 +29,14 @@ export function mountCompletionSettings(root, callbacks) {
   }
 
   function render() {
+    const opened = new Set([...root.querySelectorAll('[data-sql-disclosure][open]')].map(details => details.dataset.sqlDisclosure))
     parts.forEach(part => part.destroy()); parts = []
     root.classList.add('sql-completion-settings')
-    root.innerHTML = settingsMarkup(draft, { initialIssue, canClearUsage: !!callbacks.clearUsage })
     // Malformed persisted data stays visible in JSON for repair, rather than being erased.
     const hasLists = !validateConfig(draft).length && ['columnSets', 'templates', 'profiles', 'functions', 'enums'].every(name => Array.isArray(draft[name]))
+    root.innerHTML = settingsMarkup(draft, { initialIssue, canClearUsage: !!callbacks.clearUsage, hasLists })
+    for (const details of root.querySelectorAll('[data-sql-disclosure]')) details.open = opened.has(details.dataset.sqlDisclosure)
+    root.querySelector('[data-save-completion]').disabled = saving
     if (hasLists) {
       parts.push(mountColumnSetEditor(root.querySelector('[data-column-sets]'), context))
       parts.push(mountTemplateEditor(root.querySelector('[data-query-templates]'), context))
@@ -48,7 +51,7 @@ export function mountCompletionSettings(root, callbacks) {
     initialIssue = ''
     const issues = draftIssues()
     const status = root.querySelector('[data-save-state]')
-    status.textContent = issues.length ? `尚未保存 · ${issues[0].path} ${issues[0].message}` : fingerprintConfig(draft) === savedFingerprint ? '已保存' : '有未保存的修改'
+    status.textContent = issues.length ? `尚未保存 · ${issues[0].path} ${issues[0].message}` : fingerprintConfig(draft) === savedFingerprint ? '' : '有未保存的修改'
     status.dataset.error = issues.length ? 'true' : 'false'
     if (!jsonDirty) root.querySelector('[data-completion-json]').value = JSON.stringify(draft, null, 2)
     parts.forEach(part => part.refreshDependencies?.())
@@ -61,7 +64,7 @@ export function mountCompletionSettings(root, callbacks) {
 
   async function save() {
     if (saving) return
-    const status = root.querySelector('[data-save-state]')
+    let status = root.querySelector('[data-save-state]')
     if (jsonDirty) { status.textContent = '高级 JSON 尚未应用。请先校验并应用到草稿。'; return }
     const issues = draftIssues()
     if (issues.length) { status.textContent = `无法保存：${issues[0].path} ${issues[0].message}`; status.dataset.error = 'true'; return }
@@ -73,12 +76,13 @@ export function mountCompletionSettings(root, callbacks) {
     try {
       await callbacks.saveConfig(snapshot)
       if (destroyed) return
+      status = root.querySelector('[data-save-state]')
       savedFingerprint = fingerprint
       status.textContent = fingerprintConfig(draft) === fingerprint ? '已保存，查询编辑器立即生效。' : '已保存提交时的配置，当前还有新的修改。'
       status.dataset.error = 'false'
     } catch (error) {
-      if (!destroyed) { status.textContent = `保存失败，草稿仍保留：${error.message || error}`; status.dataset.error = 'true' }
-    } finally { saving = false; if (!destroyed) button.disabled = false }
+      if (!destroyed) { status = root.querySelector('[data-save-state]'); status.textContent = `保存失败，草稿仍保留：${error.message || error}`; status.dataset.error = 'true' }
+    } finally { saving = false; if (!destroyed) root.querySelector('[data-save-completion]').disabled = false }
   }
 
   function applyJson() {
@@ -93,6 +97,7 @@ export function mountCompletionSettings(root, callbacks) {
       render(); changed()
       root.querySelector('[data-completion-json]').closest('details').open = true
       root.querySelector('[data-json-issues]').textContent = '校验通过，已应用到草稿。保存后生效。'
+      root.querySelector('[data-apply-completion-json]').focus({ preventScroll: true })
     } catch (error) { status.textContent = `配置无效：${error.message || error}` }
   }
 
@@ -111,7 +116,7 @@ export function mountCompletionSettings(root, callbacks) {
       const conflicts = ['columnSets', 'templates', 'functions', 'enums', 'profiles'].flatMap(key => (input[key] || []).filter(item => draft[key]?.some(previous => previous.id === item.id)).map(item => item.id))
       const preview = root.querySelector('[data-import-preview]')
       preview.hidden = false
-      preview.innerHTML = `<h4>导入预览</h4><p>${Object.values(input).filter(Array.isArray).reduce((sum, list) => sum + list.length, 0)} 条规则；${conflicts.length} 个 ID 与当前配置重叠。</p>${conflicts.length ? `<p class="muted">${esc(conflicts.slice(0, 12).join('、'))}</p>` : ''}<label>相同 ID 的处理<select data-import-strategy>${options([['replace', '使用导入值覆盖'], ['keep', '保留当前值']], 'replace')}</select></label>${connectionIds.map(id => `<label>连接映射：${esc(id)}<select data-map-connection="${esc(id)}">${options([['', '请选择本机连接'], ...connections.map(connection => [connection.id, connection.name || connection.id])], connections.some(connection => connection.id === id) ? id : '')}</select></label>`).join('')}<div class="sql-inline-actions"><button class="btn" data-apply-import>合并到草稿</button><button class="btn" data-cancel-import>取消导入</button></div>`
+      preview.innerHTML = `<h4>导入预览</h4><p>${Object.values(input).filter(Array.isArray).reduce((sum, list) => sum + list.length, 0)} 条规则；${conflicts.length} 个 ID 与当前配置重叠。</p>${conflicts.length ? `<p class="muted">${esc(conflicts.slice(0, 12).join('、'))}</p>` : ''}<label class="wb-prefs-row"><span>相同 ID 的处理</span><select class="db-prefs-control" data-import-strategy>${options([['replace', '使用导入值覆盖'], ['keep', '保留当前值']], 'replace')}</select></label>${connectionIds.map(id => `<label class="wb-prefs-row"><span>连接映射：${esc(id)}</span><select class="db-prefs-control" data-map-connection="${esc(id)}">${options([['', '请选择本机连接'], ...connections.map(connection => [connection.id, connection.name || connection.id])], connections.some(connection => connection.id === id) ? id : '')}</select></label>`).join('')}<div class="sql-inline-actions"><button class="btn" data-apply-import>合并到草稿</button><button class="btn" data-cancel-import>取消导入</button></div>`
       status.textContent = connectionIds.length ? '确认连接映射后合并；不会自动连接数据库。' : '确认冲突处理后合并；保存后才会生效。'
     } catch (error) { status.textContent = `导入失败：${error.message || error}` }
   }
@@ -129,6 +134,7 @@ export function mountCompletionSettings(root, callbacks) {
     visit(mapped)
     draft = normalizeConfig(mergeConfig(draft, mapped, root.querySelector('[data-import-strategy]').value))
     jsonDirty = false; pendingImport = null; render(); changed()
+    root.querySelector('[data-import-completion]').focus({ preventScroll: true })
   }
 
   async function exportConfig() {
@@ -172,8 +178,8 @@ export function mountCompletionSettings(root, callbacks) {
     if (target.hasAttribute('data-export-completion')) void exportConfig()
     if (target.hasAttribute('data-import-completion')) root.querySelector('[data-import-file]').click()
     if (target.hasAttribute('data-apply-import')) applyImport()
-    if (target.hasAttribute('data-cancel-import')) { pendingImport = null; root.querySelector('[data-import-preview]').hidden = true }
-    if (target.hasAttribute('data-reset-completion')) { draft = clone(DEFAULT_CONFIG); jsonDirty = false; render(); changed() }
+    if (target.hasAttribute('data-cancel-import')) { pendingImport = null; root.querySelector('[data-import-preview]').hidden = true; root.querySelector('[data-import-completion]').focus({ preventScroll: true }) }
+    if (target.hasAttribute('data-reset-completion')) { draft = clone(DEFAULT_CONFIG); jsonDirty = false; render(); changed(); root.querySelector('[data-reset-completion]').focus({ preventScroll: true }) }
     if (target.hasAttribute('data-clear-completion-usage')) Promise.resolve(callbacks.clearUsage?.()).then(() => { if (!destroyed) root.querySelector('[data-save-state]').textContent = '补全学习记录已清除。' }).catch(error => { if (!destroyed) root.querySelector('[data-save-state]').textContent = `清除失败：${error.message || error}` })
   }
   root.addEventListener('change', change); root.addEventListener('input', input); root.addEventListener('click', click)

@@ -2,7 +2,7 @@
   "id": "com.github.eNest.database",
   "name": "数据库",
   "version": "0.0.1",
-  "description": "多数据库工作台：按需安装驱动，支持离线编辑、查询与结果编辑、结构浏览和只读数据比较",
+  "description": "多数据库工作台：内置 MySQL，其余驱动按需安装，支持离线编辑、查询与结果编辑、结构浏览和只读数据比较",
   "author": "eNest Labs",
   "main": "index.html",
   "activation": { "indexSync": true },
@@ -39,7 +39,7 @@
       {
         "id": "connection.open",
         "title": "Open a database connection",
-        "description": "Open a saved connection using an installed, enabled driver and return a sessionKey. Later tools can omit sessionKey and pass connectionId. Read-only connections reject writes. Local SQLite requires a host-authorized file handle; missing drivers or handles require user action in the workbench and are never installed or authorized by this tool.",
+        "description": "Open a saved connection using a bundled or installed and enabled driver and return a sessionKey. Later tools can omit sessionKey and pass connectionId. Read-only connections reject writes. Local SQLite requires a host-authorized file handle; missing drivers or handles require user action in the workbench and are never installed or authorized by this tool.",
         "inputSchema": {
           "type": "object",
           "properties": {

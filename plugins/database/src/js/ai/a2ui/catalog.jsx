@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createComponentImplementation } from '@a2ui/react'
 import { Catalog, DynamicStringSchema, DynamicValueSchema } from '@a2ui/web_core/v1_0'
 import { renderMermaid, renderEChartOption, disposeChart, resizeChart, isDarkTheme } from './charts.mjs'
+import { AskUserImpl, SqlConfirmImpl } from './InteractionCards.jsx'
 
 export const DB_AI_CATALOG_ID = 'https://enest.local/catalogs/db-ai/v1'
 /** 模型侧目录不暴露的组件（app 专用） */
@@ -168,53 +169,15 @@ const DbTableImpl = createComponentImplementation(
   }
 )
 
-/* ── SqlConfirm（app 专用，不进模型目录）── */
-
-const SqlConfirmImpl = createComponentImplementation(
-  {
-    name: 'SqlConfirm',
-    schema: z.object({
-      tool: z.string(),
-      summary: z.string(),
-      sql: z.string().optional(),
-      onConfirm: z.any().optional(),
-      onCancel: z.any().optional(),
-      onOpenInEditor: z.any().optional(),
-      settled: z.string().optional()
-    })
-  },
-  ({ props }) => {
-    const settled = props.settled || ''
-    return (
-      <div className={`dbai-confirm ${settled}`}>
-        <div className="dbai-confirm-head">
-          <span className="dbai-confirm-badge">写操作确认</span>
-          <code className="dbai-confirm-tool">{props.tool}</code>
-        </div>
-        <div className="dbai-confirm-body">
-          <p className="dbai-confirm-summary">{props.summary}</p>
-          {props.sql ? <pre className="dbai-confirm-sql">{props.sql}</pre> : null}
-        </div>
-        <div className="dbai-confirm-actions">
-          {props.sql && props.onOpenInEditor ? <button type="button" className="dbai-btn ghost" onClick={() => props.onOpenInEditor()}>在编辑器打开</button> : null}
-          <span className="dbai-confirm-spacer" />
-          <button type="button" className="dbai-btn" disabled={!!settled} onClick={() => props.onCancel?.()}>取消</button>
-          <button type="button" className="dbai-btn primary" disabled={!!settled} onClick={() => props.onConfirm?.()}>执行</button>
-        </div>
-      </div>
-    )
-  }
-)
-
 /* ── 目录装配 ── */
 
 export const dbAiCatalog = new Catalog(
   DB_AI_CATALOG_ID,
   '1.0',
-  [EChartImpl, MermaidImpl, DbTableImpl, SqlConfirmImpl],
+  [EChartImpl, MermaidImpl, DbTableImpl, AskUserImpl, SqlConfirmImpl],
   [],
   undefined,
-  '数据库 AI 助手专用组件：图表用 EChart(option 纯 JSON)或 Mermaid(code)；查询结果展示用 DbTable，columns/rows 用 @path 绑定 /toolResults 下已注入的数据，不要在 components 里回显大块数据。'
+  '数据库 AI 助手专用组件：图表用 EChart(option 纯 JSON)或 Mermaid(code)；查询结果展示用 DbTable，columns/rows 用 @path 绑定 /toolResults 下已注入的数据，不要在 components 里回显大块数据。请求用户补充必要信息时输出 AskUser，然后结束当前轮等待回复。'
 )
 
 /** useThemeKey：主题切换时让图表组件重挂（信号驱动重画由 charts.mjs 内部状态保证） */

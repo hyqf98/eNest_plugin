@@ -8,6 +8,7 @@ import { openValueInspector, structuredValue } from './documentInspector.js'
 import { uid } from './store.js'
 import { openCtxMenu } from './ctxMenu.js'
 import { enhanceSelect } from './dropdown.js'
+import { helpDisclosure } from './helpDisclosure.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { parseGridTsv, gridTsv, coerceGridValue, quoteGridIdentifier } from './gridProductivity.js'
 import { createGridLayout, estimateColumnWidth, columnAlignment } from './gridLayout.js'
@@ -480,7 +481,7 @@ export class ResultGrid {
     if (!indices.length) { toast('请先选择要修改的行', 'warn'); return }
     const source = this.rowState
     let applied = false
-    const modal = createDialog({ title: '批量编辑选中行', className: 'rg-batch-dialog', content: `<p class="rg-batch-scope">修改 ${indices.length} 行的同一字段，所有变更先保留在本地。</p><div class="form-grid"><label>字段<select data-batch-column>${this.columns.map((item, index) => `<option value="${index}" ${index === column ? 'selected' : ''}>${escape(this._colLabel(item))}</option>`).join('')}</select></label><label>操作<select data-batch-mode><option value="value">设为指定值</option><option value="null">设为 NULL</option></select></label><label class="span2">值<input data-batch-value autocomplete="off"></label></div><p data-batch-error role="status"></p><div class="form-actions"><button class="btn" data-batch-cancel>取消</button><button class="btn primary" data-batch-apply>应用到本地</button></div>` })
+    const modal = createDialog({ title: `批量编辑 · ${indices.length} 行`, className: 'rg-batch-dialog', content: `<div class="form-grid"><label>字段<select data-batch-column>${this.columns.map((item, index) => `<option value="${index}" ${index === column ? 'selected' : ''}>${escape(this._colLabel(item))}</option>`).join('')}</select></label><label>操作<select data-batch-mode><option value="value">设为指定值</option><option value="null">设为 NULL</option></select></label><label class="span2">值<input data-batch-value autocomplete="off"></label></div><p data-batch-error role="status"></p><div class="form-actions"><button class="btn" data-batch-cancel>取消</button><button class="btn primary" data-batch-apply>应用到本地</button></div>` })
     const body = modal.body, value = body.querySelector('[data-batch-value]'), mode = body.querySelector('[data-batch-mode]')
     modal.dialog.addEventListener('close', () => { if (applied) this.el.viewport.focus({ preventScroll: true }) }, { once: true })
     mode.onchange = () => { value.disabled = mode.value === 'null' }
@@ -505,7 +506,7 @@ export class ResultGrid {
     if (!this.cellSel) { toast('请先选中粘贴起点单元格', 'warn'); return }
     const source = this.rowState
     let applied = false
-    const modal = createDialog({ title: '粘贴表格数据', className: 'rg-batch-dialog', content: '<p class="rg-batch-scope">粘贴 Excel 或 TSV 内容。从当前单元格开始，仅修改当前页已有行列。字符串 NULL 按文本保留；设为空值请使用批量编辑。</p><textarea class="wb-sql-preview" data-grid-paste aria-label="待粘贴表格内容" rows="8"></textarea><p data-batch-error role="status"></p><div class="form-actions"><button class="btn" data-paste-cancel>取消</button><button class="btn primary" data-paste-apply>应用到本地</button></div>' })
+    const modal = createDialog({ title: '粘贴表格数据', className: 'rg-batch-dialog', content: `<textarea class="wb-sql-preview" data-grid-paste aria-label="待粘贴表格内容" placeholder="Excel 或 TSV" rows="8"></textarea>${helpDisclosure('粘贴范围与空值', '从当前单元格开始，仅修改当前页已有行列。NULL 按文本保留；设为空值请使用批量编辑。')}<p data-batch-error role="status"></p><div class="form-actions"><button class="btn" data-paste-cancel>取消</button><button class="btn primary" data-paste-apply>应用到本地</button></div>` })
     modal.body.querySelector('[data-paste-cancel]').onclick = () => modal.close()
     modal.dialog.addEventListener('close', () => { if (applied) this.el.viewport.focus({ preventScroll: true }) }, { once: true })
     modal.body.querySelector('[data-paste-apply]').onclick = () => {
@@ -1301,7 +1302,7 @@ export class ResultGrid {
     if (pager.dataset.sig === sig) return
     pager.dataset.sig = sig
     pager.innerHTML = `
-      <span class="muted sm" data-loaded-range>${from}–${to} / ${total} 行 · 已加载分页${total !== this.rows.length ? `（原 ${this.rows.length} 行）` : ''}${confirmedInserts ? ` · 另有 ${confirmedInserts} 行已写入待刷新` : ''}</span>
+      <span class="muted sm" data-loaded-range>已加载 ${from}–${to} / ${total} 行${confirmedInserts ? ` · ${confirmedInserts} 行已写入待刷新` : ''}</span>
       <button type="button" class="btn sm" data-pager="prev" aria-label="已加载结果上一页" ${page <= 0 ? 'disabled' : ''}>‹</button>
       <span class="muted sm">${page + 1} / ${pages}</span>
       <button type="button" class="btn sm" data-pager="next" aria-label="已加载结果下一页" ${page >= pages - 1 ? 'disabled' : ''}>›</button>

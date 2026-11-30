@@ -1,0 +1,81 @@
+.app .wb-page-host > .db-settings-page {
+  --db-settings-top-inset: var(--wb-prefs-inset, 16px);
+  --db-settings-header-size: calc(var(--db-settings-top-inset) + max(44px, calc(var(--wb-prefs-control, 32px) + 8px)));
+  container: db-settings / inline-size;
+  overscroll-behavior: contain;
+  padding-block-start: 0;
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: calc(var(--db-settings-header-size) + var(--wb-prefs-gap, 12px));
+}
+
+.db-settings-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--db-settings-header-size);
+  padding-block: calc(var(--db-settings-top-inset) + 4px) 4px;
+  background: var(--wb-prefs-canvas, var(--bg));
+}
+.app .db-settings-header h1 { flex: 1; min-inline-size: 0; margin: 0; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-settings-header .db-settings-index { display: none; max-inline-size: 42%; }
+.app:is([data-nav-compact=true], [data-nav-collapsed=true]) .db-settings-header .db-settings-index { display: block; }
+.db-settings-header [data-back] { flex: none; }
+
+.db-settings-page .wb-settings-section { min-inline-size: 0; }
+.db-settings-page .db-prefs-control { inline-size: min(100%, var(--wb-prefs-field, 252px)); min-inline-size: 0; }
+.db-settings-page .pk-select > .pk-select-trigger { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; min-block-size: var(--wb-prefs-control, 32px); }
+.app .db-settings-page :is(input:not([type=checkbox]):not([type=radio]), select, .btn),
+.db-provider-dialog :is(input:not([type=checkbox]), .btn) { min-block-size: var(--wb-prefs-control, 32px); }
+.db-settings-page :is(input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.db-settings-page .wb-prefs-cardhead > h2[tabindex='-1']:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.db-settings-empty { margin: 0; color: var(--text-2); }
+.wb-setting-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.wb-setting-check input { flex: none; margin: 0; }
+.db-settings-page [data-paper-choices] { margin-block-end: 6px; }
+
+.wb-shortcuts { display: grid; gap: var(--wb-prefs-gap, 12px); }
+.db-shortcut-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.db-shortcut-filters input { flex: 1 1 15rem; min-inline-size: 0; }
+.db-shortcut-filters select { flex: 0 1 auto; max-inline-size: 100%; }
+.db-shortcut-status { color: var(--text-2); margin: 6px 0 0; }
+.db-shortcut-status:empty, .db-provider-dialog [data-el=ai-hint]:empty { position: absolute; margin: 0; }
+.db-shortcut-status.error { color: var(--danger); }
+.db-shortcut-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; }
+.app .db-shortcut-control input { flex: 0 1 var(--wb-prefs-field, 252px); inline-size: min(100%, var(--wb-prefs-field, 252px)); min-inline-size: 0; font: .94em var(--mono); cursor: pointer; }
+.db-shortcut-control button { flex: none; }
+.db-shortcut-row.recording input { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.db-provider-list { list-style: none; margin: 0; padding: 0; }
+.db-provider-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; min-block-size: var(--wb-prefs-row, 42px); padding-block: 6px; }
+.db-provider-copy { flex: 1 1 16rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.db-provider-copy strong { font-weight: 600; }
+.db-provider-copy small { display: block; margin-block-start: 2px; font-size: .92em; }
+.db-provider-default { margin-inline-start: 4px; font-size: .85em; color: var(--accent); }
+.db-provider-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+:root[data-paper] .db-provider-actions [data-ai-remove] { color: var(--danger); }
+
+.wb-dialog.db-provider-dialog {
+  --wb-prefs-label: minmax(108px, 29%);
+  --wb-dialog-body-padding: 8px 16px 14px;
+  inline-size: min(560px, calc(100vw - 24px));
+}
+.db-provider-fields { container-type: inline-size; }
+.db-provider-dialog input:not([type=checkbox]) { inline-size: 100%; min-inline-size: 0; padding: 5px 8px; border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: var(--wb-button-radius, 6px); background: var(--surface); color: var(--text); }
+.db-provider-model { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-inline-size: 0; }
+.db-provider-model input { flex: 1 1 10rem; }
+.db-provider-model button { flex: none; }
+.db-provider-footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; margin-block-start: 12px; }
+.db-provider-dialog [data-el=ai-hint] { overflow-wrap: anywhere; }
+
+.db-settings-page [data-driver-settings-list] .wd-settings-list { inline-size: 100%; max-inline-size: none; min-inline-size: 0; max-block-size: min(15rem, 48dvh); scrollbar-gutter: stable; }
+.db-settings-page [data-driver-settings-list] .wd-settings-link { min-block-size: var(--wb-prefs-row, 42px); }
+
+@container db-settings (max-width: 340px) {
+  .app .db-settings-header h1 { font-size: 16px; }
+  .db-settings-header { gap: 5px; }
+  .db-settings-header [data-back] { padding-inline: 6px; }
+  .db-settings-header .db-settings-index { max-inline-size: 43%; }
+}

@@ -15,6 +15,7 @@ import { storageGet, storageSet, storageRemove } from '../api.js'
 const INDEX_KEY = 'db.ai.sessions.v1'
 const sessionKeyOf = (id) => `db.ai.session.${id}`
 const MAX_SESSIONS = 50
+const MAX_CACHED_SESSIONS = 3
 const PERSIST_DELAY = 500
 
 /** 内存缓存：id -> 会话对象；索引按 updatedAt 降序 */
@@ -22,6 +23,27 @@ const cache = new Map()
 let indexCache = null
 let loaded = false
 const timers = new Map()
+const dirty = new Map()
+let revision = 0
+let writeTail = Promise.resolve()
+
+function enqueue(write) {
+  const result = writeTail.then(write)
+  writeTail = result.catch(() => {})
+  return result
+}
+
+function trimCache() {
+  const clean = [...cache.keys()].filter(id => !dirty.has(id))
+  for (const id of clean.slice(0, -MAX_CACHED_SESSIONS)) cache.delete(id)
+}
+
+function remember(id, data) {
+  cache.delete(id)
+  cache.set(id, data)
+  trimCache()
+  return data
+}
 
 function uid() {
   return `ai_s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
@@ -29,7 +51,7 @@ function uid() {
 
 export async function loadSessions() {
   if (loaded) return
-  const [index] = await Promise.all([storageGet(INDEX_KEY, [])])
+  const index = await storageGet(INDEX_KEY, [])
   indexCache = Array.isArray(index) ? index : []
   loaded = true
 }
@@ -39,17 +61,16 @@ export function sessionIndex() {
 }
 
 export async function getSession(id) {
-  if (cache.has(id)) return cache.get(id)
+  if (cache.has(id)) return remember(id, cache.get(id))
   const data = await storageGet(sessionKeyOf(id), null)
-  if (!data || !Array.isArray(data.messages)) return null
-  cache.set(id, data)
-  return data
+  if (!data || data.id !== id || !Array.isArray(data.messages) || !indexCache?.some(item => item.id === id)) return null
+  return remember(id, data)
 }
 
 export async function createSession(title = '新会话') {
   await loadSessions()
   const session = { id: uid(), title, createdAt: Date.now(), messages: [] }
-  cache.set(session.id, session)
+  remember(session.id, session)
   indexCache = [{ id: session.id, title, updatedAt: Date.now() }, ...(indexCache || [])]
   schedulePersist(session.id, true)
   return session
@@ -58,33 +79,41 @@ export async function createSession(title = '新会话') {
 /** 索引重排（新消息置顶）+ 防抖写盘；writeIndex 供新建时立即落索引 */
 function schedulePersist(id, writeIndex = false) {
   const session = cache.get(id)
-  if (session) {
-    const entry = (indexCache || []).find((item) => item.id === id)
-    if (entry) {
-      entry.title = session.title
-      entry.updatedAt = Date.now()
-      indexCache.sort((a, b) => b.updatedAt - a.updatedAt)
-    }
+  if (!session) return
+  dirty.set(id, ++revision)
+  const entry = indexCache?.find(item => item.id === id)
+  if (entry) {
+    entry.title = session.title
+    entry.updatedAt = Date.now()
+    indexCache.sort((left, right) => right.updatedAt - left.updatedAt)
   }
   clearTimeout(timers.get(id))
-  timers.set(id, setTimeout(async () => {
+  timers.set(id, setTimeout(() => {
     timers.delete(id)
-    const data = cache.get(id)
-    if (!data) return
-    // FIFO：超上限删最旧分键
-    if (indexCache.length > MAX_SESSIONS) {
-      const dropped = indexCache.splice(MAX_SESSIONS)
-      for (const item of dropped) {
-        cache.delete(item.id)
-        await storageRemove(sessionKeyOf(item.id)).catch(() => {})
-      }
-    }
-    await storageSet(INDEX_KEY, indexCache).catch(() => {})
-    await storageSet(sessionKeyOf(id), data).catch(() => {})
+    void save(id).catch(() => {})
   }, PERSIST_DELAY))
   if (writeIndex) {
-    void storageSet(INDEX_KEY, indexCache).catch(() => {})
+    void enqueue(() => storageSet(INDEX_KEY, indexCache)).catch(() => {})
   }
+}
+
+function save(id) {
+  return enqueue(async () => {
+    const version = dirty.get(id)
+    if (version === undefined) return
+    for (const dropped of indexCache.splice(MAX_SESSIONS)) {
+      clearTimeout(timers.get(dropped.id))
+      timers.delete(dropped.id)
+      dirty.delete(dropped.id)
+      cache.delete(dropped.id)
+      await storageRemove(sessionKeyOf(dropped.id))
+    }
+    const data = cache.get(id)
+    if (data) await storageSet(sessionKeyOf(id), data)
+    await storageSet(INDEX_KEY, indexCache)
+    if (dirty.get(id) === version) dirty.delete(id)
+    trimCache()
+  })
 }
 
 /** 每轮结束/状态变更后调用（防抖 500ms） */
@@ -93,10 +122,15 @@ export function persistSession(id) {
 }
 
 export async function deleteSession(id) {
+  clearTimeout(timers.get(id))
+  timers.delete(id)
+  dirty.delete(id)
   cache.delete(id)
   indexCache = (indexCache || []).filter((item) => item.id !== id)
-  await storageRemove(sessionKeyOf(id)).catch(() => {})
-  await storageSet(INDEX_KEY, indexCache).catch(() => {})
+  await enqueue(async () => {
+    await storageRemove(sessionKeyOf(id))
+    await storageSet(INDEX_KEY, indexCache)
+  })
 }
 
 export async function renameSession(id, title) {
@@ -132,6 +166,6 @@ export function summaryOf(session) {
 export async function flushSessions() {
   for (const timer of timers.values()) clearTimeout(timer)
   timers.clear()
-  await storageSet(INDEX_KEY, indexCache || []).catch(() => {})
-  await Promise.all([...cache.values()].map((data) => storageSet(sessionKeyOf(data.id), data).catch(() => {})))
+  const pending = [...dirty.keys()].map(save)
+  await Promise.all([...pending, writeTail])
 }

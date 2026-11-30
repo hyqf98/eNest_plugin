@@ -268,7 +268,7 @@ test('Quick wide results keep a reachable horizontal scrollbar and paging at bot
     await expect(viewport.locator(`[data-row="${lastCompleteRow}"] [data-c="17"]`)).toBeInViewport({ ratio: 1 })
     expect(metrics.viewport.bottom).toBeLessThan(height)
     await expect(page.locator('.rg-pager')).toBeInViewport({ ratio: 1 })
-    await expect(page.locator('.wb-status')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.wb-quick-results-meta')).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => window.__calls.some(call => call[0] === 'applyChanges'))).toBe(false)
     await page.mouse.move(width - 5, 5)
     await page.screenshot({ path: `test-results-db/database-grid-wide-quick-${width}-${theme}.png` })

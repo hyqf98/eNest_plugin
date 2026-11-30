@@ -3,7 +3,7 @@
  * 色板拷贝自 deepseek-harness packages/client/ui-theme/src/styles/design-platform.css
  * （neutral-bluish static 阶 + DeepSeek 蓝阶 + 状态色），全部挂 --dbai-* 前缀，
  * 不污染插件现有变量；:root 浅色 / :root[data-theme=dark]、html[data-scheme=dark] 深色
- * （跟随插件纸面主题；paper dark/board 同步走深色）。
+ * （随工作台明暗变化；dark/board 使用深色）。
  * 所有过渡尊重 prefers-reduced-motion。
  */
 
@@ -14,10 +14,7 @@
   --dbai-neutral-75: rgb(241, 243, 245);
   --dbai-neutral-100: rgb(235, 238, 242);
   --dbai-neutral-200: rgb(225, 229, 238);
-  /* 300 是深色主题 --dbai-text-2 的引用目标；原先色板从 200 直接跳到 400，
-     缺失导致深色下 --dbai-text-2 整条声明失效，正文继承外层 --text（深色）
-     压在同色面板上，几乎看不见。按 200/400 之间插值补齐。 */
-  --dbai-neutral-300: rgb(199, 203, 211);
+  --dbai-neutral-300: rgb(207, 211, 214);
   --dbai-neutral-400: rgb(173, 178, 184);
   --dbai-neutral-500: rgb(151, 157, 166);
   --dbai-neutral-600: rgb(129, 133, 140);
@@ -59,16 +56,15 @@
   --dbai-bg-3: var(--dbai-neutral-75);
   --dbai-border: rgba(0, 0, 0, 0.1);
   --dbai-border-strong: rgba(0, 0, 0, 0.16);
-  --dbai-text: var(--dbai-neutral-950);
+  --dbai-text: rgb(15, 17, 21);
   --dbai-text-2: var(--dbai-neutral-700);
   --dbai-text-3: var(--dbai-neutral-500);
-  /* 品牌色跟随壳子强调色（与插件其余按钮同一颜色），不再单独使用 DeepSeek 蓝。
-     回退值为壳子浅色预设，壳子 token 内联注入后即被取代。 */
-  --dbai-brand: var(--accent, #bd542b);
-  --dbai-brand-hover: color-mix(in srgb, var(--accent, #bd542b) 86%, black);
-  --dbai-brand-soft: var(--accent-soft, color-mix(in srgb, #bd542b 12%, transparent));
-  --dbai-on-brand: var(--accent-contrast, #ffffff);
-  --dbai-bubble: var(--accent-soft, color-mix(in srgb, #bd542b 12%, transparent));
+  --dbai-brand: var(--dbai-deepseek-500);
+  --dbai-brand-hover: var(--dbai-deepseek-600);
+  --dbai-brand-soft: var(--dbai-deepseek-50);
+  --dbai-on-brand: var(--dbai-neutral-00);
+  --dbai-bubble: var(--dbai-deepseek-50);
+  --dbai-composer-bg: var(--dbai-neutral-00);
   --dbai-code-bg: var(--dbai-neutral-50);
   --dbai-hover: rgba(38, 49, 72, 0.06);
   --dbai-active: rgba(38, 49, 72, 0.1);
@@ -77,15 +73,15 @@
   --dbai-warn: var(--dbai-amber-600);
   --dbai-warn-bg: var(--dbai-amber-100);
   --dbai-warn-border: var(--dbai-amber-400);
-  --dbai-shadow: 0 8px 28px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
-  --dbai-menu: rgba(252, 253, 254, 0.86);
+  --dbai-shadow: var(--shadow-float);
+  --dbai-menu: var(--dbai-bg);
 }
 
-:root[data-theme='dark'],
-html[data-scheme='dark'],
+:root:not([data-paper])[data-theme='dark'],
+:root:not([data-paper])[data-scheme='dark'],
 :root[data-paper='dark'],
 :root[data-paper='board'] {
-  --dbai-bg: var(--dbai-neutral-875);
+  --dbai-bg: var(--dbai-neutral-950);
   --dbai-bg-2: var(--dbai-neutral-850);
   --dbai-bg-3: var(--dbai-neutral-800);
   --dbai-border: rgba(255, 255, 255, 0.12);
@@ -93,11 +89,12 @@ html[data-scheme='dark'],
   --dbai-text: var(--dbai-neutral-50);
   --dbai-text-2: var(--dbai-neutral-300);
   --dbai-text-3: var(--dbai-neutral-400);
-  --dbai-brand: var(--accent, #e98654);
-  --dbai-brand-hover: color-mix(in srgb, var(--accent, #e98654) 86%, black);
-  --dbai-brand-soft: var(--accent-soft, color-mix(in srgb, #e98654 16%, transparent));
-  --dbai-on-brand: var(--accent-contrast, #292c2e);
+  --dbai-brand: var(--dbai-deepseek-400);
+  --dbai-brand-hover: var(--dbai-deepseek-300);
+  --dbai-brand-soft: color-mix(in srgb, var(--dbai-brand) 16%, transparent);
+  --dbai-on-brand: var(--dbai-neutral-950);
   --dbai-bubble: var(--dbai-neutral-850);
+  --dbai-composer-bg: var(--dbai-neutral-850);
   --dbai-code-bg: var(--dbai-neutral-900);
   --dbai-hover: rgba(255, 255, 255, 0.08);
   --dbai-active: rgba(255, 255, 255, 0.14);
@@ -106,8 +103,7 @@ html[data-scheme='dark'],
   --dbai-warn: var(--dbai-amber-400);
   --dbai-warn-bg: rgba(245, 158, 11, 0.12);
   --dbai-warn-border: rgba(247, 173, 49, 0.5);
-  --dbai-shadow: 0 10px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --dbai-menu: rgba(48, 49, 54, 0.86);
+  --dbai-menu: var(--dbai-bg-2);
 }
 
 /* ── 悬浮球 ── */
@@ -116,28 +112,24 @@ html[data-scheme='dark'],
   z-index: 60;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: 12px;
   border: none;
   cursor: grab;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--dbai-on-brand);
-  background: var(--dbai-brand);
-  box-shadow: var(--dbai-shadow);
-  transition: transform 0.18s ease, background 0.18s ease;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  box-shadow: var(--shadow-soft);
+  transition: background-color .12s ease;
   touch-action: none;
 }
 .dbai-fab svg { width: 20px; height: 20px; }
-.dbai-fab:hover { background: var(--dbai-brand-hover); transform: translateY(-1px); }
-.dbai-fab:active { transform: scale(0.96); }
+.dbai-fab:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+.dbai-fab[aria-busy='true'] { cursor: progress; }
+.dbai-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dbai-fab.dragging { cursor: grabbing; opacity: 0.95; user-select: none; transition: none; }
-.dbai-fab.running { animation: dbai-breathe 1.8s ease-in-out infinite; }
-
-@keyframes dbai-breathe {
-  0%, 100% { box-shadow: var(--dbai-shadow), 0 0 0 0 color-mix(in srgb, var(--dbai-brand) 40%, transparent); }
-  50% { box-shadow: var(--dbai-shadow), 0 0 0 7px color-mix(in srgb, var(--dbai-brand) 0%, transparent); }
-}
+.dbai-fab.running::after { content: ''; position: absolute; inset: 2px 2px auto auto; width: 7px; height: 7px; box-sizing: content-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-contrast); }
 
 /* ── 面板 ── */
 .dbai-panel {
@@ -146,16 +138,12 @@ html[data-scheme='dark'],
   display: flex;
   flex-direction: column;
   border: 1px solid var(--dbai-border);
-  border-radius: var(--dbai-r-lg) 0 0 var(--dbai-r-lg);
+  border-radius: var(--wb-card-radius, 10px);
   background: var(--dbai-bg);
   box-shadow: var(--dbai-shadow);
   overflow: hidden;
   min-width: 280px;
-  /* 面板自带字体栈：纸面主题把 --font 换成手写体，面板继承后会连输入框、
-     按钮、消息正文一起变手写，11–13px 下读不清。DSH 层保持无衬线。 */
-  font-family: "Inter", "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  /* 兜底前景色：未显式声明颜色的子元素（如容器 div）继承它，
-     否则会一路继承到外层 --text，深色纸面下变成深底深字。 */
+  font-family: var(--wb-ui-font, system-ui, sans-serif);
   color: var(--dbai-text);
 }
 .dbai-fab { font-family: inherit; }
@@ -166,19 +154,13 @@ html[data-scheme='dark'],
 }
 .dbai-panel.dragging { opacity: 0.95; user-select: none; }
 
-/* 头部：毛玻璃 */
 .dbai-header {
   flex: none;
-  background: transparent;
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  background: color-mix(in srgb, var(--dbai-bg) 72%, transparent);
-  border-bottom: 1px solid var(--dbai-border);
+  background: var(--dbai-bg);
 }
-.dbai-panel.dragging .dbai-header { background: var(--dbai-bg); }
 .dbai-grip {
   cursor: grab;
-  padding: 6px 10px 6px 8px;
+  padding: 8px 10px 6px 12px;
   touch-action: none;
 }
 .dbai-grip:active { cursor: grabbing; }
@@ -204,58 +186,38 @@ html[data-scheme='dark'],
   border: none;
   background: none;
   color: var(--dbai-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  padding: 3px 6px;
+  padding: 5px 7px;
   border-radius: var(--dbai-r-sm);
   cursor: text;
-  max-width: 34%;
 }
 .dbai-title:hover { background: var(--dbai-hover); }
 
-.dbai-sessions-btn,
-.dbai-conn-chip {
+.dbai-sessions-btn, .dbai-collapse {
   flex: none;
-  max-width: 30%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 1px solid var(--dbai-border);
-  background: var(--dbai-bg-2);
-  color: var(--dbai-text-2);
-  font-size: 11px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.dbai-sessions-btn::before { content: '☰ '; opacity: 0.6; }
-.dbai-conn-chip::before { content: '◉ '; color: var(--dbai-ok); }
-/* 未配置态用 dbai-unset 而不是 empty：`.empty` 是插件全局空态类
-   （main.css: padding 32px 16px; display:flex; align-items:center），
-   挂到 chip 上会把它撑成 83px 高的椭圆徽章，并压住整个头部标题行。 */
-.dbai-conn-chip.dbai-unset { color: var(--dbai-text-3); border-style: dashed; }
-.dbai-sessions-btn:hover, .dbai-conn-chip:hover { background: var(--dbai-hover); }
-
-.dbai-collapse {
-  flex: none;
-  margin-left: auto;
-  width: 24px;
-  height: 24px;
-  border: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
   border-radius: var(--dbai-r-sm);
-  background: none;
+  background: transparent;
   color: var(--dbai-text-2);
   cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
 }
-.dbai-collapse:hover { background: var(--dbai-hover); }
+.dbai-sessions-btn { margin-left: auto; }
+.dbai-sessions-btn svg, .dbai-collapse svg { width: 16px; height: 16px; }
+.dbai-sessions-btn:disabled { opacity: 0.45; cursor: default; }
+.dbai-sessions-btn:not(:disabled):hover, .dbai-collapse:hover { background: var(--dbai-hover); }
 
 /* ── 消息区 ── */
 .dbai-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px 12px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -266,13 +228,13 @@ html[data-scheme='dark'],
 .dbai-msg { display: flex; flex-direction: column; max-width: 100%; }
 .dbai-msg.user { align-items: flex-end; }
 .dbai-bubble {
-  max-width: 86%;
+  max-width: 82%;
   background: var(--dbai-bubble);
   color: var(--dbai-text);
-  border-radius: 12px 12px 4px 12px;
-  padding: 8px 12px;
-  font-size: 13px;
-  line-height: 1.6;
+  border-radius: 20px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 22px;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -611,90 +573,89 @@ html[data-scheme='dark'],
 .dbai-btn.ghost { background: none; border-style: dashed; }
 .dbai-btn:disabled { opacity: 0.5; cursor: default; }
 
-/* ── 输入区（composer 卡片，对齐 deepseek-harness InputBar）──
-   结构：卡片内含「输入区（上）+ 工具行（下）」。工具行左侧留给未来的
-   附件/权限位，右侧是模型座 + 发送。整卡是一个圆角面板，输入框自身
-   无边框无底色——边框和留白都属于卡片。 */
+/* ── 输入区 ── */
 .dbai-composer {
   flex: none;
-  padding: 8px 10px 10px;
-  background: color-mix(in srgb, var(--dbai-bg) 72%, transparent);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border-top: 1px solid var(--dbai-border);
+  margin: 0;
+  padding: 6px 12px 12px;
 }
 .dbai-composer-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   border: 1px solid var(--dbai-border-strong);
   border-radius: var(--dbai-r-lg);
-  background: var(--dbai-bg);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  padding: 10px 10px 8px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background: var(--dbai-composer-bg);
+  padding-top: 8px;
 }
-/* 焦点态由卡片承载（输入框自身不出环），和 DSH 的「整卡是输入区」一致。 */
-.dbai-composer-card:focus-within {
-  border-color: color-mix(in srgb, var(--dbai-brand) 55%, var(--dbai-border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dbai-brand) 12%, transparent);
+.dbai-composer-card:has(> .dbai-input:focus) {
+  border-color: var(--dbai-brand);
 }
-.dbai-input {
+.dbai-composer-card > .dbai-input {
+  box-sizing: border-box;
   resize: none;
   border: 0;
   background: transparent;
   color: var(--dbai-text);
-  font-size: 13px;
-  line-height: 1.6;
-  padding: 2px 2px 0;
-  min-height: 40px;
-  max-height: 160px;
+  caret-color: var(--dbai-brand);
   font-family: inherit;
+  font-size: 14px;
+  line-height: 24px;
+  padding: 4px 8px 0 14px;
+  margin: 0 4px 0 0;
+  min-height: 36px;
+  max-height: 144px;
+  overflow-y: auto;
+  outline: none;
+  box-shadow: none;
 }
-.dbai-input:focus { outline: none; }
-.dbai-input::placeholder { color: var(--dbai-text-3); }
+.dbai-input::placeholder { color: var(--dbai-text-2); }
 
-/* 工具行：左侧工具、右侧模型座与发送；换行时右侧组整体落到下一行右对齐。 */
-.dbai-tool-row {
+.dbai-composer-tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 2px 8px 6px;
   min-width: 0;
 }
-.dbai-tools-left, .dbai-tools-right {
+.dbai-conn-chip, .dbai-tools-right {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.dbai-tools-right { flex: none; margin-left: auto; }
+.dbai-conn-chip {
+  flex: 1 1 92px;
+  max-width: 44%;
+  padding-left: 3px;
+  color: var(--dbai-text-2);
+  font-size: 12px;
+  line-height: 20px;
+}
+.dbai-conn-chip svg { flex: none; width: 16px; height: 16px; }
+.dbai-conn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbai-tools-right { flex: 0 1 auto; gap: 8px; margin-left: auto; }
 
 /* 模型座：composer 工具行里的两级下拉触发器（对齐 DSH ToggleButton） */
-.dbai-model-seat { position: relative; min-width: 0; }
+.dbai-model-seat { min-width: 0; }
 .dbai-model-trigger {
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 260px;
+  max-width: min(100%, 232px);
   height: 28px;
-  padding: 0 4px 0 8px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--dbai-r-sm);
   background: transparent;
   color: var(--dbai-text-2);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 20px;
   cursor: pointer;
   font-family: inherit;
 }
-.dbai-model-trigger:hover { background: var(--dbai-hover); }
-.dbai-model-trigger:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dbai-brand) 40%, transparent);
-}
-.dbai-model-trigger.dbai-unset { color: var(--dbai-text-3); }
+.dbai-model-trigger:hover, .dbai-model-trigger[aria-expanded='true'] { background: var(--dbai-hover); }
 .dbai-model-name {
   min-width: 0;
   overflow: hidden;
@@ -708,35 +669,38 @@ html[data-scheme='dark'],
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--dbai-text-3);
+  color: var(--dbai-text-2);
 }
-.dbai-model-effort::before { content: '· '; }
 .dbai-model-chevron {
   flex: none;
   width: 12px;
   height: 12px;
-  color: var(--dbai-text-3);
+  color: var(--dbai-text-2);
+  transition: transform 100ms ease;
 }
+.dbai-model-trigger[aria-expanded='true'] .dbai-model-chevron { transform: rotate(180deg); }
+.dbai-menu-cell .dbai-model-chevron { transform: rotate(-90deg); }
 
 /* 两级下拉菜单（对齐 DSH MenuSurface） */
 .dbai-model-menu {
   position: fixed;
   z-index: 70;
+  box-sizing: border-box;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--dbai-border);
   border-radius: var(--dbai-r-md);
   background: var(--dbai-menu);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid var(--dbai-border);
   box-shadow: var(--dbai-shadow);
   max-height: 320px;
   overflow-y: auto;
-  font-family: inherit;
+  font-family: var(--wb-ui-font, system-ui, sans-serif);
 }
 .dbai-menu-cell {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -752,7 +716,7 @@ html[data-scheme='dark'],
   cursor: pointer;
   text-align: left;
 }
-.dbai-menu-cell:hover, .dbai-menu-cell.active { background: var(--dbai-hover); }
+.dbai-menu-cell:hover, .dbai-menu-cell:focus-visible { background: var(--dbai-hover); }
 .dbai-cell-label { flex: none; white-space: nowrap; }
 .dbai-cell-value {
   flex: 1 1 auto;
@@ -761,42 +725,39 @@ html[data-scheme='dark'],
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: right;
-  color: var(--dbai-text-3);
+  color: var(--dbai-text-2);
 }
-.dbai-cell-chevron { flex: none; color: var(--dbai-text-3); font-size: 14px; line-height: 1; }
 .dbai-menu-config {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  border: 0;
-  border-top: 1px solid var(--dbai-border);
-  border-radius: 0 0 var(--dbai-r-sm) var(--dbai-r-sm);
-  background: transparent;
-  color: var(--dbai-brand);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+  color: var(--dbai-text-2);
   margin-top: 2px;
 }
-.dbai-menu-config:hover { background: var(--dbai-hover); }
 
-.dbai-menu-search { padding: 2px 2px 4px; }
-.dbai-menu-search input {
+.dbai-menu-search { flex: none; padding: 3px 4px 5px; }
+.dbai-model-menu .dbai-menu-search input {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 8px;
-  border: 1px solid var(--dbai-border);
+  padding: 5px 6px;
+  border: 0;
   border-radius: var(--dbai-r-sm);
-  background: var(--dbai-bg-2);
+  background: var(--dbai-bg-3);
   color: var(--dbai-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  caret-color: var(--dbai-brand);
 }
-.dbai-menu-search input:focus { outline: none; border-color: var(--dbai-brand); }
+.dbai-model-menu .dbai-menu-search input::placeholder { color: var(--dbai-text-2); }
 
-.dbai-menu-groups { display: flex; flex-direction: column; gap: 1px; }
+.dbai-model-menu:has(.dbai-menu-results) { overflow: hidden; }
+.dbai-menu-results { min-height: 0; overflow-y: auto; }
+.dbai-menu-group + .dbai-menu-group { margin-top: 4px; }
+.dbai-menu-group-label {
+  padding: 4px 8px 2px;
+  color: var(--dbai-text-2);
+  font-size: 11px;
+  line-height: 16px;
+}
 .dbai-menu-option {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -811,8 +772,7 @@ html[data-scheme='dark'],
   text-align: left;
   width: 100%;
 }
-.dbai-menu-option:hover, .dbai-menu-option.active { background: var(--dbai-hover); }
-.dbai-menu-option.selected { background: var(--dbai-brand-soft); }
+.dbai-menu-option:hover, .dbai-menu-option:focus-visible, .dbai-menu-option[data-highlighted] { background: var(--dbai-hover); }
 .dbai-option-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 1px; }
 .dbai-option-name {
   font-size: 13px;
@@ -829,44 +789,35 @@ html[data-scheme='dark'],
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dbai-option-check { flex: 0 0 14px; text-align: center; color: var(--dbai-brand); font-size: 12px; }
+.dbai-option-check { display: grid; place-items: center; flex: 0 0 16px; color: var(--dbai-text); }
 .dbai-menu-empty { padding: 10px; color: var(--dbai-text-3); font-size: 12px; text-align: center; }
 
-/* 发送/停止：图标按钮，与工具行其他控件等高 */
 .dbai-send, .dbai-stop {
   flex: none;
-  height: 28px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: none;
-  border-radius: var(--dbai-r-sm);
-  font-size: 12px;
+  border-radius: 50%;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: inherit;
-}
-.dbai-send {
-  width: 32px;
-  padding: 0;
   background: var(--dbai-brand);
   color: var(--dbai-on-brand);
 }
-.dbai-send:hover { background: var(--dbai-brand-hover); }
-.dbai-send:disabled { opacity: 0.45; cursor: default; }
-.dbai-stop {
-  padding: 0 12px;
-  background: var(--dbai-bg-3);
-  color: var(--dbai-text);
-  border: 1px solid var(--dbai-border-strong);
+.dbai-send:not(:disabled):hover, .dbai-stop:hover { background: var(--dbai-brand-hover); }
+.dbai-send:disabled { opacity: 0.4; cursor: default; }
+
+:is(.dbai-panel, .dbai-model-menu, .dbai-dropdown) :is(button, input, textarea, select, summary, a):where(:not(.dbai-input)):focus-visible {
+  outline: 2px solid var(--dbai-brand);
+  outline-offset: -2px;
+  box-shadow: none;
 }
-/* 面板内 hidden 必须压过上面的 display:inline-flex：
-   发送/停止互斥切换靠 hidden 属性，若被 display 覆盖会两个按钮同时出现。 */
-.dbai-panel [hidden] { display: none !important; }
+.dbai-panel[hidden], .dbai-panel [hidden] { display: none !important; }
 
 /* ── 思考行（对齐 DSH ReasoningRow）── */
 .dbai-reason {
-  border-left: 2px solid color-mix(in srgb, var(--dbai-brand) 32%, transparent);
-  padding-left: 10px;
   margin: 2px 0 8px;
 }
 .dbai-reason-head {
@@ -875,14 +826,14 @@ html[data-scheme='dark'],
   gap: 6px;
   border: 0;
   background: none;
-  color: var(--dbai-text-3);
+  color: var(--dbai-text-2);
   font: inherit;
   font-size: 12px;
-  line-height: 20px;
+  line-height: 24px;
   padding: 0;
   cursor: pointer;
 }
-.dbai-reason-head:hover { color: var(--dbai-text-2); }
+.dbai-reason-head:hover { color: var(--dbai-text); }
 .dbai-reason-dot {
   width: 6px;
   height: 6px;
@@ -890,7 +841,6 @@ html[data-scheme='dark'],
   background: var(--dbai-text-3);
   flex: none;
 }
-.dbai-reason.open .dbai-reason-dot { background: var(--dbai-brand); }
 .dbai-reason-label { flex: none; }
 .dbai-reason-chevron {
   flex: none;
@@ -901,6 +851,7 @@ html[data-scheme='dark'],
 .dbai-reason.open .dbai-reason-chevron { transform: rotate(90deg); }
 .dbai-reason-body {
   margin-top: 4px;
+  margin-left: 22px;
   color: var(--dbai-text-2);
   font-size: 12.5px;
   line-height: 1.7;
@@ -917,8 +868,6 @@ html[data-scheme='dark'],
   max-height: 320px;
   overflow-y: auto;
   background: var(--dbai-menu);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
   border: 1px solid var(--dbai-border);
   border-radius: var(--dbai-r-md);
   box-shadow: var(--dbai-shadow);
@@ -926,6 +875,7 @@ html[data-scheme='dark'],
 }
 .dbai-dropdown-empty { margin: 8px 10px; font-size: 12px; color: var(--dbai-text-3); }
 /* 最近会话下拉（模型已迁到 composer 的 modelMenu.mjs，这里只留会话项） */
+.dbai-session-entry { display: flex; align-items: center; gap: 2px; }
 .dbai-session-item, .dbai-session-new {
   display: flex;
   width: 100%;
@@ -940,7 +890,7 @@ html[data-scheme='dark'],
   cursor: pointer;
   text-align: left;
 }
-.dbai-session-item { justify-content: space-between; }
+.dbai-session-item { min-width: 0; justify-content: space-between; }
 .dbai-session-item strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dbai-session-item small { display: block; color: var(--dbai-text-3); font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dbai-session-item > div { min-width: 0; flex: 1; }
@@ -951,9 +901,12 @@ html[data-scheme='dark'],
 .dbai-session-del {
   flex: none;
   color: var(--dbai-text-3);
-  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  padding: 3px 7px;
   border-radius: 4px;
   font-size: 13px;
+  cursor: pointer;
 }
 .dbai-session-del:hover { color: var(--dbai-danger); background: var(--dbai-hover); }
 .dbai-session-new { color: var(--dbai-brand); justify-content: center; }
@@ -1095,6 +1048,6 @@ html[data-scheme='dark'],
 /* ── 动画档位尊重 ── */
 @media (prefers-reduced-motion: reduce) {
   .dbai-fab, .dbai-fab.running,
-  .dbai-cursor, .dbai-tool-dot.running, .dbai-turn-chevron { animation: none !important; transition: none !important; }
+  .dbai-cursor, .dbai-tool-dot.running, .dbai-turn-chevron, .dbai-model-chevron { animation: none !important; transition: none !important; }
   .dbai-fab:hover { transform: none; }
 }

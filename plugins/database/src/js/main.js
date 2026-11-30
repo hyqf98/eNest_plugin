@@ -22,10 +22,11 @@ import {
   clipboardWrite
 } from './api.js'
 import { enhanceSelect } from './dropdown.js'
+import { helpDisclosure } from './helpDisclosure.js'
+import { initAiLauncher } from './ai/launcher.mjs'
 import {
   state,
   loadAll,
-  persistNow,
   flushPendingPersist,
   LIMITS,
   activeSession,
@@ -51,7 +52,7 @@ import {
   uid
 } from './store.js'
 import { SqlEditor } from './monacoEditor.js'
-import { mountPaper, watchPaperChanges } from './paper-theme.js'
+import { applyPaper, mountPaper, watchPaperChanges } from './paper-theme.js'
 import { completionDialect, createCompletionConsoleLifecycle } from '@db/sql-intelligence/runtime/consoleLifecycle.js'
 import { createCatalogReader } from '@db/sql-intelligence/metadata/CatalogReader.js'
 import { DatabaseWorkbench } from './workbench.js'
@@ -90,7 +91,7 @@ import { openCtxMenu, closeCtxMenu } from './ctxMenu.js'
 import { bindIconTips } from './tips.js'
 import { driverDescriptor, driverUsesSqlSyntax, replaceDriverDirectory, loadDriverPreferences, refreshDriverPreferences, saveDriverPreferences } from './driverDirectory.js'
 import { replaceRegisteredDialects } from '@db/sql-intelligence/dialects/registry.js'
-import { importLegacyRedisConnection, openDriverMarket, openDriverSettings, openDriverSettingsPage, openExtensionView } from '@enest/workbench-market'
+import { hasDriverSettings, importLegacyRedisConnection, openDriverMarket, openDriverSettings, openDriverSettingsPage, openExtensionView, selectDriverSetting } from '@enest/workbench-market'
 
 const $ = (sel) => document.querySelector(sel)
 /** 本模块由 view.js 动态 import，模块顶层的 DOM 查询可能早于 React 提交外壳。 */
@@ -104,6 +105,7 @@ const dom = {
   editorHost: $('#editor-host'),
   results: $('#results'),
   resizerBottom: $('#resizer-bottom'),
+  resizerRight: $('#resizer-right'),
   rightPanel: $('#right-panel'),
   modalRoot: $('#modal-root'),
   toastLocal: $('#local-toast')
@@ -117,7 +119,7 @@ function refreshDom() {
   for (const [key, selector] of Object.entries({
     app: '#app', side: '#side', sideToggle: '#side-toggle', topMore: '#top-more',
     editorTabs: '#editor-tabs', toolbar: '#toolbar', editorHost: '#editor-host',
-    results: '#results', resizerBottom: '#resizer-bottom', rightPanel: '#right-panel',
+    results: '#results', resizerBottom: '#resizer-bottom', resizerRight: '#resizer-right', rightPanel: '#right-panel',
     modalRoot: '#modal-root', toastLocal: '#local-toast'
   })) dom[key] = $(selector)
   return dom
@@ -211,7 +213,11 @@ function activateTabContext(tab) {
   captureVisibleGrid()
   if (tab?.consoleId) {
     const session = state.sessions.find((item) => item.id === tab.consoleId)
-    if (session) { setActiveSession(session.id); if (tab.editorId) session.activeEditorId = tab.editorId }
+    if (session) {
+      if (state.activeSessionId !== session.id) setActiveSession(session.id)
+      state.selectedConnectionId = session.connectionId
+      if (tab.editorId) session.activeEditorId = tab.editorId
+    }
   }
   renderEditorValue(); renderResultTabs(); renderToolbar(); renderRightPanel(); side?.render()
 }
@@ -438,6 +444,7 @@ function menuItems(pairs) {
 
 async function boot() {
   refreshDom()
+  applyPaper('auto')
   bindIconTips()
   let schemaTaskConnectionId = null
   document.addEventListener('database-task-changed', () => {
@@ -515,7 +522,7 @@ async function boot() {
   })
 
   side = new SidePanel(dom.side, {
-    onSideAction: (tab) => void onSideAction(tab),
+    onNewConnection: () => openConnectionForm(),
     onSelectSession: (id) => selectSession(id),
     onSessionAction: (id, act) => void onSessionAction(id, act),
     onSelectConnection: (id) => {
@@ -523,7 +530,6 @@ async function boot() {
       side.render()
     },
     onConnectionAction: (id, act) => onConnectionAction(id, act),
-    onConnectionContext: (id, ev) => void connectionContext(id, ev),
     onOpenDriverMarket: () => void showDriverMarket(),
     onOpenDriverSettings: id => void showDriverSettings(id),
     onImportLegacyRedis: () => void importRedisConnection(),
@@ -546,6 +552,7 @@ async function boot() {
     onOpenTable: (node, conn) => openTableData(node, conn),
     onOpenObject: (node, conn, view) => openTableData(node, conn, view),
     onNavigate: (page) => workbench?.navigate(page),
+    onSettingsJump: (section, keyboard) => workbench?.jumpToSettingsSection(section, { fromSidebar: true, keyboard }),
     onTreeContext: (node, conn, ev) => void treeContext(node, conn, ev),
     onMetadataInvalidate: invalidateConnectionCompletion
   })
@@ -579,6 +586,7 @@ async function boot() {
     isConnected: currentConnected,
     execute, cancel: cancelQuery, save: saveSessionNow, export: openExportMenu, message: showLocalToast,
     newConnection: openConnectionForm, openDriverSettings: showDriverSettings, openDriverMarket: showDriverMarket,
+    refreshDriverDirectory,
     onPageChange: (page) => side?.setPage(page),
     browse: (node, connection, view = 'data', forceRefresh = false) => openTableData(node, connection || currentConnection(), view, forceRefresh),
     surfaceChanged: refreshResultSurface,
@@ -594,7 +602,6 @@ async function boot() {
     },
     transactionPending: session => transactionWrites.get(session?.id) || 0,
     gridAction, gridAvailable, gridFocused: () => !!document.activeElement?.closest?.('#results'),
-    getQueryContext: () => ({ session: currentSession(), editor: currentEditor() }),
     newQuick: async () => { await newSession(currentConnection()?.id); workbench.navigate('query') },
     connect: () => toggleConnect(false),
     selectConnection: async (id) => { await onConnectionAction(id, 'connect'); if (!currentConnected()) throw new Error('连接未成功，请检查连接配置') },
@@ -605,13 +612,7 @@ async function boot() {
   await registerPluginSettings()
   // loadAll 已完成、业务初始化后注册一次 MCP 工具面（MCP 冷启动页面隐藏，不能等 onEnter）
   void registerDatabaseMcp().catch(() => { /* 宿主不支持 MCP 或注册握手失败：静默降级为纯手操作 */ })
-  // AI 助手悬浮球：store 就绪后初始化（冷启动页面隐藏也可挂载；交互需页面可见）
-  try {
-    const { initAiPanel } = await import('./ai/panel.mjs')
-    await initAiPanel()
-  } catch (error) {
-    showLocalToast('AI 助手初始化失败：' + (error?.message || error), 'warn')
-  }
+  initAiLauncher({ onError: error => showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })
 
   applySidebarCollapsed(!!state.ui.sidebarCollapsed)
   dom.rightPanel.style.width = `${state.ui.rightWidth || 280}px`
@@ -776,11 +777,11 @@ function renderToolbar() {
 /** 顶栏 ⋯：执行 + 次要操作 */
 function openChromeMenu(ev) {
   if (!['query', 'object'].includes(activeWorkspaceTab()?.kind)) {
-    openCtxMenu(ev, [['new-connection', '新建连接'], ['driver-market', '驱动市场'], ['new-query', '新建查询'], ['documents', '查询文档'], ['history', '查询历史'], ['settings', '设置与快捷键']], (action) => {
+    openCtxMenu(ev, [['console', '查询控制台'], ['new-connection', '新建连接'], ['driver-market', '驱动市场'], ['new-query', '新建查询'], ['documents', '查询文档'], ['history', '查询历史'], ['settings', '设置与快捷键']], (action) => {
       if (action === 'new-connection') void openConnectionForm()
       else if (action === 'driver-market') void showDriverMarket()
       else if (action === 'new-query') void newQueryDocument()
-      else workbench.navigate(action === 'documents' ? 'documents' : action)
+      else void workbench.navigate(action)
     })
     return
   }
@@ -790,14 +791,15 @@ function openChromeMenu(ev) {
   const busy = !!state.runtime.executing
   const dirty = !!(grid && grid.pendingChanges().length)
   const items = menuItems([
+    ['console', '查询控制台'],
+    'sep',
     ['run-all', '执行整篇查询'],
     ['run-sel', '执行选区或当前语句'],
     ['explain', '执行计划'],
     busy ? ['cancel', '取消查询'] : null,
     'sep',
     ['connect', open ? '断开连接' : '连接'],
-    ['driver-market', '驱动市场'],
-    hasDriverSettings(descriptor?.id) ? ['driver-settings', `${descriptor.label} 驱动设置`] : null,
+    hasDriverSettings(descriptor) ? ['driver-settings', `${descriptor.label} 驱动设置`] : null,
     ...(descriptor?.views || []).filter(view => view.type === 'view').map(view => [`driver-view:${view.id}`, view.title]),
     ['save', '保存会话'],
     ['format', '注释'],
@@ -811,11 +813,11 @@ function openChromeMenu(ev) {
     !currentSession() ? ['new-session', '新建会话'] : null
   ])
   openCtxMenu(ev, items, (k) => {
-    if (k === 'run-all') void execute({ mode: 'all' })
+    if (k === 'console') void workbench.navigate('console')
+    else if (k === 'run-all') void execute({ mode: 'all' })
     else if (k === 'run-sel') void execute({ mode: 'selection' })
     else if (k === 'new-session') void newSession()
     else if (k === 'connect') void toggleConnect(false)
-    else if (k === 'driver-market') void showDriverMarket()
     else if (k === 'driver-settings') void showDriverSettings(conn?.driver)
     else if (k.startsWith('driver-view:')) void showDriverView(k.slice('driver-view:'.length))
     else if (k === 'save') void saveSessionNow()
@@ -963,7 +965,11 @@ function renderQuickResultBar(tab) {
   const remote = !!tab.browse && !quickDesktopPreview()
   const bar = document.createElement('div'); bar.className = 'wb-quick-results-bar'
   const expanded = document.querySelector('#app').dataset.quickResults === 'expanded'
-  bar.innerHTML = `<span>${remote ? '当前页' : '已加载'} ${tab.result.rows?.length || 0} 行${tab.result.truncated ? ' · 已截断' : ''}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn" data-copy-results title="复制${remote ? '服务器当前页' : '筛选后的已加载结果'}">复制</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
+  const resultMeta = [`${remote ? '当前页' : '已加载'} ${tab.result.rows?.length || 0} 行`]
+  if (tab.result.durationMs != null) resultMeta.push(`${tab.result.durationMs} ms`)
+  if (tab.result.truncated) resultMeta.push('已截断')
+  const description = esc(resultMeta.join(' · '))
+  bar.innerHTML = `<span class="wb-quick-results-meta" title="${description}">${description}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn" data-copy-results title="复制${remote ? '服务器当前页' : '筛选后的已加载结果'}">复制</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
   dom.results.prepend(bar)
   bar.querySelector('[data-expand-results]').onclick = () => { document.querySelector('#app').dataset.quickResults = expanded ? '' : 'expanded'; renderQuickResultBar(tab); editor.instance?.layout() }
   bar.querySelector('[data-copy-results]').onclick = async () => { const { cols, rows } = grid.getExportData('all'); const stringify = (value) => value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value); await clipboardWrite([cols.map((col) => col.name || col), ...rows].map((row) => row.map(stringify).join('\t')).join('\n')); showLocalToast('已复制当前结果', 'success') }
@@ -973,7 +979,7 @@ function renderQuickResultBar(tab) {
   const names = tab.result.columns.map((column) => column.name || column)
   const activeColumn = remote ? tab.quickFilter?.column || names[0] : names[Object.keys(grid.filters)[0] || 0]
   const activeText = remote ? tab.quickFilter?.text || '' : Object.values(grid.filters)[0] || ''
-  filter.innerHTML = `<select aria-label="Quick 筛选字段" data-quick-filter-column>${names.map((name) => `<option ${name === activeColumn ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select><input data-quick-filter-text aria-label="${remote ? '服务器' : '已加载结果'}包含文本" placeholder="包含文本 · ${remote ? '查询服务器' : '仅已加载数据'}" value="${esc(activeText)}"><button class="btn" type="submit" data-quick-filter-apply>${remote ? '添加筛选' : '筛选'}</button><button class="btn" type="button" data-quick-filter-clear title="清除所有筛选条件">清除</button>`
+  filter.innerHTML = `<select aria-label="Quick 筛选字段" data-quick-filter-column>${names.map((name) => `<option ${name === activeColumn ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select><input data-quick-filter-text aria-label="${remote ? '服务器' : '已加载结果'}包含文本" placeholder="包含文本" value="${esc(activeText)}"><button class="btn" type="submit" data-quick-filter-apply>${remote ? '服务器筛选' : '筛选'}</button><button class="btn" type="button" data-quick-filter-clear title="清除所有筛选条件">清除</button>`
   bar.after(filter)
   const apply = async () => {
     const column = filter.querySelector('select').value, text = filter.querySelector('input').value.trim()
@@ -1001,7 +1007,7 @@ function renderServerPager(tab) {
   const paging = tab.result.page || {}, request = tab.browse.request, rows = tab.result.rows?.length || 0
   const offset = paging.offset ?? request.offset, limit = paging.limit ?? request.limit
   const quickOrigin = tab.browse.surface === 'quick' || state.sessions.find((session) => session.id === tab.browse.consoleId)?.origin === 'quick' || workbench?.mode === 'quick'
-  bar.innerHTML = `<span title="${paging.stableOrder ? '稳定排序' : '无唯一排序，翻页结果可能变化'}">服务器分页 · ${offset + (rows ? 1 : 0)}–${offset + rows} 行${request.filters?.length ? ` · ${request.filters.length} 条件` : ''}</span><span class="muted">${paging.stableOrder ? '稳定排序' : '无唯一排序，翻页结果可能变化'}</span><span class="spacer"></span><button class="btn" data-server-filter>筛选${request.filters?.length ? ` (${request.filters.length})` : ''}</button><button class="btn" data-server-prev ${offset === 0 ? 'disabled' : ''}>上一页</button><button class="btn" data-server-next ${!paging.hasMore ? 'disabled' : ''}>下一页</button><select aria-label="服务器每页行数">${[50, 100, 200, ...(quickOrigin ? [] : [500, 1000])].map((size) => `<option ${size === limit ? 'selected' : ''}>${size}</option>`).join('')}</select><button class="btn" data-server-refresh>刷新</button><span class="muted">导出范围：当前页</span>`
+  bar.innerHTML = `<span>服务器 · ${offset + (rows ? 1 : 0)}–${offset + rows} 行</span>${paging.stableOrder ? '' : '<span class="muted">翻页顺序可能变化</span>'}<span class="spacer"></span><button class="btn" data-server-filter>筛选${request.filters?.length ? ` (${request.filters.length})` : ''}</button><button class="btn" data-server-prev ${offset === 0 ? 'disabled' : ''}>上一页</button><button class="btn" data-server-next ${!paging.hasMore ? 'disabled' : ''}>下一页</button><select aria-label="服务器每页行数">${[50, 100, 200, ...(quickOrigin ? [] : [500, 1000])].map((size) => `<option ${size === limit ? 'selected' : ''}>${size}</option>`).join('')}</select><button class="btn" data-server-refresh>刷新</button>`
   dom.results.append(bar)
   bar.querySelector('[data-server-prev]').onclick = () => void fetchTablePage(tab, { offset: Math.max(0, offset - (quickOrigin ? Math.min(200, limit) : limit)) })
   bar.querySelector('[data-server-next]').onclick = () => void fetchTablePage(tab, { offset: offset + limit })
@@ -1038,7 +1044,7 @@ function openServerFilters(tab) {
   let rows = structuredClone(tab.browse.request.filters || [])
   const names = tab.result.columns.map((col) => col.name)
   const operators = { eq: '等于', ne: '不等于', gt: '大于', gte: '大于等于', lt: '小于', lte: '小于等于', contains: '包含文本', in: '属于列表', 'is-null': '为空', 'not-null': '不为空' }
-  const modal = createDialog({ title: '服务器筛选', content: '<p class="muted">条件之间使用 AND；筛选会重新查询服务器。值支持 JSON 数字、布尔值、null、数组，其余作为文本。</p><div data-filters></div><div class="form-actions"><button class="btn" data-add-filter>添加条件</button><span class="spacer"></span><button class="btn primary" data-apply-filter>应用筛选</button></div><p data-error role="status"></p>' })
+  const modal = createDialog({ title: '服务器筛选', content: `<div data-filters></div>${helpDisclosure('筛选规则', '所有条件须同时满足。值可输入 JSON 数字、布尔值、null 或数组，其余按文本处理。')}<div class="form-actions"><button class="btn" data-add-filter>添加条件</button><span class="spacer"></span><button class="btn primary" data-apply-filter>应用筛选</button></div><p data-error role="status"></p>` })
   const render = () => {
     modal.body.querySelector('[data-filters]').innerHTML = rows.map((row, i) => `<div class="wb-filter-row" data-filter-index="${i}"><select data-prop="column" aria-label="筛选字段">${names.map((name) => `<option ${name === row.column ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select><select data-prop="operator" aria-label="条件">${Object.entries(operators).map(([id, label]) => `<option value="${id}" ${id === row.operator ? 'selected' : ''}>${label}</option>`).join('')}</select><input data-prop="value" aria-label="筛选值" value="${esc(typeof row.value === 'string' ? row.value : JSON.stringify(row.value ?? ''))}"><button class="btn" data-remove-filter="${i}" aria-label="删除条件">×</button></div>`).join('')
     modal.body.querySelectorAll('[data-prop]').forEach((input) => input.oninput = () => { let value = input.value; if (input.dataset.prop === 'value') { try { value = JSON.parse(value) } catch { /* text value */ } } rows[input.closest('[data-filter-index]').dataset.filterIndex][input.dataset.prop] = value })
@@ -1052,6 +1058,7 @@ function openServerFilters(tab) {
 function renderRightPanel() {
   const open = !!state.ui.rightOpen
   dom.rightPanel.hidden = !open
+  dom.resizerRight.hidden = !open
   if (!open) return
   const changes = grid?.pendingChanges?.() || []
   const ed = currentEditor()
@@ -1150,10 +1157,10 @@ function renderRightPanel() {
         ${lastItem.doc ? `<div class="doc-body">${esc(lastItem.doc)}</div>` : ''}
       </div>`
     } else {
-      body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无代码提示</strong><p class="pk-empty-hint">选择编辑器里的补全项后查看说明。</p></div>'
+      body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无代码提示</strong></div>'
     }
   } else {
-    body.innerHTML = rs?.ddl ? `<pre class="ddl">${esc(rs.ddl)}</pre>` : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无 DDL</strong><p class="pk-empty-hint">读取对象结构后查看定义。</p></div>'
+    body.innerHTML = rs?.ddl ? `<pre class="ddl">${esc(rs.ddl)}</pre>` : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无 DDL</strong></div>'
   }
 }
 
@@ -1190,19 +1197,58 @@ function zipCols(values) {
 
 /* ───────────── actions ───────────── */
 
+let driverLoadRevision = 0
+
+function driverReadMessage(denied) {
+  return denied ? '未获后台权限。在插件权限管理中允许本机 Node 后端后重试。' : '请重新读取驱动目录；若仍失败，请检查工作台是否需要更新。'
+}
+
+function setDriverDirectory(dialects, failure) {
+  state.runtime.dialects = dialects
+  state.runtime.driverError = failure
+  replaceDriverDirectory(dialects)
+  replaceRegisteredDialects(dialects)
+}
+
 async function loadDialects() {
+  const revision = ++driverLoadRevision
+  let dialects = []
+  let failure = ''
   try {
     const list = await DbHost.dialectsList()
-    state.runtime.dialects = Array.isArray(list) ? list : []
-    state.runtime.driverError = ''
-  } catch {
-    state.runtime.dialects = []
-    state.runtime.driverError = '无法读取已安装数据库驱动，请更新宿主或重试。'
+    if (!Array.isArray(list) || list.some(driver => typeof driver?.id !== 'string' || !driver.id || typeof driver.language !== 'string' || (driver.editor && typeof driver.editor !== 'object'))) throw new Error('无效的驱动目录')
+    dialects = list
+  } catch (error) {
+    failure = driverReadMessage(['PERM', 'permission-denied', 'needs-consent', 'interaction-required'].includes(error?.code) || /permission (?:denied|requires consent)/i.test(error?.message))
   }
-  replaceDriverDirectory(state.runtime.dialects)
-  replaceRegisteredDialects(state.runtime.dialects)
+  if (revision !== driverLoadRevision) return false
+  setDriverDirectory(dialects, failure)
   try { await refreshDriverPreferences(api?.storage) }
-  catch (error) { showLocalToast(`读取驱动设置失败：${error?.message || error}`, 'warn') }
+  catch (error) { if (revision === driverLoadRevision) showLocalToast(`读取驱动设置失败：${error?.message || error}`, 'warn') }
+  return revision === driverLoadRevision
+}
+
+async function refreshDriverDirectory() {
+  if (!await loadDialects()) return false
+  updateDriverViews()
+  return true
+}
+
+function updateDriverViews() {
+  for (const connection of state.connections) invalidateConnectionCompletion(connection.id, '驱动目录已更新')
+  editor?.setDialect(currentDialect())
+  renderAll()
+}
+
+async function syncDriverReadStatus(issue) {
+  if (issue) {
+    ++driverLoadRevision
+    const failure = driverReadMessage(issue.denied)
+    if (state.runtime.driverError === failure && !state.runtime.dialects.length) return
+    setDriverDirectory([], failure)
+    updateDriverViews()
+  } else if (!state.runtime.driverError || !await refreshDriverDirectory()) return
+  workbench.renderDriverSettings()
 }
 
 function extensionCall(method, args, options) {
@@ -1213,13 +1259,8 @@ function extensionCall(method, args, options) {
 async function showDriverMarket(onClose) {
   try {
     await workbench.openShellAnd(null, async () => {
-      const market = await openDriverMarket({ target: 'database', call: extensionCall, hasSettings: hasDriverSettings, onSettings: showDriverSettings, onChange: async () => {
-        await loadDialects()
-        for (const connection of state.connections) invalidateConnectionCompletion(connection.id, '驱动目录已更新')
-        editor?.setDialect(currentDialect())
-        side?.render()
-        renderAll()
-        workbench.renderDriverSettings()
+      const market = await openDriverMarket({ target: 'database', call: extensionCall, hasSettings: id => hasDriverSettings(driverDescriptor(id)), onSettings: showDriverSettings, onReadStatus: syncDriverReadStatus, onChange: async () => {
+        if (await refreshDriverDirectory()) workbench.renderDriverSettings()
       } })
       if (onClose) market.dialog.addEventListener('close', () => { void onClose().catch(error => showLocalToast(error.message, 'warn')) }, { once: true })
     })
@@ -1231,23 +1272,21 @@ async function offerDriverMarket(driver, onClose) {
   if (await requestDialog({ title: '需要数据库驱动', message: `${detail} 要打开驱动市场吗？`, confirm: '打开驱动市场' })) await showDriverMarket(onClose)
 }
 
-function hasDriverSettings(id) {
-  const driver = driverDescriptor(id)
-  return !!(driver?.settings?.length || driver?.views?.some(item => item.type === 'settings'))
-}
-
 async function showDriverSettings(id, viewId) {
   const driver = driverDescriptor(id)
-  if (!driver) return
-  const view = driver.views?.find(item => item.type === 'settings' && (viewId === undefined || item.id === viewId))
+  if (!hasDriverSettings(driver)) return
   const fields = driver.settings || []
-  if (!view && (viewId || !fields.length)) return
   const isCurrent = () => driverDescriptor(id) === driver
+  const assertCurrent = () => { if (!isCurrent()) throw new Error('驱动目录已改变，请重新打开设置') }
   const load = () => loadDriverPreferences(api?.storage, driver)
   const save = next => saveDriverPreferences(api?.storage, driver, next)
   try {
     await workbench.openShellAnd(null, async () => {
-      if (!isCurrent()) throw new Error('驱动目录已改变，请重新打开设置')
+      assertCurrent()
+      const entry = await selectDriverSetting(driver, viewId)
+      if (!entry) return
+      assertCurrent()
+      const { view } = entry
       if (view) await openDriverSettingsPage({ call: extensionCall, extensionId: id, view, fields, load, save, isCurrent })
       else await openDriverSettings({ title: `${driver.label} 驱动设置`, fields, values: await load(), onSave: save })
     })
@@ -1315,19 +1354,6 @@ async function newSession(connectionId) {
   openCurrentQuery()
   renderAll()
   return s
-}
-
-async function onSideAction(tab) {
-  if (tab === 'connections') await openConnectionForm()
-  else if (tab === 'sessions') await newSession()
-  else if (tab === 'tree') {
-    const conn = currentConnection()
-    if (conn) await side.refreshTree(conn)
-  } else if (tab === 'history') {
-    try { await persistNow(StorageKeys.queryHistory, []) } catch { return }
-    state.queryHistory = []
-    side.render()
-  }
 }
 
 async function onSessionAction(id, act) {
@@ -1430,25 +1456,6 @@ async function testConnectionById(id) {
   } catch (e) {
     showLocalToast(hostLag(e) ? '功能未就绪' : String(e.message || e), 'warn')
   }
-}
-
-function connectionContext(id, ev) {
-  state.selectedConnectionId = id
-  const conn = getConnection(id)
-  openCtxMenu(
-    ev,
-    [
-      ['open', '连接'],
-      ['edit', '编辑'],
-      ['copy', '复制'],
-      ['readonly', conn?.readOnly ? '取消只读' : '设为只读'],
-      ['del', '删除', { danger: true }],
-      'sep',
-      ['test', '测试连接'],
-      ['export', '导出配置']
-    ],
-    (k) => void onConnectionAction(id, k)
-  )
 }
 
 function editorTabContext(editorId, ev, consoleId) {
@@ -1990,7 +1997,7 @@ function kvToOptions(rows) {
 }
 
 async function openConnectionForm(existing, seed) {
-  const dialects = state.runtime.dialects
+  let dialects = state.runtime.dialects
   const driver = existing?.driver || seed?.driver || dialects[0]?.id
   if (!driverDescriptor(driver)) {
     return offerDriverMarket(driver, async () => {
@@ -2003,40 +2010,51 @@ async function openConnectionForm(existing, seed) {
     const declared = driverDescriptor(id)?.connectionFields
     return Array.isArray(declared) ? declared.filter(field => /^[a-z][a-zA-Z0-9_]{0,63}$/.test(field.key) && !/password|secret|token|api.?key|^(file|readOnly|requireConfirm)/i.test(field.key) && typeof field.label === 'string') : []
   }
-  let fields = getFields(c.driver)
+  const fields = getFields(c.driver)
+  let selectedDriver = c.driver
+  const driverDrafts = new Map()
   let kvRows = optionsToKv(Object.fromEntries(Object.entries(c.options || {}).filter(([key]) => !fields.some(field => field.key === key) && !['file', 'filePath', 'sqlitePath'].includes(key))))
   const value = (key) => esc(c.options?.[key] ?? c[key] ?? '')
   const modal = createDialog({ title: existing ? '编辑连接' : '新建连接', className: 'wb-connection-dialog', content: `
     <div class="form-grid">
-      <h3 class="span2 form-section-title">基本信息</h3>
-      <label class="span2">名称<input data-k="name" value="${value('name')}" placeholder="例如：订单库 · 开发"></label>
-      <label>数据库类型<select data-k="driver" ${existing || seed ? 'disabled' : ''}>${dialects.map((d) => `<option value="${esc(d.id)}" ${c.driver === d.id ? 'selected' : ''}>${esc(d.label || d.id)}</option>`).join('')}</select></label>
+      <label>名称<input data-k="name" value="${value('name')}"></label>
       <label>环境<select data-k="env">${Object.entries({ dev: '开发', staging: '预发', prod: '生产', test: '测试' }).map(([id, label]) => `<option value="${id}" ${c.env === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-      <p class="span2 muted" data-description></p>
-      <label data-f="net">主机<input data-k="host" value="${value('host')}" placeholder="127.0.0.1"></label>
-      <label data-f="net">端口<input data-k="port" type="number" min="1" max="65535" value="${value('port')}"></label>
+      <div class="form-driver" data-el="driver-field"><label>数据库类型<select data-k="driver" ${existing || seed ? 'disabled' : ''}>${dialects.map((d) => `<option value="${esc(d.id)}" ${c.driver === d.id ? 'selected' : ''}>${esc(d.label || d.id)}</option>`).join('')}</select></label>${!existing && !seed ? '<button type="button" class="btn" data-act="driver-market">驱动市场</button>' : ''}</div>
       <label data-f="net">数据库 / Keyspace<input data-k="database" value="${value('database')}"></label>
+      <p class="span2 form-driver-help muted" data-description hidden></p>
+      <label data-f="net">主机<input data-k="host" value="${value('host')}"></label>
+      <label data-f="net">端口<input data-k="port" type="number" min="1" max="65535" value="${value('port')}"></label>
       <label data-f="net">用户名<input data-k="username" value="${value('username')}" autocomplete="off"></label>
-      <h3 class="span2 form-section-title" data-f="net">身份与安全</h3>
-      <label class="span2" data-f="net">密码 / Token<input data-k="secret" type="password" autocomplete="new-password" placeholder="${c.secretRef ? '已保存，留空保留' : '仅保存在本机凭据库'}"></label>
-      <label class="span2" data-f="file">数据库文件<div class="row"><input data-k="fileLabel" readonly value="${esc(c.fileLabel || c.filePath || c.sqlitePath || '')}" placeholder="通过宿主选择文件并授权"><button class="btn" data-act="pick-sqlite">选择文件</button><button class="btn" data-act="create-sqlite">新建文件</button></div></label>
+      <label data-f="net">密码 / Token<input data-k="secret" type="password" autocomplete="new-password"${c.secretRef ? ' placeholder="已保存，留空保留"' : ''}></label>
+      <div class="span2 row form-file" data-f="file"><label>数据库文件<input data-k="fileLabel" readonly value="${esc(c.fileLabel || c.filePath || c.sqlitePath || '')}"></label><button type="button" class="btn" data-act="pick-sqlite">选择文件</button><button type="button" class="btn" data-act="create-sqlite">新建文件</button></div>
       <div class="span2 form-grid" data-el="driver-fields"></div>
       <div class="form-check-row span2"><label><input data-k="readOnly" type="checkbox" ${c.readOnly ? 'checked' : ''}> 只读</label><label><input data-k="favorite" type="checkbox" ${c.favorite ? 'checked' : ''}> 收藏</label></div>
-      <details class="span2"><summary>高级选项与备注</summary><label>备注<input data-k="note" value="${value('note')}"></label><p class="muted">驱动选项支持字符串、数字、布尔值和 JSON。密码、Token 请使用上方凭据字段。</p><div data-el="kv"></div><button class="btn" data-act="kv-add">添加选项</button></details>
-    </div><p class="hint" data-el="form-hint" role="status"></p><div class="form-actions"><button class="btn" data-act="test">测试连接</button><button class="btn" data-act="clear-secret" ${c.secretRef ? '' : 'disabled'}>清除密码</button><span class="spacer"></span><button class="btn" data-act="close">取消</button><button class="btn primary" data-act="save">保存</button></div>` })
-  const root = modal.body, get = (key) => root.querySelector(`[data-k=${key}]`), hint = root.querySelector('[data-el=form-hint]')
+      <details class="span2"><summary>高级选项与备注</summary><div class="form-advanced-content"><label>备注<input data-k="note" value="${value('note')}"></label><div data-el="kv"></div><button type="button" class="btn" data-act="kv-add">添加选项</button>${helpDisclosure('选项填写说明', '值支持文本、数字、布尔值与 JSON。密码和 Token 请填写在凭据字段，不要写入高级选项。')}</div></details>
+    </div><footer class="form-actions wb-connection-footer"><p class="hint" data-el="form-hint" role="status"></p><button type="button" class="btn" data-act="test">测试连接</button>${c.secretRef ? '<button type="button" class="btn" data-act="clear-secret">清除密码</button>' : ''}<div class="wb-connection-submit"><button type="button" class="btn" data-act="close">取消</button><button type="button" class="btn primary" data-act="save">保存</button></div></footer>` })
+  const root = modal.body, footer = root.querySelector('.wb-connection-footer')
+  modal.dialog.append(footer)
+  const get = (key) => root.querySelector(`[data-k=${key}]`), hint = footer.querySelector('[data-el=form-hint]')
   const fail = (message) => { hint.textContent = message; hint.classList.add('hint-error') }
   const renderKv = () => { root.querySelector('[data-el=kv]').innerHTML = kvRows.map((row, i) => `<div class="kv-row"><input data-index="${i}" data-part="key" value="${esc(row.key)}" placeholder="选项名"><input data-index="${i}" data-part="value" value="${esc(row.value)}" placeholder="值"><button class="btn" data-remove="${i}" aria-label="删除选项">×</button></div>`).join(''); root.querySelectorAll('[data-index]').forEach((input) => input.oninput = () => kvRows[input.dataset.index][input.dataset.part] = input.value); root.querySelectorAll('[data-remove]').forEach((button) => button.onclick = () => { kvRows.splice(Number(button.dataset.remove), 1); renderKv() }) }
-  const sync = () => {
+  const rememberDriverDraft = () => {
+    if (!selectedDriver) return
+    const options = new Map([...root.querySelectorAll('[data-driver-option]')].map(input => [input.dataset.driverOption, { type: input.type, value: input.type === 'checkbox' ? input.checked : input.value }]))
+    driverDrafts.set(selectedDriver, { options, port: get('port').value })
+  }
+  const sync = (draftFields) => {
     const selected = get('driver').value, descriptor = driverDescriptor(selected), file = descriptor?.transport === 'file'
     const visible = { file, net: !file }
     root.querySelectorAll('[data-f]').forEach((field) => field.hidden = !visible[field.dataset.f])
-    root.querySelector('[data-description]').textContent = descriptor?.capabilities?.connect?.reason || `${descriptor?.language || 'SQL'} · ${file ? '本地文件' : descriptor?.transport || '数据库原生协议'}。连接后按驱动能力显示可用操作。`
-    fields = getFields(selected)
-    root.querySelector('[data-el=driver-fields]').innerHTML = fields.map(field => {
-      const initial = selected === c.driver ? c.options?.[field.key] : undefined
+    root.querySelector('[data-el=driver-field]').classList.toggle('span2', !!file)
+    const description = root.querySelector('[data-description]')
+    description.textContent = descriptor?.capabilities?.connect?.reason || (!descriptor ? '请选择已启用的数据库驱动。' : '')
+    description.hidden = !description.textContent
+    root.querySelector('[data-el=driver-fields]').innerHTML = getFields(selected).map(field => {
+      const previous = draftFields?.get(field.key)
+      const type = field.type === 'checkbox' || field.type === 'number' ? field.type : 'text'
+      const initial = previous?.type === type ? previous.value : selected === c.driver ? c.options?.[field.key] : undefined
       const key = esc(field.key), label = esc(field.label)
-      return field.type === 'checkbox' ? `<label><input type="checkbox" data-driver-option="${key}" ${initial === true ? 'checked' : ''}> ${label}</label>` : `<label>${label}<input type="${field.type === 'number' ? 'number' : 'text'}" data-driver-option="${key}" value="${esc(initial ?? '')}" placeholder="${esc(field.placeholder || '')}"></label>`
+      return field.type === 'checkbox' ? `<label class="form-option-check"><input type="checkbox" data-driver-option="${key}" ${initial === true ? 'checked' : ''}> ${label}</label>` : `<label>${label}<input type="${field.type === 'number' ? 'number' : 'text'}" data-driver-option="${key}" value="${esc(initial ?? '')}" placeholder="${esc(field.placeholder || '')}"></label>`
     }).join('')
     hint.textContent = ''; hint.classList.remove('hint-error')
   }
@@ -2058,13 +2076,51 @@ async function openConnectionForm(existing, seed) {
     for (const key of ['uri', 'endpoint']) if (form.options[key]) { let parsed; try { parsed = new URL(form.options[key]) } catch { throw new Error(`${key === 'uri' ? '连接 URI' : 'HTTP 端点'}格式不正确`) } if (parsed.password || [...parsed.searchParams.keys()].some((name) => /password|token|secret|api.?key/i.test(name))) throw new Error('连接地址中不能包含密码或 Token，请移至凭据字段') }
     if (Object.keys(form.options).some((key) => /password|token|secret|api.?key|^(file|filePath|sqlitePath)$/i.test(key))) throw new Error('高级选项不能保存密码、Token 或本地文件路径，请使用对应授权字段')
   }
-  root.querySelector('[data-act=close]').onclick = modal.close
+  footer.querySelector('[data-act=close]').onclick = modal.close
+  root.querySelector('[data-act=driver-market]')?.addEventListener('click', () => void showDriverMarket(async () => {
+    if (!modal.dialog.open || dialects === state.runtime.dialects) return
+    const select = get('driver'), selected = select.value
+    rememberDriverDraft()
+    dialects = state.runtime.dialects
+    select.replaceChildren(...dialects.map(driver => new Option(driver.label || driver.id, driver.id)))
+    if (!driverDescriptor(selected)) {
+      const placeholder = new Option('请选择数据库类型', '')
+      placeholder.disabled = true
+      select.prepend(placeholder)
+      get('port').value = ''
+    }
+    select.value = driverDescriptor(selected) ? selected : ''
+    selectedDriver = select.value
+    sync(driverDrafts.get(selectedDriver)?.options)
+  }))
   root.querySelector('[data-act=kv-add]').onclick = () => { kvRows.push({ key: '', value: '' }); renderKv() }
-  get('driver').onchange = () => { get('port').value = driverDescriptor(get('driver').value)?.defaultPort ?? ''; sync() }
+  get('driver').onchange = () => {
+    rememberDriverDraft()
+    selectedDriver = get('driver').value
+    const draft = driverDrafts.get(selectedDriver)
+    get('port').value = draft?.port ?? driverDescriptor(selectedDriver)?.defaultPort ?? ''
+    sync(draft?.options)
+  }
   get('readOnly').onchange = () => { c.fileHandleId = undefined }
   root.querySelector('[data-act=create-sqlite]').onclick = async () => { try { const picked = await DbHost.pickSqliteFile({ createIfMissing: true }); if (picked?.id) { c.fileHandleId = picked.id; c.createIfMissing = true; get('readOnly').checked = false; get('fileLabel').value = picked.displayPath || picked.name } } catch (error) { fail(error.message) } }
   root.querySelector('[data-act=pick-sqlite]').onclick = async () => { try { const picked = await DbHost.pickSqliteFile({ readOnly: get('readOnly').checked }); if (picked?.id) { c.fileHandleId = picked.id; get('fileLabel').value = picked.displayPath || picked.name } } catch (error) { fail(error.message) } }
-  root.querySelector('[data-act=clear-secret]').onclick = async (event) => { try { await Vault.remove(c.secretRef); c.secretRef = ''; event.target.disabled = true; hint.textContent = '已清除保存的凭据' } catch (error) { fail(`清除失败：${error.message}`) } }
+  footer.querySelector('[data-act=clear-secret]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    try {
+      await Vault.remove(c.secretRef)
+      c.secretRef = ''
+      const secret = get('secret')
+      secret.removeAttribute('placeholder')
+      hint.classList.remove('hint-error')
+      hint.textContent = '已清除保存的凭据'
+      if (modal.dialog.open) (secret.offsetParent ? secret : get('name')).focus()
+      button.remove()
+    } catch (error) {
+      button.disabled = false
+      fail(`清除失败：${error.message}`)
+    }
+  })
   const submit = async (test, button) => {
     button.disabled = true; hint.classList.remove('hint-error')
     try {
@@ -2087,8 +2143,8 @@ async function openConnectionForm(existing, seed) {
       }
     } catch (error) { fail(error.message || String(error)) } finally { button.disabled = false }
   }
-  root.querySelector('[data-act=test]').onclick = (event) => void submit(true, event.target)
-  root.querySelector('[data-act=save]').onclick = (event) => void submit(false, event.target)
+  footer.querySelector('[data-act=test]').onclick = (event) => void submit(true, event.currentTarget)
+  footer.querySelector('[data-act=save]').onclick = (event) => void submit(false, event.currentTarget)
   renderKv(); sync(); get('name').focus()
 }
 
@@ -2100,7 +2156,7 @@ function bindChrome() {
 
 function bindResizers() {
   bindDockResize($('#resizer-bottom'), dom.results, { axis: 'y', min: 120, max: 650, invert: true, onChange: (v) => setUiPref('bottomHeight', v) })
-  bindDockResize($('#resizer-right'), dom.rightPanel, { min: 220, max: 600, invert: true, onChange: (v) => setUiPref('rightWidth', v) })
+  bindDockResize(dom.resizerRight, dom.rightPanel, { min: 220, max: 600, invert: true, onChange: (v) => setUiPref('rightWidth', v) })
 }
 
 function showLocalToast(message, type = 'info') {

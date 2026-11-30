@@ -2,10 +2,22 @@
    Root palettes are standalone fallbacks; host inline values win without self-reference.
    SQL syntax and driver colors remain distinct data categories, not UI accents. */
 
-/* 悬停提示由 JS 浮动层渲染（body fixed），此处仅保留占位，避免 CSS 气泡被 overflow 裁切 */
-[data-tip] { position: relative; }
-[data-tip]::after { content: none !important; }
-.enest-float-tip { box-sizing: border-box; }
+.enest-float-tip {
+  position: fixed;
+  z-index: 2147483000;
+  max-width: 280px;
+  padding: 5px 8px;
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 11px/1.45 var(--font);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .1s ease;
+}
 
 :root {
   color-scheme: light;
@@ -19,7 +31,7 @@
   --border-strong: color-mix(in srgb, var(--text) 14%, transparent);
   --text: #0f1420;
   --text-2: #5c6578;
-  --text-3: #8b93a5;
+  --text-3: #5d6777;
   --accent: #1a1f2e;
   --accent-contrast: var(--surface);
   --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -40,12 +52,12 @@
   --shadow-soft: 0 1px 2px color-mix(in srgb, var(--db-scrim) 4%, transparent), 0 8px 24px color-mix(in srgb, var(--db-scrim) 5%, transparent);
   --shadow-float: 0 16px 40px color-mix(in srgb, var(--db-scrim) 12%, transparent);
 
-  --font: "Inter", "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font: var(--wb-ui-font, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --mono: var(--wb-mono-font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
   --font-mono: var(--mono);
 
-  --row-hover: color-mix(in srgb, var(--accent) 6%, transparent);
-  --row-sel: var(--accent-soft);
+  --row-hover: var(--wb-row-hover, color-mix(in srgb, var(--text) 5%, transparent));
+  --row-sel: var(--wb-selection, var(--accent-soft));
 
   /* 品牌层：宿主注入 --accent 后自动跟随主题强调色（api.js 亦会映射 --brand） */
   --brand: var(--accent);
@@ -87,7 +99,7 @@ html[data-scheme="dark"] {
   --border-strong: color-mix(in srgb, var(--text) 16%, transparent);
   --text: #f3f5f9;
   --text-2: #b4bdcf;
-  --text-3: #7c879c;
+  --text-3: #a1adbf;
   --accent: #e8ecf4;
   --accent-contrast: var(--bg);
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -214,8 +226,8 @@ body {
   background: var(--text-3);
   flex-shrink: 0;
 }
-.ctx-chip .dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
-.ctx-chip .dot.busy { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.ctx-chip .dot.on { background: var(--ok); }
+.ctx-chip .dot.busy { background: var(--warn); }
 .driver-chip {
   display: inline-flex;
   align-items: center;
@@ -304,9 +316,7 @@ body {
   min-width: 0;
   border-top: 0;
 }
-.results:not([hidden]) {
-  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-}
+.results:not([hidden]) { border-top: 1px solid var(--wb-rule, var(--border)); }
 .results[hidden],
 .resizer.bottom[hidden] { display: none !important; }
 
@@ -315,21 +325,17 @@ body {
   width: var(--right-w);
   min-width: 220px;
   max-width: 320px;
-  border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: var(--wb-card-nav, var(--surface-2));
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* 毛玻璃已移除：纸面主题下是"纸"不是"玻璃"，且 backdrop-filter 会强制建立
-     合成层，长列表滚动时明显掉帧。paper-theme 层也覆盖了同一条，这里直接改源头。 */
-  box-shadow: none;
 }
 .right-panel[hidden] { display: none !important; }
 .right-tabs {
   display: flex;
   gap: 2px;
   padding: 8px;
-  border-bottom: 0;
+  border-bottom: 1px solid var(--wb-rule, var(--border));
 }
 .right-tabs button {
   appearance: none;
@@ -345,10 +351,9 @@ body {
 }
 .right-tabs button:hover { color: var(--text-2); background: var(--accent-soft); }
 .right-tabs button.active {
-  color: var(--text);
-  background: transparent;
+  color: var(--accent);
+  background: var(--row-sel);
   font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--brand, var(--accent));
 }
 .right-tabs button[data-rp="close"] {
   flex: 0 0 auto;
@@ -390,8 +395,7 @@ body {
   font-weight: 600;
 }
 .btn.primary:hover:not(:disabled) {
-  filter: brightness(1.05);
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 93%, var(--text));
   border-color: var(--accent);
   color: var(--accent-contrast);
 }
@@ -437,11 +441,15 @@ body {
 .muted.sm, .sm { font-size: 11px; }
 .spacer { flex: 1; }
 .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   color: var(--text-3);
   text-align: center;
-  padding: 20px 12px;
+  padding: 24px 14px;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.55;
 }
 .empty.sm { padding: 10px; font-size: 11px; }
 
@@ -450,7 +458,7 @@ body {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: 4px;
   font-size: 11px;
   background: var(--surface-2);
   color: var(--text-2);
@@ -481,10 +489,9 @@ body {
 }
 .tab:hover { background: var(--accent-soft); color: var(--text-2); }
 .tab.active {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: var(--shadow-soft);
-  font-weight: 500;
+  color: var(--accent);
+  background: var(--row-sel);
+  font-weight: 600;
 }
 
 .tab-x {
@@ -715,7 +722,7 @@ body {
 .th.sel, .td.sel, .th.idx, .td.idx { padding-left: 4px; padding-right: 4px; }
 .th.sel input[type='checkbox'], .td.sel input[type='checkbox'],
 .th.sel .row-check, .td.sel .row-check { flex-shrink: 0; margin: 0; width: 14px; height: 14px; }
-.th .col-type { color: var(--text-3); font-weight: 400; font-size: 10px; }
+.th .col-type { color: var(--text-3); font-family: var(--font-mono); font-weight: 400; font-size: 10px; }
 .pk { color: var(--warn); font-size: 10px; font-weight: 700; }
 .row-clean { background: transparent; }
 .row-dirty {
@@ -768,7 +775,6 @@ body {
   outline: none;
   min-width: 80px;
   border-radius: 4px;
-  box-shadow: var(--shadow-soft);
 }
 
 /* right panel content */
@@ -797,8 +803,8 @@ body {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
 }
 .form-grid label {
   display: flex;
@@ -813,8 +819,6 @@ body {
    原先只有 120px 宽，在 254px 的格子里右边空出一大块，与同行的输入框不齐。 */
 .form-grid .pk-select { width: 100%; min-width: 0; }
 .form-grid .pk-select .pk-select-trigger { width: 100%; max-width: none; }
-/* 跨满整行。原规则只写 `label.span2`，而分区标题是 <div class="span2 form-section-title">，
-   命不中，于是「身份与安全」被排进 254px 的左格、挤在「用户名」下面。按 class 判定，不看标签名。 */
 .form-grid > .span2 { grid-column: 1 / -1; }
 .form-grid input,
 .form-grid select,
@@ -822,27 +826,19 @@ body {
 .form-row input,
 .form-row select,
 .form-row textarea {
-  background: var(--surface-2);
-  border: 1px solid transparent;
+  background: var(--surface);
+  border: 1px solid var(--wb-field-border, var(--border-strong));
   color: var(--text);
   border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  padding: 4px 8px;
   font-size: 12.5px;
   outline: none;
   width: 100%;
   font-family: var(--font);
-  min-height: 32px;
+  min-height: var(--wb-control-size, 30px);
 }
+.form-grid input::placeholder, .form-row input::placeholder { color: var(--text-3); opacity: 1; }
 .form-grid input[type='color'] { padding: 2px; min-height: 32px; height: 32px; }
-.form-grid input:focus,
-.form-grid select:focus,
-.form-grid textarea:focus,
-.form-row input:focus,
-.form-row select:focus,
-.form-row textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  background: var(--surface);
-}
 .form-check-row {
   grid-column: 1 / -1;
   display: flex;
@@ -851,7 +847,7 @@ body {
   align-items: center;
   padding: 2px 0 0;
 }
-.form-check-row label {
+.form-check-row label, .form-grid .form-option-check {
   flex-direction: row !important;
   align-items: center;
   gap: 6px !important;
@@ -861,11 +857,12 @@ body {
   font-size: 12px;
   cursor: pointer;
 }
-.form-check-row input[type='checkbox'] {
+.form-check-row input[type='checkbox'], .form-option-check input[type='checkbox'] {
   width: 14px;
   height: 14px;
   min-height: 0;
   margin: 0;
+  padding: 0;
   accent-color: var(--accent);
 }
 .kv-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
@@ -905,7 +902,7 @@ body {
   margin: 0;
   accent-color: var(--accent);
 }
-.hint { margin-top: 8px; color: var(--text-3); font-size: 12px; word-break: break-all; min-height: 1em; }
+.hint { margin-top: 8px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 .hint.hint-error { color: var(--danger); }
 .field-group-title {
   grid-column: 1 / -1;
@@ -916,7 +913,7 @@ body {
 }
 .preview {
   background: var(--surface-2);
-  border: 0;
+  border: 1px solid var(--wb-rule, var(--border));
   border-radius: var(--radius-sm);
   padding: 10px;
   font-family: var(--font-mono);
@@ -939,8 +936,8 @@ body {
   overflow: auto;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--pk-radius, 8px) + 4px);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius, 10px);
   box-shadow: var(--shadow-float);
 }
 .ctx-menu button {
@@ -960,8 +957,7 @@ body {
   border-radius: calc(var(--pk-radius, 8px) - 3px);
   cursor: pointer;
 }
-.ctx-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.ctx-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ctx-menu button:hover:not(:disabled) { background: var(--row-hover); }
 .ctx-menu button.danger { color: var(--danger); }
 .ctx-menu button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .ctx-menu button:disabled { color: var(--text-2); opacity: 0.55; cursor: not-allowed; }
@@ -981,7 +977,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text);
   padding: 8px 14px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   font-size: 12px;
   z-index: 300;
   max-width: 70%;
@@ -995,25 +991,11 @@ body {
 #local-toast[data-type="warn"] { color: var(--warn); }
 #local-toast[data-type="error"] { color: var(--danger); }
 
-/* ══════════════════════════════════════════════════════════
-   Design v2 — 现代清爽工具风（Linear/Arc 方向）
-   追加层：品牌 accent、环境徽章、空状态、滚动条、focus ring
-   原则：颜色克制（色彩只用于状态与数据）、边框分层代替色块、
-        轻投影只上浮层、4px 网格、tabular-nums 数字
-   ══════════════════════════════════════════════════════════ */
-
-/* —— 品牌色：直接派生自主题 --accent（见文件顶部 :root 的 --brand 声明）；
-      壳子注入 --accent 后自动跟随，无需此处再写一套色值 —— */
-
-/* focus ring：统一 2px 品牌描边，替代浏览器默认 */
-:focus-visible {
-  outline: 2px solid transparent;
-  outline-offset: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
+:is(button, input, select, textarea, summary, [role='separator']):where(:not(.btn, .pk-btn, [class^='pk-'], .monaco-editor *, .ta, .dbai-panel *, .dbai-model-menu *, .dbai-dropdown *, .dbai-fab)):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: none;
 }
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
 
 /* —— 滚动条：细轨 + 透明拇指，hover 才显形 —— */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-3) 35%, transparent) transparent; }
@@ -1035,53 +1017,6 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
   letter-spacing: 0.04em;
 }
 
-/* —— topbar 连接 chip：品牌化状态点 —— */
-.ctx-chip .dot.on {
-  background: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
-}
-
-/* .btn.primary 已在基础层按 accent 定义，此处不再重复声明 */
-
-/* —— SQL/结果 Tab：活动态品牌下划线 —— */
-.tab.active { box-shadow: none; }
-.tab.active::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 10px;
-  right: 10px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--brand);
-}
-.tab { position: relative; }
-
-/* —— 空状态：图标 + 主操作引导 —— */
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 32px 16px;
-}
-.empty::before {
-  content: "";
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  background-image: radial-gradient(
-    circle at 50% 42%,
-    color-mix(in srgb, var(--text-3) 40%, transparent) 7px,
-    transparent 7.5px
-  );
-  margin-bottom: 2px;
-}
-.empty.sm { padding: 14px; font-size: 11px; }
-.empty.sm::before { display: none; }
-
 /* —— 结果网格：表头交互化 + 行号列弱化 —— */
 .th { cursor: default; }
 .head-row .th:first-child, .tr .td:first-child {
@@ -1094,13 +1029,7 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
 .grid-bar { gap: 6px; }
 .grid-bar .btn.xs { border-radius: var(--radius-xs); }
 
-/* —— 微交互：按钮按压物理感 —— */
-.btn, .btn.icon, .rail-btn, .tab, .ctx-menu button {
-  transition: background 0.12s, color 0.12s, transform 0.08s ease, filter 0.12s;
-}
-.btn:active:not(:disabled), .btn.icon:active, .rail-btn:active, .ctx-menu button:active {
-  transform: scale(0.97);
-}
+.tab, .ctx-menu button { transition: background-color 100ms ease, color 100ms ease; }
 
 /* —— 补全弹窗：kind 色点 → kind 缩写胶囊（更 IDE 感） —— */
 .comp-kind {
@@ -1119,12 +1048,6 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-/* —— resizer hover 品牌色 —— */
-.resizer:hover::after,
-.resizer:active::after {
-  background: color-mix(in srgb, var(--brand) 45%, transparent);
-}
-
 /* ========== 自定义下拉（替代原生 select，浮层挂 body 防裁切/遮挡） ========== */
 .cs-trigger {
   width: 100%;
@@ -1132,7 +1055,7 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-field-border, var(--border-strong));
   background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-sm);
@@ -1144,12 +1067,7 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
   min-width: 0;
 }
 .cs-trigger:hover { border-color: var(--border-strong); }
-.cs-trigger:focus-visible,
-.cs-trigger.open {
-  border-color: var(--border-strong);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  outline: none;
-}
+.cs-trigger.open { border-color: var(--accent); }
 .cs-trigger .cs-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1192,7 +1110,7 @@ textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 1
 }
 .cs-option:hover { background: var(--surface-2); }
 .cs-option.selected {
-  background: var(--accent-soft);
+  background: var(--row-sel);
   color: var(--accent);
 }
 .cs-option .cs-opt-label {

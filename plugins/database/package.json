@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5183 --strictPort",
     "build": "node ../../scripts/build-plugin.mjs com.github.eNest.database",
+    "backend": "node ../../scripts/build-backend.mjs com.github.eNest.database",
     "pack": "node ../../scripts/pack-plugin.mjs com.github.eNest.database",
     "parser:generate": "node scripts/generate-execution-parser.mjs",
     "parser:check": "node scripts/generate-execution-parser.mjs --check",
@@ -16,7 +17,6 @@
   },
   "dependencies": {
     "@a2ui/agent": "^0.1.0",
-    "@a2ui/markdown-it": "^0.2.2",
     "@a2ui/react": "^0.15.0",
     "@a2ui/web_core": "^0.15.0",
     "@enest/lxgw-font": "0.0.1",
@@ -26,6 +26,7 @@
     "@enest/workbench-view-host": "0.0.1",
     "echarts": "^5.6.0",
     "lossless-json": "^4.3.1",
+    "markdown-it": "^14.2.0",
     "mermaid": "^11.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -41,6 +42,15 @@
   },
   "enestBackend": {
     "entry": "backend/index.ts",
-    "dependencies": []
+    "dependencies": [],
+    "bundledExtensions": {
+      "target": "database",
+      "ids": ["mysql"]
+    }
+  },
+  "enest": {
+    "backend": {
+      "script": "backend"
+    }
   }
 }

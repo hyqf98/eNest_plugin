@@ -92,7 +92,6 @@ export function parseCsv(text, { delimiter = ',', hasHeader = true } = {}) {
 /** CSV 导入：选择来源、确认预览，再执行固定目标的导入任务。 */
 export function createImportWizard(_root, ctx = {}) {
   const modal = createDialog({ title: 'CSV 导入', className: 'wb-import-dialog', content: `
-    <p class="muted">选择来源并预览数据，确认目标表后执行导入。</p>
     <div class="form-grid">
       <label>目标表<input data-el="table" placeholder="Schema.表名" value="${escape(ctx.defaultTable || '')}" /></label>
       <label>分隔符<select data-el="delim"><option value=",">逗号 ,</option><option value=";">分号 ;</option><option value="tab">制表符 Tab</option></select></label>
@@ -107,14 +106,17 @@ export function createImportWizard(_root, ctx = {}) {
       <input type="hidden" data-el="fileHandleId" value="" />
     </div>
     <div class="form-actions"><button type="button" class="btn" data-act="preview">预览数据</button><span class="spacer"></span><button type="button" class="btn primary" data-act="run" disabled>确认导入</button></div>
-    <p class="hint" data-el="hint" role="status">尚未预览</p><pre class="preview" data-el="preview" aria-label="导入预览"></pre>` })
+    <p class="hint" data-el="hint" role="status"></p><pre class="preview" data-el="preview" aria-label="导入预览"></pre>` })
   const root = modal.body, $ = (name) => root.querySelector(`[data-el=${name}]`)
   const hint = $('hint'), run = root.querySelector('[data-act=run]')
   const close = () => modal.close()
   let previewSignature = '', busy = false
   enhanceSelect($('delim'))
   const read = () => ({ table: $('table').value.trim(), csvText: $('csv').value, fileHandleId: $('fileHandleId').value.trim(), delimiter: $('delim').value === 'tab' ? '\t' : $('delim').value, hasHeader: $('hasHeader').checked, conflict: $('upsert').checked ? 'upsert' : 'insert' })
-  const invalidate = () => { previewSignature = ''; run.disabled = true; hint.textContent = '来源或选项已修改，请重新预览' }
+  const invalidate = () => {
+    if (previewSignature) { hint.textContent = '来源或选项已修改，请重新预览'; $('preview').textContent = '' }
+    previewSignature = ''; run.disabled = true
+  }
   const available = () => { if (!ctx.sessionKey || ctx.isCurrent?.() === false) throw new Error('连接已断开，请重新连接后打开导入') }
   const payloadFor = (input) => ({ sessionKey: ctx.sessionKey, table: parseTableRef(input.table), options: { delimiter: input.delimiter, hasHeader: input.hasHeader, conflict: input.conflict }, ...(input.csvText ? { csvText: input.csvText } : { fileHandleId: input.fileHandleId }) })
   const setBusy = (value) => { busy = value; root.querySelectorAll('input,textarea,select,button').forEach(element => { element.disabled = value }); run.disabled = value || !previewSignature }

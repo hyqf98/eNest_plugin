@@ -69,6 +69,7 @@ test('packaged database: native file handles, driver management, settings frames
     await click('[data-nav-more]'); await click('.ctx-menu [data-k="new"]')
     await until('connection form', () => evaluate('!!document.querySelector("dialog[open] [data-k=driver]")'))
   }
+  const selectDriver = driver => evaluate(`(()=>{const field=document.querySelector('dialog[open] [data-k=driver]');field.value=${JSON.stringify(driver)};field.dispatchEvent(new Event('change',{bubbles:true}));return field.value})()`)
   async function openConnections() {
     if (await evaluate('document.querySelector(".nav-browser").hidden')) await click('[data-nav="console"]')
     const collapsed = await evaluate(`document.querySelector('#app').dataset.navCollapsed === 'true'`)
@@ -92,19 +93,20 @@ test('packaged database: native file handles, driver management, settings frames
     await until('database navigation', () => evaluate(`document.querySelector('[data-nav="settings"]')?.getClientRects().length`))
   }
   await launch()
-  await phase('empty workbench and local ZIP import through picker and native consent', async () => {
-    assert.deepEqual(await workbench('drivers.list'), [])
+  await phase('fresh offline workbench offers only its read-only bundled MySQL', async () => {
+    assert.deepEqual((await workbench('drivers.list')).map(driver => driver.id), ['mysql'])
+    const initial = (await call('extensions.state')).installed
+    assert.deepEqual(initial.map(({ id, builtin, source, enabled, trusted, installedBytes }) => ({ id, builtin, source, enabled, trusted, installedBytes })),
+      [{ id: 'mysql', builtin: true, source: 'builtin', enabled: true, trusted: true, installedBytes: 0 }])
+    await assert.rejects(call('extensions.uninstall', { id: 'mysql' }), /内置驱动只读/)
     await marketplace()
-    await button('已安装 (0)'); assert.match(await evaluate('document.querySelector(".dm-list").innerText'), /还没有安装/)
-    await button('导入 ZIP'); assert.deepEqual((await call('extensions.state')).installed, [])
-    await pick(await archive('mysql')); await button('导入 ZIP')
-    await until('installed MySQL row', () => evaluate(`document.querySelector('.dm-row strong')?.textContent`), value => value === 'MySQL')
-    const prompts = await app.evaluate(() => globalThis.driverTestPrompts)
-    assert.ok(prompts.some(item => /SHA-256：\p{ASCII_Hex_Digit}{64}/u.test(item.detail) && item.detail.includes('mysql')))
-    assert.match(await evaluate('document.querySelector(".dm-row").innerText'), /占用 [\d.]+ (KiB|MiB)/)
+    await button('已安装 (1)')
+    await until('bundled MySQL row', () => evaluate('document.querySelector(".dm-row")?.innerText'), text => /MySQL[\s\S]*内置/.test(text))
+    await button('导入 ZIP'); assert.deepEqual((await call('extensions.state')).installed, initial)
   })
   await phase('MySQL verified sandbox page reads, validates and writes settings without a connection', async () => {
     await button('设置'); await until('settings frame', () => evaluate('document.querySelector("#pool-size:not(:disabled)")?.value', 'frame'), value => value === '5')
+    assert.deepEqual(await evaluate(`(() => { const style = getComputedStyle(document.querySelector('fieldset')); return [style.display, style.borderTopStyle] })()`, 'frame'), ['grid', 'none'])
     assert.equal(await evaluate('typeof window.enest', 'frame'), 'undefined')
     assert.equal(await evaluate('document.querySelector("iframe.dm-settings-view").sandbox.value'), 'allow-scripts')
     const paper = await evaluate('document.documentElement.dataset.paper')
@@ -122,6 +124,12 @@ test('packaged database: native file handles, driver management, settings frames
     const frameUrl = await evaluate('document.querySelector("iframe.dm-settings-view").src')
     await closeSheet(); await until('released settings frame', () => evaluate('!document.querySelector("iframe.dm-settings-view")'))
     await until('revoked private endpoint', async () => { try { await fetch(frameUrl, { signal: AbortSignal.timeout(1500) }); return false } catch { return true } })
+    await pick(await archive('mysql')); await button('导入 ZIP')
+    await until('installed MySQL overlay', async () => (await call('extensions.state')).installed.find(driver => driver.id === 'mysql'),
+      item => item?.builtin === false && item.source === 'local' && item.trusted && Boolean(item.builtinVersion))
+    const prompts = await app.evaluate(() => globalThis.driverTestPrompts)
+    assert.ok(prompts.some(item => /SHA-256：\p{ASCII_Hex_Digit}{64}/u.test(item.detail) && item.detail.includes('mysql')))
+    await until('installed MySQL footprint', () => evaluate('document.querySelector(".dm-row")?.innerText'), text => /占用 [\d.]+ (KiB|MiB)/.test(text))
     await button('停用'); await until('disabled driver', async () => !(await workbench('drivers.list')).length)
     await button('启用'); await until('enabled driver', async () => (await workbench('drivers.list')).some(driver => driver.id === 'mysql'))
     await closeSheet(); await click('[data-driver-settings="mysql"][data-driver-settings-view=""]')
@@ -166,14 +174,15 @@ test('packaged database: native file handles, driver management, settings frames
     await call('extensions.uninstall', { id: 'sqlite' }); assert.ok((await readFile(file)).byteLength > 0)
     await assert.rejects(call('db.open', { config }), /SQLite|sqlite/i)
   })
-  await phase('application restart restores trust, files and settings; uninstallation removes the driver', async () => {
+  await phase('application restart restores overlay trust and settings; uninstallation restores the bundled driver', async () => {
     await app.close(); app = undefined; await launch()
     const installed = (await call('extensions.state')).installed
-    assert.deepEqual(installed.map(entry => entry.id), ['mysql']); assert.equal(installed[0].trusted, true)
+    assert.deepEqual(installed.map(entry => entry.id), ['mysql']); assert.equal(installed[0].trusted, true); assert.equal(installed[0].builtin, false)
     await marketplace(); await button('已安装 (1)'); await button('设置')
     await until('persisted native form', () => evaluate('document.querySelector("#pool-size:not(:disabled)")?.value', 'frame'), value => value === '7')
-    await closeSheet(); await button('卸载'); await until('uninstalled', async () => !(await call('extensions.state')).installed.length)
-    assert.deepEqual(await workbench('drivers.list'), [])
+    await closeSheet(); await button('恢复内置版'); await until('bundled MySQL restored', async () => (await call('extensions.state')).installed.find(entry => entry.id === 'mysql')?.builtin === true)
+    assert.ok(await app.evaluate(() => globalThis.driverTestPrompts.some(item => item.title === '恢复内置版' && item.detail.includes('SHA-256：'))))
+    assert.deepEqual((await workbench('drivers.list')).map(driver => driver.id), ['mysql'])
   })
   await phase('Redis connection form, sandboxed message browser and live listener against a loopback protocol fixture', async () => {
     const redis = await createRedisFixture()
@@ -181,7 +190,7 @@ test('packaged database: native file handles, driver management, settings frames
       await pick(await archive('redis')); await button('导入 ZIP')
       await until('Redis installed', async () => (await workbench('drivers.list')).some(driver => driver.id === 'redis'))
       await closeSheet(); await newConnection()
-      await until('Redis fields', () => evaluate(`document.querySelector('dialog [data-k="driver"]')?.value`), driver => driver === 'redis')
+      assert.equal(await selectDriver('redis'), 'redis')
       await evaluate(`for(const [key,value] of Object.entries(${JSON.stringify({ name: 'Redis protocol fixture', host: '127.0.0.1', port: redis.port, database: '0' })}))document.querySelector('dialog [data-k="'+key+'"]').value=value`)
       await click('dialog [data-act="test"]'); await until('Redis test connection', () => evaluate(`document.querySelector('[data-el="form-hint"]')?.textContent`), text => /连接成功/.test(text))
       await click('dialog [data-act="save"]'); await until('Redis form closed', () => evaluate('!document.querySelector(".wb-connection-dialog[open]")')); await openConnections(); await click('[data-connect]')
@@ -197,8 +206,8 @@ test('packaged database: native file handles, driver management, settings frames
       const before = redis.sockets.size
       await closeSheet(); await until('closed view releases subscription socket', () => redis.sockets.size < before)
       await click('[data-action="connect"]'); await until('console disconnected', () => evaluate(`document.querySelector('[data-action="connect"]')?.innerText`), text => text === '连接')
-      await marketplace(); await button('已安装 (1)'); await button('卸载')
-      await until('Redis removed', async () => !(await call('extensions.state')).installed.length)
+      await marketplace(); await button('已安装 (2)'); await button('卸载')
+      await until('Redis removed', async () => !(await call('extensions.state')).installed.some(driver => driver.id === 'redis'))
       assert.ok((await evaluate(`enest.storage.get('db.connections')`)).some(connection => connection.name === 'Redis protocol fixture'))
       assert.deepEqual(redis.errors, [])
     } finally { await redis.close() }
@@ -207,6 +216,7 @@ test('packaged database: native file handles, driver management, settings frames
     await pick(await archive('sqlite')); await button('导入 ZIP')
     await until('SQLite reinstalled', async () => (await workbench('drivers.list')).some(driver => driver.id === 'sqlite'))
     await closeSheet(); await newConnection()
+    assert.equal(await selectDriver('sqlite'), 'sqlite')
     await evaluate(`document.querySelector('dialog [data-k="name"]').value='SQLite metadata fixture'`)
     await pick(join(root, 'workbench.sqlite')); await click('[data-act="pick-sqlite"]')
     await until('authorized file', () => evaluate(`document.querySelector('[data-k="fileLabel"]')?.value`), value => value?.endsWith('workbench.sqlite'))

@@ -1,4 +1,6 @@
 import { CommandRegistry, createDialog, escapeHtml as esc, normalizeShortcut as sharedShortcut } from '@enest/plugin-kit/workbench'
+import { createPaperChoices, createSettingsNotice } from '@enest/plugin-kit/paper-settings'
+import { renderDriverSettingsList } from '@enest/workbench-market'
 import { api, DbHost, StorageKeys, storageSet, saveTextFile, setFollowShellTheme, getFollowShellTheme, applyShellTheme } from './api.js'
 import { state, setUiPref, getConnection } from './store.js'
 import { structureDiff } from './comparison.js'
@@ -9,10 +11,10 @@ import { getWorkspace, activeWorkspaceTab, openWorkspaceTab, activateWorkspaceTa
 import { NavigationMotion } from './navigationMotion.js'
 import { runDatabaseTask } from './operationTask.js'
 import { openCtxMenu } from './ctxMenu.js'
-import { svg as navIcon } from './schemaTree.js'
+import { databaseSettingsSections, svg as navIcon } from './schemaTree.js'
 import { getCompletionCatalog, warmCompletionCatalog, ensureCompletionColumns, previewSqlCompletion, completionContextKey, captureCompletionMetadataRead, validateCompletionMetadataRead } from './completion.js'
 import { PAPER_OPTIONS, applyPaper, normalizePaper } from './paper-theme.js'
-import { infoTip } from './settingsTip.js'
+import { helpDisclosure } from './helpDisclosure.js'
 import { driverDescriptor, driverUsesSqlCompletion } from './driverDirectory.js'
 import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchModels, normalizeBaseUrl } from './ai/models.mjs'
 import { getAiPanel } from './ai/registry.mjs'
@@ -79,7 +81,7 @@ function observeStateTone(text) {
   return ''
 }
 function inspectTableHtml(columns, rows, empty = '没有数据') {
-  if (!rows?.length) return `<div class="wb-observe-card"><strong>${esc(empty)}</strong><p>当前分类没有可显示的数据。</p></div>`
+  if (!rows?.length) return `<div class="wb-observe-card"><strong>${esc(empty)}</strong></div>`
   const cols = columns.map((column, index) => {
     const name = String(column?.name ?? column)
     const numeric = rows.slice(0, 20).filter((row) => row[index] !== null && row[index] !== '' && /^-?[\d.,]+\s*[kmgbi%]?$|^null$/i.test(textValue(row[index]))).length >= Math.min(rows.length, 5)
@@ -102,17 +104,16 @@ export class DatabaseWorkbench {
     this.pageHost = document.createElement('div'); this.pageHost.className = 'wb-page-host'; this.workspace.querySelector('.mid-col').append(this.pageHost)
     // 右侧功能轨：进入连接后显示（表结构 / 资源中心 / 数据比较），视觉镜像左侧 toolrail
     this.funcRail = document.createElement('nav')
-    this.funcRail.className = 'wb-func-rail'; this.funcRail.setAttribute('aria-label', '连接功能'); this.funcRail.hidden = true
-    this.funcRail.innerHTML = [['structure', '表结构'], ['resources', '资源中心'], ['compare', '数据比较']].map(([id, label]) => `<button type="button" class="nav-toolrail-button" data-func="${id}" aria-label="${label}" title="${label}">${navIcon(id === 'structure' ? 'table' : id)}</button>`).join('')
-    this.workspace.insertBefore(this.funcRail, this.workspace.querySelector('.right-panel'))
+    this.funcRail.className = 'wb-func-rail wb-toolrail'; this.funcRail.setAttribute('aria-label', '连接功能'); this.funcRail.hidden = true
+    this.funcRail.innerHTML = [['structure', '表结构'], ['resources', '资源中心'], ['compare', '数据比较']].map(([id, label]) => `<button type="button" class="nav-toolrail-button wb-toolrail-button" data-func="${id}" aria-label="${label}" title="${label}">${navIcon(id === 'structure' ? 'table' : id)}</button>`).join('')
+    this.workspace.insertBefore(this.funcRail, this.workspace.querySelector('#resizer-right'))
     this.pages = new Map(); this.pageRoot = document.createElement('section'); this.pageRoot.className = 'wb-page'; this.pageHost.append(this.pageRoot)
-    this.status = document.createElement('footer'); this.status.className = 'wb-status'; this.root.append(this.status)
     this.navigation = new NavigationMotion(this.root, {
       items: () => this.navigationItems(),
       onPick: (key) => {
         const item = this.navigationItems().find((entry) => entry.key === key)
         if (!item || item.disabled) return
-        return Promise.resolve().then(() => this.navigate(key)).catch((error) => this.ctx.message(error.message || String(error), 'error'))
+        return Promise.resolve().then(() => key === 'newQuery' ? this.registry.run('newQuery') : this.navigate(key)).catch((error) => this.ctx.message(error.message || String(error), 'error'))
       }
     })
     this.ctx.editor().fontSize = state.ui.editorFontSize || 13
@@ -127,7 +128,7 @@ export class DatabaseWorkbench {
     this.mode = await api?.getLaunchMode?.() === 'quick' ? 'quick' : 'shell'
     api?.onModeChange?.((mode) => this.setMode(mode))
     let active = activeWorkspaceTab()
-    if (this.mode === 'quick' && active && !['query', 'object'].includes(active.kind)) active = [...getWorkspace().tabs].reverse().find((tab) => ['query', 'object'].includes(tab.kind))
+    if (this.mode === 'quick' && !this.canPreviewTab(active)) active = getWorkspace().tabs.findLast((tab) => this.canPreviewTab(tab))
     if (active) await this.activateTab(active.id)
     else this.render()
   }
@@ -246,28 +247,32 @@ export class DatabaseWorkbench {
     this.tabList.addEventListener('drop', (event) => { if (!this.draggedTab) return; event.preventDefault(); const target = event.target.closest('[data-workspace-tab]'); moveWorkspaceTab(this.draggedTab, target?.dataset.workspaceTab || null); this.draggedTab = null; this.renderTabs() })
     this.tabList.addEventListener('dragend', () => { this.draggedTab = null })
     document.addEventListener('visibilitychange', () => this.scheduleRefresh())
-    window.addEventListener('pagehide', () => { clearTimeout(this.refreshTimer); this.completionSettings?.destroy(); this.settingsObserver?.disconnect(); this.navigation.destroy(); this.ctx.editor().themeObserver?.disconnect() })
+    window.addEventListener('pagehide', () => { clearTimeout(this.refreshTimer); this.completionSettings?.destroy(); this.unbindSettingsScroll?.(); this.navigation.destroy(); this.ctx.editor().themeObserver?.disconnect() })
   }
   setMode(mode) {
     const next = mode === 'quick' ? 'quick' : 'shell'; if (next === this.mode) return
     this.mode = next; this.navigation.close(false)
-    if (next === 'quick' && !['query', 'object', 'empty'].includes(this.page)) { const tab = [...getWorkspace().tabs].reverse().find((item) => ['query', 'object'].includes(item.kind)); if (tab) void this.activateTab(tab.id); else { this.page = 'empty'; this.render() } } else this.render()
+    if (next === 'quick' && !['query', 'object', 'empty'].includes(this.page)) { const tab = getWorkspace().tabs.findLast((item) => this.canPreviewTab(item)); if (tab) void this.activateTab(tab.id); else { this.page = 'empty'; this.render() } } else this.render()
     this.ctx.surfaceChanged?.()
+  }
+  canPreviewTab(tab) {
+    return tab?.kind === 'query' || (tab?.kind === 'object' && tab.view !== 'structure' && objectPolicy(tab.objectType).browse)
   }
   async activateTab(id) {
     const tab = getWorkspace().tabs.find((item) => item.id === id); if (!tab) return
-    if (this.mode === 'quick' && !['query', 'object'].includes(tab.kind)) return this.openShellAnd(tab.kind)
+    if (this.mode === 'quick' && !this.canPreviewTab(tab)) return this.openShellAnd(null, () => this.activateTab(tab.id))
     const sequence = this.activationSequence = (this.activationSequence || 0) + 1
     this.ctx.beforeNavigate?.(); activateWorkspaceTab(id)
     if (await this.ctx.activateTab?.(tab) === false || sequence !== this.activationSequence) return
     this.page = tab.kind === 'object' ? tab.view === 'structure' ? 'structure' : 'object' : tab.kind === 'history' && tab.view === 'documents' ? 'documents' : tab.kind
     this.render(); this.navigation.close(false)
     api?.ui?.setInputContext?.(this.page === 'query' ? 'editor' : 'workbench')
+    return tab
   }
   async closeTab(id) {
     const tab = getWorkspace().tabs.find((item) => item.id === id); if (!tab) return
     if (await this.ctx.closeTab?.(tab) === false) return
-    if (tab.kind === 'settings') { this.completionSettings?.destroy(); this.completionSettings = null; this.settingsObserver?.disconnect(); this.settingsObserver = null }
+    if (tab.kind === 'settings') { this.completionSettingsTicket = (this.completionSettingsTicket || 0) + 1; this.completionSettings?.destroy(); this.completionSettings = null; this.unbindSettingsScroll?.(); this.unbindSettingsScroll = null }
     this.pages.get(id)?.remove(); this.pages.delete(id); removeWorkspaceTab(id)
     const active = activeWorkspaceTab(); if (active) await this.activateTab(active.id); else { this.page = 'empty'; this.render() }
   }
@@ -283,26 +288,44 @@ export class DatabaseWorkbench {
   navigationItems() {
     const hint = this.mode === 'quick' ? '桌面继续' : undefined
     return [
-      { key: 'home', label: '连接与对象', hint: `${state.connections.length} 个连接` },
-      { key: 'query', label: '返回当前查询', disabled: !this.ctx.session(), checked: this.page === 'query' },
-      { key: 'console', label: '新建查询控制台', disabled: !this.ctx.connection() },
+      { key: 'connections', label: '查询控制台', hint: `${state.connections.length} 个连接`, checked: ['query', 'object', 'empty'].includes(this.page) },
+      { key: 'query', label: '返回当前查询', disabled: !this.currentQueryTab() },
+      { key: 'newQuery', label: '新建查询', disabled: !state.connections.length },
       'sep',
       { key: 'history', label: '查询历史', checked: this.page === 'history', hint },
       { key: 'documents', label: '查询文档', checked: this.page === 'documents', hint },
       { key: 'settings', label: '设置', checked: this.page === 'settings', hint }
     ]
   }
+  currentQueryTab() {
+    const active = activeWorkspaceTab()
+    if (active?.kind === 'query') return active
+    const tabs = getWorkspace().tabs.filter((tab) => tab.kind === 'query')
+    const editorId = this.ctx.session()?.activeEditorId
+    return tabs.find((tab) => tab.id === this.lastQueryTabId) || tabs.find((tab) => tab.editorId === editorId) || tabs.at(-1)
+  }
+  async showConsole(revealConnections) {
+    if (this.page !== 'query' && !(revealConnections && this.page === 'object')) {
+      const tab = this.currentQueryTab()
+      if (tab) {
+        if (!await this.activateTab(tab.id)) return
+      } else if (this.page !== 'empty') {
+        this.ctx.beforeNavigate?.()
+        this.activationSequence = (this.activationSequence || 0) + 1
+        activateWorkspaceTab(null)
+        this.page = 'empty'
+        this.render()
+      }
+    }
+    if (revealConnections || this.page === 'empty') this.navigation.open({ focus: 'connections' })
+    else this.ctx.editor().focus()
+  }
   navigate(page) {
+    if (page === 'console' || page === 'connections') return this.showConsole(true)
+    if (page === 'query') return this.showConsole(false)
     this.ctx.beforeNavigate?.()
-    if (page === 'home') { this.navigation.open(); return }
-    if (page === 'console') { void this.ctx.newQuery?.(); this.navigation.close(false); return }
     if (page === 'compare') return this.openComparison()
     if (this.mode === 'quick' && !['query', 'object'].includes(page)) return this.openShellAnd(page)
-    if (page === 'query') {
-      const context = this.ctx.getQueryContext?.() || { session: this.ctx.session(), editor: this.ctx.session()?.editors?.find((item) => item.id === this.ctx.session()?.activeEditorId) }
-      if (context.session && context.editor) return this.openQuery(context.session, context.editor)
-      this.page = 'empty'; this.render(); return
-    }
     const titles = { resources: '资源', structure: '结构', settings: '设置', history: '历史' }
     const session = this.ctx.session(), connection = this.ctx.connection()
     // 文档列表并入查询历史页：kind 统一为 history，子标签存 tab.view
@@ -315,17 +338,21 @@ export class DatabaseWorkbench {
     if (this.mode === 'quick') {
       try { const opened = await api?.ui?.openInShell?.(); if (opened === false || opened === undefined) throw new Error('无法打开完整工作台，请更新宿主后重试'); this.setMode('shell') } catch (error) { this.ctx.message(error.message, 'error'); return }
     }
-    if (page && page !== 'home') this.navigate(page); await run?.()
+    if (page) this.navigate(page); await run?.()
   }
   newConnection(existing) { return this.openShellAnd(null, () => this.ctx.newConnection(existing)) }
   renderTabs() {
-    const workspace = getWorkspace(), active = activeWorkspaceTab()
-    const icons = { query: 'SQL', object: '▦', resources: '◷', compare: '⇄', documents: '▤', history: '↶', settings: '⚙', structure: '▦' }
+    const workspace = getWorkspace(), active = this.page === 'empty' ? null : activeWorkspaceTab()
+    const focusableId = active?.id ?? workspace.tabs[0]?.id
+    const icons = { query: 'console', object: 'table', resources: 'resources', compare: 'compare', documents: 'documents', history: 'history', settings: 'settings', structure: 'table' }
     this.tabList.innerHTML = workspace.tabs.map((tab) => {
       const session = state.sessions.find((item) => item.id === tab.consoleId), editor = session?.editors?.find((item) => item.id === tab.editorId)
       const title = tab.kind === 'query' ? editor?.title || tab.title || '查询' : tab.title
       const running = state.runtime.executing && (state.runtime.activeQuery?.tabId === tab.id || !!tab.editorId && state.runtime.activeQuery?.editorId === tab.editorId)
-      return `<div class="wb-tab ${active?.id === tab.id ? 'active' : ''}" draggable="true" data-workspace-tab="${esc(tab.id)}"><button type="button" role="tab" id="tab-${esc(tab.id)}" aria-selected="${active?.id === tab.id}" aria-controls="${['query', 'object'].includes(tab.kind) ? 'query-surface' : `page-${esc(tab.id)}`}" tabindex="${active?.id === tab.id ? '0' : '-1'}" data-workspace-tab="${esc(tab.id)}" title="${esc([getConnection(tab.connectionId)?.name, tab.database, tab.schema, title].filter(Boolean).join(' / '))}"><span class="wb-tab-icon ${running ? 'running' : ''}">${running ? '◌' : icons[tab.kind] || '▤'}</span><span class="wb-tab-title">${esc(title)}</span>${session?.transactionActive ? '<span class="wb-tab-transaction" title="此控制台有活动事务">•</span>' : ''}</button><button type="button" class="wb-tab-close" data-close-tab="${esc(tab.id)}" aria-label="关闭 ${esc(title)}" title="关闭标签">×</button></div>`
+      const transaction = session?.transactionActive ? this.transactionLabel(session) : ''
+      const context = [getConnection(tab.connectionId)?.name, tab.database, tab.schema, title].filter(Boolean).join(' / ')
+      const description = [context, running ? '任务执行中' : '', transaction].filter(Boolean).join(' · ')
+      return `<div class="wb-tab ${active?.id === tab.id ? 'active' : ''}" draggable="true" data-workspace-tab="${esc(tab.id)}"><button type="button" role="tab" id="tab-${esc(tab.id)}" aria-selected="${active?.id === tab.id}" aria-controls="${['query', 'object'].includes(tab.kind) ? 'query-surface' : `page-${esc(tab.id)}`}" tabindex="${focusableId === tab.id ? '0' : '-1'}" data-workspace-tab="${esc(tab.id)}" title="${esc(description)}"><span class="wb-tab-icon ${running ? 'running' : ''}">${navIcon(running ? 'running' : icons[tab.kind] || 'documents')}</span><span class="wb-tab-title">${esc(title)}</span>${transaction ? '<span class="wb-tab-transaction" aria-hidden="true"></span>' : ''}</button><button type="button" class="wb-tab-close" data-close-tab="${esc(tab.id)}" aria-label="关闭 ${esc(title)}" title="关闭标签">×</button></div>`
     }).join('')
     this.tabList.querySelector('.wb-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
@@ -335,9 +362,10 @@ export class DatabaseWorkbench {
   }
   render() {
     const active = activeWorkspaceTab(), connected = this.ctx.isConnected()
+    if (this.page === 'query' && active?.kind === 'query') this.lastQueryTabId = active.id
     this.root.dataset.surface = this.mode; this.root.dataset.page = this.page; this.root.dataset.resultDock = state.ui.resultDock || 'bottom'
     this.navigation.update(); this.renderTabs()
-    const railPage = this.page === 'documents' ? 'history' : this.page
+    const railPage = ['query', 'object', 'empty'].includes(this.page) ? 'console' : this.page === 'documents' ? 'history' : this.page
     this.root.querySelectorAll('[data-nav]').forEach((button) => { const selected = button.dataset.nav === railPage; button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected)) })
     // 右侧功能轨：仅在 shell 模式且已有控制台连接时显示；active 随当前页
     const funcVisible = this.mode !== 'quick' && !!(active?.consoleId || this.ctx.isConnected())
@@ -348,39 +376,40 @@ export class DatabaseWorkbench {
     this.workspace.hidden = false; this.querySurface.hidden = !queryVisible; this.pageHost.hidden = queryVisible
     this.root.querySelector('[data-wb=openShell]').hidden = this.mode !== 'quick'
     if (!queryVisible) {
-      const key = active?.id || 'empty'; let page = this.pages.get(key)
+      const key = this.page === 'empty' ? 'empty' : active?.id || this.page; let page = this.pages.get(key)
       const fresh = !page
       if (!page) { page = document.createElement('section'); page.className = 'wb-page'; page.id = `page-${key}`; page.setAttribute('role', 'tabpanel'); this.pages.set(key, page); this.pageHost.append(page) }
       this.pageHost.replaceChildren(page); this.pageRoot = page
       page.classList.toggle('wb-library-page', this.page === 'documents' || this.page === 'history')
       if (this.page === 'empty') this.renderEmpty()
       else if (this.page === 'documents' || this.page === 'history') this.renderLibrary(this.page)
-      else if (this.page === 'settings' && fresh) this.renderSettings()
+      else if (this.page === 'settings') {
+        if (fresh) this.renderSettings()
+        else this.renderDriverSettings()
+      }
       else if (this.page === 'resources') void this.renderResources()
       else if (this.page === 'structure') void this.renderStructure()
       else if (this.page === 'compare' && fresh) this.renderComparison()
     } else this.renderQueryBar()
-    this.updateStatus(); void this.ctx.editor().setSurface(this.mode, connected && this.page === 'query'); this.scheduleRefresh()
-  }
-  updateStatus() {
-    const tab = activeWorkspaceTab(), conn = getConnection(tab?.connectionId) || this.ctx.connection(), session = state.sessions.find((item) => item.id === tab?.consoleId) || this.ctx.session(), connected = this.ctx.isConnected()
-    const resultState = tab?.editorId && state.results.get(tab.editorId), result = resultState?.tabs?.[resultState.activeTab]?.result
-    const details = result ? `${result.rowCount ?? result.rows?.length ?? 0} 行${result.durationMs != null ? ` · ${result.durationMs} ms` : ''}` : '查询控制台自动保存'
-    this.status.innerHTML = `<span class="wb-status-dot ${connected ? 'on' : ''}"></span><span>${esc(conn?.name || '选择左侧连接以开始')}</span><span>${session?.transactionActive ? this.transactionLabel(session) : state.runtime.executing ? '查询执行中' : connected ? '已连接' : '尚未重新读取'}</span><span class="spacer"></span><span>${this.mode === 'quick' ? '只读 · 最多 200 行' : details}</span>`
+    void this.ctx.editor().setSurface(this.mode, connected && this.page === 'query'); this.scheduleRefresh()
   }
   update() {
     this.renderTabs()
     if (['query', 'object'].includes(this.page)) this.renderQueryBar()
     else if (this.page === 'empty' && this.pageRoot && this.emptyHasConnections !== (state.connections.length > 0)) this.renderEmpty()
-    this.updateStatus(); this.navigation.update()
+    this.navigation.update()
     void this.ctx.editor().setSurface(this.mode, this.ctx.isConnected() && this.page === 'query')
   }
   renderEmpty() {
     const hasConnections = state.connections.length > 0
     this.emptyHasConnections = hasConnections
     const title = hasConnections ? '选择连接开始' : '暂无数据库连接'
-    const hint = this.mode === 'quick' ? '打开连接面板，选择或新建连接。' : hasConnections ? '在左侧打开数据表，或连接后开始查询。' : '在左侧点击 ＋ 新建连接。'
-    this.pageRoot.innerHTML = `<div class="pk-empty-state"><h1 class="pk-empty-title">${title}</h1><p class="pk-empty-hint">${hint}</p>${this.mode === 'shell' ? '<button type="button" class="btn" data-documents>打开查询中心</button>' : ''}</div>`
+    const description = hasConnections ? '打开连接后可以浏览数据库对象并执行查询。' : '添加数据库后，可以在这里运行查询和查看结果。'
+    this.pageRoot.innerHTML = `<section class="wb-start">${navIcon('connection')}<h1>${title}</h1><p>${description}</p><div class="wb-start-actions">${hasConnections ? '<button type="button" class="btn primary" data-empty-connections>查看连接</button>' : '<button type="button" class="btn primary" data-empty-new>新建连接</button>'}${this.mode === 'shell' ? '<button type="button" class="btn ghost" data-documents>打开查询中心</button>' : ''}</div></section>`
+    const create = this.pageRoot.querySelector('[data-empty-new]')
+    if (create) create.onclick = () => this.newConnection()
+    const browse = this.pageRoot.querySelector('[data-empty-connections]')
+    if (browse) browse.onclick = () => this.navigate('connections')
     const documents = this.pageRoot.querySelector('[data-documents]')
     if (documents) documents.onclick = () => this.navigate('documents')
   }
@@ -392,10 +421,11 @@ export class DatabaseWorkbench {
     const history = state.queryHistory.map((item) => ({ ...item, title: item.sql?.split('\n')[0] || '查询', date: item.ts || item.createdAt }))
     const items = sub === 'documents' ? documents : history
     const labels = sub === 'documents'
-      ? { name: '查询文档', desc: '关闭标签后，查询文档仍保留在这里。', search: '搜索文档或连接', hint: '在控制台新建查询后，文档会显示在这里。' }
-      : { name: '查询历史', desc: '重新打开查询文本，确认后执行。', search: '搜索查询或连接', hint: '执行查询后，记录会显示在这里。' }
+      ? { name: '查询文档', search: '搜索文档或连接' }
+      : { name: '查询历史', search: '搜索查询或连接' }
     const sections = [['documents', '文档', documents.length], ['history', '历史', history.length]]
-    this.pageRoot.innerHTML = `<div class="wb-page-title"><div><h1>查询中心</h1><p class="muted">${labels.desc}</p></div></div><div class="wb-library-toolbar"><nav class="wb-library-tabs" role="tablist" aria-label="查询中心">${sections.map(([id, label, count]) => `<button type="button" role="tab" id="db-library-${id}" aria-selected="${sub === id}" aria-controls="db-library-results" tabindex="${sub === id ? 0 : -1}" data-library-tab="${id}">${label}<span class="wb-library-count">${count}</span></button>`).join('')}</nav><input class="wb-search" type="search" placeholder="${labels.search}" aria-label="${labels.search}"></div><div class="wb-library" id="db-library-results" role="tabpanel" aria-labelledby="db-library-${sub}"></div>`
+    this.pageRoot.innerHTML = `<div class="wb-page-title"><h1>查询中心</h1><button type="button" class="btn ghost" data-back-to-query>返回查询</button></div><div class="wb-library-toolbar"><nav class="wb-library-tabs" role="tablist" aria-label="查询中心">${sections.map(([id, label, count]) => `<button type="button" role="tab" id="db-library-${id}" aria-selected="${sub === id}" aria-controls="db-library-results" tabindex="${sub === id ? 0 : -1}" data-library-tab="${id}">${label}<span class="wb-library-count">${count}</span></button>`).join('')}</nav><input class="wb-search" type="search" placeholder="${labels.search}" aria-label="${labels.search}"></div><div class="wb-library" id="db-library-results" role="tabpanel" aria-labelledby="db-library-${sub}"></div>`
+    this.pageRoot.querySelector('[data-back-to-query]').onclick = () => this.navigate('query')
     const switchTab = (next) => {
       if (sub === next) return
       if (tab && tab.kind === 'history') { tab.view = next; persistWorkspace() }
@@ -411,7 +441,7 @@ export class DatabaseWorkbench {
     const results = this.pageRoot.querySelector('.wb-library')
     const render = (query = '') => {
       const filtered = items.filter((item) => `${item.title} ${item.sql} ${getConnection(item.connectionId)?.name || ''}`.toLowerCase().includes(query.toLowerCase()))
-      results.innerHTML = filtered.map((item) => `<article class="wb-library-row"><button data-open-document="${esc(item.id)}"><strong>${esc(item.title.slice(0, 100))}</strong><span>${esc(getConnection(item.connectionId)?.name || '连接已删除')}${item.date ? ` · ${new Date(item.date).toLocaleString()}` : ''}</span><code>${esc(item.sql?.slice(0, 220) || '空白查询')}</code></button></article>`).join('') || `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${items.length ? '没有匹配的' : '暂无'}${labels.name}</strong><p class="pk-empty-hint">${items.length ? '换个关键词试试。' : labels.hint}</p></div>`
+      results.innerHTML = filtered.map((item) => `<article class="wb-library-row"><button data-open-document="${esc(item.id)}"><strong>${esc(item.title.slice(0, 100))}</strong><span>${esc(getConnection(item.connectionId)?.name || '连接已删除')}${item.date ? ` · ${new Date(item.date).toLocaleString()}` : ''}</span><code>${esc(item.sql?.slice(0, 220) || '空白查询')}</code></button></article>`).join('') || `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${items.length ? '没有匹配的' : '暂无'}${labels.name}</strong></div>`
       results.querySelectorAll('[data-open-document]').forEach((button) => button.onclick = async () => {
         const item = items.find((entry) => entry.id === button.dataset.openDocument)
         if (sub === 'documents') await this.ctx.openDocument?.(item.session.id, item.id)
@@ -429,7 +459,7 @@ export class DatabaseWorkbench {
       const policy = objectPolicy(tab.objectType)
       const results = state.results.get(tab.editorId), hasData = !!results?.tabs?.[results.activeTab || 0]?.result
       toolbar.innerHTML = `<div class="wb-object-identity"><strong>${esc(tab.objectName)}</strong><span>${esc([conn?.name, tab.database, tab.schema].filter(Boolean).join(' / '))}</span></div><div class="wb-segmented" role="tablist" aria-label="对象视图"><button role="tab" aria-selected="${tab.view !== 'structure'}" data-object-view="data">数据</button><button role="tab" aria-selected="${tab.view === 'structure'}" data-object-view="structure">结构</button></div><span class="spacer"></span><button class="btn" data-object-refresh ${results?.loading ? 'disabled' : ''}>${results?.loading ? '读取中…' : '重新读取'}</button>`
-      if (!hasData) { const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status'); const error = results?.error?.message || results?.error; empty.innerHTML = `<strong class="pk-empty-title">${results?.loading ? '正在读取数据…' : error ? '无法读取数据' : '尚未重新读取'}</strong>${results?.loading ? '' : `<p class="pk-empty-hint">${esc(error || '点击“重新读取”加载当前对象。')}</p>`}`; toolbar.after(empty) }
+      if (!hasData) { const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status'); const error = results?.error?.message || results?.error; empty.innerHTML = `<strong class="pk-empty-title">${results?.loading ? '正在读取数据…' : error ? '无法读取数据' : '尚未读取数据'}</strong>${!results?.loading && error ? `<p class="pk-empty-hint">${esc(error)}</p>` : ''}`; toolbar.after(empty) }
       toolbar.querySelectorAll('[data-object-view]').forEach((button) => button.onclick = () => { tab.view = button.dataset.objectView; void persistWorkspace(); this.page = tab.view === 'structure' ? 'structure' : 'object'; this.render() })
       toolbar.querySelector('[data-object-refresh]').onclick = () => void this.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', true)
       if (!policy.browse) { tab.view = 'structure'; this.page = 'structure'; this.render(); return }
@@ -441,11 +471,11 @@ export class DatabaseWorkbench {
       toolbar.onclick = (event) => { const action = event.target.closest('[data-action]')?.dataset.action; if (action === 'desktop') void this.openShellAnd(null); else if (action === 'newQuick') void this.ctx.newQuick() }
       return
     }
-    const queryRunning = state.runtime.executing && state.runtime.activeQuery?.kind === 'query'
+    const running = state.runtime.executing
+    const queryRunning = running && state.runtime.activeQuery?.kind === 'query'
     const runningDocument = state.sessions.flatMap((item) => item.editors || []).find((item) => item.id === state.runtime.activeQuery?.editorId)
-    // Query construction belongs to the editor and its command shortcuts. The bar keeps
-    // only stateful controls: cancellation, connection context, and transactions.
-    toolbar.innerHTML = `${queryRunning ? `<button class="btn danger" data-action="cancel" title="取消 ${esc(runningDocument?.title || '正在执行的查询')}">取消查询</button>` : ''}<span class="wb-query-context" title="${esc(conn?.name || '未选择连接')}">${esc(conn?.name || '未选择连接')}</span><button class="btn" data-action="connect">${connected ? '断开' : '连接'}</button><label class="wb-database-label">数据库 <button class="btn" data-action="database">${esc(session?.database || conn?.database || '默认')}</button></label><span class="spacer"></span>`
+    const connectionStatus = connected ? '已连接' : '未连接'
+    toolbar.innerHTML = `${running ? `<span class="wb-query-progress" role="status">${queryRunning ? '查询执行中' : '任务执行中'}</span>` : ''}${queryRunning ? `<button class="btn danger" data-action="cancel" title="取消 ${esc(runningDocument?.title || '正在执行的查询')}">取消查询</button>` : ''}<span class="wb-query-context" data-connected="${connected}" title="${esc(conn?.name ? `${conn.name} · ${connectionStatus}` : '未选择连接')}">${esc(conn?.name || '未选择连接')}</span><button class="btn" data-action="connect">${connected ? '断开' : '连接'}</button><label class="wb-database-label">数据库 <button class="btn" data-action="database">${esc(session?.database || conn?.database || '默认')}</button></label>${this.mode === 'quick' || session?.origin === 'quick' ? '<span class="wb-session-note">只读 · 最多 200 行</span>' : ''}<span class="spacer"></span>`
     this.updateCommandLabels()
     this.appendTransactionControls(toolbar, session, conn)
     toolbar.onclick = async (event) => {
@@ -463,7 +493,7 @@ export class DatabaseWorkbench {
   }
   appendTransactionControls(toolbar, session, connection) {
     if (this.mode !== 'shell' || !session) return
-    const status = document.createElement('span'); status.className = `wb-transaction-status ${session.transactionActive ? 'active' : ''}`; status.textContent = this.transactionLabel(session)
+    const status = document.createElement('span'); status.className = `wb-transaction-status ${session.transactionActive ? 'active' : ''}`; status.textContent = this.transactionLabel(session); status.title = status.textContent
     const trigger = document.createElement('button'); trigger.className = 'btn'; trigger.type = 'button'; trigger.textContent = '事务 ⌄'; trigger.dataset.objectTransaction = ''; trigger.setAttribute('aria-haspopup', 'menu')
     toolbar.append(status, trigger)
     trigger.onclick = () => {
@@ -472,7 +502,7 @@ export class DatabaseWorkbench {
       const rect = trigger.getBoundingClientRect(), labels = { begin: '开始事务', commit: '提交事务', rollback: '回滚事务' }
       const menu = openCtxMenu({ clientX: rect.right - 180, clientY: rect.bottom + 4 }, Object.entries(labels), async operation => {
         trigger.focus()
-        try { await this.ctx.transaction(operation, session); this.update(); if (this.page === 'structure' && toolbar.isConnected) { status.textContent = this.transactionLabel(session); status.classList.toggle('active', !!session.transactionActive) }; this.ctx.message({ begin: '事务已开始', commit: '事务已提交', rollback: '事务已回滚' }[operation], 'success') } catch (error) { this.ctx.message(error.message, 'error') }
+        try { await this.ctx.transaction(operation, session); this.update(); if (this.page === 'structure' && toolbar.isConnected) { status.textContent = this.transactionLabel(session); status.title = status.textContent; status.classList.toggle('active', !!session.transactionActive) }; this.ctx.message({ begin: '事务已开始', commit: '事务已提交', rollback: '事务已回滚' }[operation], 'success') } catch (error) { this.ctx.message(error.message, 'error') }
       })
       menu.querySelectorAll('[data-k]').forEach(button => { const unavailable = reason || (button.dataset.k === 'begin' ? session.transactionActive ? '此控制台已有活动事务' : '' : !session.transactionActive ? '此控制台没有活动事务' : ''); button.disabled = !!unavailable; button.title = unavailable })
       menu.querySelector('button:not(:disabled)')?.focus()
@@ -492,7 +522,7 @@ export class DatabaseWorkbench {
     const connection = this.ctx.connection(); if (!connection) return this.ctx.message('请先选择数据库连接', 'warn')
     if (driverUsesSqlCompletion(connection.driver)) return this.ctx.editor().showTemplates()
     const templates = queryTemplates(connection.driver, connection)
-    const modal = createDialog({ title: `${connection.driver} 查询模板`, content: `<p class="muted">选择后在新查询中打开，修改对象名称后执行。文档数据可双击单元格查看 JSON 树。</p><div class="wb-command-list">${templates.map((item, index) => `<button data-template="${index}">${esc(item.label)}</button>`).join('')}</div>` })
+    const modal = createDialog({ title: `${connection.driver} 查询模板`, content: `<div class="wb-command-list">${templates.map((item, index) => `<button data-template="${index}">${esc(item.label)}</button>`).join('')}</div>` })
     modal.body.querySelectorAll('[data-template]').forEach((button) => button.onclick = async () => { await this.ctx.newQuery(); this.ctx.editor().setValue(templates[Number(button.dataset.template)].text); modal.close(); this.navigate('query') })
   }
   openPalette() {
@@ -503,23 +533,62 @@ export class DatabaseWorkbench {
     list.onclick = (event) => { const id = event.target.closest('[data-command]')?.dataset.command; if (id) { modal.close(); void this.registry.run(id) } }; render(); search.focus()
   }
   renderSettings() {
-    this.settingsObserver?.disconnect(); this.settingsObserver = null
-    const paper = normalizePaper(state.ui.paper)
-    this.pageRoot.innerHTML = `<div class="wb-settings"><div class="wb-page-title"><div><p class="wb-eyebrow">PLUGIN PREFERENCES</p><h1>数据库设置</h1><p class="muted">仅影响数据库插件的界面主题。字号与全局动画继续跟随 eNest，主题偏好在这里单独保存。</p></div><button class="btn" data-back>返回查询</button></div><div class="wb-settings-body"><section class="wb-settings-section" id="settings-appearance"><h2>界面主题${infoTip('「跟随明暗」在浅色环境用白纸、深色环境用墨纸；手选纸面立即生效。只保存在数据库插件设置中，不修改 eNest 全局主题或其它插件。')}</h2><div class="wb-setting-row"><div class="wb-setting-label">纸面主题</div><div class="wb-setting-control"><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="wb-theme-copy"><strong>${item.label}</strong><small>${item.desc}</small></span></button>`).join('')}</div></div></div><div class="wb-setting-row"><div class="wb-setting-label">跟随壳子主题</div><div class="wb-setting-control"><label class="wb-setting-check"><input type="checkbox" data-follow-theme ${getFollowShellTheme() ? 'checked' : ''}> 使用 eNest 壳主题配色（关闭后使用纸面色板）</label></div></div></section><section class="wb-settings-section" id="settings-editor"><h2>编辑器与查询${infoTip('Quick 固定最多 200 行，只读查询。服务器不支持的指标会显示原因。')}</h2><div class="wb-setting-row"><div class="wb-setting-label">工作台最大返回行数</div><div class="wb-setting-control"><input type="number" min="200" max="10000" step="200" data-pref="maxRows" value="${state.ui.maxRows || 1000}"></div></div><div class="wb-setting-row"><div class="wb-setting-label">编辑器字号</div><div class="wb-setting-control"><input type="number" min="11" max="24" data-pref="editorFontSize" value="${state.ui.editorFontSize || 13}"></div></div><div class="wb-setting-row"><div class="wb-setting-label">资源中心自动刷新</div><div class="wb-setting-control"><label class="wb-setting-check"><input type="checkbox" data-pref="resourceAutoRefresh" ${state.ui.resourceAutoRefresh ? 'checked' : ''}> 可见时每 5 秒刷新</label></div></div></section><section class="wb-settings-section" id="settings-layout"><h2>布局与数据${infoTip('查询包含的文本会保存在本机。不要在查询或连接附加参数中保存明文密码。')}</h2><div class="wb-setting-row"><div class="wb-setting-label">结果区域位置</div><div class="wb-setting-control"><select data-pref="resultDock"><option value="bottom" ${state.ui.resultDock !== 'right' ? 'selected' : ''}>编辑器下方</option><option value="right" ${state.ui.resultDock === 'right' ? 'selected' : ''}>编辑器右侧</option></select></div></div><div class="wb-setting-row"><div class="wb-setting-label">恢复默认布局</div><div class="wb-setting-control"><button class="btn" data-reset-layout>重置侧栏与结果区</button></div></div><div class="wb-setting-row"><div class="wb-setting-label">清空查询历史</div><div class="wb-setting-control"><button class="btn" data-clear-history>清空本插件历史</button></div></div></section><section class="wb-settings-section wb-shortcuts" id="settings-shortcuts"><div class="wb-section-heading"><h2>快捷键${infoTip('点击快捷键后按组合键，Backspace 停用，Escape 退出录制。Mod 在 macOS 为 Command，在 Windows/Linux 为 Ctrl。编辑器内 Enter 自动缩进；Tab / Shift+Tab 调整选中行缩进。表格方向键导航，F2 / Enter 编辑，Mod+C 复制，Mod+Z 撤销。查找框、连接表单和单元格输入保留原生按键。')}</h2><button class="btn" data-reset-keys>恢复全部默认</button></div><div class="db-shortcut-filters"><input type="search" class="wb-search" data-shortcut-search aria-label="搜索快捷键" placeholder="搜索命令、按键或作用域"><select data-shortcut-group aria-label="快捷键分组"><option value="">全部分组</option>${['查询', '编辑器', '结果', '工作台'].map(group => `<option>${group}</option>`).join('')}</select></div><p class="db-shortcut-status" data-shortcut-status role="status" aria-live="polite">普通输入框保留系统编辑快捷键；结果命令仅在表格内生效。</p><div data-shortcut-list></div></section><section class="wb-settings-section" id="settings-ai"><h2>AI 助手${infoTip('供应商需兼容 OpenAI chat/completions 接口；密钥只存本机凭据库（vault），请求经宿主 net.fetch 注入鉴权。缺少 net.fetch 权限时助手无法联网。')}</h2><div data-ai-settings></div></section><section class="wb-settings-section" id="settings-completion"><h2>SQL 补全</h2><div data-completion-settings></div></section></div></div>`
+    this.unbindSettingsScroll?.()
+    this.pageRoot.classList.add('wb-prefs-canvas', 'db-settings-page')
+    this.pageRoot.innerHTML = `<div class="wb-prefs-stack">
+      <header class="db-settings-header">
+        <h1>数据库设置</h1>
+        <select class="db-settings-index" aria-label="设置分区" data-settings-index>${databaseSettingsSections.map(([id, title]) => `<option value="${id}">${title}</option>`).join('')}</select>
+        <button type="button" class="btn ghost" data-back>返回查询</button>
+      </header>
+        <section class="wb-settings-section wb-prefs-card" id="settings-appearance">
+          <header class="wb-prefs-cardhead"><h2>界面主题</h2></header>
+          <div data-paper-choices></div>
+          <div class="wb-prefs-row"><span>自动明暗</span><label class="wb-setting-check"><input type="checkbox" data-follow-theme ${getFollowShellTheme() ? 'checked' : ''}> 跟随 eNest（关闭时跟随系统）</label></div>
+        </section>
+        <section class="wb-settings-section wb-prefs-card" id="settings-editor">
+          <header class="wb-prefs-cardhead"><h2>编辑器与查询</h2></header>
+          <div class="wb-prefs-row"><label for="db-setting-max-rows">工作台最大返回行数</label><input class="db-prefs-control" id="db-setting-max-rows" type="number" min="200" max="10000" step="200" data-pref="maxRows" value="${state.ui.maxRows || 1000}"></div>
+          <div class="wb-prefs-row"><label for="db-setting-editor-size">编辑器字号</label><input class="db-prefs-control" id="db-setting-editor-size" type="number" min="11" max="24" data-pref="editorFontSize" value="${state.ui.editorFontSize || 13}"></div>
+          <div class="wb-prefs-row"><span>资源中心自动刷新</span><label class="wb-setting-check"><input type="checkbox" data-pref="resourceAutoRefresh" ${state.ui.resourceAutoRefresh ? 'checked' : ''}> 可见时每 5 秒刷新</label></div>
+        </section>
+        <section class="wb-settings-section wb-prefs-card" id="settings-layout">
+          <header class="wb-prefs-cardhead"><h2>布局与数据</h2></header>
+          <div class="wb-prefs-row"><label for="db-setting-result-dock">结果区域位置</label><select class="db-prefs-control" id="db-setting-result-dock" data-pref="resultDock"><option value="bottom" ${state.ui.resultDock !== 'right' ? 'selected' : ''}>编辑器下方</option><option value="right" ${state.ui.resultDock === 'right' ? 'selected' : ''}>编辑器右侧</option></select></div>
+          <div class="wb-prefs-row"><span>工作台布局</span><div><button type="button" class="btn" data-reset-layout>重置侧栏与结果区</button></div></div>
+          <div class="wb-prefs-row"><span>查询历史</span><div><button type="button" class="btn" data-clear-history>清空本插件历史</button></div></div>
+        </section>
+        <section class="wb-settings-section wb-prefs-card" id="settings-drivers">
+          <header class="wb-prefs-cardhead"><h2>数据库驱动</h2><button type="button" class="btn" data-driver-market>驱动市场</button></header>
+          <div data-driver-settings-list></div>
+        </section>
+        <section class="wb-settings-section wb-shortcuts" id="settings-shortcuts">
+          <div class="wb-prefs-card">
+            <header class="wb-prefs-cardhead"><h2>快捷键</h2><button type="button" class="btn" data-reset-keys>恢复全部默认</button></header>
+            <div class="db-shortcut-filters"><input type="search" class="wb-search" data-shortcut-search aria-label="搜索快捷键" placeholder="搜索命令、按键或作用域"><select data-shortcut-group aria-label="快捷键分组"><option value="">全部分组</option>${['查询', '编辑器', '结果', '工作台'].map(group => `<option>${group}</option>`).join('')}</select></div>
+            ${helpDisclosure('录制说明', '聚焦快捷键后按下组合键。Backspace 停用，Escape 退出录制。Mod 在 macOS 为 Command，在 Windows/Linux 为 Ctrl。普通输入框保留系统编辑快捷键。')}
+            <p class="db-shortcut-status" data-shortcut-status role="status" aria-live="polite"></p>
+          </div>
+          <div class="wb-prefs-stack" data-shortcut-list></div>
+        </section>
+        <section class="wb-settings-section wb-prefs-stack" id="settings-ai" data-ai-settings><div class="wb-prefs-card"><header class="wb-prefs-cardhead"><h2>AI 助手</h2></header></div></section>
+        <section class="wb-settings-section wb-prefs-stack" id="settings-completion" data-completion-settings><div class="wb-prefs-card"><header class="wb-prefs-cardhead"><h2>SQL 补全</h2></header></div></section>
+    </div>`
     this.pageRoot.querySelector('[data-back]').onclick = () => this.navigate('query')
+    this.pageRoot.querySelector('[data-settings-index]').onchange = (event) => this.jumpToSettingsSection(event.target.value)
     this.pageRoot.querySelectorAll('[data-pref]').forEach((input) => input.onchange = () => {
       const value = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) || Number(input.min))) : input.value
       setUiPref(input.dataset.pref, value); this.ctx.editor().fontSize = state.ui.editorFontSize || 13; this.root.dataset.resultDock = state.ui.resultDock || 'bottom'; this.ctx.editor().instance?.updateOptions({ fontSize: state.ui.editorFontSize || 13 })
     })
-    this.pageRoot.querySelectorAll('[data-paper-option]').forEach((button) => button.onclick = () => {
-      const next = normalizePaper(button.dataset.paperOption)
-      setUiPref('paper', next)
-      applyPaper(next) // 内部派发 database-workbench-theme，Monaco 等观察器重取纸面变量
-      this.pageRoot.querySelectorAll('[data-paper-option]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
-    })
+    this.pageRoot.querySelector('[data-paper-choices]').append(createPaperChoices({
+      options: PAPER_OPTIONS,
+      value: normalizePaper(state.ui.paper),
+      onChange: (next) => { setUiPref('paper', next); applyPaper(next) }
+    }))
     const followBox = this.pageRoot.querySelector('[data-follow-theme]')
     if (followBox) followBox.onchange = async () => {
       setFollowShellTheme(followBox.checked)
+      applyPaper(normalizePaper(state.ui.paper))
       try { await storageSet(StorageKeys.followShellTheme, followBox.checked); await applyShellTheme() } catch (error) { this.ctx.message(error.message, 'error') }
     }
     this.bindShortcutSettings()
@@ -527,35 +596,88 @@ export class DatabaseWorkbench {
     void this.bindCompletionSettings().catch(error => this.ctx.message(error.message, 'error'))
     this.pageRoot.querySelector('[data-reset-layout]').onclick = () => { for (const [key, value] of Object.entries({ leftWidth: 240, rightWidth: 280, bottomHeight: 300, resultDock: 'bottom', sidebarCollapsed: false })) setUiPref(key, value); this.root.dataset.resultDock = 'bottom'; this.ctx.resetLayout(); this.ctx.message('默认布局已恢复', 'success') }
     this.pageRoot.querySelector('[data-clear-history]').onclick = async () => { try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; this.ctx.message('查询历史已清空', 'success') } catch (error) { this.ctx.message(error.message, 'error') } }
-    this.pageRoot.querySelector('#settings-shortcuts').insertAdjacentHTML('beforebegin', '<section class="wb-settings-section" id="settings-drivers"><div class="wb-section-heading"><h2>数据库驱动</h2><button type="button" class="btn" data-driver-market>驱动市场</button></div><div data-driver-settings-list></div></section>')
     this.pageRoot.querySelector('[data-driver-market]').onclick = () => this.ctx.openDriverMarket?.()
     this.renderDriverSettings()
-    this.bindSettingsObserver()
+    this.bindSettingsScroll()
   }
   renderDriverSettings() {
     const root = this.pageRoot.querySelector('[data-driver-settings-list]')
     if (!root) return
-    const rows = state.runtime.dialects.flatMap(driver => {
-      const views = (driver.views || []).filter(view => view.type === 'settings')
-      if (!driver.settings?.length && !views.length) return []
-      const setting = `<button type="button" class="btn" data-driver-settings="${esc(driver.id)}" data-driver-settings-view="">通用设置</button>`
-      return [`<div class="wb-setting-row"><div class="wb-setting-label">${esc(driver.label)}</div><div class="wb-setting-control">${driver.settings?.length ? setting : ''}${views.map(view => `<button type="button" class="btn" data-driver-settings="${esc(driver.id)}" data-driver-settings-view="${esc(view.id)}">${esc(view.title)}</button>`).join('')}</div></div>`]
-    })
-    root.innerHTML = rows.join('') || '<p class="muted">没有已启用的驱动提供设置。</p>'
-    root.querySelectorAll('[data-driver-settings]').forEach(button => button.onclick = () => this.ctx.openDriverSettings?.(button.dataset.driverSettings, button.dataset.driverSettingsView))
+    if (!state.runtime.driverError) {
+      renderDriverSettingsList(root, state.runtime.dialects, (driver, viewId) => this.ctx.openDriverSettings?.(driver.id, viewId))
+      return
+    }
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'btn'
+    retry.dataset.retryDriverDirectory = ''
+    retry.textContent = this.retryingDriverDirectory ? '正在重试…' : '重试'
+    retry.setAttribute('aria-disabled', String(!!this.retryingDriverDirectory))
+    retry.onclick = async () => {
+      if (this.retryingDriverDirectory) return
+      this.retryingDriverDirectory = true
+      retry.textContent = '正在重试…'
+      retry.setAttribute('aria-disabled', 'true')
+      try { await this.ctx.refreshDriverDirectory() }
+      catch (error) { this.ctx.message(error.message, 'error') }
+      finally {
+        this.retryingDriverDirectory = false
+        if (this.page === 'settings') {
+          const restoreFocus = document.activeElement?.matches('[data-retry-driver-directory]')
+          this.renderDriverSettings()
+          if (restoreFocus) {
+            const list = this.pageRoot.querySelector('[data-driver-settings-list]')
+            const next = list?.querySelector('button') || list?.querySelector('[role=status]')
+            if (next) {
+              if (next.tagName !== 'BUTTON') next.tabIndex = -1
+              next.focus({ preventScroll: true })
+            }
+          }
+        }
+      }
+    }
+    root.replaceChildren(createSettingsNotice({ title: '无法读取已安装数据库驱动', detail: state.runtime.driverError, action: retry }))
   }
-  /** 设置目录滚动联动：进入视口的区块高亮左侧目录项 */
-  bindSettingsObserver() {
-    const sections = [...this.pageRoot.querySelectorAll('.wb-settings-section[id]')]
-    if (!sections.length) return
-    const jumpButtons = () => [...document.querySelectorAll('[data-settings-jump]')]
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]?.target
-      if (!visible) return
-      jumpButtons().forEach((button) => button.classList.toggle('active', button.dataset.settingsJump === visible.id))
-    }, { root: this.pageHost, rootMargin: '-12% 0px -60% 0px', threshold: [0, 0.25, 0.6] })
-    sections.forEach((section) => observer.observe(section))
-    this.settingsObserver = observer
+  showCurrentSettingsSection(id, page = this.pageRoot) {
+    const index = page.querySelector('[data-settings-index]')
+    if (index.value !== id) index.value = id
+    for (const button of this.root.querySelectorAll('[data-settings-jump]')) {
+      const active = button.dataset.settingsJump === id
+      button.classList.toggle('active', active)
+      if (active) button.setAttribute('aria-current', 'location')
+      else button.removeAttribute('aria-current')
+    }
+  }
+  jumpToSettingsSection(id, { fromSidebar = false, keyboard = false } = {}) {
+    if (this.page !== 'settings') return
+    const section = this.pageRoot.querySelector(`#${CSS.escape(id)}`)
+    if (!section) return
+    const closeDrawer = fromSidebar && this.navigation.isOpen()
+    if (closeDrawer) this.navigation.close(false)
+    if (closeDrawer || keyboard) {
+      const heading = section.querySelector('h2')
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+    }
+    section.scrollIntoView({ behavior: 'instant', block: 'start' })
+    this.showCurrentSettingsSection(id)
+  }
+  bindSettingsScroll() {
+    const page = this.pageRoot
+    const header = page.querySelector('.db-settings-header')
+    const sections = [...page.querySelectorAll('.wb-settings-section[id]')]
+    let frame
+    const sync = () => {
+      frame = undefined
+      if (!page.isConnected) return
+      const marker = header.getBoundingClientRect().bottom + 14
+      const atEnd = page.scrollTop > 0 && page.scrollHeight - page.clientHeight - page.scrollTop < 2
+      const active = atEnd ? sections.at(-1) : sections.findLast((section) => section.getBoundingClientRect().top <= marker) || sections[0]
+      this.showCurrentSettingsSection(active.id, page)
+    }
+    const onScroll = () => { if (frame === undefined) frame = requestAnimationFrame(sync) }
+    page.addEventListener('scroll', onScroll, { passive: true })
+    sync()
+    this.unbindSettingsScroll = () => { page.removeEventListener('scroll', onScroll); if (frame !== undefined) cancelAnimationFrame(frame) }
   }
   async bindCompletionSettings() {
     this.completionSettings?.destroy()
@@ -566,7 +688,7 @@ export class DatabaseWorkbench {
       import('@db/sql-intelligence/configuration/index.js'),
       import('@db/sql-intelligence/settings/metadataScope.js')
     ])
-    if (!root.isConnected || ticket !== this.completionSettingsTicket) return
+    if (ticket !== this.completionSettingsTicket) return
     const currentScope = () => {
       const scope = this.ctx.editor().completionScope()
       return { ...scope, dialectId: scope.dialect || this.ctx.connection()?.driver }
@@ -636,32 +758,42 @@ export class DatabaseWorkbench {
     const message = (text, type = 'info') => this.ctx.message(text, type)
     const render = async () => {
       const providers = await listProviders()
+      const active = document.activeElement
+      const previousProvider = root.contains(active) ? active.closest('[data-ai-provider]') : null
+      const restoreFocus = previousProvider || root.contains(active) && active.matches('[data-ai-add]')
+      const providerId = previousProvider?.dataset.aiProvider
       root.innerHTML = `
-        <div data-ai-provider-list>
-          ${providers.length ? providers.map((p) => `
-            <div class="wb-setting-row" data-ai-provider="${esc(p.id)}">
-              <div class="wb-setting-label"><strong>${esc(p.name)}</strong>${p.isDefault ? ' <span class="badge xs">默认</span>' : ''}<br><small class="muted">${esc(p.model)} · ${esc(normalizeBaseUrl(p.baseUrl))}${p.secretRef ? ' · 已存密钥' : ' · 无密钥'}</small></div>
-              <div class="wb-setting-control">
-                ${p.isDefault ? '' : `<button class="btn" data-ai-default="${esc(p.id)}">设为默认</button>`}
-                <button class="btn" data-ai-edit="${esc(p.id)}">编辑</button>
-                <button class="btn" data-ai-remove="${esc(p.id)}">删除</button>
+        <div class="wb-prefs-card">
+          <header class="wb-prefs-cardhead"><h2>AI 助手 · 模型供应商</h2><button type="button" class="btn" data-ai-add>添加供应商</button></header>
+          ${providers.length ? `<ul class="db-provider-list" data-ai-provider-list>
+          ${providers.map((provider) => `
+            <li class="db-provider-row" data-ai-provider="${esc(provider.id)}">
+              <div class="db-provider-copy"><strong>${esc(provider.name)}</strong>${provider.isDefault ? ' <span class="db-provider-default">默认</span>' : ''}<small class="muted">${esc(provider.model)} · ${esc(normalizeBaseUrl(provider.baseUrl))}${provider.secretRef ? ' · 已存密钥' : ' · 无密钥'}</small></div>
+              <div class="db-provider-actions">
+                ${provider.isDefault ? '' : `<button type="button" class="btn ghost" data-ai-default="${esc(provider.id)}">设为默认</button>`}
+                <button type="button" class="btn ghost" data-ai-edit="${esc(provider.id)}">编辑</button>
+                <button type="button" class="btn ghost" data-ai-remove="${esc(provider.id)}">删除</button>
               </div>
-            </div>`).join('') : '<p class="muted">还没有配置供应商，点击下方添加。</p>'}
+            </li>`).join('')}
+          </ul>` : '<p class="db-settings-empty">尚未添加可供助手使用的模型供应商。</p>'}
         </div>
-        <div class="wb-setting-row"><div class="wb-setting-label">添加供应商</div><div class="wb-setting-control"><button class="btn" data-ai-add>添加模型供应商</button></div></div>
-        <div class="wb-setting-row"><div class="wb-setting-label">写操作需确认</div><div class="wb-setting-control"><label class="wb-setting-check"><input type="checkbox" data-ai-confirm-writes ${state.ui.aiConfirmWrites !== false ? 'checked' : ''}> AI 执行 INSERT/UPDATE/DELETE 等写操作前弹出确认卡</label></div></div>
-        <div class="wb-setting-row"><div class="wb-setting-label">悬浮助手位置</div><div class="wb-setting-control"><button class="btn" data-ai-reset-panel>重置面板位置</button></div></div>
+        <section class="wb-prefs-card">
+          <header class="wb-prefs-cardhead"><h3>助手行为</h3></header>
+          <div class="wb-prefs-row"><span>写操作需确认</span><label class="wb-setting-check"><input type="checkbox" data-ai-confirm-writes ${state.ui.aiConfirmWrites !== false ? 'checked' : ''}> AI 执行 INSERT/UPDATE/DELETE 等写操作前弹出确认卡</label></div>
+          <div class="wb-prefs-row"><span>悬浮助手位置</span><div><button type="button" class="btn" data-ai-reset-panel>重置面板位置</button></div></div>
+        </section>
       `
       const providerForm = (provider = {}) => {
         const modal = createDialog({
           title: provider.id ? '编辑供应商' : '添加供应商',
-          content: `<div class="form-grid">
-            <label class="span2">名称<input data-k="name" value="${esc(provider.name || '')}" placeholder="例如：DeepSeek / 本地网关"></label>
-            <label class="span2">服务地址 Base URL<input data-k="baseUrl" value="${esc(provider.baseUrl || '')}" placeholder="https://api.example.com（自动补 https 与 /v1）"><small class="muted">${provider.baseUrl ? `生效地址：${esc(normalizeBaseUrl(provider.baseUrl))}` : ''}</small></label>
-            <label class="span2">模型<input data-k="model" value="${esc(provider.model || '')}" placeholder="手动填写，或点右侧拉取"></label>
-            <label class="span2">API Key（只写不读，存本机凭据库）<input data-k="secret" type="password" autocomplete="new-password" placeholder="${provider.secretRef ? '已保存，留空保留' : 'sk-…'}"></label>
-            <div class="form-check-row span2"><label><input data-k="isDefault" type="checkbox" ${provider.isDefault !== false ? 'checked' : ''}> 设为默认供应商</label></div>
-          </div><p class="hint" data-el="ai-hint" role="status"></p><div class="form-actions"><button class="btn" data-act="fetch-models">拉取模型列表</button><span class="spacer"></span><button class="btn" data-act="cancel">取消</button><button class="btn primary" data-act="save">保存</button></div>`
+          className: 'db-provider-dialog',
+          content: `<div class="db-provider-fields">
+            <label class="wb-prefs-row"><span>名称</span><input data-k="name" value="${esc(provider.name || '')}"></label>
+            <label class="wb-prefs-row"><span>服务地址 Base URL</span><input data-k="baseUrl" inputmode="url" value="${esc(provider.baseUrl || '')}"></label>
+            <div class="wb-prefs-row"><label for="db-provider-model">模型</label><div class="db-provider-model"><input id="db-provider-model" data-k="model" value="${esc(provider.model || '')}"><button type="button" class="btn" data-act="fetch-models">拉取模型列表</button></div></div>
+            <label class="wb-prefs-row"><span>API Key</span><input data-k="secret" type="password" autocomplete="new-password"${provider.secretRef ? ' placeholder="已保存，留空保留"' : ''}></label>
+            <div class="wb-prefs-row"><span>默认供应商</span><label class="wb-setting-check"><input data-k="isDefault" type="checkbox" ${provider.isDefault !== false ? 'checked' : ''}> 设为默认供应商</label></div>
+          </div>${helpDisclosure('供应商接入说明', '接口需兼容 OpenAI Chat Completions。服务地址缺少协议或版本路径时默认补全 HTTPS 和 /v1。API Key 仅存本机凭据库，由宿主注入鉴权；联网需授权 net.fetch。')}<p class="hint" data-el="ai-hint" role="status"></p><div class="db-provider-footer"><button type="button" class="btn" data-act="cancel">取消</button><button type="button" class="btn primary" data-act="save">保存</button></div>`
         })
         const body = modal.body
         const hint = body.querySelector('[data-el=ai-hint]')
@@ -710,6 +842,11 @@ export class DatabaseWorkbench {
       const confirmBox = root.querySelector('[data-ai-confirm-writes]')
       if (confirmBox) confirmBox.onchange = () => setUiPref('aiConfirmWrites', confirmBox.checked)
       root.querySelector('[data-ai-reset-panel]').onclick = () => { getAiPanel()?.resetPositions(); message('AI 面板位置已重置', 'success') }
+      if (restoreFocus) {
+        const editButton = providerId && root.querySelector(`[data-ai-edit="${CSS.escape(providerId)}"]`)
+        const target = editButton || root.querySelector('[data-ai-add]')
+        target.focus({ preventScroll: true })
+      }
     }
     await render().catch((error) => message(error.message, 'error'))
   }
@@ -725,8 +862,8 @@ export class DatabaseWorkbench {
       const commands = this.registry.list().filter(command => (!group.value || command.group === group.value) && `${command.label} ${command.id} ${command.group} ${scopes[command.scope]} ${this.registry.shortcut(command.id)}`.toLowerCase().includes(query))
       root.querySelector('[data-shortcut-list]').innerHTML = ['查询', '编辑器', '结果', '工作台'].map(name => {
         const items = commands.filter(command => command.group === name)
-        return items.length ? `<section class="db-shortcut-group"><h3>${name}</h3>${items.map(command => `<div class="db-shortcut-row" data-command-row="${command.id}"><label for="shortcut-${command.id}"><strong>${esc(command.label)}</strong><span>${scopes[command.scope]} · 默认 ${esc(command.shortcut || '未分配')}</span></label><input id="shortcut-${command.id}" readonly aria-label="${esc(command.label)}快捷键" data-key="${command.id}" value="${esc(this.registry.shortcut(command.id))}" placeholder="未分配" title="点击后按组合键"><button class="btn" type="button" data-reset-key="${command.id}" ${Object.hasOwn(this.registry.bindings, command.id) ? '' : 'disabled'} aria-label="恢复${esc(command.label)}默认快捷键">恢复</button></div>`).join('')}</section>` : ''
-      }).join('') || '<div class="wb-empty">没有匹配的快捷键</div>'
+        return items.length ? `<section class="wb-prefs-card db-shortcut-group"><header class="wb-prefs-cardhead"><h3>${name}</h3></header>${items.map(command => `<div class="wb-prefs-row db-shortcut-row" data-command-row="${command.id}"><label for="shortcut-${command.id}">${esc(command.label)}</label><div class="db-shortcut-control"><input id="shortcut-${command.id}" readonly aria-label="${esc(command.label)}快捷键，${scopes[command.scope]}" data-key="${command.id}" value="${esc(this.registry.shortcut(command.id))}" placeholder="未分配"><button class="btn" type="button" data-reset-key="${command.id}" ${Object.hasOwn(this.registry.bindings, command.id) ? '' : 'disabled'} aria-label="恢复${esc(command.label)}默认快捷键">恢复</button></div></div>`).join('')}</section>` : ''
+      }).join('') || '<div class="wb-prefs-card"><p class="db-settings-empty">没有匹配的快捷键。</p></div>'
       root.querySelectorAll('[data-key]').forEach(input => {
         input.onfocus = () => { input.closest('.db-shortcut-row').classList.add('recording'); setStatus(`正在录制“${this.registry.commands.get(input.dataset.key).label}”：请按组合键，或按 Escape 退出。`) }
         input.onblur = () => input.closest('.db-shortcut-row').classList.remove('recording')
@@ -748,7 +885,7 @@ export class DatabaseWorkbench {
       })
       root.querySelectorAll('[data-reset-key]').forEach(button => button.onclick = () => {
         const command = this.registry.commands.get(button.dataset.resetKey)
-        try { this.setCommandBinding(command.id, command.shortcut || ''); delete this.registry.bindings[command.id]; save(); render(); setStatus(`“${command.label}”已恢复默认。`) } catch (error) { setStatus(`无法恢复：${error.message}`, true) }
+        try { this.setCommandBinding(command.id, command.shortcut || ''); delete this.registry.bindings[command.id]; save(); render(); (root.querySelector(`[data-key="${CSS.escape(command.id)}"]`) || search).focus({ preventScroll: true }); setStatus(`“${command.label}”已恢复默认。`) } catch (error) { setStatus(`无法恢复：${error.message}`, true) }
       })
     }
     search.oninput = render; group.onchange = render; render()
@@ -768,17 +905,16 @@ export class DatabaseWorkbench {
     const tab = activeWorkspaceTab(); this.resourceKind = tab?.view || 'client'
     const ticket = this.resourceTicket = (this.resourceTicket || 0) + 1
     const auto = !!state.ui.resourceAutoRefresh
-    const lastTime = this.lastInspection?.sampledAt ? ` · 更新 ${new Date(this.lastInspection.sampledAt).toLocaleTimeString()}` : ''
-    this.pageRoot.innerHTML = `<div class="wb-observe"><div class="wb-page-title"><div><p class="wb-eyebrow">OBSERVABILITY</p><h1>资源中心</h1><p class="muted">${esc(this.ctx.connection()?.name || '请先连接数据库')} · 客户端与服务器指标分别标注来源</p></div><div class="wb-observe-actions">${auto ? `<span class="wb-observe-auto" title="设置中开启了自动刷新">${navIcon('history')}每 5s 自动刷新${esc(lastTime)}</span>` : ''}<button class="btn" data-refresh>刷新</button></div></div><nav class="wb-subtabs wb-observe-tabs" role="tablist" aria-label="资源中心分类">${Object.entries(inspectTabs).map(([id, label]) => `<button type="button" role="tab" aria-selected="${this.resourceKind === id}" data-kind="${id}" class="${this.resourceKind === id ? 'active' : ''}">${label}</button>`).join('')}</nav><div data-inspection aria-live="polite"><div class="wb-observe-skeleton" aria-hidden="true">${'<div class="wb-observe-sk-row"></div>'.repeat(6)}</div></div></div>`
+    const connectionName = this.ctx.connection()?.name
+    this.pageRoot.innerHTML = `<div class="wb-observe"><div class="wb-page-title"><div><h1>资源中心</h1>${connectionName ? `<p class="muted">${esc(connectionName)}</p>` : ''}</div><div class="wb-observe-actions">${auto ? `<span class="wb-observe-auto">${navIcon('history')}自动刷新</span>` : ''}<button class="btn" data-refresh>刷新</button></div></div><nav class="wb-subtabs wb-observe-tabs" role="tablist" aria-label="资源中心分类">${Object.entries(inspectTabs).map(([id, label]) => `<button type="button" role="tab" aria-selected="${this.resourceKind === id}" data-kind="${id}" class="${this.resourceKind === id ? 'active' : ''}">${label}</button>`).join('')}</nav><div data-inspection aria-live="polite"><div class="wb-observe-skeleton" aria-hidden="true">${'<div class="wb-observe-sk-row"></div>'.repeat(6)}</div></div></div>`
     this.pageRoot.querySelector('[data-refresh]').onclick = () => void this.renderResources()
     this.pageRoot.querySelectorAll('[data-kind]').forEach((button) => button.onclick = () => { this.resourceKind = button.dataset.kind; if (tab) { tab.view = this.resourceKind; persistWorkspace() }; void this.renderResources() })
     try {
       const context = this.ctx.contextForTab?.(activeWorkspaceTab()), requestKind = this.resourceKind
       let sessionKey = context?.sessionKey
-      if (requestKind !== 'client' && !sessionKey) { const target = this.pageRoot.querySelector('[data-inspection]'); target.innerHTML = this.observeEmptyCard('尚未重新读取', '连接后读取当前数据库的资源指标。', [{ label: '连接并读取', action: 'connect' }]); target.querySelector('[data-observe-connect]')?.addEventListener('click', async () => { try { await this.ctx.ensureConnected(context); if (target.isConnected && ticket === this.resourceTicket) await this.renderResources() } catch (error) { this.ctx.message(error.message, 'error') } }); return }
+      if (requestKind !== 'client' && !sessionKey) { const target = this.pageRoot.querySelector('[data-inspection]'); target.innerHTML = this.observeEmptyCard('尚未读取服务器指标', '', [{ label: '连接并读取', action: 'connect' }]); target.querySelector('[data-observe-connect]')?.addEventListener('click', async () => { try { await this.ctx.ensureConnected(context); if (target.isConnected && ticket === this.resourceTicket) await this.renderResources() } catch (error) { this.ctx.message(error.message, 'error') } }); return }
       const result = await DbHost.inspect({ sessionKey, kind: requestKind })
       if (this.page !== 'resources' || ticket !== this.resourceTicket) return
-      this.lastInspection = result
       const target = this.pageRoot.querySelector('[data-inspection]')
       target.innerHTML = result.state === 'available'
         ? `<div class="wb-observe-meta"><span class="wb-observe-source">${result.source === 'enest-client' ? '本插件客户端' : '数据库服务器'}</span><span>采样 ${new Date(result.sampledAt).toLocaleTimeString()}</span><span class="spacer"></span><button class="btn" data-export-inspection>导出 JSON</button></div>${observeKpiHtml(requestKind, result.columns, result.rows)}${inspectTableHtml(result.columns, result.rows)}${result.note ? `<p class="wb-setting-note">${esc(result.note)}</p>` : ''}`
@@ -787,7 +923,7 @@ export class DatabaseWorkbench {
     } catch (error) { if (this.page === 'resources' && ticket === this.resourceTicket) this.pageRoot.querySelector('[data-inspection]').innerHTML = this.observeEmptyCard('无法读取资源', error.message) }
   }
   observeEmptyCard(title, desc, actions = []) {
-    return `<div class="wb-observe-card">${navIcon('resources')}<strong>${esc(title)}</strong><p>${esc(desc)}</p>${actions.map((action) => `<button type="button" class="btn primary" data-observe-connect>${esc(action.label)}</button>`).join('')}</div>`
+    return `<div class="wb-observe-card">${navIcon('resources')}<strong>${esc(title)}</strong>${desc ? `<p>${esc(desc)}</p>` : ''}${actions.map((action) => `<button type="button" class="btn primary" data-observe-connect>${esc(action.label)}</button>`).join('')}</div>`
   }
   async renderStructure() {
     const tab = activeWorkspaceTab()
@@ -803,7 +939,7 @@ export class DatabaseWorkbench {
       bar.querySelector('[data-data]').onclick = () => void this.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, getConnection(tab.connectionId), 'data')
       return this.showDefinition(tab.objectName)
     }
-    this.pageRoot.innerHTML = `<div class="wb-page-title"><div><p class="wb-eyebrow">DATABASE STRUCTURE</p><h1>结构与关系</h1><p class="muted">浏览字段、索引、外键与对象定义；DDL 先打开为查询文档。</p></div><button class="btn" data-create-table>设计新表</button></div><div class="wb-structure-layout"><aside data-objects><div class="wb-empty">读取对象…</div></aside><section data-definition><div class="wb-empty">选择左侧对象查看结构</div></section></div>`
+    this.pageRoot.innerHTML = `<div class="wb-page-title"><h1>结构与关系</h1><button class="btn" data-create-table>设计新表</button></div><div class="wb-structure-layout"><aside data-objects><div class="wb-empty">读取对象…</div></aside><section data-definition><div class="wb-empty">未选择对象</div></section></div>`
     const designCapability = state.runtime.dialects.find((driver) => driver.id === this.ctx.connection()?.driver)?.capabilities?.tableDesign
     const create = this.pageRoot.querySelector('[data-create-table]'); create.disabled = designCapability?.state !== 'available'; create.title = designCapability?.reason || (create.disabled ? '当前驱动不支持结构设计' : '预览并执行建表 DDL')
     create.onclick = () => this.createTableDesigner()
@@ -834,7 +970,7 @@ export class DatabaseWorkbench {
     const req = { sessionKey: context.sessionKey, database: objectTab?.database || context.session?.database || context.connection?.database, schema: objectTab?.schema || context.session?.schema, table }
     const connection = context.connection
     try {
-      if (!req.sessionKey) { target.innerHTML = '<div class="wb-empty"><strong>尚未重新读取</strong><p>连接后读取此对象的字段、索引和关系。</p><button class="btn primary" data-read-definition>连接并读取</button></div>'; target.querySelector('[data-read-definition]').onclick = async () => { try { await this.ctx.ensureConnected(context); if (target.isConnected && ticket === this.definitionTicket) await this.showDefinition(table) } catch (error) { this.ctx.message(error.message, 'error') } }; return }
+      if (!req.sessionKey) { target.innerHTML = '<div class="wb-empty"><strong>尚未读取结构</strong><button class="btn primary" data-read-definition>连接并读取</button></div>'; target.querySelector('[data-read-definition]').onclick = async () => { try { await this.ctx.ensureConnected(context); if (target.isConnected && ticket === this.definitionTicket) await this.showDefinition(table) } catch (error) { this.ctx.message(error.message, 'error') } }; return }
       const isKeyStore = driverDescriptor(connection?.driver)?.capabilities?.keyScan?.state === 'available'
       const policy = objectPolicy(objectTab?.objectType || (isKeyStore ? 'key' : 'table'))
       if (policy.special || hasExtendedDetails(connection?.driver, policy.type)) {
@@ -855,7 +991,7 @@ export class DatabaseWorkbench {
       const detail = metadata.describe || { columns: metadata.columns || [] }
       if (isKeyStore && policy.type === 'key') {
         const metadata = detail.metadata || {}, ttl = metadata.ttlState === 'persistent' ? '永不过期' : metadata.ttlState === 'expired' ? '键已不存在' : metadata.ttlSeconds !== undefined ? `${metadata.ttlSeconds} 秒（本次采样）` : '未返回'
-        target.innerHTML = `<div class="wb-section-heading"><h2>${esc(table)}</h2><button class="btn" data-browse>读取值</button><button class="btn" data-key-refresh>刷新</button></div>${tableHtml([{ name: '属性' }, { name: '值' }], [['类型', metadata.type || '未返回'], ['TTL', ttl]])}<p class="muted">读取时按键类型选择命令。列表、集合和流使用有界范围；大型值可通过原生查询继续读取。</p>`
+        target.innerHTML = `<div class="wb-section-heading"><h2>${esc(table)}</h2><button class="btn" data-browse>读取值</button><button class="btn" data-key-refresh>刷新</button></div>${tableHtml([{ name: '属性' }, { name: '值' }], [['类型', metadata.type || '未返回'], ['TTL', ttl]])}${helpDisclosure('读取范围', '列表、集合和流只读取有限范围。使用原生查询可继续读取。')}`
         target.querySelector('[data-browse]').onclick = () => this.ctx.browse({ name: table, type: objectTab?.objectType || 'key', origin: objectTab?.origin, database: req.database }, connection); target.querySelector('[data-key-refresh]').onclick = () => void this.showDefinition(table); return
       }
       target.innerHTML = `<div class="wb-section-heading"><h2>${esc(table)}</h2><button class="btn" data-browse>打开数据</button><button class="btn" data-design>表设计</button><button class="btn" data-ddl>在编辑器打开 DDL</button></div><h3>字段</h3>${tableHtml([{ name: '名称' }, { name: '类型' }, { name: '可空' }, { name: '默认值' }, { name: '主键' }], (detail.columns || []).map((col) => [col.name, col.dataType || col.type, col.nullable === undefined ? '未知' : col.nullable ? '是' : '否', col.defaultValue ?? col.default, col.primaryKey || col.pk ? 'PK' : '']))}<h3>索引</h3>${tableHtml([{ name: '名称' }, { name: '列' }, { name: '唯一' }], (detail.indexes || []).map((index) => [index.name, index.columns, index.unique ? '是' : '否']), '当前对象没有返回索引信息')}<h3>关系图</h3><div class="wb-er"><article><strong>${esc(table)}</strong>${(detail.columns || []).map((col) => `<div>${col.primaryKey || col.pk ? 'PK · ' : ''}${esc(col.name)}<small>${esc(col.dataType || col.type)}</small></div>`).join('')}</article>${(detail.foreignKeys || []).map((fk) => `<div class="wb-er-edge"><span>${esc((fk.columns || []).join(', '))} → ${esc((fk.referencedColumns || []).join(', '))}</span><span class="wb-er-line"></span></div><article><strong>${esc(fk.referencedTable || fk.targetTable || '引用表')}</strong><p>${esc(fk.name || '外键关系')}</p></article>`).join('')}</div>${!detail.foreignKeys?.length ? '<p class="muted">没有返回外键关系；不会按字段名称推测关系。</p>' : ''}`
@@ -882,7 +1018,7 @@ export class DatabaseWorkbench {
     const sessions = state.sessions.filter((session) => state.runtime.consoleSessionKeys.has(session.id))
     const options = sessions.map((session) => `<option value="${esc(session.id)}" ${session.id === this.ctx.session()?.id ? 'selected' : ''}>${esc(getConnection(session.connectionId)?.name || '连接已删除')} / ${esc(session.name || '控制台')}${session.database ? ` / ${esc(session.database)}` : ''}${session.transactionActive ? ' · 事务进行中' : ''}</option>`).join('')
     const sql = this.ctx.editor().getValue()
-    const modal = { body: this.pageRoot }; modal.body.innerHTML = `<div class="wb-page-title"><div><h1>数据与结构比较</h1><p class="muted">独立读取两侧数据源，只读比较。</p></div></div><div class="wb-compare-controls"><label>比较内容<select data-kind><option value="data">数据</option><option value="structure">结构</option></select></label><label>对齐键列<input data-keys placeholder="id 或 id,region"></label><label>每侧行数上限<input data-limit type="number" value="1000" min="1" max="10000"></label><button class="btn" data-swap>交换左右</button><button class="btn primary" data-compare ${!sessions.length ? 'disabled' : ''}>开始比较</button></div><p class="muted">${sessions.length ? '数据输入只读查询；结构输入表名。两侧分别读取，结果不是同一时刻的事务快照。' : '请先连接至少一个数据源，再进行比较。'}</p><details class="wb-compare-advanced"><summary>列映射与比较规则</summary><p class="muted">留空时按同名列比较；填写后仅比较映射的列。对齐键使用左侧列名。严格模式区分类型，文本模式按文本，数字模式按数值，JSON 模式按结构比较。</p><label>默认规则<select data-default-rule><option value="strict">严格类型</option><option value="text">文本</option><option value="numeric">数值</option><option value="json">JSON 结构</option></select></label><div data-mappings></div><button class="btn" data-add-mapping>添加列映射</button></details><div class="wb-compare-inputs">${['left', 'right'].map((side) => `<section><label>${side === 'left' ? '左侧来源' : '右侧来源'}<select data-side="${side}">${options}</select></label><textarea data-query="${side}" rows="4" spellcheck="false" aria-label="${side === 'left' ? '左' : '右'}侧查询或表名">${esc(sql)}</textarea></section>`).join('')}</div><div class="wb-compare-summary" role="status">尚未比较</div><div class="wb-compare-actions" hidden><label><input type="checkbox" data-diff-only> 仅看差异</label><button class="btn" data-prev>上一个差异</button><button class="btn" data-next>下一个差异</button><span class="spacer"></span><button class="btn" data-export>导出比较结果</button></div><div class="wb-compare-results"></div>`
+    const modal = { body: this.pageRoot }; modal.body.innerHTML = `<div class="wb-page-title"><h1>数据与结构比较</h1></div><div class="wb-compare-controls"><label>比较内容<select data-kind><option value="data">数据</option><option value="structure">结构</option></select></label><label>对齐键列<input data-keys placeholder="id 或 id,region"></label><label>每侧行数上限<input data-limit type="number" value="1000" min="1" max="10000"></label><button class="btn" data-swap>交换左右</button><button class="btn primary" data-compare ${!sessions.length ? 'disabled' : ''}>开始比较</button></div>${sessions.length ? '' : '<p class="muted" role="status">请先连接至少一个数据源。</p>'}<details class="wb-compare-advanced"><summary>列映射与比较规则</summary><p class="muted">留空时按同名列比较；填写后仅比较映射的列。对齐键使用左侧列名。两侧分别读取，不是同一时刻的事务快照。</p><label>默认规则<select data-default-rule><option value="strict">严格类型</option><option value="text">文本</option><option value="numeric">数值</option><option value="json">JSON 结构</option></select></label><div data-mappings></div><button class="btn" data-add-mapping>添加列映射</button></details><div class="wb-compare-inputs">${['left', 'right'].map((side) => `<section><label>${side === 'left' ? '左侧来源' : '右侧来源'}<select data-side="${side}">${options}</select></label><textarea data-query="${side}" rows="4" spellcheck="false" placeholder="输入只读 SQL" aria-label="${side === 'left' ? '左' : '右'}侧查询或表名">${esc(sql)}</textarea></section>`).join('')}</div><div class="wb-compare-summary" role="status"></div><div class="wb-compare-actions" hidden><label><input type="checkbox" data-diff-only> 仅看差异</label><button class="btn" data-prev>上一个差异</button><button class="btn" data-next>下一个差异</button><span class="spacer"></span><button class="btn" data-export>导出比较结果</button></div><div class="wb-compare-results"></div>`
     const mappings = []
     const renderMappings = () => { modal.body.querySelector('[data-mappings]').innerHTML = mappings.map((mapping, index) => `<div class="wb-mapping-row"><input data-mapping="${index}" data-prop="left" aria-label="左侧列名" placeholder="左侧列名" value="${esc(mapping.left)}"><span>→</span><input data-mapping="${index}" data-prop="right" aria-label="右侧列名" placeholder="右侧列名" value="${esc(mapping.right)}"><select data-mapping="${index}" data-prop="rule" aria-label="比较规则">${Object.entries({ '': '默认规则', strict: '严格类型', text: '文本', numeric: '数值', json: 'JSON 结构' }).map(([id, label]) => `<option value="${id}" ${mapping.rule === id ? 'selected' : ''}>${label}</option>`).join('')}</select><button class="btn" data-remove-mapping="${index}" aria-label="移除映射">×</button></div>`).join(''); modal.body.querySelectorAll('[data-mapping]').forEach((input) => input.oninput = () => mappings[input.dataset.mapping][input.dataset.prop] = input.value.trim()); modal.body.querySelectorAll('[data-remove-mapping]').forEach((button) => button.onclick = () => { mappings.splice(Number(button.dataset.removeMapping), 1); renderMappings() }) }
     modal.body.querySelector('[data-add-mapping]').onclick = () => { mappings.push({ left: '', right: '', rule: '' }); renderMappings() }

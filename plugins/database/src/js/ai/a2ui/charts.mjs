@@ -10,8 +10,6 @@ const SVG_CACHE_MAX = 24
 const CHART_POOL_MAX = 12
 
 const svgCache = new Map()
-let mermaidModule = null
-let mermaidLoading = null
 let mermaidSeq = 0
 
 const chartPool = new Map() // container -> instance
@@ -26,17 +24,6 @@ function esc(text) {
 }
 
 /* ── Mermaid ── */
-
-async function loadMermaid() {
-  if (mermaidModule) return mermaidModule
-  if (!mermaidLoading) {
-    mermaidLoading = import('mermaid').then((mod) => {
-      mermaidModule = mod.default ?? mod
-      return mermaidModule
-    })
-  }
-  return mermaidLoading
-}
 
 function mermaidConfig(dark) {
   const lightVars = {
@@ -75,7 +62,7 @@ export async function renderMermaid(code, holder) {
   try {
     let svg = svgCache.get(cacheKey)
     if (!svg) {
-      const mermaid = await loadMermaid()
+      const { default: mermaid } = await import('./mermaidEngine.mjs')
       const id = `dbai-mermaid-svg-${++mermaidSeq}`
       mermaid.initialize(mermaidConfig(dark))
       const rendered = await mermaid.render(id, code)
@@ -112,6 +99,12 @@ function darkChartOption(option) {
   }
 }
 
+function safeChartOption(option) {
+  const tooltip = option?.tooltip
+  const paintTooltip = (item) => ({ ...item, renderMode: 'richText' })
+  return tooltip ? { ...option, tooltip: Array.isArray(tooltip) ? tooltip.map(paintTooltip) : paintTooltip(tooltip) } : option
+}
+
 /** 渲染 echarts option 到容器；import 失败降级错误卡 */
 export async function renderEChartOption(option, container) {
   try {
@@ -123,7 +116,13 @@ export async function renderEChartOption(option, container) {
     container.__echartsOption = option
     const dark = isDarkTheme()
     const instance = echarts.init(container, null, { renderer: 'canvas' })
-    instance.setOption(dark ? darkChartOption(option) : { backgroundColor: 'transparent', ...option })
+    const appearance = dark ? darkChartOption(option) : { backgroundColor: 'transparent', ...option }
+    instance.setOption({
+      ...safeChartOption(appearance),
+      ...(option.baseOption ? { baseOption: safeChartOption(option.baseOption) } : {}),
+      ...(Array.isArray(option.options) ? { options: option.options.map(safeChartOption) } : {}),
+      ...(Array.isArray(option.media) ? { media: option.media.map((entry) => ({ ...entry, option: safeChartOption(entry?.option) })) } : {})
+    })
     chartPool.set(container, instance)
     if (chartPool.size > CHART_POOL_MAX) {
       const oldest = chartPool.keys().next().value

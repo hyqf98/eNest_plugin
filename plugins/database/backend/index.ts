@@ -1,12 +1,14 @@
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { parentPort } from '@backend/parentPort'
 import * as service from '@backend/dbService'
 import { dbWorkbenchService } from '@backend/workbenchService'
 import { createDatabaseFacade } from '@backend/facade'
-import { createExtensionRuntime, readLocalExtensionZip, type ExtensionRuntime } from '@enest/workbench-extensions'
+import { createExtensionRuntime, readLocalExtensionZip, type BundledExtension, type ExtensionRuntime } from '@enest/workbench-extensions'
 import { createWorkbenchViewHost } from '@enest/workbench-view-host'
 import { setDriverRuntime } from '@backend/driverRuntime'
 import type { DbDriver } from '@backend/drivers'
+
+declare const __ENEST_BUNDLED_EXTENSIONS__: readonly BundledExtension[]
 
 const port = parentPort
 if (!port) throw new Error('database service requires an Electron utility parent')
@@ -57,25 +59,26 @@ port.on('message', ({ data: raw }) => {
       || !Number.isSafeInteger(message.generation) || Number(message.generation) < 1 || !Number.isSafeInteger(message.wcId)) return
     const context = message.context as { appExecPath?: string; extensionRoot?: string; pageOrigin?: string }
     owner = { pluginId: message.pluginId, generation: Number(message.generation), wcId: Number(message.wcId) }
-    if (typeof context.extensionRoot === 'string' && context.extensionRoot) {
-      extensions = createExtensionRuntime<DbDriver>({ target: 'database', root: context.extensionRoot, owner: owner.pluginId, assertCurrent,
-        host: {
-          resolveProxy: url => hostRequest('network.resolveProxy', { url }),
-          confirm: async (title, message, detail) => await hostRequest('dialog.confirm', { title, message, detail }) === true,
-          readLocal: async handleId => {
-            const path = await hostRequest('files.resolve', { handleId, access: 'read' })
-            if (typeof path !== 'string') throw new Error('扩展压缩包未获读取授权')
-            return readLocalExtensionZip(path)
-          }
-        } })
-      const appExecPath = context.appExecPath
-      setDriverRuntime(extensions, typeof appExecPath === 'string' && isAbsolute(appExecPath) ? Object.freeze({
-        appExecPath,
-        trackProcess: (pid: number) => hostRequest('process.track', { pid }),
-        untrackProcess: (pid: number) => hostRequest('process.untrack', { pid })
-      }) : undefined)
-      if (typeof context.pageOrigin === 'string') viewHost = createWorkbenchViewHost({ runtime: extensions, host: hostRequest, pageOrigin: context.pageOrigin, assertCurrent, onClose: service.dbReleaseView })
-    }
+    const bundled = typeof __ENEST_BUNDLED_EXTENSIONS__ !== 'undefined'
+      ? { root: join(__dirname, 'bundled-extensions'), entries: __ENEST_BUNDLED_EXTENSIONS__ }
+      : undefined
+    extensions = createExtensionRuntime<DbDriver>({ target: 'database', root: context.extensionRoot || undefined, bundled, owner: owner.pluginId, assertCurrent,
+      host: {
+        resolveProxy: url => hostRequest('network.resolveProxy', { url }),
+        confirm: async (title, message, detail) => await hostRequest('dialog.confirm', { title, message, detail }) === true,
+        readLocal: async handleId => {
+          const path = await hostRequest('files.resolve', { handleId, access: 'read' })
+          if (typeof path !== 'string') throw new Error('扩展压缩包未获读取授权')
+          return readLocalExtensionZip(path)
+        }
+      } })
+    const appExecPath = context.appExecPath
+    setDriverRuntime(extensions, typeof appExecPath === 'string' && isAbsolute(appExecPath) ? Object.freeze({
+      appExecPath,
+      trackProcess: (pid: number) => hostRequest('process.track', { pid }),
+      untrackProcess: (pid: number) => hostRequest('process.untrack', { pid })
+    }) : undefined)
+    if (typeof context.pageOrigin === 'string') viewHost = createWorkbenchViewHost({ runtime: extensions, host: hostRequest, pageOrigin: context.pageOrigin, assertCurrent, onClose: service.dbReleaseView })
     return
   }
   if (message.type === 'host.response') {

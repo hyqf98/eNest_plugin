@@ -9,5 +9,6 @@ export default defineConfig({
     configResolved() { generateExecutionParser() },
   }],
   resolve: { alias: { '@db': fileURLToPath(new URL('./src/js', import.meta.url)) } },
+  optimizeDeps: { entries: [], include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-dev-runtime', '@radix-ui/react-toggle-group'] },
   esbuild: { jsx: 'automatic' },
 })

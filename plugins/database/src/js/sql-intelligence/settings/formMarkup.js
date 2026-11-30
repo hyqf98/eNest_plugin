@@ -12,10 +12,10 @@ export function options(items, value) {
 }
 export function field(label, key, value, kind = 'text', extra = '') {
   if (kind === 'checkbox') return `<label class="sql-setting-check"><input type="checkbox" data-config="${key}" ${value ? 'checked' : ''}><span>${label}</span></label>`
-  return `<label>${label}<input type="${kind}" data-config="${key}" value="${esc(value)}" ${extra}></label>`
+  return `<label class="wb-prefs-row"><span>${label}</span><input class="db-prefs-control" type="${kind}" data-config="${key}" value="${esc(value)}" ${extra}></label>`
 }
 export function select(label, key, value, items) {
-  return `<label>${label}<select data-config="${key}">${options(items, value)}</select></label>`
+  return `<label class="wb-prefs-row"><span>${label}</span><select class="db-prefs-control" aria-label="${esc(label)}" data-config="${key}">${options(items, value)}</select></label>`
 }
 export function scopeLabel(scope = {}) {
   return [scope.connectionId, scope.database, scope.schema, scope.table].filter(Boolean).join(' / ') || '全局'

@@ -11,41 +11,8 @@ function ensureTipEl() {
   tipEl = document.createElement('div')
   tipEl.className = 'enest-float-tip'
   tipEl.setAttribute('role', 'tooltip')
-  tipEl.style.cssText = [
-    'position:fixed',
-    'left:0',
-    'top:0',
-    'z-index:2147483000',
-    'max-width:280px',
-    'padding:4px 8px',
-    'border-radius:8px',
-    'font-size:11px',
-    'font-weight:500',
-    'line-height:1.3',
-    // 单行 nowrap 会把长说明拉成一条溢出屏幕的长线；改成按 max-width 折行，
-    // 短提示本来也放得下，不会被折。text-align 左对齐避免多行居中难读。
-    'white-space:normal',
-    'text-align:left',
-    'word-break:break-word',
-    'pointer-events:none',
-    'opacity:0',
-    'transform:translateY(2px)',
-    'transition:opacity .1s ease',
-    'box-shadow:0 8px 24px rgba(0,0,0,.18)',
-    'border:1px solid rgba(0,0,0,.06)'
-  ].join(';')
   document.body.appendChild(tipEl)
   return tipEl
-}
-
-function themeTip(el) {
-  const cs = getComputedStyle(document.documentElement)
-  const bg = cs.getPropertyValue('--text').trim() || '#111'
-  const fg = cs.getPropertyValue('--bg').trim() || '#fff'
-  const border = cs.getPropertyValue('--border-strong').trim() || 'rgba(0,0,0,.08)'
-  el.style.background = bg
-  el.style.color = fg
-  el.style.borderColor = border
 }
 
 function tipText(el) {
@@ -59,10 +26,7 @@ function tipText(el) {
 
 function placeTip(el, text) {
   const tip = ensureTipEl()
-  themeTip(tip)
   tip.textContent = text
-  tip.style.opacity = '1'
-  tip.style.transform = 'translateY(0)'
   const rect = el.getBoundingClientRect()
   const tw = tip.offsetWidth
   const th = tip.offsetHeight
@@ -78,12 +42,12 @@ function placeTip(el, text) {
   if (left + tw > vw - 4) left = Math.max(4, vw - tw - 4)
   tip.style.left = Math.round(left) + 'px'
   tip.style.top = Math.round(top) + 'px'
+  tip.style.opacity = '1'
 }
 
 function hideTip() {
   if (!tipEl) return
   tipEl.style.opacity = '0'
-  tipEl.style.transform = 'translateY(2px)'
 }
 
 function dismissTip() {

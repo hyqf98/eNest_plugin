@@ -1,5 +1,6 @@
 import { clone, esc, options, uid } from './formMarkup.js'
 import { dialectOptions, handleScopeInput, ruleScopeLabel, scopeMarkup } from './scopeEditor.js'
+import { helpDisclosure } from '@db/helpDisclosure.js'
 
 const contextOptions = [
   ['statementStart', '语句起点'], ['select', 'SELECT 字段'], ['table', 'FROM / JOIN 对象'],
@@ -17,7 +18,7 @@ export function mountTemplateEditor(root, context) {
   function render() {
     if (!current()) selectedId = templates()[0]?.id || ''
     const item = current()
-    root.innerHTML = `<div class="sql-section-heading"><h3>查询模板</h3><button class="btn" data-new-template>新建模板</button></div><p class="muted">输入触发词后直接接受光标下的候选。动态模板按方言生成 SQL，片段和写入模板支持 Tab 跳转占位符。</p><div class="sql-item-layout"><div class="sql-item-list" data-template-list aria-label="查询模板"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">新建模板，复用常用查询片段。</p>'}</div></div>`
+    root.innerHTML = `<div class="sql-section-heading"><h3>查询模板</h3><button class="btn" data-new-template>新建模板</button></div><div class="sql-item-layout"><div class="sql-item-list" data-template-list aria-label="查询模板"></div><div class="sql-item-editor">${item ? editor(item) : '<p class="sql-empty">暂无查询模板</p>'}</div></div>`
     renderList()
   }
   function renderList() {
@@ -31,7 +32,7 @@ export function mountTemplateEditor(root, context) {
   function snippetMarkup(item) {
     const configured = item.contexts || ['statementStart']
     const contexts = [...contextOptions, ...configured.filter(id => !contextOptions.some(([key]) => key === id)).map(id => [id, `${id}（已配置）`])]
-    return `<label>SQL 内容<textarea rows="6" data-template-body spellcheck="false" maxlength="16000">${esc(item.body || '')}</textarea></label><p class="muted">例如 ${esc('SELECT ${1:字段} FROM ${2:表名} WHERE ${3:条件}; $0')}</p><details class="sql-rule-dialects"><summary>建议位置 · <span data-template-context-label>${configured.includes('any') ? '任意 SQL 位置' : `${configured.length} 个位置`}</span></summary><div class="sql-rule-checks">${contexts.map(([id, label]) => `<label class="sql-setting-check"><input type="checkbox" data-template-context="${id}" ${configured.includes(id) ? 'checked' : ''}>${esc(label)}</label>`).join('')}</div><p class="muted">未勾选位置时不显示此片段。WHERE、ON 等只在对应子句建议。</p></details>`
+    return `<label>SQL 内容<textarea rows="6" data-template-body spellcheck="false" maxlength="16000">${esc(item.body || '')}</textarea></label>${helpDisclosure('占位符示例', 'SELECT ${1:字段} FROM ${2:表名} WHERE ${3:条件}; $0。接受片段后用 Tab 跳转。')}<details class="sql-rule-dialects"><summary>建议位置 · <span data-template-context-label>${configured.includes('any') ? '任意 SQL 位置' : `${configured.length} 个位置`}</span></summary><div class="sql-rule-checks">${contexts.map(([id, label]) => `<label class="sql-setting-check"><input type="checkbox" data-template-context="${id}" ${configured.includes(id) ? 'checked' : ''}>${esc(label)}</label>`).join('')}</div></details>`
   }
   function columnSetOptions(item) {
     return options([['', '对象默认字段组（没有默认时使用首组）'], ...context.getDraft().columnSets.map(set => [set.id, `${set.label} · ${ruleScopeLabel(set.scope)}${set.disabled ? ' · 已停用' : ''}`])], item.projection?.columnSetId || '')

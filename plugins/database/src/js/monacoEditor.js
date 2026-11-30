@@ -56,7 +56,7 @@ export class SqlEditor extends LightweightEditor {
       accessibilitySupport: 'auto', ariaLabel: '查询编辑器', quickSuggestions: true,
       wordBasedSuggestions: 'off', parameterHints: { enabled: false },
       suggest: { showKeywords: true, snippetsPreventQuickSuggestions: false, showInlineDetails: true, showStatusBar: false },
-      theme: ['dark', 'board'].includes(document.documentElement.dataset.paper) || document.documentElement.dataset.theme === 'dark' ? 'vs-dark' : 'vs'
+      theme: getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'vs-dark' : 'vs'
     })
     this.monacoHost.addEventListener('pointerover', event => {
       const row = event.target.closest('.suggest-widget .monaco-list-row')
@@ -177,7 +177,7 @@ export class SqlEditor extends LightweightEditor {
     let appliedTheme
     const syncTheme = () => {
       const app = document.querySelector('#app')
-      const style = getComputedStyle(app || document.documentElement), dark = style.colorScheme === 'dark' || document.documentElement.dataset.scheme === 'dark' || document.documentElement.dataset.theme === 'dark'
+      const style = getComputedStyle(app || document.documentElement), dark = style.colorScheme === 'dark'
       const color = (key, fallback) => { const v = style.getPropertyValue(key).trim(); if (/^#[a-f\d]{3}$/i.test(v)) return '#' + v.slice(1).split('').map((c) => c + c).join(''); if (/^#[a-f\d]{6,8}$/i.test(v)) return v.slice(0, 7); const match = v.match(/rgba?\(\s*(\d+)[, ]+\s*(\d+)[, ]+\s*(\d+)/); return match ? '#' + match.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('') : fallback }
       const bg = color('--bg', dark ? '#202228' : '#ffffff'), fg = color('--text', dark ? '#dedee3' : '#252932'), accent = color('--accent', '#517ad4')
       const base = dark ? 'vs-dark' : 'vs'

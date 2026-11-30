@@ -5,4 +5,4 @@
  * 新会话模型走 A2UI surface（EChart/Mermaid 组件），不再产围栏。
  */
 
-export { chartKindOf as chartKindOfLegacy, mountHolder as mountChartHolder } from './holder.mjs'
+export { chartKindOf as chartKindOfLegacy, mountHolder as mountChartHolder, unmountHolder as unmountChartHolder } from './holder.mjs'

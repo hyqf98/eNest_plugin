@@ -13,7 +13,7 @@
  * 停止：abort fetch + 未完成 tool 标 cancelled，历史保留可续答。
  */
 
-import { chat, defaultProvider, listProviders } from './models.mjs'
+import { activeProvider, activeReasoningEffort, chat, listProviders } from './models.mjs'
 import { TOOL_DEFS, toolIdOf } from './toolDefs.mjs'
 import { execTool } from '../tools/dbTools.mjs'
 import { isWriteCall } from './confirm.mjs'
@@ -23,6 +23,8 @@ import { autoTitle, persistSession } from './sessions.mjs'
 const MAX_ROUNDS = 12
 const TOOL_RESULT_CAP = 24 * 1024
 const AI_CTX = () => ({ sessions: aiSessions, suffix: '::ai' })
+const SURFACE_OPERATIONS = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface', 'callRendererFunction']
+let requestSequence = 0
 
 /** AI 专用会话映射：connectionId -> sessionKey（::ai 后缀，与 MCP/控制台隔离） */
 const aiSessions = new Map()
@@ -57,6 +59,8 @@ function systemPrompt(connection, promptSnippet) {
     '  surface 数据模型的 /toolResults/<序号>，DbTable 的 columns/rows 与 EChart 的 option',
     '  优先用 $/toolResults/<n>/... 路径绑定，不要在组件里回显大块数据。',
     '  纯文字回答不必生成 surface；简短 SQL 片段直接放 ```sql 代码块。',
+    '- 目标、范围或参数有歧义时用 AskUser 提一个必要问题，结束当前轮等待回复，不同时调用数据库工具。',
+    '- AskUser 只用于收集信息，不能替代写操作确认；始终由应用审批，不要为工具填写 confirmed。',
     '- 连接配置的创建与凭据授权只能在插件界面完成，不要尝试新建连接。',
     '- 用中文回答；结论放前面，过程简短。',
     '',
@@ -135,6 +139,21 @@ function surfacesOf(messages) {
   return ids
 }
 
+function namespaceSurfaces() {
+  const prefix = `dbai-${Date.now().toString(36)}-${++requestSequence}`
+  const ids = new Map()
+  return (messages) => messages.map((message) => {
+    const scoped = { ...message }
+    for (const kind of SURFACE_OPERATIONS) {
+      const operation = message[kind]
+      if (typeof operation?.surfaceId !== 'string') continue
+      if (!ids.has(operation.surfaceId)) ids.set(operation.surfaceId, `${prefix}-${ids.size + 1}`)
+      scoped[kind] = { ...operation, surfaceId: ids.get(operation.surfaceId) }
+    }
+    return scoped
+  })
+}
+
 /**
  * 执行一轮用户输入。ui 契约（panel 提供，全部可选但运行中必须实现）：
  *   beginTurn() / pushText(delta) / endStream()          流式气泡生命周期
@@ -150,46 +169,47 @@ export function createAgent(ui) {
   let running = false
   let controller = null
 
-  async function run(session, input) {
+  async function run(session, input, { questionReceipt } = {}) {
     if (running) return false
     running = true
     controller = new AbortController()
     const signal = controller.signal
-    session.messages.push({ role: 'user', content: String(input || ''), at: Date.now() })
+    session.messages.push({ role: 'user', content: String(input || ''), at: Date.now(), ...(questionReceipt ? { questionReceipt } : {}) })
     autoTitle(session, input)
     persistSession(session.id)
 
-    const providers = await listProviders()
-    const provider = defaultProvider(providers)
-    if (!provider) {
-      ui.notice?.('尚未配置 AI 模型供应商，请到数据库设置 → AI 助手添加。')
-      running = false
-      controller = null
-      ui.done?.()
-      return true
-    }
-
-    const connection = getBoundConnection()
-
-    // agent 侧 A2UI 请求处理器（panel 经 host 提供，绑定渲染器能力协商）
-    let a2uiProcessor = null
     try {
-      a2uiProcessor = ui.a2uiProcessor?.() || null
-    } catch { a2uiProcessor = null }
-    const conversation = [{ role: 'system', content: systemPrompt(connection, a2uiProcessor?.promptSnippet || '') }, ...historyMessages(session)]
+      const provider = activeProvider(await listProviders())
+      if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
+      if (!provider) {
+        ui.notice?.('尚未配置 AI 模型供应商，请到数据库设置 → AI 助手添加。')
+        return true
+      }
+      const reasoningEffort = activeReasoningEffort(provider)
+      const connection = getBoundConnection()
+      let a2uiProcessor = null
+      try { a2uiProcessor = ui.a2uiProcessor?.() || null } catch { /* 仅文本模式 */ }
+      const scopeMessages = namespaceSurfaces()
+      const conversation = [{ role: 'system', content: systemPrompt(connection, a2uiProcessor?.promptSnippet || '') }, ...historyMessages(session)]
 
-    try {
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
         // 1) streaming：文本经解析器进气泡（不闪 <a2ui 标记）；线报落渲染器
         ui.beginTurn?.()
         const stream = a2uiProcessor?.openStream({ afterRejectedBlock: 'continue' }) || null
+        const questions = new Set()
         let text = ''
         let result
         const consumePart = (part) => {
           if (part.type === 'text') {
             if (part.text) { text += part.text; ui.pushText?.(part.text) }
           } else if (part.type === 'a2ui') {
-            ui.applyA2ui?.(part.a2ui)
+            const messages = scopeMessages(part.a2ui || [])
+            ui.applyA2ui?.(messages)
+            for (const message of messages) {
+              if (message.deleteSurface) questions.delete(message.deleteSurface.surfaceId)
+              const operation = message.updateComponents || message.createSurface
+              if (operation?.components?.some((component) => component.component === 'AskUser')) questions.add(operation.surfaceId)
+            }
           }
           // error part：afterRejectedBlock:'continue' 的坏块，文本回退继续
         }
@@ -208,7 +228,7 @@ export function createAgent(ui) {
           const onReasoning = (chunk) => { ui.pushReasoning?.(chunk) }
           result = await chat({
             provider, messages: conversation, toolDefs: TOOL_DEFS, onDelta, onReasoning, signal,
-            reasoningEffort: state.ui.aiReasoningEffort
+            reasoningEffort
           })
           if (stream) {
             try { for (const part of stream.close()) consumePart(part) } catch { /* 收尾坏块：丢弃 */ }
@@ -220,11 +240,11 @@ export function createAgent(ui) {
         ui.endStream?.()
 
         // 2) 无工具调用：最终回答（text 为去掉 A2UI 块的纯文本），落库退出
-        if (!result.toolCalls.length) {
+        if (!result.toolCalls.length || questions.size) {
           const a2uiMessages = ui.takeA2ui?.() || []
           session.messages.push({
             role: 'assistant',
-            content: text || result.content,
+            content: stream ? text : (text || result.content),
             at: Date.now(),
             // 思维链随消息落库，切会话回放时思考行仍可展开
             ...(result.reasoning ? { reasoning: result.reasoning } : {}),
@@ -262,14 +282,20 @@ export function createAgent(ui) {
           const args = { ...(call.args || {}) }
           // 会话键自动注入：绑定连接优先（显式 sessionKey/ connectionId 不覆盖）
           if (connection && args.connectionId === undefined && args.sessionKey === undefined) args.connectionId = connection.id
+          delete args.confirmed
           const started = Date.now()
 
           try {
             if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
 
             // awaiting-confirm：写操作确认（app 生成 SqlConfirm surface）
-            if (isWriteCall(call.name, args) && state.ui.aiConfirmWrites !== false) {
-              const ok = await ui.confirm({ callId: call.id || `call_${i}`, name: call.name, args, onOpenInEditor: ui.openInEditor })
+            const targetId = args.sessionKey
+              ? [...aiSessions].find(([, key]) => key === args.sessionKey)?.[0]
+              : args.connectionId
+            const targetConnection = targetId ? getConnection(targetId) : null
+            if (isWriteCall(call.name, args, targetConnection?.driver) && state.ui.aiConfirmWrites !== false) {
+              const target = [targetConnection?.name || args.sessionKey || args.connectionId, args.database || targetConnection?.database, args.schema].filter(Boolean).join(' · ')
+              const ok = await ui.confirm({ name: call.name, args, target, signal, onOpenInEditor: ui.openInEditor })
               if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
               if (!ok) {
                 entry.status = 'error'
@@ -342,7 +368,7 @@ export function createAgent(ui) {
   }
 
   return {
-    run: (session, input) => run(session, input),
+    run,
     isRunning: () => running,
     stop() {
       controller?.abort()

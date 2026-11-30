@@ -57,3 +57,7 @@ export function mountHolder(kind, code) {
   lazyObserver.observe(holder)
   return holder
 }
+
+export function unmountHolder(holder) {
+  lazyObserver.unobserve(holder)
+}

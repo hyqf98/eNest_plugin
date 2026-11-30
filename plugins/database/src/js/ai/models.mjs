@@ -9,6 +9,7 @@
  */
 
 import { Vault, storageGet, storageSet } from '../api.js'
+import { state } from '../store.js'
 
 const PROVIDERS_KEY = 'db.ai.providers.v1'
 const vaultKeyOf = (id) => `db.ai.provider.${id}`
@@ -79,6 +80,15 @@ export async function listProviders() {
 
 export function defaultProvider(list) {
   return list.find((p) => p.isDefault) || list[0] || null
+}
+
+export function activeProvider(providers) {
+  return providers.find((provider) => provider.id === state.ui.aiModelProviderId) || defaultProvider(providers)
+}
+
+export function activeReasoningEffort(provider) {
+  const wanted = state.ui.aiReasoningEffort
+  return provider?.reasoningEfforts?.includes(wanted) ? wanted : undefined
 }
 
 /**

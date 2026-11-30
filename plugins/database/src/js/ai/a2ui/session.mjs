@@ -15,17 +15,17 @@
  */
 
 import { MessageProcessor, basicCatalog, injectBasicCatalogStyles, setMarkdownRenderer } from '@a2ui/web_core/v1_0'
-import { renderMarkdown } from '@a2ui/markdown-it'
 import { A2uiGenerator, CatalogConfig, ComponentPruningTransformer, RendererState, ExpressFormatFactory } from '@a2ui/agent'
 import { dbAiCatalog, DB_AI_CATALOG_ID, APP_ONLY_COMPONENTS } from './catalog.jsx'
-import { summarizeArgs } from '../confirm.mjs'
+import { approvalTitle, summarizeArgs } from '../confirm.mjs'
+import { renderBasicMarkdown } from './markdownModel.mjs'
 
 let stylesInjected = false
 function ensureStyles() {
   if (stylesInjected) return
   stylesInjected = true
   injectBasicCatalogStyles()
-  setMarkdownRenderer(renderMarkdown)
+  setMarkdownRenderer(renderBasicMarkdown)
 }
 
 /* ── agent 侧目录（剪掉 app 专用组件）── */
@@ -51,6 +51,8 @@ export function getA2uiGenerator() {
 /* ── 渲染侧 host ── */
 
 let hostSeq = 0
+const APPROVAL_PREFIX = 'enest-db-approval-'
+const questionKey = (surfaceId, componentId) => JSON.stringify([surfaceId, componentId])
 
 export function createA2uiHost({ onAction } = {}) {
   ensureStyles()
@@ -58,10 +60,9 @@ export function createA2uiHost({ onAction } = {}) {
 
   /** 线报账本：surfaceId -> AgentToRendererMessage[]（重放与持久化的真源） */
   const ledger = []
-  /** 确认卡 resolver：surfaceId -> (ok: boolean) => void */
-  const confirmResolvers = new Map()
-  /** app 注入的回调（SqlConfirm 卡上的 onConfirm/onCancel/onOpenInEditor）——不可序列化，不进账本 */
-  const liveCallbacks = new Map()
+  const approvals = new Map()
+  const answeredQuestions = new Set()
+  let approvalSeq = 0
 
   const processor = new MessageProcessor(
     [basicCatalog, dbAiCatalog],
@@ -85,6 +86,13 @@ export function createA2uiHost({ onAction } = {}) {
   /* ── 线报应用 ── */
 
   function apply(messages) {
+    publish(messages?.filter?.((message) => !Object.values(message || {}).some((operation) => (
+      String(operation?.surfaceId || '').startsWith(APPROVAL_PREFIX) ||
+      operation?.components?.some?.((component) => APP_ONLY_COMPONENTS.includes(component?.component))
+    ))))
+  }
+
+  function publish(messages) {
     if (!Array.isArray(messages) || !messages.length) return
     processor.processMessages(messages)
     for (const message of messages) ledger.push(message)
@@ -115,72 +123,75 @@ export function createA2uiHost({ onAction } = {}) {
 
   /* ── SqlConfirm（app 专用）── */
 
-  function createConfirmSurface({ callId, name, args, onOpenInEditor }) {
-    const surfaceId = `confirm_${callId || Date.now().toString(36)}`
-    const isQuery = name === 'db_query'
-    const sql = isQuery ? String(args?.sql || '') : ''
-    const settle = (ok) => {
-      const resolver = confirmResolvers.get(surfaceId)
-      confirmResolvers.delete(surfaceId)
-      // 结算后更新卡面（标灰保留）：替换 root 组件的 settled prop
-      apply([{
-        version: 'v1.0',
-        updateComponents: {
-          surfaceId,
-          components: [{
-            id: 'root',
-            component: 'SqlConfirm',
-            catalogId: DB_AI_CATALOG_ID,
-            tool: name,
-            summary: summarizeArgs(name, args),
-            ...(sql ? { sql } : {}),
-            settled: ok ? 'done' : 'cancelled'
-          }]
-        }
-      }])
-      liveCallbacks.delete(surfaceId)
-      resolver?.(ok)
+  function createConfirmSurface({ name, args, target, signal, onOpenInEditor }) {
+    const surfaceId = `${APPROVAL_PREFIX}${id}-${++approvalSeq}`
+    const sql = name === 'db_query' ? String(args?.sql || '') : ''
+    const component = {
+      id: 'root', component: 'SqlConfirm', catalogId: DB_AI_CATALOG_ID,
+      tool: name, title: approvalTitle(name), summary: summarizeArgs(name, args),
+      ...(sql ? { sql } : {}), ...(target ? { target } : {})
     }
-    const callbacks = {
-      onConfirm: () => settle(true),
-      onCancel: () => settle(false),
-      ...(onOpenInEditor && sql ? { onOpenInEditor: () => onOpenInEditor(sql) } : {})
-    }
-    liveCallbacks.set(surfaceId, callbacks)
-    apply([{
-      version: 'v1.0',
-      createSurface: {
-        surfaceId,
-        catalogId: DB_AI_CATALOG_ID,
-        components: [{
-          id: 'root',
-          component: 'SqlConfirm',
-          catalogId: DB_AI_CATALOG_ID,
-          tool: name,
-          summary: summarizeArgs(name, args),
-          ...(sql ? { sql } : {}),
-          ...callbacks,
-          settled: ''
-        }]
+    let resolveApproval
+    const promise = new Promise((resolve) => { resolveApproval = resolve })
+    const settle = (status, updateCard = true) => {
+      if (!approvals.delete(surfaceId)) return
+      signal?.removeEventListener('abort', onAbort)
+      const settled = signal?.aborted ? 'stopped' : status
+      try {
+        if (updateCard) publish([{
+          version: '1.0', updateComponents: { surfaceId, components: [{ ...component, settled }] }
+        }])
+      } finally {
+        resolveApproval(settled === 'done')
       }
-    }])
-    return {
-      surfaceId,
-      done: () => confirmResolvers.has(surfaceId),
-      promise: new Promise((resolve) => confirmResolvers.set(surfaceId, resolve))
+    }
+    const onAbort = () => settle('stopped')
+    approvals.set(surfaceId, {
+      approve: () => settle('done'), reject: () => settle('cancelled'), stop: () => settle('stopped'), release: () => settle('stopped', false),
+      openInEditor: sql && onOpenInEditor ? () => { if (approvals.has(surfaceId) && !signal?.aborted) onOpenInEditor(sql) } : undefined
+    })
+    signal?.addEventListener('abort', onAbort, { once: true })
+    try {
+      publish([
+        { version: '1.0', createSurface: { surfaceId, catalogId: DB_AI_CATALOG_ID } },
+        { version: '1.0', updateComponents: { surfaceId, components: [component] } }
+      ])
+    } catch (error) {
+      approvals.get(surfaceId)?.release()
+      throw error
+    }
+    if (signal?.aborted) onAbort()
+    return { surfaceId, promise }
+  }
+
+  function submitQuestion(surfaceId, componentId, context) {
+    const surface = processor.getSurfaces().get(surfaceId)
+    if (surface?.componentsModel.get(componentId)?.type !== 'AskUser') return false
+    const key = questionKey(surfaceId, componentId)
+    if (answeredQuestions.has(key)) return false
+    answeredQuestions.add(key)
+    let accepted = false
+    try {
+      accepted = onAction?.({
+        surfaceId, sourceComponentId: componentId, name: 'answer_question', context,
+        userMessage: context.skipped ? '跳过了助手的询问' : '回复了助手的询问',
+        questionReceipt: { surfaceId, componentId, status: context.skipped ? 'skipped' : 'answered' }
+      }) === true
+      return accepted
+    } finally {
+      if (!accepted) answeredQuestions.delete(key)
     }
   }
 
   /* ── 回放与清理 ── */
 
   function reset() {
+    for (const approval of approvals.values()) approval.release()
+    answeredQuestions.clear()
     for (const surface of [...processor.getSurfaces().keys()]) {
       processor.processMessages([{ version: 'v1.0', deleteSurface: { surfaceId: surface } }])
     }
     ledger.length = 0
-    for (const resolver of confirmResolvers.values()) resolver(false)
-    confirmResolvers.clear()
-    liveCallbacks.clear()
     notify()
   }
 
@@ -188,40 +199,20 @@ export function createA2uiHost({ onAction } = {}) {
    *  回放只为恢复界面——ledger 清空，后续 takeA2ui 只取新轮线报，不重复持久化历史。 */
   function replay(messages) {
     reset()
-    const replayable = []
-    for (const message of messages || []) {
-      const created = message?.createSurface?.surfaceId
-      if (created && liveCallbacksStripped(message)) {
-        // app 生成的确认卡：回放时去掉回调、标灰
-        replayable.push(stripConfirmCallbacks(message, true))
-        continue
-      }
-      replayable.push(message)
-    }
+    const replayable = (messages || []).map((message) => {
+      const field = message?.createSurface?.components ? 'createSurface' : 'updateComponents'
+      const operation = message?.[field]
+      if (!operation?.components?.some?.((component) => component?.component === 'SqlConfirm')) return message
+      const components = operation.components.map((component) => {
+        if (component?.component !== 'SqlConfirm') return component
+        const { onConfirm, onCancel, onOpenInEditor, ...data } = component
+        return { ...data, settled: data.settled || 'expired' }
+      })
+      return { ...message, [field]: { ...operation, components } }
+    })
     processor.processMessages(replayable)
     ledger.length = 0
     notify()
-  }
-
-  function liveCallbacksStripped(message) {
-    return message?.createSurface?.components?.some?.(
-      (c) => c?.component === 'SqlConfirm' && (c.onConfirm || c.onCancel || c.onOpenInEditor)
-    )
-  }
-
-  function stripConfirmCallbacks(message, settled) {
-    const clone = structuredCloneSafe(message)
-    const components = clone.createSurface.components.map((c) =>
-      c.component === 'SqlConfirm'
-        ? { ...c, onConfirm: undefined, onCancel: undefined, onOpenInEditor: undefined, settled: settled ? 'done' : (c.settled || 'cancelled') }
-        : c
-    )
-    clone.createSurface.components = components
-    return clone
-  }
-
-  function structuredCloneSafe(value) {
-    try { return structuredClone(value) } catch { return JSON.parse(JSON.stringify(value)) }
   }
 
   function dispose() {
@@ -237,6 +228,13 @@ export function createA2uiHost({ onAction } = {}) {
     apply,
     injectToolResult,
     createConfirmSurface,
+    getApproval: (surfaceId) => approvals.get(surfaceId),
+    stopPendingApprovals() {
+      const pending = approvals.size > 0
+      for (const approval of approvals.values()) approval.stop()
+      return pending
+    },
+    submitQuestion,
     replay,
     reset,
     dispose,

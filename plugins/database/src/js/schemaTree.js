@@ -4,6 +4,17 @@ import { state, getConnection, setUiPref, saveConnection } from './store.js'
 import { openCtxMenu } from './ctxMenu.js'
 import { objectPolicy, groupDatabaseObjects, listDatabaseObjects, serializeMetadata } from './databaseObjectDetails.js'
 import { driverDescriptor } from './driverDirectory.js'
+import { hasDriverSettings } from '@enest/workbench-market'
+
+export const databaseSettingsSections = [
+  ['settings-appearance', '界面主题'],
+  ['settings-editor', '编辑器与查询'],
+  ['settings-layout', '布局与数据'],
+  ['settings-drivers', '数据库驱动'],
+  ['settings-shortcuts', '快捷键'],
+  ['settings-ai', 'AI 助手'],
+  ['settings-completion', 'SQL 补全']
+]
 
 const ENV_LABEL = { dev: '开发', staging: '预发', prod: '生产', production: '生产', test: '测试', default: '其它连接' }
 const OBJECT_TYPES = new Set(['table', 'view', 'materialized_view', 'procedure', 'function', 'trigger', 'event', 'measurement', 'supertable', 'collection', 'key', 'other'])
@@ -22,12 +33,12 @@ const ICON = {
   documents: '<path d="M6 3h6l4 4v10H6zM12 3v4h4M3 6v11a2 2 0 0 0 2 2M9 10h4M9 13h4"/>',
   console: '<path d="M3 5h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="m6 8.5 2 2-2 2M10 12.5h4"/>',
   history: '<path d="M3 7a7 7 0 1 1 0 6M3 3v4h4M10 6v4l3 2"/>',
+  running: '<circle cx="10" cy="10" r="7" stroke-dasharray="32 12"/><path d="M10 7v3l2 2"/>',
   resources: '<path d="M3 16h14M5 12V8M10 12V3M15 12V6"/>',
   compare: '<rect x="2" y="4" width="6" height="12" rx="1.5"/><rect x="12" y="4" width="6" height="12" rx="1.5"/>',
   settings: '<path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="10" r="2"/><circle cx="8" cy="15" r="2"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
   chevron: '<path d="m7 4 6 6-6 6"/>',
-  edit: '<path d="m12 4 4 4M4 12l9-9 4 4-9 9-5 1z"/>',
   more: '<circle cx="4" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="16" cy="10" r=".8"/>'
 }
 export const svg = (name) => `<svg class="nav-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ICON.table}</svg>`
@@ -69,21 +80,13 @@ export class SidePanel {
 
   _build() {
     this.root.innerHTML = `<div class="nav-shell">
-      <nav class="nav-toolrail" aria-label="工作台工具">${[['console', '查询控制台'], ['history', '查询中心'], ['settings', '设置']].map(([id, label]) => `<button type="button" class="nav-toolrail-button" data-nav="${id}" aria-label="${label}">${svg(id)}</button>`).join('')}<button type="button" class="nav-toolrail-button" data-nav-more aria-haspopup="menu" aria-label="连接面板操作">${svg('more')}</button></nav>
+      <nav class="nav-toolrail wb-toolrail" aria-label="工作台工具">${[['console', '查询控制台'], ['history', '查询中心'], ['settings', '设置']].map(([id, label]) => `<button type="button" class="nav-toolrail-button wb-toolrail-button" data-nav="${id}" aria-label="${label}">${svg(id)}</button>`).join('')}<button type="button" class="nav-toolrail-button wb-toolrail-button" data-nav-more aria-haspopup="menu" aria-label="连接面板操作">${svg('more')}</button></nav>
       <div class="nav-browser">
         <div class="nav-toolbar"><input class="nav-search" data-el="search" type="search" placeholder="搜索连接或对象" aria-label="搜索连接或已加载对象" autocomplete="off"><button type="button" class="nav-icon-button" data-new aria-label="新建连接">${svg('plus')}<span>新建连接</span></button></div>
         <div class="nav-connections" data-el="list" role="tree" aria-label="数据库连接与对象"></div>
       </div>
       <div class="nav-settings" data-el="settingsPanel" hidden>
-        <div class="nav-heading"><span class="nav-title">设置</span></div>
-        <div class="nav-settings-list">${[
-          ['settings-appearance', '界面主题', '石墨控制室 · 冷调纸面'],
-          ['settings-editor', '编辑器与查询', '行数上限 · 字号 · 自动刷新'],
-          ['settings-layout', '布局与数据', '结果区位置 · 历史清理'],
-          ['settings-drivers', '数据库驱动', '已启用驱动 · 驱动市场'],
-          ['settings-shortcuts', '快捷键', '命令绑定 · 分组与搜索'],
-          ['settings-completion', 'SQL 补全', '触发方式 · 元数据读取']
-        ].map(([id, title, desc]) => `<button type="button" data-settings-jump="${id}"><strong>${title}</strong><span>${desc}</span></button>`).join('')}</div>
+        <nav class="nav-settings-list wb-prefs-nav" aria-label="数据库设置目录">${databaseSettingsSections.map(([id, title]) => `<button type="button" data-settings-jump="${id}" aria-controls="${id}">${title}</button>`).join('')}</nav>
       </div>
     </div>`
     this.el = { list: this.root.querySelector('[data-el=list]'), search: this.root.querySelector('[data-el=search]'), settingsPanel: this.root.querySelector('[data-el=settingsPanel]') }
@@ -121,7 +124,7 @@ export class SidePanel {
       if (!row) return
       event.preventDefault()
       if (row.dataset.nodeKey) { const node = this.nodes.get(row.dataset.nodeKey); if (node) this.h.onTreeContext?.(node, getConnection(node.connectionId), event) }
-      else this.h.onConnectionContext?.(row.dataset.connectionId, event)
+      else this._connectionMenu(row.dataset.connectionId, event)
     })
     this.el.list.addEventListener('keydown', (event) => this._onKeydown(event))
   }
@@ -130,21 +133,22 @@ export class SidePanel {
     const button = event.target.closest('button')
     if (!button || button.disabled) return
     const data = button.dataset
-    if ('new' in data) return this.h.onSideAction?.('connections')
+    if ('new' in data) return this.h.onNewConnection?.()
     if ('driverMarket' in data) return this.h.onOpenDriverMarket?.()
     if ('navMore' in data) {
       const { right, top } = button.getBoundingClientRect()
-      const items = [['new', '新建连接'], ['market', '驱动市场'], ['redis-import', '导入旧 Redis 连接配置']]
+      const items = [['console', '查询控制台'], ['new', '新建连接'], ['market', '驱动市场'], ['redis-import', '导入旧 Redis 连接配置']]
       if (state.connections.length) items.push(['export', '导出全部连接配置'])
       return openCtxMenu({ target: button, clientX: right + 4, clientY: top }, items, (action) => {
-        if (action === 'new') this.h.onSideAction?.('connections')
+        if (action === 'console') void this.navigate('console')
+        else if (action === 'new') this.h.onNewConnection?.()
         else if (action === 'market') this.h.onOpenDriverMarket?.()
         else if (action === 'redis-import') this.h.onImportLegacyRedis?.()
         else this.h.onExportConnections?.(state.connections)
       })
     }
     if (data.nav) return this.navigate(data.nav)
-    if (data.settingsJump) { document.getElementById(data.settingsJump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+    if (data.settingsJump) return this.h.onSettingsJump?.(data.settingsJump, event.detail === 0)
     if (data.expandConnection) return this.toggleNode(rootKey(data.expandConnection), getConnection(data.expandConnection))
     if (data.selectConnection) {
       this.selectedKey = rootKey(data.selectConnection)
@@ -153,8 +157,7 @@ export class SidePanel {
       return
     }
     if (data.connect) return this._connect(data.connect)
-    if (data.editConnection) return this.h.onConnectionAction?.(data.editConnection, 'edit')
-    if (data.connectionMore) return this._connectionMenu(data.connectionMore, event)
+    if (data.connectionMore) return this._connectionMenu(data.connectionMore, this._menuAnchor(button))
     if (data.toggle) return this.toggleNode(data.toggle)
     if (data.loadNode) return this.loadNode(data.loadNode)
     if (data.scanMore) return this.loadNode(rootKey(data.scanMore), { more: true })
@@ -171,8 +174,9 @@ export class SidePanel {
   }
 
   navigate(page) {
-    this.h.onNavigate?.(page)
-    if (this.collapsed) this.h.onExpandRequest?.()
+    const navigation = this.h.onNavigate?.(page)
+    if (this.collapsed && !['console', 'connections'].includes(page)) this.h.onExpandRequest?.()
+    return navigation
   }
 
   setTab(tab) {
@@ -180,6 +184,7 @@ export class SidePanel {
     this.h.onTabChange?.('connections')
     if (tab === 'sessions') this.navigate('documents')
     else if (tab === 'history') this.navigate('history')
+    else if (tab === 'connections') return this.navigate('connections')
     else this.render()
   }
 
@@ -196,7 +201,7 @@ export class SidePanel {
     const connected = state.runtime.sessionKeys.has(id) || [...this.metadataSessions.values()].some((entry) => entry.connectionId === id)
     openCtxMenu(event, [
       ['connect', '打开查询'], ...(connected ? [['disconnect', '断开连接']] : []), ['edit', '编辑连接'], ['test', '测试连接'], ['favorite', conn.favorite ? '取消收藏' : '收藏连接'],
-      ...(driver?.settings?.length ? [['driver-settings', `${driver.label} 驱动设置`]] : driver ? [] : [['driver-market', '打开驱动市场']]),
+      ...(hasDriverSettings(driver) ? [['driver-settings', `${driver.label} 驱动设置`]] : driver ? [] : [['driver-market', '打开驱动市场']]),
       ['readonly', conn.readOnly ? '取消只读' : '设为只读'], ['refresh', '刷新对象'], ['dup', '复制连接'], ['export', '导出配置'], 'sep', ['del', '删除连接', { danger: true }]
     ], (action) => {
       if (action === 'favorite') void saveConnection({ ...conn, favorite: !conn.favorite }).then(() => this.render()).catch(() => {})
@@ -205,6 +210,11 @@ export class SidePanel {
       else if (action === 'driver-market') this.h.onOpenDriverMarket?.()
       else void this.h.onConnectionAction?.(id, action)
     })
+  }
+
+  _menuAnchor(target) {
+    const { left, bottom } = target.getBoundingClientRect()
+    return { target, clientX: left, clientY: bottom + 4 }
   }
 
   _syncPreferences() {
@@ -228,7 +238,10 @@ export class SidePanel {
   render() {
     if (this.disposed) return
     this._syncPreferences()
-    const focus = this.el.list.contains(document.activeElement) ? document.activeElement?.dataset.focusKey : null
+    const focused = this.el.list.contains(document.activeElement) ? document.activeElement : null
+    const focusedConnection = focused?.closest('[data-connection-id]')?.dataset.connectionId
+    const focus = focused?.dataset.focusKey || (focusedConnection ? rootKey(focusedConnection) : null)
+    const focusAction = focused?.matches('[data-connection-more]') ? '[data-connection-more]' : focused?.matches('[data-connect]') ? '[data-connect]' : focused?.matches('[data-expand-connection]') ? '[data-expand-connection]' : ''
     const scrollTop = this.el.list.scrollTop || (!this.restoredScroll ? Number(state.ui.treeScroll) || 0 : 0)
     const query = this.surface === 'quick' ? '' : this.el.search.value.trim().toLocaleLowerCase()
     const groups = new Map()
@@ -239,11 +252,15 @@ export class SidePanel {
       if (!groups.has(group)) groups.set(group, [])
       groups.get(group).push({ conn, matches })
     }
-    this.el.list.innerHTML = groups.size ? [...groups].map(([group, conns]) => `<section class="nav-group" role="group" aria-label="${esc(group === 'favorite' ? '收藏' : ENV_LABEL[group] || group)}"><div class="nav-group-label">${group === 'favorite' ? '收藏' : esc(ENV_LABEL[group] || group)}</div>${conns.map(({ conn, matches }) => this._renderConnection(conn, matches ? '' : query)).join('')}</section>`).join('') : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${state.connections.length ? '没有匹配的连接或对象' : '暂无连接'}</strong>${state.connections.length ? '<p class="pk-empty-hint">搜索仅包含已加载的对象。</p>' : ''}</div>`
+    this.el.list.innerHTML = groups.size ? [...groups].map(([group, conns]) => `<section class="nav-group" role="group" aria-label="${esc(group === 'favorite' ? '收藏' : ENV_LABEL[group] || group)}"><div class="nav-group-label">${group === 'favorite' ? '收藏' : esc(ENV_LABEL[group] || group)}</div>${conns.map(({ conn, matches }) => this._renderConnection(conn, matches ? '' : query)).join('')}</section>`).join('') : `<div class="pk-empty-state"><strong class="pk-empty-title" role="status">${state.connections.length ? '未匹配连接或已加载对象' : '暂无连接'}</strong>${state.connections.length ? '' : '<button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button>'}</div>`
     const items = [...this.el.list.querySelectorAll('[role=treeitem]')]
     const current = items.find((item) => item.dataset.focusKey === focus) || items.find((item) => item.getAttribute('aria-selected') === 'true') || items[0]
     for (const item of items) item.tabIndex = item === current ? 0 : -1
-    if (focus) current?.focus({ preventScroll: true })
+    if (focus) {
+      const action = focusAction && current?.dataset.focusKey === focus ? current.closest('[data-connection-id]')?.querySelector(focusAction) : null
+      const target = action && !action.disabled ? action : current
+      target?.focus({ preventScroll: true })
+    }
     this.restoringScroll = true
     this.el.list.scrollTop = scrollTop
     this.restoredScroll = true
@@ -266,8 +283,8 @@ export class SidePanel {
     return `<div class="nav-connection${active ? ' active' : ''}" data-connection="${esc(conn.id)}">
       <div class="nav-connection-row${active ? ' active' : ''}" data-connection-id="${esc(conn.id)}">
         <button type="button" class="nav-disclosure${open ? ' open' : ''}" data-expand-connection="${esc(conn.id)}" aria-label="${open ? '收起' : '展开'} ${esc(conn.name)}" aria-expanded="${open}">${svg('chevron')}</button>
-        <button type="button" class="nav-connection-main" role="treeitem" data-select-connection="${esc(conn.id)}" data-focus-key="${esc(key)}" aria-level="1" aria-expanded="${open}" aria-selected="${active}" tabindex="-1" title="${esc(`${conn.name} · ${meta.label} · ${address} · ${status}`)}"><span class="nav-engine ${meta.cls}">${svg('connection')}</span><span class="nav-connection-copy"><span class="nav-connection-name">${esc(conn.name || conn.id)}${conn.readOnly ? '<span class="nav-readonly">只读</span>' : ''}</span><span class="nav-connection-detail">${esc(meta.label)} <span aria-hidden="true">·</span> ${esc(unavailable ? status : address)}</span></span><span class="nav-status-dot${connected ? ' online' : metadata ? ' browsing' : ''}" aria-label="${status}"></span></button>
-        <span class="nav-connection-actions"><button type="button" class="nav-small-button" data-connect="${esc(conn.id)}" ${this.connecting.has(conn.id) ? 'disabled' : ''} title="打开 ${esc(conn.name)} 的查询">${this.connecting.has(conn.id) ? '连接中…' : connected ? '打开' : '连接'}</button><button type="button" class="nav-icon-button" data-edit-connection="${esc(conn.id)}" aria-label="编辑 ${esc(conn.name)}" title="编辑连接">${svg('edit')}</button><button type="button" class="nav-icon-button" data-connection-more="${esc(conn.id)}" aria-label="${esc(conn.name)} 的更多操作" title="更多操作">${svg('more')}</button></span>
+        <button type="button" class="nav-connection-main" role="treeitem" data-select-connection="${esc(conn.id)}" data-focus-key="${esc(key)}" aria-level="1" aria-expanded="${open}" aria-selected="${active}" tabindex="-1" title="${esc(`${conn.name} · ${meta.label} · ${address} · ${status}`)}"><span class="nav-engine ${meta.cls}">${svg('connection')}</span><span class="nav-connection-copy"><span class="nav-connection-heading"><span class="nav-connection-name">${esc(conn.name || conn.id)}</span>${conn.readOnly ? '<span class="nav-readonly">只读</span>' : ''}</span><span class="nav-connection-detail">${esc(meta.label)} <span aria-hidden="true">·</span> ${esc(unavailable ? status : address)}</span></span><span class="nav-status-dot${connected ? ' online' : metadata ? ' browsing' : ''}" aria-label="${status}"></span></button>
+        <span class="nav-connection-actions"><button type="button" class="nav-small-button" data-connect="${esc(conn.id)}" ${this.connecting.has(conn.id) ? 'disabled' : ''} title="打开 ${esc(conn.name)} 的查询">${this.connecting.has(conn.id) ? '连接中…' : connected ? '打开' : '连接'}</button><button type="button" class="nav-icon-button" data-connection-more="${esc(conn.id)}" aria-haspopup="menu" aria-label="${esc(conn.name)} 的更多操作" title="更多操作">${svg('more')}</button></span>
       </div>${open ? `<div class="nav-connection-children" role="group">${this._renderChildren(key, conn, query, 1)}${this.keyScans.get(key)?.hasMore ? `<button type="button" class="nav-scan-more" data-scan-more="${esc(conn.id)}" ${this.requests.has(key) ? 'disabled' : ''}>继续扫描键</button>` : ''}</div>` : ''}
     </div>`
   }
@@ -278,7 +295,7 @@ export class SidePanel {
     if (key === rootKey(conn.id) && !this.treeData.has(key) && !driverDescriptor(conn.driver)) return '<div class="nav-tree-state" role="status"><span>驱动不可用</span><button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button></div>'
     if (this.requests.has(key) && !this.treeData.has(key)) return '<div class="nav-tree-state loading" role="status">正在读取对象…</div>'
     if (this.errors.has(key)) return `<div class="nav-tree-state error" role="status"><span>${esc(this.errors.get(key))}</span><button type="button" class="nav-small-button" data-load-node="${esc(key)}">重试</button></div>`
-    if (!this.treeData.has(key)) return `<div class="nav-tree-state"><button type="button" class="nav-small-button" data-load-node="${esc(key)}">读取对象</button><span>展开位置已恢复</span></div>`
+    if (!this.treeData.has(key)) return `<div class="nav-tree-state"><button type="button" class="nav-small-button" data-load-node="${esc(key)}">读取对象</button></div>`
     const nodes = this.treeData.get(key).filter((node) => !query || `${node.label} ${node.detail}`.toLocaleLowerCase().includes(query) || this._subtreeMatches(node.key, query))
     if (!nodes.length) return `<div class="nav-tree-state">${query ? '没有匹配的已加载对象' : '没有可见对象'}</div>`
     return nodes.map((node) => {
@@ -296,6 +313,11 @@ export class SidePanel {
   _onKeydown(event) {
     const item = event.target.closest('[role=treeitem]')
     if (!item || event.altKey || event.ctrlKey || event.metaKey) return
+    if (item.dataset.selectConnection && (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) {
+      event.preventDefault()
+      this._connectionMenu(item.dataset.selectConnection, this._menuAnchor(item))
+      return
+    }
     const items = [...this.el.list.querySelectorAll('[role=treeitem]')], index = items.indexOf(item), key = item.dataset.focusKey
     let next
     if (event.key === 'ArrowDown') next = items[Math.min(index + 1, items.length - 1)]

@@ -2,9 +2,9 @@
  * panel.mjs — AI 助手悬浮框控制器（命令式壳，dbai- 前缀）
  * 悬浮球：右下 40px（避开状态栏 12px），DSH 蓝配色 + sparkle icon，运行中呼吸灯；
  *   点击展开/收起，拖动 >6px 阈值区分点击；位置记入 prefs。
- * 面板：默认右侧全高、左侧两角 16px 圆角；整个头部为拖动抓手（grip），
+ * 面板：默认右侧悬浮；整个头部为拖动抓手（grip），
  *   拖动 position:fixed 跟随 + 视口 8px clamp；双击 grip 复位默认位置。
- * 头部：标题行内编辑 / 最近会话下拉 / 模型 chip（下拉+配置…）/ 连接 chip / 收起‹。
+ * 头部：标题编辑 / 最近会话 / 收起；输入区：绑定连接 / 模型及思考程度 / 发送或停止。
  * 消息区（dbai-body）：React 渲染层 PanelBody（A2UI surfaces + markdown + 工具轮次），
  *   经 mountPanelBody 挂载；A2UI 线报真源是 host.ledger（a2ui/session.mjs）。
  * agent ui 契约改为 live 状态推送：beginTurn/pushText/endStream/beginTurnEntries/
@@ -15,90 +15,25 @@
 
 import { state, setUiPref, getConnection } from '../store.js'
 import { createAgent, setBoundConnection, getBoundConnection } from './agent.mjs'
-import { summarizeArgs } from './confirm.mjs'
 import { mountPanelBody } from './a2ui/PanelBody.jsx'
 import { askText } from './a2ui/PromptDialog.jsx'
 import { createA2uiHost } from './a2ui/session.mjs'
-import { refreshCharts, watchThemeChanges, resizeChart } from './a2ui/charts.mjs'
-import { registerAiPanel } from './registry.mjs'
+import { refreshCharts, watchThemeChanges } from './a2ui/charts.mjs'
+import { bindDrag, clamp, EDGE } from './drag.mjs'
 import {
   loadSessions, sessionIndex, getSession, createSession, deleteSession,
-  renameSession, persistSession, relativeTime, summaryOf, flushSessions
+  renameSession, persistSession, relativeTime, flushSessions
 } from './sessions.mjs'
 import { mountModelMenu } from './modelMenu.mjs'
 
-const FAB_SIZE = 40
-const EDGE = 8
-const DRAG_THRESHOLD = 6
-const DEFAULT_FAB = { right: 40, bottom: 12 + 4 }
 const DEFAULT_PANEL = { right: 12, top: 76 }
 
-let panelInstance = null
-
-export function getAiPanel() {
-  return panelInstance
-}
-
-export async function initAiPanel() {
-  if (panelInstance) return panelInstance
+export async function initAiPanel(fab) {
   await loadSessions()
-  panelInstance = createAiPanel()
+  const panelInstance = createAiPanel(fab)
   panelInstance.mount()
-  registerAiPanel(panelInstance)
   return panelInstance
 }
-
-/* ── 通用拖动（Pointer Events）── */
-
-/**
- * 绑定拖动：handle 为抓手，target 为移动元素。
- * onMove({ x, y, dx, dy }) 由调用方落位（写 left/top）；moved 回调返回是否超过点击阈值。
- */
-function bindDrag(handle, { onMove, onDragStart, onDragEnd, onClick, onDoubleClick }) {
-  let active = false
-  let startX = 0
-  let startY = 0
-  let moved = false
-  let lastClickAt = 0
-
-  handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
-    // 抓手自身可能就是按钮（悬浮球）：只有命中抓手内部的其它交互控件才让行，
-    // 否则 closest('button') 会命中抓手本身，把点击与拖动一起吞掉。
-    const control = event.target.closest?.('button, input, select, textarea, a, [contenteditable]')
-    if (control && control !== handle) return
-    active = true
-    moved = false
-    startX = event.clientX
-    startY = event.clientY
-    handle.setPointerCapture(event.pointerId)
-    onDragStart?.()
-  })
-  handle.addEventListener('pointermove', (event) => {
-    if (!active) return
-    const dx = event.clientX - startX
-    const dy = event.clientY - startY
-    if (!moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) moved = true
-    if (moved) onMove({ dx, dy, x: event.clientX, y: event.clientY })
-  })
-  const end = (event) => {
-    if (!active) return
-    active = false
-    try { handle.releasePointerCapture(event.pointerId) } catch { /* 已释放 */ }
-    onDragEnd?.(moved)
-    if (!moved) {
-      const now = Date.now()
-      if (now - lastClickAt < 350) onDoubleClick?.()
-      else onClick?.()
-      lastClickAt = now
-    }
-  }
-  handle.addEventListener('pointerup', end)
-  handle.addEventListener('pointercancel', end)
-}
-
-/** 数值 clamp */
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
 function el(tag, className, text) {
   const node = document.createElement(tag)
@@ -113,27 +48,30 @@ function esc(text) {
 
 /* ── 面板主体 ── */
 
-function createAiPanel() {
+function createAiPanel(fab) {
   const root = document.body
   const narrow = () => window.innerWidth < 480
 
   let session = null
   let agent = null
   let modelMenu = null
+  let submitting = false
+  let switchingSession = false
+  let composing = false
+  let followBottom = true
+  let renderFrame = null
+  let noticeTimer = null
 
   /* A2UI host（线报真源）+ React 视图 + live 状态 */
   const host = createA2uiHost({
     onAction: (action) => {
-      // 运行中：序列化为工具上下文回喂（agent 循环消费）；空闲：作为新输入续跑
-      if (agent?.isRunning()) {
-        agent.pushAction?.(action)
-      } else if (session) {
-        const label = action?.userMessage || `用户点击了「${action?.name}」`
-        void agent.run(session, `[界面交互] ${label}（${safeJson(action?.context || {})}）`)
-      }
+      if (!session || !agent || live.busy || submitting || switchingSession) return false
+      const label = action?.userMessage || `用户点击了「${action?.name}」`
+      run(`[界面交互] ${label}（${safeJson(action?.context || {})}）`, { questionReceipt: action?.questionReceipt })
+      return true
     }
   })
-  const live = { phase: 'idle', text: '', reasoning: '', turnEntries: null, surfaces: [], revision: 0 }
+  const live = { phase: 'idle', busy: false, text: '', reasoning: '', turnEntries: null, surfaces: [], revision: 0 }
   let bodyView = null
 
   function bump() { live.revision += 1 }
@@ -143,12 +81,17 @@ function createAiPanel() {
   }
 
   function syncBody() {
-    bodyView?.update({
-      host, session,
-      live: { ...live, surfaces: [...live.surfaces], turnEntries: live.turnEntries ? [...live.turnEntries] : null },
-      connection: connSnapshot(),
-      revision: live.revision,
-      messagesRevision: live.revision + (session?.messages?.length || 0)
+    if (!bodyView || panel.hidden || renderFrame !== null) return
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = null
+      if (panel.hidden) return
+      bodyView.update({
+        host, session,
+        live: { ...live, surfaces: [...live.surfaces], turnEntries: live.turnEntries ? [...live.turnEntries] : null },
+        connection: connSnapshot(),
+        revision: live.revision,
+        messagesRevision: live.revision + (session?.messages?.length || 0)
+      })
     })
   }
 
@@ -157,15 +100,10 @@ function createAiPanel() {
     return conn ? { ...conn } : null
   }
 
-  /* 悬浮球 */
-  const fab = el('button', 'dbai-fab')
-  fab.type = 'button'
-  fab.title = 'AI 助手'
-  fab.setAttribute('aria-label', 'AI 助手')
-  fab.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" fill="currentColor"/></svg>`
-
   /* 面板 */
   const panel = el('aside', 'dbai-panel')
+  panel.id = 'database-ai-panel'
+  panel.hidden = true
   panel.setAttribute('role', 'complementary')
   panel.setAttribute('aria-label', 'AI 数据库助手')
 
@@ -181,60 +119,70 @@ function createAiPanel() {
   const sessionsBtn = el('button', 'dbai-sessions-btn')
   sessionsBtn.type = 'button'
   sessionsBtn.title = '最近会话'
+  sessionsBtn.setAttribute('aria-label', sessionsBtn.title)
+  sessionsBtn.setAttribute('aria-expanded', 'false')
+  sessionsBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 4h10.5m-10.5 4h10.5m-10.5 4h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
 
-  const connBtn = el('button', 'dbai-conn-chip')
-  connBtn.type = 'button'
-  connBtn.title = '当前绑定连接（随工作台活动连接切换）'
+  const connectionChip = el('div', 'dbai-conn-chip')
+  const connectionLabel = el('span', 'dbai-conn-label')
+  connectionChip.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><ellipse cx="8" cy="4" rx="4.5" ry="2"/><path d="M3.5 4v8c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V4m-9 4c0 1.1 2 2 4.5 2s4.5-.9 4.5-2"/></svg>'
+  connectionChip.append(connectionLabel)
 
   const collapseBtn = el('button', 'dbai-collapse')
   collapseBtn.type = 'button'
   collapseBtn.title = '收起'
-  collapseBtn.textContent = '‹'
+  collapseBtn.setAttribute('aria-label', collapseBtn.title)
+  collapseBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
 
-  // 头部只留会话身份与连接；模型/思考程度移到 composer 工具行（对齐 DSH 布局）。
-  headRow.append(titleBtn, sessionsBtn, connBtn, collapseBtn)
+  headRow.append(titleBtn, sessionsBtn, collapseBtn)
   grip.append(headRow)
   header.append(grip)
 
   const body = el('div', 'dbai-body')
 
-  /* composer 卡片（对齐 deepseek-harness InputBar）：
-     输入区在上、工具行在下，模型座与发送按钮都在工具行右侧。 */
-  const composer = el('div', 'dbai-composer')
+  const composer = el('form', 'dbai-composer')
   const composerCard = el('div', 'dbai-composer-card')
   const input = el('textarea', 'dbai-input')
   input.rows = 1
   input.placeholder = '问点什么，例如：这个库有哪些表？'
   input.setAttribute('aria-label', 'AI 助手输入')
 
-  const toolRow = el('div', 'dbai-tool-row')
-  const toolsLeft = el('div', 'dbai-tools-left')
+  const toolRow = el('div', 'dbai-composer-tools')
   const toolsRight = el('div', 'dbai-tools-right')
   const modelSeat = el('div', 'dbai-model-seat')
 
   const stopBtn = el('button', 'dbai-stop')
   stopBtn.type = 'button'
-  stopBtn.textContent = '停止'
   stopBtn.title = '停止生成'
+  stopBtn.setAttribute('aria-label', stopBtn.title)
+  stopBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="currentColor"/></svg>'
   stopBtn.hidden = true
   const sendBtn = el('button', 'dbai-send')
-  sendBtn.type = 'button'
+  sendBtn.type = 'submit'
+  sendBtn.disabled = true
   sendBtn.title = '发送'
   sendBtn.setAttribute('aria-label', '发送')
   sendBtn.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3.2v9.6M8 3.2L4.4 6.8M8 3.2l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
   toolsRight.append(modelSeat, stopBtn, sendBtn)
-  toolRow.append(toolsLeft, toolsRight)
+  toolRow.append(connectionChip, toolsRight)
   composerCard.append(input, toolRow)
   composer.append(composerCard)
 
   panel.append(header, body, composer)
 
-  /* 下拉浮层（最近会话 / 模型） */
+  /* 下拉浮层（最近会话） */
   let dropdown = null
-  function closeDropdown() {
-    dropdown?.remove()
+  function closeDropdown(restoreFocus = false) {
+    if (!dropdown) return
+    dropdown.remove()
     dropdown = null
+    sessionsBtn.setAttribute('aria-expanded', 'false')
+    document.removeEventListener('pointerdown', onOutsideDropdown, true)
+    if (restoreFocus) sessionsBtn.focus()
+  }
+  function onOutsideDropdown(event) {
+    if (!dropdown?.contains(event.target) && !sessionsBtn.contains(event.target)) closeDropdown()
   }
   function openDropdown(anchor, contentEl) {
     closeDropdown()
@@ -248,33 +196,33 @@ function createAiPanel() {
     const top = rect.bottom + 6 + dropdown.offsetHeight <= window.innerHeight - EDGE ? rect.bottom + 6 : rect.top - dropdown.offsetHeight - 6
     dropdown.style.left = `${left}px`
     dropdown.style.top = `${clamp(top, EDGE, window.innerHeight - dropdown.offsetHeight - EDGE)}px`
-    setTimeout(() => {
-      const onDoc = (event) => {
-        if (!dropdown?.contains(event.target) && event.target !== anchor && !anchor.contains(event.target)) {
-          closeDropdown()
-          document.removeEventListener('pointerdown', onDoc, true)
-        }
-      }
-      document.addEventListener('pointerdown', onDoc, true)
-    }, 0)
+    sessionsBtn.setAttribute('aria-expanded', 'true')
+    dropdown.addEventListener('keydown', onDropdownKey)
+    document.addEventListener('pointerdown', onOutsideDropdown, true)
+    dropdown.querySelector('button')?.focus({ preventScroll: true })
+  }
+  function onDropdownKey(event) {
+    if (event.key === 'Escape' && dropdown) {
+      event.preventDefault()
+      closeDropdown(true)
+    }
   }
 
   /* ── 渲染头部 ── */
 
   function renderHeader() {
     titleBtn.textContent = session?.title || '新会话'
-    // 连接 chip：跟随工作台当前活动连接
     syncConnection()
   }
 
   let unboundConnection = null
   function syncConnection() {
     const conn = getBoundConnection()
-    if (conn) connBtn.textContent = conn.name || conn.driver
-    else connBtn.textContent = '未绑定连接'
-    connBtn.classList.toggle('dbai-unset', !conn)
+    connectionLabel.textContent = conn ? conn.name || conn.driver : '未绑定连接'
+    connectionChip.title = conn ? `当前绑定连接：${connectionLabel.textContent}` : '未绑定工作台连接'
+    connectionChip.classList.toggle('dbai-unset', !conn)
   }
-  /** main.js 每 2s / 连接切换时调用：把工作台活动连接绑定为 AI 上下文 */
+  /** 把工作台活动连接绑定为 AI 上下文。 */
   function bindWorkbenchConnection() {
     const active = state.sessions.find((item) => item.id === state.activeSessionId) || null
     const conn = active ? getConnection(active.connectionId) : getConnection(state.selectedConnectionId)
@@ -291,38 +239,38 @@ function createAiPanel() {
 
   function renderSessionsDropdown() {
     const box = el('div', 'dbai-sessions-list')
-    void (async () => {
-      const index = sessionIndex()
-      const items = await Promise.all(index.slice(0, 12).map(async (item) => ({ item, data: await getSession(item.id) })))
-      box.innerHTML = ''
-      if (!items.length) box.append(el('p', 'dbai-dropdown-empty', '还没有会话'))
-      for (const { item, data } of items) {
-        const row = el('button', 'dbai-session-item' + (session?.id === item.id ? ' active' : ''))
-        row.type = 'button'
-        row.innerHTML = `<strong>${esc(item.title)}</strong><small>${esc(relativeTime(item.updatedAt))}${data ? ` · ${esc(summaryOf(data))}` : ''}</small>`
-        row.onclick = () => { closeDropdown(); void switchSession(item.id) }
-        const del = el('span', 'dbai-session-del')
-        del.textContent = '×'
-        del.title = '删除会话'
-        del.onclick = async (event) => {
-          event.stopPropagation()
-          await deleteSession(item.id)
-          if (session?.id === item.id) void switchSession(null)
-          else renderSessionsDropdown()
+    const items = sessionIndex().slice(0, 12)
+    if (!items.length) box.append(el('p', 'dbai-dropdown-empty', '还没有会话'))
+    for (const item of items) {
+      const group = el('div', 'dbai-session-entry')
+      const row = el('button', 'dbai-session-item' + (session?.id === item.id ? ' active' : ''))
+      row.type = 'button'
+      row.innerHTML = `<strong>${esc(item.title)}</strong><small>${esc(relativeTime(item.updatedAt))}</small>`
+      row.onclick = () => { closeDropdown(true); void switchSession(item.id) }
+      const remove = el('button', 'dbai-session-del', '×')
+      remove.type = 'button'
+      remove.title = `删除会话：${item.title}`
+      remove.setAttribute('aria-label', remove.title)
+      remove.onclick = async () => {
+        if (live.busy || submitting || switchingSession) return
+        switchingSession = true
+        syncSend()
+        try { await deleteSession(item.id) } finally { switchingSession = false; syncSend() }
+        if (session?.id === item.id) void switchSession(null)
+        if (dropdown?.contains(box)) {
+          dropdown.replaceChildren(renderSessionsDropdown())
+          dropdown.querySelector('button')?.focus({ preventScroll: true })
         }
-        row.append(del)
-        box.append(row)
       }
-      const create = el('button', 'dbai-session-new')
-      create.type = 'button'
-      create.textContent = '＋ 新建会话'
-      create.onclick = () => { closeDropdown(); void switchSession(null) }
-      box.append(create)
-    })()
+      group.append(row, remove)
+      box.append(group)
+    }
+    const create = el('button', 'dbai-session-new', '＋ 新建会话')
+    create.type = 'button'
+    create.onclick = () => { closeDropdown(true); void switchSession(null) }
+    box.append(create)
     return box
   }
-
-  /* ── 模型下拉 ── */
 
   /* ── 消息区（React 渲染层）── */
 
@@ -336,32 +284,43 @@ function createAiPanel() {
   }
 
   async function switchSession(id) {
-    if (agent?.isRunning()) return
-    if (!id) session = await createSession()
-    else {
-      session = await getSession(id)
-      if (!session) session = await createSession()
+    if (live.busy || submitting || switchingSession) return
+    switchingSession = true
+    syncSend()
+    try {
+      const next = (id ? await getSession(id) : null) || await createSession()
+      host.replay(collectSessionA2ui(next))
+      session = next
+      followBottom = true
+      body.scrollTop = body.scrollHeight
+      clearNotice()
+      live.phase = 'idle'
+      live.text = ''
+      live.reasoning = ''
+      live.turnEntries = null
+      live.surfaces = []
+      bump()
+      syncBody()
+      renderHeader()
+      persistSession(session.id)
+    } catch (error) {
+      agentUi.notice(error?.message || '无法切换会话')
+    } finally {
+      switchingSession = false
+      syncSend()
     }
-    host.replay(collectSessionA2ui(session))
-    live.phase = 'idle'
-    live.text = ''
-    live.turnEntries = null
-    live.surfaces = []
-    bump()
-    syncBody()
-    renderHeader()
-    persistSession(session.id)
   }
 
   /* ── agent ui 契约（live 状态推送）── */
 
   function openInEditor(sql) {
     document.dispatchEvent(new CustomEvent('database-ai-open-sql', { detail: { sql: String(sql || '') } }))
-    collapse()
+    collapse({ keepApproval: true })
   }
 
   const agentUi = {
     beginTurn() {
+      renderHeader()
       live.phase = 'streaming'
       live.text = ''
       live.reasoning = ''
@@ -424,88 +383,123 @@ function createAiPanel() {
       const out = host.ledger.splice(0, host.ledger.length)
       return out
     },
-    confirm({ callId, name, args, onOpenInEditor: openSql }) {
-      const card = host.createConfirmSurface({ callId, name, args, onOpenInEditor: openSql || openInEditor })
+    confirm({ callId, name, args, target, signal, onOpenInEditor: openSql }) {
+      if (panel.hidden) {
+        agent?.stop()
+        return Promise.resolve(false)
+      }
+      const card = host.createConfirmSurface({ callId, name, args, target, signal, onOpenInEditor: openSql || openInEditor })
       live.surfaces.push(card.surfaceId)
       bump()
       syncBody()
       return card.promise
     },
     notice: (message) => {
+      clearNotice()
       live.notice = String(message || '')
       bump()
       syncBody()
-      setTimeout(() => { live.notice = ''; syncBody() }, 6000)
+      noticeTimer = setTimeout(() => { clearNotice(); syncBody() }, 6000)
     },
     openInEditor,
     done: () => {
       setRunning(false)
       renderHeader()
+      bump()
+      syncBody()
     }
   }
 
+  function clearNotice() {
+    clearTimeout(noticeTimer)
+    noticeTimer = null
+    live.notice = ''
+  }
+
   function setRunning(running) {
+    live.busy = running
     fab.classList.toggle('running', running)
+    if ((running ? sendBtn : stopBtn) === document.activeElement) input.focus({ preventScroll: true })
     sendBtn.hidden = running
     stopBtn.hidden = !running
+    sessionsBtn.disabled = running
+    if (running) closeDropdown()
+    syncSend()
+    syncBody()
+  }
+
+  function syncSend() {
+    sendBtn.disabled = !input.value.trim() || live.busy || submitting || switchingSession
+  }
+
+  function run(value, options) {
+    clearNotice()
+    bindWorkbenchConnection()
+    setRunning(true)
+    void agent.run(session, value, options).catch((error) => {
+      agentUi.notice(error?.message || '无法开始生成')
+      agentUi.done()
+    })
   }
 
   async function submit(text) {
-    const value = String(text ?? input.value).trim()
-    if (!value || agent?.isRunning()) return
-    input.value = ''
-    autoSize()
-    if (!session) session = await createSession()
-    live.notice = ''
-    bump()
-    syncBody()
-    setRunning(true)
-    void agent.run(session, value)
+    const draft = input.value
+    const value = String(text ?? draft).trim()
+    if (!value || !agent || live.busy || submitting || switchingSession) return
+    submitting = true
+    syncSend()
+    try {
+      if (!session) session = await createSession()
+      if (text === undefined && input.value === draft) input.value = ''
+      autoSize()
+      followBottom = true
+      body.scrollTop = body.scrollHeight
+      if (!panel.hidden) input.focus({ preventScroll: true })
+      run(value)
+    } catch (error) {
+      agentUi.notice(error?.message || '无法创建会话')
+    } finally {
+      submitting = false
+      syncSend()
+    }
   }
 
   function autoSize() {
     input.style.height = 'auto'
-    input.style.height = `${clamp(input.scrollHeight, 32, 140)}px`
+    input.style.height = `${clamp(input.scrollHeight, 36, 144)}px`
+    syncSend()
   }
 
   /* ── 展开 / 收起 ── */
 
   let collapsed = true
-  function applyCollapsed() {
-    collapsed = state.ui.aiPanelCollapsed !== false
-    fab.hidden = false
-    panel.hidden = collapsed
-    if (!collapsed) {
-      applyPanelLayout()
-      void refreshCharts()
-      input.focus()
-    }
-  }
   function expand() {
     collapsed = false
     panel.hidden = false
+    fab.setAttribute('aria-expanded', 'true')
     setUiPref('aiPanelCollapsed', false)
     applyPanelLayout()
+    autoSize()
+    modelMenu?.refresh()
+    bindWorkbenchConnection()
+    syncBody()
     void refreshCharts()
     input.focus()
   }
-  function collapse() {
+  function collapse({ keepApproval = false } = {}) {
+    const focused = document.activeElement
+    const focusedInside = panel.contains(focused) || dropdown?.contains(focused) || focused?.closest('.dbai-model-menu')
     collapsed = true
+    closeDropdown()
+    modelMenu?.close()
     panel.hidden = true
+    if (!keepApproval && host.stopPendingApprovals()) agent?.stop()
+    fab.setAttribute('aria-expanded', 'false')
     setUiPref('aiPanelCollapsed', true)
+    if (focusedInside) fab.focus()
   }
 
-  /* ── 布局（悬浮球 / 面板位置 + 响应式）── */
-
-  function applyFabLayout() {
-    const pos = state.ui.aiFabPos || DEFAULT_FAB
-    const x = clamp(pos.x ?? (window.innerWidth - pos.right - FAB_SIZE), EDGE, window.innerWidth - FAB_SIZE - EDGE)
-    const y = clamp(pos.y ?? (window.innerHeight - pos.bottom - FAB_SIZE), EDGE, window.innerHeight - FAB_SIZE - EDGE)
-    fab.style.left = `${Math.round(x)}px`
-    fab.style.top = `${Math.round(y)}px`
-    fab.style.right = 'auto'
-    fab.style.bottom = 'auto'
-  }
+  /* ── 面板布局 ── */
 
   function applyPanelLayout() {
     panel.classList.toggle('narrow', narrow())
@@ -532,32 +526,6 @@ function createAiPanel() {
   }
 
   /* ── 拖动绑定 ── */
-
-  function bindFabDrag() {
-    // 基准 rect 在按下时取一次：onMove 里再读 getBoundingClientRect() 会拿到
-    // 上一帧已位移的结果，叠加累计 dx 后每帧翻倍，拖起来越拖越飞。
-    let base = null
-    bindDrag(fab, {
-      onDragStart() {
-        fab.classList.add('dragging')
-        base = fab.getBoundingClientRect()
-      },
-      onMove({ dx, dy }) {
-        if (!base) return
-        fab.style.left = `${clamp(base.left + dx, EDGE, window.innerWidth - FAB_SIZE - EDGE)}px`
-        fab.style.top = `${clamp(base.top + dy, EDGE, window.innerHeight - FAB_SIZE - EDGE)}px`
-      },
-      onDragEnd(moved) {
-        fab.classList.remove('dragging')
-        base = null
-        if (moved) {
-          const rect = fab.getBoundingClientRect()
-          setUiPref('aiFabPos', { x: rect.left, y: rect.top })
-        }
-      },
-      onClick() { collapsed ? expand() : collapse() }
-    })
-  }
 
   function bindPanelDrag() {
     let base = null
@@ -592,13 +560,8 @@ function createAiPanel() {
     })
   }
 
-  /** 双击 grip / 设置页按钮：复位球与面板默认位置 */
   function resetPositions() {
-    state.ui.aiFabPos = undefined
-    state.ui.aiPanelPos = undefined
-    setUiPref('aiFabPos', undefined)
     setUiPref('aiPanelPos', undefined)
-    applyFabLayout()
     applyPanelLayout()
   }
 
@@ -606,24 +569,31 @@ function createAiPanel() {
 
   function bindEvents() {
     collapseBtn.onclick = collapse
-    sessionsBtn.onclick = () => dropdown ? closeDropdown() : openDropdown(sessionsBtn, renderSessionsDropdown())
-    connBtn.onclick = () => {
-      bindWorkbenchConnection()
-      syncConnection()
-    }
+    panel.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.isComposing || composing || event.defaultPrevented) return
+      event.preventDefault()
+      collapse()
+    })
+    sessionsBtn.onclick = () => dropdown ? closeDropdown(true) : openDropdown(sessionsBtn, renderSessionsDropdown())
+    sessionsBtn.addEventListener('keydown', onDropdownKey)
     titleBtn.onclick = async () => {
-      if (!session) return
-      // renameSession 原地改缓存里的 session 并返回它；空标题保留原名
-      const next = await askText({ title: '重命名会话', defaultValue: session.title })
-      if (next === null) return
-      session = (await renameSession(session.id, next)) || session
-      renderHeader()
+      const current = session
+      if (!current) return
+      const next = await askText({ title: '重命名会话', defaultValue: current.title })
+      if (next !== null) await renameSession(current.id, next)
+      if (session === current) renderHeader()
     }
-    sendBtn.onclick = () => void submit()
+    composer.onsubmit = (event) => {
+      event.preventDefault()
+      void submit()
+    }
     stopBtn.onclick = () => agent?.stop()
     input.addEventListener('input', autoSize)
+    input.addEventListener('compositionstart', () => { composing = true })
+    input.addEventListener('compositionend', () => { composing = false; autoSize() })
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+          && !event.isComposing && !composing && event.keyCode !== 229 && !live.busy) {
         event.preventDefault()
         void submit()
       }
@@ -633,6 +603,21 @@ function createAiPanel() {
   /* ── ResizeObserver + 主题监听 ── */
 
   function bindObservers() {
+    body.addEventListener('scroll', () => {
+      if (!panel.hidden) followBottom = body.scrollHeight - body.scrollTop - body.clientHeight <= 32
+    }, { passive: true })
+    const scrollObserver = new ResizeObserver(() => {
+      if (!panel.hidden && followBottom) body.scrollTop = body.scrollHeight
+    })
+    scrollObserver.observe(body)
+    let observedContent = null
+    new MutationObserver(() => {
+      if (observedContent === body.firstElementChild) return
+      if (observedContent) scrollObserver.unobserve(observedContent)
+      observedContent = body.firstElementChild
+      if (observedContent) scrollObserver.observe(observedContent)
+    }).observe(body, { childList: true })
+
     // 根元素 resize：布局重算去抖；图表 resize 只处理尺寸真实变化的容器
     // （裸循环在 echarts init/resize 自写布局时会形成 ResizeObserver 风暴，headless 下卡死主线程）
     let layoutTimer = null
@@ -640,24 +625,24 @@ function createAiPanel() {
       if (layoutTimer) return
       layoutTimer = setTimeout(() => {
         layoutTimer = null
-        applyFabLayout()
-        applyPanelLayout()
+        if (!panel.hidden) applyPanelLayout()
         // echarts resize 由组件内 ResizeObserver 负责（去抖），根观察者只管布局
       }, 120)
     })
     resizeObserver.observe(document.documentElement)
     let themeTimer = null
-watchThemeChanges(() => {
-  if (panel.hidden) return
-  // 去抖合并：主题初始化期 data-paper 可能连续变化，立即重画会与 echarts/mermaid
-  // 渲染的样式写入形成观察者正反馈风暴（headless 下直接卡死主线程）
-  if (themeTimer) return
-  themeTimer = setTimeout(() => { themeTimer = null; void refreshCharts(panel); bump(); syncBody() }, 180)
-})
-    window.addEventListener('pagehide', () => { void flushSessions().catch(() => {}) })
+    watchThemeChanges(() => {
+      if (panel.hidden || themeTimer) return
+      themeTimer = setTimeout(() => { themeTimer = null; void refreshCharts(panel); bump(); syncBody() }, 180)
+    })
+    window.addEventListener('pagehide', () => {
+      agent?.stop()
+      host.stopPendingApprovals()
+      void flushSessions().catch(() => {})
+    })
     // 工作台连接切换随动：低频轮询（页面隐藏时暂停，仅面板可见或球在屏时工作）
     setInterval(() => {
-      if (document.hidden) return
+      if (document.hidden || panel.hidden) return
       bindWorkbenchConnection()
     }, 2000)
   }
@@ -666,7 +651,7 @@ watchThemeChanges(() => {
     fab,
     panel,
     mount() {
-      root.append(fab, panel)
+      root.append(panel)
       bodyView = mountPanelBody(body, () => ({
         host, session,
         live: { ...live, surfaces: [...live.surfaces], turnEntries: live.turnEntries ? [...live.turnEntries] : null },
@@ -674,17 +659,13 @@ watchThemeChanges(() => {
         onSuggest: (text) => void submit(text),
         onOpenInEditor: openInEditor
       }))
-      // 模型座：composer 工具行里的两级下拉（模型 / 思考程度）
-      modelMenu = mountModelMenu(modelSeat, { onChange: () => { syncBody() } })
+      modelMenu = mountModelMenu(modelSeat)
       agent = createAgent(agentUi)
-      applyFabLayout()
-      bindFabDrag()
       bindPanelDrag()
       bindEvents()
       bindObservers()
-      applyCollapsed()
       // 预览注入（浏览器直开测试）：shim 标记的会话直接切入，验证历史线报回放
-      void switchSession(window.__DBAI_PREVIEW_SESSION__ || null)
+      if (window.__DBAI_PREVIEW_SESSION__) void switchSession(window.__DBAI_PREVIEW_SESSION__)
       renderHeader()
     },
     expand,
