@@ -582,10 +582,39 @@ const PluginKit = (() => {
   }
 
   // —— 自定义下拉：隐藏原生 <select>，保留其 DOM/取值/change 契约，UI 由 kit 接管 —— //
-  const selectInstances = new Map() // native select → instance
+  const selectInstances = new WeakMap()
+  const selectRefs = new Set()
+  const selectArtifacts = new WeakSet()
+  const selectWrappers = new WeakSet()
+  const optionWrites = new WeakMap()
+  const selectAttached = native => native.isConnected && native.ownerDocument === document
   /** 带盒样式的表单控件类不能拷到 wrapper：wrapper 是纯布局壳，拷过去会与内部
    *  trigger 的自带边框叠成双框（如 select 上写 pk-input → .pk-select.pk-input 两层框）。 */
   const SELECT_WRAPPER_EXCLUDED_CLASSES = new Set(['pk-input', 'pk-btn', 'input', 'select', 'textarea', 'pk-textarea'])
+  function observeSelectWrites(element, prototype, keys, notify) {
+    const restore = []
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, key)
+      if (!descriptor?.set || Object.hasOwn(element, key) || !Object.isExtensible(element)) continue
+      const set = function (value) { descriptor.set.call(this, value); if (this === element) notify() }
+      Object.defineProperty(element, key, { ...descriptor, set })
+      restore.push(() => { if (Object.getOwnPropertyDescriptor(element, key)?.set === set) delete element[key] })
+    }
+    return () => restore.forEach(release => release())
+  }
+  function watchOptionWrites(option) {
+    let watcher = optionWrites.get(option)
+    if (!watcher) {
+      watcher = { refs: 0, restore: observeSelectWrites(option, HTMLOptionElement.prototype, ['selected'], () => selectInstances.get(option.closest('select'))?.scheduleSync()) }
+      optionWrites.set(option, watcher)
+    }
+    watcher.refs++
+    return () => {
+      if (--watcher.refs) return
+      watcher.restore()
+      optionWrites.delete(option)
+    }
+  }
   function buildSelect(native) {
     const originalClass = native.className
     native.classList.add('pk-select-native')
@@ -613,33 +642,50 @@ const PluginKit = (() => {
     menu.setAttribute('role', 'listbox')
     menu.hidden = true
     wrapper.append(trigger, menu)
+    selectWrappers.add(wrapper)
+    for (const artifact of [wrapper, valueEl, menu]) selectArtifacts.add(artifact)
     native.insertAdjacentElement('afterend', wrapper)
 
-    let open = false, activeIndex = -1
+    const listeners = new AbortController(), { signal } = listeners
+    const ref = new WeakRef(native)
+    selectRefs.add(ref)
+    const watchedOptions = new Map()
+    let open = false, activeIndex = -1, renderedOptions = [], disposed = false, syncQueued = false
     const readOptions = () => {
       const list = []
-      const walk = (parent, group) => {
+      const walk = (parent, group, disabled) => {
         for (const node of parent.children) {
-          if (node.tagName === 'OPTGROUP') walk(node, node.getAttribute('label') || '')
-          else if (node.tagName === 'OPTION') list.push({ value: node.value, label: node.textContent, disabled: node.disabled, group })
+          if (node.tagName === 'OPTGROUP') walk(node, node.label, disabled || node.disabled)
+          else if (node.tagName === 'OPTION') list.push({ value: node.value, label: node.label, disabled: disabled || node.disabled, group })
         }
       }
-      walk(native, '')
+      walk(native, '', false)
       return list
     }
     const optionEls = () => [...menu.querySelectorAll('.pk-select-option')]
     const sync = () => {
-      valueEl.textContent = (native.selectedOptions[0] || native.options[0] || {}).textContent || ''
+      const label = (native.selectedOptions[0] || native.options[0])?.label || ''
+      if (valueEl.textContent !== label) valueEl.textContent = label
+      if (trigger.disabled !== native.disabled) trigger.disabled = native.disabled
+      if (trigger.disabled && open) close()
+      const value = native.value
       for (const el of optionEls()) {
-        const selected = el.dataset.value === native.value
-        el.classList.toggle('selected', selected)
-        el.setAttribute('aria-selected', String(selected))
+        const selected = el.dataset.value === value
+        if (el.getAttribute('aria-selected') !== String(selected)) {
+          el.classList.toggle('selected', selected)
+          el.setAttribute('aria-selected', String(selected))
+        }
       }
     }
-    const rebuild = () => {
+    const scheduleSync = () => {
+      if (syncQueued) return
+      syncQueued = true
+      queueMicrotask(() => { syncQueued = false; if (!disposed) sync() })
+    }
+    const rebuild = options => {
       const frag = document.createDocumentFragment()
       let lastGroup = null
-      for (const opt of readOptions()) {
+      for (const opt of options) {
         if (opt.group && opt.group !== lastGroup) {
           const head = document.createElement('div')
           head.className = 'pk-select-group'
@@ -652,12 +698,9 @@ const PluginKit = (() => {
         item.dataset.value = opt.value
         item.setAttribute('role', 'option')
         item.textContent = opt.label
-        item.addEventListener('click', () => { if (!opt.disabled) choose(opt.value) })
-        item.addEventListener('mousemove', () => setActive(optionEls().indexOf(item), false))
         frag.append(item)
       }
       menu.replaceChildren(frag)
-      sync()
     }
     const choose = value => {
       close()
@@ -705,9 +748,10 @@ const PluginKit = (() => {
       menu.style.maxHeight = Math.min(280, room) + 'px'
     }
     const openMenu = () => {
-      if (trigger.disabled || open) return
+      refresh()
+      if (trigger.disabled || open || !selectAttached(native)) return
       open = true
-      rebuild()
+      document.addEventListener('pointerdown', onDocPointer)
       // 先显示再定位：隐藏状态下量不到内容高度（见 position）
       menu.hidden = false
       position()
@@ -717,10 +761,36 @@ const PluginKit = (() => {
     }
     const close = () => {
       open = false
+      document.removeEventListener('pointerdown', onDocPointer)
       menu.hidden = true
       trigger.setAttribute('aria-expanded', 'false')
     }
-    trigger.addEventListener('click', () => (open ? close() : openMenu()))
+    const refresh = () => {
+      if (disposed) return
+      const currentOptions = new Set(native.options)
+      for (const [option, release] of watchedOptions) {
+        if (!currentOptions.has(option)) { release(); watchedOptions.delete(option) }
+      }
+      for (const option of currentOptions) {
+        if (!watchedOptions.has(option)) watchedOptions.set(option, watchOptionWrites(option))
+      }
+      const options = readOptions()
+      const changed = options.length !== renderedOptions.length || options.some((option, index) => {
+        const previous = renderedOptions[index]
+        return option.value !== previous.value || option.label !== previous.label || option.disabled !== previous.disabled || option.group !== previous.group
+      })
+      if (changed) {
+        rebuild(options)
+        renderedOptions = options
+      }
+      sync()
+      if (changed && open) {
+        setActive(Math.min(activeIndex, options.length - 1), false)
+        position()
+      }
+    }
+    const onDocPointer = event => { if (!wrapper.contains(event.target)) close() }
+    trigger.addEventListener('click', () => (open ? close() : openMenu()), { signal })
     trigger.addEventListener('keydown', event => {
       if (event.isComposing) return
       const els = optionEls()
@@ -746,47 +816,125 @@ const PluginKit = (() => {
         const hit = els.findIndex(el => !el.classList.contains('disabled') && el.textContent.trim().toLowerCase().startsWith(key))
         if (hit >= 0) setActive(hit)
       }
-    })
-    const onDocPointer = event => { if (open && !wrapper.contains(event.target)) close() }
-    document.addEventListener('pointerdown', onDocPointer)
-    const onNativeChange = () => sync()
-    native.addEventListener('change', onNativeChange)
-    rebuild()
+    }, { signal })
+    menu.addEventListener('click', event => {
+      const item = event.target.closest?.('.pk-select-option')
+      if (item && !item.classList.contains('disabled')) choose(item.dataset.value)
+    }, { signal })
+    menu.addEventListener('mousemove', event => {
+      const item = event.target.closest?.('.pk-select-option')
+      if (item) setActive(optionEls().indexOf(item), false)
+    }, { signal })
+    native.addEventListener('input', sync, { signal })
+    native.addEventListener('change', sync, { signal })
+    const restoreWrites = observeSelectWrites(native, HTMLSelectElement.prototype, ['value', 'selectedIndex'], scheduleSync)
+    const optionObserver = new MutationObserver(refresh)
+    optionObserver.observe(native, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'label', 'selected', 'value'] })
+    refresh()
     return {
-      el: wrapper, trigger,
-      refresh: () => { rebuild(); sync() },
+      el: wrapper, trigger, refresh, sync, scheduleSync, attached: selectAttached(native),
       destroy: () => {
-        document.removeEventListener('pointerdown', onDocPointer)
-        native.removeEventListener('change', onNativeChange)
+        if (disposed) return
+        disposed = true
+        if (open) close()
+        optionObserver.disconnect()
+        listeners.abort()
+        restoreWrites()
+        for (const release of watchedOptions.values()) release()
+        watchedOptions.clear()
         selectInstances.delete(native)
+        selectRefs.delete(ref)
+        selectWrappers.delete(wrapper)
         wrapper.remove()
         native.classList.remove('pk-select-native')
       }
     }
   }
+  let selectsDisposed = false
+  const collectSelects = (scope, candidates) => {
+    if (scope.tagName === 'SELECT') candidates.add(scope)
+    for (const native of scope.querySelectorAll('select')) candidates.add(native)
+  }
+  function eachSelect(visit) {
+    for (const ref of selectRefs) {
+      const native = ref.deref(), instance = native && selectInstances.get(native)
+      if (instance) visit(native, instance)
+      else selectRefs.delete(ref)
+    }
+  }
+  function pruneSelects(candidates) {
+    eachSelect((native, instance) => {
+      const attached = selectAttached(native)
+      if ((instance.attached && !attached) || native.nextElementSibling !== instance.el) {
+        instance.destroy()
+        if (attached) candidates?.add(native)
+      }
+    })
+  }
+  function ensureSelect(native, refresh = false) {
+    if (!native.parentNode || native.ownerDocument !== document || native.closest('template') || native.hasAttribute('data-pk-native')) return null
+    const existing = selectInstances.get(native)
+    if (existing) {
+      existing.attached ||= selectAttached(native)
+      if (refresh) existing.refresh()
+      return null
+    }
+    const instance = buildSelect(native)
+    selectInstances.set(native, instance)
+    return instance
+  }
   /** 把作用域内的原生 <select> 升级为自定义下拉（幂等；动态插入的会自动升级） */
   function upgradeSelects(scope = document) {
-    const made = []
-    for (const native of (scope || document).querySelectorAll('select')) {
-      if (selectInstances.has(native)) continue
-      if (native.closest('template')) continue
-      selectInstances.set(native, buildSelect(native))
-      made.push(selectInstances.get(native))
+    if (selectsDisposed) return []
+    const candidates = new Set(), made = []
+    pruneSelects(candidates)
+    collectSelects(scope || document, candidates)
+    for (const native of candidates) {
+      const instance = ensureSelect(native, true)
+      if (instance) made.push(instance)
     }
-    // 顺带把所有已升级实例的标签/选中态同步一次（覆盖 JS 直接改 .value 的场景）
-    for (const instance of selectInstances.values()) instance.refresh()
     return made
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => upgradeSelects(), { once: true })
-  else upgradeSelects()
-  let selectUpgradeTimer = 0
-  new MutationObserver(() => {
-    clearTimeout(selectUpgradeTimer)
-    selectUpgradeTimer = setTimeout(() => upgradeSelects(), 60)
-  }).observe(document.documentElement, { childList: true, subtree: true })
+  const selectObserver = new MutationObserver(records => {
+    const candidates = new Set()
+    let removed = false
+    for (const record of records) {
+      if (selectArtifacts.has(record.target)) continue
+      for (const node of record.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE && selectAttached(node) && !selectArtifacts.has(node)) collectSelects(node, candidates)
+      }
+      if (!removed) for (const node of record.removedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue
+        if (selectWrappers.has(node) || (!selectArtifacts.has(node) && (node.tagName === 'SELECT' || node.querySelector('select, .pk-select')))) { removed = true; break }
+      }
+    }
+    if (removed) pruneSelects(candidates)
+    for (const native of candidates) ensureSelect(native)
+  })
+  const initializeSelects = () => upgradeSelects()
+  const onSelectReset = event => queueMicrotask(() => eachSelect((native, instance) => { if (native.form === event.target) instance.sync() }))
+  selectObserver.observe(document.documentElement, { childList: true, subtree: true })
+  document.addEventListener('reset', onSelectReset)
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeSelects, { once: true })
+  else initializeSelects()
 
   // Layout-only consumers do not call create(), but share the root mode selectors.
   const hostMirror = window.enest || window.zapi
+  let offSelectDestroy
+  const disposeSelects = () => {
+    if (selectsDisposed) return
+    selectsDisposed = true
+    selectObserver.disconnect()
+    document.removeEventListener('DOMContentLoaded', initializeSelects)
+    document.removeEventListener('reset', onSelectReset)
+    window.removeEventListener('pagehide', hideSelects)
+    offSelectDestroy?.()
+    eachSelect((_native, instance) => instance.destroy())
+  }
+  const hideSelects = event => { if (!event.persisted) disposeSelects() }
+  offSelectDestroy = hostMirror?.onDestroy?.(disposeSelects)
+  window.addEventListener('pagehide', hideSelects)
+  if (import.meta.hot) import.meta.hot.dispose(disposeSelects)
   const mirrorLaunchMode = next => {
     const mode = launchMode(next)
     if (mode) document.documentElement.dataset.mode = mode

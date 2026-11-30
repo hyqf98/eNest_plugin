@@ -8,6 +8,8 @@
     "./style.css": "./plugin-kit.css",
     "./workbench": "./workbench.js",
     "./workbench.css": "./workbench.css",
+    "./paper-settings": "./paper-settings.js",
+    "./paper-workbench.css": "./paper-workbench.css",
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",
     "./launch-index": "./launch-index.js"

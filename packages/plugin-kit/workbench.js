@@ -83,7 +83,12 @@ export function createDialog({ title, content = '', className = '', onClose, res
   dialog.querySelector('[data-dialog-close]').addEventListener('click', close)
   dialog.addEventListener('keydown', (event) => event.stopPropagation())
   dialog.addEventListener('close', () => {
-    dialog.remove(); previous?.focus?.(); onClose?.()
+    dialog.remove()
+    const parentDialog = [...document.querySelectorAll('dialog:modal')].at(-1)
+    if (previous?.isConnected && (!parentDialog || parentDialog.contains(previous))) previous.focus?.({ preventScroll: true })
+    if (parentDialog && !parentDialog.contains(document.activeElement)) (parentDialog.querySelector('[data-dialog-close]') || parentDialog).focus({ preventScroll: true })
+    onClose?.()
+    if (document.querySelector('dialog:modal')) { host?.ui?.setInputContext?.('overlay'); return }
     const context = typeof restoreInputContext === 'function' ? restoreInputContext() : restoreInputContext || (previous?.closest?.('.editor-host, .monaco-editor, textarea, input') ? 'editor' : previous?.closest?.('.terminal, .xterm') ? 'terminal' : 'workbench')
     host?.ui?.setInputContext?.(context)
   }, { once: true })
