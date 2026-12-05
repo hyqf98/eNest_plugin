@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '@dsh/js/api.js'
 import '@dsh/js/state.js'
-import { Button } from '@dsh/ui/index.jsx'
+import { Button, MoreMenu } from '@dsh/ui/index.jsx'
 import { SettingsView } from './SettingsView.jsx'
 import { KernelSetupDialog } from './KernelSetupDialog.jsx'
-import { IconGear, IconExternal, IconRestart, IconPlus, IconPower } from './icons.jsx'
+import { IconGear, IconExternal, IconPlus, IconPower } from './icons.jsx'
 
 const api = window.enest || window.zapi
 const errorText = (error) => String(error?.message || error)
@@ -162,9 +162,11 @@ function ShellView({ state, onGoSettings, autoStartRef, kernelGuide }) {
           className="icon-btn" title={web?.running ? '停止服务' : '启动服务'} aria-label={web?.running ? '停止服务' : '启动服务'} disabled={Boolean(pending)}
           onClick={() => void run(web?.running ? 'stop' : 'start', () => web?.running ? window.DshState.stopWeb() : window.DshState.ensureWeb())}
         ><IconPower /></button>
-        <button className="icon-btn" title="重启服务" aria-label="重启服务" disabled={Boolean(pending)} onClick={() => void run('restart', () => window.DshState.restartWeb())}><IconRestart /></button>
-        <button className="icon-btn" title="在浏览器打开" aria-label="在浏览器打开" disabled={!ready} onClick={() => void window.DshApi.openExternal(web.readyUrl)}><IconExternal /></button>
         <button className="icon-btn" title="管理中心" aria-label="管理中心" onClick={onGoSettings}><IconGear /></button>
+        <MoreMenu ariaLabel="服务更多操作" items={[
+          { key: 'restart', label: '重启服务', disabled: Boolean(pending), onSelect: () => void run('restart', () => window.DshState.restartWeb()) },
+          { key: 'browser', label: '在浏览器打开', disabled: !ready, onSelect: () => void window.DshApi.openExternal(web.readyUrl) },
+        ]} />
       </header>
       {ready ? <iframe className="web-frame" title="DeepSeek Harness Web UI" src={web.readyUrl} allow="clipboard-read; clipboard-write" /> : (
         <main className="guide">
