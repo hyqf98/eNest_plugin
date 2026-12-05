@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { call, clearHistory, loadFavorites, loadHistory, removeHistoryEntry } from '../js/api.js'
 import { extractQuality } from './HomePage.jsx'
 import { Empty, ErrorBox, useKit } from './widgets.jsx'
+import { Switch } from '../ui/index.jsx'
 
 /** 配置/设置页：数据源直接展开（当前配置的全部站点，可启停）+ 配置地址管理 + 多仓线路 */
 export function ConfigPage({ onConfigChanged }) {
@@ -67,30 +68,31 @@ export function ConfigPage({ onConfigChanged }) {
   }
 
   return (
-    <div className="tb-body tb-empty-page">
-      {/* 数据源（单一管理卡）：站点直接展开 + 右侧「添加数据源」 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0 12px' }}>
-        <span style={{ fontSize: 14, fontWeight: 650 }}>数据源</span>
-        <span className="tb-muted" style={{ flex: 1 }}>{sites.length ? `${sites.length} 个站点 · 勾选启停` : ''}</span>
+    <div className="tb-body tb-empty-page tb-config-page">
+      <div className="tb-config-head">
+        <div>
+          <h2>数据源</h2>
+          <p className="tb-muted">{sites.length ? `${sites.length} 个站点，可单独启用或停用。` : '从配置地址导入后可逐个管理站点。'}</p>
+        </div>
         <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>{adding ? '取消添加' : '+ 添加数据源'}</button>
       </div>
       <ErrorBox error={error} onRetry={refresh} />
-      {notice ? <div className="tb-error" style={{ marginBottom: 10 }}>{notice}</div> : null}
+      {notice ? <div className="tb-error">{notice}</div> : null}
 
       {adding ? (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-          <input className="pk-input tb-flat-input" style={{ flex: 2, minWidth: 260 }} placeholder="配置地址 https://…/tvbox.json（导入 TVBox/影视仓配置或多仓线路）" value={url} onChange={e => setUrl(e.target.value)} />
-          <input className="pk-input tb-flat-input" style={{ flex: 1, minWidth: 120 }} placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
+        <div className="tb-config-import">
+          <input className="pk-input tb-flat-input" aria-label="数据源配置地址" placeholder="配置地址 https://…/tvbox.json" value={url} onChange={e => setUrl(e.target.value)} />
+          <input className="pk-input tb-flat-input" aria-label="数据源名称" placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
           <button className="pk-btn" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? '导入中…' : '导入'}</button>
         </div>
       ) : null}
 
       {depot ? (
-        <div className="tb-config-list" style={{ marginBottom: 12 }}>
-          <div className="tb-muted" style={{ padding: 4 }}>该地址是多仓入口，选择一条线路：</div>
+        <div className="tb-config-list">
+          <h3>多仓线路</h3>
           {depot.map((line, i) => (
             <div key={i} className="tb-config-item">
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="tb-config-copy">
                 <div className="name">{line.name}</div>
                 <div className="url">{line.url}</div>
               </div>
@@ -101,10 +103,10 @@ export function ConfigPage({ onConfigChanged }) {
       ) : null}
 
       <div className="tb-config-list">
-        {/* 自定义配置：切换/重载/删除（当前配置的站点在其下方展开） */}
+        {list.some(c => c.url) ? <h3>已导入的配置</h3> : null}
         {list.filter(c => c.url).map(c => (
-          <div key={c.id} className={`tb-config-item${c.current ? ' is-current' : ''}`} style={{ marginTop: 14, borderTop: '1px solid var(--border, #d8d5cf)' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div key={c.id} className={`tb-config-item${c.current ? ' is-current' : ''}`}>
+            <div className="tb-config-copy">
               <div className="name">{c.name}{c.current ? '（当前）' : ''}</div>
               <div className="url">{c.url} · {c.sites} 站点</div>
             </div>
@@ -116,19 +118,21 @@ export function ConfigPage({ onConfigChanged }) {
             }}>删除</button>
           </div>
         ))}
-        {/* 站点（当前配置的数据源） */}
+      </div>
+      <div className="tb-config-list">
+        {sites.length > 0 ? <h3>站点</h3> : null}
         {sites.map(s => (
-          <div key={s.key} className={`tb-config-item${s.disabled ? '' : ' is-current'}`} style={{ opacity: s.disabled ? .55 : 1 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div key={s.key} className="tb-config-item">
+            <div className="tb-config-copy">
               <div className="name">{s.name}</div>
               <div className="url">{s.error ? `⚠ ${s.error}` : `t${s.type}${s.searchable !== 0 ? ' · 可搜索' : ' · 仅浏览'}`}</div>
             </div>
             {s.changeable !== 0 ? (
-              <input
-                type="checkbox"
+              <Switch
+                aria-label={`启用 ${s.name}`}
                 checked={!s.disabled}
-                onChange={async e => {
-                  const disabled = !e.target.checked
+                onCheckedChange={async enabled => {
+                  const disabled = !enabled
                   setSites(prev => prev.map(x => x.key === s.key ? { ...x, disabled } : x))
                   try { await call('site.setEnabled', [s.key, disabled]) } catch (err) { kit?.toast(err?.message || String(err)) }
                 }}
@@ -161,11 +165,12 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
 
   return (
     <div className="tb-body tb-empty-page">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0 12px' }}>
-        <span style={{ fontSize: 14, fontWeight: 650 }}>{mode === 'history' ? '观看历史' : '我的收藏'}</span>
-        <span className="tb-muted" style={{ flex: 1 }}>{list?.length ? `${list.length} 部` : ''}</span>
-        {mode === 'history' && list?.length ? <button className="pk-btn pk-btn-sm" onClick={async () => { await clearHistory(); await refresh() }}>清空</button> : null}
-      </div>
+      {list?.length ? (
+        <div className="tb-library-meta">
+          <span className="tb-muted">{list.length} 部</span>
+          {mode === 'history' && <button className="pk-btn pk-btn-ghost pk-btn-sm" onClick={async () => { await clearHistory(); await refresh() }}>清空历史</button>}
+        </div>
+      ) : null}
       <ErrorBox error={error} onRetry={refresh} />
       {list ? (
         <>

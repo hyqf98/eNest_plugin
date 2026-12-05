@@ -8,30 +8,29 @@ import { ConfigPage, ListPage } from './ConfigPage.jsx'
 import { CloudPage } from './CloudPage.jsx'
 import { SearchBox } from './SearchBox.jsx'
 import { useKit } from './widgets.jsx'
+import { MoreMenu } from '../ui/index.jsx'
 
 const PlayerPage = lazy(() => import('./PlayerPage.jsx').then(module => ({ default: module.PlayerPage })))
 const LivePage = lazy(() => import('./LivePage.jsx').then(module => ({ default: module.LivePage })))
 const loadingPlayer = <div role="status">正在加载播放器…</div>
 
-/** 左侧导航项（icon 字符 + 文案，参照漫画屋悬浮竖向胶囊） */
 const RAIL = [
-  { name: 'home', glyph: '🏠', label: '首页' },
-  { name: 'vod', glyph: '🗂', label: '分类' },
-  { name: 'live', glyph: '📺', label: '直播' },
-  { name: 'cloud', glyph: '☁️', label: '网盘' },
-  { name: 'keep', glyph: '⭐', label: '收藏' },
-  { name: 'history', glyph: '🕘', label: '历史' },
-  { name: 'config', glyph: '⚙️', label: '配置' },
+  { name: 'home', label: '首页' },
+  { name: 'vod', label: '分类' },
+  { name: 'live', label: '直播' },
+  { name: 'cloud', label: '网盘' },
+  { name: 'library', label: '我的' },
 ]
 
 /**
- * 应用：左侧悬浮竖向导航 + 内容区（view 状态机 home/vod/collect/detail/live/keep/history/config）；
+ * 应用：浏览、直播、网盘与收藏历史共享工作区，播放器独立覆盖。
  * player 全屏覆盖层。
  * 悬浮窗形态（floating）：宿主把本插件视图迁入了置顶小窗，此时只渲染播放器；
  * 退出悬浮窗视图迁回主窗，自动恢复到之前的浏览页。
  */
 export function App() {
   const [view, setView] = useState({ name: 'home' })
+  const [libraryTab, setLibraryTab] = useState('keep')
   const [player, setPlayer] = useState(null)
   const [sites, setSites] = useState([])
   const [keyword, setKeyword] = useState('')
@@ -68,11 +67,11 @@ export function App() {
 
   useEffect(() => { void refreshSites() }, [refreshSites])
 
-  const openVod = useCallback((item) => {
+  const openVod = useCallback((item, from = 'home') => {
     // 兼容列表项 vod_id 与收藏/历史条目 vodId 两种字段形态
     const vodId = item.vodId ?? item.vod_id
     const siteKey = item.siteKey
-    setView({ name: 'detail', siteKey, vodId: String(vodId), siteName: item.siteName ?? sites.find(s => s.key === siteKey)?.name ?? '' })
+    setView({ name: 'detail', siteKey, vodId: String(vodId), siteName: item.siteName ?? sites.find(s => s.key === siteKey)?.name ?? '', from })
   }, [sites])
 
   const openPlayer = useCallback((params) => { setPlayer(params) }, [])
@@ -117,40 +116,32 @@ export function App() {
     )
   }
 
+  const activePage = view.name === 'collect' ? 'home' : view.name === 'detail' ? view.from : view.name
+
   return (
     <div className="tb-app">
-      {/* 左侧悬浮竖向导航 */}
-      <nav className="tb-rail">
+      <nav className="tb-rail" aria-label="影视仓页面">
         <div className="tb-rail-inner">
           {RAIL.map(item => (
             <button
               key={item.name}
-              className={`tb-rail-btn${(view.name === item.name || (item.name === 'home' && view.name === 'collect') || (item.name === 'vod' && view.name === 'detail' && view.from === 'vod')) ? ' pk-active' : ''}`}
-              onClick={() => {
-                setView(item.name === 'vod' ? { name: 'vod' } : { name: item.name })
-              }}
-            >
-              <span className="tb-rail-glyph">{item.glyph}</span>
-              <span>{item.label}</span>
-            </button>
+              type="button"
+              className={`tb-rail-btn${activePage === item.name ? ' pk-active' : ''}`}
+              aria-current={activePage === item.name ? 'page' : undefined}
+              onClick={() => setView({ name: item.name })}
+            >{item.label}</button>
           ))}
-          {/* 手动刷新当前页：重挂载内容区触发各页面数据 useEffect 重拉 */}
-          <button
-            className="tb-rail-btn tb-rail-refresh"
-            onClick={() => { setReloadSeq(s => s + 1); void refreshSites() }}
-            title="刷新当前页"
-            aria-label="刷新当前页"
-          >
-            <span className="tb-rail-glyph">↻</span>
-            <span>刷新</span>
-          </button>
+          {!player && <MoreMenu ariaLabel="影视仓更多操作" buttonClassName="tb-rail-more" items={[
+            { key: 'settings', label: '设置', onSelect: () => setView({ name: 'config' }) },
+            { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSites() } },
+          ]} />}
         </div>
       </nav>
 
       {/* 内容区 */}
       <main className="tb-main" key={reloadSeq}>
         {/* 顶行工具条：聚合模式只有搜索框（多源自动参与，站点启停在配置页） */}
-        {view.name !== 'live' ? (
+        {view.name !== 'live' && view.name !== 'config' ? (
           <div className="tb-topbar">
             <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
           </div>
@@ -161,11 +152,18 @@ export function App() {
         {view.name === 'home' ? <HomePage sites={sites} onOpenVod={openVod} onGoConfig={() => setView({ name: 'config' })} onPlayResume={resumeHistory} onGoCategory={(sectionKey) => setView({ name: 'vod', sectionKey })} /> : null}
         {view.name === 'vod' ? <VodPage params={view} onOpenVod={item => { setView({ name: 'detail', siteKey: item.siteKey || item.sources?.[0]?.siteKey, vodId: String(item.vodId ?? item.vod_id ?? item.sources?.[0]?.vodId), siteName: item.siteName ?? item.sources?.[0]?.siteName ?? '', from: 'vod' }) }} /> : null}
         {view.name === 'collect' ? <CollectPage params={view} onOpenVod={openVod} onBack={() => setView({ name: 'home' })} /> : null}
-        {view.name === 'detail' ? <DetailPage params={{ ...view, onOpenVod: openVod }} onBack={() => setView(view.from === 'vod' ? { name: 'vod' } : { name: 'home' })} onPlay={openPlayer} /> : null}
+        {view.name === 'detail' ? <DetailPage params={{ ...view, onOpenVod: item => openVod(item, view.from) }} onBack={() => setView({ name: view.from })} onPlay={openPlayer} /> : null}
         {view.name === 'live' ? <div style={{ height: 'calc(100% - 0px)' }}><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} /></Suspense></div> : null}
         {view.name === 'cloud' ? <CloudPage /> : null}
-        {view.name === 'keep' ? <ListPage mode="keep" onOpenVod={openVod} /> : null}
-        {view.name === 'history' ? <ListPage mode="history" onOpenVod={openVod} onPlayResume={resumeHistory} /> : null}
+        {view.name === 'library' ? (
+          <>
+            <div className="tb-library-tabs" role="group" aria-label="我的影视">
+              <button type="button" className={`tb-rail-btn${libraryTab === 'keep' ? ' pk-active' : ''}`} aria-pressed={libraryTab === 'keep'} onClick={() => setLibraryTab('keep')}>收藏</button>
+              <button type="button" className={`tb-rail-btn${libraryTab === 'history' ? ' pk-active' : ''}`} aria-pressed={libraryTab === 'history'} onClick={() => setLibraryTab('history')}>观看历史</button>
+            </div>
+            <ListPage key={libraryTab} mode={libraryTab} onOpenVod={item => openVod(item, 'library')} onPlayResume={resumeHistory} />
+          </>
+        ) : null}
         {view.name === 'config' ? <ConfigPage onConfigChanged={refreshSites} /> : null}
       </main>
 

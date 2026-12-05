@@ -1,18 +1,23 @@
-/* tvbox 影视仓 —— 全部使用壳外观 token，布局参照漫画屋：左侧悬浮竖向导航 + 内容区 */
+/* tvbox 影视仓 —— 宽窗左侧导航，窄窗顶部导航 */
 
 #root:has(> .tb-app) { height: 100%; }
 .tb-app { display: flex; width: 100%; height: 100%; min-height: 0; background: var(--bg, #f6f6f4); color: var(--text, #1d2126); }
 
-/* ============ 左侧悬浮竖向导航（垂直居中浮动胶囊） ============ */
-.tb-rail { flex: 0 0 auto; width: 76px; display: flex; flex-direction: column; justify-content: center; }
-.tb-rail-inner { display: flex; flex-direction: column; gap: 2px; width: 62px; margin: 0 auto; padding: 6px 7px; border-radius: 16px; background: var(--surface, #fff); border: 1px solid color-mix(in srgb, var(--border, #d8d5cf) 80%, transparent); box-shadow: 0 6px 24px color-mix(in srgb, var(--text, #252a32) 10%, transparent), 0 1px 4px color-mix(in srgb, var(--text, #252a32) 5%, transparent); }
-.tb-rail-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2, #747c88); font-size: 11px; line-height: 1.3; cursor: pointer; transition: background-color var(--pk-speed, .18s), color var(--pk-speed, .18s); }
+.tb-rail { flex: 0 0 76px; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; }
+.tb-rail-inner { display: flex; flex: none; flex-direction: column; gap: 3px; margin: 0 7px; padding: 5px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--border, #d8d5cf); }
+.tb-rail-btn { min-block-size: 30px; padding: 4px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2, #747c88); font-size: 12px; line-height: 1.3; white-space: nowrap; cursor: pointer; }
 .tb-rail-btn:hover { background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
 .tb-rail-btn.pk-active { background: color-mix(in srgb, var(--accent, #bd542b) 12%, transparent); color: var(--accent, #bd542b); font-weight: 600; }
-/* 刷新按钮与导航项同语言，用细分隔线归到功能区 */
-.tb-rail-refresh { margin-top: 6px; position: relative; }
-.tb-rail-refresh::before { content: ''; position: absolute; top: -4px; left: 10px; right: 10px; height: 1px; background: color-mix(in srgb, var(--border, #d8d5cf) 70%, transparent); }
-.tb-rail-glyph { font-size: 16px; line-height: 1; }
+.tb-rail-more { align-self: center; }
+.tb-library-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 8px; }
+.tb-library-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
+
+@media (max-width: 640px), (max-height: 390px) {
+  .tb-app:not(.tb-app-floating) { flex-direction: column; }
+  .tb-rail { flex-basis: auto; overflow: visible; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d8d5cf); }
+  .tb-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; margin: 0; padding: 4px 10px; border: 0; border-radius: 0; }
+  .tb-rail-more { margin-inline-start: auto; }
+}
 
 /* ============ 主体 ============ */
 .tb-main { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; padding: 14px 18px 22px; }
@@ -48,7 +53,7 @@
 .tb-section-title { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 650; margin: 4px 0 12px; }
 .tb-section-title .tb-more { font-size: 12px; color: var(--text-3, #9aa1ab); font-weight: 400; cursor: pointer; }
 .tb-section-title .tb-more:hover { color: var(--accent, #bd542b); }
-.tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px 14px; }
+.tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(114px, 16vw, 148px)), 1fr)); gap: 16px 14px; }
 .tb-card { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border, #d8d5cf); border-radius: var(--appearance-card-radius, 12px); background: var(--surface, #fff); text-align: left; cursor: pointer; transition: border-color .18s, box-shadow .18s, transform .18s; }
 .tb-card:hover { border-color: color-mix(in srgb, var(--accent, #bd542b) 45%, var(--border, #d8d5cf)); box-shadow: 0 6px 20px color-mix(in srgb, var(--text) 10%, transparent); transform: translateY(-2px); position: relative; z-index: 2; }
 .tb-card:active { transform: translateY(0); }
@@ -186,6 +191,21 @@
 .tb-config-item .name { font-size: 13px; font-weight: 600; }
 .tb-config-item .url { font-size: 11.5px; color: var(--text-3, #9aa1ab); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .tb-config-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.tb-config-page { display: flex; flex-direction: column; gap: 14px; max-width: 960px; }
+.tb-config-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.tb-config-head h2 { margin: 0 0 4px; font-size: 15px; }
+.tb-config-head p { margin: 0; }
+.tb-config-page .tb-config-list { gap: 0; }
+.tb-config-page .tb-config-list:empty { display: none; }
+.tb-config-list h3 { margin: 0 0 4px; color: var(--text-2, #747c88); font-size: 12px; }
+.tb-config-page .tb-config-item { padding: 8px 0; border: 0; border-radius: 0; background: transparent; }
+.tb-config-page .tb-config-item + .tb-config-item { border-top: 1px solid var(--line, var(--border)); }
+.tb-config-page .tb-config-item.is-current .name { color: var(--accent, #bd542b); }
+.tb-config-copy { flex: 1; min-width: 0; }
+.tb-config-page .tb-config-item .url { white-space: normal; overflow-wrap: anywhere; color: var(--text-2, #747c88); }
+.tb-config-import { display: flex; flex-wrap: wrap; gap: 8px; }
+.tb-config-import .pk-input { flex: 1 1 144px; min-width: 0; }
+.tb-config-import .pk-input:first-child { flex: 2 1 240px; }
 
 /* ============ 状态 ============ */
 .tb-main:has(> .pk-empty-state, > .tb-empty-page .pk-empty-state),
