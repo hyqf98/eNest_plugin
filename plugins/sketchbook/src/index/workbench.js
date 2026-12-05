@@ -37,15 +37,21 @@ function field(label, control, help, helpClass) {
     help ? h('small', { class: helpClass || '' }, help) : null)
 }
 
-function buildHeader(onMode) {
+function buildHeader(onMode, previewMode) {
   const modes = [['follow', '跟随宿主'], ['light', '浅色'], ['dark', '深色']]
-  const group = h('div', { class: 'sk-work-mode', role: 'group', 'aria-label': '配色模式' })
+  const group = h('div', { class: 'sk-work-mode', role: 'group', 'aria-label': '预览配色' })
+  const status = h('small', { class: 'sk-work-save-status', role: 'status' })
+  let currentChange = 0
   const buttons = modes.map(([value, label]) => {
-    const button = h('button', { type: 'button', 'aria-pressed': String(value === 'follow') }, label)
+    const button = h('button', { type: 'button', 'aria-pressed': String(value === (previewMode ?? 'follow')) }, label)
     button.dataset.mode = value
     button.addEventListener('click', () => {
       for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
-      onMode(value === 'follow' ? null : value)
+      const change = ++currentChange
+      status.textContent = ''
+      void onMode(value === 'follow' ? null : value).catch(() => {
+        if (change === currentChange) status.textContent = '预览已切换，未能保存下次打开时的配色。'
+      })
     })
     group.appendChild(button)
     return button
@@ -54,7 +60,8 @@ function buildHeader(onMode) {
     h('div', null,
       h('h1', null, '素描本 · 主题样式台'),
       h('p', null, '只预览素描本自带的控件与小窗，不切换当前主题。「跟随宿主」仅跟随浅深模式；全局外观设置仍由宿主管理。')),
-    group)
+    h('div', { class: 'sk-work-pref' },
+      h('div', null, h('strong', null, '预览配色'), h('small', null, '只影响此样式台')), group, status))
 }
 
 function buttonsSheet() {
@@ -162,10 +169,10 @@ function paletteSheet(palettes) {
   return sheet('色板', '纸面、字体与组件参数来自本包 plugin.json 的浅深 variants；色板小样来自同一主题声明，不读取当前全局主题的参数。', tokens, inks, paletteSwatches)
 }
 
-export function mountWorkbench(container, onMode, palettes = []) {
+export function mountWorkbench(container, onMode, palettes = [], previewMode = null) {
   mountSketchDefs(document.body)
   const inner = h('div', { class: 'sk-work-inner' },
-    buildHeader(onMode),
+    buildHeader(onMode, previewMode),
     buttonsSheet(),
     inputsSheet(),
     switchesSheet(),

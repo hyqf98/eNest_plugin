@@ -77,6 +77,7 @@
   --sk-shade-rgb: 4 7 8;
   --sk-shadow-k: 1.25;
   --sk-paper-light: linear-gradient(150deg, #ffffff14, #fff0 58%);
+  --sk-dark-palette-wash: linear-gradient(color-mix(in srgb, var(--sk-desk) 89%, transparent), color-mix(in srgb, var(--sk-desk) 89%, transparent));
   --sk-tape: rgb(226 222 208 / .22);
   --sk-tape-edge: rgb(255 255 255 / .12);
 }
@@ -96,7 +97,7 @@
   position: absolute;
   inset: 0;
   opacity: var(--sk-desk-opacity, .9);
-  background: var(--sk-desk-paint, none);
+  background: var(--sk-desk-palette-wash, none), var(--sk-desk-paint, none);
 }
 
 /* 织物交叉纹：两组细线，间距不等，避免规整的网格感 */

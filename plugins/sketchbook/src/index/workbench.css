@@ -83,6 +83,11 @@
 }
 
 /* 模式切换：手写页签 */
+.sk-work-pref { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; width: 100%; padding-block: 8px; border-block: 1px solid var(--sk-edge-faint); }
+.sk-work-pref strong, .sk-work-pref small { display: block; }
+.sk-work-pref small { color: var(--sk-ink-soft); }
+.sk-work-save-status { flex-basis: 100%; }
+.sk-work-save-status:empty { display: none; }
 .sk-work-mode { display: inline-flex; align-items: center; gap: 14px; flex: none; }
 .sk-work-mode button {
   position: relative;

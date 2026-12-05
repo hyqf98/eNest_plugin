@@ -1,12 +1,13 @@
 /**
  * 主题样式台只预览本包 ThemePackV2；全局快照只提供 light/dark。
- * 本地切色与「跟随宿主」均不激活主题、不写入宿主设置。
+ * 预览配色只保存到插件私有存储，不激活主题、不写入宿主设置。
  */
 import { mountWorkbench } from './workbench.js'
 import { applyAppearance, observeDocumentVisibility, releaseFonts } from '../shared/applyAppearance.js'
 import { createPreviewAppearance, loadPreviewTheme } from '../shared/previewTheme.js'
 
 const api = window.enest || window.zapi
+const PREVIEW_MODE_KEY = 'sketchbook.preview-mode.v1'
 const container = document.getElementById('root')
 if (!container) throw new Error('#root is missing')
 
@@ -21,6 +22,7 @@ let disposeWorkbench
 let disposed = false
 let revision = -1
 let offDestroy
+let pendingModeWrite = Promise.resolve()
 
 const applyLaunchMode = mode => {
   if (disposed || !['quick', 'shell'].includes(mode)) return
@@ -54,15 +56,20 @@ if (api?.theme?.getAppearance) {
   void api.theme.getAppearance().then(accept).catch(() => undefined)
 }
 
-void loadPreviewTheme().then(theme => {
+const savedMode = Promise.resolve().then(() => api?.storage?.get(PREVIEW_MODE_KEY)).catch(() => null)
+void Promise.all([loadPreviewTheme(), savedMode]).then(([theme, mode]) => {
   if (disposed) return
   pack = theme
+  previewMode = mode === 'light' || mode === 'dark' ? mode : null
   renderPreview()
-  disposeWorkbench = mountWorkbench(container, mode => {
-    // null 是「跟随宿主」的有效值，不能用 if (mode) 把它丢弃。
-    previewMode = mode === 'light' || mode === 'dark' ? mode : null
+  disposeWorkbench = mountWorkbench(container, next => {
+    previewMode = next
     renderPreview()
-  }, pack.palettes)
+    if (!api?.storage?.commit) return Promise.resolve()
+    const write = pendingModeWrite.then(() => api.storage.commit([{ op: 'set', key: PREVIEW_MODE_KEY, value: next ?? 'follow' }]))
+    pendingModeWrite = write.catch(() => {})
+    return write
+  }, pack.palettes, previewMode)
 }).catch(() => {
   if (disposed) return
   const message = document.createElement('p')
