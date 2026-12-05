@@ -12,6 +12,15 @@ async function packaged(root,parts,kind){const base=await realpath(root),path=jo
 function nativeEnvironment(){const env={};for(const key of ['PATH','HOME','USER','LANG','LC_ALL','TMPDIR','TEMP','TMP','DISPLAY','WAYLAND_DISPLAY','XDG_RUNTIME_DIR','XDG_SESSION_TYPE','XDG_CURRENT_DESKTOP','XAUTHORITY','DBUS_SESSION_BUS_ADDRESS','SystemRoot','WINDIR','LOCALAPPDATA','USERPROFILE','ProgramFiles','ProgramFiles(x86)','SYSTEMDRIVE'])if(process.env[key])env[key]=process.env[key];return env}
 function screensOf(raw){if(!Array.isArray(raw)||raw.length<1||raw.length>16)throw Error('不支持当前显示器拓扑');const screens=raw.map((screen,index)=>{if(!safeText(screen.id,180)||screen.id==='primary')throw Error('无法识别显示器');const insets={};for(const edge of ['left','right','top','bottom']){const value=screen.insets?.[edge]??0;if(!Number.isFinite(value)||value<0||value>4096)throw Error('无法确定显示器工作区');insets[edge]=value}return {id:screen.id,label:safeText(screen.label,140)?screen.label:`显示器 ${index+1}`,primary:screen.primary===true,insets}});if(new Set(screens.map(screen=>screen.id)).size!==screens.length)throw Error('无法区分同名显示器');if(screens.filter(screen=>screen.primary).length!==1)screens.forEach((screen,index)=>{screen.primary=index===0});return screens}
 function listingOf(raw,layout){const result={};for(const block of layout.blocks.filter(item=>item.binding)){if(!Object.hasOwn(raw||{},block.id))continue;const listing=raw[block.id];if(!Array.isArray(listing.entries)||listing.entries.length>150)throw Error('文件夹列表无效');result[block.id]={entries:listing.entries.map(entry=>{if(!/^[a-f\d]{40}$/.test(entry.id)||!safeText(entry.name,255)||!['file','directory'].includes(entry.kind))throw Error('文件项无效');return {id:entry.id,name:entry.name,kind:entry.kind}}),truncated:listing.truncated===true,...(safeText(listing.error,200)?{error:listing.error}:{})}}return result}
+function appearanceOf(raw){
+  if(raw?.mode!=='light'&&raw?.mode!=='dark')return null
+  const colors={}
+  for(const key of ['text','muted','surface','wash','accent','contrast']){
+    const value=raw.colors?.[key]
+    if(typeof value==='string'&&/^#[\da-f]{6}$/i.test(value))colors[key]=value
+  }
+  return {mode:raw.mode,colors}
+}
 export function createSession(context,host,emit,assertLive){
   let current=null,starting=false,generation=0
   const status=desk=>({active:true,session:desk.id,screens:desk.screens})
@@ -19,7 +28,7 @@ export function createSession(context,host,emit,assertLive){
     if(current!==desk||desk.retiring||!desk.child.stdin.writable)return
     const line=JSON.stringify({op,screen,...fields})+'\n';if(desk.child.stdin.writableLength>12*1024*1024){void end(desk,'桌面未响应，已恢复系统桌面');return}desk.child.stdin.write(line)
   }
-  function display(desk,id){if(!desk.state||!desk.screens.some(screen=>screen.id===id))return;const blocks=desk.state.layout.blocks.filter(block=>homeScreen(block.screen,desk.screens)===id),listings={};for(const block of blocks)if(Object.hasOwn(desk.state.listings,block.id))listings[block.id]=desk.state.listings[block.id];send(desk,'render',{state:{layout:{...desk.state.layout,blocks},listings,screens:desk.screens,screen:id,running:true,regions:regionMenu,compact:desk.state.compact}},id)}
+  function display(desk,id){if(!desk.state||!desk.screens.some(screen=>screen.id===id))return;const blocks=desk.state.layout.blocks.filter(block=>homeScreen(block.screen,desk.screens)===id),listings={};for(const block of blocks)if(Object.hasOwn(desk.state.listings,block.id))listings[block.id]=desk.state.listings[block.id];send(desk,'render',{state:{layout:{...desk.state.layout,blocks},listings,screens:desk.screens,screen:id,running:true,regions:regionMenu,compact:desk.state.compact,appearance:desk.state.appearance}},id)}
   function finish(desk,reason){if(desk.finished)return;desk.finished=true;clearTimeout(desk.startTimer);clearTimeout(desk.renderTimer);clearTimeout(desk.stopTimer);for(const pending of desk.requests.values())clearTimeout(pending.timer);desk.requests.clear();if(current===desk)current=null;desk.rejectStart(new Error(reason));emit('desktop.status',{active:false,session:desk.id,reason});desk.resolveExit();if(desk.child.pid&&desk.tracked)void host('process.untrack',{pid:desk.child.pid}).catch(()=>{});void host('activity.release',{token:desk.token}).catch(()=>{})}
   async function end(desk,reason='已恢复系统桌面'){
     if(!desk||desk.finished)return;if(!desk.retiring){desk.retiring=true;desk.reason=reason;desk.child.stdin.end();const soft=setTimeout(()=>desk.child.kill('SIGTERM'),220),hard=setTimeout(()=>desk.child.kill('SIGKILL'),1300);soft.unref();hard.unref();desk.exited.then(()=>{clearTimeout(soft);clearTimeout(hard)})}await desk.exited
@@ -54,7 +63,7 @@ export function createSession(context,host,emit,assertLive){
   }
   return {async run(method,args){if(method==='desktop.start')return start();if(!current||current.id!==args[0]||current.retiring){if(method==='desktop.stop')return false;throw Error('桌面会话已结束')}
     const desk=current;if(method==='desktop.stop'){++generation;await end(desk);return true}
-    if(method==='desktop.render'){const layout=readLayout(args[1]?.layout);if(desk.state?.layout.revision>layout.revision)return false;desk.state={layout,listings:listingOf(args[1]?.listings,layout),compact:args[1]?.compact===true};clearTimeout(desk.renderTimer);for(const screen of desk.screens)display(desk,screen.id);return true}
+    if(method==='desktop.render'){const layout=readLayout(args[1]?.layout);if(desk.state?.layout.revision>layout.revision)return false;desk.state={layout,listings:listingOf(args[1]?.listings,layout),compact:args[1]?.compact===true,appearance:appearanceOf(args[1]?.appearance)};clearTimeout(desk.renderTimer);for(const screen of desk.screens)display(desk,screen.id);return true}
     if(method==='desktop.wallpaper'){const data=args[1];if(data!==null&&(typeof data!=='string'||data.length>3*1024*1024||!/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(data)))throw Error('壁纸格式无效');desk.wallpaper=data;send(desk,'wallpaper',{data});return true}
     if(method==='desktop.reply'){const pending=desk.requests.get(args[1]);if(!pending)return false;clearTimeout(pending.timer);desk.requests.delete(args[1]);if(safeText(args[2],280))send(desk,'notice',{text:args[2]},pending.screen);if(desk.stopTimer&&!desk.requests.size)void end(desk);return true}throw Error('未知的桌面操作')},async close(){++generation;await end(current)}}
 }

@@ -4,6 +4,17 @@ import { regionMenu } from './regions.js'
 
 const api=window.enest, store=api&&workspaceStore(api.storage), icons=new Map(), localActions=new Set(['create','remove','rect','note','unref','dockSide','dockScreen','reorder','unpin']), helperActions=new Set([...localActions,'open','refresh','launch','quick','workspace','stop'])
 let layout=initial(),screens=[primaryScreen],editScreen='primary',session=null,locked=true,queue=Promise.resolve(),wallpaper=null,backendUsed=false,visible=true
+let appearance=null
+const appearanceTokens={text:'text',muted:'text-2',surface:'surface',wash:'surface-2',accent:'accent',contrast:'accent-contrast'}
+function readAppearance({mode,tokens}={}) {
+  if(mode!=='light'&&mode!=='dark')return null
+  const colors={}
+  for(const [name,token] of Object.entries(appearanceTokens)){
+    const value=tokens?.[`--${token}`]??tokens?.[token]
+    if(typeof value==='string'&&/^#[\da-f]{6}$/i.test(value))colors[name]=value
+  }
+  return {mode,colors}
+}
 const listings=Object.create(null), refreshing=new Set()
 const surface=window.FreeDesktopSurface(document.querySelector('#desk'),action=>{
   if(!locked&&api?.launcher){
@@ -20,11 +31,11 @@ const state=()=>({layout:renderedLayout(),screen:homeScreen(editScreen,screens),
 const draw=()=>surface.render(state())
 const call=(method,args=[])=>{if(!api?.backend)throw Error('此操作需要在 eNest 里使用');backendUsed=true;return api.backend.call(method,args,{timeoutMs:120000})}
 function nativeSnapshot(){
-  const rendered=renderedLayout(),active=Object.fromEntries(rendered.blocks.filter(block=>block.binding&&listings[block.id]).map(block=>[block.id,listings[block.id]])),full={layout:rendered,listings:active}
+  const rendered=renderedLayout(),active=Object.fromEntries(rendered.blocks.filter(block=>block.binding&&listings[block.id]).map(block=>[block.id,listings[block.id]])),full={layout:rendered,listings:active,appearance}
   if(new Blob([JSON.stringify(full)]).size<=3*1024*1024)return full
   const limited={...rendered,dock:{...rendered.dock,targets:rendered.dock.targets.map(({icon,...target})=>target)},blocks:rendered.blocks.map(block=>block.kind==='collection'?{...block,refs:block.refs.slice(0,18)}:block)}
   for(const [id,listing] of Object.entries(active))active[id]={...listing,entries:listing.entries.slice(0,18),truncated:listing.truncated||listing.entries.length>18}
-  return {layout:limited,listings:active,compact:true}
+  return {layout:limited,listings:active,compact:true,appearance}
 }
 async function publish(){draw();if(session)await call('desktop.render',[session,nativeSnapshot()])}
 async function persist(next){if(locked)throw Error('布局不可写，已有数据未改动');if(store)await store.commit(layout,next);layout=next;await publish()}
@@ -131,6 +142,12 @@ function refreshBound(id){
 }
 api?.onEnter(()=>{visible=true;for(const item of layout.blocks)if(item.binding&&listings[item.id])refreshBound(item.binding.id)})
 api?.onOut(()=>{visible=false;if(backendUsed&&!session)void call('files.stopWatching').catch(()=>{})})
+let themeChanged=false
+api?.ui?.onThemeChange?.(event=>{
+  themeChanged=true;appearance=readAppearance(event)
+  if(session)queue=queue.then(()=>session&&call('desktop.render',[session,nativeSnapshot()])).catch(error=>surface.notice(error.message))
+})
+void api?.theme?.getTokens?.().then(event=>{if(!themeChanged)appearance=readAppearance(event)}).catch(()=>{})
 function flushEditor(){const field=document.activeElement;if(field?.tagName==='TEXTAREA'&&field.dataset.dirty)field.dispatchEvent(new Event('change'));return queue}
 api?.onBeforeSuspend(flushEditor);api?.onBeforeClose(async()=>{await flushEditor();if(session&&backendUsed)await call('desktop.stop',[session])})
 async function init(){
