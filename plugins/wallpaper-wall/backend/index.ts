@@ -21,7 +21,7 @@ import {
   receiveHostResponse,
 } from './runtime'
 import { ensurePluginPaths, helperTarget, resolveExistingHelper } from './paths'
-import { libraryStore, loadSettings, updateSettings } from './store'
+import { libraryStore, loadSettings, migrateDefaultFit, updateSettings } from './store'
 import { createVideoSession, releaseVideoSession } from './mediaProxy'
 import { asRecord, errorMessage, fail, isHttpUrl, optionalString, requireBoolean, requireString } from './util'
 import { listSources, searchSource, cancelSearch, detailSource, setSourceEnabled, invalidateSourceKey, resolveAsset } from './sources/registry'
@@ -127,6 +127,9 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     case 'settings.get':
       return loadSettings()
+
+    case 'settings.migrateDefaultFit':
+      return migrateDefaultFit(args[0])
 
     case 'settings.update': {
       const patch = asRecord(args[0]) ?? {}

@@ -17,12 +17,11 @@ import type {
 import {
   DEFAULT_ROTATION_SETTINGS,
   formatBytes,
-  isWallpaperFit,
   parseWallpaperError,
 } from '../shared/contracts'
 import * as api from '../js/api'
 import { useI18n } from '../i18n'
-import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, TooltipProvider } from '../ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, MoreMenu, TooltipProvider } from '../ui'
 import {
   ConfirmDialog,
   EmptyState,
@@ -87,16 +86,6 @@ export function App() {
     Promise.resolve(apiObject?.storage?.get?.('ui.railCollapsed')).then(value => setRailCollapsed(value === true)).catch(() => {})
   }, [])
 
-  useEffect(() => {
-    const apiObject = window.enest || window.zapi
-    if (!apiObject?.settings?.onChange) return
-    return apiObject.settings.onChange(event => {
-      if (event.key !== 'defaultFit' || typeof event.value !== 'string' || !isWallpaperFit(event.value)) return
-      setSettingsState(current => current ? { ...current, defaultFit: event.value as WallpaperFit } : current)
-      void api.settings.update({ defaultFit: event.value }).catch(() => {})
-    })
-  }, [])
-
   const toggleRail = useCallback(() => {
     setRailCollapsed(current => {
       const next = !current
@@ -144,14 +133,19 @@ export function App() {
       if (rotationValue) setRotationSettings(rotationValue.settings)
       setScripts(scriptList)
       let effective = settingsValue
-      try {
-        const hostEnabled = await window.enest?.settings.get('backgroundEnabled')
-        if (typeof hostEnabled === 'boolean' && hostEnabled !== settingsValue.backgroundEnabled) {
-          effective = await api.settings.update({ backgroundEnabled: hostEnabled })
+      const pluginSettings = (window.enest || window.zapi)?.settings
+      if (pluginSettings?.get) {
+        try {
+          effective = await api.settings.migrateDefaultFit(await pluginSettings.get('defaultFit'))
+          await api.flushStorage()
+        } catch {
+          // 旧偏好只从当前插件的宿主设置读取；读取或迁移失败时保留现有私有值。
         }
-        const hostFit = await window.enest?.settings.get('defaultFit')
-        if (typeof hostFit === 'string' && isWallpaperFit(hostFit) && hostFit !== settingsValue.defaultFit) {
-          effective = await api.settings.update({ defaultFit: hostFit })
+      }
+      try {
+        const hostEnabled = await pluginSettings?.get('backgroundEnabled')
+        if (typeof hostEnabled === 'boolean' && hostEnabled !== effective.backgroundEnabled) {
+          effective = await api.settings.update({ backgroundEnabled: hostEnabled })
         }
       } catch {
         // 宿主设置不可用时沿用后端设置。
@@ -574,7 +568,6 @@ export function App() {
       const next = await api.settings.update(patch)
       await api.flushStorage()
       setSettingsState(next)
-      if (patch.defaultFit) await Promise.resolve(window.enest?.settings.set?.('defaultFit', patch.defaultFit)).catch(() => {})
       if (patch.engineSettings) await api.engines.applySettings(patch.engineSettings).catch(() => {})
     } catch (error) {
       void notify(humanError(error), 'error')
@@ -693,6 +686,11 @@ export function App() {
     )
   }
 
+  const libraryActions = [
+    { key: 'folder', label: t('action.chooseFolder'), onSelect: handlePickFolder },
+    { key: 'url', label: t('action.importUrl'), onSelect: () => setImportUrlOpen(true) },
+  ]
+
   return (
     <TooltipProvider>
     <div className={`wh-app${railCollapsed ? ' rail-collapsed' : ''}`}>
@@ -714,7 +712,7 @@ export function App() {
         <div className="wh-rail-foot">
           <div className="wh-rail-actions">
             <button type="button" className="wh-rail-action" onClick={refreshAll} title={t('action.refresh')} aria-label={t('action.refresh')}><Icon name="refresh" /></button>
-            <button type="button" className="wh-rail-action" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? t('action.expand') : t('action.collapse')} title={railCollapsed ? t('action.expand') : t('action.collapse')}>
+            <button type="button" className="wh-rail-action wh-rail-collapse" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? t('action.expand') : t('action.collapse')} title={railCollapsed ? t('action.expand') : t('action.collapse')}>
               <Icon name={railCollapsed ? 'chevron-right' : 'chevron-left'} />
             </button>
           </div>
@@ -736,9 +734,8 @@ export function App() {
             ) : null}
             {nav === 'library' ? (
               <>
-                <Button size="sm" variant="ghost" onClick={handlePickFolder} disabled={busy}><Icon name="folder" />{t('action.chooseFolder')}</Button>
                 <Button size="sm" variant="ghost" onClick={handleImportLocal} disabled={busy}><Icon name="upload" />{t('action.importFile')}</Button>
-                <Button size="sm" variant="ghost" onClick={() => setImportUrlOpen(true)} disabled={busy}><Icon name="link" />{t('action.importUrl')}</Button>
+                <MoreMenu ariaLabel={t('action.libraryMore')} items={libraryActions} disabled={busy} />
               </>
             ) : null}
             {activeDownload ? <div className="wh-download-pill"><Spinner /><span>{activeDownload.title}</span><b>{activeDownload.percent ?? 0}%</b></div> : null}

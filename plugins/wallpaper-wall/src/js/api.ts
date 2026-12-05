@@ -50,6 +50,7 @@ export function onBackendEvent(listener: Listener): () => void {
 export const settings = {
   get: () => call<AppSettings>('settings.get'),
   update: (patch: Partial<AppSettings>) => call<AppSettings>('settings.update', [patch]),
+  migrateDefaultFit: (legacy: unknown) => call<AppSettings>('settings.migrateDefaultFit', [legacy ?? null]),
 }
 
 export const sources = {

@@ -25,6 +25,7 @@ const MAX_LIBRARY_ITEMS = 2000
 let settingsCache: AppSettings | undefined
 let settingsLoad: Promise<AppSettings> | undefined
 let settingsWrite: Promise<void> = Promise.resolve()
+let defaultFitMigrated = false
 
 export async function loadSettings(): Promise<AppSettings> {
   if (settingsCache) return structuredClone(settingsCache)
@@ -34,13 +35,35 @@ export async function loadSettings(): Promise<AppSettings> {
       try {
         raw = await storageGet(SETTINGS_KEY)
       } catch {
-        raw = null
+        return normalizeSettings(null)
       }
+      defaultFitMigrated = asRecord(raw)?.defaultFitMigrated === true
       settingsCache = normalizeSettings(raw)
       return structuredClone(settingsCache)
     })().finally(() => { settingsLoad = undefined })
   }
   return settingsLoad
+}
+
+export async function migrateDefaultFit(value: unknown): Promise<AppSettings> {
+  const migration = settingsWrite.catch(() => {}).then(async () => {
+    const current = await loadSettings()
+    if (defaultFitMigrated) return
+    if (!settingsCache) fail('INTERNAL', '无法读取壁纸设置，未迁移默认填充方式')
+    const defaultFit = current.defaultFit === DEFAULT_APP_SETTINGS.defaultFit && typeof value === 'string' && isWallpaperFit(value)
+      ? value
+      : current.defaultFit
+    await persistSettings({ ...current, defaultFit }, true)
+  })
+  settingsWrite = migration.catch(() => {})
+  await migration
+  return loadSettings()
+}
+
+async function persistSettings(next: AppSettings, migrated = defaultFitMigrated): Promise<void> {
+  await storageSet(SETTINGS_KEY, { ...next, defaultFitMigrated: migrated })
+  defaultFitMigrated = migrated
+  settingsCache = next
 }
 
 export async function updateSettings(patch: unknown): Promise<AppSettings> {
@@ -57,8 +80,7 @@ export async function updateSettings(patch: unknown): Promise<AppSettings> {
       engineSettings: enginePatch ? { ...current.engineSettings, ...enginePatch } : current.engineSettings,
     }
     const next = normalizeSettings(merged)
-    await storageSet(SETTINGS_KEY, next)
-    settingsCache = next
+    await persistSettings(next, defaultFitMigrated || Object.hasOwn(record, 'defaultFit'))
   })
   await settingsWrite
   return structuredClone(await loadSettings())
@@ -67,8 +89,7 @@ export async function updateSettings(patch: unknown): Promise<AppSettings> {
 export async function setSettings(next: AppSettings): Promise<AppSettings> {
   const normalized = normalizeSettings(next)
   settingsWrite = settingsWrite.then(async () => {
-    await storageSet(SETTINGS_KEY, normalized)
-    settingsCache = normalized
+    await persistSettings(normalized)
   })
   await settingsWrite
   return structuredClone(normalized)

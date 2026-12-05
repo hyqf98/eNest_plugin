@@ -51,36 +51,6 @@
       "activation": { "type": "command" }
     }
   ],
-  "contributes": {
-    "settings": [
-      {
-        "id": "wallpaper-wall.preferences",
-        "title": "壁纸社",
-        "items": [
-          {
-            "key": "defaultFit",
-            "type": "select",
-            "label": "默认填充方式",
-            "default": "fill",
-            "options": [
-              { "label": "填充", "value": "fill" },
-              { "label": "适应", "value": "fit" },
-              { "label": "拉伸", "value": "stretch" },
-              { "label": "居中", "value": "center" },
-              { "label": "平铺", "value": "tile" },
-              { "label": "跨屏", "value": "span" }
-            ]
-          },
-          {
-            "key": "openPreferences",
-            "type": "page",
-            "label": "打开壁纸社设置",
-            "entry": { "code": "settings" }
-          }
-        ]
-      }
-    ]
-  },
   "ui": {
     "chrome": "none",
     "themeAware": true,

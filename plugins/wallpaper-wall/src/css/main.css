@@ -238,17 +238,16 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 .wh-progress span { display: block; height: 100%; background: var(--wh-accent); border-radius: inherit; transition: width .2s ease; }
 .wh-engine-settings { margin-top: 16px; }
 .wh-settings-view { overflow: auto; padding: 14px 18px 32px; }
-.wh-settings-section { max-width: 1040px; margin: 0 0 18px; }
-.wh-settings-section h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; letter-spacing: .1px; }
+.wh-settings-section { flex: none; max-width: 900px; margin: 0 0 20px; }
+.wh-settings-section h2 { margin: 0 0 6px; color: var(--wh-text-2); font-size: 12px; font-weight: 650; letter-spacing: .1px; }
 .wh-section-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .wh-section-bar h2 { margin: 0; }
-.wh-setting-list { border: 1px solid var(--wh-line); border-radius: 12px; background: var(--wh-surface); overflow: hidden; }
-.wh-setting-row { display: grid; grid-template-columns: minmax(140px, 210px) minmax(0, 1fr); align-items: center; gap: 16px; padding: 10px 12px; border-top: 1px solid var(--wh-line); min-height: 46px; }
-.wh-setting-row:first-child { border-top: 0; }
-.wh-setting-row.wide { grid-template-columns: minmax(140px, 210px) minmax(0, 1fr); }
-.wh-setting-label { color: var(--wh-text-2); font-size: 12px; }
+.wh-setting-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); align-items: center; gap: 12px; padding: 8px 0; min-height: 42px; }
+.wh-setting-row + .wh-setting-row { border-top: 1px solid var(--wh-line); }
+.wh-setting-row.wide { grid-template-columns: minmax(90px, .45fr) minmax(0, 1fr); }
+.wh-setting-label { font-size: 13px; }
 .wh-setting-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.wh-setting-row.wide .wh-setting-control { justify-content: flex-start; flex-wrap: wrap; }
+.wh-setting-row.wide .wh-setting-control { flex-wrap: wrap; }
 .wh-setting-error { display: inline-flex; align-items: center; gap: 6px; color: var(--wh-danger); font-size: 12px; }
 .wh-inline-status { display: inline-flex; align-items: center; gap: 6px; }
 .wh-source-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
@@ -270,8 +269,9 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 .wh-toggle-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .wh-toggle-grid .wh-switch-row, .wh-settings-grid > .wh-switch-row { padding: 8px 10px; border: 1px solid var(--wh-line); border-radius: 9px; background: var(--wh-surface); }
 .wh-folder-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wh-source-settings { display: flex; flex-direction: column; gap: 8px; }
-.wh-source-setting { border: 1px solid var(--wh-line); border-radius: 10px; padding: 10px; background: var(--wh-surface); display: flex; flex-direction: column; gap: 6px; }
+.wh-source-settings { display: flex; flex-direction: column; }
+.wh-source-setting { padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.wh-source-setting + .wh-source-setting { border-top: 1px solid var(--wh-line); }
 .wh-source-setting > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .wh-source-setting strong { display: block; }
 .wh-source-setting p { margin: 0; color: var(--wh-text-2); font-size: 11px; line-height: 1.5; }
@@ -313,6 +313,7 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
   .wh-rail-foot { margin-left: auto; padding: 0; border: 0; }
   .wh-rail-actions { gap: 2px; }
   .wh-rail-action { width: 28px; height: 28px; }
+  .wh-rail-collapse { display: none; }
   .wh-topbar { flex-wrap: wrap; gap: 8px; min-height: 42px; padding: 6px 12px; }
   .wh-topbar-actions { flex-wrap: wrap; max-width: 100%; }
   .wh-topbar:has(.wh-search) { flex-wrap: nowrap; }
@@ -333,8 +334,8 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
   .wh-card-body { padding: 7px 8px 8px; }
   .wh-engine-grid { grid-template-columns: 1fr; }
   .wh-settings-grid { grid-template-columns: 1fr; }
-  .wh-setting-row, .wh-setting-row.wide { grid-template-columns: 1fr; gap: 6px; }
-  .wh-setting-control { justify-content: flex-start; }
+  .wh-setting-row.wide { grid-template-columns: 1fr; gap: 6px; }
+  .wh-setting-row.wide .wh-setting-control { justify-content: flex-start; }
 }
 @media (hover: none) {
   .wh-card-actions { opacity: 1; transform: none; }
