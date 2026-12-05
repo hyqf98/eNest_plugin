@@ -10,24 +10,6 @@
     tipEl = document.createElement('div')
     tipEl.className = 'enest-float-tip'
     tipEl.setAttribute('role', 'tooltip')
-    tipEl.style.cssText = [
-      'position:fixed',
-      'left:0',
-      'top:0',
-      'z-index:2147483000',
-      'max-width:280px',
-      'padding:4px 8px',
-      'border-radius:8px',
-      'font-size:11px',
-      'font-weight:500',
-      'line-height:1.3',
-      'white-space:nowrap',
-      'pointer-events:none',
-      'opacity:0',
-      'transition:opacity .1s ease',
-      'box-shadow:0 8px 24px rgba(0,0,0,.18)',
-      'border:1px solid rgba(0,0,0,.06)'
-    ].join(';')
     document.body.appendChild(tipEl)
     return tipEl
   }
@@ -54,7 +36,7 @@
     var tip = ensureTipEl()
     themeTip(tip)
     tip.textContent = text
-    tip.style.opacity = '1'
+    tip.classList.add('is-visible')
     var rect = el.getBoundingClientRect()
     var tw = tip.offsetWidth
     var th = tip.offsetHeight
@@ -72,7 +54,7 @@
 
   function hideTip() {
     clearTimeout(hideTimer)
-    if (tipEl) tipEl.style.opacity = '0'
+    if (tipEl) tipEl.classList.remove('is-visible')
   }
 
   function applyTip(el) {

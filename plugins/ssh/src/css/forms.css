@@ -1,0 +1,350 @@
+/*
+ * forms.css — 基础控件（输入/按钮/图标钮/空态）与连接表单专用件：kit select 适配、自绘下拉、颜色轮盘
+ */
+/* ========== controls ========== */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="password"],
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--wb-field-border, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-size: 12px;
+  outline: none;
+}
+input:disabled, select:disabled, textarea:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--surface-2);
+}
+:is(input, select, textarea):focus { border-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: var(--ssh-muted, var(--text-2)); opacity: 1; }
+textarea { resize: vertical; min-height: 64px; font-family: var(--mono); }
+
+label.field,
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-2);
+  font-weight: 500;
+  min-width: 0;
+}
+.field-lbl {
+  font-size: 11px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+/* kit 自定义下拉：modal 表单内的 select 升级为 .pk-select 包裹层，
+   宽度弹性从原生 select 迁移过来（撑满 field 网格列） */
+.field .pk-select,
+.form-grid .pk-select,
+.modal .pk-select {
+  width: 100%;
+  display: flex;
+}
+.field .pk-select-trigger,
+.form-grid .pk-select-trigger,
+.modal .pk-select-trigger {
+  width: 100%;
+  min-height: var(--ssh-control-size);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12px;
+}
+/* 下拉菜单挂在滚动中的弹窗体里时的显示，由 plugin-kit 的下拉按裁剪祖先内的空间
+   自动上翻 / 限高处理。不要在这里把弹窗体改成 overflow: visible：那样连表单本身
+   也不再裁剪，内容会画到底部按钮上，滚动位置还会被重置。 */
+.modal .pk-select-menu { z-index: 400; }
+/* 分屏选择下拉（wb 弹窗内，kit 升级后宽度契约保持）：原样式在 workbench.css */
+.wb-split-target.pk-select,
+dialog .pk-select.wb-split-target {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+}
+.input-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.input-row input { flex: 1; min-width: 0; }
+.input-row .btn { flex: none; }
+
+/* 自定义下拉触发器（分组/颜色等复杂选择，仍走插件自绘 openDropdown 浮层） */
+.cs-trigger {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--wb-field-border, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.cs-trigger:hover,
+.cs-trigger.open {
+  border-color: var(--accent);
+}
+.cs-trigger .cs-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.cs-trigger .cs-caret {
+  color: var(--text-3);
+  font-size: 10px;
+  flex: none;
+  transition: transform 0.12s ease;
+}
+.cs-trigger.open .cs-caret { transform: rotate(180deg); }
+
+/* 浮动下拉面板：fixed 挂 body，避免被 modal overflow 裁切 */
+.cs-dropdown {
+  position: fixed;
+  z-index: 120;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--wb-field-border, var(--border));
+  border-radius: var(--radius-md);
+  box-shadow: var(--ssh-overlay-shadow);
+  padding: 4px;
+  max-height: 280px;
+  min-width: 140px;
+}
+.cs-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.cs-option:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.cs-option.selected {
+  background: var(--wb-selection, var(--accent-soft));
+  color: var(--accent);
+}
+.cs-option .cs-opt-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+.cs-option .cs-opt-hint {
+  color: var(--text-3);
+  font-size: 10px;
+  font-family: var(--mono);
+  flex: none;
+}
+.cs-option .cs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid var(--border);
+}
+.cs-option.cs-empty {
+  color: var(--text-3);
+  cursor: default;
+}
+
+/* 颜色选择：触发器（当前色 + 色值）+ 点击弹出的面板 */
+.color-pick { position: relative; display: grid; gap: 6px; }
+.color-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--wb-field-border, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.color-trigger:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 40%, var(--border)); }
+.color-trigger .cs-caret { margin-left: auto; color: var(--text-3); }
+.color-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+.color-chip[data-empty="true"] { border-style: dashed; }
+.color-value { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+.color-pop {
+  /* fixed 定位：弹框的 .modal-body 是滚动容器，absolute 面板会被它裁掉。
+     坐标由 app.js 按触发器位置与视口空间计算（下方放不下就上翻）。 */
+  position: fixed;
+  z-index: 200;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px 12px;
+  width: 320px;
+  overflow: auto;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--wb-field-border, var(--border));
+  border-radius: var(--radius-md);
+  box-shadow: var(--ssh-overlay-shadow);
+}
+.color-pop[hidden] { display: none !important; }
+.color-wheel { grid-column: 1; grid-row: 1 / -1; display: grid; place-items: center; align-content: center; }
+.color-wheel canvas {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.color-pop > .color-swatches { grid-column: 2; grid-row: 1; align-content: start; }
+.color-pop > .color-brightness { grid-column: 2; grid-row: 2; }
+.color-pop > .color-custom { grid-column: 2; grid-row: 3; align-self: end; }
+.color-brightness { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-2); }
+.color-brightness input { flex: 1; min-width: 0; }
+.color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swatch {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.swatch:hover { border-color: var(--accent); }
+.swatch.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+.color-custom {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.color-hex {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+}
+
+/* 统一按钮层级：参数对齐 pk-btn（28px / sm 24px），ghost 5% wash 不裸文本 */
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--wb-button-hover, var(--surface-2));
+  border-color: var(--wb-field-border, var(--border-strong));
+}
+.btn.primary {
+  background: var(--brand-strong);
+  border-color: var(--brand-strong);
+  color: var(--accent-contrast, var(--surface));
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) { background: var(--brand); border-color: var(--brand); filter: brightness(1.06); }
+.btn.danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.btn.danger:hover:not(:disabled) { border-color: var(--danger); }
+.btn.ghost {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand, var(--accent)) 7%, transparent);
+  border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, transparent);
+  color: var(--text);
+}
+.btn.sm { min-height: 24px; padding: 2px 9px; font-size: 12px; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.icon-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex: none;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+  border-color: transparent;
+}
+.icon-btn:active:not(:disabled) { transform: scale(0.97); }
+.icon-btn.active { color: var(--brand-strong); background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+.icon-btn.danger:hover { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+
+.empty {
+  color: var(--text-3);
+  text-align: center;
+  padding: 24px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.spacer { flex: 1; }
+

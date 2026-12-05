@@ -1,3 +1,6 @@
+/**
+ * files.js — 工作台文件面板编排：SFTP 列表 / 上传 / 下载 / 新建 / 重命名 / 删除，远端与本地浏览共用选择模型
+ */
 import { SelectionModel } from '@enest/plugin-kit/workbench'
 import { createSshHost } from '@enest/ssh-backend/client'
 

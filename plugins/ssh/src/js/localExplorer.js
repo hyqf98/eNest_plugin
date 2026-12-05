@@ -1,3 +1,6 @@
+/**
+ * localExplorer.js — 工作台本机文件浏览器（Mac 本机终端用）：目录列表、打开、右键菜单
+ */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 
 export function createLocalExplorer(element,{host,session,open,menu,error,formatBytes}) {

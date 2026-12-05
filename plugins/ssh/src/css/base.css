@@ -1,0 +1,112 @@
+/*
+ * base.css — 令牌（:root 浅/深回退）、重置、.app 双列骨架与侧栏折叠轨道
+ * 级联约束：本文件在 index.css 中最先加载，后续所有区域文件依赖这里的自定义属性。
+ */
+/* 悬停提示由 JS 浮动层渲染（fixed 挂 body），避免被 overflow/边框裁切 */
+[data-tip] { position: relative; }
+[data-tip]::after { content: none !important; }
+.enest-float-tip { box-sizing: border-box; }
+.ssh-filter-definitions { position: absolute; }
+
+:root {
+  color-scheme: light;
+
+  /* 壳外回退调色板（宿主 inline token 优先级更高，壳内不生效） */
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #eeefed;
+  --surface-3: #e5e7e4;
+  --border: color-mix(in srgb, var(--text) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 16%, transparent);
+  --text: #292c2e;
+  --text-2: #666c70;
+  --text-3: #82888b;
+  --accent: #245e59;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --ok: #318469;
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+  --warn: #b07c2a;
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+  --danger: #c54f46;
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+
+  /* 品牌层跟随主题 accent（api.js 注入壳子 accent 时同步覆盖） */
+  --brand: var(--accent);
+  --brand-strong: var(--accent);
+  --brand-soft: var(--accent-soft);
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 1px 3px color-mix(in srgb, var(--scrim) 8%, transparent);
+  --ssh-overlay-shadow: 0 6px 20px color-mix(in srgb, var(--scrim) 18%, transparent);
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* 终端底色：默认使用主题 surface；--term-fg 供降级终端文本使用 */
+  --term-bg: var(--surface);
+  --term-fg: var(--text);
+  --scrim: light-dark(var(--text), var(--bg));
+
+  --sidebar-expanded: 240px;
+  --sidebar-collapsed: 52px;
+  --drawer-w: 300px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* 壳外回退调色板（深色） */
+  --bg: #17191b;
+  --surface: #202326;
+  --surface-2: #292d31;
+  --surface-3: #33383d;
+  --border: color-mix(in srgb, var(--text) 9%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 16%, transparent);
+  --text: #f2f3f3;
+  --text-2: #adb3b8;
+  --text-3: #7e878f;
+  --accent: #8ec4ba;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --ok: #77bfa4;
+  --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
+  --warn: #f5b942;
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+  --danger: #e79589;
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --term-bg: var(--surface);
+  --term-fg: var(--text);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+.ssh-workbench-surface { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-expanded) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  transition: grid-template-columns 0.2s ease;
+}
+.app.side-collapsed {
+  grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr);
+}
+

@@ -1,3 +1,6 @@
+/**
+ * inlineDraft.js — 终端内联草稿层：跟随光标的候选槽位填充、语法高亮、与 xterm 的按键拦截和焦点管理
+ */
 import { templateParts, slotError } from './packs/format.js'
 import { draftHighlighter, terminalHighlighter } from './commandHighlight.js'
 

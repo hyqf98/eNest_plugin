@@ -1,22 +1,7 @@
 /**
- * SSH 主界面 —— React 版（批 3「官方插件 React 化」）
- *
- * 迁移边界（与 SOP 一致，特殊于本插件）：
- * - 静态骨架（#app 侧栏/主区/抽屉/表单弹窗）由 React 复刻，DOM 结构 / 类名 / id
- *   与原 index.html 逐字一致，视觉零改变。
- * - 业务引擎原样复用（未改动）：api.js / dict.js / store.js / term.js（xterm 适配层）、
- *   app.js（会话/连接/SFTP/表单逻辑）、workbench.js（工作台 + Monaco 编辑器集成）、
- *   commandCompletion/sshCompletion/remoteCompletion/files/workspaceNavigation/
- *   completionSettings/commandActions/shortcutPolicy/tips-global。
- * - app.js / workbench.js 以「命令式引导脚本」方式在 React 提交后动态 import：
- *   它们按 id 查询静态节点并自举（boot → SshWorkbenchBridge → ssh-workbench-ready），
- *   与原版 script 标签顺序执行等价。xterm.open 容器、Terminal 实例管理、
- *   WebSocket/SSH 数据流（@enest/ssh-backend）与 Monaco 编辑器集成区零改动。
- * - vendor UMD（xterm.js / addon-fit.js）仍在 index.html 以 script 标签加载；
- *   xterm.css 保留在 head。
- * - 原生 <select> 保留（plugin-kit upgradeSelects 自动升级，SOP 踩坑约定）。
- * - 生成型 DOM（树/会话标签/SFTP 列表/右键菜单/补全浮层等）沿用批 1/2 验证过的
- *   等价 HTML 模式：引擎继续以 innerHTML 渲染到对应容器，React 不接管其子树。
+ * App.jsx — SSH 插件 React 主界面：复刻静态骨架，提交后动态引导 app.js / workbench.js
+ * 骨架的 DOM 结构 / 类名 / id 必须与引擎查询的节点逐字一致；生成型 DOM（树/标签/SFTP/右键菜单/补全浮层）
+ * 仍由引擎 innerHTML 渲染到对应容器，React 不接管其子树。原生 <select> 保留，由 plugin-kit 升级。
  */
 import { useEffect } from 'react'
 import { sshIndexedView } from '@ssh/js/launch-index.js'
@@ -26,7 +11,7 @@ function AppSkeleton() {
   return (
     <>
       {/* 手绘描边位移滤镜：隐藏 svg 供 paper-theme.css 的 ::before filter:url(#ink-rough) 引用。 */}
-      <svg aria-hidden="true" focusable="false" width="0" height="0" style={{ position: 'absolute' }}>
+      <svg className="ssh-filter-definitions" aria-hidden="true" focusable="false" width="0" height="0">
         <defs>
           <filter id="ink-rough" x="-10%" y="-10%" width="120%" height="120%">
             <feTurbulence type="fractalNoise" baseFrequency="0.02 0.028" numOctaves="3" seed="11" result="noise" />

@@ -1,3 +1,4 @@
+/* paper-theme.css — 纸面主题：覆盖 plugin-kit paper-workbench 的变量与材质，跟随 store.state.ui.paper 开关 */
 @import '@enest/plugin-kit/paper-workbench.css';
 
 :root[data-paper] {
@@ -203,7 +204,7 @@ body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywher
 :root[data-paper] .app[data-workbench] :is(
   .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
   :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
-    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions, .wb-connection-actions) > button
+    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions) > button
 ):where(:not(.btn, .pk-btn)) {
   background: var(--wb-button-bg);
   border: 1px solid var(--wb-button-border);
@@ -213,7 +214,7 @@ body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywher
 :root[data-paper] .app[data-workbench] :is(
   .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
   :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
-    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions, .wb-connection-actions) > button
+    .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions) > button
 ):hover:where(:not(.btn, .pk-btn, :disabled, [aria-disabled='true'])) {
   background: var(--wb-button-hover);
   border-color: var(--wb-field-border, var(--border-strong));

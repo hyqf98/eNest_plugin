@@ -1,3 +1,6 @@
+/**
+ * highlightSettings.js — 工作台「命令高亮」设置页：按词法类别选色，保存后写回 store 并即时应用
+ */
 import { commandTokens, darkSyntax, syntaxLabels, syntaxStyle } from './commandHighlight.js'
 
 export function renderHighlightSettings(content,{store,apply}) {

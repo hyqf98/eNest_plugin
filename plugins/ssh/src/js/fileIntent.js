@@ -1,3 +1,6 @@
+/**
+ * fileIntent.js — 从一行 shell 命令里识别「查看/编辑文件」意图（cat/less/vi…），供回车时优先打开文件面板
+ */
 export function fileIntent(line, cwd, shell) {
   if (!['bash','zsh'].includes(shell) || typeof line !== 'string' || line.length > 4096 || /[\x00-\x1f\x7f]/.test(line)) return null
   const match = /^ *(cat|less|more|vi|vim|nvim) +(?:-- +)?(.+?) *$/.exec(line)

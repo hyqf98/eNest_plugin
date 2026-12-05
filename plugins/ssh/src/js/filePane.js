@@ -1,3 +1,6 @@
+/**
+ * filePane.js — 工作台文件编辑器面板：Monaco 挂载、语法着色、脏状态与保存
+ */
 import { escapeHtml as esc, loadMonaco } from '@enest/plugin-kit/workbench'
 import { darkSyntax } from './commandHighlight.js'
 

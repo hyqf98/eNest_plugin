@@ -1,0 +1,27 @@
+/* CSS 级联顺序是像素级一致的命门：原版 index.html 中业务 CSS 以 <link> 先于 plugin-kit CSS 加载，
+   React 化后由 view.js 最先 import 本文件复刻该顺序。下面每条 @import 的先后就是原 main.css / workbench.css
+   的行序：后置文件对同名选择器的覆写依赖前面的基类，禁止重排。
+
+   main.css 拆分（按原文件行序首尾相接）：
+     base → sidebar → forms → tabs → terminal → drawer → dialogs → overlays
+   workbench.css 拆分（dock / statusbar 的同选择器覆写合并到基类之后，其余保持行序）：
+     shell → dock → statusbar → panels → right-column → settings
+   completion.css / server-overview.css 保持单文件。 */
+@import './base.css';
+@import './sidebar.css';
+@import './forms.css';
+@import './tabs.css';
+@import './terminal.css';
+@import './drawer.css';
+@import './dialogs.css';
+@import './overlays.css';
+
+@import './workbench/shell.css';
+@import './workbench/dock.css';
+@import './workbench/statusbar.css';
+@import './workbench/panels.css';
+@import './workbench/right-column.css';
+@import './workbench/settings.css';
+
+@import './server-overview.css';
+@import './completion.css';

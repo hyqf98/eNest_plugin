@@ -1,3 +1,6 @@
+/**
+ * packs/page.js — 工作台「命令库」管理页：列表、导入 / 导出、删除用户包
+ */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { BYTE_LIMIT, emptyPack, parsePack, SLOT_TYPES, templateParts } from './format.js'
 

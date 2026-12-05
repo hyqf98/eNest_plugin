@@ -1,3 +1,6 @@
+/**
+ * packs/format.js — 命令包文件格式：标识常量、槽位类型、解析 / 校验 / 模板分段、目标匹配
+ */
 export const FORMAT = 'enest.ssh.command-pack'
 export const BYTE_LIMIT = 6 * 1024 * 1024
 export const SLOT_TYPES = ['text','pid','number','path']

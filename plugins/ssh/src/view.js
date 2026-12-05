@@ -1,10 +1,12 @@
-/* CSS 级联顺序是像素级一致的命门：原版 index.html 中 main.css / workbench.css
-   以 <link> 先于 plugin-kit CSS 加载，React 化后必须在 entry.js 最先 import 复刻该顺序 */
+/**
+ * view.js — SSH 插件 React 视图入口：先按原级联顺序加载样式，再挂载 App
+ *
+ * 级联顺序是像素级一致的命门：原版 index.html 中业务 CSS 以 <link> 先于 plugin-kit CSS 加载，
+ * React 化后必须在本文件最先 import 复刻该顺序。css/index.css 用 @import 聚合业务样式，
+ * 之后才是 kit 样式、kit 运行时、React 挂载，最后是派生的 pk-ui.css 与纸面主题层。
+ */
 import '@enest/lxgw-font/local.css'
-import '@ssh/css/main.css'
-import '@ssh/css/workbench.css'
-import '@ssh/css/server-overview.css'
-import '@ssh/css/completion.css'
+import './css/index.css'
 import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/workbench.css'

@@ -1,3 +1,6 @@
+/**
+ * dict.js — 危险命令规则表与匹配（挂 window.SshDict）：rm -rf 根目录、fork 炸弹等；按环境等级返回原因文案
+ */
 ;(function (global) {
   const DANGER_RULES = [
     { id:'rm-rf-root', re:/\brm\s+(-[a-zA-Z]*\s+)*(-\w*r\w*f|-\w*f\w*r)\b[^|;&]*\s(\/|\/\*|\.\s*$)/i, level:'danger', reason:'rm -rf 指向根目录或当前目录，可能导致数据全毁' },

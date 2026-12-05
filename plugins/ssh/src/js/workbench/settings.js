@@ -1,0 +1,84 @@
+/**
+ * workbench/settings.js — 设置页（左导航 + 内容区）：界面主题 / 终端与历史 / 命令高亮 / 命令提示 /
+ * 命令库 / 快捷键 / 资源监控 / 可信服务器
+ *
+ * 页面节点挂在 .main 下，由 index 的 changeView 负责隐藏；本模块只管渲染与表单提交。
+ */
+import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { PAPER_OPTIONS, applyPaper, normalizePaper } from '../paper-theme.js'
+import { renderHighlightSettings } from '../highlightSettings.js'
+import { renderCompletionSettings } from '../completionSettings.js'
+import { renderPackLibrary } from '../packs/page.js'
+import { displaySshShortcut, isReservedSshShortcut } from '../shortcutPolicy.js'
+import { table } from './dock.js'
+
+const SECTIONS = [['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']]
+const INTERVAL_OPTIONS = [2000,5000,10000,30000]
+
+/**
+ * @param {object} ctx { bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error,
+ *   refreshSyntax, applyMonitorInterval, filePane, PREFERENCES, view, settingsOpen, paintRight }
+ */
+export function createSettings(ctx) {
+  const { bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES } = ctx
+  let settingsReturnFocus = null
+
+  async function settings(section = 'terminal') {
+    navigation.dismissOverlays(); ctx.filePane.hide()
+    if (!ctx.settingsOpen || !document.activeElement?.closest('.wb-settings-page')) settingsReturnFocus = document.activeElement
+    ctx.settingsOpen = true; ctx.paintRight()
+    let existing = document.querySelector('.wb-settings-page'); if (existing) { existing.hidden = false; navigation.setView('settings'); existing.querySelector(`[data-section="${section}"]`)?.click(); existing.querySelector('[data-back]').focus(); return }
+    const page = document.createElement('section'); page.className = 'wb-settings-page'; page.setAttribute('aria-label', 'SSH 设置'); main.append(page); navigation.setView('settings')
+    page.innerHTML = `<header><button data-back>← 返回工作区</button><strong>SSH 设置</strong></header><div class="wb-settings-layout"><nav>${SECTIONS.map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
+    const content = page.querySelector('.wb-settings-content')
+    const close = () => { page.hidden = true;ctx.settingsOpen=false;ctx.paintRight(); navigation.setView(ctx.view); if (settingsReturnFocus?.isConnected && settingsReturnFocus.checkVisibility()) settingsReturnFocus.focus({preventScroll:true}); else bridge.termFocus() }
+    page.querySelector('[data-back]').onclick = close
+    page.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } })
+    async function show(next) {
+      section = next; navigation.setView(next === 'library' ? 'library' : 'settings'); page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
+      if (next === 'appearance') {
+        const paper = normalizePaper(store.state.ui.paper)
+        content.innerHTML = `<h2>界面主题</h2><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><strong>${item.label}</strong></button>`).join('')}</div><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随 eNest 主题配色</label></form>`
+        content.querySelectorAll('[data-paper-option]').forEach((button) => button.onclick = () => {
+          const next2 = normalizePaper(button.dataset.paperOption)
+          store.setUi({ paper: next2 }, true)
+          applyPaper(next2)
+          content.querySelectorAll('[data-paper-option]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
+        })
+        const followBox = content.querySelector('input[name="followShellTheme"]')
+        if (followBox) followBox.onchange = () => { void bridge.setFollowShellThemePref?.(followBox.checked) }
+      }
+      if (next === 'highlight') renderHighlightSettings(content,{store,apply:refreshSyntax})
+      if (next === 'completion') renderCompletionSettings(content, { store, toast, openLibrary:() => show('library') })
+      if (next === 'library') renderPackLibrary(content,{ library:bridge.library,host,confirm:bridge.confirmDialog,menu:bridge.showContextMenu,copy:bridge.api.copyText })
+      if (next === 'terminal') {
+        content.innerHTML = `<h2>终端与历史</h2><form class="wb-settings-form"><label>终端字号<input name="fontSize" type="number" min="10" max="28" value="${store.state.ui.fontSize || 13}"></label><label><input type="checkbox" name="selectCopy" ${store.state.ui.selectCopy ? 'checked' : ''}>选中后复制</label><label><input type="checkbox" name="recordHistory" ${store.state.ui.recordHistory ? 'checked' : ''}>记录识别到的命令历史</label><label><input type="checkbox" name="maskHistory" ${store.state.ui.maskHistory ? 'checked' : ''}>历史中的常见密钥字段脱敏</label><label><input type="checkbox" name="openFileCommands" ${store.state.ui.openFileCommands?'checked':''}>在侧栏打开单文件 cat / vim 等命令</label><button class="btn primary" type="submit">保存</button></form><details class="ssh-inline-help"><summary>历史采集与侧栏文件范围</summary><p>历史仅采集识别到的 Bash / Zsh 命令提示符，跳过密码输入和全屏程序。</p><p>侧栏打开仅接管空闲 Bash / Zsh 中的单个字面路径；管道、选项和多文件命令仍在终端执行。也可按 <kbd>${mac?'⌘':'Ctrl'}+Shift+O</kbd> 单次打开。</p></details>`
+        const form=content.querySelector('form')
+        form.onsubmit = event => { event.preventDefault(); store.setUi({ fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))), selectCopy: form.selectCopy.checked, recordHistory: form.recordHistory.checked, maskHistory: form.maskHistory.checked, openFileCommands:form.openFileCommands.checked }, true); for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize); toast('设置已保存') }
+      }
+      if (next === 'shortcuts') {
+        content.innerHTML = `<h2>快捷键</h2><details class="ssh-inline-help"><summary>修改方法与常用按键</summary><p>聚焦输入框后按组合键；按 <kbd>Backspace</kbd> 清除。此平台使用 ${mac ? 'Command / Option' : 'Ctrl / Alt'}，系统及终端保留键不可覆盖。</p><p>文件编辑：<kbd>Ctrl / ⌘ + S</kbd> 保存，写入前校验文件版本。</p><p>远端 shell：<kbd>Ctrl+C</kbd> 中断 · <kbd>Ctrl+D</kbd> EOF / 退出 · <kbd>Ctrl+Z</kbd> 挂起 · <kbd>Ctrl+L</kbd> 清屏<br><kbd>Ctrl+A / E</kbd> 行首 / 行尾 · <kbd>Ctrl+U / K</kbd> 删至行首 / 行尾 · <kbd>Ctrl+W</kbd> 删前词 · <kbd>Ctrl+R</kbd> 搜索历史。实际行为由远端 shell 决定。</p></details><div class="wb-shortcut-list">${registry.list().map(command => `<label><span>${esc(command.label)}</span><input readonly data-binding="${command.id}" value="${esc(displaySshShortcut(registry.shortcut(command.id), mac))}" placeholder="未设置"></label>`).join('')}</div><button data-reset>恢复默认快捷键</button>`
+        content.querySelectorAll('[data-binding]').forEach(input => input.onkeydown = event => {
+          event.preventDefault(); event.stopPropagation(); if (event.isComposing || ['Meta','Control','Shift','Alt'].includes(event.key)) return
+          const value = event.key === 'Backspace' && !event.metaKey && !event.ctrlKey ? '' : [event.metaKey || event.ctrlKey ? 'Mod' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', event.code === 'Space' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join('+')
+          if (isReservedSshShortcut(value, mac, input.dataset.binding)) { error(new Error(`此组合用于系统、远端终端或提示列表，请使用 ${mac ? 'Command' : 'Ctrl+Shift'} 组合键`)); return }
+          try { registry.setBinding(input.dataset.binding, value); input.value = displaySshShortcut(value, mac); prefs.shortcuts = { ...registry.bindings }; void host.storage.set(PREFERENCES, prefs).catch(error) } catch (e) { error(e) }
+        })
+        content.querySelector('[data-reset]').onclick = () => { registry.bindings = {}; prefs.shortcuts = {}; void host.storage.set(PREFERENCES, prefs); void show('shortcuts') }
+      }
+      if (next === 'monitor') {
+        content.innerHTML = `<h2>资源采集</h2><form class="wb-settings-form"><label>刷新间隔<select name="interval">${INTERVAL_OPTIONS.map(n => `<option value="${n}" ${Number(prefs.monitorInterval) === n ? 'selected' : ''}>${n / 1000} 秒</option>`).join('')}</select></label><button class="btn primary">保存</button></form><details class="ssh-inline-help"><summary>采集范围</summary><p>打开工作台后，在后台读取可直接登录的已保存服务器，已有终端会话时复用该连接。需要密码、私钥授权或双因素时只标记，不弹窗。CPU 与网络速率按服务器独立计算。</p></details>`
+        content.querySelector('form').onsubmit = event => { event.preventDefault(); applyMonitorInterval(Number(event.target.interval.value)); void host.storage.set(PREFERENCES, prefs); toast('刷新间隔已更新') }
+      }
+      if (next === 'trust') {
+        content.innerHTML = '<h2>可信服务器</h2><details class="ssh-inline-help"><summary>指纹校验说明</summary><p>首次信任时记录服务器指纹，后续指纹变化会阻止连接。</p></details>'
+        try { const hosts = await request('trust.list'); content.insertAdjacentHTML('beforeend', hosts.length ? table(['主机','指纹','首次连接','操作'], hosts.map((x,i) => `<tr><td>${esc(x.host)}:${x.port}</td><td><code>${esc(x.fingerprint)}</code></td><td>${new Date(x.firstSeen).toLocaleString()}</td><td><button data-forget="${i}">移除</button></td></tr>`)) : '<div class="wb-empty">尚无信任记录</div>'); content.querySelectorAll('[data-forget]').forEach(button => button.onclick = safe(async () => { const item = hosts[Number(button.dataset.forget)]; if (!await bridge.confirmDialog(`移除 ${item.host}:${item.port} 的已保存指纹？请先通过其他渠道核实服务器身份。下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })) return; await request('trust.remove', { name: `${item.host}:${item.port}`, confirmed: true }); await show('trust') })) } catch (e) { content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`) }
+      }
+    }
+    page.querySelectorAll('[data-section]').forEach(button => button.onclick = () => void show(button.dataset.section))
+    await show(section)
+    page.querySelector('[data-back]').focus()
+  }
+
+  return { settings }
+}

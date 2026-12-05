@@ -1,0 +1,43 @@
+/**
+ * theme-palette.js — 不跟随宿主主题时的回退色板，与 base.css 默认色一致
+ */
+export const FALLBACK_PALETTE = {
+  light: {
+    '--bg': '#f6f6f4',
+    '--surface': '#ffffff',
+    '--surface-2': '#eeefed',
+    '--surface-3': '#e5e7e4',
+    '--border': 'color-mix(in srgb, #292c2e 8%, transparent)',
+    '--border-strong': 'color-mix(in srgb, #292c2e 16%, transparent)',
+    '--text': '#292c2e',
+    '--text-2': '#666c70',
+    '--text-3': '#82888b',
+    '--accent': '#bd542b',
+    '--accent-soft': 'color-mix(in srgb, #bd542b 12%, transparent)',
+    '--ok': '#318469',
+    '--ok-soft': 'color-mix(in srgb, #318469 12%, transparent)',
+    '--danger': '#c54f46',
+    '--danger-soft': 'color-mix(in srgb, #c54f46 12%, transparent)',
+    '--warn': '#b07c2a',
+    '--warn-soft': 'color-mix(in srgb, #b07c2a 12%, transparent)',
+  },
+  dark: {
+    '--bg': '#17191b',
+    '--surface': '#202326',
+    '--surface-2': '#292d31',
+    '--surface-3': '#33383d',
+    '--border': 'color-mix(in srgb, #f2f3f3 9%, transparent)',
+    '--border-strong': 'color-mix(in srgb, #f2f3f3 16%, transparent)',
+    '--text': '#f2f3f3',
+    '--text-2': '#adb3b8',
+    '--text-3': '#7e878f',
+    '--accent': '#e98654',
+    '--accent-soft': 'color-mix(in srgb, #e98654 14%, transparent)',
+    '--ok': '#77bfa4',
+    '--ok-soft': 'color-mix(in srgb, #77bfa4 14%, transparent)',
+    '--danger': '#e79589',
+    '--danger-soft': 'color-mix(in srgb, #e79589 14%, transparent)',
+    '--warn': '#f5b942',
+    '--warn-soft': 'color-mix(in srgb, #f5b942 14%, transparent)',
+  },
+}

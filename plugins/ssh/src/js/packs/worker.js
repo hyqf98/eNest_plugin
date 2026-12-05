@@ -1,3 +1,6 @@
+/**
+ * packs/worker.js — Web Worker 入口：在后台线程建索引与检索命令包，避免阻塞终端输入
+ */
 import { indexPack, searchPacks } from './search.js'
 const indexes = new Map()
 onmessage = ({data}) => {

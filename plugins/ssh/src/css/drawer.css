@@ -1,0 +1,232 @@
+/*
+ * drawer.css — 右侧浮层抽屉（历史/常用）、主操作 FAB、右键上下文菜单
+ */
+/* ========== Drawer (overlay) ========== */
+/* 不覆盖顶栏：从 topbar 底缘起浮，避免关闭 × 与顶栏状态/会话标签命中区叠合 */
+.drawer {
+  position: fixed;
+  top: 40px; /* = .topbar min-height */
+  right: 0;
+  bottom: 0;
+  width: min(var(--drawer-w), 90vw);
+  z-index: 40;
+  background: var(--surface);
+  border-left: 1px solid var(--wb-rule, var(--border));
+  box-shadow: var(--ssh-overlay-shadow);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  transform: translateX(105%);
+  transition: transform 0.2s ease;
+  min-height: 0;
+}
+.drawer.open { transform: none; }
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  top: 40px; /* 与 .drawer 对齐，不挡顶栏 */
+  z-index: 35;
+  background: color-mix(in srgb, var(--scrim) 18%, transparent);
+}
+.drawer-scrim[hidden] { display: none !important; }
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 4px 12px;
+  /* × 关闭钮离窗口右缘稍远，避免 1800 宽时 tooltip 与 × 在右上角贴边互挤 */
+  padding-right: 14px;
+}
+.drawer-tabs {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+}
+.drawer-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  padding: 5px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+}
+.drawer-tabs button:hover { color: var(--text); background: var(--wb-row-hover, var(--surface-2)); }
+.drawer-tabs button.active {
+  color: var(--accent);
+  background: var(--wb-selection, var(--accent-soft));
+  font-weight: 600;
+}
+
+.drawer-tools {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 10px 8px;
+}
+.drawer-tools input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+  border-color: transparent;
+}
+/* drawer 工具条里的范围下拉：紧凑、随内容自适应（kit 升级后作用在 .pk-select 包裹层） */
+.drawer-tools select,
+.drawer-tools .pk-select,
+.drawer-tools .cs-trigger {
+  width: auto;
+  min-width: 64px;
+  max-width: 96px;
+  flex: none;
+}
+.drawer-tools .pk-select-trigger,
+.drawer-tools select,
+.drawer-tools .cs-trigger {
+  background: var(--surface-2);
+  border-color: transparent;
+  padding: 5px 8px;
+  font-size: 11px;
+  min-height: 26px;
+}
+.drawer-tools .pk-select-trigger:hover:not(:disabled),
+.drawer-tools select:hover,
+.drawer-tools .cs-trigger:hover {
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+}
+/* quick 模式（720px 小窗）：抽屉 90vw 宽，下拉随内容自适应且不溢出工具条 */
+:root[data-launch-mode="quick"] .drawer-tools .pk-select {
+  min-width: 56px;
+  max-width: 40vw;
+}
+:root[data-launch-mode="quick"] .drawer-tools .pk-select-trigger {
+  max-width: 40vw;
+}
+/* 菜单宽度跟随触发器（kit minWidth=rect.width），加 max 兜底避免 quick 窄窗横向溢出 */
+.pk-select-menu {
+  max-width: min(320px, calc(100vw - 16px));
+}
+
+.right-body {
+  overflow: auto;
+  min-height: 0;
+  padding: 0 8px 12px;
+  scrollbar-width: thin;
+}
+
+.hist-item, .snip-item {
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.hist-item:hover, .snip-item:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.hist-item .cmd, .snip-item .cmd {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+}
+.hist-item .meta, .snip-item .meta {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--text-3);
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ========== FAB — single 32px theme-follow ========== */
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: var(--brand-strong);
+  color: var(--accent-contrast, var(--surface));
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  display: grid;
+  place-items: center;
+  transition: filter 0.12s ease;
+}
+.fab:hover {
+  filter: brightness(1.06);
+}
+/* 补全浮层打开期间隐藏 FAB，避免压住浮层末条目/滚动条 */
+.fab.completion-over { opacity: 0; pointer-events: none; }
+/* .fab 用 display:grid，需显式让 hidden 生效（空闲态交给 rail 的常驻「＋」）。 */
+.fab[hidden] { display: none !important; }
+
+/* ========== Context menu ========== */
+.ctx-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 160px;
+  max-width: 240px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--wb-field-border, var(--border));
+  border-radius: var(--radius-md);
+  box-shadow: var(--ssh-overlay-shadow);
+  padding: 4px;
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+  user-select: none;
+}
+.ctx-menu.show { display: flex; }
+.ctx-menu[hidden] { display: none !important; }
+.ctx-item {
+  flex-shrink: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  white-space: nowrap;
+}
+.ctx-item:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:hover { background: var(--danger-soft); }
+.ctx-item.primary { font-weight: 600; color: var(--accent); }
+.ctx-item.primary:hover { background: var(--accent-soft); }
+.ctx-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+.ctx-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 6px;
+  flex: none;
+}
+.ctx-label {
+  padding: 5px 10px 2px;
+  font-size: 10px;
+  color: var(--text-3);
+  font-weight: 550;
+}
+

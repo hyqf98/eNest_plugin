@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { unixGrammar } from '../src/js/packs/unixGrammar.js'
+import { createTerminalApi } from '../src/js/term/index.js'
 
 const root = new URL('../src/js/', import.meta.url)
 const window = {}
@@ -82,7 +83,8 @@ test('acceptance requires the exact prompt, revision, cursor, directory and line
 function terminalFixture() {
   const stateEvents = [], listeners = new Map()
   class FakeTerminal {
-    constructor() {
+    constructor(options) {
+      this.options = options
       this.cols = 80; this.rows = 24; this.line = 'fixture$ '; this.callbacks = []
       this.buffer = { active: { type: 'normal', baseY: 0, cursorY: 0, cursorX: 9, viewportY: 0, getLine: index => index === 0 ? { isWrapped: false, translateToString: (trim, start, end) => { const value = this.line.padEnd(this.cols).slice(start, end); return trim ? value.trimEnd() : value } } : undefined } }
       this.parser = { registerOscHandler: (id, fn) => listeners.set(id, fn) }
@@ -95,8 +97,15 @@ function terminalFixture() {
   }
   const global = { Terminal: FakeTerminal, SearchAddon: class {}, addEventListener() {}, removeEventListener() {} }
   const store = { state: { ui: {} } }
-  const source = readFileSync(new URL('term.js', root), 'utf8')
-  new Function('window', 'document', 'SshStore', 'ResizeObserver', 'requestAnimationFrame', source)(global, { documentElement: {} }, store, class { observe() {} disconnect() {} }, () => {})
+  // 聚合入口显式接收窗口上下文；每个 fixture 独立持有 addon 缓存，不拼接或求值源码。
+  Object.assign(global, {
+    document: { documentElement: { hasAttribute: () => false } },
+    SshStore: store,
+    ResizeObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame() {},
+  })
+  global.SshTerm = createTerminalApi(global)
   const container = { innerHTML: '', addEventListener() {}, removeEventListener() {}, querySelector() {} }
   const term = global.SshTerm.createTerminal(container, { onCommandState: event => stateEvents.push(event) })
   listeners.get(133)('B')

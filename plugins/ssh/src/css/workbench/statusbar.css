@@ -1,0 +1,17 @@
+/*
+ * statusbar.css — 工作台状态栏：连接状态、专注终端钮、底部承载的 hint-meta。
+ * 第二段是对第一段的同选择器覆写（min-height/padding），必须排在其后。
+ */
+.wb-statusbar { display: flex; align-items: center; min-height: 25px; border-top: 1px solid var(--border); background: var(--surface-2); padding: 3px 10px; gap: 14px; color: var(--text-3); font-size: calc(var(--ssh-ui-size) * 0.769231); }
+.wb-statusbar button { margin-left: auto; background: none; border: 1px solid transparent; border-radius: 4px; min-height: 20px; cursor: pointer; font-size: calc(var(--ssh-ui-size) * 0.769231); }
+.wb-statusbar button:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 12%, transparent); }
+.completion-list { position: fixed; right: auto; bottom: auto; z-index: 100; width: 430px; max-height: 216px; border-radius: 6px; }
+.hint-meta { font-size: calc(var(--ssh-ui-size) * 0.769231); }
+.wb-statusbar .wb-connection-state { flex: 0 1 38%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-statusbar .hint-meta { position: static; inset: auto; z-index: auto; display: block; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
+.wb-statusbar .hint-meta:empty { display: none; }
+.wb-statusbar .hint-meta .badge { display: inline; padding: 0; border: 0; background: transparent; font: inherit; }
+.wb-statusbar button { flex-shrink: 0; white-space: nowrap; }
+
+.wb-statusbar { min-height: 24px; padding: 3px 10px; }
+.wb-connection-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

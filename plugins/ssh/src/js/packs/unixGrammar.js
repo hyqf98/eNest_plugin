@@ -1,3 +1,6 @@
+/**
+ * packs/unixGrammar.js — 常用 Unix 命令语法表：命令、说明、分类、标志；供内置命令包与选项补全使用
+ */
 const commands = [
     { cmd: 'ls', desc: '列出目录内容', category: 'system', flags: [
       { name: '-l', desc: '长格式' }, { name: '-a', desc: '显示隐藏文件' }, { name: '-h', desc: '人类可读大小' },

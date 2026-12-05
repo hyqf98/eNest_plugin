@@ -408,6 +408,21 @@
       "explain": "打开已保存的 SSH 连接",
       "cmds": [],
       "activation": { "type": "view", "target": "shell" }
+    },
+    {
+      "code": "open-resource-widget",
+      "title": "服务器资源小组件",
+      "explain": "在独立小窗查看 SSH 服务器资源",
+      "cmds": ["服务器资源小组件", "SSH 资源小组件", "ssh widget"],
+      "activation": { "type": "command" }
+    },
+    {
+      "code": "resource-widget",
+      "title": "SSH 服务器资源",
+      "explain": "将服务器资源小组件放到桌面",
+      "widget": true,
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
   "ui": {

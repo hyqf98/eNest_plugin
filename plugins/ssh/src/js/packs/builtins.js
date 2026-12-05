@@ -1,3 +1,6 @@
+/**
+ * packs/builtins.js — 内置命令包：把 unixGrammar 的常用命令规整成可检索的 pack
+ */
 import { emptyPack, parsePack } from './format.js'
 import { unixGrammar } from './unixGrammar.js'
 

@@ -1,0 +1,139 @@
+/*
+ * right-column.css — 工作区导航 rail 与侧栏布局、会话标签/上下文条、右侧工作列（资源概览/远程文件/工具坞）：
+ * 列显隐、快速小窗整屏接管、窄列文件行、数据表列宽、抽屉覆写。
+ * 级联约束：这里对 .session-tab / .wb-data-table / .wb-editor-* / .drawer 的规则是对 shell.css、dock.css、panels.css
+ * 同名基类的后置覆写，必须排在其后、settings.css 之前加载。
+ */
+/* Workspace navigation: persistent tool rail, optional connection panel, focused task surface. */
+:root { --ssh-rail: 44px; --ssh-sidebar-width: 240px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
+.app[data-workbench] { --ssh-left-track: calc(var(--ssh-rail) + var(--ssh-sidebar-width)); }
+.app[data-workbench]:is(.side-collapsed,[data-compact-navigation=true]) { --ssh-left-track: var(--ssh-rail); }
+:root .app[data-workbench], :root[data-launch-mode=quick] .app[data-workbench] { display: grid; position: relative; grid-template-columns: var(--ssh-left-track) minmax(0,1fr); }
+.app[data-workbench] > .sidebar, :root[data-launch-mode=quick] .app[data-workbench] > .sidebar { display: grid; grid-template-columns: var(--ssh-rail) minmax(0,1fr); height: 100%; position: relative; background: var(--ssh-chrome); }
+.app[data-workbench] .side-rail { display: flex; z-index: 52; gap: 5px; padding: 8px 4px; border-right: 1px solid var(--border); background: var(--ssh-chrome); }
+.app[data-workbench] .rail-btn { width: 32px; height: 32px; border-radius: 7px; flex-shrink: 0; }
+.app[data-workbench] .rail-btn:active:where(:not(.active, :disabled, [aria-disabled=true])) { background: var(--surface-3); }
+.app[data-workbench] .rail-btn[aria-disabled=true] { opacity:.48; cursor:not-allowed; }
+.app[data-workbench] .side-body { grid-column: 2; padding: 8px; min-width: 0; }
+.app[data-workbench] .sidebar[data-collapsed="1"] .side-body { opacity: 0; pointer-events: none; padding: 0; overflow: hidden; }
+.app[data-workbench] .side-tools { padding: 0 2px 8px; }
+/* 搜索行：输入框 + 常驻新建钮（工作台里 FAB 与旧 rail 按钮都不再呈现）。 */
+.app[data-workbench] .side-search-row { display: flex; gap: 6px; align-items: center; }
+.app[data-workbench] .side-search-row input { flex: 1; min-width: 0; min-height: var(--ssh-control-size); padding-block: 4px; }
+.app[data-workbench] .side-search-row .icon-btn { flex: none; width: var(--ssh-control-size); height: var(--ssh-control-size); border: 1px solid var(--border); background: var(--surface); font-size: 15px; }
+.app[data-workbench] .side-search-row .icon-btn:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, var(--border)); }
+.side-new-label { display: none; }
+:root[data-launch-mode=quick] :is(.side-search-row input, .drawer-tools #right-search, .wb-tool-toolbar input) { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench] .side-search-row .icon-btn { width: auto; gap: 4px; padding-inline: 8px; }
+:root[data-launch-mode=quick] .side-new-label { display: inline; font-size: calc(var(--ssh-ui-size) * .846154); }
+.app[data-workbench] .profile-card { margin: 2px 0; padding: 7px 8px; border-radius: 6px; }
+.app[data-workbench] .profile-card .meta { flex-wrap: nowrap; overflow: hidden; color: var(--ssh-muted); }
+.app[data-workbench] .tree { padding: 0 2px; scrollbar-gutter: stable; }
+.wb-sidebar-resize { position: absolute; z-index: 54; right: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+.wb-sidebar-resize:hover::after, .wb-sidebar-resize:focus-visible::after, .resizing-sidebar .wb-sidebar-resize::after { content: ''; position: absolute; inset: 0 2px; background: var(--brand, var(--ok)); }
+.side-collapsed .wb-sidebar-resize { display: none; }
+.resizing-sidebar { cursor: col-resize; user-select: none; }
+/* 顶部标题行已移除，.app 直接占满视口高度（原为 header 让出 40px）。 */
+.app[data-workbench] { height: 100dvh; }
+.app[data-workbench] .main { position: relative; }
+.app[data-workbench] .session-tabs { order: 0; gap: 2px; min-height: 34px; padding: 0; background: var(--surface); border-bottom: 1px solid var(--wb-rule, var(--border)); overflow-x: auto; scrollbar-width: thin; }
+/* 无会话时不保留这条底槽（这里的 min-height/背景会盖掉 tabs.css 的 .session-tabs:empty 规则）。 */
+.app[data-workbench] .session-tabs:empty { display: none; }
+.app[data-workbench] .session-tab { min-width: 140px; max-width: 240px; padding: 8px 10px; flex-shrink: 0; gap: 7px; border: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.app[data-workbench] .session-tab:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.app[data-workbench] .session-tab .title { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; }
+.app[data-workbench] .session-tab.active { background: var(--wb-selection, var(--accent-soft)); box-shadow: inset 0 -2px var(--accent); }
+.wb-session-context { order: 1; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 12px; border-bottom: 1px solid var(--border); background: var(--surface); white-space: nowrap; min-width: 0; }
+.wb-session-context strong { font-size: calc(var(--ssh-ui-size) * 0.923077); font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.wb-session-target { color: var(--text-2); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wb-session-status { margin-left: auto; font-size: calc(var(--ssh-ui-size) * 0.846154); color: var(--ssh-muted); }
+.wb-session-context button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 5px; min-height: 28px; padding: 3px 7px; font-size: calc(var(--ssh-ui-size) * 0.846154); cursor: pointer; flex-shrink: 0; transition: border-color .12s ease, background-color .12s ease; }
+.wb-session-context button:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, var(--border)); }
+.wb-session-context button[hidden] { display: none; }
+/* 未选中连接时整条不显示：里面的圆点、「SSH 工作区」占位标题、「从左侧选择连接」引导语
+   都是重复信息，唯一的「连接」动作在服务器卡片上已经有了。 */
+.wb-session-context[data-idle='true'] { display: none; }
+.app[data-workbench] .workspace { order: 3; }
+.app[data-workbench] .wb-statusbar { order: 5; }
+
+/* ══ 右侧工作列：连接后自动出现（资源概览 / 远程文件 / 工具坞） ══
+   取代旧的整屏「终端 / 文件 / 资源」切换——终端常驻中列，其余同屏可见。
+   布局：.main 与 .wb-right 并列在 .app 的 grid 第二列里，由 .app[data-right-open] 控制。 */
+.wb-right { display: none; position: relative; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--wb-rule, var(--border)); background: var(--surface); overflow: hidden; }
+.app[data-right-open='true'] .wb-right { display: flex; }
+.app[data-right-overlay=true] > .wb-right { display:flex;position:absolute;top:0;right:0;bottom:0;z-index:35;box-shadow:var(--ssh-overlay-shadow); }
+.app[data-right-overlay=true] .wb-quick-terminal { display:block;align-self:flex-start;margin:4px 8px; }
+.app[data-right-overlay=true] .wb-right-resize { display:none; }
+.wb-focus-terminal:not([hidden]) { margin-inline-start:auto;flex:none;padding:3px 8px;border:1px solid var(--border);border-radius:5px;color:var(--text-2);background:var(--surface);font:inherit;cursor:pointer; }
+.wb-focus-terminal[aria-pressed=true] { color:var(--ok);background:var(--ok-soft); }
+.wb-right-resize { position: absolute; z-index: 6; inset: 0 auto 0 0; width: var(--wb-frame-gap, 6px); cursor: col-resize; touch-action: none; }
+.wb-right-resize:hover::after, .wb-right-resize:focus-visible::after { content: ''; position: absolute; inset: 0 2px; background: var(--brand, var(--ok)); }
+.wb-right > .wb-resource-strip { flex: none; min-height: 0; }
+/* 资源概览在窄列里排成两列小卡：每卡＝标签 + 大数值，比一行横排可读。 */
+.wb-right .wb-resource-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 1px; padding: 0; background: var(--wb-rule, var(--border)); }
+.wb-right .wb-resource-strip > button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; min-height: 44px; padding: 6px 10px; background: var(--surface); border-radius: 0; text-align: left; }
+.wb-right .wb-resource-strip > span:only-child,
+.wb-right .wb-resource-strip > .wb-inline-error { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 8px 10px; background: var(--surface); }
+.wb-right .wb-resource-strip > button:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.wb-right .wb-resource-strip strong { font-size: calc(var(--ssh-ui-size) * 1.076923); }
+.wb-right .wb-resource-strip small { display: block; color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-right > .wb-files { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; max-width: none; width: 100%; border-left: 0; overflow: hidden; }
+.wb-right[data-local=true] > :is(.wb-remote-explorer,.wb-resource-strip,.wb-dock), .wb-right:not([data-local=true]) > .wb-local-explorer { display: none !important; }
+.wb-right:has(> .wb-editor-pane.open) > :is(.wb-files,.wb-resource-strip,.wb-dock,.wb-quick-terminal) { visibility: hidden; }
+.wb-quick-terminal { display: none; }
+.wb-resume-files:not([hidden]) { text-align: left; padding: 6px 10px; font: inherit; color: var(--text-2); background: var(--surface-2); border: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.wb-preview-bar,.wb-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 3px 8px; border-bottom: 1px solid var(--border); }
+.wb-preview-bar { min-height: 38px; }
+.wb-preview-bar strong { flex: 1; font-size: var(--ssh-ui-size); text-align: center; white-space: nowrap; }
+.wb-preview-bar button,.wb-preview-actions button,.wb-quick-terminal { border: 1px solid var(--border); border-radius: 4px; min-height: 28px; background: var(--surface-2); color: var(--text-2); font: inherit; padding: 3px 6px; cursor: pointer; }
+.wb-preview-actions [data-save]:not(:disabled),.wb-editor-tabs [aria-current=page] { color: var(--ok); background: var(--ok-soft); }
+.wb-preview-terminal { display:none; } .app[data-right-overlay=true] .wb-preview-terminal,:root[data-launch-mode=quick] .wb-preview-terminal { display:block; }
+.wb-right :is(.wb-preview-actions,.wb-preview-bar,.wb-file-actions,.wb-pane-title) button { min-height:28px;font-size:max(12px,.92em); }
+.wb-editor-tabs { flex: none; min-height: 32px; } .wb-editor-tabs button { min-height: 28px; padding: 4px 8px; white-space: nowrap; }
+.wb-editor-message { overflow-wrap:anywhere; } .wb-editor-message:empty { display:none; }
+.wb-editor-path { display:flex;align-items:center;min-width:0;padding:4px 8px;color:var(--ssh-muted); } .wb-editor-path span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;font:inherit; } .wb-editor-path small { flex:none;font:inherit; }
+.wb-editor-host { overflow: auto; min-width: 0; } .wb-editor-host:has(.wb-media-preview) { display: grid; place-items: center; }
+.wb-media-preview { display: block; max-width: 100%; max-height: 100%; object-fit: contain; } .wb-media-preview:is(audio,video) { width: 100%; }
+.wb-text-preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; margin: 0; font: var(--ssh-ui-size)/1.6 var(--mono); user-select: text; }
+.wb-preview-empty { padding: 16px; color: var(--text-2); }
+.wb-local-location { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.wb-local-rows { overflow: auto; min-height: 0; padding-block: 4px; }
+.wb-local-entry { display: grid; grid-template-columns: 1em minmax(0,1fr) auto; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 6px 8px; font: inherit; color: var(--text); background: transparent; border: 0; }
+.wb-local-entry span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wb-local-entry small { color: var(--text-3); }
+.wb-local-entry:hover { background: var(--wb-row-hover, var(--surface-2)); } .wb-local-entry:focus { background: var(--wb-selection, var(--accent-soft)); outline-offset: -2px; }
+.wb-right .wb-file-actions { flex-wrap: wrap; } .wb-right .wb-file-actions button { white-space: nowrap; }
+/* 工具坞高度由用户拖拽（顶部把手），文件列表吃剩余空间。 */
+:root .app[data-workbench][data-right-open='true'],
+:root[data-launch-mode=quick] .app[data-workbench][data-right-open='true'] { grid-template-columns: var(--ssh-left-track) minmax(0,1fr) auto; }
+/* quick 小窗没有并排空间：文件/资源改由右列整屏接管，终端暂时让位。 */
+:root[data-launch-mode=quick] .app[data-workbench]:not([data-settings-open=true]):is([data-view=files],[data-view=resources]) .main { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench]:not([data-sidebar-open=true]):is([data-view=files],[data-view=resources]) .wb-right:not([hidden]) { display: flex; flex: 1 1 auto; width: auto !important; border-left: 0; }
+:root[data-launch-mode=quick] .wb-quick-terminal { display: block; align-self: flex-start; margin: 4px 8px; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-resource-strip,
+:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-resource-strip { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-files { flex: 1 1 auto; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-dock { display: none !important; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-files { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-dock { display: flex; flex: 1 1 auto; }
+/* 窄列里的文件行：隐藏修改时间，名称留足宽度。
+   特异度必须压过下面 .app[data-workbench] .wb-files .wb-file-time 的同名规则。 */
+.app[data-workbench] .wb-right .wb-files .wb-file-time { display: none; }
+.app[data-workbench] .wb-right .wb-files .wb-file-size { width: 62px; }
+.app[data-workbench] .wb-right .wb-files .wb-file-name { min-width: 0; }
+.app[data-workbench] .wb-files .wb-file-time { display: block; width: 92px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.app[data-workbench] .wb-file-size { width: 72px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.app[data-workbench] .wb-file-row { min-width: 0; gap: 8px; height: 29px; }
+.app[data-workbench] .wb-file-name { min-width: 0; }
+.app[data-workbench] .wb-file-list, .wb-tool-body { overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.wb-data-table { width: max(100%, var(--table-width, 680px)); table-layout: fixed; font-size: calc(var(--ssh-ui-size) * 0.923077); }
+.wb-data-table td, .wb-data-table th { height: 29px; padding: 5px 12px; max-width: none; }
+.wb-data-table th { font-size: calc(var(--ssh-ui-size) * 0.846154); }
+.wb-data-table td.numeric, .wb-data-table th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.wb-data-table td.actions { overflow: visible; white-space: nowrap; }
+.wb-data-table td code { font: calc(var(--ssh-ui-size) * 0.846154) var(--mono); }
+.wb-tool-tabs nav { scrollbar-width: thin; }
+.wb-tool-toolbar input { min-width: 100px; width: min(260px, 48%); }
+.wb-tool-body .wb-empty { padding-block: 28px; }
+.app[data-workbench] .drawer { position:absolute; left: var(--ssh-rail); right: auto; top: 0; width: min(340px, calc(100% - var(--ssh-rail))); border: 1px solid var(--wb-rule, var(--border)); border-radius: var(--wb-card-radius, var(--radius-lg)); transform: translateX(-110%); box-shadow: var(--ssh-overlay-shadow); visibility: hidden; transition: transform 160ms cubic-bezier(.2,.8,.2,1), visibility 160ms; }
+.app[data-workbench] .drawer.open { transform: none; visibility: visible; transition-property: transform; }
+.app[data-workbench] .drawer-scrim { position:absolute; top: 0; left: var(--ssh-rail); background: color-mix(in srgb, var(--scrim) 7%, transparent); }

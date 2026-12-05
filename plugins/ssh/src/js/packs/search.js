@@ -1,3 +1,6 @@
+/**
+ * packs/search.js — 命令包检索：建索引（含拼音）与按前缀 / 拼音 / 关键词搜候选
+ */
 import { pinyin } from 'pinyin-pro'
 import { matchesTarget } from './format.js'
 

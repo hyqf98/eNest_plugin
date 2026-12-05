@@ -1,0 +1,90 @@
+/**
+ * sftp.js — render-sftp 的纯 HTML 模板，不访问 DOM 或应用状态
+ */
+import { escapeHtml } from '../services/display.js'
+import { fmtBytes } from '../services/metrics.js'
+
+function fmtMtime(m) {
+  if (m == null || m === '' || m === 0) return ''
+  if (typeof m === 'number' && isFinite(m)) {
+    const ts = m > 1e12 ? m : m * 1000
+    try {
+      return new Date(ts).toLocaleString()
+    } catch {
+      return String(m)
+    }
+  }
+  return String(m)
+}
+
+export function transferListHtml(items) {
+  return (
+    items
+        .map((t) => {
+          const pct = t.total > 0 ? Math.min(100, Math.round((t.transferred / t.total) * 100)) : 0
+          const arrow = t.direction === 'up' ? '↑' : '↓'
+          const state = t.error
+            ? '<span class="xfer-state error">失败</span>'
+            : t.done
+              ? '<span class="xfer-state ok">完成</span>'
+              : '<span class="xfer-state">' + pct + '%</span>'
+          return (
+            '<div class="xfer-item' +
+            (t.done || t.error ? ' done' : '') +
+            '" data-xfer="' +
+            escapeHtml(t.id) +
+            '">' +
+            '<div class="xfer-row"><span class="xfer-dir">' +
+            arrow +
+            '</span><span class="xfer-name" title="' +
+            escapeHtml(t.name) +
+            '">' +
+            escapeHtml(t.name) +
+            '</span>' +
+            state +
+            '<span class="xfer-bytes">' +
+            fmtBytes(t.transferred) +
+            (t.total > 0 ? ' / ' + fmtBytes(t.total) : '') +
+            '</span></div>' +
+            '<div class="xfer-bar' +
+            (t.error ? ' error' : '') +
+            '"><i style="width:' +
+            (t.error ? 100 : pct) +
+            '%"></i></div>' +
+            (t.error ? '<div class="xfer-error">' + escapeHtml(t.error) + '</div>' : '') +
+            '</div>'
+          )
+        })
+        .join('')
+  )
+}
+
+export function directoryTableHtml(entries, selectedName) {
+  return (
+    '<table><thead><tr><th>名称</th><th>大小</th><th>时间</th></tr></thead><tbody>' +
+    entries
+      .map((e, idx) => {
+        const isDir = e.isDir || e.isDirectory || e.type === 'dir' || e.type === 'd'
+        const selected = selectedName === e.name
+        return (
+          '<tr data-idx="' +
+          idx +
+          '"' +
+          (selected ? ' class="selected"' : '') +
+          '><td class="name ' +
+          (isDir ? 'dir' : '') +
+          '"><span class="f-icon">' +
+          (isDir ? '▸' : '·') +
+          '</span><span>' +
+          escapeHtml(e.name) +
+          '</span></td><td class="size">' +
+          (isDir ? '—' : fmtBytes(e.size)) +
+          '</td><td class="mtime">' +
+          escapeHtml(fmtMtime(e.mtime ?? e.modifiedAt)) +
+          '</td></tr>'
+        )
+      })
+      .join('') +
+    '</tbody></table>'
+  )
+}

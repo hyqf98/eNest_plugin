@@ -1,4 +1,7 @@
 /**
+ * server-overview.js — 服务器总览的数据层：把已保存连接变成可监控行，不触碰 DOM
+ */
+/**
  * Server overview data layer: turns saved profiles into monitored rows without touching the DOM.
  *
  * Split rule: a profile that can sign in unattended (saved password, an already granted private
@@ -36,10 +39,6 @@ export function uptimeText(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '—'
   const days = Math.floor(seconds / 86400), hours = Math.floor((seconds % 86400) / 3600)
   return days ? `${days} 天 ${hours} 小时` : hours ? `${hours} 小时` : `${Math.floor((seconds % 3600) / 60)} 分钟`
-}
-
-export function percentText(value) {
-  return Number.isFinite(value) ? `${value.toFixed(1)}%` : '—'
 }
 
 /** Sum of rx+tx across interfaces; undefined until the server has produced a second sample. */

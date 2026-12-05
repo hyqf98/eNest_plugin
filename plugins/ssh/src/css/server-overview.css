@@ -1,3 +1,4 @@
+/* server-overview.css — 工作台「服务器总览」卡片列表：每台已保存服务器一张卡，CPU / 内存 / 磁盘 / 网络一行 */
 .sov {
   display: flex;
   flex-direction: column;
@@ -49,6 +50,8 @@
 }
 .sov-toolbar button:hover:not(:disabled) { background: var(--wb-button-hover, var(--surface-2)); color: var(--text); }
 .sov-toolbar button:disabled { opacity: .45; cursor: default; }
+.sov-toolbar [data-overview-widget] { display: inline-flex; align-items: center; gap: 5px; }
+.sov-toolbar [data-overview-widget] svg { flex: none; }
 
 .sov-scroller {
   display: flex;

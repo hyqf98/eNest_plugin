@@ -1,3 +1,6 @@
+/**
+ * packs/library.js — 命令包库：加载内置与用户包、 prime 目标、检索、变更通知；storage 缺省时退化为内存
+ */
 import { builtInPacks } from './builtins.js'
 import { byteSize, emptyPack, matchesTarget, parsePack } from './format.js'
 

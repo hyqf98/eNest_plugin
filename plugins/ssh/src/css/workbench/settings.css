@@ -1,0 +1,256 @@
+/*
+ * settings.css — 设置页（左导航 + 内容区网格、容器查询、主题选项、快捷键列表）、导航浮层与紧凑侧栏、
+ * 以及原文件尾部的全局响应式补丁（窄屏会话条、小高度 rail/标签/状态栏、动效档位、对比度）与宿主字号缩放。
+ * 级联约束：尾部的媒体查询必须排在 panels.css 的 .session-tabs / .wb-session-context 基类之后，
+ * 字号缩放是对全局 body / .btn / .session-tab 的最终覆写，必须保持在整个 workbench/*.css 序列的末尾。
+ */
+.app[data-workbench] .wb-settings-page {
+  display: grid;
+  grid-template-columns: var(--wb-prefs-nav-width, 156px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  inset: 0;
+  background: var(--wb-prefs-canvas, var(--surface-2));
+  z-index: 20;
+}
+.wb-settings-page[hidden] { display: none !important; }
+.wb-settings-layout { display: contents; }
+.wb-settings-page > header {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--wb-prefs-inset, 16px) 8px 0;
+  background: var(--wb-prefs-nav-bg, var(--surface-2));
+}
+.wb-settings-page > header > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wb-settings-page [data-back] {
+  min-height: var(--ssh-control-size);
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: calc(var(--ssh-ui-size) * .923077);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wb-settings-page [data-back]:hover { background: var(--wb-button-hover, var(--surface-2)); color: var(--text); }
+.wb-settings-layout > nav {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 8px 12px;
+  background: var(--wb-prefs-nav-bg, var(--surface-2));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:root[data-paper] .wb-settings-page .wb-settings-layout > nav > button:is(.active, [aria-current='page']) { box-shadow: inset 2px 0 var(--accent); }
+.wb-settings-content {
+  --ssh-prefs-inset: var(--wb-prefs-card-pad, 16px);
+  --ssh-prefs-gap: var(--wb-prefs-gap, 12px);
+  --ssh-prefs-control: var(--wb-prefs-control, 32px);
+  --ssh-prefs-row: var(--wb-prefs-row, 42px);
+  --ssh-prefs-edge: var(--wb-prefs-edge, var(--wb-rule, var(--border)));
+  --ssh-prefs-radius: 10px;
+  --ssh-prefs-columns: min(45%, var(--wb-prefs-label, 154px)) minmax(0, 1fr);
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  grid-template-columns: minmax(0, min(100%, var(--wb-prefs-max, 816px)));
+  align-content: start;
+  row-gap: var(--ssh-prefs-gap);
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding: var(--wb-prefs-inset, 16px);
+  font-family: var(--wb-prefs-font, var(--font));
+  font-size: var(--ssh-ui-size);
+  container: ssh-prefs / inline-size;
+}
+.wb-settings-content > * { min-inline-size: 0; grid-column: 1; }
+.app[data-workbench] .wb-settings-page .wb-settings-content > h2 {
+  margin: 0 0 2px;
+  font: 650 var(--wb-prefs-title-size, 20px)/1.35 var(--wb-prefs-font, var(--font));
+}
+@media (max-width: 760px), (max-height: 380px) {
+  .app[data-workbench] .wb-settings-page { grid-template-columns: auto minmax(0, 1fr); }
+  .wb-settings-page > header { padding: 4px 2px 4px 6px; }
+  .wb-settings-page .wb-settings-layout > nav {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px 8px 4px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+  .wb-settings-page .wb-settings-layout > nav > button { flex: none; width: auto; margin: 0; white-space: nowrap; }
+  :root[data-paper] .wb-settings-page .wb-settings-layout > nav > button:is(.active, [aria-current='page']) { box-shadow: inset 0 -2px var(--accent); }
+  .wb-settings-content { grid-area: 2 / 1 / 3 / -1; }
+}
+.wb-settings-content .wb-settings-form { max-inline-size: none; min-inline-size: 0; gap: 0; }
+.wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list, .wb-data-table, .wb-empty) {
+  background: var(--surface);
+  border: 1px solid var(--ssh-prefs-edge);
+  border-radius: var(--ssh-prefs-radius);
+}
+.wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list) { padding: var(--ssh-prefs-inset); }
+.wb-settings-content:has(> .wb-theme-options + .wb-settings-form)::before {
+  content: '';
+  grid-area: 2 / 1 / 4 / 2;
+  z-index: 0;
+  background: var(--surface);
+  border: 1px solid var(--ssh-prefs-edge);
+  border-radius: var(--ssh-prefs-radius);
+  pointer-events: none;
+}
+.wb-settings-content:has(> .wb-theme-options + .wb-settings-form) > .wb-theme-options {
+  grid-row: 2;
+  z-index: 1;
+  inline-size: auto;
+  margin: calc(var(--ssh-prefs-inset) + 1px) calc(var(--ssh-prefs-inset) + 1px) 0;
+}
+.wb-settings-content > .wb-theme-options + .wb-settings-form {
+  grid-row: 3;
+  z-index: 1;
+  margin: 0 calc(var(--ssh-prefs-inset) + 1px) calc(var(--ssh-prefs-inset) + 1px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.wb-settings-content .wb-follow-theme { border-block-start: 1px solid var(--ssh-prefs-edge); }
+.wb-settings-content :is(.wb-settings-form > label, .wb-settings-checks > label, .wb-shortcut-list > label) {
+  display: grid;
+  grid-template-columns: var(--ssh-prefs-columns);
+  align-items: center;
+  gap: 8px 16px;
+  min-block-size: var(--ssh-prefs-row);
+  padding-block: 5px;
+  color: var(--text);
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wb-settings-content :is(.wb-settings-form > label, .wb-settings-checks > label) > input[type=checkbox] {
+  grid-area: 1 / 2;
+  justify-self: start;
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+}
+.wb-settings-content :is(.wb-settings-form > label, .wb-shortcut-list > label, .ssh-packs label) > :is(input:not([type=checkbox], [type=color]), select, .pk-select) {
+  inline-size: min(100%, var(--wb-prefs-field, 252px));
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin-inline-start: 0;
+}
+.wb-settings-content :is(input:not([type=checkbox], [type=color]), select, .pk-select-trigger) {
+  min-block-size: var(--ssh-prefs-control);
+  background: var(--surface);
+  border: 1px solid var(--wb-button-border, var(--border-strong));
+  border-radius: var(--wb-button-radius, var(--radius-sm));
+  font-size: inherit;
+}
+.wb-settings-content :is(input[readonly], input:disabled, select:disabled) { background: var(--wb-prefs-canvas, var(--surface-2)); }
+.wb-settings-content button:where(:not(.wb-theme-option, [data-edit])) { min-block-size: var(--ssh-prefs-control); }
+.wb-settings-content button:where(:not(.btn, .pk-btn, .pk-select-trigger, .cs-trigger, .wb-theme-option, [data-edit])) {
+  padding: 4px 10px;
+  border: 1px solid var(--wb-button-border, var(--border));
+  border-radius: var(--wb-button-radius, var(--radius-sm));
+  background: var(--wb-button-bg, var(--surface));
+  color: var(--text-2);
+  cursor: pointer;
+}
+.wb-settings-content button:hover:where(:not(:disabled, .btn, .pk-btn, .pk-select-trigger, .cs-trigger, .wb-theme-option, [data-edit])) { background: var(--wb-button-hover, var(--surface-2)); color: var(--text); }
+.wb-settings-content > .wb-settings-form > button { justify-self: end; margin-block-start: var(--ssh-prefs-gap); }
+.wb-settings-content > .wb-settings-form > label:has(input:is([name=recordHistory], [name=openFileCommands])) { border-block-start: 1px solid var(--ssh-prefs-edge); }
+.wb-settings-content .ssh-inline-help,
+.wb-settings-content .ssh-inline-help[open] { margin: 0; padding: 0; border: 0; color: var(--text-2); }
+.wb-settings-content > .ssh-inline-help { padding-inline: var(--ssh-prefs-inset); }
+.wb-settings-content .ssh-inline-help > summary { min-block-size: var(--ssh-prefs-control); padding: 5px 0; font-weight: 500; }
+.wb-settings-content .ssh-inline-help p { margin: 0 0 6px; max-inline-size: 68ch; line-height: 1.55; }
+.wb-settings-content .ssh-inline-help kbd { white-space: nowrap; font-family: var(--wb-mono-font, var(--mono)); }
+.wb-settings-content > [data-library] { justify-self: end; }
+.wb-settings-content:has(> [data-library]) > :is(h2, [data-library]) { grid-row: 1; align-self: center; }
+.wb-settings-content:has(> [data-library]) > h2 { justify-self: start; margin-inline-end: 9em; }
+.wb-settings-content .wb-settings-checks { display: grid; gap: 0; padding: 0; }
+.wb-settings-content .wb-settings-checks > label:nth-child(3),
+.wb-settings-content .wb-settings-checks > label:nth-child(7),
+.wb-settings-content .wb-settings-checks + label { border-block-start: 1px solid var(--ssh-prefs-edge); }
+.wb-settings-content .wb-settings-form > .wb-settings-feedback { justify-self: end; padding-block-start: 6px; font-size: .923em; }
+.wb-shortcut-list > label + label { border-block-start: 1px solid var(--ssh-prefs-edge); }
+.wb-shortcut-list input { padding: 4px 8px; font-family: var(--wb-mono-font, var(--mono)); cursor: text; }
+.wb-settings-content > [data-reset] { justify-self: end; }
+.wb-settings-content > .wb-data-table {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.wb-settings-content > .wb-data-table col { width: auto !important; }
+.wb-settings-content > .wb-data-table :is(th, td) { height: auto; padding: 10px 12px; border: 0; white-space: normal; overflow-wrap: anywhere; }
+.wb-settings-content > .wb-data-table th { position: static; background: transparent; border-block-end: 1px solid var(--ssh-prefs-edge); }
+.wb-settings-content > .wb-data-table th:nth-child(2) { inline-size: 38%; }
+.wb-settings-content > .wb-data-table :is(th, td):last-child { inline-size: 72px; text-align: end; }
+.wb-settings-content > .wb-data-table tbody tr + tr td { border-block-start: 1px solid var(--ssh-prefs-edge); }
+.wb-settings-content > .wb-data-table td code { font-family: var(--wb-mono-font, var(--mono)); }
+.wb-settings-content > .wb-data-table [data-forget]:hover { color: var(--danger); background: var(--danger-soft); }
+.wb-settings-content > .wb-empty { padding: calc(2 * var(--ssh-prefs-inset)) var(--ssh-prefs-inset); }
+.wb-settings-content > .wb-inline-error { margin: 0; padding: var(--ssh-prefs-inset); background: var(--danger-soft); border: 1px solid var(--ssh-prefs-edge); border-radius: var(--ssh-prefs-radius); }
+@container ssh-prefs (max-width: 420px) {
+  .wb-settings-content :is(.wb-settings-form > label, .wb-settings-checks > label, .wb-shortcut-list > label) { column-gap: 10px; }
+  .wb-settings-content > .wb-data-table :is(th, td) { padding-inline: 6px; }
+  .wb-settings-content > .wb-data-table :is(th, td):last-child { inline-size: 54px; }
+  .wb-settings-content > .wb-data-table button { padding-inline: 5px; }
+}
+@container ssh-prefs (max-width: 360px) {
+  .wb-settings-content :is(.wb-settings-form > label, .wb-settings-checks > label):has(> input[type=checkbox]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .wb-settings-content :is(.wb-settings-form > label, .wb-settings-checks > label) > input[type=checkbox] { justify-self: end; }
+}
+@container ssh-prefs (max-width: 270px) {
+  .wb-settings-content:has(> [data-library]) > h2 { margin-inline-end: 0; }
+  .wb-settings-content:has(> [data-library]) > [data-library] { grid-row: 2; justify-self: start; }
+  .wb-settings-content .wb-settings-form > label:where(:not(:has(> input[type=checkbox]))) { grid-template-columns: minmax(0, 1fr); }
+}
+.wb-settings-feedback { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.846154); line-height: 1.7; }
+.wb-settings-feedback:empty { display: none; }
+.wb-navigation-scrim { position: absolute; inset: 0 0 0 var(--ssh-rail); background: color-mix(in srgb, var(--scrim) 13%, transparent); border: 0; z-index: 45; cursor: default; }
+.wb-navigation-scrim[hidden] { display: none; }
+.app[data-workbench][data-compact-navigation=true] .side-body { position: absolute; grid-column:auto; left: var(--ssh-rail); top: 0; bottom: 0; width: min(var(--ssh-sidebar-width), calc(100vw - var(--ssh-rail))); z-index: 50; background: var(--surface); border-right: 1px solid var(--wb-rule, var(--border)); box-shadow: var(--ssh-overlay-shadow); }
+.app[data-workbench][data-compact-navigation=true][data-sidebar-open=false] .side-body { pointer-events: none; padding: 8px; }
+.app[data-workbench][data-compact-navigation=true] .wb-sidebar-resize { display: none; }
+@media (max-width: 719px) { .wb-session-status { display: none; } .wb-session-target { flex: 1; } .wb-session-context { flex-wrap: wrap; padding-inline: 8px; gap: 4px; } .wb-session-context strong { max-width: 130px; } .wb-context-actions { gap: 4px; } .wb-session-actions { display: none; } }
+@media (max-height: 340px) { .app[data-workbench] .side-rail { gap: 1px; padding-block: 2px; } .app[data-workbench] .rail-btn { height: 26px; } .wb-statusbar { display: none; } .wb-session-context { min-height: 30px; } .app[data-workbench] .session-tabs { min-height: 29px; } }
+@media (max-height: 340px) { .wb-statusbar:has(.hint-meta[data-state=warning]) { display: flex; } }
+:root[data-anim=high] .app[data-workbench] .drawer { transition-duration: 200ms; }
+:root[data-anim=medium] .app[data-workbench] .drawer { transition-duration: 140ms; }
+@media (prefers-reduced-transparency: reduce) { :root { --ssh-chrome: var(--surface); } .app[data-workbench] .sidebar, .drawer { backdrop-filter: none; } }
+@media (prefers-contrast: more) { .app[data-workbench] { --border: var(--text-2); --border-strong: var(--text); --text-3: var(--text-2); } .app[data-workbench] .rail-btn.active, .app[data-workbench] .session-tab.active { outline: 1px solid currentColor; outline-offset: -2px; } }
+:root { --term-bg: var(--surface); --term-fg: var(--text); --term-cursor: var(--brand, var(--ok)); }
+.wb-selection-actions { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.wb-selection-actions[hidden] { display: none; }
+.wb-selection-actions button { color: var(--brand, var(--ok)); }
+
+/* Host text scale applies to chrome; xterm and its caret list keep terminal fontSize. */
+body { font-family: var(--font, system-ui, sans-serif); font-size: var(--ssh-ui-size); }
+.app[data-workbench] :is(.search-input, .profile-card .row1, .btn, .drawer-head h2) { font-size: calc(var(--ssh-ui-size) * .923077); }
+.app[data-workbench] :is(.profile-card .meta, .profile-card .fav, .badge) { font-size: calc(var(--ssh-ui-size) * .769231); }
+.app[data-workbench] :is(.session-tab, .side-tools input, .side-tools select) { font-size: calc(var(--ssh-ui-size) * .846154); }
+.app[data-workbench] .session-tab .close-x { font-size: calc(var(--ssh-ui-size) * .923077); }
+.app[data-workbench] .wb-file-row { height: auto; min-height: max(29px, calc(var(--ssh-ui-size) * 2.23)); padding-block: 4px; }

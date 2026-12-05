@@ -1,3 +1,6 @@
+/**
+ * commandHighlight.js — 命令行语法着色：词法分类、浅/深两套色板、终端与草稿两层高亮器
+ */
 export const syntaxLabels={command:'命令',option:'选项',string:'引号文本',variable:'变量',number:'数字',operator:'管道与运算符',comment:'注释',keyword:'自定义词'}
 const light={command:'#185b80',option:'#804621',string:'#276343',variable:'#723982',number:'#885014',operator:'#67468e',comment:'#626968',keyword:'#9d3548'}
 const dark={command:'#82cbef',option:'#f3b58c',string:'#93d6a8',variable:'#dbacf1',number:'#ecc77f',operator:'#c9b1f2',comment:'#a2ada9',keyword:'#ffabbd'}

@@ -1,0 +1,43 @@
+/*
+ * dock.css — 工具坞（进程/端口/服务/Docker/隧道/传输/历史）：容器、标签页、工具条、数据表基类，
+ * 以及在右侧工作列内的窄列覆写。基类与右列覆写特异度不同，顺序无关，故可合并到一处。
+ */
+.wb-dock { display: none; flex-shrink: 0; min-height: 150px; max-height: 65%; border-top: 1px solid var(--border-strong); background: var(--surface); position: relative; }
+.wb-dock.open { display: flex; flex-direction: column; }
+.wb-dock-resize { position: absolute; height: 5px; top: -3px; left: 0; right: 0; cursor: row-resize; z-index: 3; }
+.wb-tool-tabs { display: flex; min-height: 32px; align-items: center; padding: 2px 8px; border-bottom: 1px solid var(--border); }
+.wb-tool-tabs nav { display: flex; gap: 3px; overflow: auto; flex: 1; }
+.wb-tool-tabs button { font-size: calc(var(--ssh-ui-size) * 0.846154); padding: 5px 9px; }
+.wb-tool-toolbar { display: flex; align-items: center; padding: 5px 9px; gap: 10px; border-bottom: 1px solid var(--wb-rule, var(--border)); }
+.wb-tool-toolbar input { border: 1px solid var(--wb-field-border, var(--border)); background: var(--surface); border-radius: var(--radius-sm); width: 220px; padding: 5px 8px; font-size: calc(var(--ssh-ui-size) * 0.846154); }
+.wb-tool-status { margin-left: auto; color: var(--text-3); font-size: calc(var(--ssh-ui-size) * 0.769231); }
+.wb-tool-toolbar button { border: 1px solid transparent; background: none; cursor: pointer; font-size: calc(var(--ssh-ui-size) * 0.846154); border-radius: 4px; min-height: 24px; padding: 3px 8px; transition: background-color .12s ease, border-color .12s ease; }
+.wb-tool-toolbar button:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 12%, transparent); }
+.wb-tool-body { flex: 1; min-height: 0; overflow: auto; }
+.wb-tool-body:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+.wb-data-table { width: 100%; border-collapse: collapse; font-size: calc(var(--ssh-ui-size) * 0.846154); font-variant-numeric: tabular-nums; }
+.wb-data-table th { position: sticky; top: 0; background: var(--ssh-chrome, var(--surface-2)); color: var(--text-2); font-weight: 600; font-size: calc(var(--ssh-ui-size) * 0.769231); z-index: 1; }
+.wb-data-table td,.wb-data-table th { text-align: left; border-bottom: 1px solid var(--wb-rule, var(--border)); padding: 5px 10px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.wb-data-table td small { display: block; color: var(--danger); max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.wb-data-table tr:hover td { background: var(--wb-row-hover, var(--surface-2)); }
+.wb-data-table button { font-size: calc(var(--ssh-ui-size) * 0.769231); padding: 3px 6px; color: var(--text-2); }
+.wb-data-table [data-kill]:hover,.wb-data-table [data-stop]:hover { color: var(--danger); }
+.wb-table-actions { display: flex; align-items: center; padding: 6px 10px; gap: 12px; }
+.wb-table-actions small { color: var(--text-3); }
+
+.wb-right > .wb-dock { display: none; flex: none; min-height: 0; max-height: none; border-top: 1px solid var(--wb-rule, var(--border)); }
+.wb-right > .wb-dock.open { display: flex; flex-direction: column; }
+.wb-right > .wb-dock > .wb-dock-resize { display: block; }
+.wb-right > .wb-dock > .wb-tool-tabs { border-bottom: 1px solid var(--wb-rule, var(--border)); flex-wrap: nowrap; }
+.wb-right > .wb-dock .wb-tool-tabs nav { flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.wb-right > .wb-dock .wb-tool-tabs nav::-webkit-scrollbar { display: none; }
+.wb-right > .wb-dock .wb-tool-tabs [data-tool-close] { flex: none; }
+.wb-right > .wb-dock .wb-tool-toolbar { flex-wrap: wrap; gap: 6px; }
+.wb-right > .wb-dock .wb-tool-toolbar input { width: auto; flex: 1 1 90px; min-width: 60px; }
+.wb-right > .wb-dock .wb-data-table { --table-width: 0px; width: 100%; table-layout: auto; }
+/* 右列窄：colgroup 的固定 px 宽度会让表格横向溢出，这里交回自动分配。 */
+.wb-right > .wb-dock .wb-data-table col { width: auto !important; }
+.wb-right > .wb-dock .wb-data-table td,
+.wb-right > .wb-dock .wb-data-table th { padding-inline: 8px; }
+/* 「操作」列在窄列里放不下多枚按钮：允许换行，不做 nowrap。 */
+.wb-right > .wb-dock .wb-data-table td.actions { white-space: normal; display: flex; flex-wrap: wrap; gap: 2px; }

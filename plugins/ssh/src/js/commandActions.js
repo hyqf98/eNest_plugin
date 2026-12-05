@@ -1,3 +1,6 @@
+/**
+ * commandActions.js — 终端命令动作执行器：填入 / 执行 / 历史翻阅，执行前经 beforeExecute 做危险命令确认
+ */
 const controls = /[\x00-\x1f\x7f-\x9f]/
 export const commandSnapshotKey = snapshot => snapshot ? JSON.stringify([snapshot.promptId, snapshot.revision, snapshot.text, snapshot.cursor, snapshot.cwd]) : ''
 

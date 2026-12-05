@@ -1,0 +1,306 @@
+/**
+ * workbench/index.js — SSH 工作台编排：把壳层（layout）、命令（commands）、工具坞（dock）、
+ * 设置页（settings）、服务器总览（overview）和文件面板装配起来，并驱动视图切换与资源采样。
+ *
+ * 这里是唯一持有可变视图状态（mode / view / settingsOpen / focusOnly / rightOpen）的地方；
+ * 各子模块通过 ctx 读写。app.js 在 boot 末尾派发 ssh-workbench-ready 后由 workbench.js 调用 boot()。
+ * 子模块之间存在环状调用（dock 需要 files，settings 需要 navigation），统一经 ctx 上的 getter 延迟取值。
+ */
+import { CommandRegistry, createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { createSshHost } from '@enest/ssh-backend/client'
+import { RemoteFiles } from '../files.js'
+import { createFilePane } from '../filePane.js'
+import { applySyntax } from '../commandHighlight.js'
+import { createLocalExplorer } from '../localExplorer.js'
+import { fileIntent } from '../fileIntent.js'
+import { createWorkspaceNavigation } from '../workspaceNavigation.js'
+import { sshIndexedView, sshLaunchIndex, sshResourceWidget } from '../launch-index.js'
+import { publishResourceState, readSessionResources, lastActiveSessionResource } from '../resource-state.js'
+import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN } from '../constants.js'
+import { createWorkbenchLayout } from './layout.js'
+import { createWorkbenchCommands } from './commands.js'
+import { createDock, formatBytes, platformLabel } from './dock.js'
+import { createSettings } from './settings.js'
+import { createOverview } from './overview.js'
+
+export { isSshCompositionEvent, canRouteSshShortcut } from './commands.js'
+
+const host = createSshHost(window.enest || window.zapi)
+const mac = /Mac/.test(navigator.platform)
+const PREFERENCES = 'ssh.preferences.v2'
+
+async function boot() {
+  const bridge = window.SshWorkbenchBridge, store = bridge.store, app = document.querySelector('#app'), main = document.querySelector('.main'), workspace = document.querySelector('.workspace')
+  if (!bridge || app.dataset.workbench) return
+  app.dataset.workbench = 'ready'
+
+  /* —— 共享可变状态（子模块经 ctx 读写）—— */
+  const state = { mode: host?.getLaunchMode?.() || 'shell', view: 'terminal', tool: 'processes', toolRevision: 0, activeKey: '', lastSample: null, toolData: [], sampleBusy: false, disposed: false, rightOpen: store.state.ui.rightOpen !== false, settingsOpen: false, focusOnly: false, focusReturn: 'terminal', layoutFrame: 0 }
+  const prefs = { shortcuts: {}, monitorInterval: MONITOR_INTERVAL_DEFAULT, ...await host?.storage?.get(PREFERENCES) }
+  const registry = new CommandRegistry()
+  let sampleTimer = null
+
+  /* —— 基础设施 —— */
+  const refreshSyntax=()=>{applySyntax(store.state.ui.commandHighlight);for(const session of bridge.sessions.values())session.draft?.repaint()}
+  refreshSyntax();const syntaxTheme=new MutationObserver(refreshSyntax);syntaxTheme.observe(document.documentElement,{attributes:true,attributeFilter:['data-paper','data-theme','data-scheme']})
+  const toast = (message, type = 'info') => bridge.api.toast(message, type)
+  const error = e => toast(e?.message || String(e), 'error')
+  const safe = fn => (...args) => Promise.resolve().then(() => fn(...args)).catch(error)
+  const remoteSession = () => bridge.activeSession()?.kind === 'local' ? null : bridge.activeSession()
+  const connected = () => !!remoteSession()?.sessionId, terminalReady = () => !!bridge.activeSession()?.sessionId
+  const request = (action, values = {}) => {
+    if (!host?.ssh?.workbench) return Promise.reject(new Error('请更新宿主以使用 SSH 工作台'))
+    const input = { action, sessionId: remoteSession()?.sessionId, ...values }; if (input.sessionId?.startsWith('local:')) return Promise.reject(new Error('本机终端不是 SSH 服务器'))
+    return host.ssh.workbench(input)
+  }
+  const snapshotSession = sessionId => readSessionResources(sessionId, id => request('system.snapshot', { sessionId: id }))
+  const inspect = (title, content) => createDialog({ title, content: `<pre class="wb-inspect">${esc(content)}</pre>` })
+
+  /* —— 壳层（下一轮 IDE 改造替换点）：只注入 DOM，回调全部转发到下方编排函数 —— */
+  const layout = createWorkbenchLayout({
+    app, main, workspace, bridge, safe,
+    getMode: () => state.mode,
+    changeView: (...a) => changeView(...a),
+    onSelection: execute => selectionCommand(execute),
+    onTerminalContextMenu: (event, target, wrap) => terminalContextMenu(event, target, wrap),
+    onContextCommand: id => registry.run(id),
+    onToolTab: id => dock.openTool(id),
+    onToolClose: () => dock.close(),
+    onToolRefresh: () => dock.loadTool(),
+    onToolFilter: () => dock.filterChanged(),
+    onOverviewRefresh: () => overview.ensureOverview(),
+    onResourceWidget: () => sshResourceWidget.open(),
+    onOverviewAction: event => overview.handleAction(event),
+    onOverviewToggle: () => overview.toggleOverview(),
+    onFocusToggle: () => toggleFocus(),
+    onSideToggle: () => { if (layout.nodes.right.hidden) { state.focusOnly = false; changeView('files') } else closeToolView() },
+    onRightResized: () => requestAnimationFrame(() => bridge.activeSession()?.term?.fit()),
+  })
+  const { nodes } = layout
+
+  /* —— 导航（settings / files 的回调需要它，先建）—— */
+  const navigation = createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings: section => void settings(section), onLayout:scheduleLayout })
+  bridge.navigate = navigation.navigate
+
+  /* —— 子模块装配（ctx 上的 getter 延迟取值，解决相互引用）—— */
+  const commands = createWorkbenchCommands({ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, sshIndexedView, navigation, changeView: (...a) => changeView(...a), openTool: id => dock.openTool(id), settings: (...a) => settings(...a), openCommandFile: (...a) => openCommandFile(...a), selectionCommand: (...a) => selectionCommand(...a), fillCommand: (...a) => commands.fillCommand(...a), toggleFocus: () => toggleFocus() })
+  const overview = createOverview({ bridge, store, host, workspace, nodes, contextActions: nodes.contextActions, prefs, isDisposed: () => state.disposed, error, snapshotSession, get mode() { return state.mode } })
+  const releaseWidgetSources = sshResourceWidget.bindWorkbench({
+    profiles: () => store.state.profiles,
+    session: profileId => {
+      const matches = session => session?.profileId === profileId && session.kind !== 'local' && session.status === 'connected' && !!session.sessionId
+      const active = remoteSession()
+      return matches(active) ? active.sessionId : [...bridge.sessions.values()].find(matches)?.sessionId
+    },
+    snapshot: snapshotSession,
+    cached: lastActiveSessionResource,
+    monitorInterval: () => prefs.monitorInterval,
+  })
+  const dock = createDock({ bridge, store, host, dock: nodes.dock, request, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
+  const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v }, paintRight })
+
+  /* —— 文件面板 —— */
+  const files = new RemoteFiles(nodes.filesElement, { session: remoteSession, mode: () => state.mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: (path,options) => safe(openFile)(path,options), inspect, transfers: () => dock.openTool('transfers') })
+  const localFiles=createLocalExplorer(nodes.localElement,{host,session:bridge.activeSession,open:openFile,menu:bridge.showContextMenu,error,formatBytes})
+  const filePane=createFilePane(nodes.editorPane,{
+    session:bridge.activeSession,confirm:bridge.confirmDialog,error,formatBytes,resumeButton:nodes.resumeButton,terminal:()=>changeView('terminal'),
+    read:(doc,action,values={})=>doc.sessionId.startsWith('local:')?host.backend.call('local.file',[doc.sessionId,{action,path:doc.path,handleId:doc.handleId,...values}]):request(action,{sessionId:doc.sessionId,path:doc.path,...values}),
+    reveal:()=>{state.focusOnly=false;state.view='files';app.dataset.view=state.view;document.documentElement.dataset.sshView=state.view;navigation.setView(state.view);if(state.mode!=='quick'&&!state.rightOpen)setRightOpen(true);paintRight()},
+    back:()=>{changeView('files');(bridge.activeSession()?.kind==='local'?nodes.localElement:nodes.filesElement).querySelector('button:not(:disabled)')?.focus()},
+    download:doc=>doc.sessionId.startsWith('local:')?host.localFiles.reveal(doc.handleId):files.download([doc.path]),
+  })
+  bridge.hasDirtyFile=id=>filePane.hasDirty(id)
+
+  /* —— 布局与视图切换 —— */
+  function scheduleLayout(){if(!state.layoutFrame)state.layoutFrame=requestAnimationFrame(()=>{state.layoutFrame=0;paintRight();bridge.activeSession()?.term?.fit()})}
+  /* 右侧工作列：只有进入服务器后才出现（未连接时列里全是空态，纯噪音）。
+     用户的显隐偏好记在 ui.rightOpen；quick 小窗放不下并列，改整屏接管。 */
+  function paintRight() {
+    const roomLimited = layout.paintRight({ mode: state.mode, view: state.view, rightOpen: state.rightOpen, settingsOpen: state.settingsOpen, focusOnly: state.focusOnly, connected: connected(), local: bridge.activeSession()?.kind==='local', terminalReady: terminalReady(), navigationWidth: navigation.width() })
+    navigation.setRoom(roomLimited)
+  }
+  const layoutObserver=new ResizeObserver(scheduleLayout);layoutObserver.observe(app);layoutObserver.observe(nodes.right)
+  function toggleFocus(){if(state.focusOnly){state.focusOnly=false;changeView(state.focusReturn)}else{state.focusReturn=state.view;state.focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
+  function setRightOpen(open) { state.rightOpen = !!open; if (!state.rightOpen) filePane.hide(); store.setUi({ rightOpen: state.rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
+  function closeToolView(target) {
+    if (target === 'files' && nodes.editorPane.classList.contains('open')) return changeView('files')
+    if (state.mode !== 'quick' && app.dataset.rightOverlay !== 'true') setRightOpen(false)
+    changeView('terminal')
+  }
+
+  function changeView(next, dismissOverlays = true) {
+    if (next === 'resources' && bridge.activeSession()?.kind === 'local') return toast('服务器资源仅在 SSH 会话中可用')
+    if (next === 'connections') { navigation.revealConnections(); return }
+    if (dismissOverlays) navigation.dismissOverlays()
+    if (next === 'terminal') overview.releasePin()
+    const settingsPage = main.querySelector('.wb-settings-page'); if (settingsPage) settingsPage.hidden = true
+    state.settingsOpen=false;if(next!=='terminal')state.focusOnly=false
+    state.view = next; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view
+    navigation.setView(state.view)
+    filePane.hide(); paintRight()
+    if (next === 'files') {
+      if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true)
+      if (bridge.activeSession()?.kind==='local') localFiles.render()
+      else if (!files.state.entries.length) void files.refresh(); else files.render()
+    }
+    if (next === 'resources') { if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true); nodes.dock.classList.add('open'); void dock.loadTool(); nodes.dock.scrollIntoView({ block: 'nearest' }) }
+    if (next === 'terminal') {
+      nodes.editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active')
+      const opener = document.activeElement
+      requestAnimationFrame(() => {
+        bridge.activeSession()?.term?.fit()
+        if (document.activeElement === opener && state.view === 'terminal' && !state.settingsOpen && !(app.dataset.compactNavigation === 'true' && app.dataset.sidebarOpen === 'true') && !document.querySelector('#drawer.open,#ctx-menu.show,.modal-root.show,dialog[open]') && sshIndexedView.isForeground() && !document.hidden) bridge.termFocus()
+      })
+    }
+  }
+  function setMode(next) {
+    state.mode = next; document.documentElement.dataset.launchMode = state.mode
+    bridge.renderLeft()
+    bridge.renderRight()
+    navigation.setMode(state.mode)
+    if (state.mode === 'quick') void host?.ui?.resize?.({ width: 720, height: 420 })
+    paintRight()
+    if (!state.settingsOpen) changeView(state.view, false)
+    if (!terminalReady() && state.mode === 'quick' && !state.settingsOpen && !app.querySelector('#drawer.open')) navigation.revealConnections()
+    bridge.mountActiveTerminal()
+    requestAnimationFrame(() => bridge.activeSession()?.term?.fit())
+  }
+  host?.onModeChange?.(setMode)
+  setMode(host?.getLaunchMode?.() || state.mode)
+
+  /* —— 终端右键菜单 / 选中命令 —— */
+  function selectionCommand(execute, commandText = layout.selectedCommand(), target = bridge.activeSession()) { return execute ? bridge.runHint(commandText, target) : bridge.fillHint(commandText, target) }
+  function terminalContextMenu(event, target, wrap) {
+    const draft = target.draft, snapshot = draft?.active ? draft.snapshot() : target.term?.readCommand?.(), selection = getSelection()
+    const text = draft?.active && wrap.contains(selection?.anchorNode) && wrap.contains(selection.focusNode) ? selection.toString() : target.term?.getSelection?.() || ''
+    const sessionId = target.sessionId, guard = action => () => { if (bridge.activeSession() === target && target.sessionId === sessionId) return action() }
+    const slots = draft?.active && draft.phase === 'slots'
+    return [
+      { label: '填入选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(false, text, target)) },
+      { label: '执行选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(true, text, target)) },
+      { label: '复制选中内容', disabled: !text, onAct: () => bridge.api.copyText(text) },
+      { label: '复制当前命令', disabled: !snapshot?.text, onAct: () => bridge.api.copyText(snapshot.text) },
+      ...(slots ? [{sep:true}, {label:'上一个参数',onAct:guard(()=>draft.stepSlot(-1))},{label:'下一个参数',onAct:guard(()=>draft.stepSlot(1))}] : []),
+      { sep: true }, { label: '上一条 shell 历史 ↑', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(-1, target)) }, { label: '下一条 shell 历史 ↓', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(1, target)) },
+      { sep: true }, { label: '在侧栏打开命令中的文件', disabled:!snapshot || !fileIntent(snapshot.text,snapshot.cwd,target.target?.shell), onAct:guard(()=>openCommandFile(target)) },
+      { label: '显示命令提示', disabled:!snapshot || slots, onAct: guard(() => bridge.runCompletion(true)) }, { label: '打开命令库', onAct: () => settings('library') }, { label: '命令提示设置', onAct: () => settings('completion') },
+    ]
+  }
+
+  /* —— 资源采样（活动会话）—— */
+  async function sample() {
+    if (state.disposed || !connected() || state.sampleBusy || document.hidden) return
+    const sessionId = bridge.activeSession().sessionId; state.sampleBusy = true
+    publishResourceState({ loading: true })
+    try {
+      const value = await snapshotSession(sessionId)
+      if (state.disposed || bridge.activeSession()?.sessionId !== sessionId) return
+      state.lastSample = value
+      publishResourceState({ sample: value, sampledAt: value.ts || Date.now(), loading: false, error: '' })
+      // The active session feeds its overview row from this same reading (sampleOtherSessions skips it).
+      overview.applySessionSample(bridge.activeSession()?.profileId, value)
+      overview.paintOverview()
+      const network = value.net.reduce((sum,x) => sum + x.rxKbps + x.txKbps, 0)
+      // 右列是窄列：四个指标排成 2×2 小卡，点卡片进对应工具页。
+      nodes.summary.innerHTML = `<button data-resource="processes"><span>CPU</span><strong>${dock.pct(value.cpuPercent)}</strong><small>${platformLabel(value.platform)}</small></button><button data-resource="processes"><span>内存</span><strong>${dock.pct(value.memPercent)}</strong><small>${formatBytes(value.memUsed)} / ${formatBytes(value.memTotal)}</small></button><button data-resource="disks"><span>磁盘</span><strong>${dock.pct(value.disks[0]?.usedPercent)}</strong><small>${esc(value.disks[0]?.mount || '')}</small></button><button data-resource="ports"><span>网络</span><strong>${network.toFixed(1)} KB/s</strong><small>收发合计</small></button>`
+      nodes.summary.querySelectorAll('[data-resource]').forEach(button => button.onclick = () => { const resource = button.dataset.resource; if (resource === 'disks') inspect('磁盘使用', value.disks.map(d => `${d.mount} · ${dock.pct(d.usedPercent)} · ${formatBytes(d.used)} / ${formatBytes(d.total)}`).join('\n')); else dock.openTool(resource) })
+    } catch (e) {
+      if (state.disposed || bridge.activeSession()?.sessionId !== sessionId) return
+      publishResourceState({ loading: false, error: e?.message || '资源采集暂不可用' })
+      nodes.summary.innerHTML = `<span class="wb-inline-error" title="${esc(e.message)}">资源采集暂不可用</span><button data-retry>重试</button>`; nodes.summary.querySelector('[data-retry]').onclick = sample
+    } finally {
+      state.sampleBusy = false
+      if (!state.disposed && connected() && bridge.activeSession()?.sessionId !== sessionId) void sample()
+    }
+  }
+  function onWorkspaceChange(event) {
+    const session = bridge.activeSession(), key = session?.sessionId || session?.tabId || ''
+    const profile = store.findProfile(session?.profileId)
+    // 没选中连接时这一条不显示：空状态圆点、「SSH 工作区」占位标题和「从左侧选择连接」
+    // 引导语都是重复信息（插件名已在壳标题栏）。
+    nodes.context.dataset.idle = profile ? 'false' : 'true'
+    nodes.context.querySelector('strong').textContent = session?.title || profile?.name || 'SSH 工作区'
+    nodes.context.querySelector('.wb-session-target').textContent = profile ? `${profile.username}@${profile.host}:${profile.port || 22}` : '从左侧选择连接'
+    nodes.context.querySelector('.wb-session-target').title = nodes.context.querySelector('.wb-session-target').textContent
+    nodes.context.querySelector('.status-dot').className = `status-dot ${session?.status || ''}`
+    nodes.context.querySelector('.wb-session-status').textContent = ({ connected: '已连接', connecting: '连接中', disconnected: '尚未重新连接', exited: '已退出' })[session?.status] || ''
+    nodes.context.querySelector('[data-connect]').hidden = !!session?.sessionId || session?.status === 'connecting'
+    nodes.statusbar.querySelector('.wb-connection-state').textContent = session ? `${session.title || profile?.name || session.profileId} · ${session.status === 'connected' ? (session.target?.shell || '已连接') : session.status === 'connecting' ? '连接中' : '未连接'}` : '未连接'
+    nodes.statusbar.querySelector('.wb-connection-state').title = nodes.statusbar.querySelector('.wb-connection-state').textContent
+    const changed = key !== state.activeKey
+    if ((state.view === 'resources' && !connected()) || (state.view === 'files' && !terminalReady())) {
+      if (state.settingsOpen) { state.view = 'terminal'; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view }
+      else changeView('terminal', false)
+    }
+    navigation.syncRail()
+    const liveIds=new Set([...bridge.sessions.values()].map(item=>item.sessionId).filter(Boolean));filePane.sync(liveIds);localFiles.sync(liveIds);files.sync(liveIds)
+    publishResourceState({
+      sessionId: remoteSession()?.sessionId || null,
+      name: session?.title || profile?.name || '',
+      target: profile ? `${profile.username}@${profile.host}:${profile.port || 22}` : '',
+      status: session?.status || 'idle',
+      ...(changed ? { sample: null, sampledAt: 0, loading: connected(), error: '' } : {}),
+    })
+    // 右侧工作列随会话出现：连上即显示；断开时收起（列内全是空态没有意义）。
+    paintRight()
+    // 会话表一空（全部关闭）总览重新接管工作区；出现任何会话则让位给终端。
+    overview.syncOverviewVisibility()
+    if (changed) {
+      state.activeKey = key; state.lastSample = null; state.toolRevision++; nodes.summary.innerHTML = connected() ? '<span>正在读取服务器资源…</span>' : '<span>连接后显示服务器资源</span>'
+      if (session?.kind==='local') localFiles.render(); else void files.refresh()
+      void sample()
+      if (dock.isOpen()) void dock.loadTool()
+    }
+    if (event?.detail?.connected && !state.settingsOpen && !app.querySelector('#drawer.open')) changeView('terminal')
+  }
+  window.addEventListener('ssh-workspace-change', onWorkspaceChange)
+  host?.on('ssh.exit', () => setTimeout(onWorkspaceChange, 0))
+  onWorkspaceChange()
+  bridge.refreshResources = sample
+  sampleTimer = setInterval(() => void sample(), Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
+  /** One interval drives the active strip, the other open sessions and the background monitors together. */
+  function applyMonitorInterval(ms) {
+    const value = Math.max(MONITOR_INTERVAL_MIN, Number(ms) || MONITOR_INTERVAL_DEFAULT)
+    prefs.monitorInterval = value
+    clearInterval(sampleTimer); sampleTimer = setInterval(() => void sample(), value)
+    overview.applyInterval(value)
+  }
+  overview.startSampler()
+  const transferTimer = setInterval(() => { if (dock.isOpen() && state.tool === 'transfers') void dock.loadTool(true) }, 1000)
+  host?.onOut?.(()=>filePane.hide())
+  const onHide = () => { if (document.hidden) filePane.hide() }
+  document.addEventListener('visibilitychange', onHide)
+  host?.onDestroy?.(() => { state.disposed = true; releaseWidgetSources(); delete bridge.refreshResources; clearInterval(sampleTimer); clearInterval(transferTimer); layoutObserver.disconnect();syntaxTheme.disconnect();cancelAnimationFrame(state.layoutFrame);navigation.dispose(); overview.dispose(); filePane.dispose(); document.removeEventListener('visibilitychange', onHide) })
+
+  /* —— 打开文件（含命令意图）—— */
+  async function openFile(path, options={}) {
+    const target=bridge.activeSession(),id=options.sessionId||target?.sessionId
+    if (!id || target?.sessionId!==id) return false
+    if (target.kind==='local' && !options.handleId) {
+      const file=await localFiles.locate(path)
+      if (!file || bridge.activeSession()!==target || options.valid && !options.valid()) return false
+      return filePane.open(file.displayPath,{...options,sessionId:id,handleId:file.id})
+    }
+    return filePane.open(path,{...options,sessionId:id})
+  }
+  function openCommandFile(target) {
+    const snapshot=target?.draft?.active ? target.draft.snapshot() : target?.term?.readCommand(), intent=snapshot && fileIntent(snapshot.text,snapshot.cwd,target.target?.shell)
+    if (!intent || target!==bridge.activeSession()) return toast('请在空闲命令行输入 cat 或 vim 加一个文件名；管道、选项和展开表达式保留给终端')
+    const valid=()=>{const now=target.draft?.active?target.draft.snapshot():target.term.readCommand();return target===bridge.activeSession() && now?.promptId===snapshot.promptId && now.text===snapshot.text && now.cwd===snapshot.cwd}
+    return openFile(intent.path,{sessionId:target.sessionId,readOnly:intent.readOnly,valid})
+  }
+  bridge.matchFile=(line,target)=>store.state.ui.openFileCommands && target===bridge.activeSession() && fileIntent(line,target.term.readCommand()?.cwd,target.target?.shell)
+  bridge.fileIntent=(line,target,valid)=>{
+    const intent=bridge.matchFile(line,target)
+    return intent ? openFile(intent.path,{sessionId:target.sessionId,readOnly:intent.readOnly,valid}) : null
+  }
+
+  host?.onEnter?.(event => { if (event.code === 'settings') void settings(); else if (event.code === 'files') changeView('files'); else onWorkspaceChange() })
+  if (host?.getEnterCode?.() === 'settings') void settings()
+  sshIndexedView.ready()
+  void sshLaunchIndex.refresh().catch(() => {})
+}
+
+const start = () => { void boot().catch(error => sshIndexedView.fail(error)) }
+if (window.SshWorkbenchBridge) start()
+else window.addEventListener('ssh-workbench-ready', start, { once: true })

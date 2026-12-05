@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>服务器资源小组件</title>
+  <link rel="stylesheet" href="widget.css">
+  <script type="module" src="widget.js"></script>
+</head>
+<body>
+  <main class="widget" aria-label="服务器资源小组件">
+    <header class="widget-header">
+      <svg class="grip" viewBox="0 0 12 16" aria-hidden="true"><path d="M4 4h.01M8 4h.01M4 8h.01M8 8h.01M4 12h.01M8 12h.01"/></svg>
+      <select id="server" aria-label="选择 SSH 服务器" disabled><option>正在读取服务器…</option></select>
+      <button id="close" type="button" title="关闭小组件" aria-label="关闭小组件">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg>
+      </button>
+    </header>
+    <div id="metrics" class="metrics" hidden></div>
+    <div id="status" class="widget-status" role="status" aria-atomic="true">
+      <span id="status-label" class="status-label">正在读取…</span>
+      <span id="status-detail" class="status-detail"></span>
+    </div>
+    <footer class="widget-footer">
+      <span id="sample-time" class="sample-time"></span>
+      <span class="period" title="趋势图显示最近 2 分钟的实际采样">近 2 分钟</span>
+      <button id="resize" type="button" title="拖动缩放，也可聚焦后按方向键" aria-label="调整小组件大小" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 12 7-7m-3 7 3-3"/></svg>
+      </button>
+    </footer>
+  </main>
+  <template id="metric-template">
+    <section class="metric">
+      <div class="metric-reading"><span class="metric-name"></span><span class="metric-reading-value"><span class="metric-value">—</span><span class="metric-unit"></span></span></div>
+      <svg class="trend" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
+        <path class="baseline" d="M0 26H120"/>
+        <path class="series" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </section>
+  </template>
+</body>
+</html>
