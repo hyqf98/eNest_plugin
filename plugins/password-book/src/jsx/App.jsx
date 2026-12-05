@@ -2,8 +2,12 @@
  * 密码本主界面：顶栏（居中搜索）+ 左栏分类与工具 + 右侧条目卡片与详情。
  * 数据层复用 js/store.js（storage 元数据 + vault 密码引用）；MCP handler 复用同一 store。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import * as store from '../js/store.js'
 import { backend } from '../js/backend.js'
 import { EntryList } from './EntryList.jsx'
@@ -13,9 +17,15 @@ import { Icon } from './icons.jsx'
 
 const api = () => window.enest || window.zapi
 const ALL = '__all__'
+const DEFAULT_PREFERENCES = { sort: 'recent', length: 20 }
+const { SettingsFrame, SettingsGroup, SettingsNumber, SettingsSelect, usePreferences } = createToolSettings(React, UI)
 
 export function App() {
   const kitRef = useRef(null)
+  const searchRef = useRef(null)
+  const detailRef = useRef(null)
+  const entryTrigger = useRef(null)
+  const restoreListFocus = useRef(false)
   const [entries, setEntries] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
@@ -31,6 +41,12 @@ export function App() {
   const [mcpDialog, setMcpDialog] = useState(false)
   const [genDialog, setGenDialog] = useState(false)
   const [genResult, setGenResult] = useState('')
+  const [genError, setGenError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const bookPrefs = usePreferences('password-book.view.v1', DEFAULT_PREFERENCES, (value) => ({
+    sort: value.sort === 'title' ? 'title' : 'recent',
+    length: Number.isInteger(value.length) && value.length >= 8 && value.length <= 64 ? value.length : 20,
+  }))
 
   const refresh = useCallback(() => {
     const snap = store.snapshot()
@@ -80,10 +96,29 @@ export function App() {
       list = list.filter((entry) =>
         [entry.title, entry.site, entry.username].some((field) => String(field || '').toLowerCase().includes(debounced)))
     }
-    return [...list].sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [entries, activeCategory, debounced])
+    return [...list].sort((first, second) => bookPrefs.value.sort === 'title'
+      ? first.title.localeCompare(second.title, 'zh-CN') || second.updatedAt - first.updatedAt
+      : second.updatedAt - first.updatedAt)
+  }, [entries, activeCategory, debounced, bookPrefs.value.sort])
 
   const selected = useMemo(() => entries.find((entry) => entry.id === selectedId) || null, [entries, selectedId])
+
+  useLayoutEffect(() => {
+    const back = detailRef.current?.querySelector('.detail-back')
+    if (selectedId && entryTrigger.current && back?.getClientRects().length) {
+      back.focus({ preventScroll: true })
+    } else if (!selectedId && restoreListFocus.current) {
+      restoreListFocus.current = false
+      const target = entryTrigger.current?.isConnected ? entryTrigger.current : searchRef.current
+      target?.focus()
+      entryTrigger.current = null
+    }
+  }, [selectedId])
+
+  const returnToList = () => {
+    restoreListFocus.current = true
+    setSelectedId('')
+  }
 
   const categoryText = useCallback((id) => {
     return categories.find((item) => item.id === id)?.name || '默认'
@@ -111,7 +146,10 @@ export function App() {
     if (!target) return
     try {
       await store.deleteEntry(target.id)
-      if (selectedId === target.id) setSelectedId('')
+      if (selectedId === target.id) {
+        restoreListFocus.current = true
+        setSelectedId('')
+      }
       toast(`已删除「${target.title}」`, 'success')
     } catch (error) {
       toast(error.message, 'error')
@@ -120,9 +158,10 @@ export function App() {
 
   const openGenerator = async () => {
     setGenResult('')
+    setGenError('')
     setGenDialog(true)
-    try { setGenResult((await backend.generatePassword({})).password) }
-    catch { setGenResult('') }
+    try { setGenResult((await backend.generatePassword({ length: bookPrefs.value.length })).password) }
+    catch { setGenError('密码生成失败，请重试。') }
   }
 
   const sidebarItems = [
@@ -137,33 +176,36 @@ export function App() {
         <div className="search-wrap search-center">
           {Icon.search(14)}
           <input
-            type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)}
+            ref={searchRef} type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)}
             placeholder="搜索标题 / 站点 / 用户名" aria-label="搜索条目"
           />
           {keyword && <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm clear" aria-label="清空搜索" onClick={() => setKeyword('')}>×</button>}
         </div>
+        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
 
-      <div className="layout">
+      <div className={selected ? 'layout showing-detail' : 'layout'}>
         <aside className="sidebar" aria-label="分类">
           <nav>
             {sidebarItems.map((item) => (
               <button
                 type="button" key={item.id}
                 className={'side-item' + (activeCategory === item.id ? ' active' : '')}
-                onClick={() => setActiveCategory(item.id)}
+                aria-pressed={activeCategory === item.id}
+                onClick={() => { setActiveCategory(item.id); setSelectedId(''); entryTrigger.current = null }}
               >
                 <span>{item.id === ALL ? Icon.shield(13) : Icon.folder(13)} {item.name}</span>
                 <span className="badge count">{item.count}</span>
               </button>
             ))}
           </nav>
-          <Button variant="primary" className="side-new" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建条目</Button>
-          {/* 顶栏「更多」收编：工具入口随新建按钮进侧栏底部 */}
-          <div className="side-tools">
-            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setCategoryDialog(true)}>{Icon.folder(13)} 分类管理</button>
-            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void openGenerator()}>{Icon.key(13)} 生成密码</button>
-            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setMcpDialog(true)}>{Icon.shield(13)} MCP 工具说明</button>
+          <div className="side-tools pk-float-tools" role="group" aria-label="密码本操作">
+            <Button variant="primary" size="sm" className="side-new" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建条目</Button>
+            <UI.MoreMenu ariaLabel="密码本工具" buttonClassName="pk-btn-sm" items={[
+              { key: 'categories', label: '分类管理', onSelect: () => setCategoryDialog(true) },
+              { key: 'generate', label: '生成密码', onSelect: () => void openGenerator() },
+              { key: 'mcp', label: 'MCP 工具说明', onSelect: () => setMcpDialog(true) },
+            ]} />
           </div>
         </aside>
 
@@ -189,19 +231,23 @@ export function App() {
           ) : (
             <EntryList
               entries={filtered} activeId={selectedId}
-              onSelect={(entry) => setSelectedId(entry.id)}
+              onSelect={(entry, trigger) => { entryTrigger.current = trigger; setSelectedId(entry.id) }}
               onEdit={(entry) => setEntryDialog({ open: true, entry })}
               onDelete={(entry) => setDeleteTarget(entry)}
             />
           )}
         </section>
 
-        <EntryDetail
-          entry={selected} categoryText={selected ? categoryText(selected.category) : ''}
-          onEdit={(entry) => setEntryDialog({ open: true, entry })}
-          onDelete={(entry) => setDeleteTarget(entry)}
-          onCopy={copy} toast={toast}
-        />
+        <div ref={detailRef} className="detail-pane">
+          {selected && <Button variant="ghost" className="detail-back" onClick={returnToList}>返回条目列表</Button>}
+          <EntryDetail
+            key={selectedId}
+            entry={selected} categoryText={selected ? categoryText(selected.category) : ''}
+            onEdit={(entry) => setEntryDialog({ open: true, entry })}
+            onDelete={(entry) => setDeleteTarget(entry)}
+            onCopy={copy} toast={toast}
+          />
+        </div>
       </div>
 
       <footer>
@@ -209,6 +255,17 @@ export function App() {
         <span className="status-text" role="status">{status}</span>
         <span className="muted">{Icon.lock(12)} 密码加密存储于本机保险库</span>
       </footer>
+
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="密码本设置" status={bookPrefs.status}>
+        <SettingsGroup title="条目列表">
+          <SettingsSelect label="默认排序" value={bookPrefs.value.sort} choices={[[ 'recent', '最近更新' ], [ 'title', '标题正序' ]]}
+            disabled={!bookPrefs.ready} onChange={(value) => void bookPrefs.setPreference('sort', value)} />
+        </SettingsGroup>
+        <SettingsGroup title="密码生成">
+          <SettingsNumber label="生成密码长度" note="用于本插件的独立密码生成器，不修改已有条目。" value={bookPrefs.value.length}
+            min={8} max={64} disabled={!bookPrefs.ready} onChange={(value) => void bookPrefs.setPreference('length', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       <EntryDialog
         open={entryDialog.open} onOpenChange={(open) => setEntryDialog({ open, entry: open ? entryDialog.entry : null })}
@@ -241,8 +298,8 @@ export function App() {
       <Dialog open={genDialog} onOpenChange={setGenDialog}>
         <DialogContent className="pb-dialog pb-generator" aria-label="生成密码">
           <DialogTitle>生成密码</DialogTitle>
-          <DialogDescription>使用系统级安全随机源生成的 20 位密码（默认排除易混淆字符）。</DialogDescription>
-          <div className="gen-result mono" aria-live="polite">{genResult || '生成中…'}</div>
+          <DialogDescription>使用系统级安全随机源生成的 {bookPrefs.value.length} 位密码（默认排除易混淆字符）。</DialogDescription>
+          <div className="gen-result mono" aria-live="polite">{genResult || genError || '生成中…'}</div>
           <div className="dialog-actions">
             <span className="spacer" />
             <Button variant="ghost" onClick={() => void openGenerator()}>{Icon.refresh(13)} 重新生成</Button>

@@ -5,14 +5,15 @@
  * 原生 select 仍由 plugin-kit upgradeSelects 接管。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, FloatingAction } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { Button, FloatingAction, SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 import * as core from '../js/core.js'
 
 const api = window.enest || window.zapi
 const FX_URL = 'https://open.er-api.com/v6/latest/USD'
 const FAV_KEY = 'unit-convert.favorites.v1'
 const PREF_KEY = 'unit-convert.prefs.v1'
+const PRECISION_OPTIONS = [6, 8, 10, 12, 15]
 const tabForMode = (tab, mode) =>
   core.TAB_ORDER.includes(tab) && !(mode === 'quick' && tab === 'fx') ? tab : 'length'
 
@@ -39,7 +40,7 @@ export function App() {
   const [fxInfo, setFxInfo] = useState({ fetchedAt: 0, source: '' })
   const [rmbInput, setRmbInput] = useState('')
   const [footNote, setFootNote] = useState('')
-  const [settings, setSettings] = useState({ followShellTheme: true, baseCurrency: 'USD' })
+  const [settings, setSettings] = useState({ baseCurrency: 'USD' })
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   const stateRef = useRef({})
@@ -218,15 +219,28 @@ export function App() {
   }, [rmbInput])
 
   // —— Tabs 切换（等价原 tabs click） ——//
+  const saveDisplayPrefs = useCallback((patch) => {
+    const next = { ...stateRef.current.savedPrefs, ...patch }
+    stateRef.current.savedPrefs = next
+    const kit = kitRef.current
+    if (kit) void kit.save(PREF_KEY, next).then(() => kit.flush()).catch(() => kit.toast('无法保存换算显示偏好', 'error'))
+  }, [])
   const pickTab = useCallback((tab) => {
     const next = tabForMode(tab, modeRef.current)
     if (next === stateRef.current.activeTab) return
     stateRef.current.activeTab = next
     setActiveTab(next)
-    kitRef.current?.save(PREF_KEY, { ...stateRef.current.savedPrefs, lastTab: next }).catch(() => {})
+    saveDisplayPrefs({ lastTab: next })
     setEditingField('')
     setFormula({ text: '', hidden: true })
-  }, [])
+  }, [saveDisplayPrefs])
+
+  const updateDisplay = (key, value) => {
+    if (key === 'precision') setPrecision(value)
+    else setScientific(value)
+    saveDisplayPrefs({ [key]: value })
+    setTimeout(replayEditing, 0)
+  }
 
   /* —— 生命周期：PluginKit 一次初始化 + latest-ref 桥接 —— */
   useEffect(() => {
@@ -235,7 +249,7 @@ export function App() {
       quickPlaceholder: '输入数值即时换算',
       height: 420,
       prefs: true,
-      defaults: { followShellTheme: true, baseCurrency: 'USD' },
+      defaults: { baseCurrency: 'USD' },
     })
     kitRef.current = kit
     const syncMode = (nextMode) => {
@@ -367,6 +381,7 @@ export function App() {
 
   return (
     <main className="uc">
+      <div className="uc-head">
       <nav className="tabs" id="tabs" role="tablist" aria-label="换算类目">
         {core.TAB_ORDER.map((id) => (
           <button
@@ -385,6 +400,8 @@ export function App() {
           </button>
         ))}
       </nav>
+      <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+      </div>
 
       <div className="uc-content" id="uc-content" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
       <section className="pane" id="pane" hidden={isFx}>
@@ -395,18 +412,11 @@ export function App() {
               id="precision"
               aria-label="有效数字位数"
               value={String(precision)}
-              onChange={(e) => {
-                const n = Number(e.target.value) || 12
-                setPrecision(Math.max(4, Math.min(15, n)))
-                kitRef.current?.save(PREF_KEY, { ...stateRef.current.savedPrefs, precision: Math.max(4, Math.min(15, n)) }).catch(() => {})
-                setTimeout(replayEditing, 0)
-              }}
+              onChange={(e) => updateDisplay('precision', Number(e.target.value))}
             >
-              <option value="6">6 位</option>
-              <option value="8">8 位</option>
-              <option value="10">10 位</option>
-              <option value="12">12 位</option>
-              <option value="15">15 位</option>
+              {(!PRECISION_OPTIONS.includes(precision) ? [...PRECISION_OPTIONS, precision] : PRECISION_OPTIONS).map(value => (
+                <option key={value} value={value}>{value} 位</option>
+              ))}
             </select>
           </label>
           <Button
@@ -415,13 +425,7 @@ export function App() {
             size="sm"
             pressed={scientific}
             title="科学计数法切换"
-            onClick={() => {
-              setScientific((prev) => {
-                kitRef.current?.save(PREF_KEY, { ...stateRef.current.savedPrefs, scientific: !prev }).catch(() => {})
-                return !prev
-              })
-              setTimeout(replayEditing, 0)
-            }}
+            onClick={() => updateDisplay('scientific', !scientific)}
           >
             科学计数
           </Button>
@@ -432,7 +436,7 @@ export function App() {
         <div className="rows" id="rows" ref={rowsRef}>
           {isRadix
             ? rows.map((r) => (
-                <label key={r.id} className="row">
+                <label key={r.id} className="row radix-row">
                   <span className="row-name">{r.name}</span>
                   <input
                     className="mono"
@@ -472,18 +476,15 @@ export function App() {
                 </label>
               ))}
         </div>
-        <div className="presets shell-only" id="presets">
-          {activeTab === 'fx' ? null : (
-            <>
-              <span className="eyebrow">常用换算</span>
-              {core.PRESETS.map((p) => (
-                <button key={p.value} type="button" className="preset" data-preset={p.value} onClick={() => applyPreset(p.value)}>
-                  {p.label}
-                </button>
-              ))}
-            </>
-          )}
-        </div>
+        <details className="presets shell-only" id="presets">
+          <summary className="eyebrow">常用换算</summary>
+          <div className="preset-list">
+            {core.PRESETS.map((preset) => (
+              <button key={preset.value} type="button" className="preset" data-preset={preset.value}
+                onClick={() => applyPreset(preset.value)}>{preset.label}</button>
+            ))}
+          </div>
+        </details>
       </section>
 
       <section className="fx shell-only" id="fx-section" hidden={!isFx}>
@@ -569,14 +570,13 @@ export function App() {
       {/* 唯一操作移到右下悬浮钮，底栏只留状态说明。 */}
       <footer>
         <span id="foot-note">{footNote}</span>
-        <span className="grow"></span>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </footer>
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        settings={settings}
+        settings={{ ...settings, precision, scientific, precisionOptions: PRECISION_OPTIONS.includes(precision) ? PRECISION_OPTIONS : [...PRECISION_OPTIONS, precision] }}
         onChange={(key, value) => {
+          if (key === 'precision' || key === 'scientific') { updateDisplay(key, value); return }
           setSettings((prev) => ({ ...prev, [key]: value }))
           kitRef.current?.setPref(key, value)
         }}

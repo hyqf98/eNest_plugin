@@ -7,12 +7,18 @@
  * 首次启动自动把旧壳设置迁移到私有存储。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Input, Dialog, DialogContent, DialogTitle } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { backend, backendReady } from '../js/backend.js'
 import { fileIcon } from '../js/icons.js'
 import { formatSize, formatWhen, highlightName, parseQuery } from '../js/query.js'
 import { createPreview } from '../js/preview.js'
 import { registerAnythingMcp } from '../js/mcp.mjs'
+
+const { Button, Input } = UI
+const { SettingsFrame, SettingsGroup, SettingsRow } = createToolSettings(React, UI)
 
 const api = () => window.enest || window.zapi
 const escape = PluginKit.escape
@@ -70,6 +76,8 @@ export function App() {
   /** 插件内置偏好（storage 持久化）与设置弹框草稿 */
   const [prefs, setPrefs] = useState({ ...PREF_DEFAULTS })
   const [prefsOpen, setPrefsOpen] = useState(false)
+  const [prefsStatus, setPrefsStatus] = useState(null)
+  const prefsSavingRef = useRef(false)
   const [draft, setDraft] = useState({ ...PREF_DEFAULTS })
   /** 树形视图里收起的目录（dir 字符串集合）；收起只影响展示，不触发重搜 */
   const [collapsedDirs, setCollapsedDirs] = useState(() => new Set())
@@ -475,10 +483,12 @@ export function App() {
   // —— 偏好设置弹框：草稿编辑，保存写回私有 storage ——
   const openPrefs = () => {
     setDraft({ ...prefsRef.current })
+    setPrefsStatus(null)
     setPrefsOpen(true)
   }
   const savePrefs = async (event) => {
     event.preventDefault()
+    if (prefsSavingRef.current) return
     const clamp = (value, min, max, fallback) => {
       const n = Number(value)
       if (!Number.isFinite(n)) return fallback
@@ -489,12 +499,18 @@ export function App() {
       everythingPort: clamp(draft.everythingPort, 0, 65535, PREF_DEFAULTS.everythingPort),
       everythingAuth: String(draft.everythingAuth ?? '')
     }
+    prefsSavingRef.current = true
+    setPrefsStatus({ message: '正在保存…' })
     try {
-      await api()?.storage?.set?.(PREFS_KEY, next)
-      await api()?.storage?.flush?.().catch(() => {})
-    } catch (error) {
-      kitRef.current?.toast(`保存失败：${error.message}`, 'error')
+      const storage = api()?.storage
+      if (!storage?.set || !storage?.flush) throw new Error('插件存储不可用')
+      await storage.set(PREFS_KEY, next)
+      await storage.flush()
+    } catch {
+      setPrefsStatus({ error: true, message: '设置保存失败，未将修改应用到搜索。' })
       return
+    } finally {
+      prefsSavingRef.current = false
     }
     const engineConfigChanged = next.everythingPort !== prefsRef.current.everythingPort
       || next.everythingAuth !== prefsRef.current.everythingAuth
@@ -689,6 +705,9 @@ export function App() {
       <div className="search-progress" data-active={pending ? 'true' : 'false'} aria-hidden="true"><span /></div>
       <div className="workspace">
         <section className="results-col" data-paged={hasMore || undefined}>
+          <div className="quick-only quick-corner pk-float-tools">
+            <Button size="sm" variant="ghost" aria-label="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>设置</Button>
+          </div>
           <div
             id="list" ref={listRef} role="listbox" tabIndex={0} aria-label="搜索结果" aria-busy={pending || loadingMore || undefined}
             onKeyDown={(e) => {
@@ -720,7 +739,7 @@ export function App() {
                   </strong>
                   <p className="pk-empty-hint">
                     {rows[0].platform === 'win32'
-                      ? mode === 'quick' ? '在桌面模式中配置 Everything 搜索引擎。' : '安装 Everything（voidtools.com），在选项中启用 HTTP 服务器，然后在偏好设置填入端口。'
+                      ? mode === 'quick' ? '在 Everything 中启用 HTTP 服务器，然后在「设置」中填入端口。' : '安装 Everything（voidtools.com），在选项中启用 HTTP 服务器，然后在偏好设置填入端口。'
                       : 'Linux 支持将在后续版本提供。'}
                   </p>
                 </div>
@@ -761,38 +780,36 @@ export function App() {
               rows.map((file, index) => renderFileRow(file, index, false))
             )}
           </div>
+          {hasQuery && !showIdle && <span className="quick-only quick-search-status" role="status">{status.text}</span>}
           <button id="more" type="button" className="pk-btn pk-btn-sm" hidden={!hasMore} aria-controls="list"
             aria-disabled={loadingMore || undefined} onClick={() => void runSearch(false)}>{loadingMore ? '载入中…' : '载入更多'}</button>
         </section>
         <aside id="preview" className="shell-only" ref={previewRef} aria-label="文件预览" />
       </div>
-      <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
-        <DialogContent aria-describedby={undefined} className="prefs-dialog">
-          <DialogTitle>偏好设置</DialogTitle>
+      <SettingsFrame open={prefsOpen} onClose={() => { if (!prefsSavingRef.current) setPrefsOpen(false) }}
+        title="文件搜索设置" closeLabel="取消" status={prefsStatus}>
           <form className="prefs-form" onSubmit={(e) => void savePrefs(e)}>
-            <label className="prefs-field">
-              <span>单次结果上限（条）</span>
-              <Input type="number" min={20} max={500} step={10} value={draft.resultLimit}
+            <SettingsGroup title="搜索结果">
+              <SettingsRow label="单次结果上限（条）" htmlFor="anything-prefs-limit">
+              <Input id="anything-prefs-limit" type="number" min={20} max={500} value={draft.resultLimit}
                 onChange={(e) => setDraft(d => ({ ...d, resultLimit: e.target.value }))} />
-            </label>
-            <label className="prefs-field">
-              <span>Everything HTTP 端口（Windows，0 为不启用）</span>
-              <Input type="number" min={0} max={65535} value={draft.everythingPort}
+              </SettingsRow>
+            </SettingsGroup>
+            <SettingsGroup title="Everything（Windows）">
+              <SettingsRow label="HTTP 端口" note="设为 0 时停用。保存后重新探测搜索引擎。" htmlFor="anything-prefs-port">
+              <Input id="anything-prefs-port" type="number" min={0} max={65535} value={draft.everythingPort}
                 onChange={(e) => setDraft(d => ({ ...d, everythingPort: e.target.value }))} />
-            </label>
-            <label className="prefs-field">
-              <span>Everything HTTP 认证</span>
-              <Input type="text" placeholder="用户名:密码（可空）" value={draft.everythingAuth}
+              </SettingsRow>
+              <SettingsRow label="HTTP 认证" note="未启用认证时留空。" htmlFor="anything-prefs-auth">
+              <Input id="anything-prefs-auth" type="password" autoComplete="off" placeholder="用户名:密码" value={draft.everythingAuth}
                 onChange={(e) => setDraft(d => ({ ...d, everythingAuth: e.target.value }))} />
-            </label>
-            <p className="prefs-hint">设置保存在本插件私有存储中，端口或认证变更后会立即重新探测引擎。</p>
+              </SettingsRow>
+            </SettingsGroup>
             <div className="dialog-actions">
-              <Button type="button" variant="ghost" onClick={() => setPrefsOpen(false)}>取消</Button>
-              <Button type="submit">保存</Button>
+              <Button type="submit" variant="primary" disabled={prefsStatus?.message === '正在保存…'}>保存</Button>
             </div>
           </form>
-        </DialogContent>
-      </Dialog>
+      </SettingsFrame>
       <dialog id="confirm-trash" ref={dlgRef} onClose={(event) => {
         if (event.currentTarget.returnValue === 'ok') void confirmTrash()
         else trashTargetRef.current = null

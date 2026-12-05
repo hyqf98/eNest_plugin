@@ -17,7 +17,8 @@ import {
   crackTimeEstimate,
   strengthIssues,
 } from '../js/core.mjs'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
 const HISTORY_KEY = 'password_kit.history.v1'
@@ -37,6 +38,9 @@ const levelOf = (bits) => (bits < 45 ? 'weak' : bits < 70 ? 'fair' : 'strong')
 export function App() {
   const kitRef = useRef(null)
   const historyEnabledRef = useRef(true)
+  const generateButtonRef = useRef(null)
+  const maskButtonRef = useRef(null)
+  const boardTitleRef = useRef(null)
 
   const [kind, setKind] = useState('password')
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -313,8 +317,6 @@ export function App() {
           ))}
         </nav>
         <span className="grow"></span>
-        <button id="mask" className="pk-btn ghost shell-only" aria-pressed={masked} hidden={kind === 'inspect'}
-          onClick={() => setMasked((m) => !m)}>{masked ? '显示内容' : '隐藏内容'}</button>
         <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
 
@@ -418,7 +420,7 @@ export function App() {
               onChange={(e) => setCount(e.target.value === '' ? '' : Number(e.target.value))} />
           </div>
           <div className="gen-actions" data-gen-only hidden={!genOnly}>
-            <button className="pk-btn primary" id="generate" disabled={generateDisabled} onClick={() => generate()}>生成</button>
+            <button className="pk-btn primary" id="generate" ref={generateButtonRef} disabled={generateDisabled} onClick={() => generate()}>生成</button>
             <button id="generate-copy" className="pk-btn primary" disabled={generateDisabled} onClick={() => generate(true)}>生成并复制</button>
           </div>
           <p id="error" role="alert">{errorText}</p>
@@ -426,13 +428,19 @@ export function App() {
 
         <section className="board">
           <div className="board-head">
-            <h2 id="board-title">{KIND_META[kind].title}</h2>
+            <h2 id="board-title" ref={boardTitleRef} tabIndex={-1}>{KIND_META[kind].title}</h2>
             <span id="result-count" className="muted">{values.length ? values.length + ' 条' : ''}</span>
-            <span className="grow" data-gen-only hidden={!genOnly}></span>
-            <button id="copy-all" className="pk-btn" disabled={!values.length} data-gen-only hidden={!genOnly}
-              onClick={() => values.length && copy(formatted())}>全部复制</button>
-            <button id="clear-results" className="pk-btn ghost" data-gen-only hidden={!genOnly}
-              onClick={() => setValues([])}>清空结果</button>
+            <div className="secret-result-tools pk-float-tools" role="group" aria-label="生成结果操作"
+              data-history-only={!values.length || undefined} hidden={!genOnly || !(values.length || (historyEnabledRef.current && history.length))}>
+              <button id="mask" type="button" ref={maskButtonRef} className="pk-btn ghost" onClick={() => setMasked((m) => !m)}>{masked ? '显示内容' : '隐藏内容'}</button>
+              <button id="copy-all" type="button" className="pk-btn ghost" hidden={!values.length} onClick={() => copy(formatted())}>全部复制</button>
+              <button id="clear-results" type="button" className="pk-btn ghost" hidden={!values.length} onClick={() => {
+                const canMaskHistory = kitRef.current?.mode !== 'quick' && historyEnabledRef.current && history.length
+                const nextFocus = canMaskHistory ? maskButtonRef : generateDisabled ? boardTitleRef : generateButtonRef
+                nextFocus.current?.focus()
+                setValues([])
+              }}>清空</button>
+            </div>
           </div>
           <div className="board-scroll">
             <div id="inspect-report" className="report" hidden={!report}>

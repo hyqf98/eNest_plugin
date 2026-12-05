@@ -361,8 +361,8 @@ export function App() {
           >
             使用现在作为输入
           </button>
-          <div className="world">
-            <p className="eyebrow">时区速览</p>
+          <details className="world">
+            <summary className="eyebrow">时区速览</summary>
             <div id="world-clocks">
               {[zone, ...worldZones.filter((z) => z !== zone)].map((z) => (
                 <div key={z} className={'world-row' + (z === zone ? ' primary' : '')}>
@@ -420,7 +420,7 @@ export function App() {
               <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
             </div>
             <p className="zone-hint">点击城市跳到换算 · ⌫ 删除</p>
-          </div>
+          </details>
         </aside>
         <section className="pane-scroll">
           <section className="converter" data-page="convert" hidden={tab !== 'convert'}>
@@ -464,29 +464,9 @@ export function App() {
                   <input id="zone" list="zones" aria-label="目标时区" value={zone} onChange={(e) => setZone(e.target.value)} />
                 </label>
               </div>
-              <div className="presets">
-                {[
-                  ['-1h', '一小时前'],
-                  ['+30m', '半小时后'],
-                  ['+1d', '一天后'],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    data-relative={value}
-                    onClick={() => {
-                      setInput(value)
-                      nowRef.current = Date.now()
-                      renderRef.current()
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
               <p id="error" role="alert">{error}</p>
             </div>
-            <div id="results" className="results">
+            <div id="results" className="results" role="region" aria-label="转换结果" tabIndex={-1}>
               {rows.map((row, i) => (
                 <button
                   key={row.label + String(i)}
@@ -504,25 +484,37 @@ export function App() {
                 </button>
               ))}
             </div>
-            <div className="templates">
-              <p className="eyebrow">格式模板 · 点击复制</p>
-              <div id="template-grid" className="template-grid">
-                {templates.map((t) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    className="template-card"
-                    onClick={() => {
-                      copy(t.value)
-                      remember(stateRef.current.input.trim(), t.value)
-                    }}
-                  >
-                    <span className="t-label">{t.label}</span>
-                    <span className="t-value mono">{t.value}</span>
-                  </button>
+            <details className="conversion-extras">
+              <summary className="eyebrow">时间预设<span className="shell-only">与格式模板</span></summary>
+              <div className="presets">
+                {[
+                  ['-1h', '一小时前'],
+                  ['+30m', '半小时后'],
+                  ['+1d', '一天后'],
+                ].map(([value, label]) => (
+                  <button key={value} type="button" data-relative={value} onClick={() => {
+                    setInput(value)
+                    nowRef.current = Date.now()
+                    renderRef.current()
+                    document.getElementById('results')?.focus()
+                  }}>{label}</button>
                 ))}
               </div>
-            </div>
+              <div className="templates">
+                <p className="eyebrow">格式模板 · 点击复制</p>
+                <div id="template-grid" className="template-grid">
+                  {templates.map((template) => (
+                    <button key={template.label} type="button" className="template-card" onClick={() => {
+                      copy(template.value)
+                      remember(stateRef.current.input.trim(), template.value)
+                    }}>
+                      <span className="t-label">{template.label}</span>
+                      <span className="t-value mono">{template.value}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </details>
           </section>
           <section className="batch" data-page="batch" hidden={tab !== 'batch'}>
             <div className="section-title">
@@ -543,11 +535,12 @@ export function App() {
             ></textarea>
             <div className="actions">
               <button id="batch-run" type="button" className="pk-btn primary" onClick={runBatch}>转换</button>
-              <button id="batch-copy" type="button" className="pk-btn" onClick={() => batchResult && copy(batchResult)}>复制结果</button>
+              <button id="batch-copy" type="button" className="pk-btn" hidden={!batchResult} onClick={() => batchResult && copy(batchResult)}>复制结果</button>
               <button
                 id="batch-save"
                 type="button"
                 className="pk-btn"
+                hidden={!batchResult}
                 onClick={() => batchResult && saveText('timestamps.tsv', '输入\t结果\n' + batchResult)}
               >
                 导出 TSV

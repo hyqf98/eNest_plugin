@@ -42,6 +42,8 @@ html, body, #root {
   background: var(--bg, #f6f7f9);
   color: var(--text, #252a32);
 }
+.mb-app[data-tile-size='compact'] { --mb-card-size: 124px; }
+.mb-app[data-tile-size='large'] { --mb-card-size: 216px; }
 
 /* ---------------- 左侧树 ---------------- */
 
@@ -156,7 +158,7 @@ html, body, #root {
 }
 
 .mb-toolbar-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mb-toolbar-count { font-size: var(--fs-caption); color: var(--text-2, #747c88); }
+.mb-toolbar-count { flex: 0 0 auto; font-size: var(--fs-caption); color: var(--text-2, #747c88); }
 .mb-toolbar-spacer { flex: 1 1 auto; }
 
 .mb-error {
@@ -172,8 +174,7 @@ html, body, #root {
 
 .mb-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, var(--mb-card-size));
-  justify-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--mb-card-size)), 1fr));
   gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
@@ -301,6 +302,9 @@ html, body, #root {
 @media (max-width: 560px) {
   .mb-side { flex-basis: 168px; }
   #root { --mb-card-size: 112px; }
+  .mb-app[data-tile-size='compact'] { --mb-card-size: 88px; }
+  .mb-app[data-tile-size='large'] { --mb-card-size: 156px; }
+  .mb-toolbar { padding-inline: 8px; gap: 4px; }
   .mb-grid { gap: 8px; padding: 8px; }
 }
 

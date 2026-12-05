@@ -2,8 +2,11 @@
  * dev-env 主界面：左栏环境/包管理器列表 + 右侧详情四页签（依赖/清理/配置/迁移），
  * 包管理器实例进入专属布局（已安装/升级/搜索安装），底部任务条监听 backend.event。
  */
+import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, Checkbox, MoreMenu, Segmented, Select, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
+import * as UI from '../ui/index.jsx'
 import { backend, backendReady, isPreviewFixture, onBackendEvent } from '../js/backend.js'
 import { formatBytes, platformLabel, totalBytes } from '../js/format.js'
 import { EnvList } from './EnvList.jsx'
@@ -14,6 +17,11 @@ import { ConfigPanel } from './ConfigPanel.jsx'
 import { MigrateDialog } from './MigrateDialog.jsx'
 import { PackageManagerPanel } from './PackageManagerPanel.jsx'
 import { TaskBar } from './TaskBar.jsx'
+
+const { Button, Input, MoreMenu, Segmented, Select, Dialog, DialogContent, DialogTitle, DialogDescription, SettingsGear } = UI
+const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
+const DISPLAY_DEFAULTS = { showUnavailable: true }
+const normalizeDisplay = prefs => ({ showUnavailable: prefs.showUnavailable !== false })
 
 const api = () => window.enest || window.zapi
 const CUSTOM_KEY = 'customEnvs'
@@ -36,6 +44,8 @@ export function App() {
   const [status, setStatus] = useState({ text: isPreviewFixture() ? '演示数据（截图模式）' : '正在探测开发环境…', kind: '' })
   const [tasks, setTasks] = useState([]) // [{ taskId, label, lastLine, lines, running, ok, note }]
   const [addOpen, setAddOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
   const [addForm, setAddForm] = useState({ family: 'node', label: '', rootPath: '' })
   const seqRef = useRef(0)
 
@@ -197,11 +207,10 @@ export function App() {
         <div className="head-title">
           <span className="muted">{snapshot ? `${platformLabel(snapshot.platform)} · ${snapshot.families.filter(f => f.installed).length} 个家族` : '探测中…'}</span>
         </div>
-        {snapshot && <span className="platform-badge">{platformLabel(snapshot.platform)}</span>}
         <div className="head-actions">
           <Input id="search" type="search" placeholder="搜索环境或包名…" aria-label="搜索" value={search}
             onChange={(event) => setSearch(event.target.value)} />
-          <Button variant="ghost" size="sm" onClick={() => void refresh()} title="重新探测">刷新</Button>
+          <SettingsGear onClick={() => setSettingsOpen(true)} />
           <MoreMenu label="⋯" ariaLabel="更多操作" items={[
             { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
             'sep',
@@ -213,6 +222,7 @@ export function App() {
       <div className="workspace">
         <EnvList
           snapshot={snapshot} selected={selected} onSelect={setSelected} search={search}
+          showUnavailable={display.value.showUnavailable}
           customEnvs={customEnvs} onRemoveCustom={removeCustom} onAddCustom={() => setAddOpen(true)}
         />
         <section className="detail" role="main">
@@ -254,6 +264,14 @@ export function App() {
       <TaskBar tasks={tasks} onCancel={cancelTask} />
 
       <footer className="status" role="status" data-kind={status.kind}>{status.text}</footer>
+
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="开发环境设置" status={display.status}>
+        <SettingsGroup title="环境列表">
+          <SettingsSwitch label="显示未安装的环境" note="只影响列表，不更改环境探测或系统配置"
+            checked={display.value.showUnavailable} disabled={!display.ready}
+            onChange={value => void display.setPreference('showUnavailable', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="dev-dialog">

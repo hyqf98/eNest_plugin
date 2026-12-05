@@ -1,30 +1,35 @@
 /**
  * 番茄钟主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
  * 番茄阶段与历史归本插件，宿主只执行通用 deadlineTasks；WebAudio 提示音复用；
  * 快照渲染（render/renderJournal）等价迁移为派生渲染 + latest-ref 桥接。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPomodoroController } from '../timer/pomodoro.js'
-import { SettingsDialog } from './SettingsDialog.jsx'
-import { SettingsGear } from '../ui/index.jsx'
+import { DURATION_PRESETS, SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
 const timer = createPomodoroController(api)
 const phaseLabels = { focus: '专注', break: '短休息', longBreak: '长休息' }
 const day = (ts) => new Date(ts).toLocaleDateString()
 const RING = 339.292
+const DEFAULT_HINT = '关闭插件标签后继续计时。退出 eNest 后暂停，重启可继续。'
+const DEFAULTS = { focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, autoStart: false, notify: true, preset: '25,5', sound: true }
+const EMPTY_RECORDS = []
+
+function durationPlan(settings) {
+  const preset = String(settings.preset ?? DEFAULTS.preset)
+  const durations = /^\d+,\d+$/.test(preset) ? preset.split(',') : [settings.focusMin, settings.breakMin]
+  return { focusMin: Number(durations[0]), breakMin: Number(durations[1]) }
+}
 
 export function App() {
   const kitRef = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settings, setSettings] = useState(null)
+  const [settings, setSettings] = useState(DEFAULTS)
   const [snapshot, setSnapshot] = useState(null)
   const [now, setNow] = useState(Date.now)
   const [task, setTask] = useState('')
-  const [focusMin, setFocusMin] = useState('25')
-  const [breakMin, setBreakMin] = useState('5')
-  const [hint, setHint] = useState('关闭插件标签后继续计时。退出 eNest 后暂停，重启可继续。')
+  const [hint, setHint] = useState(DEFAULT_HINT)
   const [legacy, setLegacy] = useState(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -37,10 +42,6 @@ export function App() {
   busyRef.current = busy
   const readyRef = useRef(ready)
   readyRef.current = ready
-  const focusRef = useRef(focusMin)
-  focusRef.current = focusMin
-  const breakRef = useRef(breakMin)
-  breakRef.current = breakMin
   const taskRef = useRef(task)
   taskRef.current = task
   const journalVersionRef = useRef('')
@@ -93,12 +94,11 @@ export function App() {
 
   // —— 开始 / 暂停 / 继续（等价原 toggle()）——
   const toggle = useCallback(async () => {
-    if (!readyRef.current || busyRef.current) return
+    if (!readyRef.current || busyRef.current || settingsOpen) return
     const s = snapshotRef.current.state
     if (s.status === 'running') return call('pause')
     if (s.status === 'paused') return call('resume')
-    const focus = Number(focusRef.current)
-    const rest = Number(breakRef.current)
+    const { focusMin: focus, breakMin: rest } = durationPlan(kitRef.current.settings)
     if (!Number.isFinite(focus) || focus < 1 || focus > 180 || !Number.isFinite(rest) || rest < 1 || rest > 60) {
       kitRef.current.toast('专注需为 1–180 分钟，短休息需为 1–60 分钟', 'error')
       return
@@ -109,7 +109,7 @@ export function App() {
       breakMin: rest,
       task: taskRef.current.trim(),
     })
-  }, [call])
+  }, [call, settingsOpen])
 
   const toggleRef = useRef(toggle)
   toggleRef.current = toggle
@@ -166,14 +166,6 @@ export function App() {
       .catch((e) => kitRef.current.toast(e.message, 'error'))
   }, [])
 
-  const applyPreset = useCallback((value) => {
-    const [f, r] = value.split(',')
-    setFocusMin(f)
-    setBreakMin(r)
-    // 预设持久化：插件内自存，重启后沿用
-    kitRef.current?.setPref('preset', value).catch(() => {})
-  }, [])
-
   // —— 宿主适配器 + 启动（latest-ref 桥接，等价原初始化段）——
   useEffect(() => {
     const kit = PluginKit.create({
@@ -181,16 +173,7 @@ export function App() {
       quickPlaceholder: '为这次专注写个任务名称',
       height: 490,
       prefs: true,
-      defaults: {
-        focusMin: 25,
-        breakMin: 5,
-        longBreakMin: 15,
-        longBreakEvery: 4,
-        autoStart: false,
-        notify: true,
-        preset: '25,5',
-        sound: true,
-      },
+      defaults: DEFAULTS,
       onQuery: (value) => {
         const snap = snapshotRef.current
         if (!snap || snap.state.status === 'idle') setTask(value)
@@ -201,26 +184,11 @@ export function App() {
     })
     kitRef.current = kit
     // 设置变化仅更新待启参数；运行中的计时归 deadlineTasks，按启动时快照走完本阶段
-    kit.onSettings((next, key) => {
-      setSettings({ ...next })
-      const snap = snapshotRef.current
-      if (snap && snap.state.status !== 'idle') return
-      if (key === 'preset' || key === undefined) {
-        const preset = String(next.preset || '')
-        if (/^\d+,\d+$/.test(preset)) {
-          const [f, r] = preset.split(',')
-          setFocusMin(f)
-          setBreakMin(r)
-        } else if (key === 'preset') {
-          setFocusMin(String(next.focusMin))
-          setBreakMin(String(next.breakMin))
-        }
-      }
-    })
+    const offSettings = kit.onSettings(next => setSettings({ ...next }))
     const offChange = timer.onChange(setSnapshot, error => kit.toast(error.message, 'error'))
     const offKey = (() => {
       const onKeyDown = (e) => {
-        if (e.code === 'Space' && !e.isComposing && !e.target.closest('input,textarea,select,button,dialog')) {
+        if (e.code === 'Space' && !e.isComposing && !e.defaultPrevented && !e.target.closest('input,textarea,select,button,dialog,[data-input-context="overlay"]')) {
           e.preventDefault()
           void toggleRef.current()
         }
@@ -251,6 +219,7 @@ export function App() {
     const offClose = api?.onBeforeClose?.(async () => { await initialized; await timer.flush() })
     return () => {
       offChange?.()
+      offSettings()
       offKey()
       offEnter?.()
       offClose?.()
@@ -260,7 +229,7 @@ export function App() {
 
   // —— 快照派生渲染（等价原 render / renderJournal）——
   const s = snapshot?.state
-  const records = snapshot?.records || []
+  const records = snapshot?.records ?? EMPTY_RECORDS
   const opts = s?.options || {}
 
   // Only the visible UI ticks. Hidden/closed renderers do not own the persistent deadline.
@@ -306,83 +275,21 @@ export function App() {
   }, [snapshot, records])
 
   const status = s?.status ?? 'idle'
+  const plan = durationPlan(settings)
+  const presetLabel = DURATION_PRESETS.find(([value]) => value === settings.preset)?.[1] ?? '自定义'
+  const idleMinutes = plan.focusMin || DEFAULTS.focusMin
   const ms = status === 'idle'
-    ? (Number(focusMin) || 25) * 60000
+    ? idleMinutes * 60000
     : status === 'running' && s.deadline !== null ? Math.max(0, s.deadline - now) : s.remainingMs
   const seconds = Math.ceil(ms / 1000)
   const timeText = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
-  const statusText = status === 'idle' ? '准备开始' : status === 'running' ? phaseLabels[s.phase] + '进行中' : '已暂停 · ' + phaseLabels[s.phase]
+  const statusText = status === 'idle' ? '专注 · 待开始' : status === 'running' ? phaseLabels[s.phase] + '进行中' : '已暂停 · ' + phaseLabels[s.phase]
   const toggleText = status === 'running' ? '暂停' : status === 'paused' ? '继续计时' : '开始专注'
-  const total = status === 'idle' ? (Number(focusMin) || 25) * 60000
+  const total = status === 'idle' ? idleMinutes * 60000
     : (s.phase === 'focus' ? opts.focusMin : s.phase === 'break' ? opts.breakMin : opts.longBreakMin) * 60000
   const remaining = total > 0 ? Math.min(1, Math.max(0, ms / total)) : 0
   const ringOffset = RING * (1 - remaining)
 
-  if (!s) {
-    // 等价原 render() 的 if (!snapshot) return：快照未就绪时呈现静态初始 DOM
-    return (
-      <div className="app">
-        <main className="workspace">
-          <section className="focus-panel">
-            <input id="task" className="task-input shell-only" maxLength={500} placeholder="这一次，想专注完成什么？"
-              aria-label="专注任务" value={task} onChange={(e) => setTask(e.target.value)} />
-            <div className="segmented" role="tablist" aria-label="阶段">
-              {[['focus', '专注'], ['break', '短休息'], ['longBreak', '长休息']].map(([key, label]) => (
-                <button key={key} data-phase={key} role="tab">{label}</button>
-              ))}
-            </div>
-            <div className="clock" id="clock">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle className="track" cx="60" cy="60" r="54" fill="none" strokeWidth="2"></circle>
-                <circle className="progress" id="ring" cx="60" cy="60" r="54" fill="none" strokeWidth="3"
-                  strokeLinecap="round" strokeDasharray="339.292"></circle>
-              </svg>
-              <div className="clock-center">
-                <span id="status">准备开始</span><span id="time">25:00</span>
-                <span id="cycle">第 1 轮</span>
-              </div>
-            </div>
-            <div className="controls">
-              <button id="stop" title="停止本次计时">停止</button>
-              <button id="toggle" className="primary" disabled={!ready}>开始专注</button>
-              <button id="skip" title="跳过阶段，不计入完成">跳过</button>
-            </div>
-            <div className="presets" role="group" aria-label="时长预设">
-              {[['25,5', '25 / 5 经典'], ['50,10', '50 / 10 深度'], ['15,3', '15 / 3 短冲刺']].map(([value, label]) => (
-                <button key={value} data-preset={value}>{label}</button>
-              ))}
-            </div>
-            <div className="configuration">
-              <label>专注<input id="focus-min" type="number" min="1" max="180" value={focusMin}
-                onInput={(e) => setFocusMin(e.target.value)} />分</label>
-              <label>短休息<input id="break-min" type="number" min="1" max="60" value={breakMin}
-                onInput={(e) => setBreakMin(e.target.value)} />分</label>
-            </div>
-            <div className="keys">
-              <span><kbd>Space</kbd> 开始 / 暂停</span>
-            </div>
-            <div className="hint" id="hint">{hint}</div>
-            <div className="quick-today quick-only" id="quick-today"></div>
-          </section>
-          <aside className="journal shell-only">
-            <div className="journal-head">
-              <h2>专注记录</h2>
-              <button id="export">导出 CSV</button>
-            </div>
-            <div className="stats">
-              <div><b id="today-count">0</b><span>今日完成</span></div>
-              <div><b id="today-min">0</b><span>今日分钟</span></div>
-              <div><b id="week-count">0</b><span>近七天完成</span></div>
-            </div>
-            <div className="week" id="week"></div>
-            <div id="legacy" className="small" hidden></div>
-            <div id="records"></div>
-          </aside>
-        </main>
-      </div>
-    )
-  }
-  const derivedPresetKey = `${Number(focusMin) || focusMin},${Number(breakMin) || breakMin}`
   const weekStart = new Date()
   weekStart.setHours(0, 0, 0, 0)
   weekStart.setDate(weekStart.getDate() - 6)
@@ -408,11 +315,6 @@ export function App() {
             disabled={s && s.status !== 'idle'}
             onChange={(e) => setTask(e.target.value)}
           />
-          <div className="segmented" role="tablist" aria-label="阶段">
-            {[['focus', '专注'], ['break', '短休息'], ['longBreak', '长休息']].map(([key, label]) => (
-              <button key={key} data-phase={key} role="tab" className={s && s.phase === key ? 'active' : ''}>{label}</button>
-            ))}
-          </div>
           <div className={`clock${s && s.phase !== 'focus' ? ' is-rest' : ''}`} id="clock">
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle className="track" cx="60" cy="60" r="54" fill="none" strokeWidth="2"></circle>
@@ -426,43 +328,18 @@ export function App() {
             </div>
           </div>
           <div className="controls">
-            <button id="stop" title="停止本次计时" disabled={busy || !s || s.status === 'idle'} onClick={() => void call('stop')}>停止</button>
+            {status !== 'idle' && <button id="stop" title="停止本次计时" disabled={busy} onClick={() => void call('stop')}>停止</button>}
             <button id="toggle" className="primary" disabled={busy || !ready} onClick={() => void toggle()}>{toggleText}</button>
-            <button id="skip" title="跳过阶段，不计入完成" disabled={busy || !s || s.status === 'idle'} onClick={() => void call('skip')}>跳过</button>
-            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+            {status !== 'idle' && <button id="skip" title="跳过阶段，不计入完成" disabled={busy} onClick={() => void call('skip')}>跳过</button>}
           </div>
-          <div className="presets" role="group" aria-label="时长预设">
-            {[['25,5', '25 / 5 经典'], ['50,10', '50 / 10 深度'], ['15,3', '15 / 3 短冲刺']].map(([value, label]) => (
-              <button key={value} data-preset={value}
-                className={derivedPresetKey === value ? 'chosen' : ''}
-                disabled={s && s.status !== 'idle'}
-                onClick={() => { applyPreset(value) }}>{label}</button>
-            ))}
-          </div>
-          <div className="configuration">
-            <label>专注<input
-              id="focus-min"
-              type="number"
-              min="1"
-              max="180"
-              value={focusMin}
-              disabled={s && s.status !== 'idle'}
-              onInput={(e) => setFocusMin(e.target.value)}
-            />分</label>
-            <label>短休息<input
-              id="break-min"
-              type="number"
-              min="1"
-              max="60"
-              value={breakMin}
-              disabled={s && s.status !== 'idle'}
-              onInput={(e) => setBreakMin(e.target.value)}
-            />分</label>
-          </div>
-          <div className="keys">
+          <button type="button" className="duration-plan" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}
+            disabled={!ready} aria-label={status === 'idle' ? `时长设置：${presetLabel}，专注 ${idleMinutes} 分钟，短休息 ${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}>
+            {status === 'idle' ? `时长 · ${presetLabel} ${idleMinutes}/${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'} <span aria-hidden="true">›</span>
+          </button>
+          <div className="keys shell-only">
             <span><kbd>Space</kbd> 开始 / 暂停</span>
           </div>
-          <div className="hint" id="hint">{hint}</div>
+          <div className={`hint${hint === DEFAULT_HINT ? ' shell-only' : ''}`} id="hint">{hint}</div>
           <div className="quick-today quick-only" id="quick-today">{s && s.status !== 'idle' && opts.task ? `${opts.task} · ` : ''}{quickToday}</div>
         </section>
         <aside className="journal shell-only">
@@ -525,7 +402,7 @@ export function App() {
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        settings={settings ?? { focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, preset: '25,5', sound: true, autoStart: false, notify: true }}
+        settings={settings}
         onChange={(key, value) => { kitRef.current?.setPref(key, value) }}
       />
     </div>

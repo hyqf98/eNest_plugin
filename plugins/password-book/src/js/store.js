@@ -61,14 +61,14 @@ export function onChange(listener) {
 const NOW = Date.parse('2026-10-30T10:00:00+08:00') || Date.now()
 function demoState() {
   const entries = [
-    { title: 'GitHub', site: 'github.com', username: 'haijun@work.dev', category: 'dev', strength: 'strong', secretRef: 'sv:demo:github', notes: '工作主账号，开启 2FA（TOTP）。', createdAt: NOW - 86400_000 * 210, updatedAt: NOW - 86400_000 * 9 },
-    { title: 'Gitee', site: 'gitee.com', username: 'haijun', category: 'dev', strength: 'fair', secretRef: 'sv:demo:gitee', notes: '', createdAt: NOW - 86400_000 * 180, updatedAt: NOW - 86400_000 * 46 },
-    { title: '阿里云', site: 'account.aliyun.com', username: 'hiJu_cloud', category: 'work', strength: 'strong', secretRef: 'sv:demo:aliyun', notes: 'RAM 主账号，MFA 绑定手机。', createdAt: NOW - 86400_000 * 320, updatedAt: NOW - 86400_000 * 21 },
-    { title: '公司 Wiki', site: 'wiki.enest.dev', username: 'haijun', category: 'work', strength: 'weak', secretRef: 'sv:demo:wiki', notes: '季度初强制改密，下一次 2027-01。', createdAt: NOW - 86400_000 * 90, updatedAt: NOW - 86400_000 * 3 },
-    { title: 'NPM', site: 'npmjs.com', username: 'haijun_dev', category: 'dev', strength: 'strong', secretRef: 'sv:demo:npm', notes: '发布用 granular token。', createdAt: NOW - 86400_000 * 260, updatedAt: NOW - 86400_000 * 33 },
-    { title: 'Figma', site: 'figma.com', username: 'haijun@work.dev', category: 'web', strength: 'fair', secretRef: 'sv:demo:figma', notes: '', createdAt: NOW - 86400_000 * 150, updatedAt: NOW - 86400_000 * 12 },
-    { title: 'Apple ID', site: 'appleid.apple.com', username: 'haijun@icloud.com', category: 'web', strength: 'strong', secretRef: 'sv:demo:apple', notes: '家庭组共享购买。', createdAt: NOW - 86400_000 * 400, updatedAt: NOW - 86400_000 * 58 },
-    { title: '华为云 ECS', site: 'console.huaweicloud.com', username: 'haijun_ops', category: 'work', strength: 'fair', secretRef: 'sv:demo:hwcloud', notes: '测试环境控制台。', createdAt: NOW - 86400_000 * 65, updatedAt: NOW - 86400_000 * 5 }
+    { title: '代码仓库', site: 'code.example.org', username: 'demo', category: 'dev', strength: 'strong', secretRef: 'sv:demo:github', notes: '公开演示条目。', createdAt: NOW - 86400_000 * 210, updatedAt: NOW - 86400_000 * 9 },
+    { title: '项目看板', site: 'board.example.org', username: 'demo', category: 'dev', strength: 'fair', secretRef: 'sv:demo:gitee', notes: '', createdAt: NOW - 86400_000 * 180, updatedAt: NOW - 86400_000 * 46 },
+    { title: '工作台', site: 'studio.example.org', username: 'demo', category: 'work', strength: 'strong', secretRef: 'sv:demo:aliyun', notes: '', createdAt: NOW - 86400_000 * 320, updatedAt: NOW - 86400_000 * 21 },
+    { title: '示例文库', site: 'wiki.example.org', username: 'demo', category: 'work', strength: 'weak', secretRef: 'sv:demo:wiki', notes: '', createdAt: NOW - 86400_000 * 90, updatedAt: NOW - 86400_000 * 3 },
+    { title: '组件目录', site: 'packages.example.org', username: 'demo', category: 'dev', strength: 'strong', secretRef: 'sv:demo:npm', notes: '', createdAt: NOW - 86400_000 * 260, updatedAt: NOW - 86400_000 * 33 },
+    { title: '设计协作', site: 'design.example.org', username: 'demo', category: 'web', strength: 'fair', secretRef: 'sv:demo:figma', notes: '', createdAt: NOW - 86400_000 * 150, updatedAt: NOW - 86400_000 * 12 },
+    { title: '阅读书架', site: 'books.example.org', username: 'demo', category: 'web', strength: 'strong', secretRef: 'sv:demo:apple', notes: '', createdAt: NOW - 86400_000 * 400, updatedAt: NOW - 86400_000 * 58 },
+    { title: '演示控制台', site: 'console.example.org', username: 'demo', category: 'work', strength: 'fair', secretRef: 'sv:demo:hwcloud', notes: '', createdAt: NOW - 86400_000 * 65, updatedAt: NOW - 86400_000 * 5 }
   ].map(normalizeEntry)
   return { entries, categories: BUILTIN_CATEGORIES.map(item => ({ ...item })) }
 }

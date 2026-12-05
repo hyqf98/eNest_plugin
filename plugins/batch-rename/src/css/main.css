@@ -1,4 +1,4 @@
-/* 批量重命名 — 工作台布局：≤1080px 左右分栏，≤740px 单列堆叠。
+/* 批量重命名 — 工作台布局：宽窗并排规则和结果，窄窗按操作顺序堆叠。
    主题 token + 8px 栅格；预览 diff 用公共前后缀淡化 / 变化段着色。 */
 :root { --rn-radius: 8px; --rn-speed: 120ms; }
 :root[data-anim='low'] { --rn-speed: 0ms; }
@@ -6,30 +6,25 @@
 html, body, #root { height: 100%; margin: 0; }
 
 .rn-app {
+  --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr) minmax(4.2em, 9em);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
   height: 100%;
-  padding: 14px;
+  padding: clamp(9px, 1.6vw, 15px);
   overflow: auto;
   container-type: inline-size;
 }
 
-/* 头部：标题 + 主操作右置（操作贴近其影响对象：执行/撤销都作用于预览） */
-.rn-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.rn-head h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
-.rn-sub { margin: 0; font-size: 12px; color: var(--text-2, #747c88); }
-.rn-spacer { flex: 1; }
-
 .rn-workbench {
   display: grid;
-  grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
-  gap: 12px;
+  grid-template-columns: clamp(275px, 40%, 420px) minmax(0, 1fr);
+  gap: 9px;
   align-items: stretch;
   flex: 1;
   min-height: 0;
 }
-.rn-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.rn-side { display: flex; flex-direction: column; gap: 9px; min-width: 0; min-height: 0; }
 
 .panel {
   display: flex;
@@ -49,6 +44,8 @@ html, body, #root { height: 100%; margin: 0; }
   flex-wrap: wrap;
 }
 .panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.rename-preview-actions { margin-inline-start: auto; }
+.panel-head .pk-float-tools button { min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .head-actions { display: flex; gap: 8px; align-items: center; }
 
 button.ghost {
@@ -228,7 +225,7 @@ button.danger:disabled { opacity: 0.45; }
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) minmax(6em, auto);
+  grid-template-columns: var(--rename-preview-columns);
   gap: 8px;
   padding: 4px 8px 6px;
   color: var(--text-2, #747c88);
@@ -245,7 +242,7 @@ button.danger:disabled { opacity: 0.45; }
 }
 .pv-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) minmax(6em, auto);
+  grid-template-columns: var(--rename-preview-columns);
   gap: 8px;
   align-items: center;
   padding: 5px 8px;
@@ -270,6 +267,8 @@ button.danger:disabled { opacity: 0.45; }
   padding: 0 1px;
 }
 .pv-row .pv-note { color: var(--text-3, #8b939c); font-size: 11px; text-align: right; }
+.pv-row .pv-note { overflow-wrap: anywhere; }
+.rn-app[data-wrap-preview] .pv-name { white-space: normal; overflow-wrap: anywhere; }
 .pv-row.blocked .pv-note { color: var(--danger, #b44c50); }
 .pv-row.blocked .pv-new { color: inherit; text-decoration: line-through; opacity: 0.7; }
 
@@ -308,17 +307,15 @@ dialog menu {
 #status { margin: 0; min-height: 18px; font-size: 12px; overflow-wrap: break-word; word-break: break-word; }
 
 /* 响应式：中窄收为上下结构（堆叠后退回自然高度，预览表格定高滚动）；更窄单列 */
-@container (max-width: 1080px) {
+@container (max-width: 720px) {
+  .preview-panel { --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr); }
   .rn-workbench { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(140px, 1fr); }
   .queue-panel { flex: none; }
   .drop-zone { flex: none; }
   .preview-table:not(:has(> .pk-empty-state)) { max-height: 300px; }
-}
-@container (max-width: 740px) {
-  .rn-app { padding: 12px; }
-  .pv-row { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); }
   .pv-row .pv-note { grid-column: 1 / -1; text-align: left; padding-left: 4px; }
-  .preview-head { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); }
+  .pv-row .pv-note:empty { display: none; }
   .preview-head-note { display: none; }
   .rule-item input[type="text"] { width: 7em; }
 }
+:root[data-mode='quick'] .rn-app { padding: 8px; }

@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
-import { FolderPlus } from '@phosphor-icons/react'
+import { FolderPlus, GearSix } from '@phosphor-icons/react'
 import type { FolderNode, MediaItem } from './shared/contracts'
 import { useBrowser } from './js/useBrowser'
 import { browser, onBackendExit, toast } from './js/api'
@@ -12,6 +12,7 @@ import { DRAG_TYPE, FolderTree, type TreeActions, type TreeLookup } from './js/F
 import { MediaGrid, type GridActions } from './js/MediaGrid'
 import { Viewer } from './js/Viewer'
 import { Button } from './ui/index'
+import { MediaPreferencesDialog, useMediaPreferences } from './Preferences.jsx'
 
 type ClickEvent = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }
 
@@ -37,6 +38,8 @@ export function App() {
   const [thumbFailed, setThumbFailed] = useState<Set<string>>(new Set())
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const preferences = useMediaPreferences()
 
   // 后端异常退出后，已列出的内容和缩略图地址都已失效；给出可见提示，下次操作会由宿主重新拉起后端
   useEffect(() => onBackendExit(() => {
@@ -214,7 +217,7 @@ export function App() {
   const viewerOpen = viewerIndex !== null && viewerIndex >= 0 && items[viewerIndex] !== undefined
 
   return (
-    <div className="mb-app">
+    <div className="mb-app" data-tile-size={preferences.value.tileSize}>
       <aside className="mb-side" aria-label="文件夹">
         <div className="mb-side-head">
           <span className="mb-side-title">文件夹</span>
@@ -248,6 +251,7 @@ export function App() {
           <span className="mb-toolbar-count">{total ? `${total} 项` : ''}</span>
           <span className="mb-toolbar-spacer" />
           {gridSelected.size ? <span className="mb-toolbar-count">已选 {gridSelected.size}</span> : null}
+          <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)} aria-label="媒体浏览设置" title="设置"><GearSix size={16} aria-hidden="true" /></Button>
         </header>
         {error ? <div className="mb-error" role="alert">{error}</div> : null}
         {!roots.length && !loading ? (
@@ -278,6 +282,7 @@ export function App() {
           onDelete={deleteViewerItem}
         />
       ) : null}
+      <MediaPreferencesDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} preferences={preferences} />
     </div>
   )
 }

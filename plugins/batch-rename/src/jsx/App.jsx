@@ -6,9 +6,15 @@
  * 规则链每条规则的参数控件用受控原生元素（select/input/checkbox 由 kit upgradeSelects 接管外观）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { applyRules, hasBlocked } from '../js/core.mjs'
 
 const api = window.enest || window.zapi
+const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
+const DEFAULT_VIEW = { wrapNames: false }
 
 const fmtBytes = (n) => {
   if (n < 1024) return `${n} B`
@@ -64,6 +70,8 @@ function PvName({ name, diff = false, against = '' }) {
 }
 
 export function App() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const previewPrefs = usePreferences('rename.preview.v1', DEFAULT_VIEW, (value) => ({ wrapNames: value.wrapNames === true }))
   const kitRef = useRef(null)
   const appRef = useRef(null)
   const dropZoneRef = useRef(null)
@@ -473,22 +481,17 @@ export function App() {
   const hasFiles = files.length > 0
 
   return (
-    <main className="rn-app" ref={appRef}>
-      <header className="rn-head">
-        <span className="rn-spacer"></span>
-        <button id="undo-btn" className="ghost" hidden={undoHidden} onClick={() => void undo()}>撤销上次</button>
-        <button id="run-btn" className="danger" disabled={runDisabled} onClick={() => void run()}>执行改名</button>
-      </header>
-
+    <main className="rn-app" ref={appRef} data-wrap-preview={previewPrefs.value.wrapNames || undefined}>
       <div className="rn-workbench">
         {/* 左：文件队列 + 规则构建器 */}
         <aside className="rn-side">
           <section className="panel queue-panel">
             <div className="panel-head">
               <h2>文件队列 <span id="queue-count" className="pk-muted">{queueCount}</span></h2>
-              <div className="head-actions">
+              <div className="rn-head pk-float-tools" role="group" aria-label="文件队列操作">
                 <button id="pick-btn" className="ghost" onClick={pickFiles}>添加文件</button>
                 <button id="clear-queue" className="ghost" hidden={clearQueueHidden} onClick={clearQueue}>清空</button>
+                <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
               </div>
             </div>
             <div id="drop-zone" className="drop-zone" ref={dropZoneRef} hidden={hasFiles}>
@@ -555,6 +558,10 @@ export function App() {
         <section className="panel preview-panel">
           <div className="panel-head">
             <h2>预览 <span id="preview-meta" className="pk-muted">{previewMeta}</span></h2>
+            <div className="rename-preview-actions pk-float-tools" role="group" aria-label="改名操作">
+              <button id="undo-btn" className="ghost" hidden={undoHidden} onClick={() => void undo()}>撤销上次</button>
+              <button id="run-btn" className="danger" disabled={runDisabled} onClick={() => void run()}>执行改名</button>
+            </div>
           </div>
           <div className="preview-head" hidden={!hasFiles}>
             <span>原名</span><span></span><span>新名</span><span className="preview-head-note">状态</span>
@@ -580,6 +587,13 @@ export function App() {
       </div>
 
       <p id="status" role="status" className="pk-muted">{status}</p>
+
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="批量重命名设置" status={previewPrefs.status}>
+        <SettingsGroup title="预览">
+          <SettingsSwitch label="长文件名自动换行" note="展开预览中的完整文件名，不改变改名规则。" checked={previewPrefs.value.wrapNames}
+            disabled={!previewPrefs.ready} onChange={(value) => void previewPrefs.setPreference('wrapNames', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       {/* 危险确认对话框：应用前摘要 */}
       <dialog id="confirm-dialog" ref={dialogRef}>

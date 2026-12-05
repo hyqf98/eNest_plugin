@@ -5,6 +5,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   DEFAULT_ENVS, EnvStore, envResolve, buildUrl,
   parseCurl, toCurl,
@@ -22,6 +26,8 @@ const fmtTime = (ts) => new Date(ts).toLocaleTimeString('zh-CN', { hour12: false
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']
 const MODES = [['http', 'HTTP'], ['tcp', 'TCP'], ['ws', 'WebSocket']]
 const RESP_PAGE = 512 * 1024
+const DEFAULT_VIEW = { wrapResponse: true }
+const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 
 function PanelEmpty({ title, hint, role }) {
   return (
@@ -69,6 +75,9 @@ function newSessionData(kind) {
 }
 
 export function App() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [compactCollectionsOpen, setCompactCollectionsOpen] = useState(false)
+  const responsePrefs = usePreferences('net-kit.view.v1', DEFAULT_VIEW, value => ({ wrapResponse: value.wrapResponse !== false }))
   const kitRef = useRef(null)
   const dlgRef = useRef(null)
   const modeRef = useRef('shell')
@@ -707,42 +716,6 @@ export function App() {
     return s
   }
 
-  // —— 集合管理入口 ——
-  const openSets = () => {
-    const dlg = dlgHostRef.current
-    if (!dlg) return
-    const root = document.createElement('div')
-    const head = document.createElement('div')
-    head.className = 'nk-dlg-head'
-    const span = document.createElement('span'); span.textContent = '集合'; head.append(span)
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
-    x.addEventListener('click', () => dlg.close())
-    head.append(x)
-    const body = document.createElement('div')
-    body.className = 'nk-dlg-body'
-    for (const g of collectionsRef.current.groups) {
-      const gRow = document.createElement('div')
-      gRow.textContent = `${g.name}（${g.requests.length}）`
-      body.append(gRow)
-      for (const r of g.requests) {
-        const row = document.createElement('div')
-        row.className = 'nk-row'
-        const m = document.createElement('span'); m.className = 'm nk-mono pk-muted'; m.textContent = r.method
-        const u = document.createElement('span'); u.className = 'grow nk-mono'; u.textContent = r.url
-        const del = document.createElement('button'); del.className = 'pk-btn pk-btn-danger pk-btn-sm'; del.type = 'button'; del.textContent = '删除'
-        del.addEventListener('click', () => { collectionsRef.current.remove(g.id, r.id); void persistAll(); dlg.close(); rerender() })
-        row.append(m, u, del)
-        body.append(row)
-      }
-    }
-    if (!collectionsRef.current.groups.some((group) => group.requests.length)) {
-      const empty = document.createElement('div'); empty.className = 'pk-empty-state'; empty.textContent = '暂无收藏的请求'; body.append(empty)
-    }
-    root.append(head, body)
-    dlg.replaceChildren(root)
-    dlg.showModal()
-  }
-
   // —— 环境变量编辑对话框 ——
   const openEnvDialog = () => {
     const dlg = dlgHostRef.current
@@ -1129,7 +1102,9 @@ export function App() {
       }
       return pv.title || pv.heads.join(' · ') || text.slice(0, 2000)
     }
-    return text.length > 512 * 1024 ? text.slice(0, 512 * 1024) + '\n…（已截断，可保存查看全部）' : text
+    return <span className={responsePrefs.value.wrapResponse ? 'nk-response-text wrap' : 'nk-response-text'}>
+      {text.length > 512 * 1024 ? text.slice(0, 512 * 1024) + '\n…（已截断，可保存查看全部）' : text}
+    </span>
   }
 
   /** HTTP 响应列（等价原 buildHttpRespCol） */
@@ -1232,7 +1207,7 @@ export function App() {
 
   /** 集合树列（等价原 buildTreeCol；分组/请求右键菜单替代原 confirm-only） */
   const renderTreeCol = () => (
-    <div className="nk-col nk-col-tree">
+    <div className="nk-col nk-col-tree" id="nk-collections">
       <div className="nk-card">
         <div className="nk-card-head">
           <span>集合</span>
@@ -1507,12 +1482,14 @@ export function App() {
           </select>
         </div>
         <div className="nk-spacer"></div>
+        <UI.Button className="nk-collections-toggle shell-only" variant="ghost" size="sm" aria-controls="nk-collections"
+          aria-expanded={compactCollectionsOpen} onClick={() => setCompactCollectionsOpen(open => !open)}>集合</UI.Button>
+        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         <MoreMenu
           buttonClassName="shell-only"
           ariaLabel="更多操作"
           items={[
             { key: 'history', label: '请求历史', onSelect: openHistory },
-            { key: 'sets', label: '集合管理', onSelect: openSets },
             { key: 'env', label: '编辑环境变量', onSelect: openEnvDialog },
           ]}
         />
@@ -1532,7 +1509,7 @@ export function App() {
       </div>
 
       {/* 内容区 */}
-      <section className={`nk-body ${bodyClass}`} id="body">
+      <section className={`nk-body ${bodyClass}`} id="body" data-collections-open={compactCollectionsOpen || undefined}>
         {!active && <PanelEmpty title="正在读取工作台…" role="status" />}
         {active && modeRef.current === 'shell' && active.kind === 'http' && (
           <>
@@ -1564,6 +1541,14 @@ export function App() {
         <span id="foot-status">{foot}</span>
         <span className="nk-foot-hint shell-only">出站连接由宿主代理 · 单插件 8 并发 · 收流 4MB 环形缓冲</span>
       </footer>
+
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="网络调试设置" status={responsePrefs.status}>
+        <SettingsGroup title="HTTP 响应">
+          <SettingsSwitch label="响应文本自动换行" note="仅影响文本视图，不改变下载内容、JSON 树或十六进制视图。"
+            checked={responsePrefs.value.wrapResponse} disabled={!responsePrefs.ready}
+            onChange={(value) => void responsePrefs.setPreference('wrapResponse', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       {/* 通用浮层宿主（原 index.html body 直挂 dialog#dlg） */}
       <dialog id="dlg" ref={(node) => { dlgHostRef.current = node; dlgRef.current = node }}></dialog>

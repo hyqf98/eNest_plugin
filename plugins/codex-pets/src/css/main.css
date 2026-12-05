@@ -49,7 +49,8 @@ html, body {
    原来它独占一整行且靠左，离用户看列表时的视线末端太远。 */
 .cp-topbar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 8px;
   align-items: center;
   flex: none;
   padding: 6px 14px;
@@ -58,6 +59,7 @@ html, body {
 }
 .cp-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
@@ -154,7 +156,7 @@ html, body {
 .cp-grid {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr));
   gap: 12px;
 }
 .cp-grid:has(> .pk-empty-state) { display: flex; flex: 1 0 auto; }
@@ -228,11 +230,13 @@ html, body {
   width: var(--sprite-w);
   height: var(--sprite-h);
   background-repeat: no-repeat;
+  background-position: var(--sprite-x, 0px) var(--sprite-y, 0px);
   image-rendering: pixelated;
   animation: cp-sprite-steps var(--sprite-duration, 1600ms) steps(var(--sprite-frames, 8), end) infinite;
   transform-origin: center;
 }
 .sprite.staticSprite { animation: none; }
+.cp[data-animate-previews='false'] .sprite { animation: none; }
 @keyframes cp-sprite-steps {
   from { background-position: var(--sprite-x, 0px) var(--sprite-y, 0px); }
   to { background-position: var(--sprite-end-x, -1536px) var(--sprite-y, 0px); }
@@ -384,7 +388,7 @@ html, body {
 
 /* ---------- Quick / 窄窗适配（同一套代码收缩布局） ---------- */
 @media (max-width: 560px) {
-  .cp-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .cp-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); gap: 8px; }
   .cp-card-desc { display: none; }
   .cp-stage { flex-direction: column; align-items: stretch; }
   .cp-stage-frame { width: 100%; max-width: 288px; }
@@ -405,6 +409,7 @@ html, body {
 :root[data-anim="low"] .cp-btn { transition: none; }
 :root[data-anim="low"] .cp-btn:active:not(:disabled) { transform: none; }
 @media (prefers-reduced-motion: reduce) {
+  .cp .sprite { animation: none; }
   .cp-card, .cp-btn { transition: none; }
   .cp-card.is-hover, .cp-btn:active:not(:disabled) { transform: none; }
 }

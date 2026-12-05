@@ -159,21 +159,10 @@ h1 {
 }
 /* 模式下拉（原 9 按钮 segmented 收敛为 Select）；保留 .modes 作为
    useAppearanceLayout 的 navigation 区域锚点。原 .toolbar 已并入 topbar 同一行。 */
-.modes {
+.topbar .modes {
   flex: 0 1 auto;
+  width: clamp(104px, 33vw, 150px);
   min-width: 0;
-}
-.opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.opt input {
-  accent-color: var(--accent);
-  margin: 0;
 }
 #mode-help {
   max-width: 220px;
@@ -255,8 +244,8 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   /* 输入框聚焦环画在元素外侧 3px：容器留边，环与卡片圆角不被窗口边缘裁掉。 */
-  gap: 12px;
-  padding: 0 12px 12px;
+  gap: 8px;
+  padding: 0 var(--codec-inset, 12px) 10px;
 }
 .pane {
   min-width: 0;
@@ -276,17 +265,24 @@ h1 {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--wash) 55%, transparent);
 }
 .pane-head label {
+  flex: none;
   font-weight: 600;
   font-size: 12px;
 }
 .pane-head .hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-right: auto;
 }
+.codec-result-tools { margin-inline-start: auto; }
+.codec-result-tools .pk-set-inline { min-height: 24px; }
 .chipfile {
   min-height: 24px;
   font-size: 11px;
@@ -406,8 +402,6 @@ html[data-mode="quick"] .modes {
   min-width: 0;
 }
 html[data-mode="quick"] .panes {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(80px, 0.8fr) minmax(100px, 1.2fr);
   gap: 8px;
   padding: 0 8px 8px;
 }
@@ -419,16 +413,19 @@ html[data-mode="quick"] .pane-head {
   padding: 5px 12px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 620px) {
   #mode-help {
     display: none;
   }
   .pane-head .hint {
     display: none;
   }
-  html:not([data-mode="quick"]) .panes {
+  .dir button { min-width: 0; padding-inline: 7px; }
+  .topbar .flex { display: none; }
+  html .panes {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(88px, 1fr) minmax(100px, 1fr);
+    overflow: auto;
   }
 }
 

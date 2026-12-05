@@ -1,10 +1,13 @@
 /**
  * 正则工作台主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
  * 业务核心（FLAG_DEFS/CHEATSHEET/TEMPLATE_LIBRARY/compilePattern/collectMatches/
  * groupRows/parseReplacement/replaceAll/diffSegments）复用 core.mjs（未改动）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   FLAG_DEFS,
   CHEATSHEET,
@@ -19,6 +22,7 @@ import {
 } from '../js/core.mjs'
 
 const esc = PluginKit.escape
+const { SettingsFrame, SettingsGroup, SettingsSwitch } = createToolSettings(React, UI)
 
 const SAMPLE_TEXT = [
   '订单号：20260915，下单时间 2026-09-15 08:30。',
@@ -26,13 +30,7 @@ const SAMPLE_TEXT = [
   '联系电话 13812345678，备用 15987654321。',
   '金额合计 1,299,000.00 元，见 https://example.com/invoice/2026。',
 ].join('\n')
-
-const FLAG_BUTTONS = FLAG_DEFS.map((f) => ({
-  key: f.key,
-  detail: f.detail,
-  label: f.label,
-  html: `${f.key}<span class="flag-name">${esc(f.label)}</span>`,
-}))
+const SAMPLE_PATTERN = '(\\d{4})-(\\d{2})-(\\d{2})'
 const SHEET_HTML = CHEATSHEET.map(
   (group) =>
     `<h3>${esc(group.title)}</h3><table class="cheat-table"><tbody>` +
@@ -70,6 +68,10 @@ export function App() {
   const [samples, setSamples] = useState('')
   const [replacement, setReplacement] = useState('')
   const [flags, setFlags] = useState('g')
+  const [defaultFlags, setDefaultFlags] = useState('g')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsReady, setSettingsReady] = useState(false)
+  const [compactPane, setCompactPane] = useState('input')
   const [activeIndex, setActiveIndex] = useState(-1)
   const [snippetsOpen, setSnippetsOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -126,6 +128,7 @@ export function App() {
       title: '正则工作台',
       quickPlaceholder: '输入正则，实时匹配下方样例',
       height: 480,
+      prefs: true,
       defaults: { flags: 'g' },
       onQuery: (value) => {
         setPattern(String(value))
@@ -145,7 +148,10 @@ export function App() {
       await kit.ready
       if (!alive) return
       const saved = typeof kit.settings.flags === 'string' ? kit.settings.flags : 'g'
-      setFlags(FLAG_DEFS.map((f) => f.key).filter((k) => saved.includes(k)).join(''))
+      const supported = FLAG_DEFS.map(({ key }) => key).filter(key => saved.includes(key)).join('')
+      setFlags(supported)
+      setDefaultFlags(supported)
+      setSettingsReady(true)
       if (!(samplesRef.current?.value.trim()) && kit.mode === 'shell') {
         setSamples(SAMPLE_TEXT)
         setDebounced((prev) => ({ ...prev, samples: SAMPLE_TEXT }))
@@ -153,6 +159,8 @@ export function App() {
     })()
     return () => {
       alive = false
+      kit.destroy()
+      if (kitRef.current === kit) kitRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -275,13 +283,12 @@ export function App() {
   }, [])
 
   const fillSample = useCallback(() => {
+    if (!samplesRef.current || samplesRef.current.value) return
+    const nextPattern = patternRef.current?.value || SAMPLE_PATTERN
+    setPattern(nextPattern)
     setSamples(SAMPLE_TEXT)
-    setDebounced((prev) => ({ ...prev, samples: SAMPLE_TEXT }))
-    setPattern((prevPattern) => {
-      if (prevPattern) return prevPattern
-      setDebounced((prev) => ({ ...prev, pattern: '(\\d{4})-(\\d{2})-(\\d{2})' }))
-      return '(\\d{4})-(\\d{2})-(\\d{2})'
-    })
+    setDebounced((prev) => ({ ...prev, pattern: nextPattern, samples: SAMPLE_TEXT }))
+    samplesRef.current.focus()
   }, [])
 
   const copyResult = useCallback(() => {
@@ -299,8 +306,13 @@ export function App() {
   }, [])
 
   return (
-    <main className="regex-app">
+    <main className="regex-app" data-compact-pane={compactPane}>
       <header className="topbar">
+        <h1 className="shell-only">正则工作台</h1>
+        <div className="regex-pane-switch" role="group" aria-label="当前面板">
+          <UI.Button size="sm" pressed={compactPane === 'input'} onClick={() => setCompactPane('input')}>编辑</UI.Button>
+          <UI.Button size="sm" pressed={compactPane === 'result'} onClick={() => setCompactPane('result')}>匹配结果{matches.length ? ` (${matches.length})` : ''}</UI.Button>
+        </div>
         <div className="toolbar">
           <button id="toggle-snippets" type="button" className="shell-only" aria-expanded={snippetsOpen} onClick={() => setSnippetsOpen((v) => !v)}>
             模板库
@@ -308,6 +320,7 @@ export function App() {
           <button id="toggle-sheet" type="button" className="shell-only" aria-expanded={sheetOpen} onClick={() => setSheetOpen((v) => !v)}>
             速查表
           </button>
+          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         </div>
       </header>
 
@@ -315,7 +328,20 @@ export function App() {
         {/* 左栏：模板库 + 表达式 + 标志位 + 替换 */}
         <section className="pane pane-input" aria-label="表达式与选项">
           <div className="field">
-            <label htmlFor="pattern">正则表达式</label>
+            <div className="field-head">
+              <label htmlFor="pattern">正则表达式</label>
+              <div className="flags-picker">
+                <UI.MoreMenu label={`标志位 · ${flags.length}`} ariaLabel={`匹配标志位，已启用 ${flags.length} 个`} buttonClassName="pk-btn-sm"
+                  items={FLAG_DEFS.map(({ key, label }) => ({
+                    key,
+                    label: `${key} · ${label}`,
+                    as: 'check',
+                    checked: flags.includes(key),
+                    onCheckedChange: () => toggleFlag(key),
+                    onSelect: event => event.preventDefault(),
+                  }))} />
+              </div>
+            </div>
             <div className="pattern-row">
               <div className="pattern-delimiter" aria-hidden="true">/</div>
               <textarea
@@ -337,27 +363,29 @@ export function App() {
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="flags">标志位</label>
-            <div id="flags" className="flags" role="group" aria-label="匹配标志">
-              {FLAG_BUTTONS.map((f) => (
+          <div className="field flags-inline" role="group" aria-labelledby="flags-label">
+            <span id="flags-label" className="field-label">标志位</span>
+            <div id="flags" className="flags">
+              {FLAG_DEFS.map(({ key, label, detail }) => (
                 <button
-                  key={f.key}
+                  key={key}
                   type="button"
-                  data-flag={f.key}
-                  aria-pressed={flags.includes(f.key)}
-                  title={f.detail}
-                  onClick={() => toggleFlag(f.key)}
-                  dangerouslySetInnerHTML={{ __html: f.html }}
-                />
+                  data-flag={key}
+                  aria-pressed={flags.includes(key)}
+                  title={detail}
+                  onClick={() => toggleFlag(key)}
+                >{key}<span className="flag-name">{label}</span></button>
               ))}
             </div>
           </div>
 
           <div className="field">
-            <label htmlFor="samples">
-              测试文本 <span id="match-count" className="mono">{matches.length ? `· ${matches.length} 处` : ''}</span>
-            </label>
+            <div className="field-head">
+              <label htmlFor="samples">
+                测试文本 <span id="match-count" className="mono">{matches.length ? `· ${matches.length} 处` : ''}</span>
+              </label>
+              {!samples && <UI.Button id="fill-sample" type="button" variant="ghost" size="sm" onClick={fillSample}>填入示例</UI.Button>}
+            </div>
             <div className="sample-wrap">
               <textarea
                 id="samples"
@@ -373,9 +401,6 @@ export function App() {
               ></textarea>
               <div id="sample-highlight" className="sample-highlight mono" aria-hidden="true"></div>
             </div>
-            <button id="fill-sample" type="button" className="ghost sample-fill" onClick={fillSample}>
-              填入示例
-            </button>
           </div>
 
           <div className="field">
@@ -509,6 +534,19 @@ export function App() {
         </div>
         <div className="drawer-body" id="cheatsheet" dangerouslySetInnerHTML={{ __html: SHEET_HTML }}></div>
       </aside>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="正则工作台设置">
+        <SettingsGroup title="默认匹配标志">
+          {FLAG_DEFS.map(({ key, label, detail }) => (
+            <SettingsSwitch key={key} label={`${key} · ${label}`} note={detail} checked={defaultFlags.includes(key)} disabled={!settingsReady}
+              onChange={(checked) => {
+                const next = checked ? defaultFlags + key : defaultFlags.replace(key, '')
+                setDefaultFlags(next)
+                setFlags(next)
+                void kitRef.current?.setPref('flags', next)
+              }} />
+          ))}
+        </SettingsGroup>
+      </SettingsFrame>
     </main>
   )
 }

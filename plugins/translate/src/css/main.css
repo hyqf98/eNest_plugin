@@ -103,7 +103,7 @@ body,
       }
       .workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 280px;
+        grid-template-columns: minmax(0, 1fr) clamp(190px, 26%, 300px);
         grid-template-rows: minmax(0, 1fr);
         min-height: 0;
         flex: 1;
@@ -116,7 +116,7 @@ body,
         overflow: auto;
       }
       .language-bar {
-        padding: 16px 24px;
+        padding: 9px clamp(10px, 1.6vw, 18px);
         display: flex;
         flex: none;
         align-items: center;
@@ -231,7 +231,7 @@ body,
         flex-direction: column;
         min-width: 0;
         min-height: 0;
-        padding: 20px 24px;
+        padding: 12px clamp(10px, 1.6vw, 18px);
       }
       .pane + .pane {
         border-left: 1px solid var(--line);
@@ -244,9 +244,20 @@ body,
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 15px;
+        margin-bottom: 8px;
       }
-      .pane-label button {
+      .translation-head {
+        gap: 6px;
+      }
+      .translation-head > :first-child { flex: 0 0 auto; }
+      .translation-head #engine-tag {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .translation-tools { margin-inline-start: auto; }
+      .pane-label :is(#paste, #clear) {
         padding: 4px 9px;
         min-height: 26px;
         font-size: 12px;
@@ -254,7 +265,7 @@ body,
         background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
         color: var(--muted);
       }
-      .pane-label button:hover:not(:disabled) {
+      .pane-label :is(#paste, #clear):hover:not(:disabled) {
         border-color: color-mix(in srgb, var(--blue) 45%, transparent);
         color: var(--text);
       }
@@ -265,11 +276,16 @@ body,
         border: 0;
         background: transparent;
         color: inherit;
-        outline: 0 !important;
+        outline: 0;
         font-size: 18px;
         line-height: 1.8;
         padding: 0;
         font-family: inherit;
+      }
+      #input:focus-visible, #output:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+        border-radius: 3px;
       }
       #output {
         white-space: pre-wrap;
@@ -463,9 +479,9 @@ body,
       [data-mode='quick'] .common {
         display: none;
       }
-      @media (max-width: 1100px) {
+      @media (max-width: 890px) {
         [data-mode='shell'] .workspace {
-          grid-template-columns: 1fr 240px;
+          grid-template-columns: minmax(0, 1fr) clamp(185px, 27%, 230px);
         }
         [data-mode='shell'] .panes {
           flex: 1 0 305px;
@@ -492,10 +508,10 @@ body,
           display: none;
         }
         .language-bar {
-          padding: 12px;
+          padding: 8px 10px;
         }
         .pane {
-          padding: 15px;
+          padding: 10px 12px;
         }
         .actions {
           padding: 12px;

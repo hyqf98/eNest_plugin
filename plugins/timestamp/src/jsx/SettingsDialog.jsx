@@ -1,64 +1,37 @@
-/** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Select, Input } from '../ui/index.jsx'
+/** 插件内设置：当前换算的时区、单位和批量结果格式。 */
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
+
+const { SettingsFrame, SettingsGroup, SettingsRow, SettingsSelect } = createToolSettings(React, UI)
+const UNITS = [['auto', '自动识别'], ['s', '秒'], ['ms', '毫秒']]
+const FORMATS = [['date', '所选时区日期'], ['iso', 'ISO UTC'], ['s', '秒'], ['ms', '毫秒']]
 
 export function SettingsDialog({ open, onClose, settings, onChange }) {
-  const set = (key, value) => onChange(key, value)
+  const [issue, setIssue] = React.useState('')
+  const updateZone = (event) => {
+    const next = event.currentTarget.value.trim() || 'UTC'
+    try {
+      new Intl.DateTimeFormat('zh-CN', { timeZone: next })
+      setIssue('')
+      if (next !== settings.timeZone) onChange('timeZone', next)
+    } catch {
+      setIssue('无法识别该时区，未更改设置。')
+    }
+  }
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
-        <DialogTitle>时间戳设置</DialogTitle>
-        <div className="pk-set">
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">默认 IANA 时区</span>
-              <span className="pk-set-note">如 Asia/Shanghai；无效时回退 UTC</span>
-            </div>
-            <div className="pk-set-control">
-              <Input
-                type="text"
-                aria-label="默认 IANA 时区"
-                value={settings.timeZone ?? 'Asia/Shanghai'}
-                onChange={(e) => set('timeZone', e.target.value.trim())}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">默认输入单位</span>
-            </div>
-            <div className="pk-set-control">
-              <Select
-                ariaLabel="默认输入单位"
-                value={settings.defaultUnit ?? 'auto'}
-                options={[
-                  { label: '自动识别', value: 'auto' },
-                  { label: '秒', value: 's' },
-                  { label: '毫秒', value: 'ms' },
-                ]}
-                onChange={(v) => set('defaultUnit', v)}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">批量输出格式</span>
-            </div>
-            <div className="pk-set-control">
-              <Select
-                ariaLabel="批量输出格式"
-                value={settings.batchFormat ?? 'date'}
-                options={[
-                  { label: '所选时区日期', value: 'date' },
-                  { label: 'ISO UTC', value: 'iso' },
-                  { label: '秒', value: 's' },
-                  { label: '毫秒', value: 'ms' },
-                ]}
-                onChange={(v) => set('batchFormat', v)}
-              />
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <SettingsFrame open={open} onClose={() => { setIssue(''); onClose() }} title="时间戳设置" status={issue ? { error: true, message: issue } : null}>
+      <SettingsGroup title="换算格式">
+        <SettingsRow label="IANA 时区" htmlFor="timestamp-settings-zone" note="如 Asia/Shanghai；留空使用 UTC，按回车应用。">
+          <UI.Input id="timestamp-settings-zone" key={settings.timeZone} type="text" defaultValue={settings.timeZone ?? 'UTC'}
+            spellCheck={false} onBlur={updateZone} onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing) event.currentTarget.blur() }} />
+        </SettingsRow>
+        <SettingsSelect label="默认输入单位" value={settings.defaultUnit ?? 'auto'} choices={UNITS} onChange={(value) => onChange('defaultUnit', value)} />
+      </SettingsGroup>
+      <SettingsGroup title="批量转换">
+        <SettingsSelect label="输出格式" value={settings.batchFormat ?? 'date'} choices={FORMATS} onChange={(value) => onChange('batchFormat', value)} />
+      </SettingsGroup>
+    </SettingsFrame>
   )
 }

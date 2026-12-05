@@ -60,15 +60,18 @@ input:disabled { opacity: .45; }
 .grow { flex: 1; }
 
 /* 单位与汇率/RMB 共用内容行；矮窗滚动兜底，不为 hidden 节点预留轨道或间距。 */
-.uc { height: 100%; min-width: 0; display: grid; grid-template-rows: auto minmax(100px, 1fr) auto; overflow: auto; position: relative; }
+.uc { --uc-inset: clamp(9px, 2vw, 18px); height: 100%; min-width: 0; display: grid; grid-template-rows: auto minmax(100px, 1fr) auto; overflow: auto; }
+.uc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px var(--uc-inset); border-bottom: 1px solid var(--line); }
+.uc-head > .pk-set-trigger { flex: none; }
 .uc-content { min-width: 0; min-height: 0; overflow: auto; }
 
 .tabs {
   display: flex;
   gap: 6px;
-  padding: 12px 14px 6px;
+  min-width: 0;
+  padding: 2px 0;
   overflow-x: auto;
-  flex: none;
+  flex: 1;
   scrollbar-width: thin;
 }
 .chip {
@@ -94,7 +97,7 @@ input:disabled { opacity: .45; }
 .pane {
   min-width: 0;
   min-height: 0;
-  padding: 4px 14px 10px;
+  padding: 8px var(--uc-inset) 12px;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -105,7 +108,7 @@ input:disabled { opacity: .45; }
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 8px 10px;
-  margin: 0 -2px;
+  margin: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm, 8px);
   background: color-mix(in srgb, var(--paper, #ffffff) 72%, transparent);
@@ -117,15 +120,15 @@ input:disabled { opacity: .45; }
 #scientific[aria-pressed="true"] { color: var(--mark); background: color-mix(in srgb, var(--mark) 10%, transparent); border-color: transparent; font-weight: 600; }
 .formula { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; text-align: right; }
 
-.rows { display: grid; gap: 6px; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .row {
   display: grid;
-  /* Value column is capped so a right-sized number sits next to its unit instead of hugging the far edge. */
-  grid-template-columns: 22px minmax(88px, 110px) minmax(0, 320px);
+  grid-template-columns: 22px minmax(88px, 20%) minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 36px;
 }
+.row.radix-row { grid-template-columns: minmax(88px, calc(20% + 32px)) minmax(0, 1fr); }
 .fav-btn { border: 0; background: transparent; padding: 0; width: 22px; height: 28px; font-size: 13px; color: var(--faint); border-radius: calc(var(--radius-sm, 8px) - 3px); }
 .fav-btn:hover { color: var(--mark); background: color-mix(in srgb, var(--mark) 8%, transparent); }
 .fav-btn.on { color: var(--mark); }
@@ -134,12 +137,23 @@ input:disabled { opacity: .45; }
 .row input { width: 100%; text-align: left; font-size: 14px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .row-value { font-size: 14px; }
 
-.presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 4px; }
-.presets .eyebrow { width: 100%; }
+.presets { padding-top: 4px; }
+.presets summary { width: fit-content; padding: 4px 0; cursor: pointer; }
+.preset-list { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .preset { font-size: 11.5px; color: var(--muted); border-radius: var(--radius-pill, 999px); height: 24px; padding: 0 10px; min-height: 24px; }
 
+@media (max-width: 600px) {
+  .display-bar { position: static; padding: 2px 0; border: 0; background: none; backdrop-filter: none; box-shadow: none; }
+  .display-bar .ctl, #scientific, .display-bar:has(.formula[hidden]) { display: none; }
+  .formula { text-align: start; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not(:hover, :focus-within) .fav-btn:not(.on) { opacity: 0; }
+}
+
 /* container-type 让下方 @container 的 .fx 双列→单列折叠真正成立 */
-.fx { container-type: inline-size; border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
+.fx { container-type: inline-size; border-top: 1px solid var(--line); padding: 9px var(--uc-inset); display: grid; gap: 8px; }
 .fx-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 .fx-head label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .fx-head input { width: 110px; text-align: right; }
@@ -148,10 +162,10 @@ input:disabled { opacity: .45; }
 .fx-row.row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
 .fx-row:hover { background: var(--wash); }
 .fx-row .row-name { font-family: var(--mono-font); }
-.fx-row .row-value { text-align: right; font-variant-numeric: tabular-nums; }
-.fx .rows { grid-template-columns: 1fr 1fr; gap: 2px 18px; }
+.fx-row .row-value { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fx .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; }
 
-.rmb { border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
+.rmb { border-top: 1px solid var(--line); padding: 9px var(--uc-inset); display: grid; gap: 8px; }
 .rmb-head { display: flex; align-items: center; gap: 10px; }
 .rmb-head label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .rmb-head input { width: 140px; text-align: right; }
@@ -165,13 +179,14 @@ input:disabled { opacity: .45; }
   font-size: 14px;
 }
 .rmb-row .cap { font-size: 11.5px; color: var(--faint); }
+.rmb-row .mono { overflow-wrap: anywhere; }
 .rmb-row button { height: auto; min-height: 24px; font-size: 11px; padding: 2px 9px; }
 
 footer {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px;
+  padding: 6px var(--uc-inset);
   border-top: 1px solid var(--line);
   font-size: 11px;
   color: var(--muted);
@@ -188,11 +203,11 @@ footer {
 
 /* Quick 紧凑形态：横向 chips + 联动列表即输即算 */
 :root[data-mode='quick'] .shell-only { display: none; }
-:root[data-mode='quick'] .tabs { padding: 8px 10px 4px; }
-:root[data-mode='quick'] .pane { padding: 2px 10px 8px; }
-:root[data-mode='quick'] .row { min-height: 36px; grid-template-columns: 20px 96px minmax(0, 1fr); }
+:root[data-mode='quick'] .uc { --uc-inset: 9px; }
+:root[data-mode='quick'] .pane { padding-block: 5px 8px; }
+:root[data-mode='quick'] .row { min-height: 34px; }
 :root[data-mode='quick'] .row-name { font-size: 12px; }
 
-@container (max-width: 740px) {
+@container (max-width: 580px) {
   .fx .rows { grid-template-columns: 1fr; }
 }

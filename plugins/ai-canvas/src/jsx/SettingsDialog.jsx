@@ -1,22 +1,28 @@
 /**
- * SettingsDialog — 弹框设置（pk-Dialog + 左侧窄图标导航）。
+ * SettingsDialog — 画布设置，独立于当前流程草稿。
  * 分组：图像 API / 大模型 Chat / 默认参数 / 外观 / 存储。
  * 密钥只写 vault（secretRef），编辑时留空 = 保持不变。
  */
 import { useEffect, useState } from 'react'
-import { Dialog, DialogContent, DialogTitle, DialogDescription, Button, Input, Segmented, Select, Slider } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { normalizeBaseUrl, upsertProvider, removeProvider, PROVIDER_KIND } from '../js/providers.mjs'
 import { openaiImagesProtocol, openaiChatProtocol } from '../js/providers.mjs'
 import { PAPERS } from '../js/theme.mjs'
 import { storageUsage } from '../js/assets.mjs'
 import { listAssets, deleteAsset } from '../js/assets.mjs'
 
+const { Button, Input, Segmented, Select, Slider } = UI
+const { SettingsFrame, SettingsGroup, SettingsRow } = createToolSettings(React, UI)
+
 const SECTIONS = [
-  { id: 'images', glyph: '✦', label: '图像 API' },
-  { id: 'chat', glyph: '☄', label: '大模型' },
-  { id: 'defaults', glyph: '⚙', label: '默认参数' },
-  { id: 'appearance', glyph: '✎', label: '外观' },
-  { id: 'storage', glyph: '▣', label: '存储' }
+  { id: 'images', label: '图像 API' },
+  { id: 'chat', label: '大模型' },
+  { id: 'defaults', label: '默认参数' },
+  { id: 'appearance', label: '外观' },
+  { id: 'storage', label: '存储' }
 ]
 
 function formatBytes(bytes) {
@@ -120,39 +126,38 @@ function ProviderSection({ kind, providers, onChange }) {
 function DefaultsSection({ prefs, onChange }) {
   return <div className="ac-set-section">
     <p className="ac-set-desc">新生成/编辑类节点的初始参数（每个节点仍可单独调整）。</p>
-    <div className="ac-form-grid">
-      <label>默认尺寸
-        <Select value={prefs.defaultSize} onChange={v => onChange({ ...prefs, defaultSize: v })} options={[
+    <SettingsGroup title="图像输出">
+      <SettingsRow label="默认尺寸">
+        <Select ariaLabel="默认尺寸" value={prefs.defaultSize} onChange={v => onChange({ ...prefs, defaultSize: v })} options={[
           { label: '自动', value: 'auto' }, { label: '1024 × 1024', value: '1024x1024' },
           { label: '1536 × 1024', value: '1536x1024' }, { label: '1024 × 1536', value: '1024x1536' }
         ]} />
-      </label>
-      <label>默认质量
-        <Select value={prefs.defaultQuality} onChange={v => onChange({ ...prefs, defaultQuality: v })} options={[
+      </SettingsRow>
+      <SettingsRow label="默认质量">
+        <Select ariaLabel="默认质量" value={prefs.defaultQuality} onChange={v => onChange({ ...prefs, defaultQuality: v })} options={[
           { label: '自动', value: 'auto' }, { label: '低', value: 'low' }, { label: '中', value: 'medium' }, { label: '高', value: 'high' }
         ]} />
-      </label>
-    </div>
+      </SettingsRow>
+    </SettingsGroup>
   </div>
 }
 
 function AppearanceSection({ prefs, onChange }) {
   return <div className="ac-set-section">
-    <p className="ac-set-desc">纸感主题与手绘抖动幅度（仅影响本插件画布）。选「跟随系统」时按系统明暗自动切换纸面。</p>
-    <div className="ac-form-col">
-      <label>纸面
-        <Segmented value={prefs.paper} onChange={v => onChange({ ...prefs, paper: v })}
+    <SettingsGroup title="纸面与描边">
+      <SettingsRow label="纸面" note="跟随 eNest 按其浅色／深色外观自动切换。">
+        <Select value={prefs.paper} onChange={v => onChange({ ...prefs, paper: v })}
           options={PAPERS.map(p => ({ label: p.label, value: p.id }))} ariaLabel="纸面主题" />
-      </label>
-      <label>抖动幅度
+      </SettingsRow>
+      <SettingsRow label="抖动幅度">
         <span className="ac-slider-row"><Slider value={[prefs.roughness]} min={0} max={2} step={0.1}
-          onValueChange={([v]) => onChange({ ...prefs, roughness: v })} /><em>{prefs.roughness.toFixed(1)}</em></span>
-      </label>
-      <label>点阵网格
+          aria-label="抖动幅度" onValueChange={([v]) => onChange({ ...prefs, roughness: v })} /><em>{prefs.roughness.toFixed(1)}</em></span>
+      </SettingsRow>
+      <SettingsRow label="点阵网格">
         <Segmented value={prefs.grid} onChange={v => onChange({ ...prefs, grid: v })}
           options={[{ label: '点阵', value: 'dots' }, { label: '空白', value: 'none' }]} ariaLabel="点阵网格" />
-      </label>
-    </div>
+      </SettingsRow>
+    </SettingsGroup>
   </div>
 }
 
@@ -186,28 +191,22 @@ function StorageSection({ onChanged }) {
 export function SettingsDialog({ open, onOpenChange, providers, onProvidersChanged, prefs, onPrefsChanged }) {
   const [section, setSection] = useState('images')
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ac-dialog">
-        <div className="ac-dialog-body">
-          <nav className="ac-dialog-nav" role="navigation" aria-label="设置分组">
+    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="AI 画布设置">
+          <nav className="ac-dialog-nav" aria-label="设置分组">
             {SECTIONS.map(s => (
               <button key={s.id} type="button" className={`ac-dialog-nav-btn ${section === s.id ? 'ac-dialog-nav-active' : ''}`}
-                title={s.label} onClick={() => setSection(s.id)}>
-                <span aria-hidden>{s.glyph}</span><span className="ac-dialog-nav-label">{s.label}</span>
+                aria-pressed={section === s.id} onClick={() => setSection(s.id)}>
+                {s.label}
               </button>
             ))}
           </nav>
           <div className="ac-dialog-main">
-            <DialogTitle className="ac-dialog-title">AI 画布 · 设置</DialogTitle>
-            <DialogDescription className="ac-dialog-desc">{SECTIONS.find(s => s.id === section)?.label}</DialogDescription>
             {section === 'images' && <ProviderSection kind={PROVIDER_KIND.IMAGES} providers={providers} onChange={onProvidersChanged} />}
             {section === 'chat' && <ProviderSection kind={PROVIDER_KIND.CHAT} providers={providers} onChange={onProvidersChanged} />}
             {section === 'defaults' && <DefaultsSection prefs={prefs} onChange={onPrefsChanged} />}
             {section === 'appearance' && <AppearanceSection prefs={prefs} onChange={onPrefsChanged} />}
             {section === 'storage' && <StorageSection onChanged={onProvidersChanged} />}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    </SettingsFrame>
   )
 }

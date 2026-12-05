@@ -3,6 +3,7 @@
  * quick / shell 差异全部走 [data-mode] CSS，不重建业务状态（见 ui-standard）。
  */
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarSettings } from './CalendarSettings.jsx'
 import { addMonths, todayKey, toKey, diffDays } from '../core/index.js'
 import { monthCells, weekHead } from '../core/grid.js'
 import { ChevronLeft, ChevronRight, CalendarDays, Settings } from './icons.jsx'
@@ -60,6 +61,8 @@ export function App() {
   const api = window.enest || window.zapi
   const [mode, setMode] = useState(() => api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
   const [settings, setSettings] = useState(DEFAULTS)
+  const [settingsReady, setSettingsReady] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [cursor, setCursor] = useState(() => { const t = todayKey(); return { y: t.y, m: t.m } })
   const [selected, setSelected] = useState(() => todayKey())
   const [slide, setSlide] = useState(0)
@@ -83,13 +86,18 @@ export function App() {
     const kit = PluginKit.create({ title: '中国日历', prefs: true, defaults: DEFAULTS })
     kitRef.current = kit
     kit.onMode(setMode)
-    const onEnter = () => { if (kit.settings.showWeather !== false) weatherStore.start() }
-    const onOut = () => weatherStore.stop()
-    api?.onEnter?.(onEnter)
-    api?.onOut?.(onOut)
-    // ready 在无宿主桥时可能 resolve 出非对象；只接受真正的对象，否则保持默认值
-    void kit.ready.then(value => { if (value && typeof value === 'object') setSettings({ ...DEFAULTS, ...value }) })
-    return () => kit.destroy()
+    let visible = false
+    const onEnter = () => { visible = true; if (kit.settings.showWeather !== false) weatherStore.start() }
+    const onOut = () => { visible = false; weatherStore.stop() }
+    const offEnter = api?.onEnter?.(onEnter)
+    const offOut = api?.onOut?.(onOut)
+    const offSettings = kit.onSettings((value, key) => {
+      setSettingsReady(true)
+      setSettings({ ...DEFAULTS, ...value })
+      if (value.showWeather === false) weatherStore.stop()
+      else if (visible && (!key || key === 'showWeather')) weatherStore.start()
+    })
+    return () => { offEnter?.(); offOut?.(); offSettings(); weatherStore.stop(); kit.destroy() }
   }, [])
 
   const visibleTypes = useMemo(() => {
@@ -140,14 +148,14 @@ export function App() {
           <span className="cal-diff">{diff === 0 ? '今天' : diff > 0 ? `${diff} 天后` : `${-diff} 天前`}</span>
           <WeatherCard store={weatherStore} enabled={settings.showWeather} />
         </div>
-        <div className="cal-nav">
+        <div className="cal-nav pk-float-tools" role="group" aria-label="日历操作">
           <button type="button" className="icon-btn" aria-label="上个月" onClick={prevMonth}><ChevronLeft /></button>
           <button type="button" className="icon-btn" aria-label="下个月" onClick={nextMonth}><ChevronRight /></button>
           <button type="button" className="today-btn" onClick={() => jumpTo(todayKey())}>今天</button>
           <span className="nav-sep" aria-hidden="true" />
           <button type="button" className="icon-btn" aria-label="节日倒数" aria-pressed={Boolean(countdownAnchor)}
             onClick={event => setCountdownAnchor(countdownAnchor ? null : event.currentTarget)}><CalendarDays /></button>
-          <button type="button" className="icon-btn" aria-label="设置"><Settings /></button>
+          <button type="button" className="icon-btn" aria-label="日历设置" title="日历设置" disabled={!settingsReady} onClick={() => setSettingsOpen(true)}><Settings /></button>
         </div>
       </header>
 
@@ -196,6 +204,7 @@ export function App() {
           onOpenExternal={openExternal}
         />
       )}
+      <CalendarSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={(key, value) => kitRef.current?.setPref(key, value)} />
     </div>
   )
 }

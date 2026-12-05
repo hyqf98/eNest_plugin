@@ -111,7 +111,7 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, goFavorites 
       ),
       createElement('form', { className: 'mm-search', onSubmit: handleSearchSubmit },
         createElement('input', {
-          className: 'mm-search-input', type: 'text', value: keyword, placeholder: '搜索表情包，回车确认',
+          className: 'mm-search-input', type: 'search', value: keyword, placeholder: '搜索表情包，回车确认', 'aria-label': '搜索表情包',
           onChange: e => setKeyword(e.target.value),
         }),
         keyword && createElement('button', { type: 'button', className: 'mm-search-clear', onClick: () => { setKeyword(''); setSearchWord('') }, title: '清除' }, '×'),

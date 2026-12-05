@@ -3,8 +3,9 @@
  * 业务核心复用 src/js/*（api/providers/history/mcp/sessions/usage/snapshot/presets，语义未改动）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MoreMenu, PromptDialog } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { MoreMenu, PromptDialog, SettingsGear } from '../ui/index.jsx'
+import { CompactNavigation } from './CompactNavigation.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 import {
   toast as AToast, notify as ANotify, errMsg as AErrMsg,
   agentApps, agentRead, agentBackups, agentRestore,
@@ -44,6 +45,8 @@ const NAV_ITEMS = [
   ['backups', '⏱', '备份'],
   ['projects', '❖', '项目预设'],
 ]
+const COMPACT_PAGES = [{ id: 'providers', label: '供应商' }, ...NAV_ITEMS.map(([id, , label]) => ({ id, label }))]
+const COMPACT_NAV_QUERY = '(max-width: 740px)'
 
 function host(hostname) {
   try { return new URL(hostname).host } catch { return hostname || '—' }
@@ -109,6 +112,7 @@ export function App() {
   const [navApps, setNavApps] = useState(APPS.map((a) => ({ ...a, installed: false, active: false })))
   const [page, setPage] = useState('providers')
   const [quick, setQuick] = useState(() => document.documentElement.dataset.mode === 'quick')
+  const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_NAV_QUERY).matches)
   const [providersTitle, setProvidersTitle] = useState('供应商')
   const [providersSub, setProvidersSub] = useState('')
   const [summaryItems, setSummaryItems] = useState(null) // null = strip hidden
@@ -986,8 +990,16 @@ export function App() {
 
   navigationRef.current = { navApps, page, onNavApp, navigate }
   useEffect(() => {
+    const query = window.matchMedia(COMPACT_NAV_QUERY)
+    const sync = () => setCompact(query.matches)
+    query.addEventListener('change', sync)
+    sync()
+    return () => query.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
     const anchor = navCollapseRef.current
-    if (!anchor) return
+    if (compact || !anchor) return
     const flyout = window.PluginKit.hoverFlyout(anchor, () => {
       const current = navigationRef.current
       return [
@@ -1010,7 +1022,7 @@ export function App() {
       },
     })
     return () => flyout.destroy()
-  }, [])
+  }, [compact])
 
   /* ================ Quick provider ================ */
   async function registerQuick() {
@@ -1159,6 +1171,52 @@ export function App() {
     })
     if (value !== null) changeSessionSearch(value)
   }
+  const pageActions = {
+    providers: [
+      ...((quick || compact) ? [{ key: 'filter', label: '筛选供应商…', onSelect: filterProviders }] : []),
+      ...((quick || compact) && (searchKw || tagFilters.get(state.currentApp)) ? [{ key: 'clear', label: '清除筛选', onSelect: clearProviderFilters }] : []),
+      { key: 'presets', label: '打开预设库', onSelect: openPresetLib },
+      { key: 'import', label: '导入供应商', onSelect: importProvidersModal },
+      { key: 'export', label: '导出供应商', onSelect: exportProviders },
+    ],
+    history: [
+      { key: 'refresh', label: '刷新切换历史', onSelect: () => void loadHistoryPage() },
+      { key: 'clear', label: '清空切换历史', danger: true, onSelect: async () => {
+        const ok = await confirmDialog({
+          title: '清空切换历史', text: '清空全部切换记录？回退入口将一并消失。', hint: '不影响当前各应用的生效配置。', okText: '清空', danger: true,
+        })
+        if (!ok) return
+        await clearHistory()
+        showToast('已清空切换历史', 'success')
+        await loadHistoryPage()
+      } },
+    ],
+    mcp: [
+      { key: 'import-app', label: '导入现有', onSelect: async () => {
+        try {
+          const result = await importFromApp(state.currentApp)
+          showToast(`从 ${APP_MAP[state.currentApp]?.name} 导入 ${result.added} 个 MCP（共发现 ${result.total}）`, 'success')
+          await renderMcp()
+        } catch (error) { showToast('导入失败：' + AErrMsg(error), 'error') }
+      } },
+      { key: 'template', label: '从模板添加', onSelect: () => setModalMcpTpl(true) },
+    ],
+    sessions: [
+      ...((quick || compact) ? [{ key: 'filter', label: sessionDetail ? '在会话内查找…' : '筛选会话…', onSelect: filterSessions }] : []),
+      ...((quick || compact) && sessionSearch ? [{ key: 'clear', label: '清除关键词', onSelect: () => changeSessionSearch('') }] : []),
+      ...(sessionDetail ? [{ key: 'export', label: '导出 Markdown', onSelect: exportSessionMd }] : []),
+    ],
+    backups: [
+      { key: 'refresh', label: '刷新快照', onSelect: () => void loadBackups() },
+      { key: 'export-all', label: '导出全量 JSON', onSelect: exportSnapshot },
+      { key: 'import-all', label: '从 JSON 恢复', onSelect: importSnapshotModal },
+    ],
+  }
+  const compactPrimary = {
+    providers: { label: '新建供应商', text: '新建', onClick: () => openProviderModal(null) },
+    mcp: { label: '新建 MCP', text: '新建', onClick: () => openMcpModal(null) },
+    projects: { label: '保存当前为项目预设', text: '保存预设', onClick: saveCurrentProject },
+  }[page]
 
   const renderProviderGrid = () => {
     if (!providerCards) return <EmptyState title="正在读取供应商…" role="status" />
@@ -1605,7 +1663,7 @@ export function App() {
   return (
     <div className="app" id="app">
       {/* 三区之一：左导航 */}
-      <aside className={'nav' + (navCollapsed ? ' collapsed' : '')} id="nav" ref={navRef}>
+      {!compact && <aside className={'nav' + (navCollapsed ? ' collapsed' : '')} id="nav" ref={navRef}>
         <div className="nav-head">
           <div className="nav-logo">⇄</div>
           <div className="nav-title">供应商切换</div>
@@ -1618,17 +1676,19 @@ export function App() {
                 className={'nav-item app-item' + (meta.current ? ' active' : '') + (meta.installed ? '' : ' disabled')}
                 data-app={meta.id}
                 title={meta.name + (meta.installed ? '' : '（未安装/未初始化）')}
+                aria-label={meta.name + (meta.installed ? '' : '（未安装或未初始化）')}
+                aria-current={meta.current ? 'true' : undefined}
                 onClick={() => onNavApp(meta)}
               >
-                <span className={'dot' + (meta.active ? '' : ' off')}></span>
+                <span className={'dot' + (meta.active ? '' : ' off')} aria-hidden="true"></span>
                 <span className="t">{meta.name}</span>
               </button>
             ))}
           </div>
           <div className="nav-group" data-label="功能">
             {navItems.map(([pg, glyph, label]) => (
-              <button key={pg} className={'nav-item' + (page === pg ? ' active' : '')} data-page={pg} onClick={() => navigate(pg)}>
-                <span className="glyph">{glyph}</span><span className="t">{label}</span>
+              <button key={pg} className={'nav-item' + (page === pg ? ' active' : '')} data-page={pg} aria-label={label} title={label} aria-current={page === pg ? 'page' : undefined} onClick={() => navigate(pg)}>
+                <span className="glyph" aria-hidden="true">{glyph}</span><span className="t">{label}</span>
               </button>
             ))}
           </div>
@@ -1642,13 +1702,16 @@ export function App() {
             <span className="glyph">{navCollapsed ? '»' : '«'}</span><span className="t">收起</span>
           </button>
         </div>
-      </aside>
+      </aside>}
 
       {/* 三区之二：内容区 */}
       <main className="main">
+        {compact && <CompactNavigation appName={APP_MAP[state.currentApp]?.name ?? state.currentApp} page={page} pages={COMPACT_PAGES}
+          apps={navApps} appsReady={appsReady} actions={pageActions[page] ?? []} primary={compactPrimary} onApp={onNavApp}
+          onPage={navigate} onSettings={() => setSettingsOpen(true)} />}
         {/* 供应商页 */}
         <section className="page" id="page-providers" hidden={page !== 'providers'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title" id="providers-title">{providersTitle}</div>
               <div className="page-sub" id="providers-sub">{providersSub}</div>
@@ -1656,13 +1719,7 @@ export function App() {
             <div className="spacer"></div>
             <MoreMenu
               ariaLabel="供应商页更多操作"
-              items={[
-                ...(quick ? [{ key: 'filter', label: '筛选供应商…', onSelect: filterProviders }] : []),
-                ...(quick && (searchKw || tagFilters.get(state.currentApp)) ? [{ key: 'clear', label: '清除筛选', onSelect: clearProviderFilters }] : []),
-                { key: 'presets', label: '打开预设库', onSelect: openPresetLib },
-                { key: 'import', label: '导入供应商', onSelect: importProvidersModal },
-                { key: 'export', label: '导出供应商', onSelect: exportProviders },
-              ]}
+              items={pageActions.providers}
             />
             <button className="pk-btn pk-btn-primary" id="btn-new-provider" onClick={() => openProviderModal(null)}>＋ 新建</button>
           </header>
@@ -1692,35 +1749,15 @@ export function App() {
 
         {/* 切换历史页 */}
         <section className="page" id="page-history" hidden={page !== 'history'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title">切换历史</div>
               <div className="page-sub" id="history-sub">{historySub}</div>
             </div>
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" id="btn-history-refresh" onClick={() => void loadHistoryPage()}>↻ 刷新</button>
             <MoreMenu
               ariaLabel="历史页更多操作"
-              items={[
-                {
-                  key: 'clear',
-                  label: '清空切换历史',
-                  danger: true,
-                  onSelect: async () => {
-                    const ok = await confirmDialog({
-                      title: '清空切换历史',
-                      text: '清空全部切换记录？回退入口将一并消失。',
-                      hint: '不影响当前各应用的生效配置。',
-                      okText: '清空',
-                      danger: true,
-                    })
-                    if (!ok) return
-                    await clearHistory()
-                    showToast('已清空切换历史', 'success')
-                    await loadHistoryPage()
-                  },
-                },
-              ]}
+              items={pageActions.history}
             />
           </header>
           <div className="content" id="history-body">{renderHistoryBody()}</div>
@@ -1728,7 +1765,7 @@ export function App() {
 
         {/* MCP 页 */}
         <section className="page" id="page-mcp" hidden={page !== 'mcp'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title">MCP 服务器</div>
               <div className="page-sub">统一定义，按应用投射</div>
@@ -1736,20 +1773,7 @@ export function App() {
             <div className="spacer"></div>
             <MoreMenu
               ariaLabel="MCP 页更多操作"
-              items={[
-                {
-                  key: 'import-app',
-                  label: '导入现有',
-                  onSelect: async () => {
-                    try {
-                      const r = await importFromApp(state.currentApp)
-                      showToast(`从 ${APP_MAP[state.currentApp]?.name} 导入 ${r.added} 个 MCP（共发现 ${r.total}）`, 'success')
-                      await renderMcp()
-                    } catch (e) { showToast('导入失败：' + AErrMsg(e), 'error') }
-                  },
-                },
-                { key: 'template', label: '从模板添加', onSelect: () => setModalMcpTpl(true) },
-              ]}
+              items={pageActions.mcp}
             />
             <button className="pk-btn pk-btn-primary" id="btn-mcp-new" onClick={() => openMcpModal(null)}>＋ 新建</button>
           </header>
@@ -1758,7 +1782,7 @@ export function App() {
 
         {/* 会话页 */}
         <section className="page" id="page-sessions" hidden={page !== 'sessions'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact && !sessionDetail}>
             <button className="pk-btn pk-btn-ghost" id="btn-session-back"
               hidden={sessionsView.mode !== 'detail'}
               onClick={() => { state.sessionDetail = null; setSessionsView((v) => ({ ...v, mode: 'list' })); renderSessionList() }}
@@ -1768,16 +1792,12 @@ export function App() {
               <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
             </div>
             <div className="spacer"></div>
-            <input id="session-search" className="shell-only" type="search" placeholder="搜索会话" aria-label="搜索会话"
-              value={sessionSearch} onChange={(event) => changeSessionSearch(event.target.value)} />
-            {(quick || sessionDetail) && (
+            {!compact && <input id="session-search" className="shell-only" type="search" placeholder="搜索会话" aria-label="搜索会话"
+              value={sessionSearch} onChange={(event) => changeSessionSearch(event.target.value)} />}
+            {!compact && (quick || sessionDetail) && (
               <MoreMenu
                 ariaLabel="会话页更多操作"
-                items={[
-                  ...(quick ? [{ key: 'filter', label: sessionDetail ? '在会话内查找…' : '筛选会话…', onSelect: filterSessions }] : []),
-                  ...(quick && sessionSearch ? [{ key: 'clear', label: '清除关键词', onSelect: () => changeSessionSearch('') }] : []),
-                  ...(sessionDetail ? [{ key: 'export', label: '导出 Markdown', onSelect: exportSessionMd }] : []),
-                ]}
+                items={pageActions.sessions}
               />
             )}
           </header>
@@ -1786,7 +1806,7 @@ export function App() {
 
         {/* 用量页 */}
         <section className="page" id="page-usage" hidden={page !== 'usage'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title">用量统计</div>
               <div className="page-sub" id="usage-sub">{usageView.sub}</div>
@@ -1799,19 +1819,15 @@ export function App() {
 
         {/* 备份页 */}
         <section className="page" id="page-backups" hidden={page !== 'backups'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title">配置快照</div>
               <div className="page-sub" id="backups-sub">{backupsView.sub}</div>
             </div>
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" id="btn-backups-refresh" onClick={() => void loadBackups()}>↻ 刷新</button>
             <MoreMenu
               ariaLabel="备份页更多操作"
-              items={[
-                { key: 'export-all', label: '导出全量 JSON', onSelect: exportSnapshot },
-                { key: 'import-all', label: '从 JSON 恢复', onSelect: importSnapshotModal },
-              ]}
+              items={pageActions.backups}
             />
           </header>
           <div className="content" id="backups-body">{renderBackupsBody()}</div>
@@ -1819,7 +1835,7 @@ export function App() {
 
         {/* 项目预设页 */}
         <section className="page" id="page-projects" hidden={page !== 'projects'}>
-          <header className="page-head">
+          <header className="page-head" hidden={compact}>
             <div className="page-titles">
               <div className="page-title">项目预设</div>
               <div className="page-sub">供应商 + MCP 整套保存 / 应用</div>

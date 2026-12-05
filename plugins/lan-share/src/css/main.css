@@ -6,9 +6,9 @@ html, body, #root { height: 100%; }
 .lan-app {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 9px;
   height: 100%;
-  padding: 16px 18px;
+  padding: clamp(8px, 1.8vw, 16px);
   overflow: auto;
   container-type: inline-size;
 }
@@ -17,14 +17,13 @@ html, body, #root { height: 100%; }
 .app-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .lan-app h1 {
   margin: 0;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
@@ -34,6 +33,7 @@ html, body, #root { height: 100%; }
   display: inline-flex;
   padding: 3px;
   gap: 2px;
+  margin-inline-start: auto;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: 8px;
   background: var(--surface-2, #eeefed);
@@ -59,21 +59,19 @@ html, body, #root { height: 100%; }
 /* —— 布局：占满头部以下的全部高度，两列等高 —— */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(210px, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) clamp(190px, 34%, 320px);
+  gap: 9px;
   align-items: stretch;
   flex: 1;
   min-height: 0;
 }
-@container (max-width: 720px) {
-  .layout { grid-template-columns: 1fr; }
-}
+.layout > .stage { overflow: auto; }
 
 .panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 16px;
+  padding: clamp(8px, 1.45vw, 14px);
   border: 1px solid var(--border, #d9dfe6);
   border-radius: 8px;
   background: var(--surface, #fff);
@@ -106,9 +104,9 @@ html, body, #root { height: 100%; }
   align-items: center;
   justify-content: center;
   flex: 1;
-  min-height: 180px;
+  min-height: 136px;
   gap: 6px;
-  padding: 36px 20px 30px;
+  padding: 16px 10px;
   border: 1.5px dashed var(--border-strong, #b8c2cf);
   border-radius: 8px;
   text-align: center;
@@ -424,7 +422,7 @@ html, body, #root { height: 100%; }
 .recv-dir-value.empty { color: var(--text-3, #82888b); }
 
 /* —— 侧栏：设备名定高，历史面板吃掉剩余高度 —— */
-.side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 9px; min-width: 0; min-height: 0; }
 .device-panel { flex: none; }
 .history-panel { flex: 1; min-height: 0; }
 .device-input {
@@ -475,7 +473,18 @@ html, body, #root { height: 100%; }
   font-variant-numeric: tabular-nums;
 }
 
-.status-line { margin: 0; min-height: 18px; font-size: 12px; color: var(--text-2, #666c70); }
+.status-line { margin: 0; font-size: 12px; color: var(--text-2, #666c70); overflow-wrap: anywhere; }
+.status-line:empty { display: none; }
+
+:root[data-mode='quick'] .lan-app { padding: 8px; }
+:root[data-mode='quick'] .app-head .mode-seg { margin-inline-start: 0; }
+:root[data-mode='quick'] .app-head .pk-set-trigger { margin-inline-start: auto; }
+:root[data-mode='quick'] .drop-zone { min-height: 116px; }
+@container (max-width: 570px) {
+  .layout { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .layout > .stage { overflow: visible; }
+  .history-list { max-height: 170px; }
+}
 
 /* —— 半透明工具层：分享中的头部在窄容器下固定为不透明降级 —— */
 @supports (backdrop-filter: blur(8px)) {

@@ -12,7 +12,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   MoreMenu,
-  SettingsGear,
 } from '../ui/index.jsx'
 
 const api = window.enest || window.zapi
@@ -573,6 +572,7 @@ export function App() {
 
   const noteMenu = current
     ? [
+        ...(compact ? [{ key: 'pin', label: current.pinned ? '取消收藏' : '收藏', onSelect: togglePin }, { sep: true }] : []),
         { key: 'export-md', label: '导出 .md', onSelect: () => exportNote(current, 'md') },
         { key: 'export-txt', label: '导出 .txt', onSelect: () => exportNote(current, 'txt') },
         { sep: true },
@@ -600,13 +600,18 @@ export function App() {
         onClick={toggleLibrary}>☰</button>
       <section className="library" id="note-library" ref={libraryRef} aria-label="笔记导航">
         <header className="shell-only library-head">
-          <Button className="new" id="new" disabled={!ready} onClick={() => create()}>＋ 新建</Button>
-          <MoreMenu ariaLabel="备忘录操作" items={libraryMenu} />
-          {!quick && <SettingsGear onClick={() => setSettingsOpen(true)} />}
+          <div className="search-wrap">
+            <input id="search" type="search" placeholder="搜索笔记" aria-label="搜索笔记、标签" onInput={onSearchInput} />
+          </div>
+          <div className="library-head-actions pk-float-tools" role="group" aria-label="笔记工具">
+            <Button className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready} onClick={() => create()}>＋</Button>
+            <MoreMenu ariaLabel="备忘录操作" items={[
+              ...libraryMenu,
+              { sep: true },
+              { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
+            ]} />
+          </div>
         </header>
-        <div className="search-wrap shell-only">
-          <input id="search" type="search" placeholder="搜索笔记、标签" aria-label="搜索笔记" onInput={onSearchInput} />
-        </div>
         <div className="library-command">
           <form className="quick-composer quick-only" id="quick-form" onSubmit={onQuickSubmit}>
             <Input id="quick-input" placeholder="记下一句话…" aria-label="快速记录" value={quickText} disabled={!ready}
@@ -686,12 +691,13 @@ export function App() {
                   </div>
                 </div>
                 <div className="pk-row-actions note-actions" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title="复制内容"
-                    onClick={() => copyNote(n.id)}>复制</button>
+                  {!compact && <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title="复制内容"
+                    onClick={() => copyNote(n.id)}>复制</button>}
                   <MoreMenu
                     buttonClassName="pk-btn-sm"
                     ariaLabel="更多笔记操作"
                     items={[
+                      ...(compact ? [{ key: 'copy', label: '复制内容', onSelect: () => copyNote(n.id) }] : []),
                       { key: 'pin', label: n.pinned ? '取消置顶' : '置顶', onSelect: () => mutateNote(n.id, (draft) => { draft.pinned = !draft.pinned }, { immediate: true }) },
                       { key: 'archive', label: n.archived ? '取消归档' : '归档', onSelect: () => archiveNote(n.id) },
                       n.deletedAt
@@ -736,10 +742,10 @@ export function App() {
                 </DropdownMenuContent>
               </DropdownMenu>
               <span className="spacer"></span>
-              <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '已收藏' : '收藏'}</button>
+              {!compact && <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '已收藏' : '收藏'}</button>}
               <button id="preview-toggle" className="pk-btn pk-btn-ghost" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>{preview ? '编辑' : '预览'}</button>
               <button id="copy" className="pk-btn pk-btn-ghost" onClick={() => copyNote(current.id)}>复制</button>
-              <MoreMenu label="更多" ariaLabel="导出与归档" buttonClassName="editor-more" items={noteMenu} />
+              <MoreMenu label="更多" ariaLabel="更多笔记操作" buttonClassName="editor-more" items={noteMenu} />
             </div>
             <div className="document">
               <input id="title" aria-label="笔记标题" placeholder="无标题" maxLength={200} key={'t' + current.id}
@@ -757,7 +763,6 @@ export function App() {
               <span className="stat">{wc.chars} 字符 · {wc.words} 词</span>
               <span className="stat" title={new Date(current.updatedAt).toLocaleString()}>编辑于 {relTime(current.updatedAt)}</span>
               <button id="undo" className="pk-btn pk-btn-ghost pk-btn-sm" hidden={!undo} onClick={() => undoDelete()}>撤销删除</button>
-              <button id="purge" className="pk-btn pk-btn-danger pk-btn-sm" hidden={!current.deletedAt} onClick={() => purgeNote()}>永久删除</button>
               <button id="save-state" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void persist()}>{saveState}</button>
             </div>
           </>

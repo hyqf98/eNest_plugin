@@ -4,27 +4,27 @@
    业务颜色一律从壳子 token 派生，不写死色值。
    ───────────────────────────────────────────────────────────────────────── */
 :root {
-  --ui: var(--font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --ui: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   --line: var(--border, rgba(41, 44, 46, 0.08));
   --line-strong: var(--border-strong, rgba(41, 44, 46, 0.16));
   --muted: var(--text-3, #82888b);
   --muted-2: var(--text-2, #666c70);
   --ink: var(--text, #292c2e);
-  --wash: var(--surface, #ffffff);
+  --wash: var(--surface, Canvas);
   --wash-2: var(--surface-2, #eeefed);
   --wash-3: var(--surface-3, #e5e7e4);
-  --accent: var(--accent, #bd542b);
-  --ok: var(--ok, #318469);
-  --danger: var(--danger, #c54f46);
+  --accent: #306b59;
+  --ok: #318469;
+  --danger: #c54f46;
   /* 日历语义色：休 = ok、班 = danger、节气/传统节日 = accent、国际节日 = muted-2 */
   --rest: var(--ok);
   --work: var(--danger);
   --radius: var(--pk-radius, 8px);
   --radius-lg: calc(var(--pk-radius, 8px) + 6px);
   --radius-pill: 999px;
-  --shadow-float: var(--shadow-float, 0 16px 40px rgba(15, 23, 42, 0.1));
-  --cell: 1fr;
+  --shadow-float: 0 16px 40px rgba(15, 23, 42, 0.1);
+  --cell: minmax(0, 1fr);
 }
 
 * { box-sizing: border-box; }
@@ -37,6 +37,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input { font: inherit; color: inherit; }
+.cal .pk-tool-settings { --wash: var(--wash-2); }
 
 /* ── 布局骨架：头部 / 主区（月历 + 右侧黄历）/ 底栏 ── */
 .cal {
@@ -51,6 +52,7 @@ button, input { font: inherit; color: inherit; }
 
 .cal-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px 16px 8px;
@@ -94,7 +96,7 @@ button, input { font: inherit; color: inherit; }
 }
 .cal-diff:empty { display: none; }
 
-.cal-nav { display: flex; align-items: center; gap: 4px; }
+.cal .cal-nav { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -124,7 +126,7 @@ button, input { font: inherit; color: inherit; }
 
 .cal-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 29%);
   gap: 12px;
   padding: 0 16px 12px;
   min-height: 0;
@@ -670,5 +672,11 @@ button.chip:hover { filter: brightness(0.94); }
 .wg-mini-out { color: var(--muted); opacity: 0.5; }
 .wg-mini-rest { color: var(--rest); font-weight: 700; }
 .wg-mini-today { display: inline-grid; place-items: center; width: 16px; height: 16px; margin: 0 auto; border-radius: 50%; color: var(--accent-contrast, #fff); background: var(--accent); font-weight: 700; }
+
+@media (max-width: 580px) {
+  .cal .cal-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(245px, 1fr) auto; overflow: auto; }
+  .cal .cal-side, .cal .dock { min-height: 100px; max-height: 280px; }
+  .cal .day { padding-inline: 3px; }
+}
 [data-theme='dark'] .wg-mini-today { color: var(--wash); }
 [data-mode='quick'] .widget { display: none; }

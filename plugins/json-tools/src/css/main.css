@@ -45,20 +45,20 @@ textarea {
 .json-workspace {
   height: 100%;
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 .json-workspace > header { grid-row: 1; }
-.json-workspace > .toolbar { grid-row: 2; }
-.json-workspace > #error { grid-row: 3; }
-.json-workspace > .editors { grid-row: 4; }
-.json-workspace > footer { grid-row: 5; }
+.json-workspace > #error { grid-row: 2; }
+.json-workspace > .editors { grid-row: 3; }
+.json-workspace > footer { grid-row: 4; }
 
 /* ── 顶栏 ── */
 .app-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 12px;
 }
 .head-brand {
   display: flex;
@@ -85,16 +85,10 @@ h1 {
 }
 
 /* ── 工具条：半透明材质 + 分段控件 ── */
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 0 14px 10px;
-}
-.tool-gap {
-  flex: 1;
-}
+.app-head .toolbar { margin-inline-start: auto; }
+.app-head .toolbar #mode-switch { padding: 0; border: 0; background: none; backdrop-filter: none; }
+.app-head .toolbar #mode-switch button { padding-inline: 7px; }
+.app-head .toolbar .pk-set-inline { min-height: 24px; }
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -245,8 +239,8 @@ button:disabled {
   min-width: 0;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  min-height: 40px;
+  padding: 6px 12px;
+  min-height: 34px;
   background: color-mix(in srgb, var(--wash) 60%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
@@ -260,6 +254,7 @@ button:disabled {
   letter-spacing: 0.01em;
   margin-right: auto;
 }
+.pane-head > .indent-pick { margin: 0; font-size: 11px; font-weight: 400; }
 .pane-head > span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -700,14 +695,9 @@ html[data-mode="quick"] .app-head {
 html[data-mode="quick"] .quick-switch {
   display: flex;
   gap: 4px;
-  margin-left: auto;
 }
 html[data-mode="quick"] .stat-line {
   display: none;
-}
-html[data-mode="quick"] .toolbar {
-  padding: 0 12px 8px;
-  gap: 6px;
 }
 html[data-mode="quick"] .editors {
   display: block;
@@ -734,14 +724,14 @@ html[data-mode="quick"] footer {
 }
 
 /* ── 响应式与偏好 ── */
-@media (max-width: 620px) {
-  html[data-mode="shell"] .editors {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  }
+@media (max-width: 580px) {
+  html[data-mode="shell"] .app-head h1 { display: none; }
+  html[data-mode="shell"] .quick-switch { display: flex; gap: 4px; }
+  html[data-mode="shell"] .editors { grid-template-columns: minmax(0, 1fr); }
+  html[data-mode="shell"]:not([data-editor="result"]) .result-pane,
+  html[data-mode="shell"][data-editor="result"] .source-pane { display: none; }
   .result-pane {
     border-left: 0;
-    border-top: 1px solid var(--line);
   }
   .stats-cols {
     grid-template-columns: minmax(0, 1fr);

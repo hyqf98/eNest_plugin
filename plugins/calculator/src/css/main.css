@@ -92,9 +92,8 @@ h1 {
 h2 {
   font-size: 12px;
 }
-header,
 footer,
-.toolbar,
+.expression-head,
 .history-head,
 .memory,
 .filters {
@@ -102,21 +101,9 @@ footer,
   align-items: center;
   gap: 8px;
 }
-header {
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--line);
-}
-.toolbar {
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-  margin-left: auto;
-}
-.toolbar button {
-  flex: none;
-  white-space: nowrap;
-}
+.expression-head { justify-content: space-between; }
+.expression-head .caption { white-space: nowrap; }
+.expression-head .pk-float-tools button { min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .sub,
 .caption,
 .status,
@@ -129,21 +116,21 @@ footer {
   height: 100%;
   background: var(--bg, #fafbfc);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 .workbench {
   display: grid;
-  grid-template-columns: minmax(300px, 1.2fr) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(235px, 35%, 400px);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 .calculation {
-  padding: 28px;
+  padding: clamp(12px, 2.1vw, 22px);
   min-width: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 10px;
 }
 .caption {
   font-weight: 600;
@@ -153,7 +140,7 @@ footer {
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  padding: 8px 0 18px;
+  padding: 7px 0 11px;
   width: 100%;
   min-height: 0;
 }
@@ -161,8 +148,8 @@ footer {
 .answer {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 72px;
+  gap: 10px;
+  min-height: 50px;
 }
 #result {
   font: clamp(26px, 4vw, 44px) var(--mono);
@@ -186,12 +173,12 @@ footer {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  /* 保持 5 列键序，宽栏限制按键尺寸。 */
-  width: min(100%, 420px);
-  margin-inline: auto;
+  width: 100%;
 }
 .keypad button {
-  height: 44px;
+  height: clamp(32px, 5.2vh, 44px);
+  min-width: 0;
+  padding-inline: 3px;
   font-family: var(--mono);
   background: var(--wash);
   border-color: transparent;
@@ -199,7 +186,7 @@ footer {
 .keypad button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .keypad .equal {
   background: var(--accent);
-  color: white;
+  color: var(--accent-contrast, white);
 }
 .keypad .equal:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--accent); }
 .function-guide {
@@ -318,9 +305,6 @@ footer {
   padding: 8px 16px;
   justify-content: space-between;
 }
-html[data-mode="quick"] header {
-  padding: 6px 14px;
-}
 html[data-mode="quick"] .sub {
   display: none;
 }
@@ -378,7 +362,8 @@ html[data-mode="shell"] #toggle-pad {
     border-top: 1px solid var(--line);
   }
   .calculation {
-    padding: 18px;
+    padding: 12px;
+    overflow: visible;
   }
   .sub {
     display: none;

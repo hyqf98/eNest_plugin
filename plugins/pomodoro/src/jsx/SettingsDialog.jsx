@@ -1,74 +1,32 @@
 /** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Input, Select, Switch } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 
-function NumberRow({ label, value, min, max, onChange }) {
-  return (
-    <div className="pk-set-row">
-      <div className="pk-set-text">
-        <span className="pk-set-label">{label}</span>
-      </div>
-      <div className="pk-set-control">
-        <Input
-          type="number" min={String(min)} max={String(max)} step="1"
-          aria-label={label}
-          value={value}
-          onChange={(e) => {
-            const next = Number(e.target.value)
-            if (Number.isFinite(next) && next >= min && next <= max) onChange(Math.round(next))
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function SwitchRow({ label, checked, onChange }) {
-  return (
-    <div className="pk-set-row">
-      <div className="pk-set-text">
-        <span className="pk-set-label">{label}</span>
-      </div>
-      <div className="pk-set-control">
-        <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
-      </div>
-    </div>
-  )
-}
+const { SettingsFrame, SettingsGroup, SettingsSelect, SettingsNumber, SettingsSwitch } = createToolSettings(React, UI)
+export const DURATION_PRESETS = [['25,5', '经典'], ['50,10', '深度'], ['15,3', '短冲刺']]
+const DURATION_CHOICES = [...DURATION_PRESETS.map(([value, name]) => [value, `${name} · ${value.replace(',', ' / ')} 分钟`]), ['custom', '自定义']]
 
 export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
+  const custom = settings.preset === ''
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
-        <DialogTitle>番茄钟设置</DialogTitle>
-        <div className="pk-set">
-          <NumberRow label="默认专注分钟" value={settings.focusMin ?? 25} min={1} max={180} onChange={(v) => set('focusMin', v)} />
-          <NumberRow label="默认短休息分钟" value={settings.breakMin ?? 5} min={1} max={60} onChange={(v) => set('breakMin', v)} />
-          <NumberRow label="长休息分钟" value={settings.longBreakMin ?? 15} min={1} max={120} onChange={(v) => set('longBreakMin', v)} />
-          <NumberRow label="每几轮长休息" value={settings.longBreakEvery ?? 4} min={2} max={12} onChange={(v) => set('longBreakEvery', v)} />
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">时长预设</span>
-            </div>
-            <div className="pk-set-control">
-              <Select
-                ariaLabel="时长预设"
-                value={settings.preset ?? '25,5'}
-                options={[
-                  { label: '25 / 5 经典', value: '25,5' },
-                  { label: '50 / 10 深度', value: '50,10' },
-                  { label: '15 / 3 短冲刺', value: '15,3' },
-                  { label: '自定义', value: '' },
-                ]}
-                onChange={(v) => set('preset', v)}
-              />
-            </div>
-          </div>
-          <SwitchRow label="阶段完成播放提示音" checked={settings.sound ?? true} onChange={(v) => set('sound', v)} />
-          <SwitchRow label="阶段结束自动开始下一阶段" checked={settings.autoStart ?? false} onChange={(v) => set('autoStart', v)} />
-          <SwitchRow label="阶段完成时发送系统通知" checked={settings.notify ?? true} onChange={(v) => set('notify', v)} />
-        </div>
-      </DialogContent>
-    </Dialog>
+    <SettingsFrame open={open} onClose={onClose} title="番茄钟设置">
+      <SettingsGroup title="计时周期">
+        <SettingsSelect label="时长预设" note="专注 / 短休息时长，下次开始时生效。" value={custom ? 'custom' : settings.preset ?? '25,5'} choices={DURATION_CHOICES} onChange={value => set('preset', value === 'custom' ? '' : value)} />
+        {custom && <>
+          <SettingsNumber label="默认专注分钟" value={settings.focusMin ?? 25} min={1} max={180} onChange={value => set('focusMin', value)} />
+          <SettingsNumber label="默认短休息分钟" value={settings.breakMin ?? 5} min={1} max={60} onChange={value => set('breakMin', value)} />
+        </>}
+        <SettingsNumber label="长休息分钟" value={settings.longBreakMin ?? 15} min={1} max={120} onChange={value => set('longBreakMin', value)} />
+        <SettingsNumber label="每几轮长休息" value={settings.longBreakEvery ?? 4} min={2} max={12} onChange={value => set('longBreakEvery', value)} />
+      </SettingsGroup>
+      <SettingsGroup title="阶段结束后">
+        <SettingsSwitch label="播放提示音" checked={settings.sound ?? true} onChange={value => set('sound', value)} />
+        <SettingsSwitch label="自动开始下一阶段" checked={settings.autoStart ?? false} onChange={value => set('autoStart', value)} />
+        <SettingsSwitch label="发送系统通知" checked={settings.notify ?? true} onChange={value => set('notify', value)} />
+      </SettingsGroup>
+    </SettingsFrame>
   )
 }

@@ -147,7 +147,7 @@ input.pk-input { line-height: 1.35; padding: 4px 9px; }
   transition: transform 0.15s;
   will-change: transform;
 }
-.pk-switch[data-state='checked'] .pk-switch-thumb { transform: translateX(16px); }
+.pk-switch[data-state='checked'] .pk-switch-thumb { background: var(--accent-contrast, #fff); transform: translateX(16px); }
 
 /* —— Segmented —— */
 .pk-segmented {

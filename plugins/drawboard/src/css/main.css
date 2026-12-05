@@ -5,11 +5,11 @@
    ============================================================ */
 
 :root {
-  --ui: var(--font-family, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
+  --ui: var(--font, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
   --hand: 'LXGW WenKai Lite', 'Kaiti SC', 'STKaiti', serif;
   --line: var(--border, #dfe3e8);
   --muted: var(--text-3, #75808e);
-  --wash: var(--surface, #f4f6f8);
+  --wash: var(--surface-2, Canvas);
   --accent: var(--primary, #4772bf);
 }
 
@@ -76,9 +76,8 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .db-colordock:hover,
 .db-colordock:has(:focus-visible) {
-  background: color-mix(in srgb, var(--paper, #fff) 86%, transparent);
+  background: var(--paper, #fff);
   box-shadow: 0 10px 28px rgb(24 30 40 / 13%);
-  backdrop-filter: blur(12px);
 }
 .db-colordock:hover::before,
 .db-colordock:has(:focus-visible)::before { opacity: 1; }
@@ -104,7 +103,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-colordock-auto {
   flex: none; height: 20px; padding: 0 7px;
   border-radius: 999px; border: 1px dashed color-mix(in srgb, var(--ink, #2c3442) 28%, transparent);
-  background: transparent; color: var(--text-2, #747c88);
+  background: transparent; color: color-mix(in srgb, var(--ink, #2c3442) 80%, var(--paper, #fff));
   font-size: 10.5px; line-height: 1; cursor: pointer;
   transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
@@ -167,7 +166,7 @@ button, input, textarea { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 4px;
   padding: 7px 12px 6px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper, #fff) 42%, var(--wash, #f4f6f8));
+  background: var(--wash, #f4f6f8);
   min-height: 38px;
 }
 .db-tab-strip {
@@ -190,17 +189,17 @@ button, input, textarea { font: inherit; color: inherit; }
   user-select: none;
   transition: color 0.12s ease, background 0.12s ease;
 }
-.db-tab:hover { color: var(--ink, #2c3442); background: color-mix(in srgb, var(--ink, #2c3442) 6%, transparent); }
+.db-tab:hover { color: var(--text, #2c3442); background: color-mix(in srgb, var(--text, #2c3442) 6%, transparent); }
 .db-tab.active {
-  color: var(--ink, #2c3442);
-  background: color-mix(in srgb, var(--ink, #2c3442) 7%, transparent);
+  color: var(--text, #2c3442);
+  background: color-mix(in srgb, var(--text, #2c3442) 7%, transparent);
   font-weight: 500;
 }
 /* 当前草稿的手绘圈选：边框走 SVG 位移滤镜，比圆角贴皮更像手画的一圈 */
 .db-tab.active::before {
   content: ''; position: absolute; inset: -0.5px;
   border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--ink, #2c3442) 34%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--text, #2c3442) 34%, transparent);
   filter: url(#db-wobble);
   pointer-events: none;
 }
@@ -214,7 +213,7 @@ button, input, textarea { font: inherit; color: inherit; }
   opacity: 0;
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-.db-tab:hover .db-tab-close, .db-tab.active .db-tab-close { opacity: 1; }
+.db-tab:hover .db-tab-close, .db-tab.active .db-tab-close, .db-tab-close:focus-visible { opacity: 1; }
 .db-tab-close:hover { background: color-mix(in srgb, var(--danger, #b44c50) 16%, transparent); color: var(--danger, #b44c50); }
 .db-tab-rename { min-height: 16px; padding: 0 6px; font-size: 12px; width: 84px; border-radius: 999px; font-family: var(--hand); }
 .db-tab-new {
@@ -227,7 +226,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-tab-new::before {
   content: ''; position: absolute; inset: -0.5px;
   border-radius: 50%;
-  border: 1.5px dashed color-mix(in srgb, var(--ink, #2c3442) 30%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--text, #2c3442) 30%, transparent);
   filter: url(#db-wobble);
   pointer-events: none;
 }
@@ -281,9 +280,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-toolhint {
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
   padding: 4px 14px; border-radius: 999px;
-  background: color-mix(in srgb, var(--text, #253044) 72%, transparent);
-  color: #fff; font-size: 12px; pointer-events: none; z-index: 7;
-  opacity: 0.92;
+  background: var(--ink);
+  color: var(--paper); font-size: 12px; pointer-events: none; z-index: 7;
 }
 
 /* 文字编辑浮层 */
@@ -372,19 +370,16 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .db-fab:hover { transform: scale(1.06); color: var(--accent, #4772bf); }
 
-.db-settings { max-width: 460px; max-height: calc(100vh - 32px); overflow-y: auto; }
-/* 行改为上下结构：标题在上、控件通栏，四张主题卡与纹理分段不再互相挤窄 */
-.db-settings-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
-.db-settings-label { color: var(--text-2, #747c88); }
+.db-app .pk-tool-settings { --wash: var(--surface-2, Canvas); --line: var(--border, #7f898933); }
 .db-settings-control { display: flex; align-items: center; gap: 10px; width: 100%; }
-.db-settings-control .pk-segmented { flex: 1; width: 100%; }
+.db-settings-control .pk-segmented { flex: 1; width: 100%; flex-wrap: wrap; }
 .db-settings-control .pk-segmented .pk-segmented-item {
   flex: 1; display: inline-flex; align-items: center; justify-content: center;
 }
 .db-settings-control .pk-slider { flex: 1; }
 .db-settings-value { width: 38px; flex: none; text-align: right; color: var(--muted); font-size: 12px; }
 
-.db-theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }
+.db-theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: 1; }
 .db-theme-card {
   position: relative; height: 58px;
   border-radius: 10px; cursor: pointer; padding: 8px 8px 6px;
@@ -401,6 +396,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* ---------- 状态栏 ---------- */
 .db-status {
   display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px 8px;
   padding: 3px 12px; border-top: 1px solid var(--line);
   background: var(--wash); color: var(--muted); font-size: 11.5px;
   min-height: 24px;
@@ -412,8 +408,8 @@ button, input, textarea { font: inherit; color: inherit; }
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
 }
 .db-zoom-btn:hover { color: var(--accent, #4772bf); border-color: color-mix(in srgb, var(--accent, #4772bf) 40%, var(--line)); }
-.db-zoom-value { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
-.db-fit { width: 24px; }
+.db-zoom-value { width: auto; min-width: 44px; gap: 4px; padding-inline: 4px; font-variant-numeric: tabular-nums; }
+.db-zoom-fit-icon { font-size: 10px; }
 
 /* 窄窗收敛 */
 @media (max-width: 640px) {

@@ -135,7 +135,8 @@ label {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 20px;
+  padding: 0 clamp(8px, 1.5vw, 14px);
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--raise) 72%, transparent);
   backdrop-filter: blur(18px) saturate(160%);
@@ -149,7 +150,7 @@ label {
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  padding: 12px 14px;
+  padding: 8px 12px;
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -192,10 +193,10 @@ label {
 
 .page {
   overflow: auto;
-  padding: 14px;
+  padding: 10px clamp(8px, 1.5vw, 14px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   min-height: 0;
 }
 /* 哈希页：输入框是这一页的起点，吃掉剩余高度（工具型编辑器布局）；结果卡与校验块保持内容高度贴在下方。 */
@@ -203,7 +204,7 @@ label {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 0;
+  min-height: 124px;
 }
 #page-hash > .field #hash-input {
   flex: 1;
@@ -280,7 +281,7 @@ label {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 8px;
 }
 .hash-card {
@@ -342,6 +343,7 @@ label {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .verify-head label {
   margin: 0;
@@ -487,8 +489,8 @@ label {
 
 /* ── Quick 紧凑形态 ─────────────────────────── */
 html[data-mode="quick"] .page {
-  padding: 10px 14px 16px;
-  gap: 10px;
+  padding: 7px 10px 9px;
+  gap: 7px;
 }
 html[data-mode="quick"] .tabs button {
   padding: 9px 12px;
@@ -512,7 +514,7 @@ html[data-mode="quick"] .hash-grid {
 }
 html[data-mode="quick"] .hash-card {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(58px, 84px) minmax(0, 1fr) auto;
   align-items: center;
   padding: 5px 8px;
   box-shadow: none;

@@ -1,5 +1,11 @@
 /** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Select, Switch } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
+
+const { SettingsFrame, SettingsGroup } = createToolSettings(React, UI)
+const { Select, Switch } = UI
 
 const GEAR = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -19,10 +25,8 @@ export function SettingsGear({ onClick, className = '' }) {
 export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
-        <DialogTitle>待办清单设置</DialogTitle>
-        <div className="pk-set">
+    <SettingsFrame open={open} onClose={onClose} title="待办清单设置">
+      <SettingsGroup title="任务视图">
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">默认视图</span>
@@ -48,8 +52,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
               />
             </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </SettingsGroup>
+    </SettingsFrame>
   )
 }

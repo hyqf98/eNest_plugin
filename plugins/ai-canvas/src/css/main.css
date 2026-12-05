@@ -80,8 +80,8 @@
 .ac-boot { display: grid; place-items: center; height: 100vh; color: var(--ac-ink-soft); font-family: var(--ac-font); }
 
 /* —— 工具栏 —— */
-.ac-toolbar { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; border-bottom: 1.6px solid color-mix(in srgb, var(--ac-ink) 26%, transparent); background: color-mix(in srgb, var(--ac-card) 82%, var(--ac-paper)); }
-.ac-toolbar-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.ac-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; min-height: 44px; padding: 5px 10px; border-bottom: 1px solid var(--line); background: var(--ac-card); }
+.ac-toolbar > .ac-toolbar-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 /* 工具栏里的图标按钮复用左轨样式，但提示要朝下（右侧会出屏） */
 .ac-toolbar .ac-rail-btn { width: 24px; height: 24px; font-size: 13px; }
 .ac-toolbar .ac-rail-tip { left: 50%; top: calc(100% + 8px); transform: translateX(-50%) translateY(-3px); }
@@ -89,7 +89,7 @@
 .ac-toolbar-stat { font-size: 12px; color: var(--ac-ink-soft); white-space: nowrap; }
 .ac-toolbar-sep { width: 1px; height: 18px; background: color-mix(in srgb, var(--ac-ink) 20%, transparent); margin: 0 2px; }
 
-.ac-draft-tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; max-width: 46%; scrollbar-width: none; }
+.ac-draft-tabs { display: flex; flex: 1 1 160px; align-items: center; gap: 6px; overflow-x: auto; min-width: 0; scrollbar-width: none; }
 .ac-draft-tabs::-webkit-scrollbar { display: none; }
 .ac-draft-tab { display: flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 13px; white-space: nowrap; cursor: pointer;
   border: 1.5px solid color-mix(in srgb, var(--ac-ink) 34%, transparent); border-radius: 40% 60% 55% 45% / 55% 45% 60% 40%;
@@ -448,61 +448,43 @@
 .ac-insp-empty { color: var(--ac-ink-soft); }
 .ac-insp-loading { color: var(--ac-ink-soft); font-size: 11px; }
 
-/* —— 设置弹框（pk-ui.css 后加载，需叠加选择器覆盖） —— */
-/* 弹框 portal 到 body：控件走宿主 token（淡蓝 --surface-2/--accent），与纸面割裂。
-   这里把弹框内 pk 控件整体重染为当前纸面变量（--ac-* 已挂 :root 可直接继承）。 */
-.pk-dialog-content.ac-dialog { --surface: var(--ac-card); --surface-2: var(--ac-soft); --bg: var(--ac-paper);
-  --text: var(--ac-ink); --text-2: var(--ac-ink-soft); --border: color-mix(in srgb, var(--ac-ink) 34%, transparent);
-  --line: color-mix(in srgb, var(--ac-ink) 34%, transparent); --accent: var(--ac-blue); --danger: var(--ac-accent);
-  --wash: var(--ac-soft); }
-.pk-dialog-content.ac-dialog .pk-btn-primary { background: var(--ac-ink); border-color: var(--ac-ink); color: var(--ac-card); }
-.pk-dialog-content.ac-dialog .pk-btn-primary:hover:not(:disabled) { border-color: var(--ac-ink); filter: brightness(1.15); }
-.pk-dialog-content.ac-dialog .pk-segmented { background: var(--ac-soft); border: 1.3px solid var(--border); }
-.pk-dialog-content.ac-dialog .pk-segmented-item[data-state='on'] { background: var(--ac-ink); color: var(--ac-card); }
-.pk-dialog-content.ac-dialog .pk-slider-range { background: var(--ac-edge); }
-.pk-dialog-content.ac-dialog .pk-slider-thumb { border-color: var(--ac-edge); }
-.pk-dialog-content.ac-dialog { width: min(780px, 94vw) !important; max-width: min(780px, 94vw) !important; max-height: min(620px, 88vh); padding: 0 !important;
-  font-family: var(--ac-font); background: var(--ac-card); color: var(--ac-ink);
-  border: 1.7px solid var(--ac-ink) !important; border-radius: 18px 24px 20px 26px / 22px 18px 25px 20px !important; box-shadow: 3px 5px 0 var(--ac-shadow) !important; }
-.ac-dialog-body { display: flex; min-height: 400px; }
-.ac-dialog-nav { display: flex; flex-direction: column; gap: 6px; padding: 14px 10px; border-right: 1.5px dashed color-mix(in srgb, var(--ac-ink) 28%, transparent); width: 128px; align-items: stretch; flex: none; }
-.ac-dialog-nav-btn { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border: 1.4px solid transparent; background: none; color: var(--ac-ink-soft);
-  font-family: var(--ac-font); font-size: 13px; cursor: pointer; border-radius: 10px 13px 11px 14px; white-space: nowrap; overflow: hidden; }
-.ac-dialog-nav-btn > span:first-child { font-size: 15px; width: 18px; text-align: center; flex: none; }
-.ac-dialog-nav-label { opacity: .85; }
-.ac-dialog-nav-active { border-color: var(--ac-ink); color: var(--ac-ink); font-weight: 700; background: var(--ac-soft); transform: rotate(-1deg); }
-.ac-dialog-main { flex: 1; min-width: 0; padding: 16px 18px 18px; overflow: auto; }
-.ac-dialog-title { font-family: var(--ac-font); font-size: 18px; font-weight: 700; margin: 0 0 2px; }
-.ac-dialog-desc { margin: 0 0 12px; font-size: 12px; color: var(--ac-ink-soft); }
+.pk-dialog-content.pk-tool-settings:has(.ac-dialog-nav) { inline-size: min(640px, calc(100% - 24px)); }
+.ac-dialog-nav { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 3px 9px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.ac-dialog-nav-btn { padding: 5px 8px; border: 1px solid transparent; background: none; color: var(--ac-ink-soft); font: inherit; cursor: pointer; border-radius: 7px; }
+.ac-dialog-nav-btn:hover, .ac-dialog-nav-active { color: var(--ac-ink); background: var(--ac-soft); }
+.ac-dialog-nav-active { font-weight: 650; }
+.ac-dialog-main { min-width: 0; }
 .ac-set-section { display: flex; flex-direction: column; gap: 10px; }
 .ac-set-desc { font-size: 12px; color: var(--ac-ink-soft); line-height: 1.6; margin: 0; }
 .ac-set-desc code { background: var(--ac-soft); padding: 0 4px; border-radius: 5px; }
 
 .ac-provider-list { display: flex; flex-direction: column; gap: 8px; }
 .ac-provider-empty { font-size: 12.5px; color: var(--ac-ink-soft); padding: 10px; border: 1.5px dashed color-mix(in srgb, var(--ac-ink) 30%, transparent); border-radius: 10px; }
-.ac-provider-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid color-mix(in srgb, var(--ac-ink) 36%, transparent); border-radius: 11px 14px 12px 15px; background: var(--ac-card); }
+.ac-provider-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .ac-provider-main { flex: 1; min-width: 0; }
 .ac-provider-title { display: flex; align-items: center; gap: 7px; font-size: 13.5px; }
 .ac-provider-sub { font-size: 11px; color: var(--ac-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-.ac-provider-actions { display: flex; gap: 5px; flex: none; }
+.ac-provider-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .ac-provider-form { border-top: 1.4px dashed color-mix(in srgb, var(--ac-ink) 26%, transparent); padding-top: 10px; }
 .ac-provider-form-title { font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
-.ac-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.ac-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
 .ac-form-col { display: flex; flex-direction: column; gap: 12px; }
 .ac-form-col label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--ac-ink-soft); }
 .ac-form-wide { grid-column: 1 / -1; }
-.ac-form-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--ac-ink-soft); }
+.ac-form-grid label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 11.5px; color: var(--ac-ink-soft); }
+.ac-form-grid label input { width: 100%; }
 .ac-form-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 10px; }
 .ac-tag { font-size: 10px; padding: 1px 7px; border: 1.2px solid var(--ac-ink); border-radius: 40% 60% 55% 45% / 55% 45% 60% 40%; color: var(--ac-ink); }
 .ac-tag-ok { color: #2c7a44; border-color: #2c7a44; }
 .ac-tag-err { color: var(--ac-accent); border-color: var(--ac-accent); }
-.ac-slider-row { display: flex; align-items: center; gap: 8px; }
+.ac-slider-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.ac-slider-row .pk-slider { flex: 1; }
 .ac-slider-row em { font-style: normal; font-size: 12px; color: var(--ac-ink); min-width: 22px; }
 .ac-storage-row { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 8px 0; }
 .ac-storage-confirm { display: flex; gap: 6px; }
 
 /* —— 图片素材浮层（点击左轨「图片素材」后左上展开，按日期分组） —— */
-.ac-gallerypanel { position: absolute; left: 56px; top: 8px; z-index: 90; width: 372px; max-height: calc(100% - 16px);
+.ac-gallerypanel { position: absolute; left: 56px; top: 8px; z-index: 90; width: min(372px, calc(100% - 64px)); max-height: calc(100% - 16px);
   display: flex; flex-direction: column; background: color-mix(in srgb, var(--ac-card) 97%, transparent);
   border: 1.6px solid var(--ac-ink); border-radius: 14px 18px 15px 19px / 17px 14px 19px 15px;
   box-shadow: 3px 4px 0 var(--ac-shadow); animation: ac-slide-in .18s ease-out; }

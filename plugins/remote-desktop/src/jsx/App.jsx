@@ -1,14 +1,13 @@
 /**
  * com.enest.remote-desktop — 应用界面 React 版（原 src/js/app.js 命令式逻辑等价迁移）
- * 外围（顶部条 / 资产树 / 最近列表 / 会话 Tab / 对话框 / 通知）由 React 渲染，
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变。
+ * 外围（连接工具、资产树、最近列表、会话、对话框和通知）由 React 渲染。
  * 画布区保持命令式：session wrap（statusbar / canvas / overlay / info-pop）按原
  * innerHTML 模板创建并挂入 #sessions，noVNC / RDP wasm 的连接与数据流零改动；
  * 业务核心 store.js / connection.js / vnc-session.js / rdp-session.js / novnc-loader.js 原样复用。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 import { createNativeSurfaces } from '@enest/native-surfaces'
 import '../js/novnc-loader.js'
 import '../js/store.js'
@@ -23,6 +22,7 @@ const { testConnection, friendlyError, parseUri } = window.RdpConnection
 
 const PHASE_TEXT = { idle: '待连接', connecting: '连接中', connected: '已连接', reconnecting: '重连中', error: '连接失败', closed: '已断开' }
 const phaseText = (phase) => PHASE_TEXT[phase] || phase
+const COMPACT_TOOLS_QUERY = '(max-width: 740px)'
 
 function formatDuration(ms) {
   const s = Math.round(ms / 1000)
@@ -34,13 +34,15 @@ function formatDuration(ms) {
 export function App() {
   const kitRef = useRef(null)
   const [mode, setMode] = useState(host?.getLaunchMode?.() === 'quick' ? 'quick' : 'shell')
+  const [compactViewport, setCompactViewport] = useState(() => window.matchMedia(COMPACT_TOOLS_QUERY).matches)
+  const compactTools = mode === 'quick' || compactViewport
   const [loaded, setLoaded] = useState(false)
   const [tick, setTick] = useState(0)
   const [activeId, setActiveId] = useState(null)
   const [hasSessions, setHasSessions] = useState(false)
   const [notice, setNotice] = useState(null) // { text, type }
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settings, setSettings] = useState({ followShellTheme: true, viewOnly: false, quality: 'auto' })
+  const [settings, setSettings] = useState({ viewOnly: false, quality: 'auto' })
 
   const sessionsRef = useRef(new Map()) // sessionId → { id, profile, session, input?, wrap, overlay, infoPop, stateEl, zoom, startedAt, connectedAt }
   const collapsedGroupsRef = useRef(new Set())
@@ -49,9 +51,19 @@ export function App() {
   const dialogRef = useRef(null)
   const searchRef = useRef(null)
   const groupJumpRef = useRef(null)
+  const profileMenuTriggerRef = useRef(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
   const recentRef = useRef([])
+  const compactSessionActionsRef = useRef([])
+
+  useEffect(() => {
+    const query = window.matchMedia(COMPACT_TOOLS_QUERY)
+    const sync = () => setCompactViewport(query.matches)
+    query.addEventListener('change', sync)
+    sync()
+    return () => query.removeEventListener('change', sync)
+  }, [])
 
   const bump = useCallback(() => setTick((n) => n + 1), [])
 
@@ -166,9 +178,7 @@ export function App() {
         <div class="zoom-seg" role="group" aria-label="缩放">
           <button data-zoom="fit">适应</button><button data-zoom="1:1">1:1</button><button data-zoom="stretch">拉伸</button>
         </div>
-        <button class="pk-btn pk-btn-ghost pk-btn-sm" data-cmd="info" title="会话信息">信息</button>
-        <button class="pk-btn pk-btn-ghost pk-btn-sm" data-cmd="reconnect" title="重连">重连</button>
-        <button class="pk-btn pk-btn-ghost pk-btn-sm" data-cmd="more" title="截图 / 贴图" aria-haspopup="menu">⋯</button>
+        <button class="pk-btn pk-btn-ghost pk-btn-sm" data-cmd="more" title="会话更多操作" aria-label="会话更多操作" aria-haspopup="menu">⋯</button>
         <button class="pk-btn pk-btn-danger pk-btn-sm" data-cmd="close" title="断开">断开</button>
       </div>
       <div class="canvas-wrap" data-zoom="fit">
@@ -264,16 +274,15 @@ export function App() {
 
     // 状态条命令
     wrap.querySelector('[data-cmd="close"]').onclick = () => void closeSession(id)
-    wrap.querySelector('[data-cmd="reconnect"]').onclick = () => session.reconnectNow()
-    wrap.querySelector('[data-cmd="info"]').onclick = () => infoPop.classList.toggle('show')
     wrap.querySelector('[data-cmd="more"]').onclick = (event) => {
       window.PluginKit.openMenu(event.currentTarget, [
-        ['shot', '截图保存'],
-        ['pin', '贴图到桌面'],
-      ], (key) => {
-        if (key === 'shot') safely(() => saveScreenshot(entry))()
-        if (key === 'pin') safely(() => pinScreenshot(entry))()
-      }, { align: 'end' })
+        { key: 'info', label: '会话信息', checked: infoPop.classList.contains('show'), onSelect: () => infoPop.classList.toggle('show') },
+        { key: 'reconnect', label: '重新连接', onSelect: () => session.reconnectNow() },
+        'sep',
+        { key: 'shot', label: '截图保存', onSelect: safely(() => saveScreenshot(entry)) },
+        { key: 'pin', label: '贴图到桌面', onSelect: safely(() => pinScreenshot(entry)) },
+        ...(compactSessionActionsRef.current.length ? ['sep', ...compactSessionActionsRef.current] : []),
+      ], null, { align: 'end', ariaLabel: '会话更多操作' })
     }
     for (const btn of wrap.querySelectorAll('.zoom-seg button')) {
       btn.onclick = () => {
@@ -465,7 +474,7 @@ export function App() {
     const kit = PluginKit.create({
       title: '远程桌面',
       prefs: true,
-      defaults: { followShellTheme: true, viewOnly: false, quality: 'auto' },
+      defaults: { viewOnly: false, quality: 'auto' },
     })
     kitRef.current = kit
     kit.onSettings((next) => setSettings({ ...next }))
@@ -510,13 +519,38 @@ export function App() {
     for (const group of store.state.groups) pushGroup(group.name, buckets.get(group.id) || [], group.id)
   }
   const treeEmpty = buckets && treeGroups.every((g) => g.items.length === 0)
+  const isQuick = mode === 'quick'
+  const newProfile = () => openProfileDialog(null)
+  const settingsAction = { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) }
+  const profileMenu = [
+    { key: 'import', label: '导入 JSON / 粘贴 URI', onSelect: safely(importFlow) },
+    isQuick
+      ? { key: 'expand', label: '在主窗口展开', onSelect: () => host?.ui?.openInShell?.() }
+      : { key: 'export', label: '导出 JSON（密码为空）', onSelect: safely(exportFlow) },
+    'sep',
+  ]
+  compactSessionActionsRef.current = compactTools ? [
+    { key: 'new', label: '新建连接', onSelect: newProfile },
+    ...profileMenu,
+    settingsAction,
+  ] : []
+  const openSettingsFromProfileMenu = () => {
+    profileMenuTriggerRef.current?.focus({ preventScroll: true })
+    settingsAction.onSelect()
+  }
+  const profileTools = (
+    <div className="connection-actions">
+      <button type="button" className="pk-btn pk-btn-ghost" aria-label="新建连接" title="新建连接" onClick={newProfile}>＋ 新建</button>
+      <MoreMenu ariaLabel="连接更多操作" triggerProps={{ ref: profileMenuTriggerRef }}
+        items={[...profileMenu, { ...settingsAction, onSelect: openSettingsFromProfileMenu }]} />
+    </div>
+  )
 
   return (
     <div className="app" id="app" data-mode={mode}>
-      {/* 顶部条：quick=会话状态条 / shell=标题与操作 */}
-      <header className="topbar" id="topbar">
+      {!isQuick && hasSessions && <header className="topbar" id="topbar">
         <nav className="tabs" id="tabs" aria-label="会话">
-          {mode !== 'quick' && [...sessionsRef.current.values()].map((entry) => {
+          {[...sessionsRef.current.values()].map((entry) => {
             const phase = entry.session?.state?.phase || 'connecting'
             return (
               <div key={entry.id} className={'tab' + (entry.id === activeId ? ' active' : '')}>
@@ -531,39 +565,26 @@ export function App() {
             )
           })}
         </nav>
-        <div className="topbar-end">
-          <button className="pk-btn pk-btn-ghost" id="btn-new" title="新建连接" onClick={() => openProfileDialog(null)}>＋ 新建</button>
-          <MoreMenu
-            ariaLabel="更多操作"
-            items={[
-              mode === 'quick' ? { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) } : null,
-              { key: 'import', label: '导入 JSON / 粘贴 URI', onSelect: safely(importFlow) },
-              // quick 模式沿用原行为：不暴露导出（单窗口无落盘入口）
-              mode === 'quick' ? null : { key: 'export', label: '导出 JSON（密码为空）', onSelect: safely(exportFlow) },
-            ].filter(Boolean)}
-          />
-          <span className="spacer"></span>
-          <button className="pk-btn pk-btn-ghost" id="btn-shell-expand" title="在桌面展开" hidden={mode !== 'quick'} onClick={() => host?.ui?.openInShell?.()}>↗ 展开</button>
-          {mode === 'shell' && <SettingsGear onClick={() => setSettingsOpen(true)} />}
-        </div>
-      </header>
+        {!compactTools && profileTools}
+      </header>}
 
       <div className="workspace" id="workspace">
         {/* 左侧：资产侧栏（shell 模式） */}
         <aside className="side" id="side">
           <div className="side-tools">
             <input
-              id="search" ref={searchRef} type="search" placeholder="搜索名称 / 主机 / 标签"
-              aria-label="搜索连接资产" data-input-context="editor"
+              id="search" ref={searchRef} type="search" placeholder="搜索连接"
+              aria-label="搜索连接资产" title="按名称、主机或标签搜索" data-input-context="editor"
               onInput={safely(async (event) => { await store.setUi({ search: event.target.value }); bump() })}
             />
+            {!isQuick && !hasSessions && profileTools}
           </div>
           <div className="tree" id="tree">
             {!loaded ? <div className="pk-empty-state" role="status">正在读取连接…</div> : treeEmpty ? (
               <div className="pk-empty-state">
                 <strong className="pk-empty-title">{store.state.profiles.length ? '没有匹配的连接' : '暂无连接'}</strong>
                 {store.state.profiles.length ? <p className="pk-empty-hint">试试其他关键词，或切回全部分组。</p> : (
-                  <button className="pk-btn pk-btn-ghost pk-btn-sm" id="tree-empty-new" onClick={() => openProfileDialog(null)}>新建连接</button>
+                  !hasSessions && <p className="pk-empty-hint">点「新建」保存常用连接。</p>
                 )}
               </div>
             ) : treeGroups.map((g) => {
@@ -594,9 +615,18 @@ export function App() {
         {/* 主区：未连接=欢迎/最近；连接后=会话画布 */}
         <main className="main" id="main">
           <section className="welcome" id="welcome" hidden={hasSessions}>
-            <div className={recentHidden ? 'hero pk-empty-state' : 'hero'}>
-              {recentHidden && <strong className="pk-empty-title">尚未连接远程桌面</strong>}
-              <p className="pk-empty-hint">{mode === 'shell' && store.state.profiles.length ? '选择左侧连接，或粘贴地址。' : '粘贴地址，或新建连接。'}</p>
+            <div className={!isQuick && recentHidden ? 'hero pk-empty-state' : 'hero'}>
+              {isQuick ? (
+                <div className="quick-connect-head">
+                  <h2>快速连接</h2>
+                  {!hasSessions && profileTools}
+                </div>
+              ) : (
+                <>
+                  {recentHidden && <strong className="pk-empty-title">尚未连接远程桌面</strong>}
+                  <p className="pk-empty-hint hero-hint">{store.state.profiles.length ? '选择连接，或粘贴地址。' : '粘贴地址，或新建连接。'}</p>
+                </>
+              )}
               <div className="quick-uri">
                 <input
                   id="uri-input" type="text" placeholder="粘贴 vnc://host:5901 或 rdp://user@host:3389"

@@ -2,8 +2,8 @@
  * 翻译主界面：翻译请求、历史记录与 Quick/桌面模式交互。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MoreMenu } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
 const KEY = 'translate_history_v2'
@@ -587,9 +587,6 @@ export function App() {
               onChange={(e) => { setEngine(e.target.value); changeDirection({ engine: e.target.value }) }}>
               {ENGINE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
-              aria-controls="history" aria-expanded={historyOpen} onClick={showHistory}>历史</button>
-            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
           </div>
           <div className="panes">
             <section className="pane">
@@ -629,10 +626,15 @@ export function App() {
               </div>
             </section>
             <section className="pane">
-              <div className="pane-label">
+              <div className="pane-label translation-head">
                 <span>译文</span><span id="engine-tag">{output.engineTag}</span>
+                <div className="translation-tools pk-float-tools" role="group" aria-label="翻译工具">
+                  <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                    aria-controls="history" aria-expanded={historyOpen} onClick={showHistory}>历史</button>
+                  <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+                </div>
               </div>
-              <div id="output" role="status" aria-live="polite" className={output.cls}>
+              <div id="output" role="status" aria-live="polite" className={output.cls} tabIndex={0}>
                 {output.cls === 'placeholder' ? <div className="pk-empty-state">{output.text}</div> : output.text}
               </div>
               <div className="pane-bottom">

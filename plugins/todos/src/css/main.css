@@ -3,6 +3,7 @@
   --line: var(--border, #dce2e6);
   --paper: var(--surface, #fff);
   --paper-2: var(--surface-2, #eef1f3);
+  --wash: var(--paper-2);
   --muted: var(--text-2, #73808c);
   --ink: var(--text, #252a32);
   --mark: var(--accent, #358472);
@@ -142,7 +143,7 @@ header > button {
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: 180px minmax(280px, 1fr) 288px;
+  grid-template-columns: clamp(140px, 16vw, 190px) minmax(0, 1fr) clamp(230px, 26vw, 320px);
 }
 nav.list-navigation {
   padding: 12px;
@@ -221,10 +222,10 @@ nav #import {
 }
 .filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  overflow-x: auto;
   padding: 3px;
 }
 .filters .pk-btn {
@@ -586,7 +587,7 @@ footer {
 }
 @media (max-width: 900px) {
   [data-mode='shell'] .workspace {
-    grid-template-columns: 145px 1fr;
+    grid-template-columns: 145px minmax(0, 1fr);
   }
   [data-mode='shell'] .detail {
     position: absolute;

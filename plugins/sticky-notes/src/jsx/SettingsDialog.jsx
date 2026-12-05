@@ -1,16 +1,21 @@
 /** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Select } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
+
+const { SettingsFrame, SettingsGroup } = createToolSettings(React, UI)
+const { Select } = UI
 
 export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
-        <DialogTitle>备忘录设置</DialogTitle>
-        <div className="pk-set">
+    <SettingsFrame open={open} onClose={onClose} title="备忘录设置">
+      <SettingsGroup title="笔记与视图">
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">新笔记颜色</span>
+              <span className="pk-set-note">仅应用于之后创建的笔记。</span>
             </div>
             <div className="pk-set-control">
               <Select
@@ -43,8 +48,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
               />
             </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </SettingsGroup>
+    </SettingsFrame>
   )
 }

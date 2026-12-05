@@ -82,7 +82,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .tab .close { min-width: 20px; min-height: 20px; padding: 0 2px; color: var(--text-3, #9aa2ac); border-radius: 4px; }
 .tab .close:hover { color: var(--danger, #b44c50); background: var(--surface-3, #e3e6ea); }
 
-.topbar-end { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.connection-actions { display: flex; align-items: center; flex: none; gap: 4px; }
+.topbar .connection-actions { margin-inline-start: auto; }
 .spacer { flex: 1; }
 
 /* 按钮统一走 pk-ui.css 的 .pk-btn（28px）/ .pk-btn-sm（24px）层级，本插件不再自带 ghost/primary */
@@ -98,9 +99,10 @@ button:disabled { cursor: default; opacity: 0.45; }
   border-right: 1px solid var(--border, #d9dfe6);
   background: var(--surface, #f6f7f9);
 }
-.side-tools { padding: 8px; }
+.side-tools { display: flex; align-items: center; gap: 6px; padding: 8px; }
 .side-tools input {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 28px;
   padding: 4px 10px;
   border-radius: 6px;
@@ -159,9 +161,11 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .welcome { flex: 1; overflow-y: auto; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .hero { text-align: center; width: 100%; max-width: 520px; }
-.hero > p { margin: 0 0 10px; color: var(--text-2, #747c88); }
+.hero .hero-hint { margin: 0 auto 10px; color: var(--text-2, #747c88); }
 .hero.pk-empty-state { padding-inline: 0; }
-.hero.pk-empty-state > p { margin: 0 0 4px; }
+.hero.pk-empty-state .hero-hint { margin-block-end: 4px; }
+.quick-connect-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; text-align: start; }
+.quick-connect-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .quick-uri { display: flex; gap: 8px; width: 100%; }
 
 .quick-uri input {
@@ -383,6 +387,17 @@ dialog > form { container-type: inline-size; container-name: remote-dialog; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .main { container-type: size; container-name: main-area; }
+
+@container main-area (max-width: 480px) {
+  .statusbar { gap: 6px; padding-inline: 8px; }
+  .statusbar .res { display: none; }
+  .zoom-seg button { padding-inline: 6px; }
+}
+
+@container main-area (max-width: 340px) {
+  .statusbar .fps { display: none; }
+  .statusbar .state { min-width: 0; white-space: nowrap; }
+}
 
 @media (max-width: 740px) {
   .workspace { flex-direction: column; }

@@ -39,7 +39,7 @@ header {
 /* 搜索框居中：锁图标随 header 居中排在输入框左侧 */
 .search-center { flex: 1 1 auto; max-width: 420px; }
 .search-wrap {
-  display: flex; align-items: center; gap: 7px; flex: 0 1 340px;
+  display: flex; align-items: center; gap: 7px; flex: 0 1 340px; min-width: 0;
   padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--page); color: var(--muted);
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -49,7 +49,7 @@ header {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3579dd) 18%, transparent);
 }
 .search-wrap input {
-  flex: 1; border: 0; background: transparent; padding: 2px 0; min-height: 0;
+  flex: 1; border: 0; background: transparent; padding: 2px 0; min-width: 0; min-height: 0;
   font-size: 13px; color: var(--ink); outline: none;
 }
 .search-wrap input:focus-visible { outline: none; }
@@ -75,15 +75,13 @@ header {
 .side-item:hover { background: var(--soft); }
 .side-item.active { background: var(--accent-soft); color: var(--accent, #3579dd); }
 .side-item.active > span:first-child { color: var(--accent, #3579dd); font-weight: 600; }
-.side-new { margin-top: 10px; justify-content: center; }
-/* 原「更多」菜单的工具入口收编到新建按钮下方 */
-.side-tools { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.side-tools .pk-btn { justify-content: flex-start; width: 100%; }
+.side-tools { margin-top: 8px; }
+.side-new { flex: 1; justify-content: center; }
 
 /* 条目卡片区：右缘竖线与详情区分隔（与左栏 border-right 对称） */
 .entries { min-height: 0; overflow: auto; padding: 14px; border-right: 1px solid var(--line); }
 .entry-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px;
   align-content: start;
 }
 .entry-card {
@@ -130,13 +128,16 @@ header {
 .badge.strength-strong { background: var(--ok-soft); color: var(--ok); }
 
 /* —— 右侧详情 —— */
-.detail { min-height: 0; overflow: auto; background: var(--paper); display: flex; flex-direction: column; }
+.detail-pane { min-height: 0; min-width: 0; overflow: auto; background: var(--paper); }
+.detail { min-height: 100%; background: var(--paper); display: flex; flex-direction: column; }
+.pk-btn.detail-back { display: none; }
 .detail-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px;
   padding: 14px 16px; border-bottom: 1px solid var(--line);
 }
 .detail-head-main h2 { font-size: 15px; margin-bottom: 6px; overflow-wrap: anywhere; }
-.detail-badges { display: flex; gap: 6px; }
+.detail-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-badges .cat { max-width: 100%; overflow-wrap: anywhere; }
 .detail-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .detail-body { flex: 1; padding: 6px 16px; }
 .field-row {
@@ -229,24 +230,39 @@ footer .muted { display: inline-flex; align-items: center; gap: 4px; }
 .side-item:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3579dd) 18%, transparent); }
 
 /* 细滚动条 */
-.entries::-webkit-scrollbar, .sidebar nav::-webkit-scrollbar, .detail::-webkit-scrollbar { width: 8px; height: 8px; }
-.entries::-webkit-scrollbar-thumb, .sidebar nav::-webkit-scrollbar-thumb, .detail::-webkit-scrollbar-thumb {
+.entries::-webkit-scrollbar, .sidebar nav::-webkit-scrollbar, .detail-pane::-webkit-scrollbar { width: 8px; height: 8px; }
+.entries::-webkit-scrollbar-thumb, .sidebar nav::-webkit-scrollbar-thumb, .detail-pane::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--muted) 28%, transparent); border-radius: 4px;
 }
-.entries::-webkit-scrollbar-track, .sidebar nav::-webkit-scrollbar-track, .detail::-webkit-scrollbar-track { background: transparent; }
+.entries::-webkit-scrollbar-track, .sidebar nav::-webkit-scrollbar-track, .detail-pane::-webkit-scrollbar-track { background: transparent; }
 
 /* 动效档位与降级 */
 html[data-anim="low"] .entry-card { animation: none; }
 html[data-anim="high"] .entry-card { animation-duration: 210ms; }
 
-/* 窄容器折叠：中等宽度隐藏详情栏（点卡片仍可编辑），窄宽度折叠侧栏 */
+/* 空间不足时按选择在列表和详情之间切换，分类和工具不随尺寸丢失。 */
 @media (max-width: 860px) {
   .layout { grid-template-columns: 180px minmax(0, 1fr); }
-  .detail { display: none; }
+  .entries { border-right: 0; }
+  .detail-pane, .showing-detail .entries { display: none; }
+  .showing-detail .detail-pane { display: flex; flex-direction: column; }
+  .detail { flex: 1 0 auto; min-height: 0; }
+  .pk-btn.detail-back { display: inline-flex; align-self: flex-start; flex: none; margin: 8px 12px 0; }
 }
 @media (max-width: 640px) {
-  .layout { grid-template-columns: 1fr; }
-  .sidebar { display: none; }
-  header { flex-wrap: wrap; }
-  .search-wrap { order: 3; flex-basis: 100%; }
+  .app > header { padding: 8px 12px; }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .layout.showing-detail { grid-template-rows: minmax(0, 1fr); }
+  .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .sidebar nav { min-width: 0; flex-direction: row; padding: 2px 1px 4px; }
+  .side-item { flex: none; max-width: 90%; padding: 4px 8px; }
+  .side-tools { margin-top: 0; }
+  .showing-detail .sidebar { display: none; }
+  .app > footer .muted { display: none; }
+}
+@media (max-width: 420px) {
+  .detail-head, .detail-body { padding-inline: 12px; }
+  .field-row { grid-template-columns: 56px minmax(0, 1fr); gap: 4px 8px; }
+  .field-actions { grid-column: 2; justify-content: flex-start; }
+  .field-actions:empty { display: none; }
 }

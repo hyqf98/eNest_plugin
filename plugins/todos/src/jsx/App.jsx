@@ -581,6 +581,14 @@ export function App() {
     kitRef.current?.copy(t.text).catch((e) => kitRef.current?.toast(e.message, 'error'))
   }
 
+  const toggleTaskPin = (id) => {
+    const tasks = stateRef.current.tasks
+    if (!tasks.some((row) => row.id === id)) return
+    const next = tasks.map((row) => row.id === id ? { ...row, pinned: !row.pinned } : row)
+    setTasks(next)
+    saveNow(next)
+  }
+
   const rowMenu = (task, event) => {
     event.preventDefault()
     PluginKit.openMenu(
@@ -594,11 +602,7 @@ export function App() {
       ],
       (key) => {
         if (key === 'copy') copyRow(task.id)
-        if (key === 'pin') {
-          const next = stateRef.current.tasks.map((row) => (row.id === task.id ? { ...row, pinned: !row.pinned } : row))
-          setTasks(next)
-          saveNow(next)
-        }
+        if (key === 'pin') toggleTaskPin(task.id)
         if (key === 'archive') archiveRow(task.id)
         if (key === 'delete') removeTask(task.id)
       },
@@ -850,10 +854,11 @@ export function App() {
         />
         <MoreMenu
           label="更多"
-          ariaLabel="导出"
+          ariaLabel="待办操作"
           buttonClassName="header-more"
           items={[
-            { key: 'export', label: '导出任务…', onSelect: exportTasks },
+            { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
+            ...(compactNav ? [{ key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks }] : []),
           ]}
         />
         {!quick && <SettingsGear onClick={() => setSettingsOpen(true)} />}
@@ -886,8 +891,10 @@ export function App() {
             <button className="pk-btn pk-btn-primary pk-btn-sm">创建</button>
             <button type="button" id="cancel-list" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setListFormOpen(false)}>取消</button>
           </form>
-          <hr />
-          <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={importTasks}>导入任务</button>
+          {!compactNav && <>
+            <hr />
+            <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={importTasks}>导入任务</button>
+          </>}
         </nav>
         <section className="list-pane">
           <div className="list-toolbar">
@@ -936,6 +943,7 @@ export function App() {
               {quick && <MoreMenu ariaLabel="待办操作" items={[
                 { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
                 { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
+                { key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks },
               ]} />}
             </form>
           </div>
@@ -989,6 +997,7 @@ export function App() {
                     <div className="task-body">
                       <div className="task-title">{esc(t.text)}</div>
                       <div className="meta">
+                        {compactNav && t.pinned && <span className="flag">已置顶</span>}
                         {t.due ? <span className={ds}>{esc(dueLabel(t))}</span> : ''}
                         <span>{esc(t.list)}</span>
                         {t.priority === 'high' ? <span className="flag">⚑ 高优先级</span> : ''}
@@ -1008,20 +1017,15 @@ export function App() {
                       </div>
                     </div>
                     <div className="pk-row-actions task-actions" onClick={(e) => e.stopPropagation()}>
-                      <button data-act="pin" className="pk-btn pk-btn-ghost pk-btn-sm pin" aria-label={t.pinned ? '取消置顶' : '置顶'} onClick={() => {
-                        const cur = stateRef.current.tasks.find((row) => row.id === t.id)
-                        if (!cur) return
-                        const next = stateRef.current.tasks.map((row) => (row.id === t.id ? { ...row, pinned: !row.pinned } : row))
-                        setTasks(next)
-                        saveNow(next)
-                      }}>
+                      {!compactNav && <button data-act="pin" className="pk-btn pk-btn-ghost pk-btn-sm pin" aria-label={t.pinned ? '取消置顶' : '置顶'} onClick={() => toggleTaskPin(t.id)}>
                         {t.pinned ? '★' : '☆'}
-                      </button>
+                      </button>}
                       <MoreMenu
                         buttonClassName="pk-btn-sm"
                         ariaLabel="更多任务操作"
                         items={[
                           { key: 'copy', label: '复制任务文本', onSelect: () => copyRow(t.id) },
+                          ...(compactNav ? [{ key: 'pin', label: t.pinned ? '取消置顶' : '置顶', onSelect: () => toggleTaskPin(t.id) }] : []),
                           { key: 'archive', label: t.archived ? '恢复到清单' : '归档', onSelect: () => archiveRow(t.id) },
                           { sep: true },
                           { key: 'delete', label: '删除任务', danger: true, onSelect: () => removeTask(t.id) },

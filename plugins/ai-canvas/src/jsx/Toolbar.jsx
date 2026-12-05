@@ -22,7 +22,7 @@ export function Toolbar({ drafts, activeId, onSelectDraft, onNewDraft, onRenameD
         ))}
         <button type="button" className="ac-draft-add" title="新建画布" onClick={onNewDraft}>＋</button>
       </div>
-      <div className="ac-toolbar-actions">
+      <div className="ac-toolbar-actions pk-float-tools" role="group" aria-label="画布文件操作">
         <button type="button" className="ac-rail-btn" title="导出画布 JSON" onClick={onExport}>
           <span aria-hidden>⤒</span>
           <span className="ac-rail-tip">导出</span>

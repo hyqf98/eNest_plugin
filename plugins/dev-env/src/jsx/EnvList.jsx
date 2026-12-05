@@ -6,7 +6,7 @@ import { familyIcon } from './icons.jsx'
 
 const FAMILY_ORDER = ['node', 'python', 'uv', 'conda', 'java', 'maven', 'gradle', 'go', 'rust']
 
-export function EnvList({ snapshot, selected, onSelect, search, customEnvs, onRemoveCustom, onAddCustom }) {
+export function EnvList({ snapshot, selected, onSelect, search, showUnavailable = true, customEnvs, onRemoveCustom, onAddCustom }) {
   const query = (search ?? '').trim().toLowerCase()
   const matches = (...values) => !query || values.some(value => String(value ?? '').toLowerCase().includes(query))
 
@@ -27,6 +27,7 @@ export function EnvList({ snapshot, selected, onSelect, search, customEnvs, onRe
       <div className="sidebar-scroll">
         {!snapshot && !customEnvs.length && <p className="pk-empty-state">暂无环境信息</p>}
         {families.map(family => {
+          if (!showUnavailable && !family.installed && !family.instances.length) return null
           const instances = family.instances.filter(instance => matches(instance.label, instance.version, instance.family))
           const familyHit = matches(family.label, family.family)
           if (!familyHit && instances.length === 0) return null

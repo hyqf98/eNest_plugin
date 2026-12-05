@@ -1,20 +1,11 @@
 /** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Select, Switch } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 
-const GEAR = (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-
-export function SettingsGear({ onClick, className = '' }) {
-  return (
-    <button type="button" className={`pk-btn pk-btn-ghost pk-set-trigger${className ? ` ${className}` : ''}`} title="设置" aria-label="打开设置" onClick={onClick}>
-      {GEAR}
-    </button>
-  )
-}
+const { Select, Switch } = UI
+const { SettingsFrame, SettingsGroup } = createToolSettings(React, UI)
 
 const MODE_OPTIONS = [
   { label: 'base64', value: 'base64' },
@@ -31,10 +22,8 @@ const MODE_OPTIONS = [
 export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
-        <DialogTitle>编解码设置</DialogTitle>
-        <div className="pk-set">
+    <SettingsFrame open={open} onClose={onClose} title="编解码设置">
+        <SettingsGroup title="转换行为">
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">默认工具</span>
@@ -63,6 +52,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">严格校验 UTF-8</span>
+              <span className="pk-set-note">无效 UTF-8 字节会报错，而不是显示替换字符。</span>
             </div>
             <div className="pk-set-control">
               <Switch
@@ -72,8 +62,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
               />
             </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </SettingsGroup>
+    </SettingsFrame>
   )
 }

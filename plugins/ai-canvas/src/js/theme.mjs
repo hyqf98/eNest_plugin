@@ -2,11 +2,11 @@
  * theme — 纸感手绘主题（沿 drawboard 纸感体系）。
  * 每套提供 CSS 变量组（--ac-*），挂 :root[data-paper="..."]（同时挂 .ac-app，便于局部覆盖）；
  * roughness 0-2 控制节点框与连线的抖动幅度。
- * auto = 跟随系统明暗：浅色用白纸、深色用深色。
+ * auto 优先跟随 eNest 浅深模式，独立预览回退系统明暗。
  */
 
 export const PAPERS = [
-  { id: 'auto', label: '跟随系统' },
+  { id: 'auto', label: '跟随 eNest' },
   { id: 'paper', label: '白纸' },
   { id: 'cream', label: '米黄' },
   { id: 'dark', label: '深色' },
@@ -22,8 +22,9 @@ export const DEFAULT_PREFERENCES = {
 }
 
 /** 把 auto 解析成具体纸面；其余原样返回 */
-export function resolvePaper(paper) {
+export function resolvePaper(paper, hostMode) {
   if (paper !== 'auto') return paper
+  if (hostMode === 'dark' || hostMode === 'light') return hostMode === 'dark' ? 'dark' : 'paper'
   const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
   return dark ? 'dark' : 'paper'
 }

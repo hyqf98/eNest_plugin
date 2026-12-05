@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { bindFileInput } from '@enest/plugin-kit/file-inputs'
 import { createNativeSurfaces } from '@enest/native-surfaces'
-import { MoreMenu } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 
 const math = globalThis.ColorMath
 const api = createNativeSurfaces(window.enest || window.zapi)
@@ -559,23 +559,23 @@ export function App() {
 
   return (
     <main className="color-app">
-      <header className="app-head">
-        <span id="status" role="status">{statusText}</span>
-        <button id="capture" className="pk-btn primary" disabled={captureDisabled} onClick={capture}>屏幕取色</button>
-        <button id="open-image" className="pk-btn desktop" onClick={openImage}>从图片取色</button>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        <input id="image-file" ref={imageFileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden />
-      </header>
-
       <div className="color-layout">
         {/* 左：当前颜色控制面板（预览即所见所得） */}
         <aside className="control-panel" aria-label="当前颜色">
           <div className="color-stage checker">
-            <div className="swatch-card"><div id="swatch" style={{ background: math.rgb(currentColor) }}></div></div>
+            <div id="swatch" style={{ background: math.rgb(currentColor) }}></div>
             <span id="swatch-label" className="swatch-chip pk-mono">{math.hex(currentColor)}</span>
           </div>
           <div className="control-body">
-            <label className="field-label" htmlFor="color-input">输入颜色</label>
+            <div className="app-head">
+              <label className="field-label" htmlFor="color-input">输入颜色</label>
+              <div className="pk-float-tools" role="group" aria-label="取色操作">
+                <button id="capture" className="pk-btn pk-btn-sm primary" disabled={captureDisabled} onClick={capture}>屏幕取色</button>
+                <button id="open-image" className="pk-btn pk-btn-sm desktop" aria-label="从图片取色" onClick={openImage}>图片</button>
+                <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+                <input id="image-file" ref={imageFileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              </div>
+            </div>
             <div className="input-row">
               <input id="color-input" value={colorInput} spellCheck={false} autoComplete="off" aria-describedby="input-error"
                 placeholder="HEX、RGB(A) 或 HSL(A)" aria-invalid={inputError ? 'true' : undefined}
@@ -587,13 +587,13 @@ export function App() {
               <input id="alpha" type="range" min="0" max="100" value={alphaPercent} onInput={onAlphaInput} onChange={onAlphaChange} />
               <output id="alpha-value">{alphaPercent}%</output>
             </label>
-            <div className="formats" aria-label="点击复制颜色格式">
-              {['hex', 'rgb', 'hsl', 'oklch'].map((type) => (
-                <button key={type} data-format={type} onClick={() => void run(() => copyColor(currentColor, type))}>
-                  <span>{type.toUpperCase()}</span><code id={`value-${type}`}>{math[type](currentColor)}</code><small>复制</small>
-                </button>
-              ))}
-            </div>
+          </div>
+          <div className="formats" role="group" aria-label="点击复制颜色格式">
+            {['hex', 'rgb', 'hsl', 'oklch'].map((type) => (
+              <button key={type} data-format={type} onClick={() => void run(() => copyColor(currentColor, type))}>
+                <span>{type.toUpperCase()}</span><code id={`value-${type}`}>{math[type](currentColor)}</code><small>复制</small>
+              </button>
+            ))}
           </div>
         </aside>
 
@@ -744,7 +744,7 @@ export function App() {
         </section>
       </div>
 
-      <footer><span id="mode-hint">{modeHint || '输入颜色后复制'}</span></footer>
+      <footer><span id="status" role="status">{statusText}</span><span id="mode-hint">{modeHint || '输入颜色后复制'}</span></footer>
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

@@ -3,7 +3,11 @@
  * sprite.js 逐帧引擎与 api/netbin/installer/config/demo 业务通道原样复用。
  * hash 路由：#/ 宠物市场 · #/pets/<id> 详情 · #/installed 已安装，等价迁移。
  */
+import * as React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
+import * as UI from '../ui/index.jsx'
 import { createKit } from '../js/kit.js'
 import { renderGallery, refreshInstalledMarks } from '../js/gallery.js'
 import { getPet, normalizePet, formatCount, petImportCommand, INSTALL_HINT, listPets } from '../js/api.js'
@@ -12,12 +16,18 @@ import { detailTabs, lookCell, applySpriteStyle, galleryCardState } from '../js/
 import { detectCodex, listInstalled, listInstalledAssets, deleteInstalled } from '../js/installer.js'
 import { runInstall } from '../js/gallery.js'
 
+const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
+const DISPLAY_DEFAULTS = { animatePreviews: true }
+const normalizeDisplay = prefs => ({ animatePreviews: prefs.animatePreviews !== false })
+
 const escapeHtmlLocal = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '&lt;': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 export function App() {
   const bodyRef = useRef(null)
   const kitRef = useRef(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
 
   if (!kitRef.current) kitRef.current = createKit({})
   const kit = kitRef.current
@@ -377,7 +387,7 @@ export function App() {
 
   return (
     <>
-      <main className="cp" id="app">
+      <main className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
         <header className="cp-topbar">
           <nav className="cp-nav" id="nav" aria-label="页面">
             <button
@@ -399,6 +409,7 @@ export function App() {
               已安装
             </button>
           </nav>
+          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         </header>
 
         <section className="cp-body" id="body" ref={bodyRef}>{/* 路由视图渲染 */}</section>
@@ -414,6 +425,13 @@ export function App() {
 
       {/* 通用浮层宿主 */}
       <dialog id="dlg"></dialog>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Codex 宠物设置" status={display.status}>
+        <SettingsGroup title="宠物预览">
+          <SettingsSwitch label="播放预览动画" note="关闭后在宠物市场和详情中显示静止帧，不影响安装后的宠物。"
+            checked={display.value.animatePreviews} disabled={!display.ready}
+            onChange={value => void display.setPreference('animatePreviews', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
     </>
   )
 }

@@ -1,11 +1,11 @@
 /**
  * main.jsx — 进程与端口 · React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
  * 业务核心复用 ./core.js（纯逻辑，未改动）；宿主 sys.* / runtime API 调用语义不变。
  * PluginKit.dataTable（DOM 工厂）在 useEffect 中等价触发；采样器卸载时清理。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { QuickRows } from './QuickRows.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import {
   formatKb, formatPct, isSystemProc, searchProc, searchPort,
@@ -28,6 +28,7 @@ export function App() {
   const dlgHostRef = useRef(null)
   const samplingRef = useRef(false)
   const aliveRef = useRef(true)
+  const quickMenuRef = useRef(null)
 
   // —— 全局状态（latest-ref，与原 state 对象对应）——
   const st = useRef({
@@ -63,12 +64,17 @@ export function App() {
 
   const setStatus = useCallback((text) => setFoot(text), [])
 
-  const thresholds = () => ({
-    cpuWarn: Number(kitRef.current?.settings.cpuWarn) || 70,
-    cpuDanger: Number(kitRef.current?.settings.cpuDanger) || 90,
-    memWarn: Number(kitRef.current?.settings.memWarn) || 70,
-    memDanger: Number(kitRef.current?.settings.memDanger) || 90,
-  })
+  const thresholds = () => {
+    const safePair = (warnValue, dangerValue) => {
+      const danger = Math.min(100, Math.max(40, Number(dangerValue) || 90))
+      const warn = Math.min(95, danger - 1, Math.max(30, Number(warnValue) || 70))
+      return [warn, danger]
+    }
+    const prefs = kitRef.current?.settings
+    const [cpuWarn, cpuDanger] = safePair(prefs?.cpuWarn, prefs?.cpuDanger)
+    const [memWarn, memDanger] = safePair(prefs?.memWarn, prefs?.memDanger)
+    return { cpuWarn, cpuDanger, memWarn, memDanger }
+  }
 
   // —— 持久化 ——
   const persist = useCallback(async () => {
@@ -201,7 +207,7 @@ export function App() {
       for (const p of hits) {
         list.push({
           kind: 'port', protocol: p.protocol, address: `${p.address}:${p.port}`,
-          name: p.command || shortName(p.name), pid: p.pid,
+          name: p.command || shortName(p.name), pid: p.pid, killCommand: Boolean(killPort),
           proc: { ...p, command: p.command || p.name, rss: 0, pcpu: 0 },
         })
       }
@@ -307,10 +313,10 @@ export function App() {
   killRef.current = showKillDialog
 
   /** 进程行右键：结束进程（danger）/ 复制 PID / 复制命令行 / 收藏置顶 */
-  const rowMenu = useCallback((event, proc) => {
+  const rowMenu = useCallback((anchor, proc, isCurrent = () => true) => {
     const fav = st.favs.has(proc.pid)
-    window.PluginKit.openMenu(
-      event,
+    return window.PluginKit.openMenu(
+      anchor,
       [
         ['fav', fav ? '取消置顶' : '收藏置顶'],
         ['copy-pid', '复制 PID', { hint: String(proc.pid) }],
@@ -319,8 +325,12 @@ export function App() {
         ['kill', '结束进程', { danger: true }],
       ],
       (key) => {
+        if (!isCurrent()) {
+          kitRef.current?.toast('该行已变化，请重新选择', 'info')
+          return
+        }
         if (key === 'fav') {
-          fav ? st.favs.delete(proc.pid) : st.favs.add(proc.pid)
+          st.favs.has(proc.pid) ? st.favs.delete(proc.pid) : st.favs.add(proc.pid)
           void persistRef.current()
           updateProcTableRef.current()
         }
@@ -328,11 +338,39 @@ export function App() {
         if (key === 'copy-cmd') void kitRef.current?.copy(proc.command).catch(() => {})
         if (key === 'kill') killRef.current(proc)
       },
-      { align: 'end' },
+      { align: 'end', ariaLabel: `进程 ${proc.pid} 操作` },
     )
   }, [st])
   const rowMenuRef = useRef(rowMenu)
   rowMenuRef.current = rowMenu
+
+  const openQuickRowMenu = (anchor, row) => {
+    if (!anchor) return
+    const proc = row.proc
+    const menu = rowMenu(anchor, proc, () => {
+      if (!anchor.isConnected || modeRef.current !== 'quick' || st.error) return false
+      if (row.kind === 'port') {
+        return st.ports.some(port => port.pid === proc.pid && port.protocol === row.protocol &&
+          `${port.address}:${port.port}` === row.address && (port.command || port.name) === proc.command && port.user === proc.user)
+      }
+      return st.procs.some(current => current.pid === proc.pid && current.command === proc.command && current.user === proc.user)
+    })
+    quickMenuRef.current = { anchor, menu }
+  }
+
+  useEffect(() => {
+    const active = quickMenuRef.current
+    if (!active?.menu?.isConnected) {
+      quickMenuRef.current = null
+    } else if (mode !== 'quick' || !active.anchor.isConnected) {
+      PluginKit.closeMenu({ restoreFocus: false })
+      quickMenuRef.current = null
+    }
+  }, [mode, quickRows, st.error])
+
+  useEffect(() => () => {
+    if (quickMenuRef.current?.menu?.isConnected) PluginKit.closeMenu({ restoreFocus: false })
+  }, [])
 
   // —— 桌面：进程表 / 端口表（PluginKit.dataTable 等价触发）——
   const procPaneRef = useRef(null)
@@ -740,48 +778,6 @@ export function App() {
   }
   const onInterval = (e) => { void applyInterval(e.target.value) }
 
-  const renderQuickRows = () => {
-    return quickRows.map((r) => {
-      if (r.kind === 'empty-text') return <div className="pk-empty-state" key={r.kind}>{r.text}</div>
-      if (r.kind === 'process-head') return (
-        <div className="sg-row36 sg-process-columns sg-row-head sg-process-head" key={r.kind}>
-          <span>PID</span><span>进程</span><span>CPU</span><span>内存</span><span>操作</span>
-        </div>
-      )
-      if (r.kind === 'head') return <div className="sg-row36 sg-row-head" key={r.kind}>{r.text}</div>
-      if (r.kind === 'kill-all') {
-        return (
-          <div className="sg-row36 sg-kill-cmd" key={r.kind}>
-            <span className="pk-muted mono">kill</span>
-            <span className="mono">{`:${r.port}`}</span>
-            <span className="name">{`结束占用端口的 ${r.count} 个进程`}</span>
-            <button className="pk-btn pk-btn-danger pk-btn-sm" type="button"
-              onClick={() => { void killPortOccupants(r.port, r.procs) }}>全部结束</button>
-          </div>
-        )
-      }
-      if (r.kind === 'port') {
-        return (
-          <div className="sg-row36 sg-port-row" key={`${r.pid}-${r.protocol}-${r.address}`}>
-            <span className="pk-muted mono">{r.protocol}</span>
-            <span className="mono">{r.address}</span>
-            <span className="name">{r.name}</span>
-            <span className="num">{`#${r.pid}`}</span>
-            <button className="pk-btn pk-btn-danger pk-btn-sm" type="button" onClick={() => killRef.current(r.proc)}>结束</button>
-          </div>
-        )
-      }
-      return (
-        <div className="sg-row36 sg-process-columns sg-process-row" key={r.pid}>
-          <span className="num pk-muted">{`#${r.pid}`}</span>
-          <span className="name" title={r.proc.command}>{r.name}</span>
-          <span className="num">{r.cpu}</span>
-          <span className="num">{r.mem}</span>
-          <button className="pk-btn pk-btn-danger pk-btn-sm" type="button" onClick={() => killRef.current(r.proc)}>结束</button>
-        </div>
-      )
-    })
-  }
   const cpuLast = st.cpuRing.items.at(-1)
   const memLast = st.memRing.items.at(-1)
 
@@ -792,7 +788,10 @@ export function App() {
         <div className="sg-quick-list" id="q-list">
           {mode === 'quick' && st.error ? (
             <div className="sg-error">{`采样失败：${st.error}\n请确认宿主已授权 sys.inspect 权限`}</div>
-          ) : renderQuickRows()}
+          ) : (
+            <QuickRows rows={quickRows} onOpenMenu={openQuickRowMenu}
+              onKillProcess={showKillDialog} onKillPort={killPortOccupants} />
+          )}
         </div>
         <div className="sg-quick-spark" id="q-spark">
           <div className="sg-quick-metric">
@@ -804,10 +803,10 @@ export function App() {
             <canvas ref={quickMemRef} aria-hidden="true"></canvas>
           </div>
           <span className="sg-quick-procs" id="q-procs">{st.sampledAt ? `${st.procs.length} 进程` : ''}</span>
-          <MoreMenu ariaLabel="进程与端口选项" buttonClassName="pk-btn-sm" items={[
-            { key: 'refresh', label: '刷新', onSelect: () => void refresh() },
-            { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
-          ]} />
+          <div className="pk-float-tools" role="group" aria-label="采样操作">
+            <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void refresh()}>刷新</button>
+            {mode === 'quick' && <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />}
+          </div>
         </div>
       </section>
 
@@ -842,7 +841,7 @@ export function App() {
               },
             ]}
           />
-          {mode === 'shell' && <SettingsGear onClick={() => setSettingsOpen(true)} />}
+          {mode === 'shell' && <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />}
         </header>
         <div className="sg-body" id="tab-body">
           {mode === 'shell' && st.error ? (
@@ -951,7 +950,7 @@ export function App() {
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        settings={settings}
+        settings={{ ...settings, ...thresholds() }}
         onChange={(key, value) => {
           setSettings((prev) => ({ ...prev, [key]: value }))
           kitRef.current?.setPref(key, value)

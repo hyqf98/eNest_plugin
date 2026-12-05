@@ -1,11 +1,12 @@
 /**
- * Cron 工具主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
- * 表达式解析核心 core.mjs（parseExpression/nextFire/describe/parseCrontabLine…）原样复用；
- * 原生 <select>（时区）保留，plugin-kit upgradeSelects 自动接管；
- * 复选/分段仍为原生按钮（aria-pressed + .active 类驱动，样式不变）。
+ * Cron 工具主界面：表达式编辑、预设与执行时间预览。
+ * 工具栏和设置共用预览偏好，表达式解析与时间计算由 core.mjs 提供。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   DOMAINS,
   PRESETS,
@@ -15,13 +16,14 @@ import {
   describe,
   parseCrontabLine,
 } from '../js/core.mjs'
-import { MoreMenu } from '../ui/index.jsx'
-
-const api = window.enest || window.zapi
-
 const PRESET_KEY = 'cron_presets_v1'
+const TZ_KEY = 'cron_tz_preview'
+const COUNT_KEY = 'cron_preview_count'
 const BUILTIN_TAG = 'builtin'
 const pad = (n) => String(n).padStart(2, '0')
+const { SettingsFrame, SettingsGroup, SettingsSelect } = createToolSettings(React, UI)
+const { MoreMenu } = UI
+const PREVIEW_COUNTS = [5, 10, 20]
 
 /** 由值集合反推单域简洁写法（与原版相同） */
 function canonicalField(set, domain) {
@@ -43,6 +45,8 @@ export function App() {
   const [fieldValues, setFieldValues] = useState({}) // key → 手动输入
   const [previewCount, setPreviewCount] = useState(10)
   const [timezone, setTimezone] = useState('local')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [preferencesReady, setPreferencesReady] = useState(false)
   const [userPresets, setUserPresets] = useState([])
   const [crontabText, setCrontabText] = useState('')
   const [crontabStatus, setCrontabStatus] = useState('')
@@ -108,6 +112,20 @@ export function App() {
   const setField = useCallback((key, value) => {
     setFieldValues((prev) => ({ ...prev, [key]: value }))
   }, [])
+
+  async function updatePreview(key, value) {
+    const kit = kitRef.current
+    if (!kit || !preferencesReady) return
+    try {
+      await kit.save(key, String(value))
+      await kit.flush()
+      if (kitRef.current !== kit) return
+      if (key === TZ_KEY) setTimezone(value)
+      else setPreviewCount(Number(value))
+    } catch {
+      kit.toast('无法保存 Cron 预览设置', 'error')
+    }
+  }
 
   const applyExpressionToFields = useCallback((source, seconds) => {
     let parsed
@@ -228,17 +246,21 @@ export function App() {
     void (async () => {
       await kit.ready
       if (!alive) return
-      const saved = await kit.load(PRESET_KEY, null)
+      const [saved, savedZone, rawCount] = await Promise.all([
+        kit.load(PRESET_KEY, null), kit.load(TZ_KEY, kit.settings.timezone), kit.load(COUNT_KEY, kit.settings.previewCount),
+      ])
+      if (!alive) return
       if (Array.isArray(saved)) setUserPresets(saved.slice(0, 100))
       const seconds = Boolean(kit.settings.withSeconds)
       setWithSeconds(seconds)
-      if (kit.settings.timezone === 'UTC') setTimezone('UTC')
-      const savedCount = Number(kit.settings.previewCount)
-      setPreviewCount([5, 10, 20].includes(savedCount) ? savedCount : 10)
+      if (savedZone === 'UTC') setTimezone('UTC')
+      const savedCount = Number(rawCount)
+      setPreviewCount(PREVIEW_COUNTS.includes(savedCount) ? savedCount : 10)
+      setPreferencesReady(true)
       if (!stateRef.current.expression) setExpression('*/5 * * * *')
       /* 域输入留空（显示为 *），与原版 rebuildFields() 的初始空值一致 */
-    })()
-    return () => { alive = false }
+    })().catch(() => { if (alive) kit.toast('无法读取 Cron 设置', 'error') })
+    return () => { alive = false; kit.destroy(); if (kitRef.current === kit) kitRef.current = null }
   }, [])
 
   const copyExpression = useCallback(() => {
@@ -247,17 +269,6 @@ export function App() {
 
   return (
     <main className="cron-app">
-      <header className="topbar">
-        <div className="toolbar">
-          <div className="segmented" id="seconds-switch" role="group" aria-label="域模式">
-            <button id="mode-5" type="button" className={withSeconds ? '' : 'active'} aria-pressed={!withSeconds}
-              onClick={() => { setWithSeconds(false); applyExpressionToFields(expression, false) }}>5 域</button>
-            <button id="mode-6" type="button" className={withSeconds ? 'active' : ''} aria-pressed={withSeconds}
-              onClick={() => { setWithSeconds(true); applyExpressionToFields(expression, true) }}>6 域（秒）</button>
-          </div>
-        </div>
-      </header>
-
       <section className="workbench">
         {/* 预设库侧栏（桌面形态） */}
         <aside className="presets shell-only" id="presets" aria-label="预设库">
@@ -267,16 +278,19 @@ export function App() {
           </div>
           <ul id="preset-list" className="preset-list">
             {PRESETS.map((p, i) => (
-              <li key={`b${i}`} data-preset={`b${i}`} title={p.expr} onClick={() => onPresetClick(p)}>
-                <span className="name">{p.name}</span><span className="expr">{p.expr}</span>
+              <li key={`b${i}`} data-preset={`b${i}`}>
+                <button type="button" className="preset-action" title={p.expr} onClick={() => onPresetClick(p)}>
+                  <span className="name">{p.name}</span><span className="expr">{p.expr}</span>
+                </button>
               </li>
             ))}
             {userPresets.map((p, i) => (
-              <li key={`u${i}`} data-preset={`u${i}`} title={p.expr} onClick={() => onPresetClick(p)}>
-                <span className="name">{p.name}</span>
+              <li key={`u${i}`} data-preset={`u${i}`}>
+                <button type="button" className="preset-action" title={p.expr} onClick={() => onPresetClick(p)}>
+                  <span className="name">{p.name}</span><span className="expr">{p.expr}</span>
+                </button>
                 <button type="button" className="del" data-del-preset={i} aria-label={`删除 ${p.name}`}
                   onClick={(e) => { e.stopPropagation(); deletePreset(i) }}>×</button>
-                <span className="expr">{p.expr}</span>
               </li>
             ))}
           </ul>
@@ -294,7 +308,16 @@ export function App() {
         <section className="builder">
           {/* 表达式行 */}
           <div className="field">
-            <label htmlFor="expression">Cron 表达式</label>
+            <div className="expression-head">
+              <label htmlFor="expression">Cron 表达式</label>
+              <div className="toolbar pk-float-tools" id="seconds-switch" role="group" aria-label="表达式选项">
+                <button id="mode-5" type="button" className={withSeconds ? '' : 'active'} aria-pressed={!withSeconds}
+                  onClick={() => { setWithSeconds(false); applyExpressionToFields(expression, false) }}>5 域</button>
+                <button id="mode-6" type="button" className={withSeconds ? 'active' : ''} aria-pressed={withSeconds}
+                  onClick={() => { setWithSeconds(true); applyExpressionToFields(expression, true) }}>6 域（秒）</button>
+                <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+              </div>
+            </div>
             <div className="expr-row">
               <input id="expression" className="mono" spellCheck="false" placeholder="*/5 * * * *"
                 value={expression} onInput={(e) => setExpression(e.target.value)} />
@@ -331,20 +354,14 @@ export function App() {
               <h2>未来执行 <span id="upcoming-count" className="mono">{fireRows ? `· 未来 ${fireRows.length} 次` : ''}</span></h2>
               <div className="preview-controls">
                 <div className="segmented compact" id="count-switch" role="group" aria-label="预览次数">
-                  {[5, 10, 20].map((count) => (
+                  {PREVIEW_COUNTS.map((count) => (
                     <button key={count} type="button" data-count={count}
                       className={previewCount === count ? 'active' : ''} aria-pressed={previewCount === count}
-                      onClick={() => {
-                        setPreviewCount(count)
-                        void api?.storage?.set?.('cron_preview_count', String(count)).catch?.(() => {})
-                      }}>{count} 次</button>
+                      disabled={!preferencesReady} onClick={() => void updatePreview(COUNT_KEY, count)}>{count} 次</button>
                   ))}
                 </div>
-                <select id="timezone" aria-label="预览时区" value={timezone}
-                  onChange={(e) => {
-                    setTimezone(e.target.value)
-                    void api?.storage?.set?.('cron_tz_preview', e.target.value).catch?.(() => {})
-                  }}>
+                <select id="timezone" aria-label="预览时区" value={timezone} disabled={!preferencesReady}
+                  onChange={(e) => void updatePreview(TZ_KEY, e.target.value)}>
                   <option value="local">本地时区</option>
                   <option value="UTC">UTC</option>
                 </select>
@@ -399,6 +416,15 @@ export function App() {
           </section>
         </section>
       </section>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Cron 设置">
+        <SettingsGroup title="执行时间预览">
+          <SettingsSelect label="预览时区" note="只改变显示时区，不改变计划的计算基准。" value={timezone}
+            choices={[[ 'local', '本地时区' ], [ 'UTC', 'UTC' ]]} disabled={!preferencesReady}
+            onChange={(value) => void updatePreview(TZ_KEY, value)} />
+          <SettingsSelect label="预览次数" value={previewCount} choices={PREVIEW_COUNTS.map(value => [value, `${value} 次`])}
+            disabled={!preferencesReady} onChange={(value) => void updatePreview(COUNT_KEY, value)} />
+        </SettingsGroup>
+      </SettingsFrame>
     </main>
   )
 }

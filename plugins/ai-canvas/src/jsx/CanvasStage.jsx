@@ -17,7 +17,7 @@ import { useAlignGuides } from './hooks/useAlignGuides.jsx'
 const nodeTypes = { registry: RegistryNode }
 const edgeTypes = { handdrawn: HandDrawnEdge }
 
-export function CanvasStage({ nodes, edges, onNodesChange, onEdgesChange, onConnect, onConnectEnd,
+export function CanvasStage({ nodes, edges, paper, onNodesChange, onEdgesChange, onConnect, onConnectEnd,
   actions, runningEdges, mode, readOnly, nodesRef, onDropNode, ghost,
   onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu }) {
 
@@ -79,6 +79,7 @@ export function CanvasStage({ nodes, edges, onNodesChange, onEdgesChange, onConn
           <ReactFlow
             nodes={nodes}
             edges={edges}
+            colorMode={paper === 'dark' || paper === 'board' ? 'dark' : 'light'}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
@@ -117,7 +118,8 @@ export function CanvasStage({ nodes, edges, onNodesChange, onEdgesChange, onConn
             proOptions={{ hideAttribution: false }}
           >
             <Background variant={BackgroundVariant.Dots} gap={26} size={1.6} color="var(--ac-grid)" className="ac-paper-grid" />
-            <MiniMap pannable zoomable className="ac-minimap" nodeColor={() => 'var(--ac-minimap-node)'} maskColor="var(--ac-minimap-mask)" />
+            <MiniMap pannable zoomable className="ac-minimap" bgColor="var(--ac-card)"
+              nodeColor="var(--ac-minimap-node)" maskColor="var(--ac-minimap-mask)" />
             <ViewportPortal>{guides.guideElements}{ghost && <ConnectionGhost {...ghost} />}</ViewportPortal>
           </ReactFlow>
         </RunningEdgesContext.Provider>

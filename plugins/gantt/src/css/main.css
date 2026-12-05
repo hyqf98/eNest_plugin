@@ -78,11 +78,14 @@
 
 .gt-app > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
   flex: none;
 }
+
+:root { --wash: var(--surface-2, Canvas); }
 
 .gt-plan-title {
   display: flex;
@@ -99,7 +102,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 260px;
+  max-width: min(45vw, 420px);
 }
 
 .gt-plan-meta {
@@ -108,12 +111,13 @@
   white-space: nowrap;
 }
 
-.gt-toolbar-spacer { flex: 1 1 auto; }
+.gt-app .gt-tools { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 
 .gt-toolbar-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
 }
 
 .gt-chip {
@@ -983,6 +987,7 @@
 /* ---------- 底部状态栏 ---------- */
 
 .gantt-foot {
+  flex-wrap: wrap;
   flex: none;
   display: flex;
   align-items: center;

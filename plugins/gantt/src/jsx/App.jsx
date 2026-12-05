@@ -3,7 +3,10 @@
  * 状态（gantt_v1）经 kit.load/save 持久化；mutation api 同时供 UI 与 MCP
  * handler 复用（同一持久化路径）。MCP 注册不等页面可见（todos 模式）。
  */
+import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   STORE_KEY, emptyState, validateState, makeTask, makePlan, summarize,
   flattenTasks, planStats, todayStr, addDays, genId, autoSchedule
@@ -12,12 +15,16 @@ import { DEFAULT_WIDTHS } from '../js/timeScale.mjs'
 import { GanttChart } from './GanttChart.jsx'
 import { PlanSidebar } from './PlanSidebar.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
-import { PromptDialog } from '../ui/index.jsx'
+import * as UI from '../ui/index.jsx'
 import { registerGanttMcp } from '../js/mcp.mjs'
 import { exportPlanXlsx } from '../js/exportXlsx.mjs'
 import { exportPlanHtml } from '../js/exportHtml.mjs'
 
 const GRAN_LABELS = { day: '日', week: '周', month: '月' }
+const { PromptDialog } = UI
+const { SettingsFrame, SettingsGroup, SettingsSelect, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
+const VIEW_DEFAULTS = { initialScale: 'day', showTips: true }
+const normalizeView = value => ({ initialScale: Object.hasOwn(GRAN_LABELS, value.initialScale) ? value.initialScale : 'day', showTips: value.showTips !== false })
 
 export function App() {
   const kitRef = useRef(null)
@@ -28,10 +35,19 @@ export function App() {
   const [state, setState] = useState(null)
   const [granularity, setGranularity] = useState('day')
   const [dayWidth, setDayWidth] = useState(DEFAULT_WIDTHS.day)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const preferences = usePreferences('gantt.viewPreferences', VIEW_DEFAULTS, normalizeView)
+  const initialScale = preferences.value.initialScale
   const [dialog, setDialog] = useState(null) // null | {task} | {defaults}
   // 单行文本输入（重命名、改时长）：window.prompt 在 Electron 渲染进程里恒返回 null，统一走 PromptDialog
   const [prompt, setPrompt] = useState(null) // null | {title, defaultValue, resolve}
   const mcpApiRef = useRef(null)
+
+  useEffect(() => {
+    if (!preferences.ready) return
+    setGranularity(initialScale)
+    setDayWidth(DEFAULT_WIDTHS[initialScale])
+  }, [preferences.ready, initialScale])
 
   /* ---------- 载入 ---------- */
   useEffect(() => {
@@ -343,23 +359,28 @@ export function App() {
             {stats.leaves} 项任务 · {stats.progress}%{stats.milestones ? ` · ${stats.milestones} 里程碑` : ''}
           </span>
         </div>
-        <div className="gt-toolbar-spacer" />
-        <div className="gt-toolbar-group" role="group" aria-label="时间粒度">
-          {Object.entries(GRAN_LABELS).map(([key, label]) => (
-            <button key={key}
-              className={`pk-btn pk-btn-sm gt-gran${granularity === key ? ' is-active' : ''}`}
-              onClick={() => {
-                setGranularity(key)
-                setDayWidth(DEFAULT_WIDTHS[key])
-              }}
-              aria-pressed={granularity === key}>
-              {label}
-            </button>
-          ))}
+        <div className="gt-tools pk-float-tools" role="group" aria-label="计划操作">
+          <div className="gt-toolbar-group" role="group" aria-label="时间粒度">
+            {Object.entries(GRAN_LABELS).map(([key, label]) => (
+              <button type="button" key={key}
+                className={`pk-btn pk-btn-sm gt-gran${granularity === key ? ' is-active' : ''}`}
+                onClick={() => {
+                  setGranularity(key)
+                  setDayWidth(DEFAULT_WIDTHS[key])
+                }}
+                aria-pressed={granularity === key}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <UI.MoreMenu ariaLabel="更多计划操作" items={[
+            { key: 'excel', label: '导出 Excel', onSelect: () => doExport(plan, 'xlsx') },
+            { key: 'html', label: '导出 HTML', onSelect: () => doExport(plan, 'html') },
+            { sep: true },
+            { key: 'settings', label: '甘特图设置', onSelect: () => setSettingsOpen(true) },
+          ]} />
+          <button type="button" className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => openNewTask()}>+ 新建任务</button>
         </div>
-        <button className="pk-btn pk-btn-sm" onClick={() => doExport(plan, 'xlsx')}>导出 Excel</button>
-        <button className="pk-btn pk-btn-sm" onClick={() => doExport(plan, 'html')}>导出 HTML</button>
-        <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => openNewTask()}>+ 新建任务</button>
       </header>
 
       <div className="gt-body">
@@ -383,8 +404,15 @@ export function App() {
         {stats.status.overdue > 0 && <span className="gt-foot-warn">{stats.status.overdue} 已逾期</span>}
         {violations > 0 && <span className="gt-foot-warn">{violations} 依赖冲突</span>}
         <span style={{ flex: 1 }} />
-        <span>拖动条移动 · 拖两端改期 · 拖条尾圆点连线 · 右键更多 · ⌘Z 撤销</span>
+        {preferences.value.showTips && <span>拖动条移动 · 拖两端改期 · 拖条尾圆点连线 · 右键更多 · ⌘Z 撤销</span>}
       </footer>
+
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="甘特图设置" status={preferences.status}>
+        <SettingsGroup title="图表视图">
+          <SettingsSelect label="默认时间粒度" note="打开时的时间刻度，不更改任务日期。" value={initialScale} choices={Object.entries(GRAN_LABELS).map(([value, label]) => [value, `按${label}`])} disabled={!preferences.ready} onChange={value => preferences.setPreference('initialScale', value)} />
+          <SettingsSwitch label="显示操作提示" note="在状态栏显示拖动和连接依赖的方法。" checked={preferences.value.showTips} disabled={!preferences.ready} onChange={value => preferences.setPreference('showTips', value)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       <TaskDialog
         open={dialog !== null}

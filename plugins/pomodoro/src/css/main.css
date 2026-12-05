@@ -3,6 +3,7 @@
         --line: var(--border, #e0e5e3);
         --paper: var(--surface, #fff);
         --paper-2: var(--surface-2, #eef2f0);
+        --wash: var(--paper-2);
         --muted: var(--text-2, #77847e);
         --ink: var(--text, #26302c);
         --focus: var(--accent, #598774);
@@ -89,7 +90,7 @@
       }
       .workspace {
         display: grid;
-        grid-template-columns: minmax(340px, 1fr) minmax(300px, 0.85fr);
+        grid-template-columns: minmax(0, 1fr) minmax(300px, .9fr);
         flex: 1;
         min-height: 0;
       }
@@ -98,7 +99,7 @@
         flex-direction: column;
         align-items: center;
         overflow: auto;
-        padding: 26px 25px 16px;
+        padding: clamp(12px, 2.2vw, 24px) clamp(10px, 2.2vw, 24px) 14px;
       }
       .task-input {
         width: min(400px, 100%);
@@ -117,41 +118,12 @@
       .task-input::placeholder {
         color: var(--muted);
       }
-      /* 阶段分段控件 */
-      .segmented {
-        display: inline-flex;
-        padding: 3px;
-        gap: 2px;
-        border-radius: 9px;
-        background: var(--paper-2);
-        border: 1px solid var(--line);
-        margin: 18px 0 14px;
-      }
-      .segmented button {
-        font-size: 12px;
-        /* 与 pk-segmented-item / pk-btn-sm 一致的 24px 次要档（原 26px 是自定中间值）。 */
-        min-height: 24px;
-        padding: 2px 14px;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--muted);
-      }
-      .segmented button:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--ink) 6%, transparent);
-        border-color: transparent;
-      }
-      .segmented button.active {
-        color: var(--ink);
-        font-weight: 600;
-        background: var(--paper);
-        box-shadow: var(--shadow-1);
-      }
       .clock {
         width: 236px;
         height: 236px;
+        flex: none;
         position: relative;
-        margin: 4px 0 18px;
+        margin: 16px 0 12px;
       }
       .clock svg {
         width: 100%;
@@ -186,8 +158,9 @@
         color: var(--ink);
       }
       #status {
-        font-size: 12px;
-        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
       }
       #cycle {
         font-size: 11px;
@@ -203,49 +176,23 @@
       .primary {
         background: var(--focus);
         border-color: var(--focus);
-        color: white;
+        color: var(--accent-contrast, #fff);
         min-width: 145px;
         font-weight: 600;
         padding: 8px 20px;
       }
-      .primary:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--focus) 86%, #fff);
-        border-color: color-mix(in srgb, var(--focus) 86%, #fff);
+      .primary:is(:hover, :active):not(:disabled) {
+        background: var(--focus);
+        border-color: var(--accent-contrast, #fff);
       }
-      .presets {
-        display: flex;
-        gap: 8px;
-        margin: 20px 0 12px;
-      }
-      .presets button {
-        min-height: 24px;
-        font-size: 12px;
-        padding: 2px 12px;
-      }
-      .presets button.chosen {
-        border-color: var(--focus);
-        color: var(--focus);
-        font-weight: 600;
-        background: var(--focus-soft);
-      }
-      .configuration {
-        display: flex;
-        gap: 10px;
-        justify-content: center;
-        flex-wrap: wrap;
-      }
-      .configuration label {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        font-size: 11px;
+      .duration-plan {
+        margin-top: 10px;
+        min-height: 28px;
+        padding: 3px 9px;
+        background: transparent;
+        border-color: transparent;
         color: var(--muted);
-      }
-      .configuration input {
-        width: 64px;
-        padding: 2px 6px;
-        text-align: center;
-        font-variant-numeric: tabular-nums;
+        font-size: 12px;
       }
       /* 快捷键提示条 */
       .keys {
@@ -278,7 +225,7 @@
       /* —— 右侧：记录与统计 —— */
       .journal {
         border-left: 1px solid var(--line);
-        padding: 22px 25px;
+        padding: clamp(12px, 2.2vw, 24px);
         display: flex;
         flex-direction: column;
         min-height: 0;
@@ -300,7 +247,7 @@
       /* 统计摘要条：大数字阶梯 */
       .stats {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 10px;
         padding: 20px 0 16px;
       }
@@ -443,24 +390,16 @@
       [data-mode='quick'] .workspace {
         grid-template-columns: 1fr;
       }
-      [data-mode='quick'] .focus-panel {
-        padding: 0 15px 15px;
-      }
+      [data-mode='quick'] .focus-panel { padding: 10px 15px 15px; }
       [data-mode='quick'] .clock {
-        height: 172px;
-        width: 172px;
+        width: clamp(136px, 50vh, 196px);
+        height: auto;
+        aspect-ratio: 1;
         margin: 0 0 10px;
       }
       [data-mode='quick'] #time {
         font-size: 40px;
       }
-      [data-mode='quick'] .segmented {
-        margin: 10px 0 8px;
-      }
-      [data-mode='quick'] .presets {
-        margin: 12px 0 8px;
-      }
-      [data-mode='quick'] .keys,
       [data-mode='quick'] .hint {
         margin-top: 8px;
       }

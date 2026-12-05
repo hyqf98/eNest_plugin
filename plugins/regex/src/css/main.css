@@ -58,7 +58,7 @@ input:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: color-
 input:disabled, textarea:disabled { opacity: 0.45; }
 h1, h2, p { margin: 0; }
 .mono { font-family: var(--mono-font); font-variant-numeric: tabular-nums; }
-label {
+label, .field-label {
   display: block;
   font-size: 12px;
   font-weight: 600;
@@ -93,22 +93,26 @@ label {
 /* ── 双栏工作区 ── */
 .workbench {
   display: grid;
-  grid-template-columns: minmax(320px, 5fr) minmax(0, 6fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: 0;
 }
-.pane { min-height: 0; overflow: auto; }
+.pane { min-width: 0; min-height: 0; overflow: auto; }
 .pane-input {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px;
+  container: regex-input / inline-size;
+  gap: 10px;
+  padding: 10px 12px;
   border-right: 1px solid var(--line);
 }
+.field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.field-head label { margin-bottom: 0; }
+.field-head .pk-btn { min-height: 24px; padding: 0 6px; white-space: nowrap; }
 .pane-result {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 16px 16px;
+  padding: 10px 12px 12px;
 }
 
 /* ── 表达式 ── */
@@ -140,6 +144,7 @@ label {
 }
 
 /* ── 标志位：字符 + 名称双列，展开即说明 ── */
+.flags-picker { display: none; }
 .flags { display: flex; flex-wrap: wrap; gap: 6px; }
 .flags button {
   display: inline-flex;
@@ -174,7 +179,6 @@ label {
   font-size: 13px;
   line-height: 1.7;
 }
-.sample-fill { margin-top: 6px; font-size: 12px; }
 
 /* ── 替换 ── */
 .replace-row { display: flex; gap: 6px; }
@@ -394,15 +398,30 @@ label {
 .cheat-table td:last-child { color: var(--text-2, #6b7686); }
 
 /* ── Quick 紧凑形态 ── */
-html[data-mode="quick"] .regex-app { grid-template-rows: minmax(0, 1fr); }
-html[data-mode="quick"] .topbar { display: none; }
+.regex-pane-switch { display: none; }
+html[data-mode="quick"] .topbar { padding: 5px 10px; }
+html[data-mode="quick"] .regex-pane-switch { display: flex; gap: 4px; }
 html[data-mode="quick"] .workbench { grid-template-columns: minmax(0, 1fr); }
 html[data-mode="quick"] .pane-input { border-right: 0; padding: 10px 12px; gap: 10px; }
-html[data-mode="quick"] .pane-result { display: none; }
+html[data-mode="quick"] .regex-app[data-compact-pane="input"] .pane-result,
+html[data-mode="quick"] .regex-app[data-compact-pane="result"] .pane-input { display: none; }
 html[data-mode="quick"] #pattern { font-size: 13px; min-height: 32px; resize: none; }
 html[data-mode="quick"] #samples { font-size: 12px; min-height: 88px; resize: none; }
 html[data-mode="quick"] .replace-output { max-height: 96px; }
 html[data-mode="quick"] .drawer { inset: 0; width: 100vw; border-radius: 0; }
+
+@media (max-width: 570px) {
+  html[data-mode="shell"] .regex-pane-switch { display: flex; flex-wrap: wrap; gap: 4px; }
+  html[data-mode="shell"] .regex-app .workbench { grid-template-columns: minmax(0, 1fr); }
+  html[data-mode="shell"] .regex-app[data-compact-pane="input"] .pane-result,
+  html[data-mode="shell"] .regex-app[data-compact-pane="result"] .pane-input { display: none; }
+  .pane-input { border-right: 0; }
+}
+
+@container regex-input (max-width: 480px) {
+  .flags-inline { display: none; }
+  .flags-picker { display: block; }
+}
 
 /* ── 降级与动效尊重 ── */
 @supports not (backdrop-filter: blur(1px)) {

@@ -20,8 +20,8 @@ import {
   HIGHLIGHT_LINE_LIMIT,
 } from '../js/core.mjs'
 import { queryJson, jsonStats, toTypeScript } from '../js/extra.mjs'
-import { MoreMenu } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
 const esc = PluginKit.escape
@@ -793,43 +793,46 @@ export function App() {
   return (
     <main className="json-workspace">
       <header className="app-head">
+        <h1 className="shell-only">JSON 工具</h1>
         <div className="quick-switch">
           <button id="show-source" aria-pressed={editor === 'source'} onClick={() => setEditor('source')}>原文</button>
           <button id="show-result" aria-pressed={editor === 'result'} onClick={() => setEditor('result')}>结果</button>
         </div>
-      </header>
-      <div className="toolbar" role="toolbar" aria-label="JSON 操作">
-        <div className="segmented" id="mode-switch" role="tablist" aria-label="处理模式">
-          {[
-            ['format', '格式化'],
-            ['minify', '压缩'],
-            ['sort', '键排序'],
-            ['check', '校验'],
-            ['escape', '转义'],
-            ['unescape', '反转义'],
-          ].map(([action, label]) => (
-            <button key={action} data-action={action} className={mode === action ? 'active' : ''} aria-pressed={mode === action}
-              onClick={() => transform(action)}>{label}</button>
-          ))}
+        <div className="toolbar pk-float-tools" role="group" aria-label="JSON 操作">
+          <div className="segmented" id="mode-switch" role="group" aria-label="处理模式">
+            {[
+              ['format', '格式化'],
+              ['minify', '压缩'],
+              ['check', '校验'],
+            ].map(([action, label]) => (
+              <button key={action} data-action={action} className={mode === action ? 'active' : ''} aria-pressed={mode === action}
+                onClick={() => transform(action)}>{label}</button>
+            ))}
+          </div>
+          <MoreMenu ariaLabel="更多 JSON 操作" buttonClassName="pk-btn-sm" items={[
+            ...[['sort', '键排序'], ['escape', '转义'], ['unescape', '反转义']].map(([action, label]) => ({
+              key: action, label, hint: mode === action ? '当前' : undefined, onSelect: () => transform(action),
+            })),
+            'sep',
+            { key: 'clear', label: '清空', onSelect: clearAll },
+          ]} />
+          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         </div>
-        <label className="indent-pick" htmlFor="indent">
-          缩进
-          <select id="indent" value={indent} onChange={(e) => setIndent(e.target.value)}>
-            <option value="2">2 空格</option>
-            <option value="4">4 空格</option>
-            <option value="tab">Tab</option>
-          </select>
-        </label>
-        <span className="tool-gap"></span>
-        <button id="paste" className="ghost" onClick={() => void paste()}>粘贴</button>
-        <button id="clear" className="ghost" onClick={clearAll}>清空</button>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-      </div>
+      </header>
       <div id="error" role="alert">{errorText}</div>
       <section className="editors">
         <div className="source-pane">
           <div className="pane-head">
             <label htmlFor="input">输入</label><span id="input-size">{inputSize}</span>
+            <label className="indent-pick" htmlFor="indent">
+              缩进
+              <select id="indent" value={indent} onChange={(e) => setIndent(e.target.value)}>
+                <option value="2">2 空格</option>
+                <option value="4">4 空格</option>
+                <option value="tab">Tab</option>
+              </select>
+            </label>
+            <button id="paste" className="ghost" onClick={() => void paste()}>粘贴</button>
           </div>
           <textarea
             id="input"

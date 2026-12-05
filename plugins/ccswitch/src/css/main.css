@@ -539,13 +539,18 @@ canvas { width: 100%; display: block; }
 .toast .undo-btn { flex: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
-/* ================ 响应式：窄窗侧栏收窄 + 抽屉全宽 ================ */
+/* ================ 响应式：窄窗内容侧导航 + 抽屉全宽 ================ */
+.cc-compact-nav {
+  align-self: flex-start;
+  max-width: calc(100% - 24px); margin: 8px 12px 6px;
+}
+.cc-compact-nav > .pk-btn:not(.cc-nav-trigger) { flex: none; white-space: nowrap; }
+.cc-nav-trigger { min-width: 0; gap: 6px; }
+.cc-nav-app { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cc-nav-page { flex: none; color: var(--text-2); font-size: 11px; white-space: nowrap; }
+.cc-nav-menu [data-disabled] { opacity: 1; }
 .app { container-type: inline-size; }
 @container (max-width: 740px) {
-  :root { --nav-w: 52px; }
-  .nav { width: 52px; }
-  .nav-title, .nav-item .t, .nav-group[data-label]::before { display: none; }
-  .nav-foot { flex-direction: column; }
   .toolbar { flex-wrap: wrap; }
   .diff-row { grid-template-columns: 72px 1fr; }
   .diff-row .after { grid-column: 2; }

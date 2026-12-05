@@ -2,8 +2,14 @@
  * SettingsDialog —— 插件内设置弹框：主题四选一 / 粗糙度 / 纸面纹理
  * 纸面设置存插件私有存储；桌面工具开关复用宿主声明式插件设置。
  */
-import { Dialog, DialogContent, DialogTitle, DialogDescription, Segmented, Slider, Switch } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { THEMES, GRID_MODES, GRID_LABELS } from '../js/theme.mjs'
+
+const { SettingsFrame, SettingsGroup, SettingsRow } = createToolSettings(React, UI)
+const { Segmented, Slider, Switch } = UI
 
 export function SettingsFab({ onClick }) {
   return (
@@ -17,24 +23,14 @@ export function SettingsFab({ onClick }) {
 
 export function SettingsDialog({ open, onOpenChange, settings, setSettings, desktopEnabled, desktopPending, desktopStatus, desktopAvailable, onDesktopChange }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="db-settings" aria-label="画板设置">
-        <DialogTitle>画板设置</DialogTitle>
-        <DialogDescription>草稿纸质感与手绘风格，仅本插件内生效。</DialogDescription>
-
-        <div className="db-settings-row">
-          <span className="db-settings-label">桌面浮动工具</span>
-          <div>
+    <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" status={desktopStatus?.error ? { error: true, message: desktopStatus.error } : undefined}>
+      <SettingsGroup title="桌面组件">
+        <SettingsRow label="桌面浮动工具" note={desktopPending ? '正在切换…' : '不打开主窗口也能绘制；Esc 返回桌面操作，关闭浮动工具即停用。'}>
             <Switch aria-label="桌面浮动工具" checked={desktopEnabled} disabled={!desktopAvailable || desktopPending} onCheckedChange={onDesktopChange} />
-            <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6, margin: '6px 0 0' }}>
-              {desktopPending ? '正在切换…' : '不打开主窗口也能画草稿。选择工具开始绘制，Esc 返回桌面操作；关闭工具栏即停用。'}
-            </p>
-            {desktopStatus?.error && <p role="alert">{desktopStatus.error}</p>}
-          </div>
-        </div>
-
-        <div className="db-settings-row">
-          <span className="db-settings-label">纸感主题</span>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title="纸面与画笔">
+        <SettingsRow label="纸感主题" note="影响纸面和默认墨色，不改变宿主外观。">
           <div className="db-theme-grid" role="radiogroup" aria-label="纸感主题">
             {Object.values(THEMES).map((t) => (
               <button
@@ -52,10 +48,9 @@ export function SettingsDialog({ open, onOpenChange, settings, setSettings, desk
               </button>
             ))}
           </div>
-        </div>
+        </SettingsRow>
 
-        <div className="db-settings-row">
-          <span className="db-settings-label">手绘粗糙度</span>
+        <SettingsRow label="手绘粗糙度">
           <div className="db-settings-control">
             <Slider
               value={[settings.roughness]}
@@ -65,10 +60,9 @@ export function SettingsDialog({ open, onOpenChange, settings, setSettings, desk
             />
             <span className="db-settings-value">{settings.roughness === 0 ? '规整' : settings.roughness >= 1.75 ? '奔放' : settings.roughness.toFixed(2)}</span>
           </div>
-        </div>
+        </SettingsRow>
 
-        <div className="db-settings-row">
-          <span className="db-settings-label">纸面纹理</span>
+        <SettingsRow label="纸面纹理">
           <div className="db-settings-control">
             <Segmented
               value={settings.grid}
@@ -77,8 +71,8 @@ export function SettingsDialog({ open, onOpenChange, settings, setSettings, desk
               ariaLabel="纸面纹理"
             />
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsFrame>
   )
 }

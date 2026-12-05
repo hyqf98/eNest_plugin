@@ -4,17 +4,22 @@
  * 业务核心 md5.mjs / jwt.mjs（含 WebCrypto 调用）原样复用，未改动。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import * as React from 'react'
 import { bindFileInput, readDroppedFiles } from '@enest/plugin-kit/file-inputs'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   md5, bytesToHex, bytesToBase64, base64ToBytes,
   HASH_ALGOS, subtle,
   compareDigest, normalizeDigest,
 } from '../js/md5.mjs'
 import { decodeJwt, annotateTimes } from '../js/jwt.mjs'
-import { Select } from '../ui/index.jsx'
+import * as UI from '../ui/index.jsx'
 
 const api = window.enest || window.zapi
 const ENC_KEY = 'hash_encoding_v1'
+const { Select, SettingsGear } = UI
+const { SettingsFrame, SettingsGroup, SettingsSelect } = createToolSettings(React, UI)
 const RSA_KEY_REF = 'rsa_keypair_b64_v1'
 const TABS = ['hash', 'crypto', 'jwt']
 const tabForMode = (tab, mode) =>
@@ -75,6 +80,7 @@ export function App() {
   const [hashText, setHashText] = useState('')
   const [hashValues, setHashValues] = useState(() => Object.fromEntries(HASH_ALGOS.map((a) => [a.id, { value: '', empty: true }])))
   const [encoding, setEncoding] = useState('hex')
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [mode, setMode] = useState(() =>
     api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell',
   )
@@ -107,6 +113,25 @@ export function App() {
   const [jwtInput, setJwtInput] = useState('')
   const [jwtError, setJwtError] = useState('')
   const [jwtParts, setJwtParts] = useState({ header: '', payload: '', signature: '' })
+
+  async function changeEncoding(value) {
+    const kit = kitRef.current
+    if (!kit) return
+    try {
+      await kit.save(ENC_KEY, value)
+      await kit.flush()
+      if (kitRef.current !== kit) return
+      encodingRef.current = value
+      setEncoding(value)
+    } catch {
+      kit.toast('无法保存摘要显示格式', 'error')
+    }
+  }
+
+  function changeHmacAlgorithm(value) {
+    setHmacAlg(value)
+    void kitRef.current?.setPref('hmacAlg', value)
+  }
 
   /* —— ref 桥接的命令式状态（编码/文件摘要/输出暂存） —— */
   const encodingRef = useRef('hex')
@@ -387,7 +412,9 @@ export function App() {
     void (async () => {
       await kit.ready
       if (!alive) return
-      const enc = kit.settings.encoding === 'base64' ? 'base64' : 'hex'
+      const savedEncoding = await kit.load(ENC_KEY, kit.settings.encoding).catch(() => kit.settings.encoding)
+      if (!alive) return
+      const enc = savedEncoding === 'base64' ? 'base64' : 'hex'
       encodingRef.current = enc
       setEncoding(enc)
       if (kit.settings.hmacAlg && ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'].includes(kit.settings.hmacAlg))
@@ -582,28 +609,21 @@ export function App() {
           <button type="button" role="tab" id="tab-jwt" aria-controls="page-jwt" aria-selected={tab === 'jwt'} tabIndex={tab === 'jwt' ? 0 : -1} onClick={() => pickTab('jwt')}>JWT</button>
         </nav>
         <div className="spacer"></div>
-        <div className="encoding segmented" id="encoding-row" role="group" aria-label="输出编码">
+        <div className="encoding segmented" id="encoding-row" role="group" aria-label="输出编码" hidden={tab === 'jwt'}>
           <button
             id="enc-hex"
             className={encoding === 'hex' ? 'active' : undefined}
             aria-pressed={encoding === 'hex'}
-            onClick={async () => {
-              encodingRef.current = 'hex'
-              setEncoding('hex')
-              try { await kitRef.current?.save(ENC_KEY, 'hex') } catch { /* 忽略 */ }
-            }}
+            onClick={() => void changeEncoding('hex')}
           >HEX</button>
           <button
             id="enc-base64"
             className={encoding === 'base64' ? 'active' : undefined}
             aria-pressed={encoding === 'base64'}
-            onClick={async () => {
-              encodingRef.current = 'base64'
-              setEncoding('base64')
-              try { await kitRef.current?.save(ENC_KEY, 'base64') } catch { /* 忽略 */ }
-            }}
+            onClick={() => void changeEncoding('base64')}
           >Base64</button>
         </div>
+        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
 
       {/* ── 哈希区 ─────────────────────── */}
@@ -748,10 +768,7 @@ export function App() {
                   ariaLabel="HMAC 算法"
                   value={hmacAlg}
                   options={HMAC_ALGS}
-                  onChange={(next) => {
-                    setHmacAlg(next)
-                    kitRef.current?.setPref('hmacAlg', next)
-                  }}
+                  onChange={changeHmacAlgorithm}
                 />
               </div>
               <div className="grow">
@@ -874,6 +891,15 @@ export function App() {
           </div>
         </div>
       </section>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="哈希与加密设置">
+        <SettingsGroup title="摘要显示">
+          <SettingsSelect label="输出编码" note="只改变哈希的显示和复制格式。" value={encoding}
+            choices={[[ 'hex', 'HEX' ], [ 'base64', 'Base64' ]]} onChange={(value) => void changeEncoding(value)} />
+        </SettingsGroup>
+        {mode !== 'quick' && <SettingsGroup title="加密">
+          <SettingsSelect label="HMAC 默认算法" value={hmacAlg} choices={HMAC_ALGS.map(({ value, label }) => [value, label])} onChange={changeHmacAlgorithm} />
+        </SettingsGroup>}
+      </SettingsFrame>
     </main>
   )
 }

@@ -5,6 +5,10 @@
  * 业务核心 util.mjs / history.mjs 未改动；vendor qrcode.min.js 仍在 index.html 加载。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { fmtBytes, fmtTime, fmtRemain } from '../js/util.mjs'
 import { loadHistory, pushHistory, recordFromShare, historyLine, historyMeta } from '../js/history.mjs'
 import { createShareApi } from '../js/share-api.mjs'
@@ -13,13 +17,20 @@ const api = window.enest || window.zapi
 const shareApi = createShareApi(api)
 
 const DURATIONS = [5, 10, 30, 60]
+const DEFAULT_PREFERENCES = { minutes: 10 }
+const { SettingsFrame, SettingsGroup, SettingsSelect, usePreferences } = createToolSettings(React, UI)
 
 export function App() {
   const kitRef = useRef(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const sharingPrefs = usePreferences('lan-share.preferences.v1', DEFAULT_PREFERENCES, (value) => ({
+    minutes: DURATIONS.includes(value.minutes) ? value.minutes : DEFAULT_PREFERENCES.minutes,
+  }))
 
   const [mode, setModeState] = useState('send') // send | receive
   const [picked, setPicked] = useState([])      // { handleId, name, size }
-  const [minutes, setMinutes] = useState(10)
+  const [durationOverride, setDurationOverride] = useState(null)
+  const minutes = durationOverride ?? sharingPrefs.value.minutes
   const [share, setShare] = useState(null)      // LanShareStatus
   const [starting, setStarting] = useState(false)
   const [stopping, setStopping] = useState(false)
@@ -108,10 +119,6 @@ export function App() {
       void addFiles(e.dataTransfer?.files)
     },
     onClick: (e) => { if (e.target === e.currentTarget || e.target.closest('.dz-title,.dz-sub,.dz-glyph')) pickFiles() },
-    onKeyDown: (e) => {
-      if (e.defaultPrevented || e.isComposing || e.target !== e.currentTarget) return
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFiles() }
-    },
   }
 
   /* —— 二维码绘制（等价原 drawQr，canvas 逻辑原样） —— */
@@ -343,12 +350,14 @@ export function App() {
   return (
     <main className="lan-app">
       <header className="app-head">
+        <h1 className="shell-only">局域网分享</h1>
         <div className="mode-seg" role="tablist" aria-label="发送或接收">
           <button id="mode-send" type="button" className="mode-btn" role="tab" aria-selected={send}
             onClick={() => setModeState('send')}>发送</button>
           <button id="mode-receive" type="button" className="mode-btn" role="tab" aria-selected={!send}
             onClick={() => setModeState('receive')}>接收</button>
         </div>
+        <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
 
       <div className="layout">
@@ -357,7 +366,7 @@ export function App() {
           {/* 待发送：大投放区 */}
           {!share ? (
             <div id="idle-view" className="view">
-              <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} tabIndex={0} role="button" aria-label="拖入或选择文件" {...onDropZone}>
+              <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} {...onDropZone}>
                 <svg className="dz-glyph" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M24 30V10m0 0l-8 8m8-8l8 8" />
                   <path d="M10 32v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" />
@@ -384,7 +393,7 @@ export function App() {
                   <div className="segmented" id="duration" role="group" aria-label="分享时长">
                     {DURATIONS.map((min) => (
                       <button key={min} type="button" data-min={min} aria-pressed={minutes === min}
-                        onClick={() => setMinutes(min)}>{min} 分</button>
+                        onClick={() => setDurationOverride(min)}>{min} 分</button>
                     ))}
                   </div>
                   <button id="start-btn" type="button" className="btn primary" disabled={picked.length === 0 || starting}
@@ -478,7 +487,7 @@ export function App() {
             <p className="block-title">本机名称</p>
             <div className="device-row">
               <input id="device-name" className="device-input" type="text" maxLength={24}
-                placeholder="如：Haijun 的 Mac" aria-label="设备自定义名称"
+                placeholder="如：演示工作台" aria-label="设备自定义名称"
                 value={deviceName} onInput={onDeviceNameInput} />
             </div>
             <p className="hint">仅用于历史记录与日志中辨识本机。</p>
@@ -509,6 +518,13 @@ export function App() {
       </div>
 
       <p id="status" role="status" aria-live="polite" className="status-line">{statusText}</p>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="局域网分享设置" status={sharingPrefs.status}>
+        <SettingsGroup title="新建分享">
+          <SettingsSelect label="默认有效期" note="仅影响新建的分享，不延长已发出的链接。" value={sharingPrefs.value.minutes}
+            choices={DURATIONS.map(value => [value, `${value} 分钟`])} disabled={!sharingPrefs.ready}
+            onChange={async (value) => { if (await sharingPrefs.setPreference('minutes', Number(value))) setDurationOverride(null) }} />
+        </SettingsGroup>
+      </SettingsFrame>
     </main>
   )
 }

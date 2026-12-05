@@ -41,8 +41,12 @@ export function EntryList({ entries, activeId, onSelect, onEdit, onDelete }) {
           className={'entry-card' + (entry.id === activeId ? ' active' : '')}
           role="listitem"
           style={{ '--i': Math.min(index, 12) }}
-          onClick={() => onSelect(entry)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSelect(entry) } }}
+          onClick={(event) => onSelect(entry, event.currentTarget)}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+            event.preventDefault()
+            onSelect(entry, event.currentTarget)
+          }}
           tabIndex={0}
           aria-label={`条目 ${entry.title}`}
         >

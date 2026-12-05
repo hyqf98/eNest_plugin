@@ -140,8 +140,16 @@ function Workbench() {
 
   /* —— 偏好 → DOM（纸面主题）：auto 解析成具体纸面，并挂到 :root 供 portal 弹框继承 —— */
   const [schemeTick, setSchemeTick] = useState(0)
+  const [hostMode, setHostMode] = useState(() => document.documentElement.dataset.theme)
   useEffect(() => watchSystemScheme(() => setSchemeTick(t => t + 1)), [])
-  const effectivePaper = useMemo(() => resolvePaper(prefs?.paper), [prefs?.paper, schemeTick])
+  useEffect(() => {
+    const enest = window.enest || window.zapi
+    let active = true, changed = false
+    const off = enest?.ui?.onThemeChange?.(({ mode }) => { changed = true; setHostMode(mode) })
+    void enest?.theme?.getTokens?.().then(({ mode }) => { if (active && !changed) setHostMode(mode) }).catch(() => {})
+    return () => { active = false; off?.() }
+  }, [])
+  const effectivePaper = useMemo(() => resolvePaper(prefs?.paper, hostMode), [prefs?.paper, hostMode, schemeTick])
   useEffect(() => {
     if (!prefs) return
     document.documentElement.setAttribute('data-paper', effectivePaper)
@@ -726,6 +734,7 @@ function Workbench() {
             inspectorOpen={inspectorOpen} onToggleInspector={() => setInspectorOpen(o => !o)} />
           <CanvasStage
             nodes={nodes} edges={edges}
+            paper={effectivePaper}
             onNodesChange={changes => {
               const structural = changes.some(c => c.type === 'position' && c.dragging === false) || changes.some(c => c.type === 'remove')
               if (structural) pushHistory()

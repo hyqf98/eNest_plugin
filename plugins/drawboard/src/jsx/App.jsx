@@ -887,9 +887,11 @@ export function App() {
         <span>{objectsRef.current.filter((o) => o.kind !== 'erase').length} 项 · 已选 {selection.length}</span>
         <span className="db-status-zoom">
           <button type="button" className="db-zoom-btn" aria-label="缩小" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
-          <span className="db-zoom-value">{Math.round(vp.zoom * 100)}%</span>
+          <button type="button" className="db-zoom-btn db-zoom-value" title="适配全部内容"
+            aria-label={`适配全部内容，当前缩放 ${Math.round(vp.zoom * 100)}%`} onClick={focusContent}>
+            {Math.round(vp.zoom * 100)}%<span className="db-zoom-fit-icon" aria-hidden="true">⤢</span>
+          </button>
           <button type="button" className="db-zoom-btn" aria-label="放大" onClick={() => zoomBy(ZOOM_STEP)}>+</button>
-          <button type="button" className="db-zoom-btn db-fit" aria-label="适配内容" title="适配全部内容" onClick={focusContent}>⤢</button>
         </span>
       </div>
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden />

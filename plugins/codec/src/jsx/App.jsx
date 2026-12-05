@@ -4,8 +4,8 @@
  * 业务核心 convert/convertLines/locateError/Data URL/历史记录 复用 core.mjs（未改动）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, MoreMenu, Select } from '../ui/index.jsx'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { Button, MoreMenu, Select, SettingsGear } from '../ui/index.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
 import {
   MODES,
   convert,
@@ -429,19 +429,17 @@ export function App() {
         <header className="topbar">
           <Select
             className="modes"
-            minWidth={150}
             ariaLabel="转换类型"
             value={mode}
             options={Object.entries(MODES).map(([key, label]) => ({ value: key, label }))}
             onChange={pickMode}
           />
-          <div className="segmented dir" role="group" aria-label="方向">
+          <div className="segmented dir" role="group" aria-label="方向" hidden={!decodable}>
             <button
               id="dir-enc"
               type="button"
-              className={decodable && direction === 'encode' ? 'active' : undefined}
-              aria-pressed={decodable && direction === 'encode'}
-              disabled={!decodable}
+              className={direction === 'encode' ? 'active' : undefined}
+              aria-pressed={direction === 'encode'}
               onClick={() => pickDirection('encode')}
             >
               编码 →
@@ -449,22 +447,18 @@ export function App() {
             <button
               id="dir-dec"
               type="button"
-              className={decodable && direction === 'decode' ? 'active' : undefined}
-              aria-pressed={decodable && direction === 'decode'}
-              disabled={!decodable}
+              className={direction === 'decode' ? 'active' : undefined}
+              aria-pressed={direction === 'decode'}
               onClick={() => pickDirection('decode')}
             >
               ← 解码
             </button>
           </div>
-          <label className="opt" title="输入后自动转换">
-            <input id="live" type="checkbox" checked={live} onChange={(e) => { setLive(e.target.checked); }} />
-            <span>即时</span>
-          </label>
-          <label className="opt" title="多行输入逐行独立转换，失败行单独标出">
-            <input id="batch" type="checkbox" checked={batch} onChange={(e) => setBatch(e.target.checked)} />
-            <span>逐行</span>
-          </label>
+          <MoreMenu label={batch ? '逐行' : live ? '即时' : '选项'} ariaLabel="转换选项" buttonClassName="pk-btn-sm"
+            items={[
+              { key: 'live', label: '即时转换', as: 'check', checked: live, onCheckedChange: setLive },
+              { key: 'batch', label: '逐行转换', as: 'check', checked: batch, onCheckedChange: setBatch },
+            ]} />
           <span id="mode-help" className="hint">{modeHelp}</span>
           <span className="flex"></span>
           <Button
@@ -476,17 +470,6 @@ export function App() {
           >
             最近
           </Button>
-          <Button
-            id="file-btn"
-            variant="ghost"
-            title="选择文件，生成 Data URL"
-            hidden={mode !== 'dataurl'}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            文件转 Data URL
-          </Button>
-          <Button id="run" variant="primary" onClick={() => run()}>执行</Button>
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
           <input
             id="file-input"
             ref={fileInputRef}
@@ -544,6 +527,8 @@ export function App() {
               {fileChip ? fileChip.name + ' · ' + bytesLabel(fileChip.size) + ' · 点击另存' : ''}
             </button>
             <span id="in-size" className="hint num">{inSize}</span>
+            <Button id="file-btn" size="sm" variant="ghost" title="选择文件，生成 Data URL" hidden={mode !== 'dataurl'}
+              onClick={() => fileInputRef.current?.click()}>选文件</Button>
             <Button
               id="paste"
               size="sm"
@@ -575,18 +560,16 @@ export function App() {
           <div className="pane-head">
             <label htmlFor="output">结果</label>
             <span id="out-size" className="hint num">{outSize}</span>
-            <Button id="copy" size="sm" variant="ghost" disabled={copyDisabled} onClick={() => resultRef.current && copy(resultRef.current)}>
-              复制
-            </Button>
-            <MoreMenu
-              ariaLabel="结果操作"
-              buttonClassName="pk-btn-sm"
-              items={[
+            <div className="pk-float-tools codec-result-tools" role="group" aria-label="转换和结果操作">
+              <Button id="run" size="sm" variant="primary" onClick={() => run()}>执行</Button>
+              <Button id="copy" size="sm" variant="ghost" disabled={copyDisabled} onClick={() => resultRef.current && copy(resultRef.current)}>复制</Button>
+              <MoreMenu ariaLabel="结果操作" buttonClassName="pk-btn-sm" items={[
                 { key: 'swap', label: '回填反转', disabled: !output, onSelect: swap },
                 { key: 'save-file', label: '存为文件', disabled: saveFileHidden || saveDisabled, onSelect: onSaveFile },
                 { key: 'export', label: '导出', disabled: saveDisabled, onSelect: () => resultRef.current && saveText('codec-' + modeRef.current + '.txt', resultRef.current) },
-              ]}
-            />
+              ]} />
+              <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+            </div>
           </div>
           <textarea
             id="output"

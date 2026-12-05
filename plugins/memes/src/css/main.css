@@ -8,6 +8,7 @@
 /* ============ 布局骨架 ============ */
 
 .mm-app {
+  --mm-tile-width: 168px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -15,6 +16,8 @@
   background: var(--bg);
   color: var(--text);
 }
+.mm-app[data-tile-size='compact'] { --mm-tile-width: 128px; }
+.mm-app[data-tile-size='large'] { --mm-tile-width: 216px; }
 
 .mm-nav {
   display: flex;
@@ -28,6 +31,7 @@
 }
 
 .mm-nav-tabs { display: flex; gap: 2px; }
+.mm-nav > .pk-set-trigger { margin-inline-start: auto; }
 
 .mm-tab {
   border: 0;
@@ -90,6 +94,7 @@
   align-items: center;
   flex: 1;
   max-width: 420px;
+  min-width: 0;
   margin-left: auto;
 }
 
@@ -246,7 +251,7 @@
 /* ============ masonry 网格（核心） ============ */
 
 .mm-masonry {
-  column-width: 168px;
+  column-width: var(--mm-tile-width);
   column-gap: var(--appearance-gap, 12px);
   width: 100%;
 }

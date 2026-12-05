@@ -259,20 +259,20 @@ export function App() {
   return (
     <TooltipProvider>
       <main className="calculator">
-        <header>
-          <div className="toolbar">
-            <button id="angle" type="button" aria-pressed={degrees}
-              onClick={() => setDegrees((d) => !d)}>{degrees ? 'DEG' : 'RAD'}</button>
-            <button id="group-toggle" type="button" aria-pressed={group} title="结果千分位分组"
-              onClick={() => setGroup((g) => !g)}>{group ? '千分位' : '原始'}</button>
-            <button id="toggle-pad" type="button" aria-expanded={padOpen}
-              onClick={() => setPadOpen((p) => !p)}>键盘</button>
-            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-          </div>
-        </header>
         <section className="workbench">
           <div className="calculation">
-            <label htmlFor="expr" className="caption">表达式</label>
+            <div className="expression-head">
+              <label htmlFor="expr" className="caption">表达式</label>
+              <div className="toolbar pk-float-tools" role="group" aria-label="计算选项">
+                <button id="angle" type="button" aria-pressed={degrees}
+                  onClick={() => setDegrees((d) => !d)}>{degrees ? 'DEG' : 'RAD'}</button>
+                <button id="group-toggle" type="button" aria-pressed={group} title="结果千分位分组"
+                  onClick={() => setGroup((g) => !g)}>{group ? '千分位' : '原始'}</button>
+                <button id="toggle-pad" type="button" aria-expanded={padOpen}
+                  onClick={() => setPadOpen((p) => !p)}>键盘</button>
+                <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+              </div>
+            </div>
             <input
               id="expr" ref={exprRef} spellCheck="false" autoComplete="off"
               placeholder="输入表达式、x = 5 赋值或 200 × 10%"
