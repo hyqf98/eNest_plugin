@@ -136,22 +136,23 @@ function RepoSection({ sources, onChanged }) {
                   </span>
                 </div>
                 <div className="ch-src-actions">
-                  <button
-                    className={`pk-btn pk-btn-sm${updatable ? ' ch-update-btn' : ''}`}
-                    disabled={!!busyName}
-                    onClick={() => void install(e)}
-                  >
-                    {busyName === e.name ? '处理中…' : installed ? (updatable ? '更新' : '重装') : '安装'}
-                  </button>
+                  {(!installed || updatable) && (
+                    <button className={`pk-btn pk-btn-sm${updatable ? ' ch-update-btn' : ''}`} disabled={!!busyName} onClick={() => void install(e)}>
+                      {busyName === e.name ? '处理中…' : installed ? '更新' : '安装'}
+                    </button>
+                  )}
                   {installed && (
-                    <button
-                      className="pk-btn pk-btn-sm ch-danger"
+                    <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                      aria-label={`${installed.name}的更多操作`}
+                      title="更多操作" aria-haspopup="menu"
                       disabled={!!busyName}
-                      title={`卸载 ${installed.name}`}
-                      onClick={() => {
-                        if (confirm(`卸载数据源「${installed.name}」？\n\n该源的阅读历史、收藏、进度、缓存与私有数据也会一并清除，此操作不可撤销。`)) void uninstall(installed.key)
-                      }}
-                    >卸载</button>
+                      onClick={event => window.PluginKit.openMenu(event.currentTarget, [
+                        !updatable && { key: 'reinstall', label: '重装', onSelect: () => void install(e) },
+                        { key: 'uninstall', label: '卸载', danger: true, onSelect: () => {
+                          if (confirm(`卸载数据源「${installed.name}」？\n\n该源的阅读历史、收藏、进度、缓存与私有数据也会一并清除，此操作不可撤销。`)) void uninstall(installed.key)
+                        } },
+                      ], null, { align: 'end', ariaLabel: `${installed.name}的更多操作` })}
+                    >⋯</button>
                   )}
                 </div>
               </li>

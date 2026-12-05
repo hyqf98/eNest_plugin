@@ -109,30 +109,16 @@ function AppInner() {
 
   return (
     <div className="ch-app">
-      {/* 左侧悬浮导航（垂直居中；壳标题栏已显示插件 icon 与名称） */}
       <nav className="ch-rail ch-nav" aria-label="页面">
         <div className="ch-rail-inner">
-          <button className={railClass(view, 'browse')} onClick={() => setView({ name: 'browse' })}>
-            <span className="ch-rail-glyph" aria-hidden>✦</span>发现
-          </button>
-          <button className={railClass(view, 'sources')} onClick={() => setView({ name: 'sources' })}>
-            <span className="ch-rail-glyph" aria-hidden>⇄</span>数据源
-          </button>
-          <button className={railClass(view, 'mine')} onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>
-            <span className="ch-rail-glyph" aria-hidden>♥</span>我的
-          </button>
-          <button className={railClass(view, 'settings')} onClick={() => setView({ name: 'settings' })}>
-            <span className="ch-rail-glyph" aria-hidden>⚙</span>设置
-          </button>
-          {/* 手动刷新当前页：重挂载内容区触发各页面数据 useEffect 重拉 */}
-          <button
-            className="ch-rail-btn ch-rail-refresh"
-            onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}
-            title="刷新当前页"
-            aria-label="刷新当前页"
-          >
-            <span className="ch-rail-glyph" aria-hidden>↻</span>刷新
-          </button>
+          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} onClick={() => setView({ name: 'browse' })}>发现</button>
+          <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>我的</button>
+          <button type="button" className="pk-btn pk-btn-ghost ch-rail-more" aria-label="漫画屋更多操作" title="更多操作" aria-haspopup="menu"
+            onClick={event => window.PluginKit.openMenu(event.currentTarget, [
+              { key: 'sources', label: '管理数据源', onSelect: () => setView({ name: 'sources' }) },
+              { key: 'settings', label: '设置', onSelect: () => setView({ name: 'settings' }) },
+              { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() } },
+            ], null, { align: 'end', ariaLabel: '漫画屋更多操作' })}>⋯</button>
         </div>
       </nav>
       <main className="ch-main ch-body" key={reloadSeq}>

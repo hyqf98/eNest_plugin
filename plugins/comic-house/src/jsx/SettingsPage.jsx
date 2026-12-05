@@ -11,6 +11,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState('')
   const [proxy, setProxy] = useState({ mode: 'shell', url: '', effective: '' })
   const [proxyUrlDraft, setProxyUrlDraft] = useState('')
+  const [editingManual, setEditingManual] = useState(false)
 
   useEffect(() => {
     void loadSettings().then(setSettings).catch(() => setSettings({}))
@@ -40,6 +41,7 @@ export function SettingsPage() {
     try {
       const result = await call('net.setProxy', [mode, url ?? proxyUrlDraft])
       setProxy(result)
+      setEditingManual(false)
       notifyOk(mode === 'shell' ? '已恢复跟随壳代理' : mode === 'direct' ? '已切换为直连' : '代理已更新')
     } catch (e) { notifyError(e) }
   }
@@ -59,7 +61,7 @@ export function SettingsPage() {
 
   return (
     <div className="ch-settings">
-      <section className="ch-src-card">
+      <section className="ch-set-group">
         <h3>阅读</h3>
         <div className="ch-set-row">
           <div className="ch-set-info">
@@ -107,7 +109,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="ch-src-card">
+      <section className="ch-set-group">
         <h3>网络</h3>
         <div className="ch-set-row">
           <div className="ch-set-info">
@@ -121,12 +123,12 @@ export function SettingsPage() {
             </div>
           </div>
           <div className="ch-set-control ch-proxy-modes">
-            <button className={proxy.mode === 'shell' ? 'ch-seg pk-active' : 'ch-seg'} onClick={() => void saveProxy('shell', '')}>跟随壳</button>
-            <button className={proxy.mode === 'manual' ? 'ch-seg pk-active' : 'ch-seg'} onClick={() => { if (proxyUrlDraft) void saveProxy('manual') }}>手动</button>
-            <button className={proxy.mode === 'direct' ? 'ch-seg pk-active' : 'ch-seg'} onClick={() => void saveProxy('direct', '')}>直连</button>
+            <button className={proxy.mode === 'shell' && !editingManual ? 'ch-seg pk-active' : 'ch-seg'} aria-pressed={proxy.mode === 'shell' && !editingManual} onClick={() => void saveProxy('shell', '')}>跟随壳</button>
+            <button className={proxy.mode === 'manual' || editingManual ? 'ch-seg pk-active' : 'ch-seg'} aria-pressed={proxy.mode === 'manual' || editingManual} onClick={() => setEditingManual(true)}>手动</button>
+            <button className={proxy.mode === 'direct' && !editingManual ? 'ch-seg pk-active' : 'ch-seg'} aria-pressed={proxy.mode === 'direct' && !editingManual} onClick={() => void saveProxy('direct', '')}>直连</button>
           </div>
         </div>
-        {proxy.mode === 'manual' && (
+        {(proxy.mode === 'manual' || editingManual) && (
           <div className="ch-set-row">
             <div className="ch-set-info">
               <div className="ch-set-label">代理地址</div>
@@ -147,7 +149,7 @@ export function SettingsPage() {
         )}
       </section>
 
-      <section className="ch-src-card">
+      <section className="ch-set-group">
         <h3>缓存</h3>
         <div className="ch-set-row">
           <div className="ch-set-info">
@@ -177,7 +179,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="ch-src-card">
+      <section className="ch-set-group">
         <h3>数据</h3>
         <div className="ch-set-row">
           <div className="ch-set-info">
