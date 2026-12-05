@@ -1,6 +1,6 @@
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;cursor:crosshair;user-select:none}
 #background{position:fixed;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-#selection{position:fixed;border:1px solid #5b8cff;box-shadow:0 0 0 9999px rgba(0,0,0,.45);display:none;pointer-events:none;overflow:hidden;border-radius:2px}
+#selection{position:fixed;border:1px solid var(--accent, #81e2c4);box-shadow:0 0 0 9999px rgba(0,0,0,.45),inset 0 0 0 1px #ffffff66;display:none;pointer-events:none;overflow:hidden;border-radius:2px}
 /* 挖洞方向：视频与静态底图同尺寸铺满全屏，负偏移让它在选框内的位置与全屏坐标对齐，选框里露出的就是那一块的实时像素。 */
 #selection-live{position:absolute;left:0;top:0;width:100vw;height:100vh;display:none;pointer-events:none}
 #selection-live video{position:absolute;left:0;top:0;width:100vw;height:100vh;object-fit:fill}

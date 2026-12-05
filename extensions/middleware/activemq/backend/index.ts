@@ -20,7 +20,7 @@ import type {
 } from '../../../../packages/middleware-driver/mw-workbench'
 import type { MwDriver, MwDriverContext, MwDriverHandle, MwTestResult } from '../../../../packages/middleware-driver/types'
 import { unsupported } from '../../../../packages/middleware-driver/types'
-import { mwHttp, mwHttpJson } from '../../../../packages/middleware-driver/httpRequest'
+import { mwHttp, type MwHttpOptions } from '../../../../packages/middleware-driver/httpRequest'
 
 const descriptor = manifest.descriptor as unknown as MwDriverDescriptor
 
@@ -44,25 +44,53 @@ function auth(h: MwDriverHandle) {
   return { basicAuth: { username: rt(h).username, password: rt(h).password }, insecureTls: h.config.tlsRejectUnauthorized === false }
 }
 
+class JolokiaError extends Error {
+  constructor(readonly status: number, reason?: string) {
+    super(`Jolokia ${status}${reason ? `：${reason.slice(0, 240)}` : ''}`)
+  }
+}
+
+async function jolokiaValue<T>(url: string, options: MwHttpOptions): Promise<T> {
+  const response = await mwHttp(url, options)
+  if (response.status < 200 || response.status >= 300) throw new JolokiaError(response.status)
+  const body = JSON.parse(response.body)
+  if (!Number.isInteger(body?.status)) throw new Error('Jolokia 未返回有效状态')
+  if (body.status !== 200 || body.error) throw new JolokiaError(body.status, typeof body.error === 'string' ? body.error : undefined)
+  return body.value
+}
+
+async function discoverBroker(config: MwConnectionConfig, password?: string, signal?: AbortSignal) {
+  const base = (config.jolokiaUrl ?? '').replace(/\/$/, '')
+  if (!/^https?:\/\//.test(base)) throw new Error('Jolokia 端点必须以 http(s):// 开头')
+  const options = { basicAuth: { username: config.username ?? 'admin', password: password ?? 'admin' }, insecureTls: config.tlsRejectUnauthorized === false, timeoutMs: 8000, signal }
+  const probe = async (mbean: string) => {
+    try {
+      const name = await jolokiaValue<unknown>(`${base}/read/${encodeURIComponent(mbean)}/BrokerName`, options)
+      return typeof name === 'string' && name.length > 0
+    } catch (error) {
+      if (error instanceof JolokiaError && error.status === 404) return false
+      throw error
+    }
+  }
+  const prefix = 'org.apache.activemq:type=Broker,brokerName='
+  for (const name of new Set([config.brokerName, 'localhost'])) {
+    if (name && await probe(prefix + name)) return { base, brokerMBean: prefix + name }
+  }
+  const found = await jolokiaValue<string[]>(`${base}/search/${encodeURIComponent(prefix + '*')}`, options)
+  if (Array.isArray(found) && typeof found[0] === 'string' && await probe(found[0])) return { base, brokerMBean: found[0] }
+  throw new Error('未找到 Broker MBean：请确认 Jolokia 端点与 brokerName')
+}
+
 /** Jolokia 读 MBean 属性 */
 async function read(h: MwDriverHandle, mbean: string, attribute: string): Promise<unknown> {
   const r = rt(h)
-  return mwHttpJson<{ value: unknown }>(`${r.base}/read/${encodeURIComponent(mbean)}/${encodeURIComponent(attribute)}`, { ...auth(h), timeoutMs: 15000 }).then(res => res?.value)
+  return jolokiaValue(`${r.base}/read/${encodeURIComponent(mbean)}/${encodeURIComponent(attribute)}`, { ...auth(h), timeoutMs: 15000, signal: r.signal })
 }
 
 /** Jolokia 执行 MBean 操作 */
 async function exec(h: MwDriverHandle, mbean: string, operation: string, args: unknown[], signal?: AbortSignal): Promise<unknown> {
   const r = rt(h)
-  const res = await mwHttpJson<{ value: unknown; error?: string; status?: number }>(`${r.base}/exec/${encodeURIComponent(mbean)}/${encodeURIComponent(operation)}/${args.map(a => encodeURIComponent(typeof a === 'string' ? a : JSON.stringify(a))).join('/')}`, { ...auth(h), timeoutMs: 30000, signal })
-  if (res?.error) throw new Error(`Jolokia: ${res.error}`)
-  return res?.value
-}
-
-/** Jolokia search（按 MBean 模式搜索） */
-async function search(h: MwDriverHandle, pattern: string): Promise<string[]> {
-  const r = rt(h)
-  const res = await mwHttpJson<{ value: string[] }>(`${r.base}/search/${encodeURIComponent(pattern)}`, { ...auth(h), timeoutMs: 15000 })
-  return res?.value ?? []
+  return jolokiaValue(`${r.base}/exec/${encodeURIComponent(mbean)}/${encodeURIComponent(operation)}/${args.map(a => encodeURIComponent(typeof a === 'string' ? a : JSON.stringify(a))).join('/')}`, { ...auth(h), timeoutMs: 30000, signal: signal ?? r.signal })
 }
 
 interface AmqDestination {
@@ -100,13 +128,7 @@ export const activemqDriver: MwDriver = {
   async test(config, password) {
     const started = Date.now()
     try {
-      const base = (config.jolokiaUrl ?? '').replace(/\/$/, '')
-      if (!/^https?:\/\//.test(base)) throw new Error('Jolokia 端点必须以 http(s):// 开头')
-      await mwHttpJson(`${base}/read/org.apache.activemq:type=Broker/BrokerId`, { basicAuth: { username: config.username ?? 'admin', password: password ?? 'admin' }, insecureTls: config.tlsRejectUnauthorized === false, timeoutMs: 8000 }).catch(async error => {
-        // Classic BrokerId 属性名可能不同：改读 BrokerName 兜底
-        const retry = await mwHttpJson(`${base}/read/org.apache.activemq:type=Broker/BrokerName`, { basicAuth: { username: config.username ?? 'admin', password: password ?? 'admin' }, insecureTls: config.tlsRejectUnauthorized === false, timeoutMs: 8000 }).catch(() => { throw error })
-        return retry
-      })
+      await discoverBroker(config, password)
       return { ok: true, message: 'Jolokia 可达', latencyMs: Date.now() - started }
     } catch (error) {
       return { ok: false, message: `ActiveMQ Jolokia 连接失败：${(error as Error).message}`, latencyMs: Date.now() - started }
@@ -115,24 +137,7 @@ export const activemqDriver: MwDriver = {
 
   async open(config, password, ctx) {
     ctx.signal.throwIfAborted()
-    const base = (config.jolokiaUrl ?? '').replace(/\/$/, '')
-    if (!/^https?:\/\//.test(base)) throw new Error('Jolokia 端点必须以 http(s):// 开头')
-    const credentials = { basicAuth: { username: config.username ?? 'admin', password: password ?? 'admin' }, insecureTls: config.tlsRejectUnauthorized === false }
-    // 探测 broker MBean：优先用户指定，其次 Classic 单实例，最后 search 第一个 Broker
-    const candidates: string[] = []
-    if (config.brokerName) candidates.push(`org.apache.activemq:type=Broker,brokerName=${config.brokerName}`)
-    candidates.push('org.apache.activemq:type=Broker,brokerName=localhost')
-    let brokerMBean = ''
-    for (const candidate of candidates) {
-      const probe = await mwHttpJson<{ value?: unknown; error?: string }>(`${base}/read/${encodeURIComponent(candidate)}/BrokerName`, { ...credentials, timeoutMs: 8000 }).catch(() => null)
-      if (probe && !probe.error) { brokerMBean = candidate; break }
-    }
-    if (!brokerMBean) {
-      const found = await mwHttpJson<{ value?: string[] }>(`${base}/search/org.apache.activemq:type=Broker,*`, { ...credentials, timeoutMs: 8000 }).catch(() => null)
-      const first = found?.value?.[0]
-      if (first) brokerMBean = first
-    }
-    if (!brokerMBean) throw new Error('未找到 Broker MBean：请确认 Jolokia 端点与 brokerName')
+    const { base, brokerMBean } = await discoverBroker(config, password, ctx.signal)
     ctx.signal.throwIfAborted()
     const runtime: AmqRuntime = {
       base,

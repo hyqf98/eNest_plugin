@@ -1,40 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { DriverProcessRuntime } from '@backend/drivers'
 import type { QueryResult } from '@backend/contracts/ssh-db'
-
-const source = `
-const { DatabaseSync, constants: C } = require('node:sqlite');
-let db;
-process.once('disconnect', () => process.exit(0));
-function wire(v) { if(typeof v==='bigint')return v.toString(); if(v instanceof Uint8Array)return {$binary:Buffer.from(v).toString('base64')}; return v; }
-process.on('message', ({id,type,path,readOnly,sql,params,maxRows}) => {
-  if(type==='close') {
-    try { db?.close(); } finally { process.exit(0); }
-  }
-  try {
-    if(type==='open') {
-      if(db)throw new Error('SQLite connection already open');
-      db = new DatabaseSync(path, {readOnly,allowExtension:false});
-      if(typeof db.setAuthorizer!=='function')throw new Error('SQLite host authorizer is unavailable');
-      db.exec('PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY');
-      db.setAuthorizer((action,arg1,arg2)=> {
-        if(action===C.SQLITE_ATTACH || action===C.SQLITE_DETACH)return C.SQLITE_DENY;
-        if(action===C.SQLITE_PRAGMA && ['temp_store_directory','data_store_directory','writable_schema','trusted_schema','temp_store'].includes(String(arg1).toLowerCase()))return C.SQLITE_DENY;
-        if(action===C.SQLITE_FUNCTION && ['load_extension','readfile','writefile','eval'].includes(String(arg2 || arg1).toLowerCase()))return C.SQLITE_DENY;
-        if(action===C.SQLITE_CREATE_VTABLE && !['fts3','fts4','fts5','rtree','rtree_i32'].includes(String(arg2).toLowerCase()))return C.SQLITE_DENY;
-        return C.SQLITE_OK;
-      });
-      process.send({id});
-      return;
-    }
-    const started=Date.now(), stmt=db.prepare(sql); stmt.setReadBigInts(true); if(stmt.setReturnArrays)stmt.setReturnArrays(true);
-    const cols=stmt.columns().map(c=>({name:c.name,dataType:c.type})); let rows=[],affectedRows,truncated=false,bytes=0;
-    const bindings=Array.isArray(params)?params:(params?[params]:[]);
-    if(cols.length) { for(const row of stmt.iterate(...bindings)) { if(rows.length>=maxRows){truncated=true;break;} const values=Array.isArray(row)?row.map(wire):cols.map(c=>wire(row[c.name]));bytes+=Buffer.byteLength(JSON.stringify(values));if(bytes>6*1024*1024)throw new Error('Result exceeds 6 MiB; narrow the query');rows.push(values); } }
-    else {const result=stmt.run(...bindings);affectedRows=Number(result.changes);}
-    process.send({id,result:{sql,columns:cols,rows,rowCount:rows.length,affectedRows,truncated,durationMs:Date.now()-started}});
-  } catch(error) { process.send({id,error:error.message}); }
-});`
+import source from './sqlite.worker.cjs' with { type: 'text' }
 
 export class SqliteConnection {
   readonly ready: Promise<void>

@@ -34,6 +34,11 @@ interface RmqRuntime {
   clusterNames?: string[]
 }
 
+interface ClusterInfo {
+  clusterAddrTable?: Record<string, string[]>
+  brokerAddrTable?: Record<string, { cluster?: string; brokerAddrs?: Record<string, string> }>
+}
+
 
 
 
@@ -98,10 +103,15 @@ async function ensureLogin(h: MwDriverHandle): Promise<void> {
   }
 }
 
+async function clusterInfo(h: MwDriverHandle): Promise<ClusterInfo> {
+  const data = await call<ClusterInfo & { clusterInfo?: ClusterInfo }>(h, 'GET', '/cluster/list.query')
+  return data?.clusterInfo ?? data ?? {}
+}
+
 async function clusterNames(h: MwDriverHandle): Promise<string[]> {
   const r = rt(h)
   if (r.clusterNames?.length) return r.clusterNames
-  const data = await call<{ clusterAddrTable?: Record<string, string[]> }>(h, 'GET', '/cluster/list.query')
+  const data = await clusterInfo(h)
   const names = Object.keys(data?.clusterAddrTable ?? {})
   if (names.length) r.clusterNames = names
   return names
@@ -181,7 +191,7 @@ export const rocketmqDriver: MwDriver = {
   async close() { /* 无长连接，cookie 随句柄丢弃 */ },
 
   async overview(h) {
-    const data = await call<{ clusterAddrTable?: Record<string, string[]>; brokerAddrTable?: Record<string, { cluster?: string; brokerAddrs?: Record<string, string> }> }>(h, 'GET', '/cluster/list.query')
+    const data = await clusterInfo(h)
     const brokers: MwOverview['brokers'] = []
     for (const [brokerName, info] of Object.entries(data?.brokerAddrTable ?? {})) {
       for (const [id, addr] of Object.entries(info?.brokerAddrs ?? {})) {
@@ -203,8 +213,8 @@ export const rocketmqDriver: MwDriver = {
   },
 
   async topicsList(h, input) {
-    const data = await call<{ topicList?: Array<Record<string, any>> }>(h, 'GET', '/topic/list.query?skipSysProcess=true&skipRetryAndDlq=false')
-    const list = data?.topicList ?? []
+    const data = await call<{ topicList?: Array<string | Record<string, any>> }>(h, 'GET', '/topic/list.query?skipSysProcess=true&skipRetryAndDlq=false')
+    const list = (data?.topicList ?? []).map(topic => typeof topic === 'string' ? { topic } : topic)
     return list
       .filter(t => !input.search || String(t.topic ?? '').includes(input.search!))
       .filter(t => input.includeInternal ? true : !String(t.topic ?? '').startsWith('%'))
@@ -366,8 +376,8 @@ export const rocketmqDriver: MwDriver = {
     if (input.keyContains || input.from === 'key') {
       const key = input.key ?? input.keyContains ?? ''
       if (!key) throw new Error('按 Key 查询需要 key')
-      const data = await call<{ msgList?: Array<Record<string, any>> }>(h, 'GET', `/message/queryMessageByTopicAndKey.query?topic=${encodeURIComponent(input.topic)}&key=${encodeURIComponent(key)}`)
-      return (data?.msgList ?? []).slice(0, max).map(m => mapMessageView(m))
+      const data = await call<Array<Record<string, any>> | { msgList?: Array<Record<string, any>> }>(h, 'GET', `/message/queryMessageByTopicAndKey.query?topic=${encodeURIComponent(input.topic)}&key=${encodeURIComponent(key)}`)
+      return (Array.isArray(data) ? data : data?.msgList ?? []).slice(0, max).map(m => mapMessageView(m))
     }
     // id 定位（viewMessage 单条）
     if (input.from === 'id') {
@@ -377,16 +387,17 @@ export const rocketmqDriver: MwDriver = {
     }
     // 时间段分页查询
     const begin = input.from === 'timestamp' ? Number(input.timestamp ?? Date.now() - 3600_000) : Date.now() - 3600_000
-    const data = await call<{ msgPage?: { content?: Array<Record<string, any>> }; msgList?: Array<Record<string, any>> }>(h, 'POST', '/message/queryMessagePageByTopic.query', {
-      body: JSON.stringify({ topic: input.topic, begin, end: Date.now(), pageNum: 1, pageSize: max, taskId: null })
+    type Page = { content?: Array<Record<string, any>> }
+    const data = await call<{ page?: Page; msgPage?: Page; msgList?: Array<Record<string, any>> }>(h, 'POST', '/message/queryMessagePageByTopic.query', {
+      body: JSON.stringify({ topic: input.topic, begin, end: Date.now(), pageNum: 1, pageSize: max, taskId: '' })
     })
-    const rows = data?.msgPage?.content ?? data?.msgList ?? []
+    const rows = data?.page?.content ?? data?.msgPage?.content ?? data?.msgList ?? []
     return rows.slice(0, max).map(m => mapMessageView(m))
   },
 
   async messageGet(h, input) {
     if (!input.messageId) throw new Error('需要 messageId')
-    const data = await call<{ messageView?: Record<string, any> }>(h, 'GET', `/message/viewMessage.query?msgId=${encodeURIComponent(input.messageId)}`)
+    const data = await call<{ messageView?: Record<string, any> }>(h, 'GET', `/message/viewMessage.query?topic=${encodeURIComponent(input.topic)}&msgId=${encodeURIComponent(input.messageId)}`)
     return data?.messageView ? mapMessageView(data.messageView) : null
   },
 
@@ -396,7 +407,7 @@ export const rocketmqDriver: MwDriver = {
         topic: input.topic,
         tag: input.properties?.tag ?? '',
         key: input.key ?? '',
-        body: input.payload,
+        messageBody: input.payload,
         traceEnabled: false
       })
     })

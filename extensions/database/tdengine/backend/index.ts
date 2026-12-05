@@ -39,15 +39,17 @@ driver.execute = async (handle, sql, opts) => {
   } finally { opts?.signal?.removeEventListener('abort', abort) }
 }
 driver.listDatabases = async handle => (await driver.execute(handle, 'SHOW DATABASES')).rows.map(row => String(row[0]))
-driver.listTables = async handle => {
-  const [tables, stables] = await Promise.all([driver.execute(handle, 'SHOW TABLES'), driver.execute(handle, 'SHOW STABLES')])
-  return [...tables.rows.map(row => ({ name: String(row[0]), type: 'table' as const, database: handle.database })), ...stables.rows.map(row => ({ name: String(row[0]), type: 'supertable' as const, database: handle.database }))]
+const databasePrefix = (database?: string) => database ? `${quoteIdentifier(database, 'tdengine')}.` : ''
+driver.listTables = async (handle, scope) => {
+  const database = scope.database ?? handle.database, prefix = databasePrefix(database)
+  const [tables, stables] = await Promise.all([driver.execute(handle, `SHOW ${prefix}TABLES`), driver.execute(handle, `SHOW ${prefix}STABLES`)])
+  return [...tables.rows.map(row => ({ name: String(row[0]), type: 'table' as const, database })), ...stables.rows.map(row => ({ name: String(row[0]), type: 'supertable' as const, database }))]
 }
-driver.describeTable = async (handle, _scope, table) => {
-  const columns = (await driver.execute(handle, `DESCRIBE ${quoteIdentifier(table, 'mysql')}`)).rows.map(row => ({ name: String(row[0]), dataType: String(row[1]), comment: String(row[3] || '') }))
+driver.describeTable = async (handle, scope, table) => {
+  const columns = (await driver.execute(handle, `DESCRIBE ${databasePrefix(scope.database ?? handle.database)}${quoteIdentifier(table, 'tdengine')}`)).rows.map(row => ({ name: String(row[0]), dataType: String(row[1]), comment: String(row[3] || '') }))
   return { table, columns, metadata: { tags: columns.filter(column => column.comment.toUpperCase() === 'TAG').map(column => ({ name: column.name, dataType: column.dataType })) } }
 }
-driver.getDdl = async (handle, _scope, table) => String((await driver.execute(handle, `SHOW CREATE TABLE ${quoteIdentifier(table, 'mysql')}`)).rows[0]?.[1] || '')
+driver.getDdl = async (handle, scope, table) => String((await driver.execute(handle, `SHOW CREATE TABLE ${databasePrefix(scope.database ?? handle.database)}${quoteIdentifier(table, 'tdengine')}`)).rows[0]?.[1] || '')
 const inspections: Partial<Record<string, string>> = { sessions: 'SELECT * FROM performance_schema.perf_connections', queries: 'SELECT * FROM performance_schema.perf_queries', jobs: 'SELECT * FROM performance_schema.perf_trans' }
 const units: Record<string, string> = { elapsed: 's', progress: 'ratio', read_rows: 'rows', rows: 'rows', memory_usage: 'bytes', memory_usage_bytes: 'bytes', temporary_storage_bytes: 'bytes' }
 driver.inspect = async (handle, kind, signal) => {

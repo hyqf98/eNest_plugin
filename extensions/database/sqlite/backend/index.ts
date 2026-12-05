@@ -6,6 +6,7 @@ import { normalizeLimit, quoteIdentifier } from '@backend/queryPolicy'
 import { attachRowEditing } from '@backend/rowChanges'
 import { attachTableOperations } from '@backend/tableOperations'
 import { SqliteConnection } from './connection'
+import { sqliteCompletionCatalog } from './completionCatalog'
 
 function sqliteAdapter(): DbDriver {
   const driver = adapterBase('sqlite', 'SQLite', 'sqlite')
@@ -51,11 +52,7 @@ function sqliteAdapter(): DbDriver {
     for (const row of references.rows) { const name = `fk_${row[0]}`, fk = foreignKeys.get(name) || { name, columns: [], referencedTable: String(row[2]), referencedColumns: [] }; fk.columns.push(String(row[3])); fk.referencedColumns.push(String(row[4])); foreignKeys.set(name, fk) }
     return { table, columns, primaryKey: result.rows.filter(row => Number(row[5]) > 0).sort((a,b) => Number(a[5])-Number(b[5])).map(row => String(row[1])), indexes, foreignKeys: [...foreignKeys.values()] }
   }
-  driver.completionCatalog = async h => {
-    const tables = await driver.listTables(h, {}), result: import('@backend/contracts/ssh-db').CompletionCatalog = { dialect: 'sqlite', databases: ['main'], schemas: [], tables: [] }
-    for (const table of tables.slice(0, 300)) { const detail = await driver.describeTable(h, {}, table.name); result.tables.push({ name: table.name, type: table.type, columns: detail.columns.map(column => ({ name: column.name, type: column.dataType, pk: column.primaryKey })), fks: detail.foreignKeys?.flatMap(fk => fk.columns.map((column, index) => ({ column, refTable: fk.referencedTable, refColumn: fk.referencedColumns[index] }))) }) }
-    return result
-  }
+  driver.completionCatalog = handle => sqliteCompletionCatalog(driver, handle)
   driver.getDdl = async (h, _scope, table) => {
     const result = await driver.execute(h, 'SELECT sql FROM sqlite_schema WHERE name = ?', { params: [table] }); return String(result.rows[0]?.[0] || '')
   }

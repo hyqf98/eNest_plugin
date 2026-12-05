@@ -1,3 +1,6 @@
+/**
+ * index.ts — 工作台扩展运行时：内置/已安装驱动的加载、视图租约与市场操作
+ */
 import { Module, createRequire, isBuiltin } from 'node:module'
 import { dirname, isAbsolute, join } from 'node:path'
 import { compileFunction } from 'node:vm'
