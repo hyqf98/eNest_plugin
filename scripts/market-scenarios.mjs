@@ -39,9 +39,10 @@ export async function runMarketScenario(page, id) {
       await click('[data-action="format"]'); await wait(() => document.querySelector('#output').value.includes('\n'))
       return '格式化嵌套 JSON 并显示结果'
     case 'com.github.eNest.password-kit':
-      await fill('#count', '4'); await click('#generate'); await click('#mask')
+      if (await page.locator('#mask').getAttribute('aria-pressed') !== 'true') await click('#mask')
+      await fill('#count', '4'); await click('#generate')
       await wait(() => !document.querySelector('#copy-all').disabled)
-      return '在本地生成四条演示密码并显示结果'
+      return '在本地生成四条演示密码，仅显示掩码'
     case 'com.github.eNest.regex':
       await fill('#pattern', '(\\d{4})-(\\d{2})-(\\d{2})')
       await fill('#samples', '发布日期：2026-10-13\n文档更新：2026-10-15\n下一版本：2026-11-02')

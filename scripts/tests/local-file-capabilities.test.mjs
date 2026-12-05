@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
+import { createSshApi } from '../../plugins/ssh/src/js/api/index.js'
 
 const root = new URL('../../plugins/', import.meta.url)
 
@@ -34,7 +33,8 @@ test('SSH local picker and SFTP use opaque capabilities rather than raw paths', 
     upload: async input => calls.push(['upload', input]), download: async input => calls.push(['download', input])
   } } }
   const window = { enest: host }
-  vm.runInNewContext(await readFile(new URL('ssh/src/js/api.js', root), 'utf8'), { window })
+  // 本用例隔离 API 包装层，host 是已适配的宿主替身；不执行后端协议适配器。
+  window.SshApi = createSshApi(host, window)
   assert.equal(window.SshApi.hasLocalFileHandle('saved-old-handle'), false)
   const handle = await window.SshApi.pickLocalFile({ kind: 'directory', access: 'write' })
   assert.equal(window.SshApi.hasLocalFileHandle(handle.id), true)

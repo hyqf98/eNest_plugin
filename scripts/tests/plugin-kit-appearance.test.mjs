@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { transform } from 'esbuild'
+import { build, transform } from 'esbuild'
 import { snapshotFor, appearanceCases } from './appearance-fixture.js'
 
-const source = (await readFile(new URL('../../packages/plugin-kit/plugin-kit.js', import.meta.url), 'utf8'))
-  .replace('export default PluginKit', '')
+// Load the real static module graph; do not strip imports or concatenate private source files.
+const bundle = await build({
+  entryPoints: [fileURLToPath(new URL('../../packages/plugin-kit/plugin-kit.js', import.meta.url))],
+  bundle: true, write: false, format: 'cjs', platform: 'browser', logLevel: 'silent',
+})
+const source = bundle.outputFiles[0].text
 const css = await readFile(new URL('../../packages/plugin-kit/plugin-kit.css', import.meta.url), 'utf8')
 
 function fixture(initial) {
@@ -16,7 +21,7 @@ function fixture(initial) {
   const main = { dataset: {} }
   const container = { dataset: {}, classList: { add() {} }, querySelectorAll: () => [main] }
   const document = {
-    documentElement: root, readyState: 'loading', addEventListener() {},
+    documentElement: root, readyState: 'loading', addEventListener() {}, removeEventListener() {},
     querySelector: selector => selector === '#root' ? container : null,
   }
   const window = {
@@ -25,15 +30,17 @@ function fixture(initial) {
         getAppearance: async () => initial,
         onAppearanceChange: callback => { listeners.add(callback); return () => { listeners.delete(callback); unsubscribed++ } },
       },
-      onDestroy: callback => disposers.push(callback),
+      onDestroy: callback => { disposers.push(callback) },
     },
-    dispatchEvent() {},
+    dispatchEvent() {}, addEventListener() {}, removeEventListener() {},
   }
+  const module = { exports: {} }
   vm.runInNewContext(source, {
+    module, exports: module.exports,
     window, document, location: { search: '', pathname: '/plugins/fixture/index.html' }, URLSearchParams,
     requestAnimationFrame: callback => { const id = ++frameId; frames.set(id, callback); return id },
     cancelAnimationFrame: id => frames.delete(id),
-    MutationObserver: class { observe() {} }, Event: class { constructor(type) { this.type = type } },
+    MutationObserver: class { observe() {} disconnect() {} }, Event: class { constructor(type) { this.type = type } },
     setTimeout, clearTimeout, Promise,
   })
   const adapter = window.PluginKit.useAppearanceLayout({ plugin: 'fixture', family: 'editor', regions: { main: 'textarea' } })
