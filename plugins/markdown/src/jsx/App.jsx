@@ -54,6 +54,8 @@ export function App() {
   const [kit, setKit] = useState(null)
   const [mode, setMode] = useState(() => api()?.getLaunchMode?.() || 'shell')
   const [page, setPage] = useState('editor')
+  const [settingsSnapshot, setSettingsSnapshot] = useState({})
+  const settingsReturnRef = useRef('editor')
 
   /* —— 文档状态 —— */
   const [docPath, setDocPath] = useState('')
@@ -661,10 +663,11 @@ export function App() {
       applyTheme(themeId, builtinThemeCss(themeId))
     } else {
       // 用户主题（Typora CSS / 上传的 CSS 主题）：优先读宿主私有文件区
-      const applied = await applyUserTheme(themeId, builtinThemeCss('enest-minimal'))
+      const fallback = dark ? 'enest-minimal-dark' : 'enest-minimal'
+      const applied = await applyUserTheme(themeId, builtinThemeCss(fallback))
       if (!applied) {
-        applyTheme('enest-minimal', builtinThemeCss('enest-minimal'))
-        themeId = 'enest-minimal'
+        applyTheme(fallback, builtinThemeCss(fallback))
+        themeId = fallback
       }
     }
     setActiveTheme(themeId)
@@ -773,6 +776,7 @@ export function App() {
     k.onMode?.(setMode)
     k.onSettings?.((settings, changedKey) => {
       settingsRef.current = settings
+      setSettingsSnapshot({ ...settings })
       setTypewriter(settings.typewriterMode === true)
       setFocusMode(settings.focusMode === true)
       setMermaidLook(settings.mermaidLook === 'rounded' || settings.mermaidLook === 'classic' ? settings.mermaidLook : 'handDrawn')
@@ -804,11 +808,11 @@ export function App() {
       // 外观跟随
       try {
         const appearance = await api()?.ui?.getThemeTokens?.()
-        const dark = document.documentElement.dataset.theme === 'dark' || appearance?.colorScheme === 'dark'
+        const dark = appearance?.mode ? appearance.mode === 'dark' : document.documentElement.dataset.theme === 'dark'
         if (alive) { setDarkMode(dark); await initTheme(dark) }
       } catch { await initTheme(false) }
       api()?.ui?.onThemeChange?.((tokens) => {
-        const dark = tokens?.colorScheme === 'dark' || document.documentElement.dataset.theme === 'dark'
+        const dark = tokens?.mode ? tokens.mode === 'dark' : document.documentElement.dataset.theme === 'dark'
         setDarkMode(dark)
         void initTheme(dark)
       })
@@ -885,27 +889,30 @@ export function App() {
     void kitRef.current?.setPref('focusMode', !settingsRef.current.focusMode)
   }
 
-  /* ---------------- quick 速记 ---------------- */
-  if (mode === 'quick' || page === 'scratch') {
-    return <QuickScratch kit={kit} draftRef={scratchDraftRef} actionRef={scratchActionRef} viewRef={scratchViewRef} snapshotRef={scratchSnapshotRef} optionsFor={optionsFor} typewriter={typewriter}
-      syncRef={scratchSyncRef} onSave={saveScratchDraft} />
-  }
+  const openSettings = () => { settingsReturnRef.current = page === 'scratch' ? 'scratch' : 'editor'; setMoreOpen(false); setPage('settings') }
 
   /* ---------------- 设置页 ---------------- */
   if (page === 'settings') {
     return (
       <SettingsPage
-        onBack={() => setPage('editor')}
+        onBack={() => setPage(settingsReturnRef.current)}
+        backLabel={mode === 'quick' || settingsReturnRef.current === 'scratch' ? '返回速记' : '返回编辑器'}
         themeList={themeList}
         activeTheme={activeTheme}
         onThemeChange={(id) => void applyThemeById(id, darkMode)}
         onThemesChanged={() => void refreshThemeList()}
         imageDir={imageDir}
         onRefreshImageDir={() => void refreshImageDir()}
-        settings={kit?.settings || {}}
+        settings={settingsSnapshot}
         onSettingChange={(key, value) => { kitRef.current?.setPref(key, value) }}
       />
     )
+  }
+
+  /* ---------------- quick 速记 ---------------- */
+  if (mode === 'quick' || page === 'scratch') {
+    return <QuickScratch kit={kit} draftRef={scratchDraftRef} actionRef={scratchActionRef} viewRef={scratchViewRef} snapshotRef={scratchSnapshotRef} optionsFor={optionsFor} typewriter={typewriter}
+      syncRef={scratchSyncRef} onSave={saveScratchDraft} onOpenSettings={openSettings} />
   }
 
   /* ---------------- shell 编辑器 ---------------- */
@@ -1080,7 +1087,7 @@ export function App() {
           )}
           {/* 右上角浮动菜单：不占布局行高，悬停才完全显形 */}
           <div className="md-float-menu md-more-wrap" ref={moreRef}>
-            <button className="md-more-btn" onClick={() => setMoreOpen((v) => !v)} title="菜单">⋯</button>
+            <button type="button" className="md-more-btn" onClick={() => setMoreOpen((v) => !v)} aria-label="更多操作" aria-expanded={moreOpen} aria-haspopup="menu" title="更多操作">⋯</button>
             {moreOpen && (
               <div className="md-more-menu" role="menu">
                 <div className="md-menu-label">文件</div>
@@ -1109,7 +1116,7 @@ export function App() {
                   ))}
                 </div>
                 <div className="md-menu-sep" />
-                <button className="pk-menu-item" role="menuitem" onClick={() => { setMoreOpen(false); setPage('settings') }}>设置…</button>
+                <button className="pk-menu-item" role="menuitem" onClick={openSettings}>设置…</button>
               </div>
             )}
           </div>
@@ -1130,7 +1137,7 @@ export function App() {
 
 /* ---------------- Quick 速记 ---------------- */
 
-function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snapshotRef, optionsFor, typewriter }) {
+function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snapshotRef, optionsFor, typewriter, onOpenSettings }) {
   const hostRef = useRef(null)
   const submittingRef = useRef(false)
   const [saved, setSaved] = useState(() => !draftRef.current)
@@ -1199,6 +1206,7 @@ function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snap
         <span>速记 · Esc 收起</span>
         <span className="md-grow" />
         <span>{saved ? '已同步' : '草稿…'}</span>
+        <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" onClick={onOpenSettings}>设置</button>
       </footer>
     </main>
   )

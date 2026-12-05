@@ -3,7 +3,7 @@
  * 主题管理（导入/上传 CSS 主题）、本地图片目录、代码配色与动效、数据位置展示。
  * Token 走 vault：输入非空 → vault.set 存 ref；留空保留现有；「清除」回收并清 ref。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '../js/rpc.js'
 import { describeImageDir } from '../js/imageDir.js'
 import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme, loadUserThemes } from '../js/preferences.js'
@@ -13,6 +13,14 @@ import { modLabel } from '@enest/plugin-kit/workbench'
 const MOD = modLabel()
 
 function api() { return (window).enest || (window).zapi }
+function reportSaveFailure(error) { alert(`保存失败：${error.message}`) }
+
+const UPLOADERS = [
+  { id: 'local', label: '本地 assets（零配置）' },
+  { id: 'piclist', label: 'PicList（本机 API）' },
+  { id: 'github', label: 'GitHub 仓库' },
+  { id: 'script', label: '自定义脚本' },
+]
 
 const CODE_THEMES = [
   { value: 'default', label: '默认（跟随编辑器主题）' },
@@ -138,9 +146,14 @@ const SHORTCUT_GROUPS = [
   },
 ]
 
-export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, onThemesChanged, imageDir, onRefreshImageDir, settings = {}, onSettingChange }) {
+export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThemeChange, onThemesChanged, imageDir, onRefreshImageDir, settings = {}, onSettingChange }) {
   const [section, setSection] = useState('uploaders')
   const [cfg, setCfg] = useState(null)
+  const [configFailed, setConfigFailed] = useState(false)
+  const [configAttempt, setConfigAttempt] = useState(0)
+  const [switching, setSwitching] = useState(false)
+  const [switchFailed, setSwitchFailed] = useState(false)
+  const configSave = useRef(Promise.resolve())
   const [script, setScript] = useState('')
   const [tokenInput, setTokenInput] = useState('')
   const [tokenConfigured, setTokenConfigured] = useState(false)
@@ -157,21 +170,44 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
   useEffect(() => { setLocalImageDir(settings.localImageDir ?? '') }, [settings.localImageDir])
 
   useEffect(() => {
-    void call('uploader.config').then((c) => {
-      setCfg(c.uploaders)
-      setScript(c.uploaders?.script?.code ?? '')
-      setTokenConfigured(Boolean(c.uploaders?.github?.tokenConfigured))
-    }).catch(() => {})
+    let active = true
+    const load = async () => {
+      try {
+        const result = await call('uploader.config')
+        if (!active) return
+        const uploaders = result?.uploaders
+        if (!uploaders || typeof uploaders !== 'object' || Array.isArray(uploaders)) {
+          setConfigFailed(true)
+          return
+        }
+        setCfg(uploaders)
+        setScript(uploaders.script?.code ?? '')
+        setTokenConfigured(Boolean(uploaders.github?.tokenConfigured))
+      } catch {
+        if (active) setConfigFailed(true)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [configAttempt])
+
+  useEffect(() => {
     void call('info.paths').then(setPaths).catch(() => {})
   }, [])
 
-  const save = useCallback(async (patch) => {
-    try {
-      await call('uploader.saveConfig', patch)
-    } catch (e) {
-      alert(`保存失败：${e.message}`)
-    }
+  const save = useCallback((patch) => {
+    const task = configSave.current.then(async () => {
+      const result = await call('uploader.saveConfig', patch)
+      if (result?.ok !== true) throw new Error('宿主未确认保存')
+    })
+    configSave.current = task.catch(() => {})
+    return task
   }, [])
+
+  const changeField = (provider, key, value) => setCfg(current => ({
+    ...current,
+    [provider]: { ...current[provider], [key]: value },
+  }))
 
   /** token 保存：非空输入 → vault.set 得 ref → ref 存 config（明文不落 KV） */
   const saveToken = useCallback(async () => {
@@ -184,7 +220,7 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
       if (!ref) throw new Error('密钥库未返回引用')
       await save({ github: { tokenRef: ref } })
       setTokenConfigured(true)
-      setTokenInput('')
+      setTokenInput(current => current === tokenInput ? '' : current)
       setTokenMsg({ ok: true, message: 'Token 已存入密钥库' })
     } catch (e) {
       setTokenMsg({ ok: false, message: `保存失败：${e.message}` })
@@ -207,16 +243,25 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
   }, [save])
 
   const setActive = async (active) => {
-    setCfg({ ...cfg, active })
-    await save({ active })
+    if (!cfg || switching || cfg.active === active) return
+    setSwitching(true)
+    setSwitchFailed(false)
+    try {
+      await save({ active })
+      setCfg(current => ({ ...current, active }))
+    } catch {
+      setSwitchFailed(true)
+    } finally {
+      setSwitching(false)
+    }
   }
 
   const test = async (which) => {
     setTesting(which)
     setTestResult(null)
-    // 脚本测试前先保存当前编辑器内容
-    if (which === 'script' && script) await save({ script: { code: script } })
     try {
+      if (which === 'script') await save({ script: { code: script } })
+      else await configSave.current
       const r = await call('uploader.test', which)
       setTestResult({ which, ok: true, message: `连通，测试图地址：${String(r.url).slice(0, 72)}` })
     } catch (e) {
@@ -280,37 +325,39 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
 
   const field = (label, node, hint) => (
     <label className="md-set-field">
-      <span className="md-set-label">{label}</span>
-      {node}
-      {hint && <span className="md-set-hint">{hint}</span>}
+      <span><span className="md-set-label">{label}</span>{hint && <span className="md-set-hint">{hint}</span>}</span>
+      <span className="md-set-control">{node}</span>
     </label>
   )
 
   const settingSwitch = (key, label, hint) => (
     <label className="md-set-field md-set-inline">
-      <input type="checkbox" checked={settings[key] === true} onChange={(e) => onSettingChange?.(key, e.target.checked)} />
       <span>
         <span className="md-set-label">{label}</span>
         {hint && <span className="md-set-hint">{hint}</span>}
       </span>
+      <input type="checkbox" checked={settings[key] === true} onChange={(e) => onSettingChange?.(key, e.target.checked)} />
     </label>
   )
 
   const settingNumber = (key, label, hint, { min = 0, max = 4000, step = 10 } = {}) => (
     <label className="md-set-field">
-      <span className="md-set-label">{label}</span>
+      <span><span className="md-set-label">{label}</span>{hint && <span className="md-set-hint">{hint}</span>}</span>
       <input className="pk-input md-set-num" type="number" min={min} max={max} step={step}
         value={Number(settings[key] ?? 0)}
         onChange={(e) => onSettingChange?.(key, Number(e.target.value))} />
-      {hint && <span className="md-set-hint">{hint}</span>}
     </label>
   )
+
+  const uploaderNotice = !cfg
+    ? (configFailed ? '无法读取图床配置，本地图片目录仍可设置。' : '正在读取图床配置…')
+    : switching ? '正在切换图床…' : switchFailed ? '切换失败，已保留当前图床。请重试。' : ''
 
   return (
     <main className="md-app md-settings md-scope">
       <header className="md-settings-head">
-        <button className="pk-btn pk-btn-sm" onClick={onBack}>← 返回编辑器</button>
-        <h2>Markdown 编辑器设置</h2>
+        <h2>Markdown 设置</h2>
+        <button className="pk-btn pk-btn-sm" onClick={onBack}>{backLabel || '返回编辑器'}</button>
       </header>
       <nav className="md-settings-nav">
         <button className={section === 'uploaders' ? 'is-active' : ''} onClick={() => setSection('uploaders')}>图床</button>
@@ -321,10 +368,11 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
         <button className={section === 'data' ? 'is-active' : ''} onClick={() => setSection('data')}>数据</button>
       </nav>
 
-      {section === 'uploaders' && cfg && (
+      {section === 'uploaders' && (
         <div className="md-settings-body">
           <section className="md-set-section">
-            <h3>本地图片目录（粘贴图片默认动作为「存本地」时使用）</h3>
+            <h3>本地图片目录</h3>
+            <p className="md-set-hint">粘贴图片时选择「存本地」，或使用本地图床时，图片保存到此目录。</p>
             {field('目录', (
               <div className="md-set-row">
                 <input className="pk-input" type="text" value={localImageDir}
@@ -340,95 +388,104 @@ export function SettingsPage({ onBack, themeList, activeTheme, onThemeChange, on
             {imageDir?.error && <p className="md-set-hint md-test-fail">目录不可用，已回退默认：{imageDir.error}</p>}
           </section>
           <section className="md-set-section">
-            <h3>当前图床</h3>
-            <div className="md-uploader-choice" role="radiogroup">
-              {[
-                { id: 'local', label: '本地 assets（零配置）' },
-                { id: 'piclist', label: 'PicList（本机 API）' },
-                { id: 'github', label: 'GitHub 仓库' },
-                { id: 'script', label: '自定义脚本' },
-              ].map((u) => (
-                <label key={u.id} className={`md-uploader-option ${cfg.active === u.id ? 'is-active' : ''}`}>
-                  <input type="radio" name="uploader" checked={cfg.active === u.id} onChange={() => void setActive(u.id)} />
-                  <span>{u.label}</span>
+            <h3 id="md-uploader-title">当前图床</h3>
+            <div className="md-uploader-choice" role="radiogroup" aria-labelledby="md-uploader-title">
+              {UPLOADERS.map((provider) => (
+                <label key={provider.id} className={`md-uploader-option ${cfg?.active === provider.id ? 'is-active' : ''}`}>
+                  <input type="radio" name="uploader" checked={cfg?.active === provider.id}
+                    disabled={!cfg || switching} onChange={() => void setActive(provider.id)} />
+                  <span>{provider.label}</span>
                 </label>
               ))}
             </div>
+            {uploaderNotice && <p className={`md-set-hint${configFailed || switchFailed ? ' md-test-fail' : ''}`} role="status">{uploaderNotice}</p>}
+            {!cfg && configFailed && (
+              <button className="pk-btn pk-btn-sm" onClick={() => {
+                setConfigFailed(false)
+                setConfigAttempt(attempt => attempt + 1)
+              }}>重试</button>
+            )}
           </section>
 
-          <section className="md-set-section">
-            <h3>PicList</h3>
-            {field('服务地址', (
-              <input className="pk-input" type="text" value={cfg.piclist?.server ?? ''} placeholder="http://127.0.0.1:36677"
-                onChange={(e) => setCfg({ ...cfg, piclist: { ...cfg.piclist, server: e.target.value } })}
-                onBlur={(e) => void save({ piclist: { server: e.target.value } })} />
-            ), 'PicList 桌面端默认监听 36677；保持 PicList 开启并允许 API')}
-            <div className="md-set-actions">
-              <button className="pk-btn pk-btn-sm" disabled={testing === 'piclist'} onClick={() => void test('piclist')}>{testing === 'piclist' ? '测试中…' : '测试连通'}</button>
-              {testResult?.which === 'piclist' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
-            </div>
-          </section>
-
-          <section className="md-set-section">
-            <h3>GitHub 仓库图床</h3>
-            {field('仓库（owner/repo）', (
-              <input className="pk-input" type="text" value={cfg.github?.repo ?? ''} placeholder="username/images"
-                onChange={(e) => setCfg({ ...cfg, github: { ...cfg.github, repo: e.target.value } })}
-                onBlur={(e) => void save({ github: { repo: e.target.value } })} />
-            ))}
-            {field('分支', (
-              <input className="pk-input" type="text" value={cfg.github?.branch ?? 'main'}
-                onChange={(e) => setCfg({ ...cfg, github: { ...cfg.github, branch: e.target.value } })}
-                onBlur={(e) => void save({ github: { branch: e.target.value } })} />
-            ))}
-            {field('Token（PAT）', (
-              <div className="md-set-row">
-                <input className="pk-input" type="password" value={tokenInput} placeholder={tokenConfigured ? '已存入密钥库（留空保留）' : 'ghp_… 或 github_pat_…'}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') void saveToken() }} />
-                <button className="pk-btn pk-btn-sm" disabled={!tokenInput.trim()} onClick={() => void saveToken()}>保存</button>
-                {tokenConfigured && <button className="pk-btn pk-btn-sm" onClick={() => void clearToken()}>清除</button>}
+          {cfg?.active === 'piclist' && (
+            <section className="md-set-section">
+              <h3>PicList</h3>
+              {field('服务地址', (
+                <input className="pk-input" type="text" value={cfg.piclist?.server ?? ''} placeholder="http://127.0.0.1:36677"
+                  onChange={(e) => changeField('piclist', 'server', e.target.value)}
+                  onBlur={(e) => void save({ piclist: { server: e.target.value } }).catch(reportSaveFailure)} />
+              ), 'PicList 桌面端默认监听 36677；保持 PicList 开启并允许 API')}
+              <div className="md-set-actions">
+                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('piclist')}>{testing === 'piclist' ? '测试中…' : '测试连通'}</button>
+                {testResult?.which === 'piclist' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
-            ), '需要 contents:write 权限；经 eNest 密钥库（vault）加密保存，不进配置文件。')}
-            {tokenMsg && <p className={`md-set-hint ${tokenMsg.ok ? 'md-test-ok' : 'md-test-fail'}`}>{tokenMsg.message}</p>}
-            {field('路径模板', (
-              <input className="pk-input" type="text" value={cfg.github?.pathTemplate ?? 'images/{date}/{name}'}
-                onChange={(e) => setCfg({ ...cfg, github: { ...cfg.github, pathTemplate: e.target.value } })}
-                onBlur={(e) => void save({ github: { pathTemplate: e.target.value } })} />
-            ), '可用 {date} 与 {name}')}
-            {field('CDN 域名（可选）', (
-              <input className="pk-input" type="text" value={cfg.github?.cdn ?? ''} placeholder="https://cdn.jsdelivr.net/gh/user/repo@main"
-                onChange={(e) => setCfg({ ...cfg, github: { ...cfg.github, cdn: e.target.value } })}
-                onBlur={(e) => void save({ github: { cdn: e.target.value } })} />
-            ))}
-            <div className="md-set-actions">
-              <button className="pk-btn pk-btn-sm" disabled={testing === 'github'} onClick={() => void test('github')}>{testing === 'github' ? '测试中…' : '测试上传'}</button>
-              {testResult?.which === 'github' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
-            </div>
-          </section>
+            </section>
+          )}
 
-          <section className="md-set-section">
-            <h3>自定义上传脚本</h3>
-            <p className="md-set-hint">契约：<code>module.exports = async (ctx) =&gt; url 或 {'{ url, markdown }'}</code>。可用全局：fetch/FormData/Blob/Buffer/crypto/URL；无 require/process/fs；15s 超时。Token 等配置写在脚本里自己读取。</p>
-            <div className="md-script-templates">
-              {Object.keys(SAMPLE_SCRIPTS).map((k) => (
-                <button key={k} className="pk-btn pk-btn-sm" onClick={() => setScript(SAMPLE_SCRIPTS[k])}>{k} 模板</button>
+          {cfg?.active === 'github' && (
+            <section className="md-set-section">
+              <h3>GitHub 仓库图床</h3>
+              {field('仓库（owner/repo）', (
+                <input className="pk-input" type="text" value={cfg.github?.repo ?? ''} placeholder="username/images"
+                  onChange={(e) => changeField('github', 'repo', e.target.value)}
+                  onBlur={(e) => void save({ github: { repo: e.target.value } }).catch(reportSaveFailure)} />
               ))}
-            </div>
-            <textarea
-              className="pk-input md-script-editor"
-              value={script}
-              onChange={(e) => setScript(e.target.value)}
-              spellCheck={false}
-              rows={14}
-              placeholder="// module.exports = async (ctx) => url"
-            />
-            <div className="md-set-actions">
-              <button className="pk-btn pk-btn-sm" onClick={() => void save({ script: { code: script } }).then(() => alert('脚本已保存'))}>保存脚本</button>
-              <button className="pk-btn pk-btn-sm" disabled={testing === 'script'} onClick={() => void test('script')}>{testing === 'script' ? '测试中…' : '测试脚本'}</button>
-              {testResult?.which === 'script' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
-            </div>
-          </section>
+              {field('分支', (
+                <input className="pk-input" type="text" value={cfg.github?.branch ?? 'main'}
+                  onChange={(e) => changeField('github', 'branch', e.target.value)}
+                  onBlur={(e) => void save({ github: { branch: e.target.value } }).catch(reportSaveFailure)} />
+              ))}
+              {field('Token（PAT）', (
+                <div className="md-set-row">
+                  <input className="pk-input" type="password" value={tokenInput} placeholder={tokenConfigured ? '已存入密钥库（留空保留）' : 'ghp_… 或 github_pat_…'}
+                    onChange={(e) => setTokenInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void saveToken() }} />
+                  <button className="pk-btn pk-btn-sm" disabled={!tokenInput.trim()} onClick={() => void saveToken()}>保存</button>
+                  {tokenConfigured && <button className="pk-btn pk-btn-sm" onClick={() => void clearToken()}>清除</button>}
+                </div>
+              ), '需要 contents:write 权限；经 eNest 密钥库（vault）加密保存，不进配置文件。')}
+              {tokenMsg && <p className={`md-set-hint ${tokenMsg.ok ? 'md-test-ok' : 'md-test-fail'}`}>{tokenMsg.message}</p>}
+              {field('路径模板', (
+                <input className="pk-input" type="text" value={cfg.github?.pathTemplate ?? 'images/{date}/{name}'}
+                  onChange={(e) => changeField('github', 'pathTemplate', e.target.value)}
+                  onBlur={(e) => void save({ github: { pathTemplate: e.target.value } }).catch(reportSaveFailure)} />
+              ), '可用 {date} 与 {name}')}
+              {field('CDN 域名（可选）', (
+                <input className="pk-input" type="text" value={cfg.github?.cdn ?? ''} placeholder="https://cdn.jsdelivr.net/gh/user/repo@main"
+                  onChange={(e) => changeField('github', 'cdn', e.target.value)}
+                  onBlur={(e) => void save({ github: { cdn: e.target.value } }).catch(reportSaveFailure)} />
+              ))}
+              <div className="md-set-actions">
+                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('github')}>{testing === 'github' ? '测试中…' : '测试上传'}</button>
+                {testResult?.which === 'github' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
+              </div>
+            </section>
+          )}
+
+          {cfg?.active === 'script' && (
+            <section className="md-set-section">
+              <h3>自定义上传脚本</h3>
+              <p className="md-set-hint">契约：<code>module.exports = async (ctx) =&gt; url 或 {'{ url, markdown }'}</code>。可用全局：fetch/FormData/Blob/Buffer/crypto/URL；无 require/process/fs；15s 超时。Token 等配置写在脚本里自己读取。</p>
+              <div className="md-script-templates">
+                {Object.keys(SAMPLE_SCRIPTS).map((k) => (
+                  <button key={k} className="pk-btn pk-btn-sm" onClick={() => setScript(SAMPLE_SCRIPTS[k])}>{k} 模板</button>
+                ))}
+              </div>
+              <textarea
+                className="pk-input md-script-editor"
+                value={script}
+                onChange={(e) => setScript(e.target.value)}
+                spellCheck={false}
+                rows={14}
+                placeholder="// module.exports = async (ctx) => url"
+              />
+              <div className="md-set-actions">
+                <button className="pk-btn pk-btn-sm" onClick={() => void save({ script: { code: script } }).then(() => alert('脚本已保存')).catch(reportSaveFailure)}>保存脚本</button>
+                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('script')}>{testing === 'script' ? '测试中…' : '测试脚本'}</button>
+                {testResult?.which === 'script' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
