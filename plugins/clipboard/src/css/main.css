@@ -23,6 +23,8 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 .filters{display:flex;flex:none;align-items:center;border-bottom:1px solid var(--line);padding:0 16px;gap:8px;background:color-mix(in srgb,var(--paper) 60%,transparent)}
 .filters #types{display:flex;gap:4px;min-width:0;overflow:auto}
 .filter-search{flex:0 1 280px;min-width:86px;padding:3px 8px;font-size:12px}
+.filter-search:focus,.pk-set-dialog input.pk-input:focus{outline:none;box-shadow:none;border-color:color-mix(in srgb,var(--blue) 70%,var(--line))}
+@media(forced-colors:active){.filter-search:focus,.pk-set-dialog input.pk-input:focus{outline:2px solid Highlight;outline-offset:1px}}
 .filters #types button{flex:none;white-space:nowrap;padding:9px 12px;min-height:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted-c);font-size:12.5px}
 .filters #types button:hover{color:var(--text,#252a32);background:transparent}
 .filters #types button.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}

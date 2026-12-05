@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>剪贴板 · 晾衣绳</title><link rel="stylesheet" href="viewer.css"></head><body>
+<header><div><small>剪贴板　/　桌面晾衣绳</small><h1 id="title">挂件预览</h1></div><button id="close" aria-label="关闭窗口" title="关闭（Esc）">×</button></header>
+<main id="preview" hidden><div id="canvas"></div><div id="metadata"></div><div class="actions"><button id="drag" title="将副本拖到其他应用，不取下挂件">拖出副本</button><button id="more" hidden>下一段</button><button id="fixed">固定</button><button id="save" hidden>另存为…</button><button id="remove">取下</button></div></main>
+<main id="library" hidden><label class="search"><span>查找</span><input type="search" id="query" autocomplete="off" placeholder="按文件名或摘录查找" aria-label="搜索全部挂件"></label><div id="rows"></div><footer><button id="prev">上一页</button><span id="count"></span><button id="next">下一页</button></footer></main>
+<p id="status" role="status"></p><script type="module" src="viewer.js"></script></body></html>

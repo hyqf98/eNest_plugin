@@ -1,3 +1,5 @@
+import { createClothesline } from './clothesline.mjs'
+
 const DOCUMENT = 'clipboard.history.v2'
 const PREFERENCES_DOCUMENT = 'clipboard.preferences.v1'
 const LEGACY_SOURCE = 'clipboard-history-v1'
@@ -52,6 +54,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
   let newestRevision = -1
   let currentPreferences = preferences()
   const assertCurrent = () => { if (disposed) throw new Error('Clipboard background is closed') }
+  const line = createClothesline(host, { uuid, now, assertCurrent, history: () => entries })
   const serial = task => {
     const result = tail.catch(() => {}).then(async () => { assertCurrent(); return task() })
     tail = result
@@ -145,8 +148,10 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
     const previous = entries
     await documentWrite(next)
     const kept = new Set(next.map(entry => entry.blobId).filter(Boolean))
-    for (const entry of previous) {
-      if (entry.blobId && !kept.has(entry.blobId)) {
+    const retired = previous.filter(entry => entry.blobId && !kept.has(entry.blobId))
+    const hung = retired.length ? await line.liveBlobs().catch(() => null) : null
+    for (const entry of retired) {
+      if (hung && !hung.has(entry.blobId)) {
         assertCurrent()
         // An index commit must precede garbage collection; failed cleanup cannot delete live data.
         await host.private.removeBlob(entry.blobId).catch(() => {})
@@ -190,8 +195,9 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
     assertCurrent()
     const existing = entries.find(entry => entry.type === snapshot.type && entry.hash === hash)
     if (snapshot.type === 'image' && !existing) {
-      newBlob = await host.private.putBlob({ dataUrl: snapshot.dataUrl })
-      nextEntry.blobId = newBlob.id
+      const shared = await line.sharedImage(hash).catch(() => null)
+      if (shared) nextEntry.blobId = shared
+      else { newBlob = await host.private.putBlob({ dataUrl: snapshot.dataUrl }); nextEntry.blobId = newBlob.id }
     }
     const entry = { ...(existing || { id: uuid(), pinned: false }), ...nextEntry, hash, ts: timestamp, sourceApp }
     try {
@@ -202,6 +208,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
       if (newBlob && !entries.some(value => value.blobId === newBlob.id)) await host.private.removeBlob(newBlob.id).catch(() => {})
       throw error
     }
+    try { await line.capture(entry) } catch (error) { await host.emit('clothesline.error', { message: error.message }).catch(() => {}) }
     return true
   }
 
@@ -231,6 +238,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
 
   async function call(method, args = []) {
     await load()
+    if (method.startsWith('line.')) return line.call(method.slice(5), args)
     if (method === 'history.query') return query(args[0])
     if (method === 'history.get') return get(String(args[0] || ''))
     if (method === 'history.list') return entries.filter(entry => entry.type !== 'files').slice(0, Math.max(1, Math.min(10000, Number(args[0]?.limit) || 100))).map(publicEntry)

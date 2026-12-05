@@ -45,6 +45,44 @@ function fixture(options = {}) {
 const text = (revision, value, extra = {}) => ({ revision, capturedAt: 2000000000000 + revision, type: 'text', text: value, ...extra })
 const image = (revision, dataUrl = IMAGE) => ({ revision, capturedAt: 2000000000000 + revision, type: 'image', dataUrl, width: 1, height: 1 })
 
+test('挂件与历史分别持有图片；清空、重启或取下均不误删另一方的附件', async () => {
+  const { service, host, blobs } = fixture()
+  await service.onEvent('clipboard.changed', image(1))
+  const entry = (await service.call('history.query')).items[0]
+  const hung = await service.call('line.hang', [entry.id]); assert.equal(blobs.size, 1)
+  await service.call('history.clear'); assert.equal(blobs.size, 1)
+  service.dispose()
+  const restored = createClipboardHistory(host)
+  assert.equal((await restored.call('line.page')).items[0].id, hung.id)
+  await restored.onEvent('clipboard.changed', image(2)); assert.equal(blobs.size, 1)
+  await restored.call('line.remove', [hung.id]); assert.equal(blobs.size, 1)
+  await restored.call('history.clear'); assert.equal(blobs.size, 0)
+})
+
+test('自动挂起默认关闭、排除来源、不回填，固定和数量上限不裁掉溢出项', async () => {
+  const { service, state } = fixture()
+  await service.call('line.configure', [{ texts: true, links: true, visible: 1 }])
+  await service.onEvent('clipboard.changed', text(1, '启用前'))
+  state.settings.desktopClothesline = true
+  await service.call('history.setPreferences', [{ excludedApps: 'Private App' }])
+  await service.onEvent('clipboard.changed', text(2, '不应出现', { sourceApp: { name: 'Private App' } }))
+  await service.onEvent('clipboard.changed', text(3, '记录一'))
+  const first = (await service.call('line.page')).items[0]
+  await service.call('line.fixed', [first.id]); await service.onEvent('clipboard.changed', text(4, 'https://example.org'))
+  const page = await service.call('line.page', [{ limit: 1 }]); assert.equal(page.total, 2); assert.deepEqual(page.items.map(value => value.id), [first.id])
+  assert.equal((await service.call('line.page', [{ query: 'example' }])).items[0].kind, 'link')
+  await service.call('history.setPreferences', [{ monitoring: false }]); await service.onEvent('clipboard.changed', text(5, '暂停中'))
+  assert.equal((await service.call('line.page')).total, 2)
+})
+
+test('文件副本重复时只回收多余的输出，移除挂件后才允许回收保留的副本', async () => {
+  const { service } = fixture(), first = crypto.randomUUID(), second = crypto.randomUUID(), file = { name: '资料.zip', size: 12, hash: 'a'.repeat(64) }
+  const item = await service.call('line.file', [{ ...file, id: first }])
+  await service.call('line.file', [{ ...file, id: second }]); assert.deepEqual(await service.call('line.trash'), [second])
+  await service.call('line.collected', [second]); assert.equal(await service.call('line.ownsFile', [first]), true)
+  await service.call('line.remove', [item.id]); assert.deepEqual(await service.call('line.trash'), [first])
+})
+
 test('text, image and files deduplicate while retaining ID and pin metadata', async () => {
   const f = fixture()
   await f.service.onEvent('clipboard.changed', text(1, 'same text'))

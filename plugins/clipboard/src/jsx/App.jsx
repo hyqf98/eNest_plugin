@@ -3,10 +3,11 @@
  * 文本变换纯逻辑复用 textkit.js（未改动）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MoreMenu } from '../ui/index.jsx'
+import { MoreMenu, SettingsGear } from '../ui/index.jsx'
 import * as tk from '../js/textkit.js'
 import { createClipboardApi } from '../js/history-api.mjs'
-import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
+import { SettingsDialog } from './SettingsDialog.jsx'
+import { useClothesline } from './ClotheslineSettings.jsx'
 
 const SNIPPET_KEY = 'clipboard.snippets.v1'
 const SNIPPET_MAX = 20
@@ -60,6 +61,7 @@ export function App() {
   const [confirmState, setConfirmState] = useState(null) // { title, text, action }
   const [monitoring, setMonitoring] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const clothesline = useClothesline(api, settingsOpen)
   const [settings, setSettings] = useState({ monitoring: true, historyLimit: 200, retentionDays: 0, recordSource: true, defaultAction: 'paste', density: 'comfortable', excludedApps: '' })
 
   // A host without the background bridge can never serve history; show the reason instead of a bare toast.
@@ -459,6 +461,7 @@ export function App() {
         item.type === 'files' ? ['reveal', '在文件夹中定位', { disabled: firstFile < 0 }] : null,
         { sep: true },
         ['pin', item.pinned ? '取消收藏' : '收藏'],
+        clothesline.enabled ? ['hang', '挂到晾衣绳'] : null,
         ['delete', '删除', { danger: true }],
       ].filter(Boolean),
       (key) => {
@@ -466,6 +469,7 @@ export function App() {
         if (key === 'paths') copyPaths(item.id)
         if (key === 'reveal') revealFile(item.id, firstFile)
         if (key === 'pin') togglePinItem(item.id)
+        if (key === 'hang') void run(async () => { if (await clothesline.action('hangHistory', item)) kitRef.current?.toast('已挂到桌面晾衣绳', 'success') })
         if (key === 'delete') removeItem(item.id)
       },
       { align: 'end' },
@@ -673,7 +677,7 @@ export function App() {
           {toolsOpen ? '收起工具' : '工具'}
         </button>
         <button id="manage" className="pk-btn pk-btn-sm" aria-label="管理剪贴板" onClick={openManager}>管理</button>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+        <SettingsGear onClick={() => setSettingsOpen(true)} />
       </nav>
       <section id="tools-panel" className="tools" hidden={!toolsOpen} aria-label="文本工具与暂存片段">
         <div className="tools-block">
@@ -1079,6 +1083,7 @@ export function App() {
         <dialog id="snippet-dialog"></dialog>
       )}
       <SettingsDialog
+        clothesline={clothesline}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={settings}

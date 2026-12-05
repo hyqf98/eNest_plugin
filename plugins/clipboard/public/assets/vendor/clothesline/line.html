@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>桌面晾衣绳</title><link rel="stylesheet" href="line.css"></head>
+<body><div id="scene" aria-label="桌面晾衣绳">
+  <div id="reel" aria-hidden="true"><svg id="cord">
+    <defs><path id="cord-path"/><g id="tie"><path class="tie-loop" d="M5 1 Q0 0 -3 -2 C-7 -5 -9 0 -5 2 Q-2 3 2 0 M-3 1 Q-6 4 -9 3"/><path class="tie-wrap" d="M0 -2 l-1 4 m3 -3 l-1 4"/></g></defs>
+    <use href="#cord-path" class="cord-shadow" y="1.4"/><use href="#cord-path" class="strand"/><use href="#cord-path" class="twist"/>
+    <use href="#tie" id="tie-left"/><use href="#tie" id="tie-right"/><use href="#cord-path" class="cord-hit"/>
+  </svg></div>
+  <button id="knot" aria-label="展开晾衣绳" aria-controls="items"><svg width="40" height="10" viewBox="0 0 40 10" aria-hidden="true"><path d="M2 2 Q14 7 21 6 C28 5 28 1 25 2 C22 4 26 8 38 2"/></svg></button>
+  <div id="items" role="group" aria-label="绳上的挂件" inert></div><span id="empty" aria-hidden="true" hidden><span class="arrival"><span class="peg swing"></span></span></span><aside id="zoom" hidden></aside>
+  <div id="notice" role="status" hidden></div><div id="move-strip" aria-hidden="true"></div>
+</div><script type="module" src="line.js"></script></body></html>
