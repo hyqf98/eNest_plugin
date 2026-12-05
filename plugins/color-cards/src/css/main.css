@@ -1,0 +1,675 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   配色卡 —— 三栏工作台样式
+   颜色一律读壳注入的语义令牌并带兜底值；独立预览用兜底色板，壳内运行时被主题覆盖。
+   几何尽量跟随壳的外观参数：kit 的 collection 布局族已把用户设置折算成
+   --collection-gap / --collection-nav，圆角走 --pk-radius 与 --appearance-panel-radius，
+   这里直接消费，不在插件侧再写一套数值。色卡本身的颜色来自数据，不由这里决定。
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --ui: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --line: var(--border, rgba(41, 44, 46, 0.09));
+  --line-strong: var(--border-strong, rgba(41, 44, 46, 0.16));
+  --ink: var(--text, #292c2e);
+  --muted: var(--text-2, #666c70);
+  /* 次要文字统一用 --text-2：--text-3 在深色面板上只有 3.8:1，不够正文与小字阅读；
+     --text-3 只留给真正装饰性的分隔点。 */
+  --faint: var(--text-3, #82888b);
+  --wash: var(--surface, #ffffff);
+  --wash-2: var(--surface-2, #eeefed);
+  --wash-3: var(--surface-3, #e5e7e4);
+  --accent: #bd542b;
+  --ok: #318469;
+  --danger: #c54f46;
+  --radius: var(--pk-radius, 8px);
+  --radius-sm: max(2px, calc(var(--pk-radius, 8px) - 2px));
+  --radius-panel: var(--appearance-panel-radius, calc(var(--pk-radius, 8px) + 2px));
+  --card-h: 120px;
+  --detail-w: 336px;
+  --pad: 14px;
+  --toolbar-h: 53px;
+  --gap: var(--collection-gap, 10px);
+  --nav-w: var(--collection-nav, 208px);
+  /* 色块的内描边：跟随文字色而不是写死黑色，深色模式下才是浅色描边，白色块在深面板上也看得见轮廓。 */
+  --swatch-edge: color-mix(in srgb, var(--text, #292c2e) 14%, transparent);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--wash);
+  color: var(--ink);
+  font: 13px/1.5 var(--ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+
+/* ── 骨架：左导航 / 中列表 / 右详情 ──
+   三块都是带圆角的面板，外侧留出壳的内缩量；warm 布局变体下 --appearance-inset 变大，
+   面板随之离边，与数据库、SSH 等工作台插件的处理一致。 */
+.cc-app {
+  display: grid;
+  grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--detail-w);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100%;
+  min-height: 0;
+  padding: var(--appearance-inset, 0px);
+  background: var(--bg, var(--wash-2));
+}
+/* 窄窗下详情改成覆盖式抽屉，网格占满剩余宽度，不做三栏挤压。 */
+@media (max-width: 1080px) {
+  .cc-app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+}
+/* 更窄时分类导航折叠成图标条。 */
+@media (max-width: 860px) {
+  .cc-app { grid-template-columns: 52px minmax(0, 1fr); }
+}
+
+/* ── 左导航 ── */
+.cc-nav {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--wash);
+}
+.cc-nav-head { padding: 2px 10px 10px; }
+.cc-nav-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 32px;
+}
+.cc-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  overflow: auto;
+}
+.cc-nav-gap { height: 10px; }
+.cc-nav-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--pk-speed, 120ms), color var(--pk-speed, 120ms);
+}
+.cc-nav-item:hover { background: var(--wash-2); color: var(--ink); }
+.cc-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cc-nav-item.is-active {
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 12%, transparent));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 图标位：宽窗是一个圆点，折叠后换成分类短标识，两者叠在同一格子里按视口切换。 */
+.cc-nav-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+.cc-nav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition: background-color var(--pk-speed, 120ms);
+}
+.cc-nav-item.is-active .cc-nav-dot { background: var(--accent); }
+/* 收藏与联网不是色卡分类，圆点改成空心，和上面五个分类区分开。 */
+.cc-nav-item-favorites .cc-nav-dot,
+.cc-nav-item-online .cc-nav-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); border-radius: 50%; }
+.cc-nav-item-favorites.is-active .cc-nav-dot,
+.cc-nav-item-online.is-active .cc-nav-dot { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cc-nav-glyph {
+  display: none;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-style: normal;
+}
+.cc-nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-nav-count {
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 折叠态：只剩分类短标识，标签与计数隐藏（按钮 title 仍提供可达名称）。
+   标题在 52px 宽里会竖排折成两行，直接不显示；顶部留出与中栏工具栏等高的空白，
+   让第一行图标和右边搜索框在同一水平线上。 */
+@media (max-width: 860px) {
+  .cc-nav { padding: 0 6px 10px; align-items: center; }
+  .cc-nav-head { display: none; }
+  /* 顶部留白让第一个导航项与中栏搜索框中心同高：两块面板顶部边框相同，
+     留白 = 半个工具栏高 − 半个导航项高。 */
+  .cc-nav-list { align-items: stretch; width: 100%; padding-top: calc(var(--toolbar-h) / 2 - 17px); }
+  /* 单列网格里同时居中两个方向：只设 justify-items 时固定高度的图标会贴着单元格顶部。 */
+  .cc-nav-item { grid-template-columns: 1fr; justify-items: center; align-items: center; padding: 5px 0; min-height: 34px; }
+  .cc-nav-label, .cc-nav-count, .cc-nav-dot { display: none; }
+  /* 图标位容器只有 18px，装不下 24px 的短标识会溢出并偏下：折叠态把容器撑到与标识同大。 */
+  .cc-nav-mark { width: 24px; height: 24px; }
+  .cc-nav-glyph {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    background: var(--wash-2);
+    color: var(--muted);
+    line-height: 24px;
+    text-align: center;
+    transition: background-color var(--pk-speed, 120ms), color var(--pk-speed, 120ms);
+  }
+  .cc-nav-item:hover .cc-nav-glyph { background: var(--wash-3); color: var(--ink); }
+  .cc-nav-item.is-active { background: transparent; }
+  .cc-nav-item.is-active .cc-nav-glyph { background: var(--accent); color: var(--accent-contrast, #ffffff); }
+}
+
+/* ── 中栏 ── */
+.cc-main {
+  display: grid;
+  grid-template-rows: var(--toolbar-h) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--wash);
+  overflow: hidden;
+}
+.cc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.cc-toolbar .pk-input { flex: 0 1 360px; min-width: 0; }
+.cc-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  margin-left: auto;
+  flex: none;
+}
+.cc-count {
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cc-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--pad);
+}
+
+/* 网格：默认按可用宽度自适应；设置里选了固定列数就按 --cc-columns 排。 */
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--gap);
+  align-content: start;
+}
+.cc-grid[style*="--cc-columns"] {
+  grid-template-columns: repeat(var(--cc-columns), minmax(0, 1fr));
+}
+.cc-sentinel { height: 1px; }
+
+/* ── 卡片 ── */
+.cc-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--wash);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--pk-speed, 120ms), box-shadow 140ms ease;
+}
+.cc-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-soft, 0 4px 12px rgba(41, 44, 46, 0.06)); }
+.cc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cc-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+.cc-card-swatch {
+  display: flex;
+  height: var(--cc-card-h, var(--card-h));
+  min-height: 0;
+  overflow: hidden;
+}
+.cc-card-band {
+  flex: 1 1 0;
+  min-width: 0;
+  /* 白或近白色条在白卡片上会消失，用内描边保证每条都看得见边界。 */
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.cc-card-swatch.is-gradient,
+.cc-card-swatch.is-solid {
+  align-items: flex-end;
+  padding: 8px 10px;
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+/* 单色卡没有底部名称行，色块撑满整张卡，与旁边多色卡的色区底边对齐。 */
+.cc-card.is-solid .cc-card-swatch { height: calc(var(--cc-card-h, var(--card-h)) + 35px); }
+.cc-card-gradname,
+.cc-card-solidname {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.cc-card-gradname { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+/* 单色卡：色名在上、色值小字在下，都画在色块里，不用再看底部名称行才知道是什么色。 */
+.cc-card-solidname { display: block; }
+.cc-card-solidhex {
+  display: block;
+  margin-top: 2px;
+  font: 10px/1.2 var(--mono);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.82;
+}
+
+.cc-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-top: 1px solid var(--line);
+}
+.cc-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc-card-fav {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--pk-speed, 120ms), color var(--pk-speed, 120ms), background-color var(--pk-speed, 120ms);
+}
+.cc-card:hover .cc-card-fav,
+.cc-card-fav:focus-visible,
+.cc-card-fav.is-on { opacity: 1; }
+.cc-card-fav:hover { color: var(--danger); background: var(--wash-2); }
+.cc-card-fav.is-on { color: var(--danger); }
+
+/* 单色卡：色名与色值已经画在色块里，底部名称行不重复显示，只留收藏钮。
+   收藏钮浮到右上角，颜色按色块深浅自动取黑或白，保证在任意底色上都看得见。 */
+.cc-card.is-solid .cc-card-foot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+.cc-card.is-solid { position: relative; }
+.cc-card.is-solid .cc-card-name { display: none; }
+.cc-card.is-solid .cc-card-fav { background: rgba(255, 255, 255, 0.78); color: #1b1b1b; }
+.cc-card.is-solid .cc-card-fav.is-on { color: var(--danger); opacity: 1; }
+
+/* ── 状态与分页 ── */
+.cc-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 460px;
+  margin: 48px auto 0;
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--wash-2);
+}
+.cc-state-title { margin: 0; font-size: 14px; font-weight: 600; }
+.cc-state-body { margin: 0; color: var(--muted); }
+.cc-loading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cc-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: cc-spin 800ms linear infinite;
+}
+@keyframes cc-spin { to { transform: rotate(360deg); } }
+.cc-pager {
+  margin: var(--pad) 0 0;
+  padding: 8px 0;
+  text-align: center;
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+}
+
+/* ── 右详情 ── */
+.cc-detail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--wash);
+  overflow: hidden;
+}
+.cc-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: var(--toolbar-h);
+  padding: 10px 10px 10px var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.cc-detail-titles { min-width: 0; flex: 1 1 auto; align-self: center; }
+.cc-detail-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cc-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.cc-detail-meta span + span::before { content: "·"; margin-right: 6px; color: var(--faint); }
+.cc-detail-actions { display: flex; gap: 2px; flex: none; align-self: center; }
+.cc-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cc-icon-btn:hover { background: var(--wash-2); color: var(--ink); }
+.cc-icon-btn.is-on { color: var(--danger); }
+.cc-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 关闭钮只在抽屉模式出现：宽窗下详情是常驻栏，没有「收起」这回事。 */
+.cc-detail-close { display: none; }
+
+.cc-detail-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--pad) var(--pad);
+}
+.cc-detail-empty {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.cc-detail-empty-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.cc-detail-empty-body { margin: 0; font-size: 12px; line-height: 1.6; }
+
+.cc-section { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.cc-section:last-child { border-bottom: 0; }
+.cc-section-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 28px;
+  color: var(--muted);
+}
+.cc-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--gap);
+  margin-bottom: 10px;
+}
+.cc-section-head .cc-section-title { margin-bottom: 0; }
+/* 分段控件在窄详情里装不下四个选项时允许自身换行，不撑破容器。 */
+.cc-section-head .pk-segmented { flex-wrap: wrap; max-width: 100%; }
+.cc-section-head .pk-segmented-item { flex: 1 1 auto; white-space: nowrap; }
+
+/* 色值列表：颜色多时两列排布，避免品牌卡（十来个色）把详情撑得过长。 */
+.cc-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 单色卡只有一个色值，铺满整行。 */
+.cc-swatches.is-single { grid-template-columns: minmax(0, 1fr); }
+.cc-swatch {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+  cursor: pointer;
+  text-align: left;
+}
+.cc-swatch:hover { border-color: var(--line-strong); background: var(--wash-2); }
+.cc-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cc-swatch-chip {
+  width: 20px;
+  height: 20px;
+  border-radius: max(2px, calc(var(--radius-sm) - 2px));
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.cc-swatch-value {
+  min-width: 0;
+  font: 12px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.cc-swatch-copy { font-size: 10px; color: var(--muted); opacity: 0; transition: opacity var(--pk-speed, 120ms); }
+.cc-swatch:hover .cc-swatch-copy, .cc-swatch:focus-visible .cc-swatch-copy { opacity: 1; }
+
+.cc-gradient-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+  cursor: pointer;
+  text-align: left;
+}
+.cc-gradient-row:hover { border-color: var(--line-strong); }
+.cc-gradient-preview { width: 48px; height: 18px; flex: none; border-radius: 4px; }
+.cc-gradient-code {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 11px/1.4 var(--mono);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 和谐色：色块高度与色值行统一为 36px，整栏只有一种「行」的节奏。 */
+.cc-harmony { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.cc-harmony-chip {
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: 10.5px/1 var(--mono);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.cc-harmony-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 对比度 */
+.cc-contrast-ratio { font: 12px/1 var(--mono); font-weight: 600; }
+.cc-contrast-ratio.is-pass { color: var(--ok); }
+.cc-contrast-ratio.is-fail { color: var(--danger); }
+.cc-contrast-sample {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.cc-contrast-controls { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 10px; }
+.cc-field { min-width: 0; }
+.cc-field-label { display: block; margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--muted); }
+.cc-field .pk-select-trigger { width: 100%; min-width: 0; }
+/* 判定结果三列并排：原先三行各 22px，改成一行省出 44px，导出区不必被挤出视口。 */
+.cc-contrast-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.cc-contrast-list li { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--wash-2); font-size: 11px; line-height: 1.3; color: var(--muted); }
+.cc-contrast-list b { font-size: 12px; font-weight: 600; color: var(--ink); }
+.cc-contrast-list li.ok b { color: var(--ok); }
+.cc-contrast-list li.bad b { color: var(--danger); }
+
+/* 色盲模拟：上排原色、下排模拟后，两行等高并排才看得出偏了多少。 */
+.cc-blind { display: flex; gap: 4px; }
+.cc-blind + .cc-blind { margin-top: 4px; }
+.cc-blind + .cc-note { margin-top: 10px; }
+.cc-blind-chip {
+  flex: 1 1 0;
+  height: 28px;
+  border-radius: max(2px, calc(var(--radius-sm) - 2px));
+  /* 白色与近白色块在浅色面板上没有边界，描边保证每个色块都看得见轮廓。 */
+  box-shadow: inset 0 0 0 1px var(--swatch-edge);
+}
+.cc-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.cc-note-inline { margin-top: 8px; }
+
+/* 导出：四个按钮等宽两列，高度与同栏其它控件一致。 */
+.cc-export { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cc-export .pk-btn { width: 100%; min-height: 32px; justify-content: center; }
+
+/* 设置里的说明 */
+.cc-settings-note { margin: 4px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+
+/* ── 抽屉模式（<1080px） ──
+   宽窗下详情是常驻第三栏，上面所有抽屉规则都不生效。
+   窄窗下：未点开 → 移出可视区；点开 → 盖在网格上，并铺一层遮罩提示可点外部收起。 */
+@media (max-width: 1080px) {
+  .cc-detail {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(var(--detail-w), calc(100vw - var(--nav-w) - var(--gap)));
+    border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+    border-right: 0;
+    box-shadow: var(--shadow-float, -10px 0 30px rgba(15, 23, 42, 0.14));
+    visibility: hidden;
+    transition: translate 180ms ease, visibility 0s linear 180ms;
+    translate: 100% 0;
+  }
+  .cc-detail.is-open {
+    visibility: visible;
+    transition: translate 180ms ease;
+    translate: 0 0;
+  }
+  .cc-detail-close { display: inline-grid; }
+}
+
+/*
+ * 抽屉打开时铺在网格上的遮罩。它是 .cc-app 下的独立元素而不是抽屉的伪元素：
+ * 抽屉带 translate，会成为 fixed 后代的包含块，伪元素只能铺满抽屉自己那 336px，
+ * 接不到左侧网格区域的点击。独立元素不受抽屉变换影响，能盖住整个内容区。
+ */
+.cc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.28);
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+.cc-scrim.is-open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms ease;
+}
+@media (min-width: 1081px) {
+  .cc-scrim { display: none; }
+}
+@media (min-width: 1081px) {
+  /* 宽窗兜底：详情始终是常驻第三栏，不参与抽屉的收起与位移。 */
+  .cc-detail { translate: none; visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-detail, .cc-scrim { transition: none; }
+  .cc-spinner { animation-duration: 1.6s; }
+}
+:root[data-anim='low'] .cc-card,
+:root[data-anim='low'] .cc-nav-item,
+:root[data-anim='low'] .cc-card-fav,
+:root[data-anim='low'] .cc-swatch-copy { transition-duration: 0ms; }

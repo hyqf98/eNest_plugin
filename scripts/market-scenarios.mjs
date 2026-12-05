@@ -103,6 +103,13 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelectorAll('.entry-card').length >= 5)
       await page.locator('.entry-card').first().click()
       return '打开密码本演示条目，展示掩码密码与详情面板'
+    case 'com.github.eNest.color-cards':
+      await wait(() => document.querySelectorAll('.cc-card').length >= 4)
+      await page.locator('.cc-nav-item', { hasText: '经典配色' }).click()
+      await wait(() => /No\./.test(document.querySelector('.cc-detail')?.textContent || ''))
+      await page.locator('.cc-card').first().click()
+      await wait(() => document.querySelectorAll('.cc-swatch').length >= 4)
+      return '切到经典配色，选中一张卡，右栏显示四个色值、和谐色与对比度'
     default:
       return '真实初始界面；如有外部服务数据，仅使用隔离模拟数据'
   }

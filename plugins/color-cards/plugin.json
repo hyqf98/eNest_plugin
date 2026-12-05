@@ -1,0 +1,290 @@
+{
+  "id": "com.github.eNest.color-cards",
+  "name": "配色卡",
+  "version": "0.0.1",
+  "description": "经典配色、渐变色卡、中日传统色与品牌配色离线浏览，按色值或名称检索，收藏与和谐色、对比度、导出。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "layouts": ["shell"],
+    "default": "shell"
+  },
+  "category": "设计",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "permissions": [
+    "net.fetch",
+    "clipboard.write"
+  ],
+  "window": {
+    "width": 1240,
+    "height": 800,
+    "minWidth": 900,
+    "minHeight": 560
+  },
+  "features": [
+    {
+      "code": "main",
+      "title": "配色卡",
+      "explain": "浏览配色方案、色卡与传统色，查看色值与导出",
+      "cmds": [
+        "配色卡",
+        "配色",
+        "色卡",
+        "配色方案",
+        "调色板",
+        "palette",
+        "color cards",
+        "peise",
+        "pska"
+      ]
+    }
+  ],
+  "contributes": {
+    "mcpTools": [
+      {
+        "id": "cards.categories",
+        "title": "List color card categories",
+        "description": "List the built-in color card categories (classic palettes, gradients, Chinese traditional colors, Japanese traditional colors, brand colors) with item counts and the remote category availability. Read-only; no network request.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "cards.search",
+        "title": "Search color cards",
+        "description": "Search the built-in color card library by keyword (matched against card name and hex colors) and/or category. Returns cards with id, name, kind, colors and gradient text when present, capped by limit with a truncated flag.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "keyword": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Substring match on the card name, or a hex color used as a prefix match on any swatch."
+            },
+            "category": {
+              "type": "string",
+              "enum": ["classic", "gradients", "trad-cn", "trad-jp", "brands"],
+              "description": "Restrict to one category; omit to search all built-in categories."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Max cards returned, default 40."
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Number of matches to skip, default 0."
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "cards.get",
+        "title": "Get one color card",
+        "description": "Fetch a single built-in color card by its id (as returned by cards.search or favorites.list). Returns the full card or an error when the id is unknown.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Card id, for example classic-17949 or gradient-piggy-pink."
+            }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "cards.random",
+        "title": "Pick random color cards",
+        "description": "Return random cards from one built-in category (or all categories) for inspiration. The selection is not stable across calls.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "string",
+              "enum": ["classic", "gradients", "trad-cn", "trad-jp", "brands"],
+              "description": "Category to sample from; omit to sample all built-in categories."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "How many cards to return, default 6."
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "id": "cards.harmony",
+        "title": "Generate harmonious colors",
+        "description": "Given one color, compute complementary, split-complementary, triadic, analogous and a five-step lightness scale. For an achromatic color (white, black, gray) hue rotation is meaningless, so a warm 30-degree hue at medium saturation replaces the base and the response sets achromatic to true. Pure computation; nothing is stored.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+              "description": "Base color as hex, with or without the leading #."
+            }
+          },
+          "required": ["color"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "cards.contrast",
+        "title": "Check WCAG contrast",
+        "description": "Compute the WCAG 2.1 relative luminance ratio between a foreground and a background hex color and report AA/AAA pass states for normal and large text.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "foreground": {
+              "type": "string",
+              "pattern": "^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+              "description": "Text color as hex."
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+              "description": "Background color as hex."
+            }
+          },
+          "required": ["foreground", "background"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "cards.convert",
+        "title": "Convert a color value",
+        "description": "Convert a single color between hexadecimal, RGB, HSL and OKLCH representations. Input may be hex or an rgb()/hsl() string.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 40,
+              "description": "Hex like #2c3e50, rgb(44, 62, 80) or hsl(210, 29%, 24%)."
+            }
+          },
+          "required": ["color"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "favorites.list",
+        "title": "List favorite color cards",
+        "description": "List the color cards the user has favorited in the app, newest first, with id, source category, name and colors.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "favorites.add",
+        "title": "Add a favorite color card",
+        "description": "Add a built-in color card to favorites by id. Adding an already favorited card is a no-op and is reported as existed. Persists immediately.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Card id from cards.search."
+            }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "idempotentHint": true
+        }
+      },
+      {
+        "id": "favorites.remove",
+        "title": "Remove a favorite color card",
+        "description": "Remove one card from favorites by id. Removing a card that is not favorited is reported as missing without error. Persists immediately.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Card id from favorites.list."
+            }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true
+        }
+      }
+    ]
+  },
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "opaque",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": ["配色", "色卡", "设计"],
+    "readme": "assets/market/README.md",
+    "screenshots": ["assets/market/screenshots/01-main.png"]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5229/"
+  }
+}
