@@ -4,7 +4,7 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'diff', family: 'editor', scope: '#root',
-  regions: { navigation: '.seg', toolbar: '.toolbar', main: '.editor', auxiliary: '.result', status: '#stats' }
+  regions: { navigation: '.seg', toolbar: '.result-tools', main: '.editor', auxiliary: '.result', status: '#stats' }
 })
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

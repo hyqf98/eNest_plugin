@@ -61,6 +61,17 @@ test("diff chars segments and hunk pairing", () => {
   assert.equal(hunks[1].adds.length, 2);
 });
 
+test("LCS ties prefer a deletion in either matrix orientation", () => {
+  for (const [left, right] of [["ab", "bac"], ["abc", "ba"]]) {
+    const segments = core.diffChars(left, right);
+    assert.deepEqual(segments.slice(0, 2), [{ kind: "del", value: "a" }, { kind: "same", value: "b" }]);
+    assert.equal(segments.filter(part => part.kind !== "ins").map(part => part.value).join(""), left);
+    assert.equal(segments.filter(part => part.kind !== "del").map(part => part.value).join(""), right);
+    const script = core.diffLines([...left].join("\n"), [...right].join("\n"));
+    assert.deepEqual(script.slice(0, 2), [{ type: "del", aIndex: 0 }, { type: "same", aIndex: 1, bIndex: 0 }]);
+  }
+});
+
 test("unified diff output is copy-pastable", () => {
   const out = core.unifiedDiff("a\nb\nc", "a\nB\nc");
   assert.match(out, /^--- a\n\+\+\+ b\n/);

@@ -9,6 +9,33 @@ function normalizeLine(line, { ignoreWhitespace = false, ignoreCase = false, ign
   return out;
 }
 
+function deletionChoices(left, right, start = 0) {
+  const transposed = right.length > left.length;
+  const outer = transposed ? right : left, inner = transposed ? left : right;
+  const width = inner.length - start, height = outer.length - start;
+  const lengths = new Uint16Array(width + 1);
+  const bits = new Uint8Array(Math.ceil(width * height / 8));
+  for (let row = height - 1; row >= 0; row--) {
+    let diagonal = 0;
+    for (let column = width - 1; column >= 0; column--) {
+      const below = lengths[column], across = lengths[column + 1];
+      if (outer[start + row] === inner[start + column]) lengths[column] = diagonal + 1;
+      else {
+        if (transposed ? across >= below : below >= across) {
+          const offset = row * width + column;
+          bits[offset >>> 3] |= 1 << (offset & 7);
+        }
+        lengths[column] = Math.max(below, across);
+      }
+      diagonal = below;
+    }
+  }
+  return (leftIndex, rightIndex) => {
+    const offset = transposed ? (rightIndex - start) * width + leftIndex - start : (leftIndex - start) * width + rightIndex - start;
+    return (bits[offset >>> 3] & (1 << (offset & 7))) !== 0;
+  };
+}
+
 /**
  * 行级 LCS 对齐 → 变换脚本数组：
  * { type: 'same'|'del'|'add', aIndex?, bIndex? }
@@ -41,16 +68,14 @@ export function diffLines(aText, bText, options = {}) {
     for (let k = i; k < m; k++) script.push({ type: "add", bIndex: bOrig[k] });
     return script;
   }
-  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      dp[i][j] = an[i] === bn[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   let i = 0, j = 0;
+  while (i < n && j < m && an[i] === bn[j]) script.push({ type: "same", aIndex: aOrig[i++], bIndex: bOrig[j++] });
+  const deletes = deletionChoices(an, bn, i);
   while (i < n && j < m) {
     if (an[i] === bn[j]) {
       script.push({ type: "same", aIndex: aOrig[i], bIndex: bOrig[j] });
       i++; j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+    } else if (deletes(i, j)) {
       script.push({ type: "del", aIndex: aOrig[i] }); i++;
     } else {
       script.push({ type: "add", bIndex: bOrig[j] }); j++;
@@ -85,12 +110,9 @@ export function pairHunks(script) {
 /** 字符级 LCS，返回 [{ value, kind: 'same'|'ins'|'del' }] 段 */
 export function diffChars(a, b) {
   if (a === b) return a ? [{ value: a, kind: "same" }] : [];
+  if (!a || !b) return [{ value: a || b, kind: a ? "del" : "ins" }];
   const n = a.length, m = b.length;
   if (n * m > 4_000_000) return [{ value: a, kind: "del" }, { value: b, kind: "ins" }];
-  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--)
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   const segments = [];
   const push = (kind, ch) => {
     const last = segments[segments.length - 1];
@@ -98,10 +120,13 @@ export function diffChars(a, b) {
     else segments.push({ value: ch, kind });
   };
   let i = 0, j = 0;
+  while (i < n && j < m && a[i] === b[j]) { i++; j++; }
+  if (i) push("same", a.slice(0, i));
+  const deletes = deletionChoices(a, b, i);
   while (i < n && j < m) {
     if (a[i] === b[j]) {
       push("same", a[i]); i++; j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) push("del", a[i++]);
+    } else if (deletes(i, j)) push("del", a[i++]);
     else push("ins", b[j++]);
   }
   while (i < n) push("del", a[i++]);

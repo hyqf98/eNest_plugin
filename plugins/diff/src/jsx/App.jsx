@@ -1,12 +1,14 @@
 /**
  * 文本对比主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
  * 业务核心 diffLines/countChanges/pairHunks/diffChars/unifiedDiff/hexDump/normalizeJsonPair
  * 复用 core.mjs（未改动）。
  * 差异渲染区（#diff-view）沿用批 1 约定：原版等价 HTML 字符串 + dangerouslySetInnerHTML。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuItem } from '../ui/index.jsx'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import {
   diffLines,
   countChanges,
@@ -22,6 +24,8 @@ const esc = PluginKit.escape
 
 const HEX_KEY = 'diff_hex_mode_v1'
 const PREF_KEY = 'diff_prefs_v2'
+const { Button, MoreMenu, SettingsGear } = UI
+const { SettingsFrame, SettingsGroup, SettingsSwitch } = createToolSettings(React, UI)
 
 export function App() {
   const kitRef = useRef(null)
@@ -42,11 +46,11 @@ export function App() {
   const [view, setView] = useState('split') // split | unified
   const [hexMode, setHexMode] = useState(false)
   const [statsHtml, setStatsHtml] = useState('')
-  const [navPos, setNavPos] = useState({ visible: false, text: '' })
+  const [navPos, setNavPos] = useState('')
   const [diffHtml, setDiffHtml] = useState('')
   const [noticeText, setNoticeText] = useState('')
-  const [navDisabled, setNavDisabled] = useState(true)
   const [exportDisabled, setExportDisabled] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   /* 命令式管线 ref 镜像（等价原闭包变量） */
   const opsRef = useRef([]) // 渲染行模型：{ el, change }
@@ -91,8 +95,7 @@ export function App() {
         '<div class="pk-empty-state"><p class="pk-empty-title">暂无对比结果</p><p class="pk-empty-hint">粘贴文本，或将文件拖到任意一侧。</p></div>',
       )
       setStatsHtml('')
-      setNavPos({ visible: false, text: '' })
-      setNavDisabled(true)
+      setNavPos('')
       setExportDisabled(true)
       setNoticeText('')
       return
@@ -101,6 +104,9 @@ export function App() {
     let html = ''
     if (hexRef.current) {
       html = renderHexHtml(a, b)
+      const changed = opsRef.current.filter(row => row.change >= 0).length
+      setStatsHtml(changed ? `<span class="del">${changed} 行不同</span>` : '<span class="add">字节完全一致</span>')
+      setExportDisabled(true)
     } else {
       // JSON 规范化：两侧都解析成功才启用，否则原文对比并提示
       if (p.jsonNormalize) {
@@ -112,26 +118,30 @@ export function App() {
           jsonNotice = 'JSON 规范化未生效：至少一侧不是合法 JSON，已按原文对比'
         }
       }
-      html = renderLinesHtml(a, b, unified, p.inline)
+      const script = diffLines(a, b, options())
+      const counts = countChanges(script)
+      html = renderLinesHtml(a, b, script, unified, p.inline)
+      const unchanged = !counts.adds && !counts.dels
+      setStatsHtml(unchanged ? '<span class="same">两栏一致</span>' : `<span class="add">+${counts.adds}</span><span class="del">−${counts.dels}</span>`)
+      setExportDisabled(unchanged)
     }
     setDiffHtml(html)
     setNoticeText(jsonNotice)
     // DOM 挂载后回填 ops el 引用
+    const rendered = opsRef.current
+    const selector = hexRef.current ? '.diff-row' : '.diff-row.del, .diff-row.add'
     requestAnimationFrame(() => {
-      const rows = diffViewRef.current?.querySelectorAll('.diff-row') || []
-      const prev = opsRef.current
-      for (let i = 0; i < prev.length && i < rows.length; i++) prev[i].el = rows[i]
-      syncStatsRef.current()
+      if (rendered !== opsRef.current || !diffViewRef.current) return
+      const rows = diffViewRef.current.querySelectorAll(selector)
+      for (let index = 0; index < rendered.length && index < rows.length; index++) rendered[index].el = rows[index]
       updateNavRef.current()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const renderLinesHtml = (a, b, unified, inline) => {
+  const renderLinesHtml = (a, b, script, unified, inline) => {
     const aLines = a.split('\n')
     const bLines = b.split('\n')
-    const script = diffLines(a, b, options())
-    const counts = countChanges(script)
     const hunks = pairHunks(script)
     let html = ''
     const splitRow = (cls, aNo, aHtml, bNo, bHtml) =>
@@ -201,7 +211,6 @@ export function App() {
         }
       }
     }
-    void counts
     return html
   }
 
@@ -229,45 +238,18 @@ export function App() {
     return html
   }
 
-  const syncStats = useCallback(() => {
-    if (hexRef.current) {
-      const diffRows = opsRef.current.filter((o) => o.change >= 0).length
-      setStatsHtml(diffRows ? `<span class="del">${diffRows} 行不同</span>` : '<span class="add">字节完全一致</span>')
-      setExportDisabled(true)
-      return
-    }
-    let a = sourceRefV.current
-    let b = targetRefV.current
-    if (prefsRef.current.jsonNormalize) {
-      const pair = normalizeJsonPair(a, b)
-      if (pair) {
-        a = pair.a
-        b = pair.b
-      }
-    }
-    const counts = countChanges(diffLines(a, b, options()))
-    const sameCounts = !counts.adds && !counts.dels
-    setStatsHtml(
-      sameCounts ? '<span class="same">两栏一致</span>' : `<span class="add">+${counts.adds}</span><span class="del">−${counts.dels}</span>`,
-    )
-    setExportDisabled(sameCounts)
-  }, [options])
-  const syncStatsRef = useRef(syncStats)
-  syncStatsRef.current = syncStats
-
   /* ── 导航 ── */
   const changeRows = useCallback(() => opsRef.current.filter((o) => o.change >= 0), [])
 
   const updateNav = useCallback(() => {
     const rows = changeRows()
-    setNavDisabled(!rows.length)
     if (!rows.length) {
-      setNavPos({ visible: false, text: '' })
+      setNavPos('')
       currentChangeRef.current = -1
       return
     }
     if (currentChangeRef.current < 0) currentChangeRef.current = 0
-    setNavPos({ visible: true, text: `${currentChangeRef.current + 1} / ${rows.length} 处` })
+    setNavPos(`${currentChangeRef.current + 1} / ${rows.length} 处`)
   }, [changeRows])
   const updateNavRef = useRef(updateNav)
   updateNavRef.current = updateNav
@@ -281,7 +263,7 @@ export function App() {
       for (const row of diffViewRef.current.querySelectorAll('.diff-row.current')) row.classList.remove('current')
       target?.classList.add('current')
       target?.scrollIntoView({ block: 'center' })
-      setNavPos({ visible: true, text: `${currentChangeRef.current + 1} / ${rows.length} 处` })
+      setNavPos(`${currentChangeRef.current + 1} / ${rows.length} 处`)
     },
     [changeRows],
   )
@@ -409,12 +391,11 @@ export function App() {
   )
 
   const togglePref = useCallback((key) => {
-    setPrefs((prev) => {
-      const next = { ...prev, [key]: !prev[key] }
-      prefsRef.current = next
-      void kitRef.current?.save(PREF_KEY, next).catch(() => {})
-      return next
-    })
+    const next = { ...prefsRef.current, [key]: !prefsRef.current[key] }
+    prefsRef.current = next
+    setPrefs(next)
+    const kit = kitRef.current
+    if (kit) void kit.save(PREF_KEY, next).then(() => kit.flush()).catch(() => kit.toast('无法保存对比设置', 'error'))
     renderRef.current()
   }, [])
 
@@ -450,7 +431,7 @@ export function App() {
     kitRef.current?.saveText('diff.patch', text + '\n').catch((e) => kitRef.current?.toast(e.message, 'error'))
   }, [diffText])
 
-  /* 勾选项用 CheckboxItem：点选后菜单保持打开，可连续切换多个开关 */
+  /* 可持久化的对比规则独立于复制和导出操作。 */
   const prefOptions = [
     { key: 'inline', label: '字符级', title: '行内字符级高亮' },
     { key: 'ignoreWhitespace', label: '忽略空白', title: '比较前折叠空白并去首尾' },
@@ -464,7 +445,7 @@ export function App() {
     const onKey = (e) => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
       const nav = e.metaKey || e.ctrlKey || e.altKey
-      if (!nav) return
+      if (!nav || !opsRef.current.some(row => row.change >= 0)) return
       const inEditor = ['TEXTAREA', 'INPUT'].includes(e.target.tagName)
       if (inEditor && !(e.altKey && !e.metaKey && !e.ctrlKey)) return
       e.preventDefault()
@@ -557,11 +538,11 @@ export function App() {
     <div className="pane" data-pane={area}>
       <div className="pane-head">
         <label htmlFor={id}>{label}</label>
-        <span className="pane-actions">
-          <button id={`pick-${id}`} onClick={() => pickFile(area)}>文件…</button>
-          <button id={`paste-${id}`} onClick={() => void pasteTo(area)}>粘贴</button>
-          <button id={`clear-${id}`} onClick={() => clearArea(area)}>清空</button>
-        </span>
+        <MoreMenu ariaLabel={`${label}操作`} buttonClassName="pk-btn-sm" items={[
+          { key: 'paste', label: '粘贴', onSelect: () => void pasteTo(area) },
+          { key: 'file', label: '打开文件…', onSelect: () => pickFile(area) },
+          { key: 'clear', label: '清空', disabled: !value, onSelect: () => clearArea(area) },
+        ]} />
       </div>
       <div className="editor-wrap" id={`${area}-drop`} {...wrapDragHandlers(area)}>
         <textarea
@@ -580,52 +561,49 @@ export function App() {
 
   return (
     <main className="diff-app">
-      <header className="topbar">
-        <span id="stats" className="stats mono" role="status" aria-live="polite" dangerouslySetInnerHTML={{ __html: statsHtml }}></span>
-        <span id="nav-pos" className="nav-pos mono" hidden={!navPos.visible}>{navPos.text}</span>
-        <div className="toolbar">
-          <div className="seg" role="group" aria-label="视图切换">
-            <button id="view-split" aria-pressed={view === 'split'} onClick={() => setViewMode('split')}>并排</button>
-            <button id="view-unified" aria-pressed={view === 'unified'} onClick={() => setViewMode('unified')}>统一</button>
-          </div>
-          <Button id="nav-prev" variant="ghost" size="sm" disabled={navDisabled} title="上一处差异 (Ctrl/⌘+↑)" onClick={() => jump(-1)}>↑ 上一处</Button>
-          <Button id="nav-next" variant="ghost" size="sm" disabled={navDisabled} title="下一处差异 (Ctrl/⌘+↓)" onClick={() => jump(1)}>↓ 下一处</Button>
-          <Button id="swap" variant="ghost" size="sm" title="交换两栏" onClick={swap}>⇄ 交换</Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="pk-btn pk-btn-ghost" aria-label="对比选项与导出">⋯</button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              {prefOptions.map((opt) => (
-                <DropdownMenuCheckboxItem
-                  key={opt.key}
-                  checked={!!prefs[opt.key]}
-                  title={opt.title}
-                  onSelect={(e) => { e.preventDefault(); togglePref(opt.key) }}
-                >{opt.label}</DropdownMenuCheckboxItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={exportDisabled} onSelect={copyDiff}>复制 diff</DropdownMenuItem>
-              <DropdownMenuItem disabled={exportDisabled} onSelect={exportPatch}>导出 patch</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-
       <section className="editor" id="editor">
         {paneFor('source', '源文本', 'source', source, onSourceChange, sourceRef)}
         {paneFor('target', '目标文本', 'target', target, onTargetChange, targetRef)}
       </section>
 
-      <section className="result" id="result">
-        <div className="pane-head result-head">
-          <h2>差异结果 <span id="result-mode" className="hint" onDoubleClick={() => void toggleHex()}>{hexMode ? 'hex 字节对比' : '行级'}</span></h2>
-          {/* 导航走顶部 ↑↓ 按钮与快捷键，导出在「…」菜单：不再常驻一行操作说明。 */}
-        </div>
+      <section className="result" id="result" aria-labelledby="result-heading">
+        <header className="pane-head result-head">
+          <div className="result-context">
+            <h2 id="result-heading">差异结果</h2>
+            <span id="result-mode" className="hint" onDoubleClick={() => void toggleHex()}>{hexMode ? 'HEX 字节' : '行级'}</span>
+            <div className="seg" role="group" aria-label="视图切换" hidden={hexMode}>
+              <button id="view-split" type="button" aria-pressed={view === 'split'} onClick={() => setViewMode('split')}>并排</button>
+              <button id="view-unified" type="button" aria-pressed={view === 'unified'} onClick={() => setViewMode('unified')}>统一</button>
+            </div>
+            <span id="stats" className="stats mono" role="status" aria-live="polite" dangerouslySetInnerHTML={{ __html: statsHtml }}></span>
+          </div>
+          <div className="result-tools" role="group" aria-label="差异操作">
+            <div className="change-tools" role="group" aria-label="差异导航" hidden={!navPos}>
+              <Button id="nav-prev" variant="ghost" size="sm" aria-label="上一处差异" title="上一处差异 (Ctrl/⌘+↑)" onClick={() => jump(-1)}>↑</Button>
+              <span id="nav-pos" className="nav-pos mono" role="status">{navPos}</span>
+              <Button id="nav-next" variant="ghost" size="sm" aria-label="下一处差异" title="下一处差异 (Ctrl/⌘+↓)" onClick={() => jump(1)}>↓</Button>
+            </div>
+            <MoreMenu ariaLabel="更多差异操作" buttonClassName="pk-btn-sm" items={[
+              { key: 'swap', label: '交换两栏', onSelect: swap },
+              { key: 'copy', label: '复制 diff', disabled: exportDisabled, onSelect: copyDiff },
+              { key: 'export', label: '导出 patch', disabled: exportDisabled, onSelect: exportPatch },
+            ]} />
+            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+          </div>
+        </header>
         {noticeText ? <div className="diff-notice" id="diff-notice">{noticeText}</div> : null}
         <div id="diff-view" ref={diffViewRef} className="diff-view mono" tabIndex={0}
           dangerouslySetInnerHTML={{ __html: diffHtml }}></div>
       </section>
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="文本对比设置">
+        <SettingsGroup title="显示与规则">
+          {prefOptions.map(({ key, label, title }) => (
+            <SettingsSwitch key={key} label={label} note={title} checked={!!prefs[key]} onChange={() => togglePref(key)} />
+          ))}
+          <SettingsSwitch label="按十六进制字节对比" note="适合检查字节级差异；关闭后按文本行比较。"
+            checked={hexMode} onChange={() => void toggleHex()} />
+        </SettingsGroup>
+      </SettingsFrame>
     </main>
   )
 }
