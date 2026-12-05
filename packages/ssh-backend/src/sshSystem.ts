@@ -1,12 +1,15 @@
-import { sshExec, requireOwnedSshSession } from './sshSessionManager'
+import { requireOwnedSshSession } from './sessionCore'
+import { sshExec } from './sessionExec'
+import { counters, platforms } from './systemState'
 import type { SshPortInfo, SshProcessInfo, SshRemotePlatform, SshSystemSnapshot } from './contracts'
+import type { SystemCounters } from './systemState'
+
+export { releaseSystemState } from './systemState'
+export type { SystemCounters } from './systemState'
 
 export const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 export const psQuote = (value: string): string => `'${value.replace(/'/g, "''")}'`
 export const powershell = (script: string): string => `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(`$ErrorActionPreference='Stop';${script}`, 'utf16le').toString('base64')}`
-const platforms = new Map<string, Promise<SshRemotePlatform>>()
-export type SystemCounters = { ts: number; cpu?: number[]; net: Map<string, [number, number]>; sectorsRead?: number; sectorsWritten?: number; cores?: number[][] }
-const counters = new Map<string, SystemCounters>()
 
 /** Runs one command on a connection and returns its stdout; rejects when the command fails. */
 export type RemoteRunner = (command: string, timeoutMs?: number) => Promise<string>
@@ -37,8 +40,6 @@ function detectPlatform(key: string, run: RemoteRunner): Promise<SshRemotePlatfo
   })().catch(error => { platforms.delete(key); throw error }))
   return platforms.get(key)!
 }
-
-export function releaseSystemState(sessionId: string): void { platforms.delete(sessionId); counters.delete(sessionId) }
 
 const LINUX = `printf '\\n---CPU---\\n'; head -n 1 /proc/stat
 printf '\\n---MEM---\\n'; cat /proc/meminfo

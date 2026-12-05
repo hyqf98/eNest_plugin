@@ -1,3 +1,6 @@
+/**
+ * sshFiles.ts — SFTP 文件工作台：读写预览、上传下载断点续传、跨服务器复制与批量操作
+ */
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, link, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, posix } from 'node:path'
@@ -6,8 +9,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
 import type { SFTPWrapper, Stats } from 'ssh2'
 import { getSftp, requireOwnedSshSession } from './sshSessionManager'
-import { resolveLocalFileHandle, createLocalExport, createExportDirectory } from './hostBridge'
-import { acquirePluginActivity } from './hostBridge'
+import { acquirePluginActivity, createExportDirectory, createLocalExport, resolveLocalFileHandle } from './hostBridge'
 import type { SshFileInfo, SshTransferTask, SshWorkbenchRequest } from './contracts'
 import { HEAD_BYTES, previewDescriptor, previewRange, TEXT_BYTES } from './filePreview'
 

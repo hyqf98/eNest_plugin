@@ -1,9 +1,9 @@
 import type { Client, ClientChannel, ConnectConfig } from 'ssh2'
 import type { SshMonitorStatus, SshMonitorTarget, SshSystemSnapshot } from './contracts'
-import { buildConnectConfig, loadSsh2, fingerprintOf } from './sshSessionManager'
-import { snapshotWith, releaseSystemState, type RemoteRunner } from './sshSystem'
-import { verifySshHost } from './sshTrust'
-import { resolveSecret, pluginHost, acquirePluginActivity } from './hostBridge'
+import { buildConnectConfig, loadSsh2, fingerprintOf, sshListSessions } from './sshSessionManager'
+import { snapshotWith, systemSnapshot, releaseSystemState, type RemoteRunner } from './sshSystem'
+import { listTrustedHosts, verifySshHost } from './sshTrust'
+import { getPluginStorageValue, resolveSecret, pluginHost, acquirePluginActivity } from './hostBridge'
 import { getRuntimeScope } from './runtimeScope'
 
 /**
@@ -29,16 +29,29 @@ interface Monitor {
   connecting?: Promise<void>
   sampling?: boolean
   releaseActivity?: () => void
+  cancelHandshake?: () => void
+  overview: boolean
   closed: boolean
 }
 
+interface WidgetLease {
+  id: string
+  profileId: string
+  monitor?: Monitor
+  sessionOnly?: boolean
+  expiresAt: number
+}
+
 const monitors = new Map<string, Monitor>()
+const widgetLeases = new Map<string, WidgetLease>()
 const inFlight = new Set<string>()
+let monitorSequence = 0
 let timer: ReturnType<typeof setInterval> | undefined
 let intervalMs = 5000
 /** Serialises sampling so a large fleet never opens every exec channel in the same instant. */
 const SAMPLE_CONCURRENCY = 4
 const MAX_MONITORS = 64
+const WIDGET_LEASE_MS = 150_000
 const RETRY_STEPS_MS = [5_000, 15_000, 60_000, 300_000]
 export const MONITOR_KEY_PREFIX = 'monitor:'
 
@@ -53,6 +66,7 @@ function statusOf(monitor: Monitor): SshMonitorStatus {
 }
 
 function emit(monitor: Monitor): void {
+  if (!monitor.overview) return
   pluginHost.sendEvent(monitor.pluginId, { type: 'ssh.monitor', profileId: monitor.target.profileId, status: statusOf(monitor) })
 }
 
@@ -93,14 +107,17 @@ function markStale(monitor: Monitor, message: string): void {
 function handshake(client: Client, cfg: ConnectConfig, monitor: Monitor): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let trustError: Error | undefined
-    const finish = (error?: Error) => { clearTimeout(limit); client.removeListener('ready', onReady); client.removeListener('error', onError); client.removeListener('close', onClose); error ? reject(error) : resolve() }
+    const finish = (error?: Error) => { monitor.cancelHandshake = undefined; clearTimeout(limit); client.removeListener('ready', onReady); client.removeListener('error', onError); client.removeListener('close', onClose); error ? reject(error) : resolve() }
     const onReady = () => finish()
     const onError = (error: Error) => finish(trustError || error)
     const onClose = () => finish(trustError || new Error(monitor.error || '连接被服务器关闭'))
     const limit = setTimeout(() => { finish(new Error('连接超时')); try { client.destroy() } catch { /* gone */ } }, cfg.readyTimeout || 20_000)
+    monitor.cancelHandshake = () => { finish(new Error('监控已取消')); try { client.destroy() } catch { /* gone */ } }
     const verifier = cfg as ConnectConfig & { hostVerifier?: unknown }
     verifier.hostVerifier = (key: Buffer, callback: (valid: boolean) => void) => {
-      void verifySshHost(monitor.pluginId, monitor.target.host, monitor.target.port || 22, fingerprintOf(key), monitor.target.fingerprintPolicy).then(
+      if (!owns(monitor)) { callback(false); return }
+      const strict = widgetLeases.get(monitor.pluginId)?.monitor === monitor
+      void verifySshHost(monitor.pluginId, monitor.target.host, monitor.target.port || 22, fingerprintOf(key), strict ? 'strict' : monitor.target.fingerprintPolicy).then(
         () => callback(owns(monitor)),
         error => { trustError = error as Error; callback(false) }
       )
@@ -123,6 +140,7 @@ async function connect(monitor: Monitor): Promise<void> {
     const cfg = await buildConnectConfig({ ...target, ...(secret ? { ephemeralSecret: secret } : {}) }, pluginId)
     if (!owns(monitor)) throw new Error('监控已取消')
     const { Client } = await loadSsh2()
+    if (!owns(monitor)) throw new Error('监控已取消')
     const client = new Client()
     client.on('error', () => { /* the close handler owns the recovery path */ })
     client.on('close', () => { if (monitor.client === client && owns(monitor)) { markStale(monitor, '连接已断开，等待重连'); void cycle(monitor) } })
@@ -132,7 +150,7 @@ async function connect(monitor: Monitor): Promise<void> {
     monitor.status = 'live'
     monitor.error = undefined
     monitor.releaseActivity?.()
-    monitor.releaseActivity = acquirePluginActivity(pluginId, 'monitor', `SSH 资源监控 ${target.username}@${target.host}`)
+    monitor.releaseActivity = acquirePluginActivity(pluginId, 'monitor', 'SSH 资源监控')
   })()
   try { await monitor.connecting } finally { monitor.connecting = undefined }
 }
@@ -179,7 +197,7 @@ async function sample(monitor: Monitor): Promise<void> {
     monitor.attempts++
     monitor.nextRetryAt = Date.now() + RETRY_STEPS_MS[Math.min(monitor.attempts - 1, RETRY_STEPS_MS.length - 1)]
     emit(monitor)
-  } finally { monitor.sampling = false }
+  } finally { monitor.sampling = false; if (!owns(monitor)) releaseSystemState(monitor.key) }
 }
 
 /** Connect if needed, then sample once. Never throws: every failure becomes a status with backoff. */
@@ -214,6 +232,7 @@ function restartTimer(): void {
 
 async function runRound(): Promise<void> {
   const now = Date.now()
+  for (const [pluginId, lease] of widgetLeases) if (lease.expiresAt < now) releaseResourceWidgetMonitor(pluginId, lease.id)
   const due = [...monitors.values()].filter(monitor => owns(monitor) && !(monitor.nextRetryAt && now < monitor.nextRetryAt))
   let cursor = 0
   const worker = async () => { while (cursor < due.length) await cycle(due[cursor++]) }
@@ -252,11 +271,22 @@ function normalizeTarget(raw: SshMonitorTarget): SshMonitorTarget | null {
 
 function releaseMonitor(monitor: Monitor): void {
   monitor.closed = true
+  monitor.cancelHandshake?.()
   monitor.releaseActivity?.()
   dropClient(monitor)
   releaseSystemState(monitor.key)
-  monitors.delete(monitorKey(monitor.pluginId, monitor.target.profileId))
+  const key = monitorKey(monitor.pluginId, monitor.target.profileId)
+  if (monitors.get(key) === monitor) monitors.delete(key)
 }
+
+function createMonitor(pluginId: string, target: SshMonitorTarget, overview: boolean): Monitor {
+  const monitor: Monitor = { pluginId, target, overview, key: `${MONITOR_KEY_PREFIX}${++monitorSequence}`, status: 'connecting', attempts: 0, closed: false }
+  monitors.set(monitorKey(pluginId, target.profileId), monitor)
+  return monitor
+}
+
+const widgetOwns = (monitor: Monitor): boolean => widgetLeases.get(monitor.pluginId)?.monitor === monitor
+const configuration = (target: SshMonitorTarget): string => JSON.stringify({ ...target, fingerprintPolicy: undefined })
 
 /** Reconciles the monitored set to `targets`: new ones start, missing ones are released, the rest keep their connection. */
 export async function sshMonitorSync(pluginId: string, targets: SshMonitorTarget[]): Promise<SshMonitorStatus[]> {
@@ -269,15 +299,23 @@ export async function sshMonitorSync(pluginId: string, targets: SshMonitorTarget
     const target = normalizeTarget(raw)
     if (target) wanted.set(monitorKey(pluginId, target.profileId), target)
   }
-  for (const [key, monitor] of monitors) if (monitor.pluginId === pluginId && !wanted.has(key)) releaseMonitor(monitor)
+  for (const [key, monitor] of monitors) {
+    if (monitor.pluginId !== pluginId || wanted.has(key)) continue
+    monitor.overview = false
+    if (!widgetOwns(monitor) || wanted.size >= MAX_MONITORS) releaseMonitor(monitor)
+  }
   for (const [key, target] of wanted) {
     const existing = monitors.get(key)
     if (existing) {
       // A changed secret or host must reconnect; an unchanged target keeps its live connection.
-      if (JSON.stringify(existing.target) === JSON.stringify(target)) continue
+      if (JSON.stringify(existing.target) === JSON.stringify(target) || widgetOwns(existing) && configuration(existing.target) === configuration(target)) {
+        existing.overview = true
+        existing.target.fingerprintPolicy = target.fingerprintPolicy
+        continue
+      }
       releaseMonitor(existing)
     }
-    monitors.set(key, { pluginId, target, key: MONITOR_KEY_PREFIX + target.profileId, status: 'connecting', attempts: 0, closed: false })
+    createMonitor(pluginId, target, true)
   }
   restartTimer()
   void runRound()
@@ -285,14 +323,14 @@ export async function sshMonitorSync(pluginId: string, targets: SshMonitorTarget
 }
 
 export function sshMonitorList(pluginId: string): SshMonitorStatus[] {
-  return [...monitors.values()].filter(monitor => monitor.pluginId === pluginId).map(statusOf)
+  return [...monitors.values()].filter(monitor => monitor.pluginId === pluginId && monitor.overview).map(statusOf)
 }
 
 /** Clears backoff so the next round retries immediately; omit ids to refresh everything. */
 export function sshMonitorRefresh(pluginId: string, profileIds?: string[]): SshMonitorStatus[] {
   const wanted = profileIds?.length ? new Set(profileIds) : undefined
   for (const monitor of monitors.values()) {
-    if (monitor.pluginId !== pluginId || (wanted && !wanted.has(monitor.target.profileId))) continue
+    if (monitor.pluginId !== pluginId || !monitor.overview || (wanted && !wanted.has(monitor.target.profileId))) continue
     monitor.attempts = 0
     monitor.nextRetryAt = undefined
   }
@@ -302,9 +340,10 @@ export function sshMonitorRefresh(pluginId: string, profileIds?: string[]): SshM
 
 export function sshMonitorStop(pluginId: string, profileIds?: string[]): boolean {
   const wanted = profileIds?.length ? new Set(profileIds) : undefined
-  for (const [key, monitor] of monitors) {
+  for (const monitor of monitors.values()) {
     if (monitor.pluginId !== pluginId || (wanted && !wanted.has(monitor.target.profileId))) continue
-    releaseMonitor(monitor)
+    monitor.overview = false
+    if (!widgetOwns(monitor)) releaseMonitor(monitor)
   }
   restartTimer()
   return true
@@ -312,8 +351,91 @@ export function sshMonitorStop(pluginId: string, profileIds?: string[]): boolean
 
 /** Page left or plugin closing: drop every monitor for this plugin without waiting on the network. */
 export function releaseMonitors(pluginId: string): void {
+  widgetLeases.delete(pluginId)
   for (const [key, monitor] of monitors) if (monitor.pluginId === pluginId) releaseMonitor(monitor)
   restartTimer()
+}
+
+/** 显式选择才申请本代次唯一的单机租约；后端自己核验私有资料及既有信任。 */
+export async function acquireResourceWidgetMonitor(pluginId: string, id: string, profileId: string) {
+  if (typeof id !== 'string' || !/^[\da-f-]{36}$/.test(id) || typeof profileId !== 'string' || !profileId || profileId.length > 160) throw new Error('小组件选择无效')
+  const previous = widgetLeases.get(pluginId)
+  if (previous) {
+    if (previous.expiresAt >= Date.now()) throw new Error('已有服务器资源采集，请先释放旧选择')
+    releaseResourceWidgetMonitor(pluginId, previous.id)
+  }
+  const scope = getRuntimeScope(pluginId)
+  if (!scope?.isCurrent()) throw new Error('插件运行时已关闭')
+  const lease: WidgetLease = { id, profileId, expiresAt: Date.now() + WIDGET_LEASE_MS }
+  widgetLeases.set(pluginId, lease)
+  const requireCurrent = () => { if (!scope.isCurrent() || widgetLeases.get(pluginId) !== lease) throw new Error('小组件选择已取消') }
+  try {
+    const profiles = await getPluginStorageValue(pluginId, 'ssh.profiles')
+    requireCurrent()
+    const profile = Array.isArray(profiles) ? profiles.find(item => item?.id === profileId) : undefined
+    if (!profile) return { state: 'removed' }
+    const session = widgetSession(pluginId, profileId)
+    if (session) { lease.sessionOnly = true; return { state: 'session', sessionId: session.sessionId } }
+    // 此背景连接不实现跳板或代理路由，绝不能忽略配置去直连目标。
+    if (profile.jump?.host || profile.jumps?.length || profile.proxy?.host) return { state: 'route' }
+    const authType = profile.authType ?? (profile.privateKeyHandleId || profile.privateKeyHint ? 'key' : 'password')
+    if (authType !== 'password' && authType !== 'key' || authType === 'password' && !profile.secretRef || authType === 'key' && !profile.privateKeyHandleId) return { state: 'manual' }
+    const target = normalizeTarget({ ...profile, profileId, authType, fingerprintPolicy: 'strict' })
+    if (!target || authType === 'password' && !target.secretRef || authType === 'key' && !target.privateKeyHandleId) return { state: 'manual' }
+    const trusted = await listTrustedHosts(pluginId)
+    requireCurrent()
+    if (!trusted.some(item => item.host === target.host && item.port === target.port && !!item.fingerprint)) return { state: 'manual' }
+    const lateSession = widgetSession(pluginId, profileId)
+    if (lateSession) { lease.sessionOnly = true; return { state: 'session', sessionId: lateSession.sessionId } }
+    const monitor = monitors.get(monitorKey(pluginId, profileId))
+    if (monitor && configuration(monitor.target) !== configuration(target)) return { state: 'changed' }
+    if (!monitor && monitors.size >= MAX_MONITORS) return { state: 'limit' }
+    lease.monitor = monitor ?? createMonitor(pluginId, target, false)
+    restartTimer()
+    void cycle(lease.monitor)
+    return statusOf(lease.monitor)
+  } finally {
+    if (!lease.monitor && !lease.sessionOnly && widgetLeases.get(pluginId) === lease) widgetLeases.delete(pluginId)
+  }
+}
+
+function widgetSession(pluginId: string, profileId: string) {
+  return sshListSessions(pluginId).find(session => session.profileId === profileId && session.status === 'connected')
+}
+
+export function readResourceWidgetMonitor(pluginId: string, id: string) {
+  const lease = widgetLeases.get(pluginId)
+  if (lease?.id !== id) return { state: 'changed' }
+  if (lease.expiresAt < Date.now()) { releaseResourceWidgetMonitor(pluginId, id); return { state: 'changed' } }
+  lease.expiresAt = Date.now() + WIDGET_LEASE_MS
+  const session = widgetSession(pluginId, lease.profileId)
+  if (session) {
+    const monitor = lease.monitor
+    lease.monitor = undefined
+    lease.sessionOnly = true
+    if (monitor && !monitor.overview) { releaseMonitor(monitor); restartTimer() }
+    return { state: 'session', sessionId: session.sessionId }
+  }
+  if (lease.sessionOnly) return { state: 'offline' }
+  return lease.monitor && owns(lease.monitor) ? statusOf(lease.monitor) : { state: 'changed' }
+}
+
+export async function sampleResourceWidgetSession(pluginId: string, id: string, sessionId: string) {
+  const lease = widgetLeases.get(pluginId)
+  const current = () => widgetLeases.get(pluginId) === lease && !!lease && widgetSession(pluginId, lease.profileId)?.sessionId === sessionId
+  if (lease?.id !== id || !current()) throw new Error('服务器会话已变化')
+  const sample = await systemSnapshot(pluginId, sessionId)
+  if (!current()) throw new Error('服务器会话已变化')
+  return sample
+}
+
+export function releaseResourceWidgetMonitor(pluginId: string, id: string): boolean {
+  const lease = widgetLeases.get(pluginId)
+  if (!lease || lease.id !== id) return false
+  widgetLeases.delete(pluginId)
+  if (lease.monitor && !lease.monitor.overview) releaseMonitor(lease.monitor)
+  restartTimer()
+  return true
 }
 
 export function setMonitorInterval(ms: number): void {
@@ -322,4 +444,4 @@ export function setMonitorInterval(ms: number): void {
 }
 
 /** Test seam: drops all state without emitting events. */
-export function resetMonitorsForTests(): void { for (const monitor of [...monitors.values()]) releaseMonitor(monitor); inFlight.clear() }
+export function resetMonitorsForTests(): void { widgetLeases.clear(); for (const monitor of [...monitors.values()]) releaseMonitor(monitor); inFlight.clear() }

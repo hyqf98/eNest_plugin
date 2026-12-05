@@ -1,34 +1,14 @@
-
-function dependency(name, mocks, fallback) {
-  if (name === './filePreview') return load('./filePreview.ts')
-  if (name === './hostBridge') return Object.assign({ acquirePluginActivity: () => () => {} }, ...Object.entries(mocks).filter(([key]) => key.startsWith('@main/') && !key.startsWith('@main/ssh/') && !key.endsWith('PluginRuntimeScope')).map(([,value]) => value))
-  if (name === './runtimeScope') return mocks['@main/plugin/PluginRuntimeScope']
-  return mocks[name] ?? mocks[name.replace('./', '@main/ssh/')] ?? fallback(name)
-}
-function sourcePath(file) {
-  if (file === '../plugin/PluginRuntimeScope.ts') return new URL('../src/runtimeScope.ts', import.meta.url)
-  return new URL(file.startsWith('./') && file.endsWith('.ts') ? '../src/' + file.slice(2) : file, import.meta.url)
-}
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, createConnection } from 'node:net'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import ts from 'typescript'
 import { startTestProxy } from './sshProxyTestUtils.mjs'
-const require = createRequire(import.meta.url)
-function load(file, mocks = {}) {
-  const js = ts.transpileModule(readFileSync(sourcePath(file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', js)(name => dependency(name, mocks, require), module, module.exports)
-  return module.exports
-}
+import { loadSshSource as load } from './source-loader.mjs'
 const enabled = !!process.env.ENEST_TEST_SSH_PORT
 
 test('real OpenSSH: shell, Linux resources, SFTP editing/transfers, multi-hop, tunnels and cleanup', { skip: !enabled, timeout: 60000 }, async t => {

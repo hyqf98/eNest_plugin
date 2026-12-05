@@ -8,6 +8,7 @@
     "./runtime": "./src/runtime.ts",
     "./shell-startup": "./src/shellStartup.ts",
     "./file-preview": "./src/filePreview.ts",
+    "./resource-widget": "./src/sshMonitor.ts",
     "./client": "./client.js"
   },
   "dependencies": {

@@ -1,28 +1,7 @@
-
-function dependency(name, mocks, fallback) {
-  if (name === './filePreview') return load('./filePreview.ts')
-  if (name === './hostBridge') return Object.assign({ acquirePluginActivity: () => () => {} }, ...Object.entries(mocks).filter(([key]) => key.startsWith('@main/') && !key.startsWith('@main/ssh/') && !key.endsWith('PluginRuntimeScope')).map(([,value]) => value))
-  if (name === './runtimeScope') return mocks['@main/plugin/PluginRuntimeScope']
-  return mocks[name] ?? mocks[name.replace('./', '@main/ssh/')] ?? fallback(name)
-}
-function sourcePath(file) {
-  if (file === '../plugin/PluginRuntimeScope.ts') return new URL('../src/runtimeScope.ts', import.meta.url)
-  return new URL(file.startsWith('./') && file.endsWith('.ts') ? '../src/' + file.slice(2) : file, import.meta.url)
-}
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
-import ts from 'typescript'
-const require = createRequire(import.meta.url)
-function load(file, mocks = {}) {
-  const source = readFileSync(sourcePath(file), 'utf8')
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', js)(name => dependency(name, mocks, require), module, module.exports)
-  return module.exports
-}
+import { loadSshSource as load } from './source-loader.mjs'
 const system = load('./sshSystem.ts', { '@main/ssh/sshSessionManager': {} })
 const files = load('./sshFiles.ts', { '@main/ssh/sshSessionManager': {}, '@main/plugin/localFiles': {}, '@main/plugin/activityRegistry': {} })
 const config = load('./sshConfig.ts', { '@main/plugin/localFiles': {} })
