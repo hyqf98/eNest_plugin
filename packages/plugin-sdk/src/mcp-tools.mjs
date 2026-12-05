@@ -21,7 +21,7 @@ function isRecord(value) {
     const prototype = Object.getPrototypeOf(value);
     return prototype === Object.prototype || prototype === null;
 }
-/** Checks portable shape and resource limits; the host still compiles the schema before use. */
+/** 检查可移植的声明形状与配额；实际调用仍使用宿主编译后的 schema。 */
 export function collectMcpSchemaIssues(value, input = false) {
     try {
         if (!isRecord(value))
@@ -115,7 +115,7 @@ export function collectMcpSchemaIssues(value, input = false) {
         return ['must be a bounded plain JSON Schema object'];
     }
 }
-/** Shared by installation, the catalog and the generated standalone SDK validator. */
+/** 安装检查、工具目录与 SDK 共用声明约束；通过校验不代表已获得调用权限。 */
 export function collectMcpToolDeclarationIssues(value) {
     if (value === undefined)
         return [];
