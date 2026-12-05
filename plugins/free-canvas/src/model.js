@@ -1,13 +1,16 @@
 export const STORAGE_KEY = 'free-canvas.workspaces'
 export const MAX_BOARDS = 12
 export const MAX_CARDS = 20
+export const BOARD_MIN = { width: 240, height: 160 }
+export const CARD_MIN = { width: 140, height: 96 }
 export const kinds = ['clock', 'note', 'tasks', 'timer', 'calculator', 'monitor']
 const legacyKinds = new Map([['com.github.eNest.timestamp', 'clock'], ['com.github.eNest.sticky-notes', 'note'], ['com.github.eNest.todos', 'tasks'], ['com.github.eNest.pomodoro', 'timer'], ['com.github.eNest.calculator', 'calculator'], ['com.github.eNest.sysguard', 'monitor']])
 const integer = (value, low, high, fallback = low) => Number.isFinite(value) ? Math.max(low, Math.min(high, Math.round(value))) : fallback
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value)
 
 export function bounds(value = {}, screen = false) {
-  return { x: integer(value.x, screen ? -100000 : 0, 100000, 0), y: integer(value.y, screen ? -100000 : 0, 100000, 0), width: integer(value.width, screen ? 240 : 140, 16000, 360), height: integer(value.height, screen ? 160 : 96, 16000, 220) }
+  const minimum = screen ? BOARD_MIN : CARD_MIN
+  return { x: integer(value.x, screen ? -100000 : 0, 100000, 0), y: integer(value.y, screen ? -100000 : 0, 100000, 0), width: integer(value.width, minimum.width, 16000, 360), height: integer(value.height, minimum.height, 16000, 220) }
 }
 
 export function content(kind, value = {}) {

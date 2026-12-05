@@ -1,6 +1,7 @@
 import '@enest/plugin-kit/style.css'
+import '@enest/plugin-kit/tool-settings.css'
 import './manager.css'
-import { STORAGE_KEY, MAX_BOARDS, MAX_CARDS, kinds, bounds, content, restore, importGeometry, newBoard, newCard } from './model.js'
+import { STORAGE_KEY, MAX_BOARDS, MAX_CARDS, BOARD_MIN, CARD_MIN, kinds, bounds, content, restore, importGeometry, newBoard, newCard } from './model.js'
 
 const api = window.enest
 const entry = 'assets/vendor/free-canvas/surface.html'
@@ -9,7 +10,55 @@ const message = text => { get('status').textContent = text }
 const report = error => message(error?.message || '操作未完成')
 const active = new Map(), early = new Map(), openingBoards = new Set()
 const pending = new Map()
+const boardRows = new Map()
 let displays = [], store, serial = Promise.resolve(), opening = 0, selecting = false
+let regionDisplayId = null
+const PREFERENCES_KEY = 'canvas.displayPreferences'
+let preferences = { boardView: 'grid', alwaysOnTop: false }
+
+function closeActions() {
+  get('board-actions').hidePopover()
+  get('board-actions-trigger').focus()
+}
+
+function applyPreferences() {
+  get('boards').dataset.view = preferences.boardView
+  get('board-view').value = preferences.boardView
+  get('top').checked = preferences.alwaysOnTop
+}
+
+async function bindPreferences() {
+  const dialog = get('preferences'), status = get('preference-status')
+  const boardView = get('board-view'), top = get('top')
+  get('open-preferences').onclick = () => { closeActions(); dialog.showModal() }
+  boardView.disabled = top.disabled = true
+  applyPreferences()
+  try {
+    const saved = await api.storage.get(PREFERENCES_KEY)
+    preferences = { boardView: saved?.boardView === 'list' ? 'list' : 'grid', alwaysOnTop: saved?.alwaysOnTop === true }
+    applyPreferences()
+    boardView.disabled = top.disabled = false
+  } catch {
+    status.textContent = '无法读取设置，当前使用默认值。'
+    return
+  }
+  const save = async (field, value) => {
+    boardView.disabled = top.disabled = true
+    const next = { ...preferences, [field]: value }
+    try {
+      await api.storage.commit([{ op: 'set', key: PREFERENCES_KEY, value: next }])
+      preferences = next
+      status.textContent = ''
+    } catch {
+      status.textContent = '未能保存设置，已恢复上次选项。'
+    } finally {
+      applyPreferences()
+      boardView.disabled = top.disabled = false
+    }
+  }
+  boardView.onchange = () => { void save('boardView', boardView.value) }
+  top.onchange = () => { void save('alwaysOnTop', top.checked) }
+}
 const boardWindow = id => [...active.entries()].find(([, item]) => item.boardId === id)?.[0]
 const ownBoard = (state, id) => {
   const board = state.boards.find(item => item.id === id)
@@ -17,6 +66,7 @@ const ownBoard = (state, id) => {
   return board
 }
 const safeRect = rect => rect && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(rect[key])) && rect.width > 0 && rect.height > 0
+const fits = (rect, min) => rect.width >= min.width && rect.height >= min.height
 const sameRect = (first, second) => ['x', 'y', 'width', 'height'].every(key => first[key] === second[key])
 const button = (name, handle) => {
   const element = document.createElement('button')
@@ -25,33 +75,95 @@ const button = (name, handle) => {
 }
 const perform = handle => { void Promise.resolve().then(handle).catch(report) }
 
+async function activateBoard(id) {
+  const windowId = boardWindow(id)
+  if (windowId) await api.auxiliary.send(windowId, {}, { visible: true, focus: true })
+  else await openBoard(id)
+}
+
+function createBoardRow(id) {
+  const row = document.createElement('article'), label = document.createElement('div'), details = document.createElement('small')
+  const name = button('', () => activateBoard(id))
+  const trigger = document.createElement('button'), menu = document.createElement('div')
+  const closeMenu = () => { menu.hidePopover(); trigger.focus({ preventScroll: true }) }
+  const windowAction = button('', () => {
+    closeMenu()
+    const windowId = boardWindow(id)
+    return windowId ? api.auxiliary.close(windowId) : openBoard(id)
+  })
+  const remove = button('移除画布…', async () => {
+    closeMenu()
+    const board = ownBoard(store, id)
+    if (!window.confirm(`移除「${board.title}」和其中的组件？`)) return
+    const windowId = boardWindow(id)
+    if (windowId) await flushPending(windowId)
+    await change(draft => { draft.boards = draft.boards.filter(item => item.id !== id) })
+    if (windowId && boardWindow(id) === windowId) await api.auxiliary.close(windowId)
+  })
+  row.className = 'board'; label.className = 'board-label'; name.className = 'board-name'
+  details.id = `board-summary-${id}`; name.setAttribute('aria-describedby', details.id)
+  trigger.type = 'button'; trigger.textContent = '⋯'; trigger.className = 'board-more'
+  menu.id = `board-options-${id}`; menu.className = 'board-popover'; menu.setAttribute('popover', 'auto'); menu.setAttribute('role', 'group')
+  trigger.setAttribute('popovertarget', menu.id)
+  trigger.addEventListener('click', () => { if (!menu.matches(':popover-open')) trigger.focus({ preventScroll: true }) })
+  windowAction.autofocus = true
+  remove.className = 'pk-menu-item danger'; windowAction.className = 'pk-menu-item'
+  menu.append(windowAction, remove)
+  const openMenu = event => {
+    event.preventDefault()
+    if (!menu.matches(':popover-open')) trigger.click()
+  }
+  row.addEventListener('contextmenu', event => { if (!menu.contains(event.target)) openMenu(event) })
+  row.addEventListener('keydown', event => {
+    if (!menu.contains(event.target) && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) openMenu(event)
+  })
+  label.append(name, details); row.append(label, trigger, menu)
+  return { row, name, details, trigger, menu, windowAction }
+}
+
 function render() {
   const available = !!store && displays.length > 0
   get('select').disabled = !available || selecting || store.boards.length >= MAX_BOARDS
   get('new').disabled = !available || store.boards.length >= MAX_BOARDS
   get('import').disabled = !store || store.boards.length >= MAX_BOARDS
-  const list = get('boards'); list.replaceChildren()
+  const list = get('boards')
   if (!store) return
+  const ids = new Set(store.boards.map(board => board.id))
+  let focusedRowRemoved = false
+  for (const [id, view] of boardRows) {
+    if (ids.has(id)) continue
+    focusedRowRemoved ||= view.row.contains(document.activeElement)
+    view.row.remove(); boardRows.delete(id)
+  }
+  const emptyState = list.querySelector('.pk-empty-state')
   if (!store.boards.length) {
-    const empty = document.createElement('div'), title = document.createElement('p'), hint = document.createElement('p')
-    empty.className = 'pk-empty-state'
-    title.className = 'pk-empty-title'; title.textContent = '暂无画布'
-    hint.className = 'pk-empty-hint'; hint.textContent = '新建画布后，在空白处拖动即可放置组件。'
-    empty.append(title, hint); list.append(empty)
+    if (!emptyState) {
+      const empty = document.createElement('div'), title = document.createElement('p'), hint = document.createElement('p')
+      empty.className = 'pk-empty-state'
+      title.className = 'pk-empty-title'; title.textContent = '暂无画布'
+      hint.className = 'pk-empty-hint'; hint.textContent = '新建画布后，在空白处拖动即可放置组件。'
+      empty.append(title, hint); list.append(empty)
+    }
+  } else {
+    emptyState?.remove()
   }
   for (const board of store.boards) {
-    const row = document.createElement('article'), label = document.createElement('div'), name = document.createElement('strong'), details = document.createElement('small'), actions = document.createElement('div')
-    row.className = 'board'; actions.className = 'actions'; name.textContent = board.title
-    const windowId = boardWindow(board.id)
-    details.textContent = `${board.cards.length} 个组件 · ${board.rect.width} × ${board.rect.height}${windowId ? ' · 已打开' : ''}`
-    actions.append(button(windowId ? '关闭窗口' : '打开画布', () => windowId ? api.auxiliary.close(windowId) : openBoard(board.id)), button('移除', async () => {
-      if (!window.confirm(`移除「${board.title}」和其中的组件？`)) return
-      if (windowId) await flushPending(windowId)
-      await change(draft => { draft.boards = draft.boards.filter(item => item.id !== board.id) })
-      if (windowId) await api.auxiliary.close(windowId)
-    }))
-    label.append(name, details); row.append(label, actions); list.append(row)
+    let view = boardRows.get(board.id)
+    if (!view) {
+      view = createBoardRow(board.id); boardRows.set(board.id, view); list.append(view.row)
+    }
+    const opened = Boolean(boardWindow(board.id))
+    const title = board.title || '未命名画布'
+    view.name.textContent = title
+    view.name.title = `${opened ? '切换到画布' : '打开画布'}：${title}`
+    view.name.setAttribute('aria-label', view.name.title)
+    view.details.textContent = `${board.cards.length} 个组件 · ${board.rect.width} × ${board.rect.height}${opened ? ' · 已打开' : ''}`
+    view.windowAction.textContent = opened ? '关闭窗口' : '打开画布'
+    view.trigger.title = `更多画布操作：${title}`
+    view.trigger.setAttribute('aria-label', view.trigger.title)
+    view.menu.setAttribute('aria-label', view.trigger.title)
   }
+  if (focusedRowRemoved) (boardRows.values().next().value?.trigger ?? get('board-actions-trigger')).focus({ preventScroll: true })
 }
 
 function change(mutate, boardId) {
@@ -73,12 +185,8 @@ function change(mutate, boardId) {
 }
 
 async function displayList() {
-  const previously = get('display').value ? Number(get('display').value) : null
   displays = await api.screen.displays()
-  get('display').replaceChildren(...displays.map((display, index) => new Option(`${display.primary ? '主屏' : `显示器 ${index + 1}`} · ${display.bounds.width} × ${display.bounds.height}`, display.id)))
-  const target = displays.find(item => item.id === previously) || displays.find(item => item.primary) || displays[0]
-  if (target) get('display').value = String(target.id)
-  return target
+  return displays.find(item => item.primary) || displays[0]
 }
 
 async function openSurface(options, owner) {
@@ -102,7 +210,7 @@ async function openBoard(id) {
     const saved = displays.find(item => item.id === board.displayId), target = saved || displays.find(item => item.primary) || displays[0]
     if (!target) throw new Error('没有可用显示器')
     const rect = saved ? board.rect : { width: board.rect.width, height: board.rect.height }
-    await openSurface({ title: board.title, data: { mode: 'board', board }, displayId: target.id, bounds: rect, alwaysOnTop: get('top').checked, resizable: true, movable: true }, { boardId: id, fallback: !saved, displayId: target.id })
+    await openSurface({ title: board.title, data: { mode: 'board', board, minRect: CARD_MIN, minWindow: BOARD_MIN }, displayId: target.id, bounds: rect, alwaysOnTop: preferences.alwaysOnTop, transparent: true, resizable: true, movable: true }, { boardId: id, fallback: !saved, displayId: target.id })
   } finally { openingBoards.delete(id) }
 }
 
@@ -116,14 +224,31 @@ async function createBoard(display, rect) {
   await openBoard(board.id)
 }
 
-async function selectRegion() {
+async function selectRegion(displayId) {
   if (selecting) return
   selecting = true; render()
   try {
-    const display = await displayList()
-    if (!display) throw new Error('没有可用显示器')
-    await openSurface({ title: '拖动画布范围 · Esc 取消', placement: 'display', displayId: display.id, data: { mode: 'select' }, transparent: true, alwaysOnTop: true, movable: false }, { display })
+    await displayList()
+    const display = displays.find(item => item.id === displayId)
+    if (!display) throw new Error('所选显示器已断开，请重新选择')
+    const { bounds: screen, workArea } = display
+    if (!fits(workArea, BOARD_MIN)) throw new Error('所选显示器的可用区域过小')
+    const area = { ...workArea, x: workArea.x - screen.x, y: workArea.y - screen.y }
+    await openSurface({ title: '拖动画布范围 · Esc 取消', placement: 'display', displayId: display.id, data: { mode: 'select', area, screen, minRect: BOARD_MIN }, transparent: true, alwaysOnTop: true, movable: false }, { display, area })
   } catch (error) { selecting = false; render(); throw error }
+}
+
+async function chooseRegion() {
+  const picker = get('display-picker')
+  if (selecting || picker.open) return
+  const primary = await displayList()
+  if (!primary) throw new Error('没有可用显示器')
+  if (displays.length === 1) return selectRegion(primary.id)
+  if (selecting || picker.open) return
+  const select = get('display')
+  select.replaceChildren(...displays.map((display, index) => new Option(`${display.primary ? '主屏' : `显示器 ${index + 1}`} · ${display.bounds.width} × ${display.bounds.height}`, display.id)))
+  select.value = String(displays.find(item => item.id === regionDisplayId)?.id ?? primary.id)
+  picker.showModal()
 }
 
 const post = (windowId, data) => api.auxiliary.send(windowId, data)
@@ -152,6 +277,7 @@ async function boardMessage(windowId, owner, data) {
     const board = ownBoard(draft, owner.boardId)
     if (data.type === 'card.add') {
       if (!kinds.includes(data.kind) || !safeRect(data.rect)) throw new Error('无效的组件区域')
+      if (!fits(data.rect, CARD_MIN)) throw new Error('内置组件至少需要 140 × 96，请重新框选')
       if (board.cards.length >= MAX_CARDS) throw new Error(`每块画布最多 ${MAX_CARDS} 个组件`)
       board.cards.push(newCard(data.kind, data.rect)); return
     }
@@ -214,11 +340,13 @@ function receive(event) {
   }
   if (!owner.display) return
   if (owner.done || data?.type !== 'region' || !safeRect(data.rect)) return
+  const { rect } = data, { area, display } = owner
+  if (!fits(rect, BOARD_MIN) || rect.x < area.x || rect.y < area.y || rect.x + rect.width > area.x + area.width || rect.y + rect.height > area.y + area.height) {
+    perform(() => post(windowId, { type: 'error', message: '请在屏幕可用范围内框选至少 240 × 160 的画布区域' })); return
+  }
   owner.done = true
   perform(async () => {
     await api.auxiliary.close(windowId)
-    const rect = data.rect, display = owner.display
-    if (rect.width < 60 || rect.height < 40) throw new Error('请框选更大的画布区域')
     await createBoard(display, { ...rect, x: display.bounds.x + rect.x, y: display.bounds.y + rect.y })
   })
 }
@@ -226,6 +354,7 @@ function receive(event) {
 async function boot() {
   render()
   if (!api) throw new Error('请从 eNest 打开自由画布。')
+  await bindPreferences()
   for (const type of ['auxiliary.closed', 'auxiliary.message', 'auxiliary.changed']) api.on(type, event => receive({ ...event, type }))
   api.onBeforeClose(() => flushPending()); api.onBeforeSuspend(() => flushPending())
   const index = await api.storage.get(STORAGE_KEY)
@@ -237,7 +366,14 @@ async function boot() {
   }))
   store = restore({ version: 1, boards })
   await displayList(); render(); message('画布保存在本插件中，关闭窗口不会删除内容。')
-  get('select').onclick = () => perform(selectRegion)
+  get('select').onclick = () => { closeActions(); perform(chooseRegion) }
+  get('cancel-display').onclick = () => get('display-picker').close()
+  get('display-form').onsubmit = event => {
+    event.preventDefault()
+    regionDisplayId = Number(get('display').value)
+    get('display-picker').close()
+    perform(() => selectRegion(regionDisplayId))
+  }
   get('new').onclick = () => perform(async () => {
     const display = await displayList()
     if (!display) throw new Error('没有可用显示器')
@@ -245,6 +381,7 @@ async function boot() {
     await createBoard(display, { x: area.x + 30, y: area.y + 40, width: Math.min(760, area.width), height: Math.min(520, area.height) })
   })
   get('import').onclick = () => perform(async () => {
+    closeActions()
     const [file] = await api.localFiles.pick({ kind: 'file', multiple: false, access: 'read' })
     if (!file) return
     if (file.size > 512 * 1024) throw new Error('布局文件超过 512 KB')

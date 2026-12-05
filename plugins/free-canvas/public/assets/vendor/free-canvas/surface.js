@@ -2,8 +2,9 @@ import { calculate } from './calculator.js'
 
 const bridge = window.enestAux, get = id => document.getElementById(id)
 const names = { clock: '时钟', note: '便签', tasks: '待办', timer: '番茄钟', calculator: '计算器', monitor: '进程概览' }
+const inlineTitles = { note: '便签', tasks: '待办', monitor: '进程' }
 const views = new Map(), changes = new Map(), samples = new Map()
-let board, sequence = 0, nextRect, ticker, statusTimer
+let board, sequence = 0, nextRect, placementFrame, viewportBounds, ticker, statusTimer
 const element = (tag, text, className) => {
   const node = document.createElement(tag)
   if (text != null) node.textContent = text
@@ -29,31 +30,98 @@ function drag(node, begin) {
     if (!gesture) return
     event.preventDefault(); event.stopPropagation(); node.setPointerCapture(event.pointerId)
     function move(next) { if (next.pointerId === event.pointerId) gesture.move(next) }
+    function clean() {
+      node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', finish); node.removeEventListener('pointercancel', finish); node.removeEventListener('lostpointercapture', finish)
+      window.removeEventListener('keydown', escape, true)
+      if (node.hasPointerCapture(event.pointerId)) node.releasePointerCapture(event.pointerId)
+    }
     function finish(next) {
       if (next.pointerId !== event.pointerId) return
-      node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', finish); node.removeEventListener('pointercancel', finish); node.removeEventListener('lostpointercapture', finish)
-      if (node.hasPointerCapture(event.pointerId)) node.releasePointerCapture(event.pointerId)
+      clean()
       if (next.type === 'pointerup') gesture.end(next); else gesture.cancel?.()
     }
+    function escape(next) {
+      if (next.key !== 'Escape') return
+      clean(); gesture.cancel?.()
+    }
+    window.addEventListener('keydown', escape, true)
     node.addEventListener('pointermove', move); node.addEventListener('pointerup', finish); node.addEventListener('pointercancel', finish); node.addEventListener('lostpointercapture', finish)
   })
 }
 
-function draw(node, chosen) {
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
+const rectangle = (left, top, right, bottom) => {
+  const x = Math.round(left), y = Math.round(top)
+  return { x, y, width: Math.round(right) - x, height: Math.round(bottom) - y }
+}
+const enough = (rect, minimum) => rect.width >= minimum.width && rect.height >= minimum.height
+
+function draw(node, chosen, clip = node) {
   drag(node, start => {
     if (start.target !== node) return
-    const area = node.getBoundingClientRect(), left = start.clientX - area.left, top = start.clientY - area.top
+    const original = node.getBoundingClientRect(), left = start.clientX - original.left, top = start.clientY - original.top
     const preview = element('div', null, 'outline'); node.append(preview)
     const rect = next => {
-      const right = Math.max(0, Math.min(area.width, next.clientX - area.left)), bottom = Math.max(0, Math.min(area.height, next.clientY - area.top))
-      return { x: Math.min(left, right), y: Math.min(top, bottom), width: Math.abs(left - right), height: Math.abs(top - bottom) }
+      const area = node.getBoundingClientRect(), visible = clip.getBoundingClientRect()
+      const minX = Math.max(0, visible.left - area.left), minY = Math.max(0, visible.top - area.top)
+      const maxX = Math.min(area.width, visible.left + clip.clientWidth - area.left), maxY = Math.min(area.height, visible.top + clip.clientHeight - area.top)
+      const startX = clamp(left, minX, maxX), startY = clamp(top, minY, maxY)
+      const endX = clamp(next.clientX - area.left, minX, maxX), endY = clamp(next.clientY - area.top, minY, maxY)
+      return rectangle(Math.min(startX, endX), Math.min(startY, endY), Math.max(startX, endX), Math.max(startY, endY))
     }
-    size(preview, rect(start))
-    return { move: next => size(preview, rect(next)), end(next) { const result = rect(next); preview.remove(); if (result.width > 8 && result.height > 8) chosen(result) }, cancel: () => preview.remove() }
+    function previewAt(next) {
+      const result = rect(next)
+      size(preview, result)
+      return result
+    }
+    previewAt(start)
+    return { move: previewAt, end(next) { const result = previewAt(next); if (result.width > 8 && result.height > 8) chosen(result, preview); if (preview !== placementFrame) preview.remove() }, cancel: () => preview.remove() }
   })
 }
 
-function pick(rect) { nextRect = rect; get('palette').showModal(); get('choices').firstElementChild?.focus() }
+function clientToHost(left, top, right, bottom, bounds = viewportBounds) {
+  const scaleX = bounds?.width > 0 ? bounds.width / window.innerWidth : 1
+  const scaleY = bounds?.height > 0 ? bounds.height / window.innerHeight : 1
+  return rectangle(left * scaleX, top * scaleY, right * scaleX, bottom * scaleY)
+}
+
+function visiblePlacement(viewport, rect) {
+  const space = get('space').getBoundingClientRect(), view = viewport.getBoundingClientRect()
+  const clientWidth = window.innerWidth, clientHeight = window.innerHeight
+  const left = Math.max(0, view.left, space.left + rect.x), top = Math.max(0, view.top, space.top + rect.y)
+  const right = Math.min(clientWidth, view.left + viewport.clientWidth, space.left + rect.x + rect.width)
+  const bottom = Math.min(clientHeight, view.top + viewport.clientHeight, space.top + rect.y + rect.height)
+  return clientToHost(left, top, right, bottom)
+}
+
+function defaultCardRect(viewport, cards) {
+  const gutter = 12
+  const left = Math.ceil(viewport.scrollLeft), top = Math.ceil(viewport.scrollTop)
+  const right = Math.floor(viewport.scrollLeft + viewport.clientWidth), bottom = Math.floor(viewport.scrollTop + viewport.clientHeight)
+  const width = Math.min(right - left, Math.max(140, Math.min(260, right - left - gutter * 2)))
+  const height = Math.min(bottom - top, Math.max(96, Math.min(150, bottom - top - gutter * 2)))
+  const occupied = cards.map(card => card.rect)
+  const positions = (start, end, edges) => [...new Set([start, ...edges, end])].filter(value => value >= start && value <= end).sort((first, second) => first - second)
+  let fallback, leastOverlap = Infinity
+  for (const [gapX, gapY] of [[gutter, gutter], [gutter, 0], [0, gutter], [0, 0]]) {
+    const xs = positions(left + gapX, right - width - gapX, occupied.map(rect => Math.ceil(rect.x + rect.width + gapX)))
+    const ys = positions(top + gapY, bottom - height - gapY, occupied.map(rect => Math.ceil(rect.y + rect.height + gapY)))
+    for (const originY of ys) for (const originX of xs) {
+      const rect = { x: originX, y: originY, width, height }
+      const overlap = occupied.reduce((sum, card) => sum
+        + Math.max(0, Math.min(originX + width + gapX, card.x + card.width) - Math.max(originX - gapX, card.x))
+        * Math.max(0, Math.min(originY + height + gapY, card.y + card.height) - Math.max(originY - gapY, card.y)), 0)
+      if (overlap === 0) return rect
+      if (!gapX && !gapY && overlap < leastOverlap && !occupied.some(card => Math.abs(card.x - originX) < gutter && Math.abs(card.y - originY) < gutter)) {
+        fallback = rect; leastOverlap = overlap
+      }
+    }
+  }
+  if (fallback) return fallback
+  const offset = (occupied.length % 4 + 1) * gutter
+  return { x: clamp(left + offset, left, right - width), y: clamp(top + offset, top, bottom - height), width, height }
+}
+
 function cardGesture(view, handle, resize) {
   handle.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown')
   handle.addEventListener('keydown', event => {
@@ -129,9 +197,18 @@ function applyBoard(next, acknowledged, failed = false) {
   for (const card of board.cards) {
     let view = views.get(card.id)
     if (!view) {
-      const root = element('article', null, 'card'), header = element('header'), handle = button(names[card.kind], null, 'drag'), grip = button('◢', null, 'resize'), face = element('div', null, 'face')
-      grip.setAttribute('aria-label', '拖动以调整组件大小'); handle.title = '拖动以移动组件'; const remove = button('×', () => { if (window.confirm(`移除「${names[card.kind]}」？`)) send({ type: 'card.remove', id: card.id }) }, 'remove'); remove.setAttribute('aria-label', '移除组件')
-      root.dataset.kind = card.kind; view = { id: card.id, root, face }; views.set(card.id, view); header.append(handle, remove); root.append(header, face, grip); get('space').append(root)
+      const name = names[card.kind], root = element('article', null, 'card'), content = element('div', null, 'card-content'), face = element('div', null, 'face'), controls = element('div', null, 'card-controls')
+      const handle = button('⠿', null, 'drag'), grip = button('◢', null, 'resize')
+      for (const [control, label] of [[handle, `移动${name}`], [grip, `调整${name}大小`]]) {
+        control.title = `${label}（拖动或使用方向键）`; control.setAttribute('aria-label', control.title)
+      }
+      const remove = button('×', () => { if (window.confirm(`移除「${name}」？`)) send({ type: 'card.remove', id: card.id }) }, 'remove')
+      remove.title = `移除${name}`; remove.setAttribute('aria-label', remove.title)
+      const toggle = button('⋯', () => handle.focus({ preventScroll: true }), 'controls-toggle')
+      toggle.setAttribute('aria-label', `显示${name}编辑控件`)
+      root.dataset.kind = card.kind; root.setAttribute('aria-label', name); view = { id: card.id, root, face }; views.set(card.id, view)
+      if (inlineTitles[card.kind]) content.append(element('h2', inlineTitles[card.kind], 'card-label'))
+      content.append(face); controls.append(handle, grip, remove); root.append(content, controls, toggle); get('space').append(root)
       initFace(view, card.kind); cardGesture(view, handle, false); cardGesture(view, grip, true)
     }
     size(view.root, card.rect); view.update?.(); view.tick?.()
@@ -147,14 +224,62 @@ function updateTicker() {
   if (!ticker) ticker = setInterval(() => { for (const view of views.values()) view.tick?.(); updateTicker() }, 1000)
 }
 
-function setupBoard(initial) {
+function setupBoard(initial, minRect, minWindow) {
   get('board').hidden = false
-  draw(get('space'), pick)
-  for (const [kind, label] of Object.entries(names)) get('choices').append(button(label, () => { if (nextRect) send({ type: 'card.add', kind, rect: nextRect }); nextRect = null; get('palette').close() }))
-  get('cancel').onclick = () => get('palette').close(); get('add').onclick = () => pick({ x: get('viewport').scrollLeft + 12, y: get('viewport').scrollTop + 12, width: Math.min(260, get('viewport').clientWidth - 24), height: 150 }); get('close').onclick = () => send({ type: 'window.close' })
+  const viewport = get('viewport'), space = get('space'), palette = get('palette'), pluginWidget = get('plugin-widget'), placementStatus = get('placement-status')
+  const pluginMin = { width: 80, height: 60 }, widgetSupported = typeof bridge.placeWidget === 'function'
+  let widgetPending = false
+  function pick(rect = defaultCardRect(viewport, board.cards), frame = element('div', null, 'outline')) {
+    nextRect = rect; placementFrame = frame
+    if (!frame.isConnected) { size(frame, rect); space.append(frame) }
+    const builtInFits = enough(rect, minRect), widgetFits = enough(visiblePlacement(viewport, rect), pluginMin)
+    get('choices').hidden = !builtInFits
+    pluginWidget.disabled = !widgetSupported || !widgetFits || widgetPending
+    placementStatus.textContent = !builtInFits
+      ? widgetSupported && widgetFits ? '内置组件至少需要 140 × 96；此区域仍可放置插件小组件。' : '区域太小，请取消后重新框选。'
+      : widgetSupported && !widgetFits ? '插件小组件需要可见的 80 × 60 区域。请取消后重新框选。' : ''
+    palette.showModal()
+    const firstChoice = builtInFits ? get('choices').firstElementChild : pluginWidget.disabled ? get('cancel') : pluginWidget
+    firstChoice?.focus()
+  }
+  draw(space, pick, viewport)
+  for (const [kind, label] of Object.entries(names)) get('choices').append(button(label, () => {
+    if (!nextRect || !enough(nextRect, minRect)) return
+    send({ type: 'card.add', kind, rect: nextRect })
+    palette.close()
+  }))
+  if (!widgetSupported) {
+    pluginWidget.disabled = true
+    get('plugin-widget-help').textContent = '当前 eNest 不支持从画布放置插件小组件；内置组件仍可用。'
+  } else {
+    pluginWidget.onclick = async () => {
+      const selection = nextRect
+      if (!selection || widgetPending) return
+      const rect = visiblePlacement(viewport, selection)
+      if (!enough(rect, pluginMin)) { placementStatus.textContent = '请取消后重新框选至少 80 × 60 的可见区域。'; return }
+      try {
+        const placement = bridge.placeWidget(rect)
+        widgetPending = true; pluginWidget.disabled = true
+        const result = await placement
+        if (!palette.open || nextRect !== selection) return
+        if (result === 'placed') palette.close()
+        else if (result === 'unavailable') placementStatus.textContent = '没有可用的插件小组件，或当前桌面环境不支持。'
+      } catch (error) {
+        if (palette.open && nextRect === selection) placementStatus.textContent = error?.message || '未能放置插件小组件。'
+      } finally {
+        widgetPending = false
+        if (palette.open && nextRect && enough(visiblePlacement(viewport, nextRect), pluginMin)) {
+          pluginWidget.disabled = false
+          if (nextRect === selection) pluginWidget.focus()
+        }
+      }
+    }
+  }
+  palette.addEventListener('close', () => { nextRect = null; placementFrame?.remove(); placementFrame = undefined })
+  get('cancel').onclick = () => palette.close(); get('add').onclick = () => pick(); get('close').onclick = () => send({ type: 'window.close' })
   for (const [id, resize] of [['move', false], ['window-size', true]]) drag(get(id), start => {
     const original = { x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight }
-    const rect = next => { const dx = next.screenX - start.screenX, dy = next.screenY - start.screenY; return resize ? { ...original, width: Math.max(240, original.width + dx), height: Math.max(160, original.height + dy) } : { ...original, x: original.x + dx, y: original.y + dy } }
+    const rect = next => { const dx = next.screenX - start.screenX, dy = next.screenY - start.screenY; return resize ? { ...original, width: Math.max(minWindow.width, original.width + dx), height: Math.max(minWindow.height, original.height + dy) } : { ...original, x: original.x + dx, y: original.y + dy } }
     return { move(next) { const current = rect(next); get('status').textContent = resize ? `${current.width} × ${current.height}` : `${current.x}, ${current.y}` }, end(next) { get('status').textContent = ''; send({ type: 'window.bounds', rect: rect(next) }) }, cancel() { get('status').textContent = '' } }
   })
   applyBoard(initial)
@@ -163,11 +288,26 @@ function setupBoard(initial) {
 
 async function boot() {
   const context = await bridge.getContext()
+  viewportBounds = context.viewportBounds
   if (context.data.mode === 'select') {
-    get('selector').hidden = false; draw(get('selector'), rect => { if (rect.width >= 60 && rect.height >= 40) send({ type: 'region', rect }); else status('请框选更大的区域') }); document.addEventListener('keydown', event => { if (event.key === 'Escape') void bridge.close() }); return
+    const { area, screen, minRect } = context.data, selectionArea = get('selection-area')
+    Object.assign(selectionArea.style, { left: `${100 * area.x / screen.width}%`, top: `${100 * area.y / screen.height}%`, width: `${100 * area.width / screen.width}%`, height: `${100 * area.height / screen.height}%` })
+    get('selector').hidden = false
+    draw(selectionArea, selection => {
+      const bounds = selectionArea.getBoundingClientRect(), left = bounds.left + selection.x, top = bounds.top + selection.y
+      const rect = clientToHost(left, top, left + selection.width, top + selection.height, viewportBounds ?? screen)
+      if (enough(rect, minRect)) send({ type: 'region', rect })
+      else status('画布区域至少需要 240 × 160，请重新框选。')
+    })
+    bridge.onMessage(data => {
+      if (data?.type === 'enest:surface-changed') viewportBounds = data.state?.viewportBounds
+      if (data?.type === 'error') status(data.message || '无法创建画布')
+    })
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') void bridge.close() }); return
   }
-  setupBoard(context.data.board)
+  setupBoard(context.data.board, context.data.minRect, context.data.minWindow)
   bridge.onMessage(data => {
+    if (data?.type === 'enest:surface-changed') viewportBounds = data.state?.viewportBounds
     if (data?.type === 'board' || (data?.type === 'error' && data.board)) applyBoard(data.board, data.sequence, data.type === 'error')
     if (data?.type === 'error') status(data.message || '操作失败')
     if (data?.type === 'sample') { samples.set(data.id, `${data.count} 个进程 · CPU 合计 ${data.cpu.toFixed(1)}% · RSS 合计 ${(data.rss / 1024 / 1024).toFixed(2)} GiB`); views.get(data.id)?.update?.() }
