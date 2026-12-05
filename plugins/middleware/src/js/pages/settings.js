@@ -1,3 +1,6 @@
+/**
+ * settings.js — 插件设置页：驱动管理 / 快捷键录制 / 补全规则编辑，按设置分类目录切换
+ */
 import { el, helpDisclosure } from '@mw/components.js'
 import { COMMANDS, commands, displayShortcut, shortcutFor, shortcutFromEvent, isComposing, validateBindings } from '@mw/commands.js'
 import { RULE_KINDS } from '@mw/completionRules.js'

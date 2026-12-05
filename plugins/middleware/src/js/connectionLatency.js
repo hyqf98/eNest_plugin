@@ -1,3 +1,6 @@
+/**
+ * connectionLatency.js — 按会话键记录并展示最近一次请求延迟的内存表（setLatency / forgetLatency / 渲染节点）
+ */
 import { el, fmt } from './components.js'
 
 const latencyBySession = new Map()

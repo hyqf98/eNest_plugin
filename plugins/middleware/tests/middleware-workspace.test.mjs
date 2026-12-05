@@ -47,6 +47,20 @@ test('JSON key learning excludes invalid input and preserves escaped field names
   assert.deepEqual(collectJsonKeys('{"password":'), [])
   assert.equal(jsonSuggestions('{"', 2, ['a"b'])[0].text, 'a\\"b"')
 })
+test('builtin JSON completion replaces the token around the caret, not its neighbours', () => {
+  for (const [marked, label, expected] of [
+    ['{"ready":tr|ue,"next":1}', 'true', '{"ready":true,"next":1}'],
+    ['{"co|untOld":3}', 'count', '{"count":3}'],
+    ['{"rows":[{"co|old":2}]}', 'count', '{"rows":[{"count":2}]}']
+  ]) {
+    const caret = marked.indexOf('|'), source = marked.replace('|', '')
+    const item = jsonSuggestions(source, caret, ['count']).find(candidate => candidate.label === label)
+    assert.ok(item)
+    assert.equal(source.slice(0, item.from) + item.text + source.slice(item.to), expected)
+  }
+  const array = '["first","co"]'
+  assert.deepEqual(jsonSuggestions(array, array.indexOf('co') + 2, ['count']), [])
+})
 test('Enter aligns nested JSON without changing following content', () => {
   assert.deepEqual(newlineEdit('{}', 1), { from: 1, to: 1, text: '\n  \n', caret: 4 })
   assert.deepEqual(newlineEdit('  "value": 1,', 13), { from: 13, to: 13, text: '\n  ', caret: 16 })

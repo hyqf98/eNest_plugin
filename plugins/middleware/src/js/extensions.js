@@ -1,3 +1,6 @@
+/**
+ * extensions.js — 驱动市场 / 驱动设置 / 扩展视图：桥接 @enest/workbench-market 与插件后端，维护每种驱动的 settings
+ */
 import { hasDriverSettings, openDriverMarket, openDriverSettings, openDriverSettingsPage, openExtensionView, selectDriverSetting } from '@enest/workbench-market'
 import api, { bindDriverSettings, callBackend } from './api.js'
 import { descriptorOf, driverCatalogIssue, initKinds, invalidateKinds } from './kinds.js'

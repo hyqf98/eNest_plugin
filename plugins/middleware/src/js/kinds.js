@@ -1,3 +1,6 @@
+/**
+ * kinds.js — 驱动注册表：拉取 kinds.list 描述符，提供 presentation / connectionFields / pageColumns 等只读访问器
+ */
 import api, { bindKindsBridge } from './api.js'
 
 let catalog = []

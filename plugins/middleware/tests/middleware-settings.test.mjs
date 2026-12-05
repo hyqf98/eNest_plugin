@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import api from '../src/js/api.js'
+import { initKinds, kindList } from '../src/js/kinds.js'
 import { MiddlewareCommands, validateBindings, shortcutError, shortcutFromEvent } from '../src/js/commands.js'
 import { validateCompletion, namedSuggestions, jsonRuleSuggestions } from '../src/js/completionRules.js'
 import { jsonCompletionContext } from '../src/js/jsonContext.js'
@@ -90,8 +93,40 @@ test('disabled providers and invalid stored entries cannot widen rule scope or e
   assert.equal(validateProductivity(config).version, 1)
 })
 
+test('name completion matches the caret prefix and the resolved per-connection template', () => {
+  const preferences = preference(rule('topic', { label: '设备遥测', value: '${environment}/devices/telemetry', protocol: 'kafka', connectionId: 'orders' }))
+  const value = 'dev/deOld', caret = value.indexOf('Old')
+  const items = namedSuggestions(value, caret, { connection, preferences, names: ['dev/device-created'] })
+  assert.deepEqual(items.map(item => [item.text, item.from, item.to]), [['dev/devices/telemetry', 0, value.length], ['dev/device-created', 0, value.length]])
+  assert.deepEqual(namedSuggestions(value, caret, { connection: { ...connection, id: 'other' }, preferences }), [])
+})
+
 test('settings restore as one connection-independent work tab without creating a runtime session', () => {
   assert.deepEqual(restoreTasks({ workspace: { tabs: [{ pageId: 'settings' }, { connectionId: 'old', pageId: 'settings' }] } }, []), [{ id: 'workspace:settings', pageId: 'settings', connectionId: null }])
+})
+
+test('the six shipped drivers contribute only their own Topic and header completions', async () => {
+  const cases = [
+    ['kafka', 'ev', 'qa.events', 'traceparent'], ['rabbitmq', 'orders', 'orders.dlq', 'x-death'],
+    ['mqtt', 'tele', 'qa/devices/telemetry'], ['pulsar', 'orders', 'persistent://public/default/orders'],
+    ['rocketmq', 'ev', 'qa_EVENTS'], ['activemq', 'dlq', 'ActiveMQ.DLQ']
+  ]
+  const descriptors = await Promise.all(cases.map(async ([kind]) => JSON.parse(await readFile(new URL(`../../../extensions/middleware/${kind}/extension.json`, import.meta.url), 'utf8')).descriptor))
+  const previousKinds = api.kinds, previousCatalog = kindList()
+  try {
+    api.kinds = async () => descriptors
+    await initKinds()
+    for (const [kind, prefix, expected, header] of cases) {
+      const target = { id: kind, kind, env: 'qa' }, value = prefix + 'old'
+      const topics = namedSuggestions(value, prefix.length, { connection: target })
+      assert.deepEqual(topics.map(item => edit(value, item)), [expected], kind)
+      assert.deepEqual(namedSuggestions('', 0, { kind: 'header', connection: target }).map(item => item.text), header ? [header] : [], kind)
+      assert.deepEqual(namedSuggestions('', 0, { connection: target, preferences: { builtins: false } }), [], kind)
+    }
+  } finally {
+    api.kinds = async () => previousCatalog
+    try { await initKinds() } finally { api.kinds = previousKinds }
+  }
 })
 
 test('explicit settings save is serialized with layouts and failed persistence does not replace live preferences', async () => {

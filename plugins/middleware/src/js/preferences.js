@@ -1,3 +1,6 @@
+/**
+ * preferences.js — 生产力偏好校验：合并快捷键与补全规则的默认值，产出可持久化的 productivity 对象
+ */
 import { validateBindings } from './commands.js'
 import { validateCompletion, defaultCompletion } from './completionRules.js'
 

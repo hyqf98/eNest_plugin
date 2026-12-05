@@ -1,3 +1,8 @@
+/*
+ * workbench.css — 页面级工作区样式：工具栏 / 筛选条 / 表格 / chip 徽章 / 指标卡 / 消息详情面板 /
+ * 发消息表单 / 轨迹 / 折叠说明 / 弹窗 footer / 表单原子 / 右键菜单 / 输入建议 / 本地 toast
+ * .env-staging / .env-prod 由 components.js envChip() 动态拼出；.wb-dialog* 来自 @enest/plugin-kit。
+ */
 :root { --mw-control: 28px; }
 
 .toolbar, .filter-bar, .trace-search { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--mw-pad); }
@@ -238,3 +243,17 @@ body[data-mode='quick'] .msg-viewer { position: absolute; inset: 0; z-index: 5; 
 #local-toast .toast-item { padding: 6px 10px; font-size: .94em; overflow-wrap: anywhere; }
 #local-toast .toast-item.ok { border-color: var(--ok); }
 #local-toast .toast-item.err { border-color: var(--danger); }
+
+/* 原内联样式：只迁移声明，不改变已有区域的级联顺序。 */
+:root .mw-hidden { display: none; }
+.mw-muted { color: var(--text-3); }
+.mw-full-width { width: 100%; }
+.mw-config-empty { font-size: calc(var(--font-size-base, 13px) * 0.961538); color: var(--text-3); }
+.mw-dlq-note { margin-top: 10px; }
+.mw-group-summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.mw-offset-grid { max-height: 320px; }
+.mw-query-offset { width: 96px; }
+.mw-query-time { width: 194px; }
+.mw-query-match { width: 150px; }
+.mw-caret-mirror { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; box-sizing: border-box; white-space: pre; overflow-wrap: normal; }
+.mw-caret-mirror.is-multiline { white-space: pre-wrap; overflow-wrap: break-word; }

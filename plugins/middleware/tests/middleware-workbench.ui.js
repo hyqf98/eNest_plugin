@@ -40,6 +40,26 @@ test('Topic names use an anchored list, with Escape and no datalist popup', asyn
   await expect(page.locator('datalist')).toHaveCount(0)
 })
 
+test('mid-token completion follows the caret and accepts without publishing', async ({ page }) => {
+  await fixture(page); await openConnection(page)
+  const publish = await openPage(page, 'publish'), target = publish.getByLabel('发布目标'), editor = publish.getByRole('textbox', { name: '消息内容', exact: true })
+  const list = page.locator('.mw-suggestions:visible')
+  const suggestAt = async (field, offset) => {
+    await field.evaluate((element, caret) => element.setSelectionRange(caret, caret), offset)
+    await field.press('Control+Space'); await expect(list).toBeVisible()
+    return list.boundingBox()
+  }
+  await target.fill('orderOLD')
+  const start = await suggestAt(target, 1), middle = await suggestAt(target, 5)
+  expect(middle.x).toBeGreaterThan(start.x + 8)
+  await list.getByRole('option').filter({ hasText: 'order-events' }).click()
+  await expect(target).toHaveValue('order-events')
+  const source = '{"ready":trOLD,"count":1}'
+  await editor.fill(source); await suggestAt(editor, source.indexOf('OLD'))
+  await editor.press('Tab'); await expect(editor).toHaveValue('{"ready":true,"count":1}')
+  expect(await page.evaluate(() => window.__mwCalls.filter(call => call.action === 'messages.send'))).toEqual([])
+})
+
 test('late query stays with its original tab and full payload is available on hover', async ({ page }) => {
   await fixture(page); await openConnection(page)
   const messages = await openPage(page, 'messages')

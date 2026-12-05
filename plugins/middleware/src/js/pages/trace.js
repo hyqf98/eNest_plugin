@@ -1,8 +1,7 @@
 /** RocketMQ 消息轨迹：按 Key / MsgId 查询链路，produced → stored → consume-attempt*n 时间线 */
 import { el, emptyState, fmt, gate, escapeHtml, helpDisclosure } from '@mw/components.js'
+import { PHASE_LABEL, STATUS_LABEL } from '@mw/constants.js'
 
-const PHASE_LABEL = { produced: '生产', stored: '存储', 'consume-attempt': '消费尝试' }
-const STATUS_LABEL = { ok: '成功', success: '成功', failed: '失败', error: '失败', retry: '重试中', timeout: '超时' }
 function statusChip(status) {
   const s = String(status ?? '').toLowerCase()
   const failed = s === 'failed' || s === 'error' || s === 'timeout'

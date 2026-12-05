@@ -1,3 +1,6 @@
+/**
+ * editorAssist.js — 输入框建议浮层（attachSuggestions）与 JSON 编辑器增强（attachJsonEditor：格式化 / 换行 / Tab / 状态）
+ */
 import { collectJsonKeys, jsonSuggestions, newlineEdit } from './editorSuggestions.js'
 import { commands, isComposing } from './commands.js'
 import { jsonRuleSuggestions } from './completionRules.js'
@@ -15,18 +18,20 @@ function insertText(input, item) {
 }
 function caretRect(input) {
   const rect = input.getBoundingClientRect()
-  if (input.tagName !== 'TEXTAREA') return { left: rect.left, top: rect.bottom + 4 }
+  const multiline = input.tagName === 'TEXTAREA'
   const style = getComputedStyle(input)
   const mirror = document.createElement('div')
-  mirror.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;'
-  for (const property of ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'letterSpacing', 'padding', 'border', 'boxSizing', 'tabSize']) mirror.style[property] = style[property]
-  mirror.style.width = `${input.clientWidth}px`
-  mirror.textContent = input.value.slice(0, input.selectionStart)
-  const cursor = document.createElement('span')
-  cursor.textContent = input.value.slice(input.selectionStart, input.selectionStart + 1) || '\u200b'
-  mirror.append(cursor)
+  mirror.className = 'mw-caret-mirror'
+  mirror.classList.toggle('is-multiline', multiline)
+  for (const property of ['font', 'letterSpacing', 'padding', 'border', 'tabSize', 'direction', 'textAlign', 'textIndent', 'wordSpacing']) mirror.style[property] = style[property]
+  mirror.style.width = `${input.clientWidth + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)}px`
+  const content = document.createTextNode(input.value + '\u200b')
+  mirror.append(content)
   document.body.append(mirror)
-  const position = { left: rect.left + cursor.offsetLeft - input.scrollLeft, top: rect.top + cursor.offsetTop + (parseFloat(style.lineHeight) || 20) - input.scrollTop + 4 }
+  const range = document.createRange()
+  range.setStart(content, input.selectionStart); range.collapse(true)
+  const caret = range.getBoundingClientRect(), origin = mirror.getBoundingClientRect()
+  const position = { left: Math.max(rect.left, Math.min(rect.right, rect.left + caret.left - origin.left - input.scrollLeft)), top: multiline ? rect.top + caret.bottom - origin.top - input.scrollTop + 4 : rect.bottom + 4 }
   mirror.remove()
   return position
 }

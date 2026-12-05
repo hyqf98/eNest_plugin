@@ -1,3 +1,6 @@
+/**
+ * commands.js — 快捷键注册表：按区域归一化键位、录制 / 校验 / 分发，并提供 isComposing 判定
+ */
 import { normalizeShortcut } from '@enest/plugin-kit/workbench'
 
 const areas = {

@@ -1,3 +1,6 @@
+/**
+ * paper-theme.js — 纸面主题：挂载 / 监听 / 归一化 store.ui.paper，并透出 PAPER_OPTIONS 供设置页使用
+ */
 import { PAPER_OPTIONS } from '@enest/plugin-kit/paper-settings'
 
 export { PAPER_OPTIONS }

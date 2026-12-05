@@ -1,3 +1,6 @@
+/**
+ * workspace.js — 工作区模型：任务 ID / 可见页面 / 恢复标签，以及绑定到具体任务的受限 API（bindTaskApi）
+ */
 import { normalizeRequest } from './protocol.js'
 import { callBackend } from './api.js'
 import { descriptorOf } from './kinds.js'

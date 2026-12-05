@@ -9,7 +9,7 @@ import { pageColumnsOf, presentationOf } from '@mw/kinds.js'
 function textInput(attrs = {}) { return el('input', { type: 'text', autocomplete: 'off', ...attrs }) }
 function numInput(value, attrs = {}) { return el('input', { type: 'number', value: String(value), ...attrs }) }
 function stateChip(state) {
-  if (!state) return '<span style="color:var(--text-3)">—</span>'
+  if (!state) return '<span class="mw-muted">—</span>'
   const s = String(state).toLowerCase()
   const cls = /stable|ok|empty|running/.test(s) ? 'ok' : /rebalanc|prepar|complet/.test(s) ? 'warn' : /dead|error/.test(s) ? 'bad' : ''
   return chip(String(state), cls)
@@ -201,7 +201,7 @@ export default {
         return
       }
       dlg.body.innerHTML = ''
-      const summary = el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px' }, [
+      const summary = el('div', { class: 'mw-group-summary' }, [
         stateChip(row.state),
         chip(`成员 ${fmt.num(row.members)}`),
         chip(`总堆积 ${fmt.compact(row.totalLag)}`),
@@ -219,7 +219,7 @@ export default {
         rowKey: (r) => `${r.topic}-${r.partition}`,
         emptyText: '无 offset 明细'
       })
-      offsetGrid.root.style.maxHeight = '320px'
+      offsetGrid.root.classList.add('mw-offset-grid')
       offsetGrid.update(offsets)
       dlg.body.appendChild(offsetGrid.root)
       const box = dlg.footer.firstElementChild
@@ -251,13 +251,13 @@ export default {
           mode = m
           e.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.classList.remove('on'))
           e.currentTarget.classList.add('on')
-          tsRow.style.display = m === 'timestamp' ? '' : 'none'
+          tsRow.classList.toggle('mw-hidden', m !== 'timestamp')
         }
       }, { earliest: 'earliest', latest: 'latest', timestamp: 'timestamp' }[m])))
       dlg.body.appendChild(fieldRow('重置方式', modeSeg))
-      const tsInput = numInput(Date.now(), { style: 'width:100%' })
+      const tsInput = numInput(Date.now(), { class: 'mw-full-width' })
       const tsRow = fieldRow('时间戳（ms）', tsInput)
-      tsRow.style.display = 'none'
+      tsRow.classList.add('mw-hidden')
       dlg.body.append(tsRow, helpDisclosure('位点规则', '使用时间戳时，位点会重置到该时间之后的第一条消息。'))
       dialogButtons(dlg, {
         submitLabel: '下一步',

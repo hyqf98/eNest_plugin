@@ -190,11 +190,11 @@ export default {
           columns: [
             { key: 'id', title: 'ID', num: true, width: '90px', render: (r) => escapeHtml(String(r.id ?? '—')) },
             { key: 'host', title: '地址', mono: true, render: (r) => escapeHtml(String(r.host ?? '—')) },
-            { key: 'roles', title: '角色', render: (r) => (r.roles ? escapeHtml(String(r.roles)) : '<span style="color:var(--text-3)">—</span>') },
+            { key: 'roles', title: '角色', render: (r) => (r.roles ? escapeHtml(String(r.roles)) : '<span class="mw-muted">—</span>') },
             {
               key: 'alive', title: '状态', width: '110px',
               render: (r) => r.alive === undefined || r.alive === null
-                ? '<span style="color:var(--text-3)">—</span>'
+                ? '<span class="mw-muted">—</span>'
                 : r.alive ? chip('在线', 'ok') : chip('离线', 'bad')
             }
           ],

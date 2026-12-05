@@ -1,3 +1,8 @@
+/**
+ * editorSuggestions.js — 本地确定性 JSON 补全：收集字段名、按键位产出建议、换行编辑；不请求元数据也不发消息
+ */
+import { jsonCompletionContext } from './jsonContext.js'
+
 /** Local, deterministic JSON assistance. It never requests metadata or sends a message. */
 export function collectJsonKeys(value) {
   const keys = new Set()
@@ -13,28 +18,13 @@ export function collectJsonKeys(value) {
 }
 
 export function jsonSuggestions(value, caret, knownKeys = []) {
-  const before = value.slice(0, caret)
-  // Scan JSON strings so literals inside quoted values are never rewritten.
-  let stringStart = -1, quoted = false, escaped = false
-  for (let i = 0; i < before.length; i++) {
-    const char = before[i]
-    if (escaped) { escaped = false; continue }
-    if (quoted && char === '\\') { escaped = true; continue }
-    if (char === '"') { quoted = !quoted; if (quoted) stringStart = i }
+  const context = jsonCompletionContext(value, caret)
+  if (!context) return []
+  const { from, to, prefix, quoted, closed, role } = context
+  if (quoted && role === 'key') {
+    return [...new Set(knownKeys)].filter(key => key.toLowerCase().startsWith(prefix.toLowerCase()) && (key !== prefix || to > caret)).slice(0, 8).map(key => ({ label: key, detail: '当前内容中的字段', from, to, text: JSON.stringify(key).slice(1, -1) + (closed ? '' : '"') }))
   }
-  if (quoted) {
-    const leading = before.slice(0, stringStart).trimEnd()
-    if (!/[{,]$/.test(leading)) return []
-    const prefix = before.slice(stringStart + 1)
-    if (/["\\\r\n]/.test(prefix)) return []
-    const tail = value.slice(caret)
-    return [...new Set(knownKeys)].filter(key => key.toLowerCase().startsWith(prefix.toLowerCase()) && key !== prefix).slice(0, 8).map(key => ({ label: key, detail: '当前内容中的字段', from: stringStart + 1, to: caret, text: JSON.stringify(key).slice(1, -1) + (tail.startsWith('"') ? '' : '"') }))
-  }
-  const match = before.match(/[A-Za-z]*$/)
-  const prefix = match?.[0] || ''
-  const from = caret - prefix.length
-  const context = before.slice(0, from).trimEnd()
-  if (context && !/[:[, ]$/.test(context)) return []
+  if (role !== 'value' || quoted || !/^[a-z]*$/i.test(prefix) || /^["{\[]/.test(value.slice(from, from + 1))) return []
   const candidates = [
     { label: 'true', detail: '布尔值 · 真', text: 'true' },
     { label: 'false', detail: '布尔值 · 假', text: 'false' },
@@ -42,7 +32,7 @@ export function jsonSuggestions(value, caret, knownKeys = []) {
     { label: '{}', detail: 'JSON 对象', text: '{}' },
     { label: '[]', detail: 'JSON 数组', text: '[]' }
   ]
-  return candidates.filter(item => item.label.startsWith(prefix.toLowerCase())).map(item => ({ ...item, from, to: caret }))
+  return candidates.filter(item => item.label.startsWith(prefix.toLowerCase())).map(item => ({ ...item, from, to }))
 }
 
 export function newlineEdit(value, start, end = start) {

@@ -1,14 +1,14 @@
 /** Unified connection-bound work tabs. Hidden panels retain drafts, selection and results. */
 import { PAGES } from '@mw/pages/index.js'
-import { kindLabel, kindList, descriptorOf, driverCatalogIssue } from './kinds.js'
+import { kindList, descriptorOf, driverCatalogIssue } from './kinds.js'
 import { el, emptyState, escapeHtml } from './components.js'
 import api from './api.js'
-import { extensionViews, hasDriverSettings } from '@enest/workbench-market'
-import { showSessionView, showDriverMarket, showDriverSettings, refreshDrivers } from './extensions.js'
+import { showDriverMarket, showDriverSettings, refreshDrivers } from './extensions.js'
 import store from './store.js'
 import { bindTaskApi, visiblePages } from './workspace.js'
 import { SessionCoordinator } from './sessionCoordinator.js'
-import { connectionLatency, forgetLatency, setLatency } from './connectionLatency.js'
+import { forgetLatency, setLatency } from './connectionLatency.js'
+import { renderContext } from './subnav.js'
 
 let appMode = 'shell'
 const modules = new Map()
@@ -157,37 +157,6 @@ export function activateWithPage(connectionId, pageId) {
   renderAll()
 }
 
-function renderContext(connection, task) {
-  const root = document.getElementById('subnav')
-  root.replaceChildren()
-  root.hidden = !connection
-  if (!connection) return
-  root.append(el('span', { class: 'context-connection', title: connection.name }, `${connection.name} · ${kindLabel(connection.kind)}`))
-  for (const page of visiblePages(connection.kind)) {
-    const active = page.id === task.pageId
-    root.append(el('button', { class: active ? 'on' : '', 'aria-current': active ? 'page' : undefined, 'data-page': page.id, onclick: () => activateWithPage(connection.id, page.id) }, page.title))
-  }
-  const descriptor = descriptorOf(connection.kind)
-  if (appMode === 'shell' && hasDriverSettings(descriptor)) root.append(el('button', { onclick: () => {
-    void showDriverSettings(descriptor, () => applyDriverSettings(descriptor.kind)).catch(error => api.toast(error.message, 'error'))
-  } }, '驱动设置'))
-  for (const view of extensionViews(descriptor)) root.append(el('button', { onclick: () => {
-    const collection = panels
-    const visibleMode = appMode
-    const selected = task?.id
-    const isCurrent = () => collection === panels && store.activeTask === selected && descriptorOf(connection.kind) === descriptor
-    void ensureSession(connection.id).then(() => {
-      if (!isCurrent()) return
-      const scopedApi = bindTaskApi(api, sessionKeyFor(connection.id), { isAlive: isCurrent, mode: visibleMode, readOnly: connection.readOnly, kind: connection.kind })
-      return showSessionView(descriptor, view, scopedApi, isCurrent)
-    }).catch(error => api.toast(error.message, 'error'))
-  } }, view.title))
-  root.append(el('div', { class: 'subnav-right' }, [
-    appMode === 'quick' || connection.readOnly ? el('span', {}, '只读') : null,
-    connectionLatency(sessionKeyFor(connection.id))
-  ]))
-}
-
 async function mountSettings(task) {
   if (sharedPanels.has(task.id)) return
   const node = el('section', { class: 'page', id: `panel-shared-${task.id}`, role: 'tabpanel', 'data-page-panel': 'settings', 'aria-label': '中间件设置' })
@@ -248,6 +217,15 @@ async function mountTask(task, connection) {
   }
 }
 
+const subnavDeps = {
+  appMode: () => appMode,
+  panels: () => panels,
+  ensureSession,
+  applyDriverSettings,
+  sessionKeyFor,
+  activateWithPage
+}
+
 export function renderAll() {
   const availableTasks = store.tasks.filter(taskAvailable)
   const retained = driverCatalogIssue() ? store.tasks : availableTasks
@@ -257,7 +235,7 @@ export function renderAll() {
   const leavingNavigation = document.activeElement?.closest(settings ? '#tree, #nav-toggle' : '#mw-settings-nav')
   renderTabs(availableTasks)
   const connection = store.getConnection(task?.connectionId)
-  renderContext(connection, task)
+  renderContext(connection, task, subnavDeps)
   // 没有工作标签时，标签条与子导航只有空壳：收起它们，把整块画布留给空态。
   document.querySelector('.content')?.classList.toggle('is-idle', !availableTasks.length)
   for (const collection of allPanels()) for (const [id, panel] of collection) panel.node.hidden = id !== task?.id || collection !== panels && collection !== sharedPanels

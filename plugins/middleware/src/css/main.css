@@ -1,3 +1,7 @@
+/*
+ * main.css — 工作台外壳：根变量 / 重置 / mw-frame 栅格 / 左侧导航树 / Tab 条 / 子导航 / quick 模式
+ * 树项、Tab、子导航等 DOM id 与类名由 src/js/tree.js、tabs.js 直接依赖，勿改名。
+ */
 :root {
   --mw-inset: var(--wb-frame-inset, 6px);
   --mw-pad: 12px;
@@ -94,27 +98,6 @@ input, textarea { user-select: text; }
 .navigation-compact .mw-nav-panel { position: absolute; z-index: 90; inset-block: var(--mw-inset); inset-inline-start: calc(var(--mw-inset) + var(--wb-toolrail-width, 44px) + 2px); inline-size: min(260px, calc(100% - var(--wb-toolrail-width, 44px) - 2 * var(--mw-inset) - 2px)); overflow: hidden; border: 1px solid var(--mw-rule); border-radius: var(--wb-card-radius, 10px); background: var(--wb-card-nav, var(--surface-2)); box-shadow: var(--mw-pop-shadow); visibility: hidden; }
 .navigation-compact.navigation-open .mw-nav-panel { visibility: visible; }
 .navigation-compact .context-connection { display: none; }
-
-.home { flex: 1; min-block-size: 0; overflow: auto; padding: 16px var(--mw-pad); }
-.home h1 { font-size: 1.4em; font-weight: 650; }
-.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; margin-block-start: 10px; }
-.conn-card { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; padding: 10px; border: 1px solid var(--mw-rule); border-radius: 8px; background: var(--surface); cursor: pointer; text-align: start; }
-.conn-card:hover { border-color: var(--mw-field); background: var(--mw-hover); }
-.conn-card .row1, .conn-card .foot { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
-.conn-card .row1 [data-el='health'] { margin-inline-start: auto; }
-.conn-card :is(.cname, .foot > span:first-child) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conn-card .cname { font-weight: 650; }
-.conn-card .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding-block: 6px; border-block: 1px solid var(--mw-rule); }
-.conn-card .m { min-inline-size: 0; }
-.conn-card .m > span { display: block; }
-.conn-card .m .k { color: var(--text-3); font-size: .85em; overflow-wrap: anywhere; }
-.conn-card .m .v { font: 650 1.06em/1.5 var(--mono); overflow-wrap: anywhere; }
-.conn-card .m .v.warn { color: var(--warn); }
-.conn-card .m .v.bad { color: var(--danger); }
-.conn-card .foot { color: var(--text-3); font-size: .88em; }
-.conn-card .foot .grow { flex: 1; }
-.conn-card.new { min-block-size: 84px; align-items: center; justify-content: center; color: var(--accent); }
-.conn-card.new .plus-big { font-size: 1.36em; line-height: 1; }
 
 body[data-mode='quick'] { --mw-inset: 3px; --mw-pad: 8px; }
 body[data-mode='quick'] .conn-tabs { margin-inline-end: max(94px, 8em); }

@@ -1,3 +1,6 @@
+/**
+ * completionRules.js — 输入补全规则：驱动贡献 + 用户自定义规则 → 按场景（topic / header / json）产出建议项
+ */
 import { jsonCompletionContext } from './jsonContext.js'
 import { descriptorOf } from './kinds.js'
 
@@ -46,10 +49,11 @@ function expandTopic(value, input, connection) {
   return value.replace(/\$\{([^}]+)\}/g, (_, name) => values[name] ?? '')
 }
 export function namedSuggestions(value, caret, { kind = 'topic', names = [], connection = {}, preferences = defaultCompletion() } = {}) {
-  const prefix = value.toLowerCase(), seen = new Set()
-  const items = matchingRules(preferences, kind, connection).filter(rule => `${rule.label} ${rule.trigger} ${rule.value}`.toLowerCase().includes(prefix) || rule.trigger && prefix.startsWith(rule.trigger.toLowerCase())).map(rule => {
-    const text = kind === 'topic' ? expandTopic(rule.value, value, connection) : rule.value
-    return { label: rule.label, detail: `${text} · ${rule.contributed ? '驱动' : '自定义'}`, text, from: 0, to: value.length }
+  const input = value.slice(0, caret), prefix = input.toLowerCase(), seen = new Set()
+  const items = matchingRules(preferences, kind, connection).flatMap(rule => {
+    const text = kind === 'topic' ? expandTopic(rule.value, input, connection) : rule.value
+    if (!`${rule.label} ${rule.trigger} ${text}`.toLowerCase().includes(prefix) && !(rule.trigger && prefix.startsWith(rule.trigger.toLowerCase()))) return []
+    return [{ label: rule.label, detail: `${text} · ${rule.contributed ? '驱动' : '自定义'}`, text, from: 0, to: value.length }]
   })
   if (preferences.builtins !== false) items.push(...names.filter(name => name.toLowerCase().includes(prefix)).map(name => ({ label: name, detail: kind === 'header' ? '常用 Header' : '当前连接', text: name, from: 0, to: value.length })))
   return items.filter(item => !seen.has(item.text) && !!seen.add(item.text))

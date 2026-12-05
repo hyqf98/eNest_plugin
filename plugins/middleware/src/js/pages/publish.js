@@ -95,7 +95,7 @@ export default {
         if (!previewing) {
           let text = raw
           try { text = JSON.stringify(JSON.parse(raw), null, 2) } catch { /* 纯文本原样预览 */ }
-          payloadPreview.innerHTML = payloadHighlight(text) || '<span style="color:var(--text-3)">（空）</span>'
+          payloadPreview.innerHTML = payloadHighlight(text) || '<span class="mw-muted">（空）</span>'
           payloadIn.hidden = true
           payloadPreview.hidden = false
           formatBtn.textContent = '继续编辑'

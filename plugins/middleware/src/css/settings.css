@@ -1,3 +1,7 @@
+/*
+ * settings.css — 插件设置页：wb-prefs 卡片覆写 / 快捷键行 / 补全规则列表与编辑器 / 驱动列表
+ * .wd-settings-list / .wd-settings-link 由 @enest/workbench-market/settingsDirectory.css 运行时生成，此处只做局部覆写。
+ */
 .mw-settings-page > .wb-prefs-content { flex: 1; }
 .mw-settings-stack { max-inline-size: var(--wb-prefs-max, 816px); min-inline-size: 0; }
 .mw-settings-header { margin-block-end: var(--wb-prefs-gap, 12px); background: var(--wb-prefs-canvas, var(--bg)); }

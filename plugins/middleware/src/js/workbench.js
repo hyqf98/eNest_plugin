@@ -8,23 +8,14 @@ import { commands, isComposing } from './commands.js'
 import api from './api.js'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
-import { renderAll, setMode as setTabsMode, closeTaskTab, disposePanels, openSettings } from './tabs.js'
+import { renderAll, closeTaskTab, disposePanels, openSettings } from './tabs.js'
 import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation } from './tree.js'
 import { mountPaper, watchPaperChanges, applyPaper, normalizePaper } from './paper-theme.js'
 import { refreshDrivers } from './extensions.js'
+import { applyMode, currentMode } from './mode.js'
 
-let mode = 'shell'
 let booted = false
 const registry = commands
-
-/* ———————————————— quick 模式 ———————————————— */
-
-function applyMode(nextMode) {
-  mode = nextMode === 'quick' ? 'quick' : 'shell'
-  document.body.dataset.mode = mode // main.css 按 body[data-mode=quick] 收窄树/隐藏 .write
-  setTabsMode(mode)
-  applyTreeWidth(mode)
-}
 
 /* ———————————————— 快捷键 ———————————————— */
 
@@ -85,7 +76,7 @@ async function boot() {
   applyPaper(normalizePaper(store.ui.paper))
   watchPaperChanges(() => store.ui.paper)
   // Runtime sessions are opened per surface and per connection.
-  initializeNavigation(mode)
+  initializeNavigation(currentMode())
   document.addEventListener('mw-drivers-changed', renderAll)
 
   makeCommands()
@@ -95,7 +86,7 @@ async function boot() {
     renderAll()
   })
 
-  applyTreeWidth(mode)
+  applyTreeWidth(currentMode()) // store.load() 之前那次用的还是默认宽度，这里以恢复后的 ui.treeWidth 重算
   renderAll()
 
   void api.setTitle('中间件控制台').catch(() => {})

@@ -1,3 +1,6 @@
+/**
+ * entry.js — 插件构建入口：聚合 kit 样式、挂载 React 壳、初始化外观布局、启动 workbench 引擎
+ */
 import '@enest/plugin-kit/workbench.css'
 import '@enest/workbench-market/settings-directory.css'
 import '@enest/plugin-kit/responsive.css'

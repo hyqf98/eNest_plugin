@@ -1,3 +1,6 @@
+/**
+ * protocol.js — 页面表单值 → MwWorkbenchRequest 契约的归一化（normalizeQueryMode / normalizeRequest）
+ */
 import { presentationOf } from './kinds.js'
 
 /**
