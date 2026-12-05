@@ -9,6 +9,8 @@
     "./workbench": "./workbench.js",
     "./workbench.css": "./workbench.css",
     "./paper-settings": "./paper-settings.js",
+    "./tool-settings": "./tool-settings.js",
+    "./tool-settings.css": "./tool-settings.css",
     "./paper-workbench.css": "./paper-workbench.css",
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",

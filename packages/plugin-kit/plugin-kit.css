@@ -31,6 +31,8 @@
   ::-webkit-scrollbar-thumb:active { background-color: Highlight; }
 }
 
+.pk-clipboard-fallback { position: fixed; top: 0; left: -9999px; opacity: 0; }
+
 :root { color-scheme: light dark; --pk-radius: 8px; --pk-speed: 120ms; --pk-z-menu: 200; --pk-z-flyout: 210; --pk-z-palette: 300; }
 /* Appearance bridge. The host injects these names; fallbacks keep direct/browser use readable. */
 :root {
@@ -192,6 +194,14 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 :root:not([data-mode="quick"]) .pk-set-fab { display: none; }
 :root[data-mode="quick"] .pk-set-bar:not(.pk-set-inline),
 :root[data-mode="quick"]:has(.pk-set-bar.pk-set-inline) .pk-set-fab { display: none; }
+/* 模态打开时隐藏背景齿轮；保留瞬间焦点，直到对话框捕获并可在关闭时归还。 */
+:root:has(.pk-dialog-content[data-state="open"], dialog:modal, [role="dialog"][aria-modal="true"]:not([hidden], [hidden] *)) .pk-set-fab {
+  opacity: 0;
+  pointer-events: none;
+}
+:root:has(.pk-dialog-content[data-state="open"], dialog:modal, [role="dialog"][aria-modal="true"]:not([hidden], [hidden] *)) .pk-set-fab:not(:focus) {
+  visibility: hidden;
+}
 
 /* —— 浮层菜单（右键 / ⋯ 溢出共用；与 Radix pk-menu 声明式同视觉）——
    z-index 标尺：select 60 · dialog 70/71 · tooltip 80 · menu 200 · flyout 210 · palette 300 */

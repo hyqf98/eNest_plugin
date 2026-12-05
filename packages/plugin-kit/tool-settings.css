@@ -1,0 +1,112 @@
+/* 轻工具主动选择的偏好设置表面，不修改通用对话框或工作台。 */
+.pk-float-tools {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--border, color-mix(in srgb, CanvasText 14%, Canvas));
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface, Canvas);
+  box-shadow: var(--shadow-soft, 0 2px 8px color-mix(in srgb, CanvasText 10%, transparent));
+  white-space: nowrap;
+}
+
+.pk-appearance .pk-segmented,
+.pk-tool-settings .pk-segmented {
+  background: color-mix(in srgb, var(--wash, var(--surface-2, Canvas)) 88%, transparent);
+}
+.pk-dialog-overlay.pk-tool-settings-overlay {
+  background: color-mix(in srgb, var(--text, CanvasText) 22%, transparent);
+  backdrop-filter: none;
+}
+.pk-dialog-content.pk-tool-settings {
+  --tool-settings-gutter: clamp(12px, 4vw, 24px);
+  --tool-settings-line: var(--line, var(--border, color-mix(in srgb, CanvasText 15%, Canvas)));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: min(540px, calc(100% - 24px));
+  min-inline-size: 0;
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 24px);
+  padding: 0;
+  font-family: var(--font, system-ui);
+  background: var(--surface, Canvas);
+  color: var(--text, CanvasText);
+}
+.pk-tool-settings .pk-tool-settings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 15px var(--tool-settings-gutter) 12px;
+  border-block-end: 1px solid var(--tool-settings-line);
+  background: none;
+}
+.pk-tool-settings .pk-dialog-title {
+  margin: 0;
+  font-size: calc(var(--font-size-base, 13px) * 1.23);
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pk-tool-settings .pk-dialog-description { margin-block-start: 4px; }
+.pk-tool-settings .pk-tool-settings-body {
+  container: tool-settings / inline-size;
+  min-block-size: 0;
+  padding: 8px var(--tool-settings-gutter) 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pk-tool-settings .pk-set-group + .pk-set-group {
+  margin-block-start: 9px;
+  padding-block-start: 11px;
+  border-color: var(--tool-settings-line);
+}
+.pk-tool-settings .pk-set-group-title {
+  margin: 4px 0 0;
+  color: var(--text-2, CanvasText);
+  font-size: .87em;
+}
+.pk-tool-settings .pk-set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, 210px));
+  gap: 5px 14px;
+  padding: 8px 0;
+  border-color: var(--tool-settings-line);
+}
+.pk-tool-settings :is(.pk-set-label, .pk-set-note) { overflow-wrap: anywhere; }
+.pk-tool-settings .pk-set-note { color: var(--text-2, CanvasText); }
+.pk-tool-settings .pk-set-control { min-inline-size: 0; }
+.pk-tool-settings .pk-set-control :is(.pk-input, .pk-select, .pk-select-trigger, .pk-segmented, .pk-set-slider) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.pk-tool-settings .pk-set-control :is(.pk-select, .pk-select-trigger, .pk-set-slider, .pk-input:not([type="number"])) { inline-size: 100%; }
+.pk-tool-settings .pk-set-control .pk-input:not([type="number"]) { text-align: start; }
+.pk-tool-settings .pk-tool-settings-status {
+  margin: 0;
+  padding: 8px var(--tool-settings-gutter);
+  border-block-start: 1px solid var(--tool-settings-line);
+  color: var(--text-2, CanvasText);
+}
+.pk-tool-settings .pk-tool-settings-status[role="alert"] { color: var(--danger, var(--text, CanvasText)); }
+
+body:has(.pk-tool-settings) :is(.pk-select-pop, .pk-menu-radix) { z-index: 72; overflow-y: auto; }
+body:has(.pk-tool-settings) .pk-select-pop {
+  max-inline-size: var(--radix-select-content-available-width, calc(100vw - 24px));
+  max-block-size: min(280px, var(--radix-select-content-available-height, calc(100dvh - 24px)));
+}
+body:has(.pk-tool-settings) .pk-menu-radix {
+  max-block-size: min(280px, var(--radix-dropdown-menu-content-available-height, calc(100dvh - 24px)));
+}
+.pk-tool-settings :is(.pk-btn, .pk-input, .pk-select-trigger, .pk-switch):focus-visible {
+  outline: 2px solid var(--accent, Highlight);
+  outline-offset: 2px;
+}
+
+@container tool-settings (max-width: 335px) {
+  .pk-tool-settings .pk-set-row { grid-template-columns: minmax(0, 1fr); }
+  .pk-tool-settings .pk-set-control { justify-content: flex-start; }
+}
