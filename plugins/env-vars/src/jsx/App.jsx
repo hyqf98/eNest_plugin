@@ -255,9 +255,9 @@ export function App() {
   const managedTargetPath = isLinux ? LINUX_TARGET_PATH : (MAC_TARGET_PATH[settings.macTarget] ?? '')
 
   const moreItems = [
+    { key: 'refresh', label: '刷新变量', disabled: loading, onSelect: () => void loadSnapshot() },
     { key: 'backups', label: '备份管理', onSelect: openBackups, hidden: !isPosix },
-    'sep',
-    { key: 'open-folder', label: '打开受管块所在文件夹', onSelect: openManagedFolder, hidden: !isPosix }
+    { key: 'open-folder', label: '打开受管块所在文件夹', onSelect: openManagedFolder, hidden: !isPosix },
   ]
 
   return (
@@ -273,7 +273,6 @@ export function App() {
           />
         </div>
         <div className="header-actions">
-          <Button variant="ghost" size="sm" onClick={() => void loadSnapshot()} disabled={loading}>刷新</Button>
           <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm pk-set-trigger" title="设置" aria-label="打开设置" onClick={() => setDialog({ kind: 'settings' })}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
