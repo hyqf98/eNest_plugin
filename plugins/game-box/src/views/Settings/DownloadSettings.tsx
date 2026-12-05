@@ -65,7 +65,7 @@ export function DownloadSettings() {
   if (!settings) return <Spinner label="正在读取设置…" />
 
   return (
-    <section className="gh-panel gh-set-panel" aria-label="下载设置">
+    <section className="gh-set-panel" aria-label="下载设置">
       <h2><Glyph icon={SlidersHorizontal} size={15} /> 下载设置</h2>
 
       <div className="gh-set-grid">
@@ -83,7 +83,7 @@ export function DownloadSettings() {
         />
       </div>
 
-      <div className="gh-set-slider" data-double>
+      <div className="gh-set-slider gh-set-pref-row">
         <span className="gh-set-slider-label">同时下载任务数</span>
         <div className="gh-set-slider-row" onPointerUp={() => void save({ concurrentTasks: concurrent })} onKeyUp={() => void save({ concurrentTasks: concurrent })}>
           <Slider
@@ -98,7 +98,7 @@ export function DownloadSettings() {
         </div>
       </div>
 
-      <div className="gh-set-slider" data-double>
+      <div className="gh-set-slider gh-set-pref-row">
         <span className="gh-set-slider-label">单任务连接数</span>
         <div className="gh-set-slider-row" onPointerUp={() => void save({ connectionsPerTask: connections })} onKeyUp={() => void save({ connectionsPerTask: connections })}>
           <Slider
@@ -113,7 +113,7 @@ export function DownloadSettings() {
         </div>
       </div>
 
-      <div className="gh-set-slider" data-double>
+      <div className="gh-set-slider gh-set-pref-row">
         <span className="gh-set-slider-label">下载限速（0 为不限速）</span>
         <div className="gh-set-slider-row" onPointerUp={() => void save({ speedLimit: limitMb * MB })} onKeyUp={() => void save({ speedLimit: limitMb * MB })}>
           <Slider

@@ -190,12 +190,12 @@ html, body, #root {
   font-variant-numeric: tabular-nums;
 }
 
-/* 页头右侧：设置入口 + 天翼云盘账号，靠右不参与伸缩 */
+/* 页头设置入口固定在导航右侧。 */
 .gh-nav-tools {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 auto;
+  flex: none;
   justify-content: flex-end;
   min-width: 0;
   margin-left: auto;
@@ -222,37 +222,6 @@ html, body, #root {
 .gh-nav-tool:hover { color: var(--text, #292c2e); background: var(--surface, #fff); border-color: var(--border, rgba(41, 44, 46, .08)); }
 .gh-nav-tool:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
 .gh-nav-tool[aria-current="page"] { color: var(--accent, #bd542b); background: var(--accent-soft, rgba(189, 84, 43, .12)); }
-
-/*
- * 天翼云盘账号：未登录 / 已过期 / 已登录都是同一种按钮（32px 高），只是色调不同——
- * 三种状态来回切换时页头高度不变。状态标签不可点会让用户以为"点了没反应"，所以统一是按钮，点了去设置页。
- */
-.gh-nav-auth {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 240px;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--appearance-control-radius, 10px);
-  background: var(--surface, #fff);
-  color: var(--text, #292c2e);
-  font: inherit;
-  font-size: var(--fs-secondary);
-  font-weight: 550;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: border-color var(--pk-speed, 120ms) ease, background-color var(--pk-speed, 120ms) ease;
-}
-
-.gh-nav-auth:hover { border-color: var(--border-strong, rgba(41, 44, 46, .16)); background: var(--surface-2, #eeefed); }
-.gh-nav-auth:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
-.gh-nav-auth[data-tone="warn"] { color: var(--gh-warn); background: var(--gh-warn-soft); border-color: transparent; }
-.gh-nav-auth[data-tone="ok"] { color: var(--ok, #3e9c61); background: var(--ok-soft, rgba(62, 156, 97, .12)); border-color: transparent; }
 
 /* 内容栏目 chips：与壳的 .chip 同一套——胶囊、透明底、选中实色；放不下时横向滚动 */
 .gh-chip-row {
@@ -396,7 +365,7 @@ html, body, #root {
 
 .gh-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(144px, 17vw, 180px)), 1fr));
   gap: var(--gh-gap);
   width: 100%;
 }
@@ -761,10 +730,8 @@ html, body, #root {
 /* ---------------- 窄窗与减少动态效果 ---------------- */
 
 @media (max-width: 720px) {
-  /* 页头：分段收窄间距独占第一行（底线跟着它），设置与账号落到第二行靠右；chips 行本来就能横向滚动 */
-  .gh-seg { gap: 14px; flex: 1 1 100%; }
-  .gh-nav-tools { flex: 1 1 100%; }
-  .gh-nav-auth { max-width: none; }
+  .gh-nav-bar { column-gap: 8px; }
+  .gh-seg { gap: clamp(6px, 3vw, 14px); }
   .gh-view { padding: 4px 12px var(--gh-gap); }
   /* 详情页的窄窗规则在文件末尾（必须排在其基础规则之后，否则会被同特异性的后一条覆盖） */
 }

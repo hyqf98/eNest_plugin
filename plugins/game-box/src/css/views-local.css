@@ -697,49 +697,40 @@
 }
 
 /*
- * 账号 / 网盘搜索 / 关于 这一行分两栏：登录表单不需要整行宽，单独占一行会在右边空出一大块。
- * 左列账号（占 3 份），右列网盘搜索与关于上下叠放（占 2 份）；两栏顶对齐、面板等高填满各自列。
+ * 账号与网盘搜索宽窗并排、窄窗顺排；下载设置单独成组。
  */
 .gh-set-columns {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--gh-gap, 16px);
-  align-items: stretch;
+  align-items: start;
 }
-
-.gh-set-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gh-gap, 16px);
-  min-width: 0;
-}
-
-/* 右列的最后一个面板撑满剩余高度，两栏底边对齐 */
-.gh-set-column > .gh-set-panel:last-child { flex: 1 0 auto; justify-content: flex-start; }
 
 /* 分组面板铺满宽度 */
 .gh-set-panel {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
+.gh-set > .gh-set-panel { padding-block-start: 14px; border-block-start: 1px solid var(--line, var(--border)); }
 
 .gh-set-panel h2 {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--fs-section);
+  font-size: var(--fs-caption);
   font-weight: var(--fw-semibold, 650);
-  color: var(--text, #292c2e);
+  color: var(--text-2, #666c70);
 }
 
 .gh-set-panel h2 i { display: inline-flex; color: var(--text-2, #666c70); }
 
 .gh-set-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
   width: 100%;
 }
@@ -779,11 +770,11 @@
 
 /* 滑杆行 */
 .gh-set-slider {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   width: 100%;
 }
+.gh-set-pref-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); align-items: center; gap: 6px 14px; }
+.gh-set-panel > :is(.gh-set-slider, .gh-switch-row) { padding-block: 8px; border-block-start: 1px solid var(--line, var(--border)); }
+.gh-set-pref-row .pk-input { min-width: 0; width: 100%; }
 
 .gh-set-slider-label {
   font-size: var(--fs-caption);
@@ -926,4 +917,7 @@
 /* 设置页的两栏：窄窗回到单列（必须排在上面基础规则之后，同特异性时后者生效） */
 @media (max-width: 860px) {
   .gh-set-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .gh-set-pref-row { grid-template-columns: minmax(0, 1fr); }
 }

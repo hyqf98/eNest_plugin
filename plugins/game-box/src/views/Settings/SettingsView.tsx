@@ -13,12 +13,9 @@ export function SettingsView() {
   // TooltipProvider 由 App 根部提供，这里不再嵌套，避免内层丢失延迟分组配置
   return (
     <div className="gh-set">
-      {/* 登录表单不宽，单独占一行会在右边空出一大块：账号面板占左列，网盘搜索叠在右列 */}
       <div className="gh-set-columns">
         <AccountPanel />
-        <div className="gh-set-column">
-          <PanSouPanel />
-        </div>
+        <PanSouPanel />
       </div>
       <DownloadSettings />
     </div>
@@ -50,10 +47,13 @@ function PanSouPanel() {
   }
 
   return (
-    <section className="gh-panel gh-set-panel" aria-label="网盘搜索">
+    <section className="gh-set-panel" aria-label="网盘搜索">
       <h2>网盘搜索</h2>
-      <div className="gh-field">
-        <span className="gh-field-label">服务地址</span>
+      <div className="gh-set-pref-row">
+        <div className="gh-field">
+          <span className="gh-field-label">服务地址</span>
+          <p className="gh-field-hint">留空使用默认服务。连不上时会在搜索页提示。</p>
+        </div>
         <Input
           value={url}
           placeholder="https://…"
@@ -62,7 +62,6 @@ function PanSouPanel() {
           onKeyDown={event => { if (event.key === 'Enter') void commit() }}
           aria-label="网盘搜索服务地址"
         />
-        <p className="gh-field-hint">留空使用默认服务。搜索时如果连不上，网盘搜索页会给出提示。</p>
       </div>
     </section>
   )

@@ -55,7 +55,7 @@ export function AccountPanel() {
   }
 
   return (
-    <section className="gh-panel gh-set-panel" aria-label="天翼云盘账号">
+    <section className="gh-set-panel" aria-label="天翼云盘账号">
       <h2><Glyph icon={Users} size={15} /> 天翼云盘账号</h2>
 
       {auth.state === 'expired' ? (
