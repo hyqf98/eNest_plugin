@@ -120,20 +120,23 @@ function RepoSection({ sources, onChanged }) {
                   </span>
                 </div>
                 <div className="nh-src-actions">
-                  <button
-                    className="pk-btn pk-btn-sm"
-                    disabled={!!busyName}
-                    onClick={() => void install(e)}
-                  >
-                    {busyName === e.name ? '处理中…' : installed ? (e.builtinKey ? '重装' : '更新') : '安装'}
-                  </button>
+                  {!installed && (
+                    <button className="pk-btn pk-btn-sm" disabled={!!busyName} onClick={() => void install(e)}>
+                      {busyName === e.name ? '处理中…' : '安装'}
+                    </button>
+                  )}
                   {installed && (
-                    <button
-                      className="pk-btn pk-btn-sm nh-danger"
+                    <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                      aria-label={`${installed.name}的更多操作`}
+                      title="更多操作" aria-haspopup="menu"
                       disabled={!!busyName}
-                      title={`卸载 ${installed.name}`}
-                      onClick={() => { if (confirm(`卸载书源「${installed.name}」？`)) void uninstall(installed.key) }}
-                    >卸载</button>
+                      onClick={event => window.PluginKit.openMenu(event.currentTarget, [
+                        { key: 'update', label: e.builtinKey ? '重装' : '更新', onSelect: () => void install(e) },
+                        { key: 'uninstall', label: '卸载', danger: true, onSelect: () => {
+                          if (confirm(`卸载书源「${installed.name}」？`)) void uninstall(installed.key)
+                        } },
+                      ], null, { align: 'end', ariaLabel: `${installed.name}的更多操作` })}
+                    >⋯</button>
                   )}
                 </div>
               </li>

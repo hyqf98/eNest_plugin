@@ -113,7 +113,7 @@ export const SETTINGS_DEFAULTS = {
   lineHeight: 1.9,       // 正文行高
   paraGap: 14,           // 段间距 px
   readerWidth: 720,      // 阅读版心宽度 px
-  readerTheme: 'paper',  // paper | white | dark | green
+  readerTheme: 'auto',   // auto | paper | white | dark | green
   autoCache: false,      // 阅读时自动缓存本章
   cacheLimitMB: 1024,    // 缓存总量上限
   historyLimit: 200,     // 历史上限条数

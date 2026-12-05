@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { call, loadSettings, saveSettings } from '../js/api.js'
 import { notifyError, notifyOk } from '../js/notify.js'
 
-/** 阅读主题选项（与阅读器 nh-reader[data-theme] 对应） */
+/** 阅读底色独立于目录主题；自动模式使用当前插件表面的颜色。 */
 const READER_THEMES = [
+  { value: 'auto', label: '自动' },
   { value: 'paper', label: '纸张', sample: '#f4ecd8' },
   { value: 'white', label: '纯白', sample: '#ffffff' },
   { value: 'green', label: '护眼', sample: '#c7edcc' },
@@ -17,6 +18,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState('')
   const [proxy, setProxy] = useState({ mode: 'shell', url: '', effective: '' })
   const [proxyUrlDraft, setProxyUrlDraft] = useState('')
+  const [editingManual, setEditingManual] = useState(false)
 
   useEffect(() => {
     void loadSettings().then(setSettings).catch(() => setSettings({}))
@@ -46,6 +48,7 @@ export function SettingsPage() {
     try {
       const result = await call('net.setProxy', [mode, url ?? proxyUrlDraft])
       setProxy(result)
+      setEditingManual(false)
       notifyOk(mode === 'shell' ? '已恢复跟随壳代理' : mode === 'direct' ? '已切换为直连' : '代理已更新')
     } catch (e) { notifyError(e) }
   }
@@ -65,7 +68,7 @@ export function SettingsPage() {
 
   return (
     <div className="nh-settings">
-      <section className="nh-src-card">
+      <section className="nh-set-group">
         <h3>阅读</h3>
         <div className="nh-set-row">
           <div className="nh-set-info">
@@ -130,20 +133,20 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">阅读底色</div>
-            <div className="pk-muted nh-set-note">纸张 / 纯白 / 护眼 / 夜间</div>
+            <div className="pk-muted nh-set-note">自动沿用当前插件配色，也可只为阅读选择底色</div>
           </div>
           <div className="nh-set-control nh-theme-picker">
             {READER_THEMES.map(t => (
               <button
                 key={t.value}
-                className={`nh-theme-swatch${settings.readerTheme === t.value ? ' pk-active' : ''}`}
-                style={{ background: t.sample }}
+                className={`${t.sample ? 'nh-theme-swatch' : 'nh-seg'}${settings.readerTheme === t.value ? ' pk-active' : ''}`}
+                style={t.sample ? { background: t.sample } : undefined}
                 onClick={() => void update({ readerTheme: t.value })}
                 title={t.label}
                 aria-label={t.label}
                 aria-pressed={settings.readerTheme === t.value}
               >
-                {settings.readerTheme === t.value ? '✓' : ''}
+                {t.sample ? null : t.label}
               </button>
             ))}
           </div>
@@ -164,7 +167,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="nh-src-card">
+      <section className="nh-set-group">
         <h3>网络</h3>
         <div className="nh-set-row">
           <div className="nh-set-info">
@@ -178,12 +181,12 @@ export function SettingsPage() {
             </div>
           </div>
           <div className="nh-set-control nh-proxy-modes">
-            <button className={proxy.mode === 'shell' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => void saveProxy('shell', '')}>跟随壳</button>
-            <button className={proxy.mode === 'manual' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => { if (proxyUrlDraft) void saveProxy('manual') }}>手动</button>
-            <button className={proxy.mode === 'direct' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => void saveProxy('direct', '')}>直连</button>
+            <button className={proxy.mode === 'shell' && !editingManual ? 'nh-seg pk-active' : 'nh-seg'} aria-pressed={proxy.mode === 'shell' && !editingManual} onClick={() => void saveProxy('shell', '')}>跟随壳</button>
+            <button className={proxy.mode === 'manual' || editingManual ? 'nh-seg pk-active' : 'nh-seg'} aria-pressed={proxy.mode === 'manual' || editingManual} onClick={() => setEditingManual(true)}>手动</button>
+            <button className={proxy.mode === 'direct' && !editingManual ? 'nh-seg pk-active' : 'nh-seg'} aria-pressed={proxy.mode === 'direct' && !editingManual} onClick={() => void saveProxy('direct', '')}>直连</button>
           </div>
         </div>
-        {proxy.mode === 'manual' && (
+        {(proxy.mode === 'manual' || editingManual) && (
           <div className="nh-set-row">
             <div className="nh-set-info">
               <div className="nh-set-label">代理地址</div>
@@ -204,7 +207,7 @@ export function SettingsPage() {
         )}
       </section>
 
-      <section className="nh-src-card">
+      <section className="nh-set-group">
         <h3>缓存</h3>
         <div className="nh-set-row">
           <div className="nh-set-info">
@@ -219,7 +222,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="nh-src-card">
+      <section className="nh-set-group">
         <h3>数据</h3>
         <div className="nh-set-row">
           <div className="nh-set-info">

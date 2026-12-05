@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { call, saveHistoryEntry, saveProgress, loadSettings } from '../js/api.js'
+import { call, saveHistoryEntry, saveProgress, loadSettings, SETTINGS_DEFAULTS } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 
 const MIN_FONT = 12
@@ -31,7 +31,7 @@ export function ReaderPage({ params, onExit }) {
   const [toolsPinned, setToolsPinned] = useState(false)
   const [chapterCached, setChapterCached] = useState(false)
   const [chapterCaching, setChapterCaching] = useState(false)
-  const [settings, setSettings] = useState({ fontSize: 17, lineHeight: 1.9, paraGap: 14, readerWidth: 720, readerTheme: 'paper', autoCache: false })
+  const [settings, setSettings] = useState(SETTINGS_DEFAULTS)
 
   useEffect(() => { void loadSettings().then(s => setSettings(prev => ({ ...prev, ...s }))).catch(() => {}) }, [])
 
