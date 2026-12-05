@@ -4,8 +4,7 @@
  * 与 Nano Banana 灵感条目的区别：配方有 slots（{{槽位}} 及默认值）、params（尺寸/帧数）、category，
  * 视图层按 kind === 'recipe' 分支渲染；两者共用的字段（id/title/prompt/image/needsReference）保持一致。
  *
- * 带 frames 的是 GIF 循环配方：需要「精灵图切帧 + GIF 编码」，第一期不做。它们不能当成普通配方展示，
- * 否则用户照着生成只会得到一张九宫格精灵图——所以这里直接滤掉（共 10 条，全是 sticker 分类）。
+ * 固定版 10 条 GIF 配方只描述循环动作，不要求拼图。带入时按配方帧数生成动图，保留上游原文。
  */
 
 import { normalizeRecipe, pick } from '../recipes.mjs'
@@ -73,9 +72,7 @@ export const builtinRecipesAdapter = {
     const items = []
     for (const raw of builtin.recipes) {
       try {
-        const recipe = normalizeRecipe(raw)
-        if (recipe.params.frames) continue
-        items.push(toItem(recipe))
+        items.push(toItem(normalizeRecipe(raw)))
       } catch {
         // 单条坏数据跳过，不让整页失败
       }

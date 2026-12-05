@@ -7,6 +7,7 @@
  */
 
 import { requestJson, requestJsonStreamed, downloadBinary, buildMultipart, toBase64 } from './netFetch.mjs'
+import { getGifOptions, inspectGif, validateGifReferences } from './gifOutput.mjs'
 
 const PROVIDERS_KEY = 'image-gen.providers.v1'
 
@@ -91,22 +92,39 @@ export function getDefaultProvider(list) {
  * generate/edit 返回 { images: [{bytes, mime}], usage, revised }
  */
 
+const GIF_RESPONSE_ERROR = '渠道没有返回完整的 GIF 动图，请确认模型和渠道已开通 GIF 输出。'
+
+function assertGifResponseAllowed(value) {
+  const failure = value?.refusal || value?.error
+  if (!failure) return
+  const detail = typeof failure === 'string' ? failure : failure.message
+  throw new Error(detail ? `渠道拒绝生成 GIF 动图：${detail}` : GIF_RESPONSE_ERROR)
+}
+
 /** 从 OpenAI Images 响应提取图片字节数组（b64_json 或 url 两种载体） */
-async function extractImages(json, onProgress, signal) {
+async function extractImages(json, onProgress, signal, expectGif = false) {
+  if (expectGif) assertGifResponseAllowed(json)
   const data = Array.isArray(json?.data) ? json.data : []
   const images = []
   for (const item of data) {
+    if (expectGif) assertGifResponseAllowed(item)
     if (item?.b64_json) {
-      const binary = atob(item.b64_json)
+      let binary
+      try { binary = atob(item.b64_json) } catch (error) {
+        if (expectGif) throw new Error(GIF_RESPONSE_ERROR)
+        throw error
+      }
       const bytes = new Uint8Array(binary.length)
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
       images.push(bytes)
     } else if (item?.url) {
       images.push(await downloadBinary(item.url, { signal }))
+    } else if (expectGif) {
+      throw new Error(GIF_RESPONSE_ERROR)
     }
     if (onProgress) onProgress()
   }
-  if (!images.length) throw new Error('响应中没有图片数据')
+  if (!images.length) throw new Error(expectGif ? GIF_RESPONSE_ERROR : '响应中没有图片数据')
   return images
 }
 
@@ -118,8 +136,23 @@ function guessMime(bytes) {
   return 'image/png'
 }
 
-function finishImages(bytesList, { usage = null, revised = null } = {}) {
-  return { images: bytesList.map(bytes => ({ bytes, mime: guessMime(bytes) })), usage, revised }
+function finishImages(bytesList, { usage = null, revised = null, expectGif = false } = {}) {
+  const images = bytesList.map(bytes => {
+    if (!expectGif) return { bytes, mime: guessMime(bytes) }
+    const animation = inspectGif(bytes)
+    if (!animation || animation.frameCount < 2) throw new Error(GIF_RESPONSE_ERROR)
+    return { bytes, mime: 'image/gif', ...animation }
+  })
+  return { images, usage, revised }
+}
+
+function gifRequestFields(gif, n) {
+  return {
+    output_format: gif.outputFormat,
+    frame_count: gif.frameCount,
+    frame_duration_ms: gif.frameDurationMs,
+    n: Math.max(1, Math.min(4, Math.trunc(Number(n)) || 1))
+  }
 }
 
 /** GET {base}/models 拉模型列表，返回字符串数组 */
@@ -150,12 +183,15 @@ export const imagesProtocol = {
     return { modelCount: models.length }
   },
   listModels: listModelsViaModelsEndpoint,
-  /** 文生图：POST /images/generations（流式收 b64） */
-  async generate(provider, { prompt, size, quality, n, onProgress, signal }) {
+  /** 文生图：宿主分片接收完整 JSON，不开启模型流式出图。 */
+  async generate(provider, options) {
+    const { prompt, size, quality, n, onProgress, signal } = options
+    const gif = getGifOptions(provider, options)
     const payload = { model: provider.model, prompt }
     if (size && size !== 'auto') payload.size = size
     if (quality && quality !== 'auto') payload.quality = quality
-    payload.n = Math.max(1, Math.min(4, Number(n) || 1))
+    if (gif) Object.assign(payload, gifRequestFields(gif, n))
+    else payload.n = Math.max(1, Math.min(4, Number(n) || 1))
     const { json } = await requestJsonStreamed({
       url: `${provider.baseUrl}/images/generations`,
       method: 'POST',
@@ -165,19 +201,27 @@ export const imagesProtocol = {
       onProgress,
       signal
     })
-    const images = await extractImages(json, onProgress, signal)
+    const images = await extractImages(json, onProgress, signal, Boolean(gif))
     return finishImages(images, {
       usage: json?.usage ?? null,
-      revised: typeof json?.data?.[0]?.revised_prompt === 'string' ? json.data[0].revised_prompt : null
+      revised: typeof json?.data?.[0]?.revised_prompt === 'string' ? json.data[0].revised_prompt : null,
+      expectGif: Boolean(gif)
     })
   },
-  /** 图生图/编辑：POST /images/edits（multipart，可多图 + 可选 mask） */
-  async edit(provider, { prompt, images, mask, size, quality, onProgress, signal }) {
+  /** 图生图：GIF 用静态参考图，可请求多张动图，不发送遮罩。 */
+  async edit(provider, options) {
+    const { prompt, images, mask, size, quality, n, onProgress, signal } = options
+    const gif = getGifOptions(provider, options)
+    if (gif) {
+      if (mask) throw new Error('GIF 动图不支持遮罩，请移除遮罩或改用静态图片。')
+      validateGifReferences(images)
+    }
     const files = images.map((img, i) => ({ name: 'image[]', filename: `input-${i}.${(img.mime.split('/')[1] || 'png')}`, mime: img.mime, bytes: img.bytes }))
     if (mask) files.push({ name: 'mask', filename: `mask.${(mask.mime.split('/')[1] || 'png')}`, mime: mask.mime, bytes: mask.bytes })
     const fields = { model: provider.model, prompt }
     if (size && size !== 'auto') fields.size = size
     if (quality && quality !== 'auto') fields.quality = quality
+    if (gif) Object.assign(fields, gifRequestFields(gif, n))
     const { bytes, contentType } = buildMultipart(fields, files)
     const { json } = await requestJsonStreamed({
       url: `${provider.baseUrl}/images/edits`,
@@ -188,8 +232,8 @@ export const imagesProtocol = {
       onProgress,
       signal
     })
-    const result = await extractImages(json, onProgress, signal)
-    return finishImages(result, { usage: json?.usage ?? null })
+    const result = await extractImages(json, onProgress, signal, Boolean(gif))
+    return finishImages(result, { usage: json?.usage ?? null, expectGif: Boolean(gif) })
   }
 }
 

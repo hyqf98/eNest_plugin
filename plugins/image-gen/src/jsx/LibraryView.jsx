@@ -36,6 +36,7 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
   const [visible, setVisible] = useState(false)
   const [url, setUrl] = useState(null)
   const [failed, setFailed] = useState(false)
+  const isGif = record.mime === 'image/gif'
 
   useEffect(() => {
     const el = ref.current
@@ -59,11 +60,12 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
   return (
     <figure className="ig-lib-cell" ref={ref} data-selected={selected ? '' : undefined}>
       {url
-        ? <img src={url} alt={record.prompt || '生成图'} draggable={false}
+        ? <img src={url} alt={isGif ? `GIF 动图${record.prompt ? `：${record.prompt}` : ''}` : record.prompt || '生成图'} draggable={false}
             onClick={() => onOpen(record, url)} onError={() => setFailed(true)} />
         : failed
           ? <span className="ig-cell-failed">图片无法读取</span>
           : <span className="ig-lib-skel" aria-hidden="true" />}
+      {url && isGif && <span className="ig-gif-badge" aria-hidden="true">GIF</span>}
 
       <button type="button" className="ig-lib-check" aria-label={selected ? '取消选择' : '选择'}
         aria-pressed={selected} data-checked={selected ? 'true' : 'false'}
@@ -76,7 +78,7 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
       <span className="ig-lib-acts" onClick={event => event.stopPropagation()}>
         <button type="button" className="ig-cell-act" title="放大" aria-label="放大"
           onClick={() => url && onOpen(record, url)}><ExpandIcon size={13} /></button>
-        <button type="button" className="ig-cell-act" title="下载" aria-label="下载"
+        <button type="button" className="ig-cell-act" title={isGif ? '下载 GIF 原文件，保留动效' : '下载'} aria-label={isGif ? '下载 GIF' : '下载'}
           onClick={() => onAction('download', record)}><DownloadIcon size={13} /></button>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
@@ -85,9 +87,11 @@ function LibCell({ record, selected, onToggle, onOpen, onAction, onCopy }) {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label="更多操作" side="bottom" align="end">
-            <DropdownMenuItem onSelect={() => onAction('continue', record)}>
-              <span className="pk-menu-check" aria-hidden="true" /><span className="pk-menu-label">以此图继续</span>
-            </DropdownMenuItem>
+            {!isGif && (
+              <DropdownMenuItem onSelect={() => onAction('continue', record)}>
+                <span className="pk-menu-check" aria-hidden="true" /><span className="pk-menu-label">以此图继续</span>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => onCopy(record)}>
               <span className="pk-menu-check" aria-hidden="true" /><span className="pk-menu-label">复制提示词</span>
             </DropdownMenuItem>

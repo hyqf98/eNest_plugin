@@ -3,24 +3,24 @@
  *
  * 校验、归一化、槽位填充与搜索移植自 @kadaliao/dsh-images 的 lib/recipes.mjs（MIT），
  * 去掉了其中依赖 node:zlib / Buffer 的部分（分享码 dshimg1.、PNG 文本块）——那些是第二期的内容，
- * 而且不能原样进页面。函数逻辑与报错文案保持与上游一致，便于以后对照升级。
+ * 而且不能原样进页面。动图参数按插件的原生多帧范围归一化，其余逻辑与文案沿用上游。
  * 源码：https://github.com/kadaliao/dsh-images  版权与许可全文见 src/data/recipes/LICENSE-dsh-images.txt
  *
  * 「我的配方」存插件私有 KV `image-gen.recipes.mine.v1`，用 commit 显式提交。
  */
 
+import { GIF_FRAME_COUNT, GIF_FRAME_DURATION_MS } from './gifOutput.mjs'
+
 export const RECIPE_FORMAT = 1
 export const CATEGORIES = ['photo', 'handdrawn', 'editorial', 'infographic', '3d', 'sticker', 'illustration', 'product', 'comic']
 
-/** 分类 ID → 中文名。界面只显示中文，搜索时也拿中文名参与匹配。
-    sticker 在上游含 GIF 循环配方，但那部分本期不展示（见 builtinRecipesAdapter），所以这里只叫「贴纸」。 */
+/** 分类 ID → 中文名。界面和搜索用中文分类名，动图格式单独标记。 */
 export const CATEGORY_LABELS = {
   photo: '摄影', handdrawn: '手绘', editorial: '杂志海报', infographic: '信息图',
   '3d': '3D', sticker: '贴纸', illustration: '插画', product: '产品', comic: '漫画'
 }
 
 const SIZES = ['1024x1024', '1536x1024', '1024x1536', 'auto']
-const FRAMES = [4, 6, 9, 16]
 const QUALITIES = ['low', 'medium', 'high']
 const LIMITS = { id: 48, title: 60, summary: 240, prompt: 8000, label: 60, value: 400, tag: 24, tags: 6, slots: 8, inputs: 6, url: 600, author: 80, license: 40, repo: 120 }
 
@@ -130,8 +130,16 @@ export function normalizeRecipe(raw) {
   const p = raw.params && typeof raw.params === 'object' ? raw.params : {}
   const params = {}
   if (SIZES.includes(str(p.size, 16))) params.size = str(p.size, 16)
-  if (FRAMES.includes(Number(p.frames))) params.frames = Number(p.frames)
-  if (params.frames && Number.isFinite(Number(p.frameMs))) params.frameMs = Math.min(1000, Math.max(40, Math.round(Number(p.frameMs))))
+  const frames = Number(str(p.frames, 16))
+  if (Number.isInteger(frames) && frames >= GIF_FRAME_COUNT.min && frames <= GIF_FRAME_COUNT.max) {
+    params.frames = frames
+    const frameDuration = str(p.frameDurationMs ?? p.frameMs, 16)
+    const durationMs = Number(frameDuration)
+    if (frameDuration && Number.isFinite(durationMs)) {
+      const { min, max, step } = GIF_FRAME_DURATION_MS
+      params.frameDurationMs = Math.min(max, Math.max(min, Math.round(durationMs / step) * step))
+    }
+  }
   if (QUALITIES.includes(str(p.quality, 8))) params.quality = str(p.quality, 8)
 
   const category = CATEGORIES.includes(str(raw.category, 16)) ? str(raw.category, 16) : params.frames ? 'sticker' : inputs.length > 0 ? 'photo' : 'illustration'
@@ -189,11 +197,11 @@ export function titleFrom(prompt) {
 }
 
 /**
- * 一张预览库的图对应的配方：提示词原样、画它时用的尺寸。
+ * 一张预览库的图对应的配方：保留提示词、尺寸，动图还保留帧数与每帧时长。
  * 提示词里已有的 `{{` 拆成 `{ {`，否则会被当成模板空位。
  * 封面单独放 coverAssetId（normalizeRecipe 的 cover 只放行 https 与相对路径，assetId 走不通），
  * 显示时经 assetPreviewUrl 取图。预览库记录里没有参考图数量与画质，这两项不带。
- * @param {object} record - 预览库记录 { prompt, size, assetId }
+ * @param {object} record - 预览库记录 { prompt, size, assetId, outputFormat, frameCount, frameDurationMs }
  */
 export function recipeFromRecord(record) {
   const prompt = String(record?.prompt ?? '').replace(SLOT_RE, (m) => m.replace(/\{\{|\}\}/g, (b) => (b === '{{' ? '{ {' : '} }')))
@@ -202,7 +210,10 @@ export function recipeFromRecord(record) {
     title: titleFrom(prompt) || '我的配方',
     category: 'illustration',
     prompt,
-    params: SIZES.includes(record?.size) ? { size: record.size } : {}
+    params: {
+      size: record?.size,
+      ...(record?.outputFormat === 'gif' ? { frames: record.frameCount, frameDurationMs: record.frameDurationMs } : {})
+    }
   })
   if (record?.assetId) recipe.coverAssetId = record.assetId
   return recipe

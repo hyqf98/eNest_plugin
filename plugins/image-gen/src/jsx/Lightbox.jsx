@@ -54,9 +54,10 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
   useEffect(() => { setScale(1) }, [index])
 
   if (!item) return null
+  const isGif = item.mime === 'image/gif' || /^data:image\/gif[;,]/i.test(item.url)
 
   return (
-    <div className="ig-lightbox" role="dialog" aria-modal="true" aria-label="图片预览"
+    <div className="ig-lightbox" role="dialog" aria-modal="true" aria-label={isGif ? 'GIF 动图预览' : '图片预览'}
       ref={wrapRef}
       tabIndex={-1}
       onWheel={event => {
@@ -95,6 +96,9 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
         <div className="ig-lightbox-text">
           <span className="ig-lightbox-prompt" title={item.prompt || ''}>{item.prompt || '（无提示词）'}</span>
           <span className="ig-lightbox-meta">
+            {isGif && <span>GIF 动图</span>}
+            {isGif && item.frameCount > 0 && <span>{item.frameCount} 帧</span>}
+            {isGif && item.frameDurationMs != null && <span>每帧 {item.frameDurationMs} 毫秒</span>}
             {items.length > 1 && <span>{index + 1} / {items.length}</span>}
             {scale !== 1 && <span>{(scale * 100).toFixed(0)}%</span>}
           </span>
@@ -105,19 +109,19 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
               <CopyIcon size={13} />复制提示词
             </button>
           )}
-          {onContinue && (
+          {onContinue && !isGif && (
             <button type="button" className="ig-lb-btn" onClick={() => onContinue(item)}>
               <PencilIcon size={13} />以此图继续
             </button>
           )}
-          {onCopyImage && (
+          {onCopyImage && !isGif && (
             <button type="button" className="ig-lb-btn" onClick={() => onCopyImage(item)}>
               <CopyIcon size={13} />复制图片
             </button>
           )}
-          {onDownload && (
-            <button type="button" className="ig-lb-btn" onClick={() => onDownload(item)}>
-              <DownloadIcon size={13} />下载
+          {onDownload && (!isGif || item.assetId) && (
+            <button type="button" className="ig-lb-btn" title={isGif ? '下载 GIF 原文件，保留动效' : undefined} onClick={() => onDownload(item)}>
+              <DownloadIcon size={13} />{isGif ? '下载 GIF' : '下载'}
             </button>
           )}
           {onDelete && (

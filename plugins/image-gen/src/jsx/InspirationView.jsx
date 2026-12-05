@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { loadInspirations, acquireImage, releaseImages, dropLegacyCache } from '../js/inspiration/index.mjs'
 import { observeCover } from '../js/inspiration/viewport.mjs'
+import { DEFAULT_GIF_OPTIONS } from '../js/gifOutput.mjs'
 import { CATEGORY_LABELS, CATEGORIES, pick, renderPrompt } from '../js/recipes.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { useMasonry } from '../js/useMasonry.js'
@@ -84,7 +85,7 @@ function recipeSearchText(item) {
   const slotLabels = (r.slots ?? []).map((s) => `${pick(s.label, 'zh')} ${pick(s.label, 'en')}`).join(' ')
   return [
     `${r.title?.zh ?? ''} ${r.title?.en ?? ''}`,
-    `${(r.tags ?? []).join(' ')} ${r.category} ${CATEGORY_LABELS[r.category] ?? ''} ${slotLabels}`,
+    `${(r.tags ?? []).join(' ')} ${r.category} ${CATEGORY_LABELS[r.category] ?? ''} ${slotLabels}${r.params?.frames ? ' GIF 动图' : ''}`,
     `${r.summary?.zh ?? ''} ${r.summary?.en ?? ''}`,
     r.prompt ?? ''
   ]
@@ -97,6 +98,7 @@ function filterItems(items, source, query, category) {
   if (isRecipe && category !== 'all') items = items.filter((i) => i.recipe?.category === category)
   if (!q) return items
   if (!isRecipe) return items.filter((i) => `${i.title} ${i.prompt}`.toLowerCase().includes(q))
+  if (q === 'gif' || q === '动图') return items.filter((item) => item.recipe?.params?.frames)
   const terms = q.split(/\s+/).filter(Boolean)
   const weights = [6, 4, 2, 1]
   const scored = []
@@ -344,6 +346,7 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
 
   const r = isRecipe ? detail.recipe : null
   const source = r?.source
+  const frames = r?.params?.frames
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogOverlay />
@@ -355,8 +358,9 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
             {isRecipe ? (
               <>
                 <span className="ig-insp-model">{CATEGORY_LABELS[r.category] ?? r.category}</span>
-                {(detail.models ?? []).map((m) => <span key={m} className="ig-insp-flag" title="在这些模型上验证过">{m}</span>)}
-                {r.params.size && r.params.size !== 'auto' && <span className="ig-insp-flag">{r.params.size}</span>}
+                {(detail.models ?? []).map((m) => <span key={m} className="ig-insp-flag" title="上游配方使用的模型">{m}</span>)}
+                {frames && <span className="ig-insp-flag">动图 · {frames} 帧 · 每帧 {r.params.frameDurationMs ?? DEFAULT_GIF_OPTIONS.frameDurationMs} 毫秒</span>}
+                {!frames && r.params.size && r.params.size !== 'auto' && <span className="ig-insp-flag">{r.params.size}</span>}
                 {detail.needsReference && <span className="ig-insp-flag" data-kind="ref">需参考图 · {detail.input}</span>}
                 {detail.author && <span className="ig-insp-author">by {detail.author}</span>}
               </>
@@ -370,6 +374,7 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
             )}
           </div>
           {isRecipe && detail.note && <p className="ig-insp-note ig-recipe-summary">{detail.note}</p>}
+          {frames && <p className="ig-form-note">带入后切换为 GIF 动图，尺寸设为自动。生成需要已开通动图输出的 GPT Image 2.6 Images 渠道，参考图仅限静态图片。</p>}
           {detail.note && !isRecipe && <p className="ig-insp-note">{detail.note}</p>}
           {isRecipe && (
             <>
@@ -445,6 +450,7 @@ function InspirationCard({ item, onOpen, onUse, onCopy, onHeight }) {
           {recipe ? (
             <>
               <span className="ig-insp-model">{CATEGORY_LABELS[recipe.category] ?? recipe.category}</span>
+              {recipe.params?.frames && <span className="ig-insp-flag">动图 · {recipe.params.frames} 帧</span>}
               {recipe.slots.length > 0 && <span className="ig-insp-flag" data-kind="ph" title="有要填的空位">{recipe.slots.length} 个空位</span>}
               {item.needsReference && <span className="ig-insp-flag" data-kind="ref" title={item.input}>参考图</span>}
             </>

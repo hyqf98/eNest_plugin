@@ -1,6 +1,7 @@
 import './css/main.css'
 import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
+import '@enest/plugin-kit/tool-settings.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'image-gen', family: 'editor', scope: '#root',

@@ -211,30 +211,17 @@ body {
 @media (prefers-reduced-motion: reduce) { .ig-skel { animation: none; } }
 :root[data-anim='low'] .ig-skel { animation: none; }
 
-/* 提供商入口：徽标 + 名称 + 模型，全部收成一个可点目标 */
-.ig-chip-select {
+/* 渠道状态与设置入口分开，窄窗允许截断较长的模型名。 */
+.ig-provider-status {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 0 8px 0 9px;
   height: 30px;
   max-width: 300px;
-  border: 1px solid var(--ig-line);
-  border-radius: var(--ig-r-control);
-  background: var(--ig-paper);
+  min-width: 0;
   color: var(--ig-text);
-  cursor: pointer;
-  font: inherit;
   font-size: 12.5px;
-  min-height: 0;
-  transition: border-color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
-.ig-chip-select:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--ig-accent) 50%, var(--ig-line));
-  background: color-mix(in srgb, var(--ig-accent) 5%, var(--ig-paper));
-}
-.ig-chip-select:active:not(:disabled) { transform: scale(.985); }
-.ig-chip-select:disabled { opacity: .55; cursor: default; }
 .ig-chip-label {
   min-width: 0;
   overflow: hidden;
@@ -613,6 +600,19 @@ body {
 .ig-cell:hover .ig-cell-bar,
 .ig-cell:focus-within .ig-cell-bar { opacity: 1; }
 
+.ig-gif-badge {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  border-radius: 4px;
+  padding: 2px 5px;
+  background: color-mix(in srgb, #000 66%, transparent);
+  color: #fff;
+  font: 600 10px/1.3 var(--ig-mono);
+  letter-spacing: .04em;
+  pointer-events: none;
+}
+.ig-gif-note { align-self: center; color: var(--ig-muted); font-size: 11px; }
+
 .ig-cell-act {
   display: inline-flex;
   align-items: center;
@@ -929,7 +929,57 @@ body {
   padding: 4px 8px 8px;
   flex-wrap: wrap;
 }
-.ig-composer-foot-spacer { flex: 1; min-width: 0; }
+.ig-composer-actions { display: flex; align-items: center; gap: 6px; flex: none; margin-inline-start: auto; }
+.ig-composer-context { display: flex; justify-content: flex-end; padding: 6px 8px 0; }
+.ig-quick-tools { max-width: 100%; }
+.ig-quick-tools .ig-provider-status { height: auto; padding-inline-start: 6px; }
+.ig-quick-tools .ig-icon-btn { flex: none; width: 26px; height: 26px; }
+
+/* 输出选择与现有尺寸控件同高；折叠的动图参数在窄窗里自然换行。 */
+.ig-composer-foot .ig-output-format {
+  flex: none;
+  gap: 1px;
+  padding: 2px;
+  border: 0;
+  border-radius: calc(var(--ig-r-control) - 1px);
+  background: color-mix(in srgb, var(--ig-text) 6%, transparent);
+}
+.ig-output-format .pk-segmented-item {
+  padding: 0 8px;
+  border-radius: calc(var(--ig-r-control) - 3px);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ig-output-format .pk-segmented-item[data-state='on'] {
+  background: var(--ig-paper);
+  box-shadow: var(--ig-shadow-1);
+  color: var(--ig-text);
+  font-weight: 500;
+}
+.ig-gif-options {
+  margin: 3px 8px 4px;
+  background: var(--ig-paper-2);
+  border-radius: var(--ig-r-control);
+  color: var(--ig-text);
+  font-size: 11.5px;
+}
+.ig-gif-options summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border-radius: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.ig-gif-options summary::-webkit-details-marker { display: none; }
+.ig-gif-options:not([open]) summary svg { transform: rotate(-90deg); }
+.ig-gif-summary { color: var(--ig-muted); font-variant-numeric: tabular-nums; }
+.ig-gif-fields { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0 8px 7px; }
+.ig-gif-fields label { display: inline-flex; align-items: center; gap: 5px; }
+.ig-gif-fields .pk-input { box-sizing: border-box; width: 70px; font-variant-numeric: tabular-nums; }
+.ig-gif-fields .pk-input:invalid { border-color: var(--danger, #cf4747); }
 
 /* 尺寸 / 数量：同一组细分段控件 */
 .ig-param-group {
@@ -1186,11 +1236,7 @@ body {
 }
 .ig-lib-grid {
   display: grid;
-  /* auto-fit：折叠空轨道，现有的格子平分整行（auto-fill 会把空轨道留在右边，只有 4 张时第 5 列空着）。
-     max 200px：限制单格上限，图少时不会撑成巨大的方格；超出上限的余量靠 justify-content 居中，
-     空白均分到两侧而不是全堆在右边。 */
-  grid-template-columns: repeat(auto-fit, minmax(156px, 200px));
-  justify-content: center;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(120px, 14vw, 190px)), 1fr));
   gap: 8px;
   margin-bottom: 22px;
 }
@@ -1326,29 +1372,30 @@ body {
 /* ============================================================
    设置弹窗
    ============================================================ */
-/* pk-dialog-content 有 max-width: min(480px, 92vw)，这里必须显式放宽，
-   否则左导航 180px 后表单只剩 280px（按钮互相挤压/溢出）。 */
+/* 只给生图设置分配固定高度和独立宽度；短窗贴合可用视口，切换分区不改变弹窗尺寸。 */
 .pk-dialog-content.ig-set-dialog {
-  width: min(880px, calc(100vw - 48px));
-  max-width: min(880px, calc(100vw - 48px));
-  /* 高度随当前分区的内容自适应，以 min(600px, 100vh - 64px) 为上限，超出在内容区内部滚动。
-     这里先后写过两版都有毛病：写死 600px 时短分区（保存位置只有 120px 内容）下面空出 70%；
-     而最早的 height:auto 之所以「一直在变」，根因是滚动放在整个右栏、且没有上限。
-     分区之间高度不同是用户主动切换的结果，符合预期；同一分区内只有内容真的变化时才变。 */
-  min-height: min(320px, calc(100vh - 64px));
-  max-height: min(600px, calc(100vh - 64px));
+  width: min(880px, 100vw - 48px);
+  max-width: none;
+  min-width: 0;
+  height: min(552px, 100dvh - clamp(24px, 8dvh, 48px));
+  min-height: 0;
+  background: var(--ig-paper);
+  color: var(--ig-text);
   padding: 0;
   overflow: hidden;
   border-radius: var(--ig-r-panel);
   display: flex;
 }
+body:has(.ig-set-dialog) .pk-select-pop {
+  z-index: 72;
+  max-height: min(280px, var(--radix-select-content-available-height, 280px));
+}
 .ig-set-body {
   display: grid;
   grid-template-columns: 182px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   width: 100%;
-  /* 弹框高度随内容自适应，这里不能用 height:100%（父级没有确定高度）；
-     用 min-height 继承弹框的最小高度，让内容少的分区左导航也有足够的视觉高度 */
-  min-height: inherit;
+  min-height: 0;
   min-width: 0;
 }
 .ig-set-nav {
@@ -1358,8 +1405,6 @@ body {
   padding: 14px 10px;
   border-right: 1px solid var(--ig-line);
   background: var(--ig-sunken);
-  min-height: 0;
-  overflow-y: auto;
 }
 .ig-set-nav-title {
   padding: 0 8px 10px;
@@ -1397,18 +1442,12 @@ body {
 .ig-set-nav-btn svg { flex: none; }
 
 .ig-set-main {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  /* 右栏自身不滚动：它只是纵向 flex 容器，滚动交给 .ig-set-content */
-  overflow: hidden;
 }
-/* 内容随滚动走，标题行固定在顶部，长表单里始终知道自己在哪一区 */
 .ig-set-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -1449,20 +1488,18 @@ body {
   cursor: pointer;
 }
 .ig-set-close:hover { color: var(--ig-text); background: color-mix(in srgb, var(--ig-text) 7%, transparent); }
-/* 滚动在这一层：flex:1 吃掉标题行以外的全部高度，内容超出时只滚这里。
-   纵向 flex + 顶部对齐，短分区的留白落在底部，各分区高度一致。 */
+/* 只有正文滚动；短分区保持原有内容高度，导航、标题和关闭按钮都在滚动区外。 */
 .ig-set-content {
-  flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
+  scrollbar-gutter: stable;
   padding: 16px 24px 26px;
 }
-/* 分区根节点作为 flex item：不收缩、不被拉伸，高度由内容决定，留白落在底部 */
-.ig-set-content > .ig-set-section,
-.ig-set-content > .ig-form-grid { flex: none; }
+.ig-pref-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 220px)); align-items: center; gap: 8px 12px; padding: 9px 0; font-size: 13px; }
+.ig-pref-row + .ig-pref-row { border-top: 1px solid var(--ig-line); }
+.ig-pref-row .ig-form-note { margin: 3px 0 0; }
+.ig-pref-row :is(.pk-select, .pk-select-trigger) { width: 100%; min-width: 0; }
 
 /* —— 渠道行 —— */
 .ig-prov-list { display: flex; flex-direction: column; gap: 6px; }
@@ -1865,24 +1902,45 @@ body {
   .ig-composer { padding: 8px 16px 14px; }
   .ig-library-head, .ig-lib-inner { padding-left: 16px; padding-right: 16px; }
   .ig-user-bubble { max-width: 88%; }
-  .pk-dialog-content.ig-set-dialog {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
-    height: calc(100vh - 48px);
-    max-height: calc(100vh - 48px);
-  }
+  .pk-dialog-content.ig-set-dialog { width: calc(100vw - 24px); }
+}
+/* 宽度或高度不足时，五个分区同排显示；标签可折行，不需要横向滚动才能看全。 */
+@media (max-width: 860px), (max-height: 360px) {
   .ig-set-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .ig-set-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
     padding: 8px;
     border-right: none;
     border-bottom: 1px solid var(--ig-line);
   }
   .ig-set-nav-title { display: none; }
-  .ig-set-nav-btn { width: auto; flex: none; }
-  .ig-set-head { position: static; }
+  .ig-set-nav-btn { justify-content: center; min-width: 0; text-align: center; }
+  .ig-set-nav-btn span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+}
+@media (max-width: 620px) {
+  .ig-set-nav-btn svg { display: none; }
+  .ig-set-desc { min-height: 2lh; }
+}
+@media (max-width: 460px) {
+  .ig-set-nav { gap: 2px; padding-inline: 5px; }
+  .ig-set-nav-btn { padding: 4px 3px; font-size: 11.5px; line-height: 1.3; }
+  .ig-set-head, .ig-set-content { padding-inline: 12px; }
+  .ig-set-content .ig-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .ig-prov-row { flex-wrap: wrap; }
+  .ig-prov-acts { margin-right: 0; }
+}
+@media (max-width: 400px) {
+  .ig-set-nav-btn { min-height: calc(2lh + 10px); }
+}
+@media (max-width: 325px) {
+  .ig-set-desc { min-height: 3lh; }
+}
+@media (max-height: 360px) {
+  .ig-set-nav { padding-block: 4px; }
+  .ig-set-head { padding-block: 8px; }
+  .ig-set-content { padding-block: 12px 16px; }
 }
 
 /* 会话栏在窄窗变抽屉：默认收起，展开时带可点遮罩（点遮罩即收起）。

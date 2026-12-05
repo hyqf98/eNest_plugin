@@ -97,6 +97,7 @@ export async function requestJson({ url, method = 'GET', headers = {}, body, sec
 export async function requestJsonStreamed({ url, method = 'POST', headers = {}, body, bodyBase64, secretRef, timeoutMs = 118000, onProgress, signal }) {
   if (signal?.aborted) throw new DOMException('已取消', 'AbortError')
   return schedule(() => new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
     const enest = api()
     const parts = []
     let settled = false

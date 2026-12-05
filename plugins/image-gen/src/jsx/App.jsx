@@ -19,9 +19,13 @@ import { renderPrompt, recipeFromRecord, loadMine, addMine, removeMine } from '.
 import { runGeneration, loadSessionIndex, loadSession, persistSession, deleteSession } from '../js/agent.mjs'
 import { loadRecords, removeRecord, removeRecordByAsset, deleteAsset, getAsset, assetPreviewUrl } from '../js/assets.mjs'
 import { saveAssetToDirectory } from '../js/backendBridge.mjs'
+import { DEFAULT_GIF_OPTIONS, getGifOptions, supportsGifOutput } from '../js/gifOutput.mjs'
 
 /** 协议类型 → 徽标文字：替代原先三种颜色的圆点，避免与强调色打架 */
 const KIND_TAG = { images: 'IMG', chat: 'CHAT', responses: 'RESP' }
+
+const DEFAULT_OUTPUT_OPTIONS = { ...DEFAULT_GIF_OPTIONS, outputFormat: 'image' }
+const isGifAsset = asset => asset?.mime === 'image/gif' || /^data:image\/gif[;,]/i.test(asset?.dataUrl ?? '')
 
 const uid = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
@@ -72,6 +76,7 @@ export function App() {
   const [attachments, setAttachments] = useState([])
   const [size, setSize] = useState('auto')
   const [nCount, setNCount] = useState(1)
+  const [outputOptions, setOutputOptions] = useState(DEFAULT_OUTPUT_OPTIONS)
   const [lightbox, setLightbox] = useState(null)   // { items, index }
   const [records, setRecords] = useState([])
   const [dragOver, setDragOver] = useState(false)
@@ -188,6 +193,7 @@ export function App() {
     setMessages([])
     setSessions(prev => [{ id, title: '新会话', updatedAt: Date.now() }, ...prev])
     setInput(''); setAttachments([])
+    setOutputOptions(DEFAULT_OUTPUT_OPTIONS)
   }, [toast])
 
   const selectSession = useCallback(async id => {
@@ -244,7 +250,7 @@ export function App() {
     abortRef.current?.abort()
   }, [])
 
-  const send = useCallback(async ({ overridePrompt, overrideAttachments } = {}) => {
+  const send = useCallback(async ({ overridePrompt, overrideAttachments, overrideOptions } = {}) => {
     const prompt = (overridePrompt ?? input).trim()
     const atts = overrideAttachments ?? attachments
     if (!prompt && !atts.length) return
@@ -256,29 +262,42 @@ export function App() {
       toast('还没有可用渠道，先添加一个')
       return
     }
+    const options = overrideOptions ?? { ...outputOptions, size, quality: prefs?.defaultQuality ?? 'auto', n: nCount }
+    let requestOptions
+    try {
+      const gifOptions = getGifOptions(provider, options)
+      if (gifOptions && atts.some(att => isGifAsset(att))) {
+        throw new Error('生成 GIF 动图只接受静态 PNG、JPEG 或 WebP 参考图，请移除 GIF 附件')
+      }
+      requestOptions = { size: options.size, quality: options.quality, n: options.n, outputFormat: 'image', ...gifOptions }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error')
+      return
+    }
     const sessionId = ensureSession(prompt)
-    const userMsg = { id: uid(), role: 'user', prompt, attachments: atts.map(a => ({ assetId: a.dataUrl, name: a.name })) }
+    const userMsg = { id: uid(), role: 'user', prompt, requestOptions, attachments: atts.map(a => ({ assetId: a.dataUrl, name: a.name })) }
     const assistantId = uid()
-    const assistantMsg = { id: assistantId, role: 'assistant', status: 'running', receivedBytes: 0 }
+    const assistantMsg = { id: assistantId, role: 'assistant', status: 'running', receivedBytes: 0, requestOptions }
     setMessages(prev => [...prev, userMsg, assistantMsg])
-    setInput(''); setAttachments([])
+    if (!overrideOptions) { setInput(''); setAttachments([]) }
 
     const controller = new AbortController()
     abortRef.current = controller
+    runningRef.current = true
     setRunning(true)
     const patch = (patchObj) => setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, ...patchObj } : m)))
     try {
       const result = await runGeneration({
         provider, prompt, sessionId,
         attachments: atts.map(a => ({ dataUrl: a.dataUrl, name: a.name })),
-        size, quality: prefs?.defaultQuality ?? 'auto', n: nCount,
+        ...requestOptions,
         saveDir: saveDirRef.current,
         signal: controller.signal,
         onProgress: bytes => setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, receivedBytes: (m.receivedBytes ?? 0) + bytes } : m)))
       })
       patch({
         status: 'ok',
-        images: result.images.map(img => ({ assetId: img.assetId })),
+        images: result.images,
         revised: result.revised,
         meta: { provider: provider.name, model: result.model, apiKind: result.apiKind, size: result.size, n: result.n, ms: result.ms, usage: result.usage },
         error: null
@@ -292,9 +311,10 @@ export function App() {
       }
     } finally {
       abortRef.current = null
+      runningRef.current = false
       setRunning(false)
     }
-  }, [input, attachments, nCount, size, prefs, ensureSession, toast])
+  }, [input, attachments, outputOptions, nCount, size, prefs, ensureSession, toast])
 
   /* —— 重试（同参数重跑出新消息）—— */
   const retryAt = useCallback(async (index) => {
@@ -305,10 +325,15 @@ export function App() {
       if (list[i]?.role === 'user') { userMsg = list[i]; break }
     }
     if (!userMsg) return
+    const resultMeta = list[index]?.meta
+    const overrideOptions = userMsg.requestOptions ?? {
+      outputFormat: 'image', size: resultMeta?.size ?? 'auto', quality: resultMeta?.quality ?? 'auto', n: resultMeta?.n ?? 1
+    }
     // 附件 assetId 是 data: 前缀（会话内快照），直接复用
     await send({
       overridePrompt: userMsg.prompt,
-      overrideAttachments: (userMsg.attachments ?? []).map(a => ({ id: uid(), dataUrl: a.assetId, name: a.name }))
+      overrideAttachments: (userMsg.attachments ?? []).map(a => ({ id: uid(), dataUrl: a.assetId, name: a.name })),
+      overrideOptions
     })
   }, [send])
 
@@ -335,7 +360,7 @@ export function App() {
     for (const m of messagesRef.current) {
       if (m.role === 'user' && m.prompt) lastPrompt = m.prompt
       if (m.role !== 'assistant' || m.status !== 'ok') continue
-      for (const img of m.images ?? []) timeline.push({ assetId: img.assetId, prompt: lastPrompt })
+      for (const img of m.images ?? []) timeline.push({ ...img, prompt: lastPrompt })
     }
     if (!timeline.length) { await openLightbox(assetId, undefined, prompt); return }
     const items = await buildLightboxItems(timeline)
@@ -390,6 +415,7 @@ export function App() {
     try {
       const asset = await getAsset(assetId)
       if (!asset) { toast('图片不存在或已删除', 'error'); return }
+      if (isGifAsset(asset)) { toast('暂不支持继续编辑 GIF 动图，请下载保留原图'); return }
       setAttachments([{ id: uid(), dataUrl: asset.dataUrl, name: '以此图继续' }])
       setView('chat')
       document.querySelector('.ig-composer-textarea')?.focus()
@@ -407,17 +433,14 @@ export function App() {
    *  资产图用 getAsset 取字节；用户自己附的图是 data: 地址，直接 fetch 成 blob。 */
   const copyImage = useCallback(async (assetIdOrUrl) => {
     try {
+      const attachment = typeof assetIdOrUrl === 'string' && assetIdOrUrl.startsWith('data:')
+      const asset = attachment ? { dataUrl: assetIdOrUrl } : await getAsset(assetIdOrUrl)
+      if (!asset) { toast('图片不存在或已删除', 'error'); return }
+      if (isGifAsset(asset)) { toast('剪贴板无法保留 GIF 动图，请下载原文件'); return }
       if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
         toast('当前环境不支持复制图片，请改用下载', 'error'); return
       }
-      let blob
-      if (typeof assetIdOrUrl === 'string' && assetIdOrUrl.startsWith('data:')) {
-        blob = await (await fetch(assetIdOrUrl)).blob()
-      } else {
-        const asset = await getAsset(assetIdOrUrl)
-        if (!asset) { toast('图片不存在或已删除', 'error'); return }
-        blob = await (await fetch(asset.dataUrl)).blob()
-      }
+      const blob = await (await fetch(asset.dataUrl)).blob()
       // 统一转成 PNG：部分来源是 JPEG/WebP，剪贴板只保证接受 PNG
       const bitmap = await createImageBitmap(blob)
       const canvas = document.createElement('canvas')
@@ -544,6 +567,12 @@ export function App() {
   const recallMessage = useCallback((message) => {
     setInput(message.prompt ?? '')
     setAttachments((message.attachments ?? []).map(a => ({ id: uid(), dataUrl: a.assetId, name: a.name })))
+    const options = message.requestOptions
+    setOutputOptions(options?.outputFormat === 'gif' ? {
+      outputFormat: 'gif', frameCount: options.frameCount, frameDurationMs: options.frameDurationMs
+    } : DEFAULT_OUTPUT_OPTIONS)
+    if (options?.size) setSize(options.size)
+    if (options?.n) setNCount(options.n)
     document.querySelector('.ig-composer-textarea')?.focus()
   }, [])
 
@@ -552,66 +581,74 @@ export function App() {
     setSettingsOpen(true)
   }, [])
 
-  /* 配方带入：填完槽位的完整提示词进输入框，尺寸切到配方指定的值，然后回会话页。
-     配方没指定尺寸（或指定 auto）时不动当前选择。不动已有的附件：用户可能已经拖了参考图进来。 */
+  /* 带入配方时保留附件；动图从自动尺寸起步，避免沿用静态图的大尺寸。 */
   const useRecipe = useCallback((item, { values = {}, extra = '' } = {}) => {
     const recipe = item?.recipe
     if (!recipe) return
     setInput(renderPrompt(recipe, values, extra))
-    if (recipe.params?.size) setSize(recipe.params.size)
+    if (recipe.params?.frames) {
+      setOutputOptions({
+        ...DEFAULT_GIF_OPTIONS,
+        frameCount: recipe.params.frames,
+        frameDurationMs: recipe.params.frameDurationMs ?? recipe.params.frameMs ?? DEFAULT_GIF_OPTIONS.frameDurationMs
+      })
+      setSize('auto')
+    } else {
+      setOutputOptions(DEFAULT_OUTPUT_OPTIONS)
+      if (recipe.params?.size) setSize(recipe.params.size)
+    }
     setView('chat')
     setFocusRequest({ token: Date.now() })
   }, [])
 
-  /* —— 顶栏 ——
-     设置入口固定在顶栏右侧（原先左下角悬浮齿轮会压住会话栏，且 Quick 模式下被
-     display:none 掉，等于没有入口）。会话栏折叠按钮常显，不再只在折叠后才出现。 */
   const currentProvider = getDefaultProvider(providers) ?? providers[0] ?? null
-  const topbar = (
-    <header className="ig-topbar">
-      {!quickMode && (
-        <button type="button" className="ig-icon-btn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
-          aria-label={railCollapsed ? '展开会话列表' : '收起会话列表'} data-on={railCollapsed ? '' : undefined}
-          onClick={() => setRailCollapsed(v => !v)}>
-          <MenuIcon size={16} />
-        </button>
-      )}
-      <button type="button" className="ig-chip-select"
-        title={currentProvider ? `${currentProvider.name}（${currentProvider.apiKind}）· ${currentProvider.model}` : '未配置渠道，点此添加'}
-        onClick={() => openSettingsAt('providers')} disabled={!providers.length}>
-        <span className="ig-kind-tag">{KIND_TAG[currentProvider?.apiKind] ?? 'N/A'}</span>
-        <span className="ig-chip-label">{currentProvider?.name ?? '未配置渠道'}</span>
-        {currentProvider?.model && <span className="ig-chip-model">{currentProvider.model}</span>}
+  const providerStatus = (
+    <span className="ig-provider-status" title={currentProvider ? `${currentProvider.name}（${currentProvider.apiKind}）· ${currentProvider.model}` : '未配置渠道'}>
+      {currentProvider && KIND_TAG[currentProvider.apiKind] && <span className="ig-kind-tag">{KIND_TAG[currentProvider.apiKind]}</span>}
+      <span className="ig-chip-label">{currentProvider?.name ?? '未配置渠道'}</span>
+      {currentProvider?.model && <span className="ig-chip-model">{currentProvider.model}</span>}
+    </span>
+  )
+  const quickTools = quickMode ? (
+    <div className="pk-float-tools ig-quick-tools" role="group" aria-label="生成渠道与设置">
+      {providerStatus}
+      <button type="button" className="ig-icon-btn" title={currentProvider ? '设置' : '配置渠道'} aria-label={currentProvider ? '打开设置' : '配置渠道'}
+        onClick={() => currentProvider ? setSettingsOpen(true) : openSettingsAt('providers')}>
+        <SettingsIcon size={15} />
       </button>
+      <button type="button" className="ig-icon-btn" title="在主窗口打开" aria-label="在主窗口打开" onClick={() => api?.ui?.openInShell?.()}>
+        <ArrowUpRightIcon size={15} />
+      </button>
+    </div>
+  ) : null
+  const topbar = !quickMode && (
+    <header className="ig-topbar">
+      <button type="button" className="ig-icon-btn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
+        aria-label={railCollapsed ? '展开会话列表' : '收起会话列表'} data-on={railCollapsed ? '' : undefined}
+        onClick={() => setRailCollapsed(v => !v)}>
+        <MenuIcon size={16} />
+      </button>
+      {providerStatus}
       <span className="ig-topbar-spacer" />
-      {quickMode ? (
-        <button type="button" className="ig-icon-btn" title="在主窗口打开" aria-label="在主窗口打开"
-          onClick={() => api?.ui?.openInShell?.()}>
-          <ArrowUpRightIcon size={16} />
+      <span className="ig-view-switch" role="group" aria-label="视图">
+        <button type="button" className="ig-icon-btn" data-on={view === 'chat' ? '' : undefined}
+          title="会话" aria-label="会话" aria-pressed={view === 'chat'} onClick={() => setView('chat')}>
+          <MessageIcon size={16} />
         </button>
-      ) : (
-        <>
-          <span className="ig-view-switch" role="group" aria-label="视图">
-            <button type="button" className="ig-icon-btn" data-on={view === 'chat' ? '' : undefined}
-              title="会话" aria-label="会话" aria-pressed={view === 'chat'} onClick={() => setView('chat')}>
-              <MessageIcon size={16} />
-            </button>
-            <button type="button" className="ig-icon-btn" data-on={view === 'inspiration' ? '' : undefined}
-              title="灵感" aria-label="灵感" aria-pressed={view === 'inspiration'} onClick={() => setView('inspiration')}>
-              <LightbulbIcon size={16} />
-            </button>
-            <button type="button" className="ig-icon-btn" data-on={view === 'library' ? '' : undefined}
-              title="预览库" aria-label="预览库" aria-pressed={view === 'library'} onClick={() => setView('library')}>
-              <GalleryIcon size={16} />
-            </button>
-          </span>
-          <span className="ig-topbar-divider" aria-hidden="true" />
-          <button type="button" className="ig-icon-btn" title="设置" aria-label="打开设置"
-            onClick={() => setSettingsOpen(true)}>
-            <SettingsIcon size={16} />
-          </button>
-        </>
-      )}
+        <button type="button" className="ig-icon-btn" data-on={view === 'inspiration' ? '' : undefined}
+          title="灵感" aria-label="灵感" aria-pressed={view === 'inspiration'} onClick={() => setView('inspiration')}>
+          <LightbulbIcon size={16} />
+        </button>
+        <button type="button" className="ig-icon-btn" data-on={view === 'library' ? '' : undefined}
+          title="预览库" aria-label="预览库" aria-pressed={view === 'library'} onClick={() => setView('library')}>
+          <GalleryIcon size={16} />
+        </button>
+      </span>
+      <span className="ig-topbar-divider" aria-hidden="true" />
+      <button type="button" className="ig-icon-btn" title="设置" aria-label="打开设置"
+        onClick={() => setSettingsOpen(true)}>
+        <SettingsIcon size={16} />
+      </button>
     </header>
   )
 
@@ -630,12 +667,14 @@ export function App() {
     value: input, onChange: setInput, onSend: () => void send(), busy: running, onStop: stopRun,
     attachments, onAttachmentsChange: setAttachments,
     size, onSizeChange: setSize, n: nCount, onNChange: v => setNCount(Math.min(4, Math.max(1, v))),
+    outputOptions, onOutputOptionsChange: setOutputOptions, gifSupported: supportsGifOutput(currentProvider),
     templates, onOpenTemplateSettings: () => openSettingsAt('templates'),
     onPickFiles: pickFiles, onImageClick: url => setLightbox({ items: [{ url, prompt: '' }], index: 0 }),
     onRecall: recallMessage,
     toast, editMode: attachments.length > 0,
     onOpenSettings: () => openSettingsAt('providers'),
-    hasProvider: providers.length > 0,
+    hasProvider: Boolean(currentProvider),
+    contextTools: quickTools,
     historyPrompts,
     onUsePrompt: text => setInput(text),
     focusRequest
@@ -646,7 +685,7 @@ export function App() {
     return (
       <div className="ig-app">
         <div className="ig-stage">
-          <div className="ig-topbar"><span className="ig-skel" style={{ width: 168, height: 30 }} /></div>
+          {!quickMode && <div className="ig-topbar"><span className="ig-skel" style={{ width: 168, height: 30 }} /></div>}
           <div className="ig-stream">
             <div className="ig-stream-inner">
               <span className="ig-skel" style={{ width: '62%', height: 15 }} />
@@ -719,7 +758,7 @@ export function App() {
         <LibraryView
           records={records}
           topbar={topbar}
-          onOpen={(record, url) => setLightbox({ items: [{ url, prompt: record.prompt, assetId: record.assetId }], index: 0 })}
+          onOpen={(record, url) => setLightbox({ items: [{ ...record, url }], index: 0 })}
           onAction={recordAction}
           onCopy={record => void copyPrompt(record.prompt)}
           onBulkDownload={ids => { for (const r of records.filter(r => ids.includes(r.id))) void downloadAsset(r.assetId) }}
@@ -760,7 +799,11 @@ export function App() {
           items={lightbox.items} index={lightbox.index}
           onIndexChange={index => setLightbox(prev => ({ ...prev, index }))}
           onClose={() => setLightbox(null)}
-          onContinue={item => { setLightbox(null); void item.assetId ? continueWithImage(item.assetId) : null }}
+          onContinue={item => {
+            if (!item.assetId) return
+            setLightbox(null)
+            void continueWithImage(item.assetId)
+          }}
           onCopyImage={item => void copyImage(item.assetId || item.url)}
           onDownload={item => item.assetId ? void downloadAsset(item.assetId) : toast('该图片无法直接下载（本地附件）', 'error')}
           onDelete={item => {

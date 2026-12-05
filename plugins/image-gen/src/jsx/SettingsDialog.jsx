@@ -1,13 +1,10 @@
 /**
- * SettingsDialog — 弹窗设置（pk-Dialog + 左导航四区）。
- * 渠道 / 保存位置 / 提示词模板 / 默认参数。密钥只写 vault（secretRef），编辑时留空 = 保持不变。
+ * SettingsDialog — 生图设置。导航和标题在滚动区之外，切换分区后从分区顶部开始。
+ * 渠道 / 优化提示词 / 保存位置 / 提示词模板 / 默认参数。密钥只写宿主保险库，编辑时留空保持不变。
  * 偏好走 PluginKit prefs 管线（kit.setPref），模板存 KV `image-gen.templates.v1`。
- *
- * 宽度：pk-dialog-content 自带 max-width: min(480px, 92vw)，860px 宽弹窗会被压回 480px，
- * 左导航 182px 后表单只剩 280px（协议/模型被挤到换行、按钮互相叠）。这里显式放开。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Dialog, DialogContent, DialogOverlay, DialogTitle, DialogDescription, Button, Input, Segmented } from '../ui/index.jsx'
+import { Dialog, DialogContent, DialogOverlay, DialogTitle, DialogDescription, Button, Input, Segmented, Select } from '../ui/index.jsx'
 import {
   AlertIcon, CheckIcon, ChevronDownIcon, FolderIcon, KeyIcon, PencilIcon, RotateIcon, SlidersIcon, TrashIcon, WandIcon, XIcon
 } from '../ui/icons.jsx'
@@ -416,20 +413,22 @@ function TemplateSection({ templates, onChange }) {
 /* —— 默认参数区 —— */
 function DefaultsSection({ prefs, onChange }) {
   return (
-    <div className="ig-form-grid">
-      <label className="ig-form-label span2">默认尺寸
-        <Segmented value={prefs.defaultSize} onChange={v => onChange({ ...prefs, defaultSize: v })}
-          options={SIZE_OPTIONS.map(o => ({ label: o.label, value: o.value }))} ariaLabel="默认尺寸" />
-      </label>
-      <label className="ig-form-label">默认数量
-        <Segmented value={String(prefs.defaultN)} onChange={v => onChange({ ...prefs, defaultN: Number(v) })}
-          options={[1, 2, 3, 4].map(v => ({ label: String(v), value: String(v) }))} ariaLabel="默认数量" />
-      </label>
-      <label className="ig-form-label">默认质量
-        <Segmented value={prefs.defaultQuality} onChange={v => onChange({ ...prefs, defaultQuality: v })}
-          options={QUALITY_OPTIONS.map(o => ({ label: o.label, value: o.value }))} ariaLabel="默认质量" />
-        <span className="ig-form-note">质量档位只对 gpt-image 类模型生效。</span>
-      </label>
+    <div className="ig-set-section ig-defaults">
+      <div className="ig-pref-row">
+        <span>默认尺寸</span>
+        <Select value={prefs.defaultSize} onChange={value => onChange({ ...prefs, defaultSize: value })}
+          options={SIZE_OPTIONS} ariaLabel="默认尺寸" />
+      </div>
+      <div className="ig-pref-row">
+        <span>默认数量</span>
+        <Select value={String(prefs.defaultN)} onChange={value => onChange({ ...prefs, defaultN: Number(value) })}
+          options={[1, 2, 3, 4].map(value => ({ label: String(value), value: String(value) }))} ariaLabel="默认数量" />
+      </div>
+      <div className="ig-pref-row">
+        <div><span>默认质量</span><p className="ig-form-note">只对 gpt-image 类模型生效</p></div>
+        <Select value={prefs.defaultQuality} onChange={value => onChange({ ...prefs, defaultQuality: value })}
+          options={QUALITY_OPTIONS} ariaLabel="默认质量" />
+      </div>
     </div>
   )
 }
@@ -576,7 +575,7 @@ export function SettingsDialog({ open, onOpenChange, section, onSectionChange, p
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogOverlay />
-      <DialogContent className="ig-set-dialog" aria-label="AI 生图设置">
+      <DialogContent className="ig-set-dialog" aria-label="AI 生图设置" data-input-context="overlay">
         <div className="ig-set-body">
           <nav className="ig-set-nav" aria-label="设置分组">
             <span className="ig-set-nav-title">设置</span>
@@ -599,7 +598,7 @@ export function SettingsDialog({ open, onOpenChange, section, onSectionChange, p
                 <XIcon size={15} />
               </button>
             </div>
-            <div className="ig-set-content">
+            <div className="ig-set-content" key={active.id}>
               {section === 'providers' && <ProviderSection providers={providers} onChange={onProvidersChanged} toast={toast} />}
               {section === 'optimizer' && (
                 <OptimizerSection llm={llm} imageModel={imageModel} onChange={onLlmChanged} toast={toast} />

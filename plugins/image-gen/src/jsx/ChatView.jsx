@@ -37,6 +37,7 @@ function UserMessage({ message, onCopy, onRecall }) {
       )}
       {message.prompt && <div className="ig-user-bubble">{message.prompt}</div>}
       <div className="ig-user-acts">
+        {message.requestOptions?.outputFormat === 'gif' && <span className="ig-gif-note">GIF 动图</span>}
         <button type="button" className="ig-act-btn" onClick={() => onCopy(message.prompt)}>
           <CopyIcon size={12} />复制
         </button>
@@ -73,7 +74,7 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
         <div className="ig-running">
           <span className="ig-shimmer" aria-hidden="true" />
           <span className="ig-running-info">
-            <span className="ig-running-title">正在生成</span>
+            <span className="ig-running-title">{message.requestOptions?.outputFormat === 'gif' ? '正在生成 GIF 动图' : '正在生成'}</span>
             <span className="ig-running-sub" aria-live="polite">{kb > 0 ? `${kb} KB` : '等待响应'}</span>
           </span>
           <button type="button" className="ig-stop-btn" onClick={onStop} title="停止生成">
@@ -120,10 +121,15 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
   }
 
   const images = Array.isArray(message.images) ? message.images : []
+  const firstImage = images[0]
+  const firstIsGif = firstImage?.mime === 'image/gif'
+  const { frameCount, frameDurationMs } = firstImage ?? {}
+  const sameTiming = firstIsGif && images.every(img => img.mime === 'image/gif' && img.frameCount === frameCount && img.frameDurationMs === frameDurationMs)
   const meta = message.meta ?? {}
   const usage = usageLabel(meta.usage)
   const metaBits = [
     meta.size && meta.size !== 'auto' ? meta.size : '',
+    sameTiming && frameCount ? `${frameCount} 帧${frameDurationMs == null ? '' : ` · 每帧 ${frameDurationMs} 毫秒`}` : '',
     Number.isFinite(meta.ms) ? `${(meta.ms / 1000).toFixed(1)}s` : '',
     usage
   ].filter(Boolean)
@@ -132,8 +138,8 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
     <div className="ig-assistant-block">
       {images.length > 0 && (
         <div className="ig-grid" data-count={Math.min(images.length, 4)}>
-          {images.map((img, i) => (
-            <ImageCellWrap key={img.assetId} assetId={img.assetId} index={i} count={images.length}
+          {images.map(img => (
+            <ImageCellWrap key={img.assetId} assetId={img.assetId} mime={img.mime} count={images.length}
               onOpen={onOpenImage} onImageAction={onImageAction} />
           ))}
         </div>
@@ -160,21 +166,22 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
             <CopyIcon size={12} />复制提示词
           </button>
         )}
-        {images.length > 0 && (
-          <button type="button" className="ig-act-btn" onClick={() => onImageAction('copy', images[0].assetId)}>
+        {firstImage && !firstIsGif && (
+          <button type="button" className="ig-act-btn" onClick={() => onImageAction('copy', firstImage.assetId)}>
             <CopyIcon size={12} />复制图片
           </button>
         )}
-        {images.length > 0 && (
-          <button type="button" className="ig-act-btn" onClick={() => onImageAction('download', images[0].assetId)}>
-            <DownloadIcon size={12} />下载
+        {firstImage && (
+          <button type="button" className="ig-act-btn" title={firstIsGif ? '下载 GIF 原文件，保留动效' : undefined}
+            onClick={() => onImageAction('download', firstImage.assetId)}>
+            <DownloadIcon size={12} />{firstIsGif ? '下载 GIF' : '下载'}
           </button>
         )}
         <button type="button" className="ig-act-btn" onClick={onRetry}>
           <RotateIcon size={12} />重新生成
         </button>
-        {images.length > 0 && (
-          <button type="button" className="ig-act-btn" onClick={() => onContinue(images[0])}>
+        {firstImage && !firstIsGif && (
+          <button type="button" className="ig-act-btn" onClick={() => onContinue(firstImage)}>
             <PencilIcon size={12} />以此图继续
           </button>
         )}
@@ -183,15 +190,17 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
             <DownloadIcon size={12} />全部下载
           </button>
         )}
+        {firstIsGif && <span className="ig-gif-note">下载原文件可保留动效</span>}
       </div>
     </div>
   </div>
 }
 
-/** 图片格 + hover 渐变操作条（以此图继续/下载/删除） */
-function ImageCellWrap({ assetId, index, count, onOpen, onImageAction }) {
+/** 图片格与操作条：动图只提供原文件下载，不把动图当作静态图编辑或复制。 */
+function ImageCellWrap({ assetId, mime, count, onOpen, onImageAction }) {
   const [url, setUrl] = useState(null)
   const [failed, setFailed] = useState(false)
+  const isGif = mime === 'image/gif'
   useEffect(() => {
     let alive = true
     assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u) }).catch(() => { if (alive) setFailed(true) })
@@ -200,17 +209,20 @@ function ImageCellWrap({ assetId, index, count, onOpen, onImageAction }) {
 
   return <div className="ig-cell" data-count={count} onClick={() => url && onOpen(assetId, url)}>
     {url
-      ? <img src={url} alt="生成图" draggable={false} onError={() => setFailed(true)} />
+      ? <img src={url} alt={isGif ? '生成的 GIF 动图' : '生成图'} draggable={false} onError={() => setFailed(true)} />
       : failed
         ? <span className="ig-cell-failed">图片无法读取</span>
         : <span className="ig-lib-skel" aria-hidden="true" />}
+    {url && isGif && <span className="ig-gif-badge" aria-hidden="true">GIF</span>}
     {url && (
       <span className="ig-cell-bar" onClick={e => e.stopPropagation()}>
-        <button type="button" className="ig-cell-act" title="以此图继续" aria-label="以此图继续"
-          onClick={() => onImageAction('continue', assetId, url)}><PencilIcon size={14} /></button>
-        <button type="button" className="ig-cell-act" title="复制图片" aria-label="复制图片"
-          onClick={() => onImageAction('copy', assetId, url)}><CopyIcon size={14} /></button>
-        <button type="button" className="ig-cell-act" title="下载" aria-label="下载"
+        {!isGif && <>
+          <button type="button" className="ig-cell-act" title="以此图继续" aria-label="以此图继续"
+            onClick={() => onImageAction('continue', assetId, url)}><PencilIcon size={14} /></button>
+          <button type="button" className="ig-cell-act" title="复制图片" aria-label="复制图片"
+            onClick={() => onImageAction('copy', assetId, url)}><CopyIcon size={14} /></button>
+        </>}
+        <button type="button" className="ig-cell-act" title={isGif ? '下载 GIF 原文件，保留动效' : '下载'} aria-label={isGif ? '下载 GIF' : '下载'}
           onClick={() => onImageAction('download', assetId, url)}><DownloadIcon size={14} /></button>
         <button type="button" className="ig-cell-act" data-danger title="删除" aria-label="删除"
           onClick={() => onImageAction('delete', assetId, url)}><TrashIcon size={14} /></button>
@@ -220,7 +232,7 @@ function ImageCellWrap({ assetId, index, count, onOpen, onImageAction }) {
 }
 
 /** 空态：给出三个真实可用的起点，点一下直接进输入框 */
-function Welcome({ onUsePrompt, onOpenSettings, hasProvider }) {
+function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) {
   return (
     <div className="ig-welcome">
       <span className="ig-welcome-mark" aria-hidden="true"><SparklesIcon size={22} /></span>
@@ -240,7 +252,7 @@ function Welcome({ onUsePrompt, onOpenSettings, hasProvider }) {
             </button>
           ))}
         </div>
-      ) : (
+      ) : !hasContextTools && (
         <button type="button" className="ig-welcome-item" onClick={onOpenSettings}>
           <span className="ig-welcome-item-label" data-tone="warn"><AlertIcon size={12} />尚未配置渠道</span>
           <span className="ig-welcome-item-text">添加接口地址、模型和密钥后即可开始生成。</span>
@@ -340,7 +352,7 @@ export function ChatView({
           <div className="ig-stream-inner">
             {messages.length === 0
               ? <Welcome onUsePrompt={composerProps.onUsePrompt} onOpenSettings={composerProps.onOpenSettings}
-                  hasProvider={composerProps.hasProvider} />
+                  hasProvider={composerProps.hasProvider} hasContextTools={Boolean(composerProps.contextTools)} />
               : messages.map((m, i) => m.role === 'user'
                 ? <UserMessage key={m.id} message={m} onCopy={onCopyPrompt} onRecall={msg => composerProps.onRecall?.(msg)} />
                 : <AssistantMessage key={m.id} message={m} prompt={promptFor(i)}

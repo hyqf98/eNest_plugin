@@ -7,6 +7,7 @@
  */
 
 import { getProtocol } from './providers.mjs'
+import { getGifOptions } from './gifOutput.mjs'
 import { fromDataUrl, toDataUrl } from './netFetch.mjs'
 import { saveAsset, attachRecord } from './assets.mjs'
 import { saveAssetToDirectory } from './backendBridge.mjs'
@@ -85,11 +86,12 @@ function toProtocolImages(attachments) {
 
 /**
  * 执行一次生成/编辑。
- * ctx：{ provider, prompt, attachments, size, quality, n, saveDir, onProgress, signal }
- * 返回 { images: [{assetId, mime}], revised, usage, ms, savedPaths }
+ * 可选帧参数随 GIF 请求走；批次保留请求参数以便重试，单张图片及预览记录保存实际帧信息。
  */
 export async function runGeneration(ctx) {
   const { provider, prompt, attachments = [], size = 'auto', quality = 'auto', n = 1, saveDir = null, onProgress, signal } = ctx
+  const gif = getGifOptions(provider, ctx)
+  const output = gif ?? { outputFormat: 'image', frameCount: null, frameDurationMs: null }
   const protocol = getProtocol(provider.apiKind)
   const startAt = Date.now()
   const textualOnly = provider.apiKind !== 'images'
@@ -101,11 +103,11 @@ export async function runGeneration(ctx) {
   let result
   if (attachments.length) {
     result = await protocol.edit(provider, {
-      prompt: finalPrompt, images: toProtocolImages(attachments), size, quality, onProgress, signal
+      prompt: finalPrompt, images: toProtocolImages(attachments), size, quality, n, ...gif, onProgress, signal
     })
   } else {
     result = await protocol.generate(provider, {
-      prompt: finalPrompt, size, quality, n, onProgress, signal
+      prompt: finalPrompt, size, quality, n, ...gif, onProgress, signal
     })
   }
   if (signal?.aborted) throw new DOMException('已取消', 'AbortError')
@@ -119,7 +121,10 @@ export async function runGeneration(ctx) {
     if (signal?.aborted) throw new DOMException('已取消', 'AbortError')
     const ext = (img.mime.split('/')[1] || 'png').replace('jpeg', 'jpg')
     const put = await saveAsset({ bytes: img.bytes, mime: img.mime, name: `${stamp}-${i + 1}.${ext}` })
-    images.push({ assetId: put.assetId, mime: img.mime })
+    images.push({
+      assetId: put.assetId, mime: img.mime, outputFormat: output.outputFormat,
+      frameCount: img.frameCount ?? null, frameDurationMs: img.frameDurationMs ?? null
+    })
     // 自定义保存目录：句柄有效时同步写盘，失败回落资产库并在记录中留空
     if (saveDir?.handleId) {
       try {
@@ -136,7 +141,7 @@ export async function runGeneration(ctx) {
     // 每张图一条记录（同批共享 prompt/meta），预览库多图不丢
     await attachRecord({
       id: `${recordId}-${i + 1}`,
-      assetId: images[i].assetId,
+      ...images[i],
       prompt,
       revised: result.revised ?? null,
       providerName: provider.name,
@@ -149,5 +154,5 @@ export async function runGeneration(ctx) {
     })
   }
 
-  return { images, revised: result.revised ?? null, usage: result.usage ?? null, ms, savedPaths, model: provider.model, apiKind: provider.apiKind, size, n, quality }
+  return { images, revised: result.revised ?? null, usage: result.usage ?? null, ms, savedPaths, model: provider.model, apiKind: provider.apiKind, size, n, quality, ...output }
 }
