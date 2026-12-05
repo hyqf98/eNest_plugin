@@ -1,10 +1,11 @@
+import './register-db-alias.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseGridTsv, gridTsv, coerceGridValue } from '../src/js/gridProductivity.js'
 
 globalThis.window = { addEventListener() {}, enest: { ui: { toast: async () => {} }, clipboard: { writeText: async () => true } } }
 globalThis.document = { addEventListener() {} }
-const { ResultGrid } = await import('../src/js/resultGrid.js')
+const { ResultGrid } = await import('../src/js/components/result-grid/index.js')
 delete globalThis.window; delete globalThis.document
 
 class BufferGrid extends ResultGrid {

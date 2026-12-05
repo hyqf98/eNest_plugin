@@ -1,0 +1,176 @@
+/* base.css — 回退 token（浅/深）、reset、#app/.workspace/.side/.mid-col 骨架。
+   由 main.css 按原级联顺序切出：本文件是入口 index.css 的第一段，后续 base → layout → controls → editor → results → panels → forms → dialogs → chrome → overrides 与原 main.css 逐行等价。 */
+
+/* Database UI uses host semantic tokens and derived washes/materials.
+   Root palettes are standalone fallbacks; host inline values win without self-reference.
+   SQL syntax and driver colors remain distinct data categories, not UI accents. */
+
+.enest-float-tip {
+  position: fixed;
+  z-index: 2147483000;
+  max-width: 280px;
+  padding: 5px 8px;
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 11px/1.45 var(--font);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .1s ease;
+}
+
+:root {
+  color-scheme: light;
+
+  /* 宿主未注入时的浅色回退调色板（inline token 优先级更高，壳内不会生效） */
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-3: #e8ebf0;
+  --border: color-mix(in srgb, var(--text) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 14%, transparent);
+  --text: #0f1420;
+  --text-2: #5c6578;
+  --text-3: #5d6777;
+  --accent: #1a1f2e;
+  --accent-contrast: var(--surface);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --ok: #0d9f6e;
+  --ok-soft: color-mix(in srgb, var(--ok) 10%, transparent);
+  --danger: #e11d48;
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
+  --warn: #d97706;
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 1px 2px color-mix(in srgb, var(--db-scrim) 4%, transparent), 0 8px 24px color-mix(in srgb, var(--db-scrim) 5%, transparent);
+  --shadow-float: 0 16px 40px color-mix(in srgb, var(--db-scrim) 12%, transparent);
+
+  --font: var(--wb-ui-font, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --mono: var(--wb-mono-font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  --font-mono: var(--mono);
+
+  --row-hover: var(--wb-row-hover, color-mix(in srgb, var(--text) 5%, transparent));
+  --row-sel: var(--wb-selection, var(--accent-soft));
+
+  /* 品牌层：宿主注入 --accent 后自动跟随主题强调色（api.js 亦会映射 --brand） */
+  --brand: var(--accent);
+  --brand-strong: var(--accent);
+  --brand-soft: var(--accent-soft);
+
+  /* 语法高亮与驱动标识是数据语义色，没有宿主 token，集中声明于此 */
+  --tok-kw: #7c3aed;
+  --tok-fn: #b45309;
+  --tok-str: #15803d;
+  --tok-cmt: var(--text-3);
+  --tok-num: #c2410c;
+  --tok-op: #0369a1;
+  --tok-identq: #0e7490;
+  --tok-table: #2563eb;
+  --tok-alias: #be123c;
+
+  --db-driver-mysql: #2563eb;
+  --db-driver-sqlite: #0d9488;
+  --db-driver-postgres: #4f46e5;
+  --db-driver-influxdb: #9333ea;
+  --db-driver-tdengine: #ea580c;
+
+  --side-w: 240px;
+  --right-w: 280px;
+  --chrome-h: 40px;
+}
+
+:root[data-theme="dark"],
+html[data-scheme="dark"] {
+  color-scheme: dark;
+
+  /* 宿主未注入时的深色回退调色板 */
+  --bg: #0d1118;
+  --surface: #161b24;
+  --surface-2: #1c2230;
+  --surface-3: #252d3d;
+  --border: color-mix(in srgb, var(--text) 9%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 16%, transparent);
+  --text: #f3f5f9;
+  --text-2: #b4bdcf;
+  --text-3: #a1adbf;
+  --accent: #e8ecf4;
+  --accent-contrast: var(--bg);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ok: #3dd68c;
+  --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
+  --danger: #ff7a8e;
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --warn: #f59e0b;
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+
+  --shadow-soft: 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent) inset, 0 8px 28px color-mix(in srgb, var(--db-scrim) 40%, transparent);
+  --shadow-float: 0 16px 48px color-mix(in srgb, var(--db-scrim) 55%, transparent);
+
+  --tok-kw: #c792ea;
+  --tok-fn: #ffcb6b;
+  --tok-str: #c3e88d;
+  --tok-cmt: var(--text-3);
+  --tok-num: #f78c6c;
+  --tok-op: #89ddff;
+  --tok-identq: #89ddff;
+  --tok-table: #82aaff;
+  --tok-alias: #f07178;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ── workspace ── */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.side {
+  width: var(--side-w);
+  min-width: 220px;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: transparent;
+  border-right: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.app.sidebar-collapsed .side {
+  width: 48px !important;
+  min-width: 48px;
+  max-width: 48px;
+}
+
+.app.sidebar-collapsed .resizer.left { display: none; }
+
+.sql-preview { font-family: var(--font-mono); font-size: 11px; }

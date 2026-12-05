@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { loadCompletionProvider } from '../database-provider.fixture.mjs'
+import { loadCompletionProvider, loadDatabaseDriver } from '../database-provider.fixture.mjs'
 
 function expectCompletion(provide, marked, label, catalog = null) {
   const cursor = marked.indexOf('|'), sql = marked.replace('|', '')
@@ -25,4 +25,18 @@ test('MongoDB provider completes operation values, object keys and catalog colle
   assert.deepEqual(JSON.parse(expectCompletion(provide, '{"op|er": "find"}', 'operation')), { operation: 'find' })
   assert.deepEqual(JSON.parse(expectCompletion(provide, '{"collection":"odd|"}', 'odd"name', catalog)), { collection: 'odd"name' })
   assert.equal(JSON.parse(expectCompletion(provide, 'fin|', 'find documents')).operation, 'find')
+})
+
+test('TDengine metadata uses the requested database without switching the live session', async () => {
+  const driver = await loadDatabaseDriver('tdengine'), handle = { database: 'default_db' }, scope = { database: 'qa`east' }
+  const queries = []
+  driver.execute = async (_handle, sql) => {
+    queries.push(sql)
+    return { rows: sql.endsWith('.TABLES') ? [['meters']] : sql.startsWith('DESCRIBE') ? [['voltage', 'INT']] : [] }
+  }
+  assert.equal((await driver.completionCatalog(handle, scope)).tables[0].name, 'meters')
+  assert.equal((await driver.describeTable(handle, scope, 'meters')).columns[0].name, 'voltage')
+  await driver.getDdl(handle, scope, 'meters')
+  await driver.listTables(handle, {})
+  assert.deepEqual(queries, ['SHOW `qa``east`.TABLES', 'SHOW `qa``east`.STABLES', 'SHOW DATABASES', 'DESCRIBE `qa``east`.`meters`', 'SHOW CREATE TABLE `qa``east`.`meters`', 'SHOW `default_db`.TABLES', 'SHOW `default_db`.STABLES'])
 })

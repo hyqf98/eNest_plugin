@@ -1,0 +1,126 @@
+/* editor.css — 轻量 SQL 编辑器（textarea+高亮层）、补全弹窗、代码提示 doc 面板。 */
+
+/* ── SQL editor: continuous surface ── */
+.sql-editor {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+.gutter {
+  width: 44px;
+  flex-shrink: 0;
+  padding: 12px 8px 12px 0;
+  text-align: right;
+  color: var(--text-3);
+  background: transparent;
+  border-right: 0;
+  overflow: hidden;
+  user-select: none;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 20px;
+  opacity: 0.75;
+}
+.editor-scroll {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.editor-wrap { position: absolute; inset: 0; }
+.hl, .ta {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre;
+  word-wrap: normal;
+  overflow: auto;
+  tab-size: 2;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+.hl { pointer-events: none; z-index: 1; color: var(--text); }
+.ta {
+  z-index: 2;
+  resize: none;
+  outline: none;
+  color: transparent;
+  caret-color: var(--accent);
+  background: transparent;
+}
+/* 光标行与编辑器底色一致，不再叠加灰色底 */
+.current-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: transparent;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tok-kw { color: var(--tok-kw); font-weight: 600; }
+.tok-fn { color: var(--tok-fn); }
+.tok-str { color: var(--tok-str); }
+.tok-cmt { color: var(--tok-cmt); font-style: italic; }
+.tok-num { color: var(--tok-num); }
+.tok-identq { color: var(--tok-identq); }
+.tok-op { color: var(--tok-op); }
+
+/* completion */
+.completion-popup {
+  position: fixed;
+  z-index: 20;
+  min-width: 260px;
+  max-width: 420px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+  padding: 4px;
+}
+.comp-item {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  font-size: 12px;
+}
+.comp-item.active { background: var(--accent-soft); }
+.comp-kind { width: 8px; height: 8px; border-radius: 50%; }
+.comp-label { font-family: var(--font-mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.comp-label .comp-hit { color: var(--accent); font-weight: 600; }
+.comp-detail { color: var(--text-3); font-size: 11px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-empty { padding: 10px; color: var(--text-3); font-size: 12px; text-align: center; }
+
+.doc-kind { font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+.doc-label { font-family: var(--font-mono); font-weight: 600; margin-bottom: 4px; color: var(--text); }
+.doc-detail { color: var(--text-2); margin-bottom: 6px; }
+.doc-body { color: var(--text-2); line-height: 1.55; white-space: pre-wrap; }
+.doc-insert code, .ddl {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 查找条已从 UI 移除；生产编辑器是 Monaco（monacoEditor.js），自绘查找条无生产者。 */

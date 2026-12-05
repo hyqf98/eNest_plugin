@@ -1,3 +1,6 @@
+/**
+ * exportFormats.js — 结果集导出格式：CSV / TSV / JSON / SQL INSERT / Markdown 的纯字符串生成。
+ */
 const textValue = value => value == null ? '' : typeof value === 'object' ? JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? String(item) : item) : String(value)
 const mysqlDriver = driver => /^(mysql|mariadb|tidb|oceanbase|doris|starrocks)$/.test(driver || '')
 

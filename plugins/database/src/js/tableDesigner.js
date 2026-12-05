@@ -1,3 +1,6 @@
+/**
+ * tableDesigner.js — 表设计器对话框：新建表 / 增删改字段 / 索引等结构操作预览并交给宿主编译执行。
+ */
 import { createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { DbHost } from './api.js'
 import { helpDisclosure } from './helpDisclosure.js'

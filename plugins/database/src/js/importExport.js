@@ -1,9 +1,9 @@
-import { runDatabaseTask } from './operationTask.js'
 /**
  * importExport.js — 结果导出 CSV/JSON/SQL/Markdown + CSV 导入向导（DB-G）
  */
+import { runDatabaseTask } from './operationTask.js'
 import { saveTextFile, clipboardWrite, toast, DbHost } from './api.js'
-import { escape } from './resultGrid.js'
+import { escape } from './components/result-grid/model.js'
 import { enhanceSelect } from './dropdown.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
 

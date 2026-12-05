@@ -12,13 +12,8 @@ button { touch-action: manipulation; }
 .wb-empty { padding: 24px 12px; text-align: center; color: var(--text-2); line-height: 1.6; }
 .wb-empty strong { font-size: 14px; color: var(--text); font-weight: 600; }
 .wb-empty p { max-width: 54ch; margin: 5px auto; }
-.wb-start { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-inline-size: 0; max-inline-size: 100%; margin: auto; text-align: center; }
-.wb-start > .nav-icon { width: 25px; height: 25px; margin-bottom: 10px; color: var(--accent); }
-.wb-start p { margin: 0; max-width: 48ch; line-height: 1.65; color: var(--text-2); }
-.wb-start-actions { display: flex; flex-wrap: wrap; justify-content: center; max-inline-size: 100%; gap: 8px; margin-top: 14px; }
 .wb-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 16px 0 10px; }
 .wb-section-heading > span { font-size: 11px; color: var(--text-3); }
-.wb-querybar { overflow-x: auto; white-space: nowrap; }
 .wb-database-label { font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .monaco-host { position: absolute; inset: 0; }
 .editor-host[data-editor-error]::after { content: attr(data-editor-error); position: absolute; bottom: 4px; right: 8px; color: var(--warn); font-size: 11px; pointer-events: none; }
@@ -73,8 +68,8 @@ button { touch-action: manipulation; }
 .wb-diff-scroll tr[data-status=ambiguous] { background: var(--danger-soft); }
 .wb-diff-scroll tr.diff-current { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wb-diff-scroll td:first-child { font-family: var(--font); color: var(--text-2); }
-.app[data-surface=quick] .side,.app[data-surface=quick] #resizer-left,.app[data-surface=quick] #resizer-right,.app[data-surface=quick] .right-panel,.app[data-surface=quick] #side-toggle,.app[data-surface=quick] #top-more{display:none!important}.app[data-surface=quick] .wb-page{padding:18px 22px}.app[data-surface=quick] .wb-page h1{font-size:21px}.app[data-surface=quick] .wb-page-title{margin-bottom:17px}
-@media(max-width:800px){.wb-page{padding:20px}.wb-structure-layout{grid-template-columns:170px minmax(0,1fr);gap:16px}.wb-querybar .btn{padding:4px 7px}.wb-querybar .muted{display:none}.wb-compare-controls{flex-wrap:wrap}.wb-page-title{gap:10px}.side{min-width:180px}}
+.app[data-surface=quick] .side,.app[data-surface=quick] #resizer-left,.app[data-surface=quick] #resizer-right,.app[data-surface=quick] .right-panel,.app[data-surface=quick] #top-more{display:none!important}.app[data-surface=quick] .wb-page{padding:18px 22px}.app[data-surface=quick] .wb-page h1{font-size:21px}.app[data-surface=quick] .wb-page-title{margin-bottom:17px}
+@media(max-width:800px){.wb-page{padding:20px}.wb-structure-layout{grid-template-columns:170px minmax(0,1fr);gap:16px}.wb-compare-controls{flex-wrap:wrap}.wb-page-title{gap:10px}.side{min-width:180px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.001ms!important;transition-duration:.001ms!important}}
 @media (max-height: 400px) {
   .app[data-surface=quick] .wb-page-title { margin-bottom: 8px; }
@@ -131,14 +126,10 @@ button { touch-action: manipulation; }
 .wb-mapping-row { display: grid; grid-template-columns: 1fr 20px 1fr 120px auto; gap: 8px; margin: 10px 0; align-items: center; }
 .wb-mapping-row input { min-width: 0; }
 @media(max-height:400px) {
-  .app[data-surface=quick] .mid-chrome { height: 24px; min-height: 24px; padding: 0 6px; }
-  .app[data-surface=quick] .sql-tabs { min-height: 24px; }
-  .app[data-surface=quick] .wb-querybar { height: 27px; min-height: 27px; padding: 1px 7px; }
-  .app[data-surface=quick] .wb-querybar .btn { min-height: 22px; padding: 1px 6px; }
   .app[data-surface=quick] .editor-pane { min-height: 40px; }
   .app[data-surface=quick] .editor-host { min-height: 38px; }
   .app[data-surface=quick] .results { height: 88px !important; max-height: 88px; min-height: 0; flex: none; }
-  .app[data-surface=quick] .results .grid-bar, .app[data-surface=quick] .results .result-tabs { display: none; }
+  .app[data-surface=quick] .results .grid-bar { display: none; }
   .app[data-surface=quick] .wb-server-pager { display: none; }
   .app[data-surface=quick] #resizer-bottom { height: 2px; min-height: 2px; }
   body:has(.app[data-surface=quick]) .enest-float-tip { display: none !important; }
@@ -148,7 +139,7 @@ button { touch-action: manipulation; }
 .wb-quick-results-bar { display: flex; align-items: center; gap: 4px; padding: 2px 8px; height: 26px; flex: none; border-bottom: 1px solid var(--border); font-size: 10px; }
 .wb-quick-results-meta { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .wb-quick-results-bar .btn { min-height: 21px; padding: 1px 5px; font-size: 10px; }
-.app[data-surface=quick][data-quick-results=expanded] .mid-chrome, .app[data-surface=quick][data-quick-results=expanded] .wb-querybar, .app[data-surface=quick][data-quick-results=expanded] .editor-pane, .app[data-surface=quick][data-quick-results=expanded] #resizer-bottom { display: none; }
+.app[data-surface=quick][data-quick-results=expanded] .editor-pane, .app[data-surface=quick][data-quick-results=expanded] #resizer-bottom { display: none; }
 .app[data-surface=quick][data-quick-results=expanded] .results { flex: 1; height: auto !important; max-height: none !important; min-height: 0; }
 .app[data-surface=shell] .wb-quick-results-bar { display: none; }
 @media(max-height:400px) { .app[data-surface=quick] .results { height: 96px !important; max-height: 96px; } .app[data-surface=quick] .editor-pane { min-height: 33px; } .app[data-surface=quick] .editor-host { min-height: 31px; } }
@@ -166,7 +157,7 @@ button { touch-action: manipulation; }
 body:has(.app[data-surface=quick]) dialog.wb-document-inspector { inset: 4px; width: auto; height: auto; max-width: none; max-height: none; margin: 0; }
 body:has(.app[data-surface=quick]) .wb-document-inspector { --wb-dialog-body-padding: 6px 10px; }
 
-.app[data-surface=quick] .results .grid-bar,.app[data-surface=quick] .results .result-tabs,.app[data-surface=quick] .results .rg-pager { display: none !important; }
+.app[data-surface=quick] .results .grid-bar,.app[data-surface=quick] .results .rg-pager { display: none !important; }
 .app[data-surface=quick] .wb-server-pager { display: none; }
 .app[data-surface=quick][data-quick-results=expanded] .results .rg-pager:not([hidden]),
 .app[data-surface=quick][data-quick-results=expanded] .wb-server-pager { display: flex !important; align-items: center; gap: 5px; flex: none; min-height: 28px; padding: 2px 8px; border-top: 1px solid var(--border); white-space: nowrap; font-size: 10px; }
@@ -190,8 +181,6 @@ body:has(.app[data-surface=quick]) .wb-document-inspector { --wb-dialog-body-pad
 
 @media(min-height:401px) {
   .app[data-surface=quick] .editor-pane,.app[data-surface=quick] .editor-host { min-height: 45px; }
-  .app[data-surface=quick] .mid-chrome { height: 32px; min-height: 32px; padding-block: 0; }
-  .app[data-surface=quick] .wb-querybar { padding-block: 3px; }
 }
 body:has(.app[data-surface=quick]) .enest-float-tip { display: none !important; }
 

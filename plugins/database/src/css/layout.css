@@ -1,0 +1,109 @@
+/* layout.css — 驱动徽章色、编辑区/结果区/右窗口/分隔条布局（承接 base.css）。 */
+
+/* airy tree */
+
+/* center stacked panes — continuous surfaces */
+.mid-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  background: var(--bg);
+}
+
+/* 驱动类型色：连接/顶栏一眼区分 MySQL / SQLite / 时序等
+   调色板在 :root 的 --db-driver-* 声明，规则只做混色，避免裸 hex 散落 */
+.badge.driver {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.badge.d-mysql {
+  color: color-mix(in srgb, var(--db-driver-mysql) 85%, var(--text));
+  background: color-mix(in srgb, var(--db-driver-mysql) 14%, transparent);
+}
+.badge.d-sqlite {
+  color: color-mix(in srgb, var(--db-driver-sqlite) 85%, var(--text));
+  background: color-mix(in srgb, var(--db-driver-sqlite) 14%, transparent);
+}
+.badge.d-postgres,
+.badge.d-timescale {
+  color: color-mix(in srgb, var(--db-driver-postgres) 85%, var(--text));
+  background: color-mix(in srgb, var(--db-driver-postgres) 14%, transparent);
+}
+.badge.d-influxdb {
+  color: color-mix(in srgb, var(--db-driver-influxdb) 85%, var(--text));
+  background: color-mix(in srgb, var(--db-driver-influxdb) 14%, transparent);
+}
+.badge.d-tdengine {
+  color: color-mix(in srgb, var(--db-driver-tdengine) 85%, var(--text));
+  background: color-mix(in srgb, var(--db-driver-tdengine) 14%, transparent);
+}
+
+.editor-pane {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--surface);
+  min-width: 0;
+}
+.editor-host {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--surface);
+  /* 补全文档浮层 right:12px 以此为定位基准；预留滚动条宽度，避免大视口下右缘贴死窗口边 */
+  scrollbar-gutter: stable;
+}
+.results {
+  height: 300px;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  min-width: 0;
+  border-top: 0;
+}
+.results:not([hidden]) { border-top: 1px solid var(--wb-rule, var(--border)); }
+.results[hidden],
+.resizer.bottom[hidden] { display: none !important; }
+
+/* right dock */
+.right-panel {
+  width: var(--right-w);
+  min-width: 220px;
+  max-width: 320px;
+  background: var(--wb-card-nav, var(--surface-2));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.right-panel[hidden] { display: none !important; }
+.right-body { flex: 1; overflow: auto; padding: 10px 12px; min-height: 0; }
+
+/* resizers — hairline hover */
+.resizer {
+  background: transparent;
+  z-index: 5;
+  position: relative;
+}
+.resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  transition: background 0.12s;
+}
+.resizer:hover::after,
+.resizer:active::after {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.resizer.left { width: 1px; cursor: col-resize; margin-right: 0; }
+.resizer.right { width: 1px; cursor: col-resize; margin-left: 0; }
+.resizer.bottom { height: 1px; cursor: row-resize; width: 100%; flex-shrink: 0; }
+.resizer.left, .resizer.right { align-self: stretch; flex-shrink: 0; }

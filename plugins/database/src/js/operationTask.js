@@ -1,3 +1,6 @@
+/**
+ * operationTask.js — 数据库任务串行化：同一时间只允许一个用户任务，元数据导航保持响应；记录 activeQuery 供状态栏 / 取消使用。
+ */
 import { state } from './store.js'
 
 /** Serialize user database jobs while allowing metadata navigation to remain responsive. */

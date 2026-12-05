@@ -1,0 +1,25 @@
+/* panels.css — 右工具窗口内容：变更列表（.change-item）与 doc-panel 标题。 */
+
+/* right panel content */
+.changes-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.change-item {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: var(--surface-2);
+  cursor: default;
+}
+.change-item.dirty { box-shadow: inset 3px 0 0 var(--warn); }
+.change-item.inserted { box-shadow: inset 3px 0 0 var(--ok); }
+.change-item.deleted, .change-item.failed { box-shadow: inset 3px 0 0 var(--danger); }
+.ci-head { margin-bottom: 4px; font-size: 12px; }
+.ci-body code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.ci-err { color: var(--danger); font-size: 11px; margin-top: 4px; }
+.doc-panel .doc-label { font-family: var(--font-mono); font-size: 14px; margin: 6px 0; color: var(--text); }

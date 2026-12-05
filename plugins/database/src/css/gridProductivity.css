@@ -76,3 +76,32 @@
 .rg-batch-dialog .rg-batch-scope { color: var(--text-2); font-size: .92em; }
 .rg-batch-dialog [data-batch-error] { color: var(--danger); min-height: 1.5em; }
 
+/* Fixed presentation formerly embedded in ResultGrid markup. Runtime column/row
+   measurements still come from gridLayout; these rules preserve inline precedence. */
+.rg-row-metric {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: var(--db-row-height, 28px);
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.sort-ind { color: var(--accent); font-size: 10px; }
+.rg-filter-input,
+.app .results .grid-head .rg-filter-input {
+  width: 100%;
+  min-width: 60px;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: var(--font);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  outline: none;
+}
+.rg-pager:not([hidden]) { display: flex; }
+

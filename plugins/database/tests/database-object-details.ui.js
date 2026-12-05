@@ -42,7 +42,7 @@ async function metadataFixture(page) {
 async function readObject(page, name, structure = false) {
   const button = page.locator(`[data-object="${name}"]`)
   await expect(button).toBeVisible()
-  if (structure) { const row = button.locator('..'); await row.hover(); await row.locator('[data-open-object][data-view=structure]').click() }
+  if (structure) { await button.dblclick(); await page.locator('.wb-object-bar [data-object-view="structure"]').click() }
   else await button.dblclick()
   if (await page.locator('[data-read-definition]').isVisible()) await page.locator('[data-read-definition]').click()
   await expect(page.locator('.wb-object-details')).toBeVisible()

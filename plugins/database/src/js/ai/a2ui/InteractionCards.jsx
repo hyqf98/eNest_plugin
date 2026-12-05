@@ -1,3 +1,6 @@
+/**
+ * InteractionCards.jsx — A2UI 交互卡片组件：向用户追问（AskUser）与 SQL 写操作确认（SqlConfirm），确认结果回传 agent。
+ */
 import { createContext, useContext, useId, useState } from 'react'
 import { createComponentImplementation, useA2uiSurface } from '@a2ui/react'
 import { z } from 'zod'

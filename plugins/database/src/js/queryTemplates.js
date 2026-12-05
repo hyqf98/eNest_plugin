@@ -1,3 +1,6 @@
+/**
+ * queryTemplates.js — 按驱动生成 SQL 模板：限定名引用、SELECT / COUNT 语句、过程调用模板。
+ */
 import { driverDescriptor, driverUsesSqlSyntax } from './driverDirectory.js'
 
 export function qualifiedName(driver, { database, schema, table }) {

@@ -1,3 +1,4 @@
+/* ai/content.css — AI 消息区内容层（.dbai-body-inner）的宽度/换行约束与富文本块样式，由 a2ui/PanelBody.jsx 引入。 */
 .dbai-body-inner,
 .dbai-body-inner > *,
 .dbai-body-inner .dbai-surfaces,

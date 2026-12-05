@@ -1,9 +1,14 @@
+/**
+ * navigationMotion.js — 工作台导航抽屉（临界阻尼动画）：左侧连接 / 新建查询 / 文档历史 / 资源中心 / 设置的切换与指针拖拽调宽。
+ */
 import { state, setUiPref } from './store.js'
 
 /** A retargetable, critically damped drawer; pointer resizing never waits for animation. */
 export class NavigationMotion {
   constructor(root, { items, onPick } = {}) {
-    this.root = root; this.side = root.querySelector('#side'); this.toggle = root.querySelector('#side-toggle'); this.handle = root.querySelector('#resizer-left')
+    this.root = root; this.side = root.querySelector('#side'); this.handle = root.querySelector('#resizer-left')
+    // 新壳子没有独立 #side-toggle：左竖条上的收起钮常驻，收起态下点它即展开
+    this.toggle = root.querySelector('#ide-rail [data-nav-collapse]') || root.querySelector('#side-toggle')
     this.position = 0; this.velocity = 0; this.target = 0; this.opened = false
     this.scrim = document.createElement('button'); this.scrim.type = 'button'; this.scrim.tabIndex = -1; this.scrim.className = 'wb-nav-scrim'; this.scrim.setAttribute('aria-label', '关闭连接面板'); root.querySelector('.workspace').append(this.scrim)
     this.toggle.onclick = () => this.isCompact() ? this.opened ? this.close() : this.open() : this.collapse(!state.ui.sidebarCollapsed)

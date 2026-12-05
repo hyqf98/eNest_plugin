@@ -1,3 +1,6 @@
+/**
+ * backend-api.mjs — 插件自有的后端 API 兼容层：把宿主 contextBridge 的 backend.call 包装成 db.* / vault / storage 方法（含 24h 用户输入超时）。
+ */
 const USER_INPUT_TIMEOUT = 24 * 60 * 60 * 1000
 
 /** Plugin-owned compatibility shape. Never mutate the frozen contextBridge API. */

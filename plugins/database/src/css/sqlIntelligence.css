@@ -1,3 +1,4 @@
+/* sqlIntelligence.css — SQL 补全设置页（.sql-completion-settings）的分组表单与问题列表样式。 */
 .app .sql-completion-settings { font-size: var(--db-type-unit, 13px); line-height: 1.5; }
 .app .sql-completion-settings :is(h3, h4, p) { margin: 0; }
 .app .sql-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
@@ -108,13 +109,13 @@ body:has(.app) .monaco-editor :is(.suggest-details-container, .suggest-widget .r
 .app .completion-popup { min-width: min(340px, calc(100vw - 16px)); max-height: 300px; overflow-y: auto; padding: 3px 0; z-index: 40; }
 .app .comp-item { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; min-height: 28px; padding: 4px 10px 4px 7px; border-radius: 0; font-size: var(--db-type-unit, 13px); line-height: 1.5; }
 .app .comp-kind { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid color-mix(in srgb, currentColor 35%, var(--border)); border-radius: 3px; color: var(--text-2); background: color-mix(in srgb, currentColor 10%, transparent); font: 10px/1 var(--mono); }
-.app .comp-kind[data-kind=keyword] { color: var(--tok-kw); }
-.app .comp-kind:is([data-kind=table], [data-kind=view], [data-kind=measurement]) { color: var(--tok-table); }
-.app .comp-kind[data-kind=column] { color: var(--tok-str); }
-.app .comp-kind[data-kind=function] { color: var(--tok-fn); }
-.app .comp-kind:is([data-kind=database], [data-kind=schema]) { color: var(--tok-identq); }
-.app .comp-kind[data-kind=snippet] { color: var(--tok-num); }
-.app .comp-kind[data-kind=alias] { color: var(--tok-alias); }
+.app :is(.comp-kind, .doc-kind)[data-kind=keyword] { color: var(--tok-kw); }
+.app :is(.comp-kind, .doc-kind):is([data-kind=table], [data-kind=view], [data-kind=measurement]) { color: var(--tok-table); }
+.app :is(.comp-kind, .doc-kind)[data-kind=column] { color: var(--tok-str); }
+.app :is(.comp-kind, .doc-kind)[data-kind=function] { color: var(--tok-fn); }
+.app :is(.comp-kind, .doc-kind):is([data-kind=database], [data-kind=schema]) { color: var(--tok-identq); }
+.app :is(.comp-kind, .doc-kind)[data-kind=snippet] { color: var(--tok-num); }
+.app :is(.comp-kind, .doc-kind)[data-kind=alias] { color: var(--tok-alias); }
 .app .comp-label { white-space: nowrap; }
 .app .comp-type { margin-left: 8px; color: var(--text-2); font-size: .85em; }
 .app .comp-detail { max-width: 220px; color: var(--text-2); font: .85em/1.5 var(--font); }

@@ -22,7 +22,7 @@ const executions = page => page.evaluate(() => window.__calls.filter(call => cal
 
 async function expectExecuted(page, expected) {
   await expect.poll(() => executions(page)).toEqual(expected)
-  await expect(page.locator('.wb-querybar')).toBeVisible()
+  await expect(page.locator('#ide-statusbar')).toBeVisible()
 }
 
 test('toolbar executes the caret statement with Chinese, CRLF and quoted semicolons without editing the model', async ({ page }) => {

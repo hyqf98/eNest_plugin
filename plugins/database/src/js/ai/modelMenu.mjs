@@ -1,14 +1,12 @@
-import { listProviders, activeProvider, activeReasoningEffort, REASONING_EFFORTS, effortName } from './models.mjs'
+/**
+ * modelMenu.mjs — AI 输入区的模型 / 思考程度两级下拉菜单（搜索、分组、键盘导航），挂在 body 浮层。
+ */
+import { REASONING_EFFORTS } from '../constants.js'
+import { modelTriggerMarkup, modelOptionMarkup, modelGroupsMarkup, modelRootMarkup, modelSearchMarkup } from './panel/model-menu-markup.mjs'
+import { listProviders, activeProvider, activeReasoningEffort, effortName } from './models.mjs'
 import { setUiPref } from '../store.js'
 
-const MENU_ID = 'database-ai-model-menu'
-const EDGE = 8
-const GAP = 6
-const CHEVRON = '<svg class="dbai-model-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-const CHECK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-const esc = (text) => String(text ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+import { MODEL_MENU_ID as MENU_ID, POPOVER_EDGE as EDGE, POPOVER_GAP as GAP } from './panel/constants.mjs'
 
 function displayName(provider) {
   return provider?.model || provider?.name || '配置模型'
@@ -34,7 +32,7 @@ export function mountModelMenu(root) {
     const provider = activeProvider(providers)
     const model = displayName(provider)
     const effort = provider?.reasoningEfforts?.length ? effortName(activeReasoningEffort(provider)) : ''
-    trigger.innerHTML = `<span class="dbai-model-name">${esc(model)}</span>${effort ? `<span class="dbai-model-effort">${esc(effort)}</span>` : ''}${CHEVRON}`
+    trigger.innerHTML = modelTriggerMarkup(model, effort)
     trigger.title = effort ? `${model} · ${effort}` : model
     trigger.classList.toggle('dbai-unset', !provider)
   }
@@ -102,12 +100,6 @@ export function mountModelMenu(root) {
     } else search.removeAttribute('aria-activedescendant')
   }
 
-  function option({ attribute, value, label, hint, selected, id }) {
-    return `<button type="button" tabindex="-1" role="menuitemradio" aria-checked="${selected}" class="dbai-menu-option" ${attribute}="${esc(value)}"${id ? ` id="${esc(id)}"` : ''}>
-      <span class="dbai-option-copy"><span class="dbai-option-name">${esc(label)}</span>${hint ? `<span class="dbai-option-meta">${esc(hint)}</span>` : ''}</span>
-      <span class="dbai-option-check" aria-hidden="true">${selected ? CHECK : ''}</span>
-    </button>`
-  }
 
   function renderModels() {
     const current = activeProvider(providers)
@@ -117,12 +109,9 @@ export function mountModelMenu(root) {
       if (query && !`${provider.name} ${provider.model} ${provider.baseUrl}`.toLowerCase().includes(query)) continue
       const group = provider.name || '供应商'
       if (!groups.has(group)) groups.set(group, [])
-      groups.get(group).push(option({ attribute: 'data-provider', value: provider.id, label: displayName(provider), selected: current?.id === provider.id, id: `${MENU_ID}-provider-${provider.id}` }))
+      groups.get(group).push({ attribute: 'data-provider', value: provider.id, label: displayName(provider), selected: current?.id === provider.id, id: `${MENU_ID}-provider-${provider.id}` })
     }
-    results.innerHTML = [...groups.entries()].map(([name, options]) => `
-      <div class="dbai-menu-group" role="group" aria-label="${esc(name)}">
-        <div class="dbai-menu-group-label" aria-hidden="true">${esc(name)}</div>${options.join('')}
-      </div>`).join('') || `<div class="dbai-menu-empty">${providers.length ? '没有匹配的模型' : '尚未配置模型'}</div>`
+    results.innerHTML = modelGroupsMarkup(groups, !!providers.length)
     positionMenu()
     if (search) highlight(Math.max(0, rows().findIndex((button) => button.dataset.provider === current?.id)))
   }
@@ -136,24 +125,16 @@ export function mountModelMenu(root) {
     const effort = activeReasoningEffort(provider)
 
     if (pane === 'root') {
-      menu.innerHTML = `
-        <button type="button" tabindex="-1" role="menuitem" class="dbai-menu-cell" data-pane="model">
-          <span class="dbai-cell-label">模型</span><span class="dbai-cell-value">${esc(provider ? displayName(provider) : '未配置')}</span>${CHEVRON}
-        </button>
-        ${provider?.reasoningEfforts?.length ? `<button type="button" tabindex="-1" role="menuitem" class="dbai-menu-cell" data-pane="effort">
-          <span class="dbai-cell-label">思考程度</span><span class="dbai-cell-value">${esc(effortName(effort))}</span>${CHEVRON}
-        </button>` : ''}
-        <button type="button" tabindex="-1" role="menuitem" class="dbai-menu-cell dbai-menu-config" data-pane="settings">配置供应商…</button>`
+      menu.innerHTML = modelRootMarkup({ model: provider ? displayName(provider) : '未配置', hasEfforts: !!provider?.reasoningEfforts?.length, effortLabel: effortName(effort) })
     } else if (pane === 'model') {
-      menu.innerHTML = `${providers.length > 4 ? `<div class="dbai-menu-search"><input type="search" aria-controls="${MENU_ID}-results" placeholder="搜索模型" aria-label="搜索模型"></div>` : ''}
-        <div class="dbai-menu-results" id="${MENU_ID}-results"></div>`
+      menu.innerHTML = modelSearchMarkup(providers.length > 4, MENU_ID)
       search = menu.querySelector('input')
       results = menu.querySelector('.dbai-menu-results')
       search?.addEventListener('input', renderModels)
       renderModels()
     } else {
       menu.innerHTML = REASONING_EFFORTS.filter(({ id }) => id === undefined || provider?.reasoningEfforts?.includes(id))
-        .map(({ id, name, hint }) => option({ attribute: 'data-effort', value: id ?? '', label: name, hint, selected: id === effort })).join('')
+        .map(({ id, name, hint }) => modelOptionMarkup({ attribute: 'data-effort', value: id ?? '', label: name, hint, selected: id === effort })).join('')
     }
     positionMenu()
     focusInitial(source)

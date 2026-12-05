@@ -1,3 +1,6 @@
+/**
+ * documentInspector.js — 单元格值查看器：把 JSON / 结构化字符串解析成可展开的树，供结果网格双击查看。
+ */
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { clipboardWrite } from './api.js'
 

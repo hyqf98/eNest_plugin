@@ -1,0 +1,44 @@
+/* dialogs.css — 右键菜单 .ctx-menu（行为在 ctxMenu.js，这里只对齐 plugin-kit .pk-menu 视觉）。 */
+
+/* context menu — 复用 plugin-kit `.pk-menu` 视觉参数（padding 4 / radius+4 / item 30px）
+   ctxMenu.js 只负责行为与 .ctx-menu 类名，这里只做外观对齐 */
+.ctx-menu {
+  position: fixed;
+  z-index: 200;
+  padding: 4px;
+  min-width: 160px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius, 10px);
+  box-shadow: var(--shadow-float);
+}
+.ctx-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-family: var(--font);
+  border-radius: calc(var(--pk-radius, 8px) - 3px);
+  cursor: pointer;
+}
+.ctx-menu button:hover:not(:disabled) { background: var(--row-hover); }
+.ctx-menu button.danger { color: var(--danger); }
+.ctx-menu button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.ctx-menu button:disabled { color: var(--text-2); opacity: 0.55; cursor: not-allowed; }
+.ctx-menu .menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 8px;
+}

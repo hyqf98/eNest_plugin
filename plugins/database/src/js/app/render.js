@@ -1,0 +1,292 @@
+/**
+ * render.js — 工作台编排层的渲染与壳子状态：Tab 条标题、状态栏与主操作钮、编辑器内容同步、
+ * 右工具窗口与右竖条（变更 / DDL / 代码提示 / 资源中心 / 文档历史 / AI）、侧栏折叠、本地 toast。
+ * 跨文件的 UI 回调经 rt.ui 注入（由 app/wire.js 汇合），避免模块间循环 import。
+ */
+
+import { rt } from '@db/runtime.js'
+import { RIGHT_TOOLS, CHANGE_STATUS_LABEL } from '@db/constants.js'
+import { svgIcon } from '@db/icons.js'
+import { state, getResultState, setUiPref } from '@db/store.js'
+import { driverLabel } from '@db/components/side-panel/treeModel.js'
+import { kindMeta } from '@db/completion.js'
+import { initAiLauncher } from '@db/ai/launcher.mjs'
+import { currentSession, currentEditor, currentConnection, currentConnected, currentDialect } from '@db/services/context.js'
+import { openTableData } from '@db/services/results.js'
+import { execute, cancelQuery, commitChanges } from '@db/services/execute.js'
+import { activeWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
+import { openCtxMenu } from '@db/ctxMenu.js'
+import { DbHost } from '@db/api.js'
+import { rightToolHeadMarkup, changesMarkup, completionDocMarkup, ddlMarkup, rightRailMarkup } from '@db/app/templates/right-panel.js'
+
+export function renderAll() {
+  renderEditorTabs()
+  renderToolbar()
+  renderEditorValue()
+  rt.ui.renderResultTabs()
+  renderRightPanel()
+  rt.side?.render()
+  rt.workbench?.update()
+}
+
+export function renderEditorTabs() {
+  if (!rt.workbench) return
+  for (const tab of getWorkspace().tabs) {
+    if (tab.kind !== 'query') continue
+    const session = state.sessions.find((item) => item.id === tab.consoleId)
+    const document = session?.editors.find((item) => item.id === tab.editorId)
+    if (document) tab.title = document.title
+  }
+  rt.workbench.renderTabs()
+}
+
+export function renderEditorValue() {
+  const ed = currentEditor()
+  if (!rt.editor) return
+  const sql = ed?.sql || ''
+  rt.editor.activateDocument(ed?.id, sql, ed?.cursor)
+  rt.editor.setDialect(currentDialect())
+}
+
+/** 顶部连接 chip 已迁到底部状态栏；这里同时刷新状态栏与 Tab 条右侧的主操作按钮 */
+export function renderToolbar() {
+  const conn = currentConnection()
+  const s = currentSession()
+  const open = currentConnected()
+  const busy = !!state.runtime.executing
+  rt.statusBar?.render({
+    connection: conn ? { name: conn.name || '连接', driverLabel: driverLabel(conn.driver) } : null,
+    connected: open, busy,
+    readOnly: !!conn?.readOnly || s?.origin === 'quick',
+    session: s,
+    transaction: s ? { active: !!s.transactionActive, label: rt.workbench?.transactionLabel?.(s) } : null,
+    taskCount: busy ? 1 : 0,
+    database: s?.database || conn?.database || '',
+    maxRows: state.ui.maxRows || 1000,
+    rightOpen: !!state.ui.rightOpen
+  })
+  renderPrimaryAction()
+  rt.workbench?.update()
+}
+
+/** Tab 条右侧主操作：查询 Tab = 执行当前语句；对象 Tab = 重新读取；其他 Tab 不显示 */
+export function renderPrimaryAction() {
+  const button = rt.dom.primaryAction
+  if (!button) return
+  const tab = activeWorkspaceTab()
+  const kind = tab?.kind
+  const busy = !!state.runtime.executing
+  if (!['query', 'object'].includes(kind) || rt.workbench?.mode === 'quick') { button.hidden = true; return }
+  button.hidden = false
+  if (kind === 'query') {
+    const running = busy && state.runtime.activeQuery?.kind === 'query'
+    button.innerHTML = `${running ? svgIcon('running') : svgIcon('play', { fill: true })}<span>${running ? '取消查询' : '执行'}</span>`
+    button.className = `btn ide-primary-action${running ? ' running' : ''}`
+    button.title = running ? '取消正在执行的查询 (Alt+Escape)' : '执行选区或当前语句 (⌘/Ctrl + Enter)'
+    button.onclick = () => running ? void cancelQuery() : void execute({ mode: 'selection' })
+  } else {
+    const results = tab && state.results.get(tab.editorId)
+    button.innerHTML = `${svgIcon('refresh', { strokeWidth: 1.6 })}<span>${results?.loading ? '读取中…' : '重新读取'}</span>`
+    button.className = 'btn ide-primary-action'
+    button.title = '重新读取当前对象数据'
+    button.disabled = !!results?.loading
+    button.onclick = () => { const c = currentConnection(); if (tab && c) void openTableData({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, c, tab.view || 'data', true) }
+  }
+}
+
+export function renderRightPanel() {
+  const open = !!state.ui.rightOpen
+  rt.dom.rightPanel.hidden = !open
+  rt.dom.resizerRight.hidden = !open
+  renderRightRail()
+  if (!open) return
+  const changes = rt.grid?.pendingChanges?.() || []
+  const ed = currentEditor()
+  const rs = ed ? getResultState(ed.id) : null
+  const lastItem = rs?.lastCompletion
+  const tool = RIGHT_TOOLS[rt.rightMode] ? rt.rightMode : 'changes'
+  // 右竖条 + 单窗口：头是当前窗口标题 + 关闭钮，body 由各窗口自己填
+  rt.dom.rightHead.innerHTML = rightToolHeadMarkup(RIGHT_TOOLS[tool].label, rt.rightMode === 'changes' ? changes.length : 0)
+  rt.dom.rightHead.querySelector('[data-rp=close]').addEventListener('click', () => {
+    state.ui.rightOpen = false
+    setUiPref('rightOpen', false)
+    renderRightPanel()
+  })
+  const body = rt.dom.rightBody
+  // AI 面板是常驻 React 实例：离开 AI 窗口前先把它摘下来暂存（否则 innerHTML 覆盖会销毁会话），
+  // 其他窗口的 body 内容每次重建。
+  if (rt.rightMode !== 'ai') detachAiPanel()
+  else if (rt.aiPanelDetached) body.replaceChildren(rt.aiPanelDetached)
+  else if (!body.querySelector('.dbai-panel')) body.replaceChildren()
+  body.className = `ide-tool-body right-body right-${tool}`
+  if (rt.rightMode === 'changes') {
+    if (!changes.length) {
+      body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无待提交变更</strong></div>'
+      return
+    }
+    body.innerHTML = changesMarkup(changes.map(c => ({ ...c, statusLabel: CHANGE_STATUS_LABEL[c.status] || c.status, summary: changeSummary(c) })))
+    body.querySelector('[data-c=commit]')?.addEventListener('click', () => void commitChanges())
+    body.querySelector('[data-c=revert]')?.addEventListener('click', () => {
+      rt.grid.revertAll()
+      syncDockFromGrid()
+      renderRightPanel()
+    })
+    body.querySelector('[data-c=sql]')?.addEventListener('click', () => rt.ui.showSqlPreview('preview'))
+    body.querySelectorAll('.change-item').forEach((el) => {
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault()
+        const idx = Number(el.dataset.idx)
+        openCtxMenu(
+          e,
+          [
+            ['commit', '提交全部'],
+            ['revert', '放弃全部'],
+            'sep',
+            ['discard', '放弃该项', { danger: true }],
+            ['script', '生成到编辑器']
+          ],
+          (k) => {
+            if (k === 'commit') void commitChanges()
+            else if (k === 'revert') {
+              rt.grid.revertAll()
+              syncDockFromGrid()
+              renderRightPanel()
+            } else if (k === 'discard') {
+              rt.grid.discardChange(idx)
+              syncDockFromGrid()
+              renderRightPanel()
+            } else if (k === 'script') rt.ui.showSqlPreview('editor')
+          }
+        )
+      })
+    })
+  } else if (rt.rightMode === 'docs') {
+    if (lastItem) {
+      const meta = kindMeta(lastItem.kind)
+      body.innerHTML = completionDocMarkup(lastItem, meta)
+    } else {
+      body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无代码提示</strong></div>'
+    }
+  } else if (rt.rightMode === 'ddl') {
+    // 优先显示右键「查看 DDL」读到的对象；否则回落到当前编辑器上次看过的 DDL
+    const source = rt.ddlState || (rs?.ddl ? { title: '', ddl: rs.ddl, loading: false, error: '' } : null)
+    body.innerHTML = ddlMarkup(source)
+  } else if (rt.rightMode === 'resources' || rt.rightMode === 'library') {
+    // 资源中心 / 文档与历史：内容由 workbench 渲染进右窗口（不再占主 Tab）
+    rt.workbench?.renderRightTool(rt.rightMode, body)
+  } else if (rt.rightMode === 'ai') {
+    initAiLauncher({ onError: error => showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })?.mount?.(body)
+    rt.aiPanelDetached = null
+  }
+}
+
+export function detachAiPanel() {
+  const panel = rt.dom.rightBody?.querySelector('.dbai-panel')
+  if (!panel) return
+  panel.remove()
+  rt.aiPanelDetached = panel
+}
+
+export function renderRightRail() {
+  const rail = rt.dom.railRight
+  if (!rail) return
+  const changes = rt.grid?.pendingChanges?.().length || 0
+  rail.innerHTML = rightRailMarkup(RIGHT_TOOLS, state.ui.rightOpen, rt.rightMode, changes)
+  rail.querySelectorAll('[data-rt]').forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.rt
+    if (state.ui.rightOpen && rt.rightMode === id) { state.ui.rightOpen = false; setUiPref('rightOpen', false); renderRightPanel(); return }
+    openRightTool(id)
+  }))
+}
+
+export function openRightTool(id) {
+  if (!RIGHT_TOOLS[id]) return
+  rt.rightMode = id
+  state.ui.rightOpen = true
+  setUiPref('rightOpen', true); setUiPref('rightTool', id)
+  renderRightPanel()
+}
+
+/** 读取对象 DDL 并在右窗口显示。走导航的只读浏览会话，不借控制台事务。 */
+export async function openDdlTool(node, connection) {
+  rt.ddlState = { title: [node.database, node.schema, node.name || node.label].filter(Boolean).join('.'), ddl: '', loading: true, error: '' }
+  openRightTool('ddl')
+  try {
+    const sessionKey = await rt.side?.metadataSessionFor?.(connection, node)
+    const ddl = await DbHost.schema.ddl({ sessionKey, database: node.database, schema: node.schema, table: node.name || node.label })
+    rt.ddlState = { title: rt.ddlState.title, ddl: typeof ddl === 'string' ? ddl : ddl?.ddl || '', loading: false, error: '' }
+  } catch (error) {
+    rt.ddlState = { title: rt.ddlState.title, ddl: '', loading: false, error: String(error.message || error) }
+  }
+  if (state.ui.rightOpen && rt.rightMode === 'ddl') renderRightPanel()
+}
+
+export function toggleRightPanel() {
+  state.ui.rightOpen = !state.ui.rightOpen
+  setUiPref('rightOpen', state.ui.rightOpen)
+  renderRightPanel()
+}
+
+export function changeSummary(c) {
+  if (c.status === 'inserted') {
+    return `INSERT → ${JSON.stringify(zipCols(c.current)).slice(0, 140)}`
+  }
+  if (c.status === 'deleted') return `DELETE WHERE ${JSON.stringify(c.key)}`
+  const cols = rt.grid?.columns || []
+  const diff = []
+  cols.forEach((col, i) => {
+    if (c.original?.[i] !== c.current?.[i]) {
+      const a = c.original?.[i]
+      const b = c.current?.[i]
+      diff.push(`${col.name}: ${a == null ? 'NULL' : String(a)} → ${b == null ? 'NULL' : String(b)}`)
+    }
+  })
+  return `UPDATE ${diff.join(', ') || '(无差异)'} WHERE ${JSON.stringify(c.key)}`
+}
+
+export function zipCols(values) {
+  const o = {}
+  ;(rt.grid?.columns || []).forEach((col, i) => {
+    o[col.name] = values?.[i]
+  })
+  return o
+}
+
+export function syncDockFromGrid() {
+  const dirty = !!(rt.grid && rt.grid.pendingChanges().length)
+  if (dirty && !state.ui.rightOpen) openRightTool('changes')
+}
+
+export function applySidebarCollapsed(collapsed) {
+  state.ui.sidebarCollapsed = !!collapsed
+  rt.dom.app?.classList.toggle('sidebar-collapsed', !!collapsed)
+  if (!collapsed) {
+    rt.dom.side.style.width = `${state.ui.leftWidth || 240}px`
+  } else {
+    rt.dom.side.style.width = ''
+  }
+  rt.side?.setCollapsed(!!collapsed)
+  setUiPref('sidebarCollapsed', !!collapsed)
+  // 收起钮在左竖条上，由 NavigationMotion 维护 aria；这里只同步提示文案
+  const toggle = rt.dom.app?.querySelector('#ide-rail [data-nav-collapse]')
+  if (toggle) { toggle.title = collapsed ? '展开侧栏' : '收起侧栏'; toggle.setAttribute('aria-label', toggle.title) }
+}
+
+export function setSidebarCollapsed(v) {
+  applySidebarCollapsed(v)
+}
+
+export function showLocalToast(message, type = 'info') {
+  if (rt.workbench?.mode === 'quick' && type === 'success') return
+  const el = rt.dom.toastLocal
+  if (!el) return
+  el.textContent = String(message ?? '').slice(0, 200)
+  el.dataset.type = type
+  el.hidden = false
+  el.classList.add('show')
+  clearTimeout(showLocalToast._t)
+  showLocalToast._t = setTimeout(() => {
+    el.classList.remove('show')
+    el.hidden = true
+  }, 3200)
+}

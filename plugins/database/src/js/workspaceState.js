@@ -1,3 +1,6 @@
+/**
+ * workspaceState.js — 工作区 Tab 描述符状态：打开 / 激活 / 移动 / 关闭 / 持久化 Tab（只存可序列化描述，会话与结果留在运行时）。
+ */
 import { state, setUiPref } from './store.js'
 
 /** Only serializable navigation descriptors belong here; sessions, results and models stay runtime-owned. */

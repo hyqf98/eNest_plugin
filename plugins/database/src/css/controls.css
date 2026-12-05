@@ -1,0 +1,122 @@
+/* controls.css — 数据库本地按钮变体、.muted/.spacer/.empty、.badge、.tab 通用控件。 */
+
+/* ── buttons：基础参数由 pk-ui 的 `.btn` 别名提供（= .pk-btn 28px / sm 24px），
+      这里只保留数据库本地变体，不再重复声明基础盒模型 ── */
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 93%, var(--text));
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: transparent;
+}
+.btn.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.sm { min-height: 24px; padding: 2px 9px; font-size: 12px; }
+.btn.xs { min-height: 22px; padding: 1px 7px; font-size: 11px; }
+.btn.block {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  color: var(--text);
+}
+.btn.block:hover { background: var(--accent-soft); }
+.btn.icon {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 14px;
+}
+.btn.icon:hover:not(:disabled) { color: var(--text); background: var(--accent-soft); border-color: transparent; }
+
+.muted { color: var(--text-3); }
+.muted.sm, .sm { font-size: 11px; }
+.spacer { flex: 1; }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  text-align: center;
+  padding: 24px 14px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.empty.sm { padding: 10px; font-size: 11px; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 0;
+}
+.badge.ok { color: var(--ok); background: var(--ok-soft); }
+.badge.warn { color: var(--warn); background: var(--warn-soft); }
+.badge.accent { color: var(--accent); background: var(--accent-soft); }
+.badge.xs { padding: 1px 6px; font-size: 10px; }
+
+/* tabs — flat pills, no heavy frames */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-3);
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font);
+  font-size: 12px;
+}
+.tab:hover { background: var(--accent-soft); color: var(--text-2); }
+.tab.active {
+  color: var(--accent);
+  background: var(--row-sel);
+  font-weight: 600;
+}
+
+.tab-x {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 4px;
+}
+.tab-x:hover { color: var(--danger); }

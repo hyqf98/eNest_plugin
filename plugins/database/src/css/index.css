@@ -1,0 +1,29 @@
+/* index.css — 数据库插件业务样式入口（kit 之前的全部业务 CSS，按级联顺序聚合，顺序不可调换）。
+   main.css 拆成 base → layout → controls → editor → results → panels → forms → dialogs → chrome → overrides，
+   ide-shell.css 拆成 shell/grid → rail → tabs → tool-window → statusbar → welcome；
+   每个分片都是原文件的连续区段，拼接后与原 main.css / ide-shell.css 逐行等价。
+   本文件由 view.js 在 plugin-kit 的样式之前 import（kit 的 button{font:inherit} 等需能覆盖业务基础样式）；
+   kit 之后的 pk-ui.css / ai/index.css / paper-theme.css 仍由 view.js 显式 import。 */
+@import './base.css';
+@import './layout.css';
+@import './controls.css';
+@import './editor.css';
+@import './results.css';
+@import './panels.css';
+@import './forms.css';
+@import './dialogs.css';
+@import './chrome.css';
+@import './overrides.css';
+@import './workbench.css';
+@import './workspace.css';
+@import './shell/grid.css';
+@import './shell/rail.css';
+@import './shell/tabs.css';
+@import './shell/tool-window.css';
+@import './shell/statusbar.css';
+@import './shell/welcome.css';
+@import './productivity.css';
+@import './gridProductivity.css';
+@import './dataOperations.css';
+@import './sqlIntelligence.css';
+@import './settings.css';

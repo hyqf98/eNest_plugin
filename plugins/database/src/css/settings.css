@@ -1,3 +1,4 @@
+/* settings.css — 数据库设置页（.db-settings-page）：粘性标题、分区索引、快捷键录制行、AI 供应商列表与对话框。 */
 .app .wb-page-host > .db-settings-page {
   --db-settings-top-inset: var(--wb-prefs-inset, 16px);
   --db-settings-header-size: calc(var(--db-settings-top-inset) + max(44px, calc(var(--wb-prefs-control, 32px) + 8px)));

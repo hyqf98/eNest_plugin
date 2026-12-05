@@ -1,3 +1,6 @@
+/**
+ * launch-index.js — Quick 启动目录：把已保存连接注册为可搜索入口，并处理「打开连接」启动码进入视图。
+ */
 import { createIndexedView, createLaunchIndex } from '@enest/plugin-kit/launch-index'
 
 const api = window.enest || window.zapi

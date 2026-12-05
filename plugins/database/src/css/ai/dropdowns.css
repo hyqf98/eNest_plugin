@@ -1,0 +1,96 @@
+/* ai/dropdowns.css — 思考行（ReasoningRow）、下拉浮层容器、最近会话列表。 */
+
+/* ── 思考行（对齐 DSH ReasoningRow）── */
+.dbai-reason {
+  margin: 2px 0 8px;
+}
+.dbai-reason-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--dbai-text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 24px;
+  padding: 0;
+  cursor: pointer;
+}
+.dbai-reason-head:hover { color: var(--dbai-text); }
+.dbai-reason-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dbai-text-3);
+  flex: none;
+}
+.dbai-reason-label { flex: none; }
+.dbai-reason-chevron {
+  flex: none;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.dbai-reason.open .dbai-reason-chevron { transform: rotate(90deg); }
+.dbai-reason-body {
+  margin-top: 4px;
+  margin-left: 22px;
+  color: var(--dbai-text-2);
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+/* ── 下拉浮层 ── */
+.dbai-dropdown {
+  position: fixed;
+  z-index: 62;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--dbai-menu);
+  border: 1px solid var(--dbai-border);
+  border-radius: var(--dbai-r-md);
+  box-shadow: var(--dbai-shadow);
+  padding: 6px;
+}
+.dbai-dropdown-empty { margin: 8px 10px; font-size: 12px; color: var(--dbai-text-3); }
+/* 最近会话下拉（模型已迁到 composer 的 modelMenu.mjs，这里只留会话项） */
+.dbai-session-entry { display: flex; align-items: center; gap: 2px; }
+.dbai-session-item, .dbai-session-new {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: none;
+  color: var(--dbai-text);
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: var(--dbai-r-sm);
+  cursor: pointer;
+  text-align: left;
+}
+.dbai-session-item { min-width: 0; justify-content: space-between; }
+.dbai-session-item strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbai-session-item small { display: block; color: var(--dbai-text-3); font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbai-session-item > div { min-width: 0; flex: 1; }
+.dbai-session-item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dbai-session-item > strong { flex: 0 1 auto; }
+.dbai-session-item:hover, .dbai-session-new:hover { background: var(--dbai-hover); }
+.dbai-session-item.active { background: var(--dbai-brand-soft); }
+.dbai-session-del {
+  flex: none;
+  color: var(--dbai-text-3);
+  background: transparent;
+  border: 0;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dbai-session-del:hover { color: var(--dbai-danger); background: var(--dbai-hover); }
+.dbai-session-new { color: var(--dbai-brand); justify-content: center; }

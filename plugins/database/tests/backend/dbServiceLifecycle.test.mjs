@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import ts from 'typescript'
-const require = createRequire(import.meta.url)
+import { loadTypeScriptSource } from '../../../../scripts/tests/load-typescript-source.mjs'
+
+const backendRoot = new URL('../../backend/', import.meta.url)
 function load(file, mocks) {
-  const source = readFileSync(new URL(file, new URL('../../backend/', import.meta.url)), 'utf8').replaceAll('import.meta.url', "'file:///tmp/enest-main/index.js'")
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  const module = { exports: {} }
-  new Function('require', 'module', 'exports', js)(name => mocks[name] ?? require(name), module, module.exports)
-  return module.exports
+  return loadTypeScriptSource(new URL(file, backendRoot), { mocks, aliases: { '@backend/': backendRoot } })
 }
 const scriptParser = load('./sqlScript.ts', {})
 const queryPolicy = load('./queryPolicy.ts', { '@backend/sqlScript': scriptParser })

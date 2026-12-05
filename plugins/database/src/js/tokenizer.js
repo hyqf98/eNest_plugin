@@ -344,45 +344,6 @@ export function splitStatements(sql) {
   return stmts
 }
 
-export function statementAtCursor(sql, cursor) {
-  const list = splitStatements(sql)
-  if (!list.length) return { sql: '', start: 0, end: 0 }
-  for (const s of list) {
-    if (cursor >= s.start && cursor <= s.end) return s
-  }
-  return cursor >= sql.length ? list[list.length - 1] : list[0]
-}
-
-/** 解析 FROM/JOIN 表别名（P0） */
-export function parseAliases(stmtSql) {
-  const bare = stripStringsAndComments(stmtSql || '')
-  const aliases = new Map() // aliasLower -> table
-  const tables = [] // { name, alias, schema? }
-  const re =
-    /\b(?:from|join)\s+(`?[A-Za-z0-9_$\u4e00-\u9fff]+`?(?:\s*\.\s*`?[A-Za-z0-9_$\u4e00-\u9fff]+`?)?)(?:\s+(?:as\s+)?(`?[A-Za-z0-9_$\u4e00-\u9fff]+`?))?/gi
-  let m
-  while ((m = re.exec(bare))) {
-    let rawTable = m[1].replace(/\s+/g, '').replace(/`/g, '')
-    let schema
-    let name = rawTable
-    if (rawTable.includes('.')) {
-      const parts = rawTable.split('.')
-      schema = parts[0]
-      name = parts[1]
-    }
-    let alias = m[2] ? m[2].replace(/`/g, '') : null
-    // "FROM t alias" 时，alias 可能是关键字误吞
-    if (alias && /^(where|join|left|right|inner|outer|cross|full|on|group|order|limit|having|union|set|values)$/i.test(alias)) {
-      alias = null
-    }
-    const rec = { name, alias, schema }
-    tables.push(rec)
-    const key = (alias || name).toLowerCase()
-    aliases.set(key, rec)
-  }
-  return { aliases, tables }
-}
-
 /** 危险 SQL 检测（DB-D3.8） */
 export function detectDangerousSql(sql) {
   const bare = stripStringsAndComments(sql || '').trim()

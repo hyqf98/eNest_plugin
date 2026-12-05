@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 // Exercise the real grid state transitions with rendering detached from the browser.
 globalThis.window = { addEventListener() {}, enest: { ui: { toast: async () => {} } } }
 globalThis.document = { addEventListener() {} }
-const { ResultGrid } = await import('../src/js/resultGrid.js')
-const { SqlEditor } = await import('../src/js/monacoEditor.js')
+const { ResultGrid } = await import('../src/js/components/result-grid/index.js')
+const { SqlEditor } = await import('../src/js/components/editor/index.js')
 delete globalThis.window
 delete globalThis.document
 

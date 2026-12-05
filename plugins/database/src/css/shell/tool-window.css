@@ -1,0 +1,178 @@
+/* shell/tool-window.css — 编辑区三态、对象条、工具窗口通用头（底部/右侧）、底部结果与消息视图、右侧工具窗口及各窗口内容适配。 */
+
+/* ───────── 编辑区 ───────── */
+.ide-editor-area .query-surface { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; flex-direction: column; }
+/* 显式 hidden 规则要压过上面那条 display:flex，否则结构 / 设置等页面会被 query-surface 挡住 */
+.ide-editor-area .query-surface[hidden] { display: none; }
+.ide-editor-area .wb-page-host[hidden] { display: none; }
+.ide-editor-area .editor-pane { flex: 1 1 0; min-height: 60px; display: flex; flex-direction: column; }
+.ide-editor-area .editor-host { flex: 1; min-height: 60px; }
+.wb-page-host { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+.wb-page-host > .wb-page { flex: 1; min-width: 0; overflow: auto; }
+.wb-page-host > .wb-page:not(.wb-prefs-canvas) { padding: 20px 24px 30px; }
+#app[data-page=empty] .wb-page-host > .wb-page { display: flex; padding: clamp(12px, 3vmin, 24px); }
+.wb-object-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--wb-rule, var(--border));
+  background: var(--surface);
+  flex: none;
+}
+.wb-object-bar .wb-object-identity { flex: 1; }
+.wb-object-bar .wb-segmented { flex: none; }
+/* 结构子视图：顶部一行只放「设计新表」（右对齐），下面是定义区 */
+.wb-structure-toolbar { display: flex; justify-content: flex-end; flex: none; padding: 8px 0 4px; }
+.wb-structure-toolbar:empty { display: none; }
+.wb-object-state { flex: 1; }
+
+/* 对象数据 Tab：没有编辑器，只留顶部的对象条（名称 / 数据·结构分段 / 重新读取），底部窗口占满剩余主区；
+   尚无结果时对象条下方的空态卡撑满 */
+.app[data-page=object] .ide-editor-area { flex: none; }
+.app[data-page=object] .ide-editor-area:has(> .wb-object-state) { flex: 1; }
+.app[data-page=object] .editor-pane { display: none !important; }
+.app[data-page=object] #resizer-bottom { display: none !important; }
+.app[data-page=object] .ide-bottom { flex: 1 1 auto; height: auto !important; min-height: 0; border-top: 0; }
+.app[data-page=object] .ide-tool-body { flex: 1; }
+
+/* ───────── 工具窗口（底部 / 右侧）通用头 ───────── */
+.ide-tool-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: var(--ide-toolhead-h);
+  padding: 0 4px 0 6px;
+  background: var(--wb-card-nav, var(--surface-2));
+  border-bottom: 1px solid var(--wb-rule, var(--border));
+  overflow: hidden;
+}
+.ide-tool-head[hidden] { display: none; }
+.ide-tool-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ide-tool-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--ide-toolhead-h) - 4px);
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--db-type-control);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ide-tool-tab:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--text); }
+.ide-tool-tab.active { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); font-weight: 600; }
+.ide-tool-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ide-tool-tab .ide-count { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ide-tool-tab.active .ide-count { color: var(--accent); }
+.ide-tool-head .spacer { flex: 1; }
+.ide-tool-meta { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: var(--db-type-control); white-space: nowrap; overflow: hidden; }
+.ide-tool-meta strong { color: var(--text-2); font-weight: 600; }
+.ide-meta-warn { color: var(--warn); }
+.ide-tool-title { font-weight: 600; color: var(--text); font-size: var(--db-type-control); padding-inline: 4px; white-space: nowrap; }
+/* 右窗口里的 DDL：标题一行 + 等宽 pre，占满并可滚 */
+.right-ddl pre.ddl { flex: 1; margin: 0; padding: 8px 10px; font: 12px/1.55 var(--mono); white-space: pre; overflow: auto; color: var(--text); tab-size: 2; }
+.right-ddl .ddl-title { flex: none; padding: 4px 10px 6px; font: 600 11px/1.4 var(--mono); color: var(--text-3); border-bottom: 1px solid var(--wb-rule, var(--border)); overflow-wrap: anywhere; }
+.right-ddl { display: flex; flex-direction: column; }
+.right-ddl .pk-empty-state { flex: 1; }
+
+/* 右窗口里的资源中心：KPI 卡在窄窗口里数字与单位同一行（b 改 block + nowrap，small 保持 inline），卡片横向排 */
+.right-resources .wb-observe-kpis { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 4px 10px; }
+.right-resources .wb-observe-kpi { padding: 5px 0; min-width: 0; }
+.right-resources .wb-observe-kpi b { display: block; white-space: nowrap; font: 600 16px/1.4 var(--mono); }
+.right-resources .wb-observe-kpi b small { display: inline; font: 500 10px/1.4 var(--font); margin-left: 2px; }
+.right-resources .wb-observe-kpi span { font-size: var(--db-type-control); }
+.right-resources .wb-observe-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.right-resources .wb-observe-tabs::-webkit-scrollbar { display: none; }
+.right-resources .wb-observe-actions { flex-wrap: wrap; gap: 6px; }
+.right-resources .wb-observe-table :is(th, td) { padding: 4px 8px; }
+/* 右窗口里的文档与历史 */
+.right-library { display: flex; flex-direction: column; }
+.right-library .wb-library { flex: 1; min-height: 0; overflow: auto; }
+.right-library .wb-library-row > button { grid-template-columns: minmax(0, 1fr); }
+.right-library .wb-library-row code { display: none; }
+.ide-tool-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.ide-tool-btn:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--text); }
+.ide-tool-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ide-tool-btn .nav-icon { width: 14px; height: 14px; }
+.ide-tool-btn.danger:hover { color: var(--danger); }
+
+/* 底部窗口内的结果网格铺满 */
+.ide-bottom .ide-tool-body { position: relative; }
+.ide-bottom .results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  height: auto !important;
+  max-height: none;
+  border-top: 0;
+}
+.ide-bottom .results[hidden] { display: none; }
+.ide-bottom .grid-bar { flex: none; }
+/* 分页器等横条收到窗口标题栏里，不再占网格高度 */
+.ide-tool-head .wb-server-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  flex: none;
+}
+.ide-tool-head .wb-server-pager .spacer { flex: 0 0 auto; width: 0; }
+.ide-tool-head .wb-server-pager .btn { min-height: 20px; padding: 0 6px; font-size: calc(var(--db-type-control) * .9); }
+.ide-tool-head .wb-server-pager select { min-height: 20px; padding: 0 4px; font-size: 11px; }
+.ide-tool-head .wb-server-pager .muted { display: none; }
+
+/* 底部窗口「消息」视图：隐藏网格自己的工具条 / 表体 / 分页器，只留消息列表 */
+.ide-bottom .results.ide-showing-messages > :not(.ide-messages) { display: none !important; }
+.ide-messages { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; font: 12px/1.5 var(--mono); color: var(--text-2); }
+.ide-msg-list { display: flex; flex-direction: column; gap: 4px; }
+.ide-msg-ts { color: var(--text-3); font: 11px/1.4 var(--font); margin-bottom: 4px; }
+.ide-msg { display: flex; align-items: baseline; gap: 6px; }
+.ide-msg strong { color: var(--text); font-weight: 600; }
+.ide-msg.error { align-items: flex-start; color: var(--danger); }
+.ide-msg.error strong { color: var(--danger); flex: none; }
+.ide-msg.error pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.ide-msg.muted { color: var(--text-3); font-family: var(--font); }
+
+/* ───────── 右侧工具窗口 ───────── */
+.ide-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-width: 600px;
+  background: var(--surface);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: 0;
+  border-right: 0;
+  overflow: hidden;
+  margin-inline-start: var(--wb-frame-gap, 6px);
+}
+.ide-right[hidden] { display: none; }
+.ide-right > .ide-tool-body { overflow: auto; }
+.ide-right .right-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
+/* 文档历史 / 资源中心 / AI：外层不滚，由内容区自己滚 */
+.ide-right .right-body:is(.right-library, .right-resources, .right-ai, .right-ddl) { overflow: hidden; display: flex; flex-direction: column; }
+.ide-right .right-body.right-ai { padding: 0 !important; }
+.ide-right .right-body.right-ddl { padding: 0; }
+.ide-right .ide-tool-head { padding-inline: 6px 4px; }

@@ -1,3 +1,4 @@
+/* dataOperations.css — 导出结果对话框（.db-export-*）与批量提交确认卡（.db-batch-*）的布局。 */
 body:has(.app) .wb-export-dialog { width: min(560px, calc(100vw - 24px)); }
 .db-export-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 8px; }
 .db-export-options > label { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: 12px; }

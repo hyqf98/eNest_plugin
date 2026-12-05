@@ -1,0 +1,124 @@
+/* forms.css — 表单网格/行、高级选项 kv 行、复选框行、hint、预览块。 */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  min-width: 0;
+}
+/* 下拉框撑满所在列。plugin-kit 会把 <select> 包进 <div class="pk-select">（inline-flex、宽度随内容）
+   并隐藏原生 select，所以下面那条 `select { width: 100% }` 管不到它——「数据库类型」「环境」
+   原先只有 120px 宽，在 254px 的格子里右边空出一大块，与同行的输入框不齐。 */
+.form-grid .pk-select { width: 100%; min-width: 0; }
+.form-grid .pk-select .pk-select-trigger { width: 100%; max-width: none; }
+.form-grid > .span2 { grid-column: 1 / -1; }
+.form-grid input,
+.form-grid select,
+.form-grid textarea,
+.form-row input,
+.form-row select,
+.form-row textarea {
+  background: var(--surface);
+  border: 1px solid var(--wb-field-border, var(--border-strong));
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 12.5px;
+  outline: none;
+  width: 100%;
+  font-family: var(--font);
+  min-height: var(--wb-control-size, 30px);
+}
+.form-grid input::placeholder, .form-row input::placeholder { color: var(--text-3); opacity: 1; }
+.form-grid input[type='color'] { padding: 2px; min-height: 32px; height: 32px; }
+.form-check-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  align-items: center;
+  padding: 2px 0 0;
+}
+.form-check-row label, .form-grid .form-option-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  margin: 0 !important;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.form-check-row input[type='checkbox'], .form-option-check input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.kv-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+.kv-row input { min-height: 30px; }
+.kv-add {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; }
+.form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.form-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+.form-row label { color: var(--text-2); font-size: 12px; }
+/* 行内复选框（如 CSV 导入向导）：☑ 与文字同行 */
+.form-row label.check {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.form-row label.check input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  min-width: 0;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.hint { margin-top: 8px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+.hint.hint-error { color: var(--danger); }
+.field-group-title {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.preview {
+  background: var(--surface-2);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
+}

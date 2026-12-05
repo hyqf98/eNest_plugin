@@ -1,5 +1,8 @@
 /**
  * sessions.mjs — AI 会话持久化
+ */
+
+/*
  * 索引：KV db.ai.sessions.v1 = [{ id, title, updatedAt }]（FIFO 50，超出删最旧分键）
  * 内容：KV db.ai.session.<id> = { id, title, createdAt, messages }
  * 消息类型：user{role,content,at} / assistant{role,content,at,a2ui?,surfaces?} /
@@ -154,12 +157,6 @@ export function relativeTime(ts) {
   if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)} 小时前`
   if (delta < 7 * 86_400_000) return `${Math.floor(delta / 86_400_000)} 天前`
   return new Date(ts).toLocaleDateString()
-}
-
-/** 会话首条消息摘要（最近会话下拉用） */
-export function summaryOf(session) {
-  const first = session?.messages?.find((m) => m.role === 'user')
-  return first ? String(first.content || '').replace(/\s+/g, ' ').slice(0, 60) : '空会话'
 }
 
 /** 退出前 flush 全部待写会话 */

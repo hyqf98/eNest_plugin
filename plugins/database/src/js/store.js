@@ -2,14 +2,8 @@
  * store.js — 内存状态 + enest.storage 持久化（Spec 2.0 键空间）
  */
 import { api, StorageKeys, storageGet, storageSet, toast } from './api.js'
+import { LIMITS } from './constants.js'
 import { databaseLaunchIndex } from './launch-index.js'
-
-const LIMITS = {
-  sessions: 50,
-  editorsPerSession: 20,
-  sqlBytes: 1024 * 1024,
-  history: 500
-}
 
 function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
@@ -32,13 +26,12 @@ export const state = {
     exportBom: true,
     autoAliasAfterTable: false,
     paper: 'auto', // auto | paper | cream | dark | board（纸感手绘主题；替代旧 workbenchTheme 材质变体）
-    leftTab: 'sessions', // sessions | connections | tree | history
-    // AI 助手偏好（随 db.ui 一并持久化）
+    railTool: 'connections', // 左竖条当前工具窗口：connections | sessions | drivers
+    rightTool: 'changes', // 右竖条上次打开的工具窗口
+    bottomHidden: false, // 底部工具窗口被用户隐藏
+    // AI 助手偏好（随 db.ui 一并持久化）；面板停靠在右工具窗口，不再有位置记忆
     aiConfirmWrites: true, // AI 写操作执行前弹确认卡
-    aiPanelCollapsed: true, // 悬浮面板默认收起（只显示悬浮球）
-    aiReasoningEffort: undefined, // 思考程度：undefined=网关默认 | low | medium | high
-    aiFabPos: undefined, // { x, y } 悬浮球位置记忆
-    aiPanelPos: undefined // { x, y } 面板位置记忆
+    aiReasoningEffort: undefined // 思考程度：undefined=网关默认 | low | medium | high
   },
   // runtime
   runtime: {
@@ -143,11 +136,6 @@ export async function loadAll() {
 
 export function getConnection(id) {
   return state.connections.find((c) => c.id === id) || null
-}
-
-export function activeConnection() {
-  const sess = activeSession()
-  return sess ? getConnection(sess.connectionId) : getConnection(state.selectedConnectionId)
 }
 
 export function upsertConnection(conn) {
@@ -330,23 +318,6 @@ export function duplicateSession(id) {
   return copy
 }
 
-export function closeEditorTab(session, editorId) {
-  const idx = (session.editors || []).findIndex((e) => e.id === editorId)
-  if (idx < 0) return
-  const ed = session.editors[idx]
-  if (ed.dirty && ed.sql.trim()) {
-    if (!window.confirm(`「${ed.title}」有未保存内容，确定关闭？`)) return
-  }
-  session.editors.splice(idx, 1)
-  if (session.activeEditorId === editorId) {
-    session.activeEditorId = session.editors[Math.max(0, idx - 1)]?.id || ''
-  }
-  if (!session.editors.length) createEditorTab(session)
-  state.results.delete(editorId)
-  session.updatedAt = Date.now()
-  schedulePersistSessions()
-}
-
 /* ── query history ── */
 
 export function pushHistory(entry) {
@@ -395,10 +366,6 @@ export function bumpScopedCompletionUsage(key) {
   schedulePersist(StorageKeys.completionUsage, state.completionUsage, 1200)
 }
 
-export function usageScore(kind, owner, label) {
-  return state.completionUsage[`${kind}:${owner || ''}.${label}`] || 0
-}
-
 /* ── ui prefs ── */
 
 export function setUiPref(key, value) {
@@ -421,8 +388,4 @@ export function getResultState(editorId) {
   return state.results.get(editorId)
 }
 
-export function clearResults(editorId) {
-  state.results.delete(editorId)
-}
-
-export { LIMITS, uid }
+export { uid }

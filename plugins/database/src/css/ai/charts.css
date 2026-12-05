@@ -1,0 +1,140 @@
+/* ai/charts.css — 空态引导、错误提示、图表容器（echarts/mermaid/DbTable 自定义元素）、A2UI surface 层变量接管、shimmer、动画档位尊重。 */
+
+/* ── 空态 ── */
+.dbai-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  color: var(--dbai-text-2);
+  font-size: 13px;
+  text-align: center;
+}
+.dbai-suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.dbai-suggest-chip {
+  border: 1px solid var(--dbai-border);
+  background: var(--dbai-bg-2);
+  color: var(--dbai-text-2);
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.dbai-suggest-chip:hover { background: var(--dbai-brand-soft); color: var(--dbai-brand); border-color: color-mix(in srgb, var(--dbai-brand) 40%, transparent); }
+
+/* ── 错误提示 ── */
+.dbai-error-notice {
+  border: 1px solid color-mix(in srgb, var(--dbai-danger) 36%, transparent);
+  background: color-mix(in srgb, var(--dbai-danger) 7%, transparent);
+  color: var(--dbai-danger);
+  font-size: 12px;
+  border-radius: var(--dbai-r-sm);
+  padding: 8px 10px;
+  word-break: break-all;
+}
+
+/* ── 图表容器 ── */
+/* A2UI React 适配层的 host 是自定义元素（a2ui-react-*），默认 inline 会让
+   width:100% 的子容器塌成 0 宽（echarts 零宽 init 会触发内部循环重试） */
+.dbai-surfaces a2ui-react-echart,
+.dbai-surfaces a2ui-react-mermaid,
+.dbai-surfaces a2ui-react-dbtable { display: block; width: 100%; }
+.dbai-echarts { width: 100%; height: 260px; }
+.dbai-mermaid {
+  min-height: 60px;
+  padding: 6px 0;
+  text-align: center;
+}
+.dbai-mermaid svg { max-width: 100%; }
+.dbai-chart-error-card {
+  text-align: left;
+  border: 1px dashed var(--dbai-border-strong);
+  border-radius: var(--dbai-r-sm);
+  padding: 8px 10px;
+  color: var(--dbai-text-3);
+  font-size: 11px;
+}
+.dbai-chart-error-title { display: block; color: var(--dbai-warn); margin-bottom: 4px; font-weight: 600; }
+.dbai-chart-error-card pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 140px;
+  overflow: auto;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.dbai-chart-source { opacity: 0.8; }
+.dbai-chart-evicted { display: none; }
+
+/* ── A2UI surface 层（DSH 配色接管 --a2ui-* 变量）── */
+.dbai-panel {
+  --a2ui-color-primary: var(--dbai-brand);
+  --a2ui-color-on-primary: var(--dbai-on-brand);
+  --a2ui-color-surface: var(--dbai-bg-2);
+  --a2ui-color-surface-variant: var(--dbai-bg-3);
+  --a2ui-color-on-surface: var(--dbai-text);
+  --a2ui-color-on-surface-variant: var(--dbai-text-2);
+  --a2ui-color-outline: var(--dbai-border-strong);
+  --a2ui-color-outline-variant: var(--dbai-border);
+  --a2ui-color-error: var(--dbai-danger);
+  --a2ui-border-radius: var(--dbai-r-sm);
+  --a2ui-font-family: inherit;
+}
+.dbai-body-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+}
+.dbai-surfaces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dbai-surfaces > * {
+  border: 1px solid var(--dbai-border);
+  border-radius: var(--dbai-r-md);
+  background: var(--dbai-bg);
+  padding: 8px;
+  overflow: hidden;
+}
+
+/* DbTable（A2UI 自定义组件） */
+.dbai-dbtable { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dbai-dbtable-caption { font-size: 11px; color: var(--dbai-text-3); }
+.dbai-dbtable-scroll { overflow: auto; max-height: 300px; border: 1px solid var(--dbai-border); border-radius: var(--dbai-r-sm); }
+.dbai-dbtable-table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+.dbai-dbtable-table th {
+  position: sticky;
+  top: 0;
+  background: var(--dbai-bg-3);
+  color: var(--dbai-text-2);
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 8px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--dbai-border);
+}
+.dbai-dbtable-arrow { margin-left: 3px; color: var(--dbai-brand); }
+.dbai-dbtable-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dbai-border) 40%, transparent);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dbai-text);
+}
+.dbai-dbtable-table tbody tr:hover { background: var(--dbai-hover); }
+.dbai-dbtable-foot { font-size: 10px; color: var(--dbai-text-3); }
+
+/* shimmer（流式生成中的面板头部微光，弱装饰） */
+.dbai-panel .dbai-header { position: relative; }
+
+/* ── 动画档位尊重 ── */
+@media (prefers-reduced-motion: reduce) {
+  .dbai-cursor, .dbai-tool-dot.running, .dbai-turn-chevron, .dbai-model-chevron { animation: none !important; transition: none !important; }
+}

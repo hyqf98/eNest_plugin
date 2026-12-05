@@ -141,13 +141,3 @@ export function bindIconTips() {
     dismissTip()
   }
 }
-
-export function setTip(el, text) {
-  if (!el) return
-  if (text) {
-    el.setAttribute('data-tip', text)
-    el.setAttribute('aria-label', text)
-    // title 交给悬浮层消费，避免原生气泡遮挡
-    el.setAttribute('title', text)
-  }
-}

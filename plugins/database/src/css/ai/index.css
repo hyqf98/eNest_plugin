@@ -1,0 +1,9 @@
+/* ai/index.css — AI 助手样式入口（--dbai-* 前缀），按原 dsh.css 的级联顺序聚合：
+   tokens → panel → messages → composer → dropdowns → charts。
+   由 view.js 在 plugin-kit 样式与 pk-ui.css 之后 import（与原 dsh.css 位置一致）。 */
+@import './tokens.css';
+@import './panel.css';
+@import './messages.css';
+@import './composer.css';
+@import './dropdowns.css';
+@import './charts.css';

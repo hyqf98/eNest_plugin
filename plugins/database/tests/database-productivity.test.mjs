@@ -6,9 +6,9 @@ import { CommandRegistry } from '@enest/plugin-kit/workbench'
 
 globalThis.window = { addEventListener() {}, enest: { ui: { toast: async () => {} } } }
 globalThis.document = { addEventListener() {} }
-const { indentEdit, newlineEdit, commentEdit } = await import('../src/js/editor.js')
-const { SqlEditor } = await import('../src/js/monacoEditor.js')
-const { DatabaseWorkbench } = await import('../src/js/workbench.js')
+const { indentEdit, newlineEdit, commentEdit } = await import('../src/js/components/editor/text-edits.js')
+const { SqlEditor } = await import('../src/js/components/editor/index.js')
+const { DatabaseWorkbench } = await import('../src/js/components/workbench/index.js')
 delete globalThis.window
 delete globalThis.document
 

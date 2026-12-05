@@ -116,22 +116,50 @@ export async function fixture(page, mode = 'shell', { connectionDriver, drivers 
 }
 
 export async function openNavigation(page) {
+  if (await page.locator('.db-settings-header [data-back]').isVisible()) {
+    await page.locator('.db-settings-header [data-back]').click()
+  }
+  const rail = page.locator('#ide-rail')
+  const connections = rail.locator('[data-nav="connections"]')
+  if (await connections.getAttribute('aria-pressed') !== 'true') await connections.click()
   const panel = page.locator('.nav-connections')
-  if (await page.locator('.nav-settings-list').isVisible()) await page.locator('[data-nav="console"]').click()
-  const visible = await panel.evaluate(element => { const rect = element.getBoundingClientRect(); return rect.width > 0 && rect.right > 40 && rect.left >= 0 && getComputedStyle(element).visibility !== 'hidden' })
-  if (!visible) await page.locator('#side-toggle').click()
+  const visible = await panel.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    return rect.width > 0 && rect.right > 40 && rect.left >= 0 && getComputedStyle(element).visibility !== 'hidden'
+  })
+  if (!visible) await rail.locator('[data-nav-collapse]').click()
   await expect(panel).toBeInViewport()
 }
 
+/** 连接行已无「连接」按钮：双击 = 连接并展开（IDEA 语义） */
 export async function connect(page, id = 'dev') {
   await openNavigation(page)
-  await page.locator(`[data-connect="${id}"]`).click()
+  await page.locator(`[data-select-connection="${id}"]`).dblclick()
   await expect(page.locator('#workspace-tabs [role=tab][aria-selected=true]')).toBeVisible()
 }
 
+/** 左竖条工具窗口：connections | sessions | drivers；历史/资源中心在右竖条 */
 export async function navigate(page, destination) {
-  await openNavigation(page)
-  await page.locator(`[data-nav="${destination}"]`).click()
+  if (destination === 'connections' || destination === 'console') return openNavigation(page)
+  if (destination === 'sessions' || destination === 'drivers') {
+    await openNavigation(page)
+    await page.locator(`#ide-rail [data-nav="${destination}"]`).click()
+    return
+  }
+  if (destination === 'settings') {
+    await page.locator('#ide-statusbar [data-sb="settings"]').click()
+    return
+  }
+  const right = { history: 'library', documents: 'library', resources: 'resources', changes: 'changes', ddl: 'ddl' }
+  if (right[destination]) {
+    const trigger = page.locator(`#ide-rail-right [data-rt="${right[destination]}"]`)
+    if (await trigger.getAttribute('aria-pressed') !== 'true') await trigger.click()
+    if (destination === 'history' || destination === 'documents') {
+      await page.locator(`#ide-right-body [data-library-tab="${destination}"]`).click()
+    }
+    return
+  }
+  throw new Error(`Unsupported database navigation destination: ${destination}`)
 }
 
 export async function openObject(page, view = 'data', connectionId = 'dev') {
@@ -144,9 +172,12 @@ export async function openObject(page, view = 'data', connectionId = 'dev') {
   if (await database.locator('[data-toggle]').getAttribute('aria-expanded') !== 'true') await database.locator('[data-toggle]').click()
   const table = connection.locator('.nav-tree-row').filter({ has: page.locator('[data-object=customers]') })
   await expect(table).toBeVisible()
-  await table.hover()
-  await table.locator(`[data-open-object][data-view="${view}"]`).click()
-  if (view === 'structure' && await page.locator('[data-read-definition]').isVisible()) await page.locator('[data-read-definition]').click()
+  // 树行已无「数据/结构」内联按钮：双击开数据，结构通过对象条的分段切换
+  await table.locator('[data-object=customers]').dblclick()
+  if (view === 'structure') {
+    await page.locator('.wb-object-bar [data-object-view="structure"]').click()
+    if (await page.locator('[data-read-definition]').isVisible()) await page.locator('[data-read-definition]').click()
+  }
 }
 
 export async function setQuery(page, value) {
@@ -186,7 +217,8 @@ export async function runCommand(page, id) {
   await editorCommand(page, id)
 }
 
+/** 事务菜单在底部状态栏的「事务」段 */
 export async function transaction(page, operation) {
-  await page.locator('.wb-querybar [data-object-transaction]').click()
+  await page.locator('#ide-statusbar [data-sb="transaction"]').click()
   await page.locator(`.ctx-menu [data-k=${JSON.stringify(operation)}]`).click()
 }

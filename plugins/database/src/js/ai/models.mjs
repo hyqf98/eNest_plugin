@@ -1,5 +1,7 @@
 /**
  * models.mjs — AI 供应商配置 CRUD + OpenAI 兼容 LLM 客户端
+ */
+/*
  * 供应商列表：KV db.ai.providers.v1 = [{ id, name, baseUrl, model, secretRef, isDefault }]
  * 密钥只经 vault（键 db.ai.provider.<id>），页面永不持有明文；net.fetch 的
  * auth.secretRef 由主进程解引用注入 Authorization 头。
@@ -11,6 +13,8 @@
 import { Vault, storageGet, storageSet } from '../api.js'
 import { state } from '../store.js'
 
+import { REASONING_EFFORTS } from '../constants.js'
+
 const PROVIDERS_KEY = 'db.ai.providers.v1'
 const vaultKeyOf = (id) => `db.ai.provider.${id}`
 
@@ -19,13 +23,6 @@ const vaultKeyOf = (id) => `db.ai.provider.${id}`
  * `id` 直接进请求体 reasoning_effort；`default` 表示不传该字段、由网关取默认。
  * 不同网关对档位的接受范围不同，未知值会被忽略而非报错，故保留原始 id 透传。
  */
-export const REASONING_EFFORTS = [
-  { id: undefined, name: '默认', hint: '由模型决定' },
-  { id: 'low', name: '低', hint: '更快，适合简单查询' },
-  { id: 'medium', name: '中', hint: '平衡速度与质量' },
-  { id: 'high', name: '高', hint: '更慢，适合复杂分析' }
-]
-
 export function effortName(id) {
   return REASONING_EFFORTS.find((item) => item.id === id)?.name || '默认'
 }
@@ -396,5 +393,3 @@ export async function chat({ provider, messages, toolDefs, onDelta, onReasoning,
   }
   return { content, reasoning, toolCalls: rawCalls.length ? assembleToolCalls(rawCalls) : [] }
 }
-
-export const PROVIDERS_STORAGE_KEY = PROVIDERS_KEY

@@ -1,3 +1,6 @@
+/**
+ * driverDirectory.js — 驱动目录：按 id 查描述符（标签 / 语言 / 传输 / 字段 / 能力）、编辑器模式与补全支持判定，以及驱动偏好的读写。
+ */
 import { toStorageJson } from './storageJson.js'
 
 let descriptors = new Map()

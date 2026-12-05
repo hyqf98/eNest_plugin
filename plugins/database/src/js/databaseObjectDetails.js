@@ -1,3 +1,6 @@
+/**
+ * databaseObjectDetails.js — 数据库对象元数据：类型标签与策略（可浏览 / 可设计 / 特殊定义）、分组、读取表 / 过程 / 触发器等详情并渲染。
+ */
 import { DbHost, toConnectionInput } from './api.js'
 import { driverDescriptor } from './driverDirectory.js'
 

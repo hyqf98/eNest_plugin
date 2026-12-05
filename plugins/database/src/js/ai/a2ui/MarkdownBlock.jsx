@@ -1,3 +1,6 @@
+/**
+ * MarkdownBlock.jsx — AI 消息的 markdown 渲染块：白名单标签、安全链接、代码高亮与 SQL 代码块复制。
+ */
 import { createElement, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { clipboardWrite } from '../../api.js'
 import { disposeChart } from './charts.mjs'

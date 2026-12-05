@@ -1,0 +1,137 @@
+/* results.css — 结果网格：grid-bar / 表头 / 虚拟行 / 单元格状态色 / 行内编辑器。 */
+
+/* ── result grid: continuous surface ── */
+/* 极简结果条：徽标 + 选中/脏变更时的选择条 */
+.grid-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  min-height: 32px;
+  border-bottom: 0;
+  background: transparent;
+}
+.grid-selbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.grid-selbar[hidden] { display: none !important; }
+.grid-meta {
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40%;
+}
+.grid-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: var(--surface);
+}
+.grid-head {
+  overflow: hidden;
+  background: var(--surface-2);
+  flex-shrink: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.grid-viewport {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  min-height: 0;
+  background: var(--surface);
+}
+.grid-canvas { position: relative; }
+.tr {
+  display: grid;
+  grid-template-columns: 36px 44px repeat(3, minmax(100px, 1fr)) 72px;
+  min-width: max-content;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.head-row {
+  min-height: 34px;
+  font-family: var(--font);
+  font-weight: 600;
+  color: var(--text-2);
+  font-size: 12px;
+  border-bottom: 0;
+}
+.th, .td {
+  padding: 4px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-right: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 复选框/序号窄列：压缩水平 padding，避免 checkbox 横向溢出内容盒 */
+.th.sel, .td.sel, .th.idx, .td.idx { padding-left: 4px; padding-right: 4px; }
+.th.sel input[type='checkbox'], .td.sel input[type='checkbox'],
+.th.sel .row-check, .td.sel .row-check { flex-shrink: 0; margin: 0; width: 14px; height: 14px; }
+.th .col-type { color: var(--text-3); font-family: var(--font-mono); font-weight: 400; font-size: 10px; }
+.pk { color: var(--warn); font-size: 10px; font-weight: 700; }
+.row-clean { background: transparent; }
+.row-dirty {
+  background: var(--warn-soft);
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.row-inserted {
+  background: var(--ok-soft);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.row-deleted {
+  background: var(--danger-soft);
+  box-shadow: inset 3px 0 0 var(--danger);
+  text-decoration: line-through;
+  color: var(--text-3);
+}
+.row-failed {
+  background: var(--danger-soft);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.tr.selected { background: var(--row-sel); }
+.tr:hover { background-color: var(--row-hover); }
+.null-cell { color: var(--text-3); font-style: italic; opacity: 0.75; }
+.dirty-cell { background: var(--warn-soft); border-radius: 3px; }
+.pk-cell { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+.cell-active { outline: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: -1px; }
+.td.status.dirty { color: var(--warn); }
+.td.status.inserted { color: var(--ok); }
+.td.status.deleted, .td.status.failed { color: var(--danger); }
+.err {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--danger);
+  color: var(--surface);
+  font-size: 10px;
+  align-items: center;
+  justify-content: center;
+}
+.cell-editor {
+  position: absolute;
+  z-index: 10;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  outline: none;
+  min-width: 80px;
+  border-radius: 4px;
+}

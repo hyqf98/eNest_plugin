@@ -5,12 +5,12 @@ import { fixture, connect, openNavigation, navigate, openObject, runCommand, run
 test('tab action glyphs align and the welcome content stays centered when the sidebar collapses', async ({ page }) => {
   await page.setViewportSize({ width: 1157, height: 758 })
   await fixture(page, 'shell', { hasConnections: false })
-  const welcome = page.locator('.wb-start')
-  const toggle = page.locator('#side-toggle')
+  const welcome = page.locator('.ide-welcome')
+  const toggle = page.locator('#ide-rail [data-nav-collapse]')
   await expect(welcome.getByRole('heading', { name: '暂无数据库连接' })).toBeVisible()
   for (const collapsed of [false, true]) {
     if (collapsed) await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-expanded', String(!collapsed))
+    await expect(page.locator('#app')).toHaveAttribute('data-nav-collapsed', String(collapsed))
     const offsets = await welcome.evaluate(section => {
       const center = element => {
         const { x, y, width, height } = element.getBoundingClientRect()
@@ -21,7 +21,7 @@ test('tab action glyphs align and the welcome content stays centered when the si
     })
     expect(Math.max(...offsets)).toBeLessThanOrEqual(1)
   }
-  const glyphCenters = await page.locator('.mid-chrome > .btn.icon.ghost > svg').evaluateAll(icons => icons.map(icon => {
+  const glyphCenters = await page.locator('.ide-tabbar-actions > .btn.icon.ghost > svg').evaluateAll(icons => icons.map(icon => {
     const { x, y, width, height } = icon.getBBox()
     return new DOMPoint(x + width / 2, y + height / 2).matrixTransform(icon.getScreenCTM()).y
   }))
@@ -76,7 +76,7 @@ test('Quick is keyboard navigable at 480×240 and defers Monaco until query', as
   await runQuery(page)
   await expect.poll(() => page.evaluate(() => window.__calls.find((call) => call[0] === 'execute')?.[1]?.maxRows)).toBe(200)
   await page.mouse.move(475, 235)
-  await expect(page.locator('.wb-querybar .wb-session-note')).toHaveText('只读 · 最多 200 行'); await expect(page.locator('[data-action=run]')).toHaveCount(0)
+  await expect(page.locator('#app')).toHaveAttribute('data-surface', 'quick'); await expect(page.locator('.ide-primary-action')).toBeHidden()
   await expect(page.locator('.wb-quick-results-meta')).toContainText('4 ms')
   await page.screenshot({ path: 'test-results-db/database-quick-query.png' })
   await page.locator('[data-expand-results]').click(); await expect(page.locator('.grid-viewport')).toBeVisible(); await expect(page.locator('[data-expand-results]')).toHaveText('返回查询'); await page.screenshot({ path: 'test-results-db/database-quick-expanded.png' }); await page.locator('[data-export-results]').click(); await expect.poll(() => page.evaluate(() => window.__calls.find((call) => call[0] === 'saveTextFile')?.[1]?.content)).toContain('阿尔法')
@@ -127,29 +127,28 @@ test('query toolbar keeps state controls only and tabs align close actions', asy
   const errors = []; page.on('pageerror', (error) => errors.push(error.message))
   await fixture(page); await connect(page); await expect(page.locator('.monaco-editor').first()).toBeVisible()
   await setQuery(page, 'SELECT id, name FROM customers;')
-  for (const action of ['run', 'format', 'templates', 'expandColumns', 'explain', 'begin', 'commit', 'rollback', 'more']) {
-    await expect(page.locator(`.wb-querybar [data-action=${action}]`)).toHaveCount(0)
+  // IDE 壳子：执行/事务不再在 Tab 下方横条，而是主操作钮 + 状态栏
+  for (const action of ['run', 'format', 'templates', 'expandColumns', 'explain', 'begin', 'commit', 'rollback', 'more', 'connect']) {
+    await expect(page.locator(`[data-action=${action}]`)).toHaveCount(0)
   }
-  await expect(page.locator('.wb-querybar [data-action=connect]')).toBeVisible()
-  await expect(page.locator('.wb-querybar [data-object-transaction]')).toBeVisible()
-  await expect(page.locator('.wb-querybar .wb-transaction-status')).toHaveText('自动提交')
+  await expect(page.locator('#ide-primary-action')).toContainText('执行')
+  await expect(page.locator('#ide-statusbar [data-sb="transaction"]')).toHaveText('自动提交')
 
   const alignment = await page.evaluate(() => {
     const tab = document.querySelector('.wb-tab')
     const label = tab.querySelector('[role=tab]').getBoundingClientRect()
     const close = tab.querySelector('.wb-tab-close').getBoundingClientRect()
-    return { label: label.top + label.height / 2, close: close.top + close.height / 2, queryBar: document.querySelector('.wb-querybar').getBoundingClientRect().y }
+    return { label: label.top + label.height / 2, close: close.top + close.height / 2, statusbar: document.querySelector('#ide-statusbar').getBoundingClientRect().y }
   })
   expect(Math.abs(alignment.label - alignment.close)).toBeLessThanOrEqual(1)
-  expect(alignment.queryBar).toBeGreaterThan(0)
+  expect(alignment.statusbar).toBeGreaterThan(0)
   await page.screenshot({ path: 'test-results-db/database-toolbar.png' })
 
   await page.evaluate(() => { window.__deferExecution = true })
   await runQuery(page)
-  await expect(page.locator('.wb-querybar [data-action=cancel]')).toBeVisible()
-  await expect(page.locator('.wb-querybar [data-action=cancel]')).toContainText('取消查询')
-  await page.locator('.wb-querybar [data-action=cancel]').click()
-  await expect(page.locator('.wb-querybar [data-action=cancel]')).toHaveCount(0)
+  await expect(page.locator('#ide-primary-action')).toContainText('取消查询')
+  await page.locator('#ide-primary-action').click()
+  await expect(page.locator('#ide-primary-action')).toContainText('执行')
   await page.evaluate(() => { window.__deferExecution = false })
   await runQuery(page)
   await expect(page.locator('.grid-viewport')).toContainText('阿尔法')
@@ -206,7 +205,7 @@ test('SQLite save is durable; storage errors retain input and never announce suc
   await expect(page.locator('[data-el=form-hint]')).toContainText('保存失败：存储空间不足'); await expect(page.locator('[data-k=fileLabel]')).toHaveValue('/tmp/enest-regression.sqlite')
   expect(await page.evaluate(() => window.__data['db.connections'].length)).toBe(2)
   expect(await page.evaluate(() => window.__toasts.some((item) => item.type === 'success' && item.message.includes('保存')))).toBe(false)
-  await page.locator('[data-act=close]').click(); await expect(page.locator('[data-connect]')).toHaveCount(2)
+  await page.locator('[data-act=close]').click(); await expect(page.locator('[data-select-connection]')).toHaveCount(2)
   await page.locator('.nav-heading [data-new]').click(); await page.locator('[data-k=driver]').selectOption('sqlite'); await page.locator('[data-k=name]').fill('本地回归库'); await page.locator('[data-act=pick-sqlite]').click(); await expect(page.locator('[data-k=fileLabel]')).toHaveAttribute('readonly', '')
   await page.evaluate(() => { window.__storageFail = false; window.__storageReject = true }); await page.locator('[data-act=save]').click(); await expect(page.locator('[data-el=form-hint]')).toContainText('保存失败：宿主拒绝写入')
   await page.evaluate(() => window.__storageReject = false); await page.locator('[data-act=save]').click(); await expect(page.locator('dialog')).toHaveCount(0)

@@ -1,3 +1,6 @@
+/**
+ * executionRange.js — 编辑器执行范围：按光标 / 选区 / 模式（当前 / 选区 / 整篇）切出要执行的语句，复用后端生成的语法。
+ */
 import { planSqlScript } from '@db/executionParser.js'
 import { getDialect } from '@db/sql-intelligence/dialects/registry.js'
 import { driverUsesSqlSyntax } from './driverDirectory.js'

@@ -1,0 +1,103 @@
+/* ai/tokens.css — AI 助手设计 token（--dbai-* 前缀，不污染插件变量）：
+   色板复刻 deepseek-harness design-platform.css（neutral-bluish static 阶 + DeepSeek 蓝阶 + 状态色），
+   :root 浅色 / data-theme=dark、data-scheme=dark、data-paper=dark|board 切深色。
+   dsh.css 按原级联顺序切成 tokens → panel → messages → composer → dropdowns → charts，由 ai/index.css 聚合。 */
+
+/* ── static 色板（浅深同源，alias 分层切换）── */
+:root {
+  --dbai-neutral-00: rgb(255, 255, 255);
+  --dbai-neutral-50: rgb(249, 250, 251);
+  --dbai-neutral-75: rgb(241, 243, 245);
+  --dbai-neutral-100: rgb(235, 238, 242);
+  --dbai-neutral-200: rgb(225, 229, 238);
+  --dbai-neutral-300: rgb(207, 211, 214);
+  --dbai-neutral-400: rgb(173, 178, 184);
+  --dbai-neutral-500: rgb(151, 157, 166);
+  --dbai-neutral-600: rgb(129, 133, 140);
+  --dbai-neutral-700: rgb(97, 102, 107);
+  --dbai-neutral-750: rgb(67, 69, 74);
+  --dbai-neutral-800: rgb(53, 54, 56);
+  --dbai-neutral-850: rgb(44, 44, 46);
+  --dbai-neutral-875: rgb(35, 35, 36);
+  --dbai-neutral-900: rgb(27, 27, 28);
+  --dbai-neutral-950: rgb(21, 21, 23);
+  --dbai-deepseek-50: rgb(237, 243, 254);
+  --dbai-deepseek-100: rgb(228, 237, 253);
+  --dbai-deepseek-200: rgb(211, 226, 255);
+  --dbai-deepseek-300: rgb(183, 200, 254);
+  --dbai-deepseek-400: rgb(122, 170, 255);
+  --dbai-deepseek-450: rgb(86, 134, 254);
+  --dbai-deepseek-500: rgb(65, 118, 230);
+  --dbai-deepseek-600: rgb(72, 104, 178);
+  --dbai-green-400: rgb(78, 209, 126);
+  --dbai-green-500: rgb(34, 197, 94);
+  --dbai-red-400: rgb(242, 90, 90);
+  --dbai-red-500: rgb(239, 68, 68);
+  --dbai-amber-100: rgb(254, 245, 231);
+  --dbai-amber-400: rgb(247, 173, 49);
+  --dbai-amber-500: rgb(245, 158, 11);
+  --dbai-amber-600: rgb(221, 134, 41);
+  --dbai-amber-900: rgb(39, 36, 31);
+  --dbai-violet-400: rgb(167, 139, 250);
+
+  /* 圆角 8 / 12 / 16 / 28 */
+  --dbai-r-sm: 8px;
+  --dbai-r-md: 12px;
+  --dbai-r-lg: 16px;
+  --dbai-r-xl: 28px;
+
+  /* alias（浅色） */
+  --dbai-bg: var(--dbai-neutral-00);
+  --dbai-bg-2: var(--dbai-neutral-50);
+  --dbai-bg-3: var(--dbai-neutral-75);
+  --dbai-border: rgba(0, 0, 0, 0.1);
+  --dbai-border-strong: rgba(0, 0, 0, 0.16);
+  --dbai-text: rgb(15, 17, 21);
+  --dbai-text-2: var(--dbai-neutral-700);
+  --dbai-text-3: var(--dbai-neutral-500);
+  --dbai-brand: var(--dbai-deepseek-500);
+  --dbai-brand-hover: var(--dbai-deepseek-600);
+  --dbai-brand-soft: var(--dbai-deepseek-50);
+  --dbai-on-brand: var(--dbai-neutral-00);
+  --dbai-bubble: var(--dbai-deepseek-50);
+  --dbai-composer-bg: var(--dbai-neutral-00);
+  --dbai-code-bg: var(--dbai-neutral-50);
+  --dbai-hover: rgba(38, 49, 72, 0.06);
+  --dbai-active: rgba(38, 49, 72, 0.1);
+  --dbai-ok: var(--dbai-green-500);
+  --dbai-danger: rgb(223, 42, 42);
+  --dbai-warn: var(--dbai-amber-600);
+  --dbai-warn-bg: var(--dbai-amber-100);
+  --dbai-warn-border: var(--dbai-amber-400);
+  --dbai-shadow: var(--shadow-float);
+  --dbai-menu: var(--dbai-bg);
+}
+
+:root:not([data-paper])[data-theme='dark'],
+:root:not([data-paper])[data-scheme='dark'],
+:root[data-paper='dark'],
+:root[data-paper='board'] {
+  --dbai-bg: var(--dbai-neutral-950);
+  --dbai-bg-2: var(--dbai-neutral-850);
+  --dbai-bg-3: var(--dbai-neutral-800);
+  --dbai-border: rgba(255, 255, 255, 0.12);
+  --dbai-border-strong: rgba(255, 255, 255, 0.2);
+  --dbai-text: var(--dbai-neutral-50);
+  --dbai-text-2: var(--dbai-neutral-300);
+  --dbai-text-3: var(--dbai-neutral-400);
+  --dbai-brand: var(--dbai-deepseek-400);
+  --dbai-brand-hover: var(--dbai-deepseek-300);
+  --dbai-brand-soft: color-mix(in srgb, var(--dbai-brand) 16%, transparent);
+  --dbai-on-brand: var(--dbai-neutral-950);
+  --dbai-bubble: var(--dbai-neutral-850);
+  --dbai-composer-bg: var(--dbai-neutral-850);
+  --dbai-code-bg: var(--dbai-neutral-900);
+  --dbai-hover: rgba(255, 255, 255, 0.08);
+  --dbai-active: rgba(255, 255, 255, 0.14);
+  --dbai-ok: var(--dbai-green-400);
+  --dbai-danger: var(--dbai-red-400);
+  --dbai-warn: var(--dbai-amber-400);
+  --dbai-warn-bg: rgba(245, 158, 11, 0.12);
+  --dbai-warn-border: rgba(247, 173, 49, 0.5);
+  --dbai-menu: var(--dbai-bg-2);
+}

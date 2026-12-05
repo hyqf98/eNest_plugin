@@ -1,3 +1,4 @@
+/* paper-theme.css — 纸面主题：引入 plugin-kit 的 paper-workbench 样式，并覆盖 :root[data-paper] 下的字体与 SQL 语法色。 */
 @import '@enest/plugin-kit/paper-workbench.css';
 
 :root[data-paper] {

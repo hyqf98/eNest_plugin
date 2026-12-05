@@ -1,0 +1,107 @@
+/* shell/tabs.css — Tab 条、右侧主操作钮、IDEA 风格紧凑 Tab（.wb-tab）。 */
+
+/* ───────── Tab 条 + 主操作 ───────── */
+.ide-tabbar {
+  display: flex;
+  align-items: center;
+  height: var(--ide-tabbar-h);
+  min-height: 36px;
+  padding: 0 4px 0 6px;
+  gap: 2px;
+  border-bottom: 1px solid var(--wb-rule, var(--border));
+  background: var(--wb-card-nav, var(--surface-2));
+  overflow: hidden;
+}
+.ide-tabbar > .workspace-tabs { flex: 1; }
+.ide-tabbar-actions { display: flex; align-items: center; gap: 1px; flex: none; padding-inline: 4px; }
+.ide-tabbar-actions > .btn.icon { width: 26px; height: 26px; padding: 0; color: var(--text-2); }
+.ide-tabbar-actions > .btn.icon:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--text); }
+.ide-primary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--db-type-control);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ide-primary-action:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--accent); }
+.ide-primary-action[hidden] { display: none; }
+.ide-primary-action .nav-icon { width: 15px; height: 15px; color: var(--accent); }
+.ide-primary-action.running .nav-icon { animation: ide-spin 1s linear infinite; }
+@keyframes ide-spin { to { transform: rotate(360deg); } }
+:root[data-anim=low] .ide-primary-action.running .nav-icon, .app[data-anim=low] .ide-primary-action.running .nav-icon { animation: none; }
+
+/* Tab：IDEA 风格紧凑 Tab，当前 Tab 顶部强调线 */
+.workspace-tabs { flex: 1; display: flex; align-items: stretch; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; }
+.workspace-tabs::-webkit-scrollbar { display: none; }
+.wb-tab {
+  display: flex;
+  position: relative;
+  align-items: stretch;
+  flex: 0 1 auto;
+  min-width: 110px;
+  max-width: 220px;
+  border-radius: 0;
+  margin-block: 0;
+}
+.wb-tab + .wb-tab { border-inline-start: 1px solid var(--wb-rule, var(--border)); }
+.wb-tab > [role=tab] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 3px 4px 3px 10px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--db-type-control);
+  white-space: nowrap;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.2;
+}
+.wb-tab-icon { grid-row: 1 / 3; }
+.wb-tab-title { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.wb-tab-sub { grid-column: 2; display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); font-size: calc(var(--db-type-control) * .86); }
+.wb-tab:hover { background: var(--wb-row-hover, var(--row-hover)); }
+.wb-tab.active { background: var(--surface); }
+.wb-tab.active::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.wb-tab.active > [role=tab] { color: var(--text); }
+.wb-tab.active > [role=tab] .wb-tab-title { font-weight: 650; color: var(--text); }
+.wb-tab-transaction { grid-column: 2; justify-self: start; }
+.wb-tab-close {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-3);
+  font: 500 13px/1 var(--font);
+  cursor: pointer;
+  opacity: 0;
+}
+.wb-tab:hover .wb-tab-close, .wb-tab.active .wb-tab-close, .wb-tab-close:focus-visible { opacity: 1; }
+.wb-tab-close:hover { color: var(--text); background: var(--surface-3); }
+.wb-tab > [role=tab]:focus-visible, .wb-tab-close:focus-visible { outline-offset: -3px; }

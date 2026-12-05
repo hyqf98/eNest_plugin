@@ -1,5 +1,8 @@
 /**
  * session.mjs — A2UI 会话封装（渲染侧 MessageProcessor + agent 侧目录协商）
+ */
+
+/*
  * A2uiHost 职责：
  *   1. 渲染：MessageProcessor（basicCatalog + dbAiCatalog），action 回调 → onAction 路由
  *      （运行中交给 agent 循环消费；空闲时作为新 user 输入续跑）

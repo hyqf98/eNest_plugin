@@ -1,5 +1,8 @@
 /**
  * agent.mjs — AI 会话循环状态机（A2UI 版）
+ */
+
+/*
  * idle → streaming → executing(tools) → [awaiting-confirm] → streaming … → idle
  * 每会话单 flight（运行中忽略新输入）；最多 12 轮工具循环。
  * 会话键：AI 专用 ::ai 后缀，按连接 id 可存多个；未打开先自动 connection.open 再重试。
@@ -28,10 +31,6 @@ let requestSequence = 0
 
 /** AI 专用会话映射：connectionId -> sessionKey（::ai 后缀，与 MCP/控制台隔离） */
 const aiSessions = new Map()
-
-export function aiSessionMap() {
-  return aiSessions
-}
 
 /** 当前绑定连接（工作台活动连接；连接 chip 随切换更新 system 上下文） */
 let boundConnectionId = null

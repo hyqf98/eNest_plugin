@@ -1,5 +1,8 @@
 /**
  * PanelBody.jsx — AI 面板消息区（React 渲染层，替换旧 render.mjs/markdownLite.mjs）
+ */
+
+/*
  * 结构：imperative 壳（panel.mjs）持有 host（a2ui/session.mjs），把 body 交给这里的
  * PanelBody 渲染。消息模型（sessions.mjs 持久化）：
  *   user{content} / assistant{content, surfaces?} / assistant-turn{toolCalls[], content, surfaces?}

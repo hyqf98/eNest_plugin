@@ -1,3 +1,4 @@
+import './register-db-alias.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -19,7 +20,7 @@ globalThis.window = { enest: {
 } }
 const { objectPolicy, groupDatabaseObjects, serializeMetadata, listDatabaseObjects, readDatabaseObject, renderDatabaseObjectDetails } = await import('../src/js/databaseObjectDetails.js')
 const { objectInvocationTemplate } = await import('../src/js/queryTemplates.js')
-const { SidePanel } = await import('../src/js/schemaTree.js')
+const { SidePanel } = await import('../src/js/components/side-panel/index.js')
 const { state } = await import('../src/js/store.js')
 const connection = { id: 'dev', name: '开发', driver: 'mysql', database: 'orders', readOnly: false }
 function reset() { calls = []; active = 0; maximum = 0; openHook = null; queryHandler = async () => result([]); schemaHandler = async () => []; state.connections = [connection]; state.runtime.sessionKeys.clear(); state.runtime.consoleSessionKeys.clear() }

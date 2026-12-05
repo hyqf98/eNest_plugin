@@ -1,5 +1,8 @@
 /**
  * catalog.mjs — 数据库 AI 助手的 A2UI 自定义组件目录（v1.0）
+ */
+
+/*
  * catalogId: https://enest.local/catalogs/db-ai/v1（agent 与渲染侧同源代码，直接代码注册）
  * 组件：
  *   EChart   — option 纯 JSON 对象（A2UI 数据面天然无函数），复用 a2ui/charts.mjs 引擎
