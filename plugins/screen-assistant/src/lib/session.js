@@ -285,5 +285,11 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
     throw safeError(error)
   }
 
-  return sessionControls(bar, done, () => finished || finalizing, finish)
+  return {
+    ...sessionControls(bar, done, () => finished || finalizing, finish),
+    setPaused: async paused => {
+      if (finished || finalizing) return
+      if (!await bar.send({ type: paused ? 'pause' : 'resume' }) && !finished && !finalizing) throw new Error('指令未送达，请使用录屏悬浮控制条')
+    }
+  }
 }

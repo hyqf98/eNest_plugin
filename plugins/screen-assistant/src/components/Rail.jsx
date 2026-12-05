@@ -9,7 +9,7 @@ const ITEMS = [
 
 export function Rail({ view, onChange, onSettings, pinCount = 0, libraryCount = 0 }) {
   return (
-    <nav className="sa-rail" aria-label="主要导航">
+    <nav className="sa-rail pk-float-tools" aria-label="主要导航">
       {ITEMS.map(item => (
         <button
           key={item.id}
@@ -22,13 +22,14 @@ export function Rail({ view, onChange, onSettings, pinCount = 0, libraryCount = 
           onClick={() => onChange(item.id)}
         >
           <Icon name={item.icon} />
+          <span className="sa-rail-label">{item.label}</span>
           {item.id === 'pins' && pinCount > 0 ? <span className="sa-rail-badge">{pinCount > 99 ? '99+' : pinCount}</span> : null}
           {item.id === 'library' && libraryCount > 0 && view !== 'library' ? <span className="sa-rail-badge">{libraryCount > 99 ? '99+' : libraryCount}</span> : null}
         </button>
       ))}
-      <span className="sa-rail-spacer" />
       <button type="button" className="sa-rail-btn" aria-label="设置" title="设置" onClick={onSettings}>
         <Icon name="settings" />
+        <span className="sa-rail-label">设置</span>
       </button>
     </nav>
   )

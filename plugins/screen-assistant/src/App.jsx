@@ -13,7 +13,7 @@ import {
 import { thumbFromCanvas, thumbFromImage } from './lib/media.js'
 import { flushDrafts } from './lib/draft.js'
 import { Rail } from './components/Rail.jsx'
-import { CaptureView } from './views/CaptureView.jsx'
+import { CaptureToolbar, CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
 import { LibraryView } from './views/LibraryView.jsx'
 import { Lightbox } from './views/Lightbox.jsx'
 import { EditorView } from './views/EditorView.jsx'
@@ -384,10 +384,16 @@ export function App() {
     })
   }, [selectCaptureMode, startCaptureSession, takeStill, withCaptureDisplay])
 
-  const stopActive = useCallback(async () => {
+  const controlSession = useCallback(async action => {
     const current = activeRef.current
-    if (!current) return
-    try { await current.session.stop() } catch (error) { notify(error?.message || error, 'error') }
+    if (!current || current.status === 'saving') return
+    try {
+      if (action === 'cancel') {
+        if (current.status !== 'preparing' && !window.confirm(`放弃本次${current.kind === 'record' ? '录屏' : '长截图'}？`)) return
+        if (activeRef.current?.session === current.session) await current.session.cancel()
+      } else if (action === 'stop') await current.session.stop()
+      else if (action === 'pause' || action === 'resume') await current.session.setPaused?.(action === 'pause')
+    } catch (error) { notify(error?.message || error, 'error') }
   }, [notify])
 
   /* ---------- 导入 / 打开方式 ---------- */
@@ -603,16 +609,26 @@ export function App() {
   }, [lightboxId, lightboxIndex])
 
   const loading = !prefsReady || !library.ready
+  const showingCapture = !loading && view === 'capture' && !editorItem
+  const quickCapture = showingCapture && mode === 'quick'
+  const openSettings = () => setSettingsOpen(true)
 
   return (
     <main className="sa-app">
-      <Rail
-        view={view}
-        onChange={go}
-        onSettings={() => setSettingsOpen(true)}
-        pinCount={pins?.length || 0}
-        libraryCount={library.items.length}
-      />
+      <div className="sa-chrome">
+        {quickCapture ? (
+          <QuickCaptureToolbar captureMode={captureMode} onCaptureModeChange={selectCaptureMode} busy={busy}
+            displays={displays} displayId={display?.id} onDisplayChange={setDisplayId} recordAudio={settings.recordAudio}
+            active={active} onSessionAction={controlSession} onAction={runCapture} onNavigate={go} onSettings={openSettings} />
+        ) : (
+          <>
+            <Rail view={view} onChange={go} onSettings={openSettings}
+              pinCount={pins?.length || 0} libraryCount={library.items.length} />
+            {showingCapture && <CaptureToolbar captureMode={captureMode} onCaptureModeChange={selectCaptureMode} active={active} busy={busy} />}
+            {active && <SessionPill active={active} onAction={controlSession} />}
+          </>
+        )}
+      </div>
       <div className="sa-main">
         {loading ? (
           <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在加载…</div>
@@ -621,21 +637,18 @@ export function App() {
             {view === 'capture' ? (
               <CaptureView
                 displays={displays}
-                displayId={displayId}
+                displayId={display?.id}
                 onDisplayChange={setDisplayId}
                 settings={settings}
                 captureMode={captureMode}
-                onCaptureModeChange={selectCaptureMode}
                 onToggleAudio={checked => updateSetting('recordAudio', checked === true)}
                 recent={library.items}
                 ensureThumb={library.ensureThumb}
                 busy={busy}
                 active={active}
-                onStop={() => { void stopActive() }}
                 onAction={runCapture}
                 onOpenItem={item => { setFilter('all'); changeQuery(''); setView('library'); setLightboxId(item.id) }}
                 onOpenLibrary={() => setView('library')}
-                onCaptureAction={value => updateSetting('captureAction', value)}
                 quick={mode === 'quick'}
               />
             ) : null}

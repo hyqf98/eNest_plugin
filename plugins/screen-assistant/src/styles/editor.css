@@ -2,19 +2,17 @@
   position: absolute; inset: 0; z-index: 40;
   display: flex; flex-direction: column; background: var(--bg);
 }
-.sa-ed-head { height: 46px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--sa-line); }
+.sa-ed-head { min-height: 42px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px; border-bottom: 1px solid var(--sa-line); background: var(--sa-card); }
 .sa-ed-name { min-width: 0; flex: 1; font-size: 12px; color: var(--sa-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sa-ed-state { font-size: 10px; color: var(--sa-text-3); white-space: nowrap; }
 .sa-ed-stage {
-  flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center;
-  padding: 26px 26px 104px;
-  background:
-    radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--sa-accent) 5%, transparent), transparent 55%),
-    var(--bg);
+  flex: 1; min-height: 0; overflow: auto; display: flex; align-items: safe center; justify-content: safe center;
+  padding: 10px; container-type: size;
+  background: var(--surface-2, var(--bg));
 }
-.sa-canvas-wrap { position: relative; line-height: 0; box-shadow: 0 18px 48px rgba(15, 23, 42, .16); border-radius: 2px; }
+.sa-canvas-wrap { position: relative; line-height: 0; width: max-content; max-width: 100%; box-shadow: var(--shadow-soft, 0 8px 24px #0001); border-radius: 2px; }
 .sa-canvas-wrap canvas { display: block; }
-.sa-canvas-image { max-width: 100%; max-height: calc(100vh - 210px); width: auto; height: auto; }
+.sa-canvas-image { max-width: 100%; max-height: 100cqh; width: auto; height: auto; }
 .sa-canvas-wrap.long .sa-canvas-image { max-height: none; }
 .sa-canvas-overlay {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -22,13 +20,9 @@
 }
 .sa-canvas-overlay[data-tool="text"] { cursor: text; }
 .sa-ed-toolbar {
-  position: absolute; left: 0; right: 0; bottom: 18px; margin: 0 auto; z-index: 5;
-  display: flex; align-items: center; justify-content: center; gap: 2px;
-  width: max-content; max-width: calc(100% - 28px); overflow-x: auto;
-  padding: 5px; border-radius: 12px;
-  background: color-mix(in oklab, var(--sa-card) 92%, transparent);
-  border: 1px solid var(--sa-line); box-shadow: var(--sa-shadow);
-  backdrop-filter: blur(10px);
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px;
+  max-height: 36%; overflow: auto; padding: 5px 8px;
+  background: var(--sa-card); border-top: 1px solid var(--sa-line);
 }
 .sa-tool {
   width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px;
@@ -55,7 +49,7 @@
 .sa-width i { display: block; width: 16px; border-radius: 999px; background: currentColor; }
 .sa-ed-primary {
   height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
-  background: var(--sa-accent); color: #fff; font-size: 11px; cursor: pointer;
+  background: var(--sa-accent); color: var(--accent-contrast, #fff); font-size: 11px; cursor: pointer;
 }
 .sa-ed-primary:disabled { opacity: .5; cursor: default; }
 .sa-text-editor {
@@ -66,8 +60,3 @@
 }
 .sa-ed-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--sa-text-3); font-size: 12px; }
 .sa-ed-empty { flex: 1; display: grid; place-items: center; color: var(--sa-text-3); font-size: 12px; }
-
-@media (max-width: 760px) {
-  .sa-ed-toolbar { bottom: 10px; }
-  .sa-swatches { display: none; }
-}

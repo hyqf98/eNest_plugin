@@ -135,14 +135,12 @@ export function LibraryView({
             <Button variant="danger" size="sm" onClick={removeSelected} disabled={!selected.size}>
               <Icon name="trash" size={14} /> 删除{selected.size ? ` (${selected.size})` : ''}
             </Button>
-          </div>
-        ) : (
-          <div className="sa-lib-select">
-            <Button variant="ghost" size="sm" onClick={() => setSelecting(true)} disabled={!filtered.length}>多选</Button>
             <Button variant="ghost" size="sm" className={armClear ? 'sa-btn-armed' : 'sa-btn-danger'} onClick={clearFiltered} disabled={!filtered.length}>
               {armClear ? `确认清空 ${filtered.length} 项` : '清空'}
             </Button>
           </div>
+        ) : filtered.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setSelecting(true)}>多选</Button>
         )}
       </div>
       <div className={`sa-lib-scroll${filtered.length ? '' : ' is-empty'}`}>

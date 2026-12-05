@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
 import { LazyThumb } from '../components/Thumb.jsx'
-import { Segmented, Select, Switch } from '../ui/index.jsx'
+import { MoreMenu, Segmented, Select, Switch } from '../ui/index.jsx'
 import { formatBytes, formatClock, formatTime } from '../lib/format.js'
 
 export const CAPTURE_ACTIONS = [
@@ -28,7 +28,7 @@ const ACTIONS_BY_MODE = {
   ]
 }
 
-function SessionPill({ active, onStop }) {
+export function SessionPill({ active, onAction }) {
   const [now, setNow] = useState(Date.now)
   const startedAt = active?.startedAt
   useEffect(() => {
@@ -47,7 +47,70 @@ function SessionPill({ active, onStop }) {
     <div className="sa-session-pill" data-idle={pending || paused || saving}>
       <i />
       <span>{pending ? `待开始${label}` : saving ? `正在保存${label}…` : `${paused ? '已暂停' : `${label}中`} · ${clock}`}</span>
-      {!saving && <button type="button" onClick={onStop}>{pending ? '取消' : '停止'}</button>}
+      {!pending && !saving && active.session.setPaused && (
+        <button type="button" onClick={() => onAction(paused ? 'resume' : 'pause')}>{paused ? '继续' : '暂停'}</button>
+      )}
+      {!pending && !saving && <button type="button" className="sa-session-stop" onClick={() => onAction('stop')}>停止</button>}
+      {!saving && <button type="button" title={pending ? undefined : `放弃本次${label}`} onClick={() => onAction('cancel')}>取消</button>}
+    </div>
+  )
+}
+
+export function CaptureToolbar({ captureMode, onCaptureModeChange, active, busy }) {
+  return (
+    <div className="sa-stage-status">
+      <Segmented
+        className="sa-mode-segment"
+        value={captureMode}
+        options={MODE_OPTIONS}
+        onChange={onCaptureModeChange}
+        disabled={busy || Boolean(active)}
+        ariaLabel="拍摄模式"
+      />
+    </div>
+  )
+}
+
+function DisplayTarget({ displays, displayId, onDisplayChange, disabled }) {
+  const choices = displays.map((display, index) => ({ value: String(display.id), label: display.primary ? '主显示器' : `显示器 ${index + 1}` }))
+  if (!choices.length) return null
+  if (choices.length === 1) return <span className="sa-display-name">{choices[0].label}</span>
+  const selected = choices.find(choice => choice.value === String(displayId)) ?? choices[0]
+  return <Select value={selected.value} options={choices} onChange={value => onDisplayChange(Number(value))}
+    disabled={disabled} ariaLabel="选择拍摄显示器" />
+}
+
+export function QuickCaptureToolbar({ captureMode, onCaptureModeChange, displays, displayId, onDisplayChange, recordAudio, busy, active, onSessionAction, onAction, onNavigate, onSettings }) {
+  const recording = captureMode === 'record'
+  const [primary, ...alternatives] = ACTIONS_BY_MODE[captureMode]
+  return (
+    <div className="sa-quick-command">
+      {active ? <SessionPill active={active} onAction={onSessionAction} /> : (
+        <>
+          <div className="sa-quick-split" role="group" aria-label={recording ? '开始录屏' : '开始截图'}>
+            <button type="button" className="pk-btn pk-btn-primary sa-quick-primary" disabled={busy} onClick={() => { void onAction(primary.id) }}>
+              <Icon name={primary.icon} />{primary.label}
+            </button>
+            <MoreMenu label="▾" ariaLabel={recording ? '其他录屏方式' : '其他截图方式'} buttonClassName="sa-capture-alternatives" disabled={busy}
+              items={alternatives.map(action => ({ key: action.id, label: action.label, onSelect: () => { void onAction(action.id) } }))} />
+          </div>
+          <button type="button" className="pk-btn pk-btn-ghost sa-switch-capture" disabled={busy}
+            aria-label={recording ? '切换到截图' : '切换到录屏'} onClick={() => onCaptureModeChange(recording ? 'image' : 'record')}>
+            <Icon name={recording ? 'capture' : 'record'} />{recording ? '截图' : '录屏'}
+          </button>
+        </>
+      )}
+      <MoreMenu label="更多" ariaLabel="更多屏幕助手操作" items={[
+        { key: 'tools', label: '工具箱', onSelect: () => onNavigate('tools') },
+        { key: 'pins', label: '贴图', onSelect: () => onNavigate('pins') },
+        { sep: true },
+        { key: 'settings', label: '屏幕助手设置', onSelect: onSettings },
+      ]} />
+      {!active && displays.length > 1 && <DisplayTarget displays={displays} displayId={displayId} onDisplayChange={onDisplayChange} disabled={busy} />}
+      {!active && recording && (
+        <span className="sa-quick-target">{displays.length === 1 ? <><DisplayTarget displays={displays} /> · </> : null}系统声音{recordAudio ? '开' : '关'}</span>
+      )}
+      {busy && !active && <span className="sa-quick-preparing" role="status"><span className="sa-spinner" /> 正在准备…</span>}
     </div>
   )
 }
@@ -89,7 +152,6 @@ function RecentItem({ item, ensureThumb, onOpen }) {
 
 export function CaptureView({
   captureMode = 'image',
-  onCaptureModeChange,
   displays = [],
   displayId,
   onDisplayChange,
@@ -99,86 +161,55 @@ export function CaptureView({
   ensureThumb,
   busy,
   active,
-  onStop,
   onAction,
   onOpenItem,
   onOpenLibrary,
-  onCaptureAction,
   quick
 }) {
   const disabled = busy || !!active
   const isRecording = captureMode === 'record'
   const actions = ACTIONS_BY_MODE[isRecording ? 'record' : 'image']
-  const displayOptions = displays.map((display, index) => ({ value: String(display.id), label: `显示器 ${index + 1}${display.primary ? ' · 主屏' : ''}` }))
   const mediaSummary = `${recent.length} 项 · ${formatBytes(recent.reduce((sum, item) => sum + (item.bytes || 0), 0))}`
-  const options = (
-    <section className="sa-side-card options" aria-label={isRecording ? '录屏选项' : '截图选项'}>
-      {isRecording ? (
-        <div className="sa-option-row">
-          <span>录制系统声音</span>
+  const options = (isRecording || displays.length > 0) && (
+    <div className="sa-stage-options" role="group" aria-label={isRecording ? '录屏选项' : '截图目标'}>
+      {displays.length > 0 && (
+        <div className="sa-stage-option">
+          <Icon name="monitor" />
+          <DisplayTarget displays={displays} displayId={displayId} onDisplayChange={onDisplayChange} disabled={disabled} />
+        </div>
+      )}
+      {isRecording && (
+        <div className="sa-stage-option">
+          <span>系统声音</span>
           <Switch checked={settings.recordAudio === true} onCheckedChange={onToggleAudio} disabled={disabled} aria-label="录制系统声音" />
         </div>
-      ) : (
-        <div className="sa-option-row">
-          <span>截图后</span>
-          <Segmented value={settings.captureAction} options={CAPTURE_ACTIONS} onChange={onCaptureAction} disabled={disabled} ariaLabel="截图后动作" />
-        </div>
       )}
-      {displays.length > 0 && (
-        <div className="sa-option-row sa-display-row">
-          <span><Icon name="monitor" />屏幕</span>
-          {displays.length > 1 ? (
-            <Select
-              value={String(displayId)}
-              options={displayOptions}
-              onChange={value => onDisplayChange(Number(value))}
-              disabled={disabled}
-              ariaLabel="选择显示器"
-            />
-          ) : <span className="sa-display-name">{displays[0].primary ? '主显示器' : displayOptions[0].label}</span>}
-        </div>
-      )}
-      {!quick && (
-        <div className="sa-side-foot">
-          <span>{mediaSummary}</span>
-          <button type="button" onClick={onOpenLibrary}>打开媒体库</button>
-        </div>
-      )}
-    </section>
+    </div>
   )
   return (
     <div className="sa-view">
       <div className="sa-capture">
-        <section className="sa-stage" aria-label="屏幕拍摄">
-          <div className="sa-stage-status">
-            <Segmented
-              className="sa-mode-segment"
-              value={captureMode}
-              options={MODE_OPTIONS}
-              onChange={onCaptureModeChange}
-              disabled={disabled}
-              ariaLabel="拍摄模式"
-            />
-            <SessionPill active={active} onStop={onStop} />
-            {busy && !active ? <div className="sa-stage-busy" role="status"><span className="sa-spinner" /> 正在准备…</div> : null}
+        {!quick && <section className="sa-stage" aria-label="屏幕拍摄">
+          {busy && !active ? <div className="sa-stage-busy" role="status"><span className="sa-spinner" /> 正在准备…</div> : null}
+          <StageArt />
+          <div className="sa-stage-controls">
+            <div className="sa-dock" role="group" aria-label={isRecording ? '开始录屏' : '开始截图'}>
+              {actions.map((action, index) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  className={`sa-dock-btn${index === 0 ? ' primary' : ''}`}
+                  disabled={disabled}
+                  onClick={() => onAction(action.id)}
+                >
+                  <Icon name={action.icon} />
+                  {action.label}
+                </button>
+              ))}
+            </div>
+            {options}
           </div>
-          {!quick && <StageArt />}
-          <div className="sa-dock" role="group" aria-label={isRecording ? '开始录屏' : '开始截图'}>
-            {actions.map((action, index) => (
-              <button
-                key={action.id}
-                type="button"
-                className={`sa-dock-btn${index === 0 ? ' primary' : ''}`}
-                disabled={disabled}
-                onClick={() => onAction(action.id)}
-              >
-                <Icon name={action.icon} />
-                {action.label}
-              </button>
-            ))}
-          </div>
-          {quick && options}
-        </section>
+        </section>}
 
         <div className="sa-capture-bottom">
           <section className="sa-side-card recent">
@@ -199,11 +230,9 @@ export function CaptureView({
               <div className="pk-empty-state">
                 <Icon name="image" />
                 <strong className="pk-empty-title">暂无截图或录屏</strong>
-                {!quick && <button type="button" className="pk-btn pk-btn-primary pk-btn-sm" disabled={disabled} onClick={() => onAction(actions[0].id)}>{actions[0].label}</button>}
               </div>
             )}
           </section>
-          {!quick && options}
         </div>
       </div>
     </div>

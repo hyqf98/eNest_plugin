@@ -615,6 +615,9 @@ api.onMessage(message => {
     if (mode === 'record') void stopRecording()
     else void stopLongshot(false)
   }
+  if (mode === 'record' && startedAt && !stopping && (message.type === 'pause' || message.type === 'resume')) {
+    togglePause(message.type === 'pause')
+  }
   if (message.type === 'cancel') void cancel()
 })
 

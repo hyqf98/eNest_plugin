@@ -569,7 +569,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
           <div className="sa-tools-drop" data-dragging={dropActive}>
             <Icon name="image" />
             <span>拖入图片，或选择文件</span>
-            <div className="sa-inline-actions" style={{ width: 220 }}>
+            <div className="sa-inline-actions">
               <button type="button" className="pk-btn pk-btn-primary" onClick={pickFiles}>选择图片</button>
               <button type="button" className="pk-btn" onClick={paste}>粘贴</button>
             </div>
@@ -587,7 +587,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             {cropStyle ? <span className="sa-tools-crop" style={cropStyle} /> : null}
           </div>
         ) : (
-          <Empty text="选择左侧的一张图片" />
+          <Empty text="从上方队列选择一张图片" />
         )}
         <input
           ref={fileInputRef}

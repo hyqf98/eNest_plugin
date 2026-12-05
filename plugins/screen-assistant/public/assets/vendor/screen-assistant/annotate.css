@@ -21,7 +21,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--editor-acce
 
 #titlebar {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 5px 10px 5px 14px;
-  border-bottom: 1px solid var(--editor-line); -webkit-app-region: drag;
+  background: var(--editor-surface); border-bottom: 1px solid var(--editor-line); -webkit-app-region: drag;
 }
 .drag-grip { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .drag-grip i {
@@ -37,7 +37,7 @@ h1 { margin: 0; font-size: 13px; font-weight: 600; }
 
 #workspace {
   display: grid; place-items: center; min-width: 0; min-height: 0; padding: 12px;
-  container-type: size; background: color-mix(in srgb, var(--editor-ink) 6%, var(--editor-surface));
+  container-type: size; background: var(--surface-2, color-mix(in srgb, var(--editor-ink) 6%, var(--editor-surface)));
 }
 #stage {
   position: relative; overflow: hidden; width: min(100cqw, calc(100cqh * var(--image-ratio, 1)));
@@ -56,11 +56,11 @@ body:not([data-ready]) #bar { pointer-events: none; opacity: .5; }
 
 #bar {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px;
-  max-height: 35vh; overflow: auto; padding: 6px 8px; border-top: 1px solid var(--editor-line);
+  max-height: 35vh; overflow: auto; padding: 5px 8px; background: var(--editor-surface); border-top: 1px solid var(--editor-line);
 }
 #bar > span { display: inline-flex; align-items: center; gap: 2px; }
 #bar .tool, #bar .width { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--editor-muted); }
-#bar .tool[aria-pressed="true"], #bar .width[aria-pressed="true"] { color: var(--editor-ink); background: var(--editor-soft); box-shadow: inset 0 0 0 1px var(--editor-line); }
+#bar .tool[aria-pressed="true"], #bar .width[aria-pressed="true"] { color: var(--editor-ink); background: var(--accent-soft, var(--editor-soft)); box-shadow: inset 0 0 0 1px var(--editor-line); }
 #bar .tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #bar .swatches { gap: 5px; padding: 5px 2px; }
 #bar .swatch { width: 17px; height: 17px; padding: 0; border: 2px solid var(--editor-surface); border-radius: 50%; }

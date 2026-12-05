@@ -1,6 +1,6 @@
 :root {
-  --accent: #3b82f6;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --frame-accent: var(--accent, #81e2c4);
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif);
 }
 * { box-sizing: border-box; }
 html, body {
@@ -9,14 +9,14 @@ html, body {
 }
 #sel {
   position: fixed;
-  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(8, 10, 14, .16);
+  box-shadow: 0 0 0 2px var(--frame-accent), 0 0 0 9999px rgba(8, 10, 14, .16), inset 0 0 0 1px #ffffff65;
 }
 #rec {
   position: fixed; display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 7px; border-radius: 5px;
-  background: rgba(15, 17, 21, .9); color: #f8fafc;
+  background: var(--surface, #202629); color: var(--text, #f2f3f3);
   font: 10px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
-  letter-spacing: .04em; border: 1px solid rgba(255, 255, 255, .12);
+  letter-spacing: .04em; border: 1px solid var(--border, #ffffff26);
 }
-#rec i { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .18); }
+#rec i { width: 6px; height: 6px; border-radius: 50%; background: var(--danger, #e06b65); box-shadow: 0 0 0 3px var(--danger-soft, #e06b652e); }
 #rec[hidden] { display: none; }
