@@ -1,0 +1,105 @@
+{
+  "id": "com.github.eNest.pic-bed",
+  "name": "图床管理",
+  "version": "0.0.1",
+  "description": "多图床管理与上传：S3 兼容、GitHub、SM.MS、WebDAV、Imgur 与自定义接口，相册浏览、链接格式与可选的云端同步删除，并可开启兼容 PicList 的本机上传服务。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "layouts": [
+      "shell"
+    ],
+    "default": "shell"
+  },
+  "category": "效率",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "permissions": [
+    "backend.node",
+    "service.listen",
+    "clipboard.readImage",
+    "clipboard.write",
+    "shell.openExternal"
+  ],
+  "backend": {
+    "entry": "backend/index.cjs",
+    "service": {
+      "name": "upload",
+      "setting": "serviceEnabled",
+      "defaultPort": 36677,
+      "loopbackOnly": true
+    }
+  },
+  "window": {
+    "width": 1120,
+    "height": 720,
+    "minWidth": 480,
+    "minHeight": 320
+  },
+  "features": [
+    {
+      "code": "main",
+      "title": "图床管理",
+      "explain": "管理多个图床、上传图片并浏览相册",
+      "cmds": [
+        "图床",
+        "图床管理",
+        "pic-bed",
+        "picbed",
+        "tc",
+        "tct",
+        "上传图片",
+        {
+          "type": "img",
+          "label": "上传这张图片到图床"
+        }
+      ]
+    },
+    {
+      "code": "upload",
+      "title": "上传剪贴板图片",
+      "explain": "把剪贴板里的图片上传到默认图床并复制链接",
+      "cmds": [
+        "上传剪贴板",
+        "粘贴上传",
+        "upload clipboard",
+        "scbj"
+      ]
+    },
+    {
+      "code": "settings",
+      "title": "图床管理设置",
+      "explain": "图床账号、链接格式与本机上传服务",
+      "cmds": [
+        "图床设置",
+        "图床管理设置",
+        "picbed settings"
+      ]
+    }
+  ],
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "opaque",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": [
+      "图床",
+      "上传",
+      "PicList",
+      "相册",
+      "Markdown"
+    ],
+    "readme": "assets/market/README.md",
+    "screenshots": [
+      "assets/market/screenshots/01-gallery-light.png",
+      "assets/market/screenshots/02-service-dark.png"
+    ]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5275/"
+  }
+}

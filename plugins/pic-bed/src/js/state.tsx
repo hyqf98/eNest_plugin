@@ -1,0 +1,153 @@
+/**
+ * 全局状态：图床配置、上传任务、服务状态、当前栏目。
+ *
+ * 原则：后端是状态的唯一来源。启动时拉一次快照，之后订阅后端事件，不轮询。
+ */
+
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { AppSettings, BedDefinition, BedDraft, UploadTask } from '../shared/contracts'
+import type { PluginServiceStatus } from '@enest/plugin-sdk'
+import type { BedView } from './api'
+import * as api from './api'
+
+export type NavId = 'upload' | 'gallery' | 'settings'
+export const PAGES: ReadonlyArray<{ id: NavId; label: string }> = [
+  { id: 'upload', label: '上传' },
+  { id: 'gallery', label: '相册' },
+]
+
+export interface AppState {
+  ready: boolean
+  bootError: string
+  beds: BedView[]
+  settings: AppSettings
+  definitions: BedDefinition[]
+  /** 上传任务按发起时间倒序 */
+  tasks: UploadTask[]
+  /** 进行中（排队 / 读取 / 上传中）的任务数 */
+  activeCount: number
+  service: PluginServiceStatus | null
+  nav: NavId
+  setNav: (nav: NavId) => void
+  /** 上次进入设置时停留的面板：从子页返回时回到原处 */
+  settingsPanel: string
+  setSettingsPanel: (panel: string) => void
+  reloadConfig: () => Promise<void>
+  saveConfig: (bed: BedDraft) => Promise<void>
+  /** 只改偏好，不碰图床列表 */
+  saveSettings: (patch: Partial<AppSettings>) => Promise<void>
+  removeBed: (id: string) => Promise<string[]>
+  notify: (body: string, level?: 'info' | 'success' | 'warn' | 'error') => void
+  defaultBed: BedView | undefined
+}
+
+const Context = createContext<AppState | null>(null)
+
+export function useApp(): AppState {
+  const value = useContext(Context)
+  if (!value) throw new Error('useApp 必须在 AppProvider 内使用')
+  return value
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  const [bootError, setBootError] = useState('')
+  const [beds, setBeds] = useState<BedView[]>([])
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [definitions, setDefinitions] = useState<BedDefinition[]>([])
+  const [tasks, setTasks] = useState<UploadTask[]>([])
+  const [service, setService] = useState<PluginServiceStatus | null>(null)
+  const [nav, setNav] = useState<NavId>('upload')
+  const [settingsPanel, setSettingsPanel] = useState('beds')
+
+  // 进度事件可能很密；内嵌视图里 requestAnimationFrame 不一定派发，用 setTimeout(0) 合并同一轮的更新
+  const pending = useRef(new Map<string, UploadTask>())
+  const scheduled = useRef(false)
+  const applyTask = useCallback((task: UploadTask) => {
+    pending.current.set(task.id, task)
+    if (scheduled.current) return
+    scheduled.current = true
+    window.setTimeout(() => {
+      scheduled.current = false
+      const batch = pending.current
+      pending.current = new Map()
+      setTasks(current => {
+        const map = new Map(current.map(item => [item.id, item]))
+        for (const [id, value] of batch) map.set(id, value)
+        return [...map.values()].sort((a, b) => (a.id < b.id ? 1 : -1))
+      })
+    }, 0)
+  }, [])
+
+  const reloadConfig = useCallback(async () => {
+    const config = await api.config.get()
+    setBeds(config.beds)
+    setSettings(config.settings)
+    setDefinitions(config.definitions)
+  }, [])
+
+  const notify = useCallback(async (body: string, level: 'info' | 'success' | 'warn' | 'error' = 'info') => {
+    await api.host.toast(body, level)
+  }, [])
+
+  useEffect(() => {
+    let disposed = false
+    const offs: Array<() => void> = []
+    void (async () => {
+      try {
+        await reloadConfig()
+        if (disposed) return
+        // 页面重新挂载时把后端里仍在进行的上传任务接上
+        const tasks = await api.upload.list().catch(() => [])
+        if (disposed) return
+        if (tasks.length) setTasks([...tasks].sort((a, b) => (a.id < b.id ? 1 : -1)))
+        offs.push(api.onUploadProgress(applyTask))
+        offs.push(api.host.onServiceChanged(status => { if (!disposed) setService(status) }))
+        // 冷启动按入口参数定位：从壳的设置页或 Quick 进来时直接落到对应栏目
+        const hostApi = window.enest || window.zapi
+        const code = hostApi?.getEnterCode?.()
+        if (code === 'settings') setNav('settings')
+        offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') setNav('settings') }) ?? (() => undefined))
+        setReady(true)
+        void api.host.serviceStatus().then(status => { if (!disposed) setService(status) }).catch(() => undefined)
+      } catch (error) {
+        if (!disposed) setBootError(error instanceof Error ? error.message : String(error))
+      }
+    })()
+    return () => {
+      disposed = true
+      for (const off of offs) { try { off() } catch { /* 已释放 */ } }
+    }
+  }, [applyTask, reloadConfig])
+
+  const activeCount = useMemo(() => tasks.filter(task => task.state === 'queued' || task.state === 'reading' || task.state === 'uploading').length, [tasks])
+  const defaultBed = useMemo(() => beds.find(bed => bed.id === settings?.defaultBedId) ?? beds[0], [beds, settings])
+
+  const value = useMemo<AppState>(() => ({
+    ready, bootError, beds, settings: settings ?? {
+      defaultBedId: '', linkFormat: 'markdown', customLinkTemplate: '![$fileName]($url)', autoCopy: true, naming: 'timestamp', deleteRemote: false
+    },
+    definitions, tasks, activeCount, service,
+    nav, setNav, settingsPanel, setSettingsPanel,
+    reloadConfig,
+    saveConfig: async bed => {
+      const result = await api.config.save(bed)
+      setBeds(result.beds)
+      setSettings(result.settings)
+    },
+    saveSettings: async patch => {
+      const result = await api.settingsApi.save(patch)
+      setSettings(result.settings)
+    },
+    removeBed: async id => {
+      const result = await api.config.removeBed(id)
+      setBeds(result.beds)
+      return result.releaseRefs
+    },
+    notify,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    defaultBed,
+  }), [ready, bootError, beds, settings, definitions, tasks, activeCount, service, nav, settingsPanel, reloadConfig, notify, defaultBed])
+
+  return createElement(Context.Provider, { value }, children)
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>图床管理 · 预览</title>
+    <!-- 预览入口：先装夹具（伪造 window.enest 并注入宿主真实外观令牌），再加载应用。生产包不含此页。 -->
+    <script type="module" src="./tests/preview-fixture.ts"></script>
+    <script type="module" src="./src/entry.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

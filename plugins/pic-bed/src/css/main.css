@@ -1,0 +1,288 @@
+/*
+ * 图床管理布局样式。约定：
+ * - 颜色、圆角、间距、字体、阴影全部读宿主主题变量，只有与宿主默认主题一致的兜底值；
+ * - 外壳对齐壳的工作区首页：没有左侧菜单列，也不重复左上角标题（壳的标签栏已标明当前插件）；
+ *   内容区顶部一条工具栏（下划线式页面分段），下面是撑满剩余高度的视图；
+ * - 设置是独立的一页，不经过工具栏；
+ * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局与少量组件外观。
+ */
+
+/* ---------------- 根与占满 ---------------- */
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+/* 插件自己的变量挂在 #root 上：所有视图都在它下面 */
+#root {
+  --pb-gap: var(--appearance-gap, 16px);
+  --pb-radius: var(--appearance-panel-radius, 24px);
+  --pb-card-radius: var(--appearance-card-radius, 18px);
+  --pb-ctl-radius: var(--appearance-control-radius, 10px);
+  --pb-row: 32px;
+  /*
+   * 文字层级与面板内边距取自壳的工作区与详情页。
+   * 全部跟随 --appearance-font-scale（壳设置里的字号缩放），和壳里一样随缩放变化：
+   *   页面标题 20 / 650   卡片标题 16 / 650   面板与分区标题 14 / 650   正文 14
+   *   次要文字 12.5       说明、标签 12       角标 11
+   */
+  --fs-page-title: calc(20px * var(--appearance-font-scale, 1));
+  --fs-card-title: calc(16px * var(--appearance-font-scale, 1));
+  --fs-section: calc(14px * var(--appearance-font-scale, 1));
+  --fs-body: var(--font-size-base, 14px);
+  --fs-secondary: calc(12.5px * var(--appearance-font-scale, 1));
+  --fs-caption: calc(12px * var(--appearance-font-scale, 1));
+  --fs-badge: calc(11px * var(--appearance-font-scale, 1));
+  --fw-medium: 500;
+  --fw-semibold: 650;
+  /* 卡片 / 面板的内边距与壳一致（18px） */
+  --pb-pad: 18px;
+  /*
+   * 宿主的外观变量里没有警告色（只有 accent / ok / danger 与它们的 -soft 派生色）。
+   * 按宿主默认主题的做法自己定义：浅色用琥珀、深色提亮，两种主题下对比度都不低于 4.5。
+   */
+  --pb-warn: #8a5a16;
+  --pb-warn-soft: rgba(138, 90, 22, .12);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  font-family: var(--font, "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif);
+  font-size: var(--font-size-base, 14px);
+  line-height: 1.5;
+  color: var(--text, #292c2e);
+  background: var(--bg, #f6f6f4);
+}
+
+:root[data-theme="dark"] #root {
+  --pb-warn: #d9a441;
+  --pb-warn-soft: rgba(217, 164, 65, .16);
+}
+
+@media (prefers-color-scheme: dark) {
+  /* 仅当宿主没有注入 data-theme 时生效；注入后以 data-theme 为准 */
+  :root:not([data-theme]) #root {
+    --pb-warn: #d9a441;
+    --pb-warn-soft: rgba(217, 164, 65, .16);
+  }
+}
+
+#root *, #root *::before, #root *::after { box-sizing: border-box; }
+
+/* 应用外壳与设置页：都占满整个内容区，自己不滚动，滚动交给里面的视图 */
+.pb-app,
+.pb-settings {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pb-app {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* 一页（工具栏 + 视图）：纵向排布，视图占满剩余高度 */
+.pb-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 20px 0;
+}
+
+.pb-view {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pb-boot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------------- 页头导航 ---------------- */
+/*
+ * 对齐壳的工作区首页：页头在内容区里面，透明底，下面一条细线，与下方视图间隔 16px。
+ * 只有一层页面导航（上传 / 相册），用下划线式分段；右侧是服务状态与设置入口。
+ */
+
+.pb-nav {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 0 16px;
+}
+
+/* 底线画在页面分段这一块上：分段撑满第一行的剩余宽度，线从左贯通到右 */
+.pb-nav-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  min-width: 0;
+  min-height: 36px;
+}
+
+.pb-seg {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 1px solid var(--border, rgba(41, 44, 46, .08));
+}
+
+.pb-seg-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-3, #82888b);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--pk-speed, 120ms) ease;
+}
+
+.pb-seg-item:hover { color: var(--text, #292c2e); }
+.pb-seg-item[aria-selected="true"] { color: var(--text, #292c2e); font-weight: 650; }
+
+.pb-seg-item[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent, #bd542b);
+}
+
+.pb-seg-item:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: -2px; border-radius: 6px; }
+
+.pb-nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.pb-nav-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pb-ctl-radius);
+  background: transparent;
+  color: var(--text-2, #666c70);
+  cursor: pointer;
+  transition: background var(--pk-speed, 120ms) ease, color var(--pk-speed, 120ms) ease;
+}
+
+.pb-nav-tool:hover { background: var(--surface-2, #eeefed); color: var(--text, #292c2e); }
+.pb-nav-tool:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
+
+/* 服务状态指示点：运行中才点亮 */
+.pb-dot {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3, #82888b);
+  opacity: .5;
+}
+
+.pb-dot.is-on {
+  background: var(--ok, #318469);
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+}
+
+/* ---------------- 通用：加载与空态 ---------------- */
+
+.pb-spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2, #666c70);
+  font-size: var(--fs-secondary);
+}
+
+.pb-spinner-ring {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border-strong, rgba(41, 44, 46, .16));
+  border-top-color: var(--accent, #bd542b);
+  border-radius: 50%;
+  animation: pb-spin .8s linear infinite;
+}
+
+@keyframes pb-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-spinner-ring { animation-duration: 1.6s; }
+}
+
+/* 空态垂直居中：用 margin-block:auto 吃掉剩余空间，不把容器本身拉高 */
+.pb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-block: auto;
+  padding: var(--pb-pad);
+  text-align: center;
+  color: var(--text-2, #666c70);
+}
+
+.pb-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: var(--pb-card-radius);
+  background: var(--accent-soft, rgba(189, 84, 43, .12));
+  color: var(--accent, #bd542b);
+}
+
+.pb-empty-title {
+  margin: 0 0 6px;
+  color: var(--text, #292c2e);
+  font-size: var(--fs-card-title);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -.02em;
+}
+
+.pb-empty-body {
+  margin: 0;
+  max-width: 420px;
+  font-size: var(--fs-secondary);
+  line-height: 1.6;
+}
+
+.pb-empty-action { margin-top: 16px; }
