@@ -2,7 +2,7 @@
   "id": "com.github.eNest.screen-assistant",
   "name": "屏幕助手",
   "version": "0.0.1",
-  "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、贴图和图片工具箱。",
+  "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、原位贴图和图片工具箱；贴图可识别文字并直接选中复制。",
   "author": "eNest Labs",
   "main": "index.html",
   "category": "媒体",
@@ -58,8 +58,8 @@
     {
       "code": "pin",
       "title": "贴图",
-      "explain": "贴图到桌面",
-      "cmds": ["贴图", "pin", "tt", "tietu"]
+      "explain": "管理桌面贴图，贴图内文字可直接选中复制",
+      "cmds": ["贴图", "取字", "文字识别", "pin", "tt", "tietu", "ocr"]
     },
     {
       "code": "tools",
@@ -104,7 +104,7 @@
   },
   "market": {
     "featured": true,
-    "tags": ["截图", "长截图", "录屏", "GIF", "贴图", "图片工具"],
+    "tags": ["截图", "长截图", "录屏", "GIF", "贴图", "文字识别", "图片工具"],
     "readme": "assets/market/README.md",
     "screenshots": [
       "assets/market/screenshots/01-main.png",

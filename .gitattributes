@@ -1,0 +1,4 @@
+# 随插件分发的模型与运行时是二进制：显式声明，避免 autocrlf 按启发式误判为文本后转换换行而损坏文件。
+*.onnx binary
+*.wasm binary
+*.ort binary

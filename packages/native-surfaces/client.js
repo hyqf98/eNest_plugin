@@ -91,17 +91,49 @@ export function createNativeSurfaces(host) {
       return await result.promise
     } finally { if (token.id) await close(token.id); if (selection === token) selection = null }
   }
+  // pin.html 是旧版贴图页，仅用于认出升级前已打开的贴图，新的贴图一律使用 pin-text.html。
+  const PIN_ENTRIES = [ASSETS + 'pin-text.html', ASSETS + 'pin.html']
+  /** 文字层是宿主之外生成的不可信数据：只保留定位所需的有限字段，并受初始数据上限约束。 */
+  const textLayer = value => {
+    if (!Array.isArray(value)) return null
+    const box = item => item && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(item[key])) && item.width > 0 && item.height > 0
+      ? { x: item.x, y: item.y, width: item.width, height: item.height } : null
+    let bytes = 0
+    const lines = []
+    for (const line of value.slice(0, 400)) {
+      if (!Array.isArray(line)) continue
+      const items = []
+      for (const item of line.slice(0, 200)) {
+        const rect = box(item)
+        const text = typeof item?.text === 'string' ? item.text.slice(0, 500) : ''
+        if (!rect || !text) continue
+        bytes += text.length * 3 + 64
+        if (bytes > 512 * 1024) return { lines, truncated: true }
+        items.push({ text, ...rect })
+      }
+      if (items.length) lines.push(items)
+    }
+    return { lines, truncated: false }
+  }
   const pin = {
     async open(input) {
       check()
       const dataUrl = String(input?.dataUrl || '')
       if (dataUrl.length > 32 * 1024 * 1024 || !/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(dataUrl)) throw new Error('贴图仅支持不超过 32 MB 的图片')
       const width = Math.max(80, Math.min(2048, Number(input.width) || 360))
-      const windowId = await open({ entry: ASSETS + 'pin.html', title: input.title || '贴图', transparent: true, alwaysOnTop: true,
-        resizable: true, movable: true, bounds: { x: input.x, y: input.y, width, height: Math.round(width * .75) }, data: { dataUrl, title: input.title || '贴图' } })
+      // 原位贴图：bounds 为桌面全局 DIP；尺寸小于宿主下限时由宿主抬到 80×60，图像仍按比例完整显示。
+      const placed = ['x', 'y', 'width', 'height'].every(key => Number.isFinite(input?.bounds?.[key])) && input.bounds.width > 0 && input.bounds.height > 0
+      const text = textLayer(input?.text)
+      const bounds = placed
+        ? { x: input.bounds.x, y: input.bounds.y, width: Math.max(80, Math.round(input.bounds.width)), height: Math.max(60, Math.round(input.bounds.height)) }
+        : { x: input.x, y: input.y, width, height: Math.round(width * .75) }
+      // 统一使用带工具条的贴图页：没有文字层时它同样提供复制图片、标注、保存与关闭。
+      const windowId = await open({ entry: ASSETS + 'pin-text.html', title: input.title || '贴图', transparent: true, alwaysOnTop: true,
+        resizable: true, movable: true, bounds, displayId: input.displayId, data: { dataUrl, title: input.title || '贴图', ...(text ? { text } : {}) } },
+        event => input?.onMessage?.(event))
       return { pinId: windowId }
     },
-    async list() { check(); return (await host.auxiliary.list()).filter(value => value.entry === ASSETS + 'pin.html').map(value => ({ pinId: value.windowId })) },
+    async list() { check(); return (await host.auxiliary.list()).filter(value => PIN_ENTRIES.includes(value.entry)).map(value => ({ pinId: value.windowId })) },
     async close(id) { const own = await pin.list(); return own.some(value => value.pinId === id) ? close(id) : false },
     async closeAll() { const own = await pin.list(); await Promise.all(own.map(value => close(value.pinId))); return own.length }
   }

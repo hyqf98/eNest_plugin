@@ -126,10 +126,10 @@ function layoutTools() {
 function configureTools() {
   if (!Object.hasOwn(actionLabels, action)) throw new Error('选区动作无效')
   const label = actionLabels[action]
-  const description = action === 'image' ? '截取当前画面' : `确认${label}范围`
+  const immediate = action === 'image'
   document.getElementById('confirm-label').textContent = label
-  confirmButton.title = `${description}（Enter）`
-  hint.textContent = `拖动选择区域 · Enter ${description} · Esc 取消`
+  confirmButton.title = immediate ? '截取当前画面（松开鼠标即截图）' : `确认${label}范围（Enter）`
+  hint.textContent = immediate ? '拖动选择区域，松开即截图 · Esc 取消' : `拖动选择区域 · Enter 确认${label}范围 · Esc 取消`
   if (action !== 'record') return
   const controls = document.getElementById('record-audio').content.cloneNode(true)
   audioButton = controls.querySelector('button')
@@ -235,6 +235,9 @@ function end(event) {
   if (rect && (rect.width < MIN_SIZE || rect.height < MIN_SIZE)) rect = null
   else if (rect) rect = displayRectInViewport(physicalBounds(), display, viewportBounds, viewport)
   draw()
+  // 普通截图松手即取图：贴图本身可以再移动和缩放，不必停在选框上等确认。
+  // 长截图与录屏要先定范围再开始采集，仍由确认按钮或 Enter 启动。
+  if (rect && action === 'image') void confirmSelection()
 }
 
 addEventListener('pointerdown', begin)

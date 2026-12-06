@@ -63,6 +63,17 @@ export function physicalDisplayBounds(display) {
   }
 }
 
+/** 把显示器内的设备像素矩形换算为桌面全局 DIP 矩形，供贴图窗口回到截图原位置。 */
+export function toDesktopBounds(bounds, display) {
+  const scale = Number(display?.scaleFactor) || 1
+  return {
+    x: (display?.bounds?.x || 0) + bounds.x / scale,
+    y: (display?.bounds?.y || 0) + bounds.y / scale,
+    width: bounds.width / scale,
+    height: bounds.height / scale
+  }
+}
+
 /** 控制条位置：优先选区右下外侧，放不下再依次上方/右侧/左侧，最后才重叠。 */
 export function barPosition(display, bounds) {
   const area = display.workArea || display.bounds

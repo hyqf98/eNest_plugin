@@ -52,7 +52,7 @@ test('facade is plugin-owned and idle: no auxiliary window, file stream or prelo
 test('pin controls stay in plugin assets and list/close only their own presentation entries', async t => {
   const f = fixture(t)
   const pin = await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', title: 'fixture' })
-  assert.equal(f.windows.get(pin.pinId).entry, PREFIX + 'pin.html')
+  assert.equal(f.windows.get(pin.pinId).entry, PREFIX + 'pin-text.html')
   assert.equal(f.windows.get(pin.pinId).alwaysOnTop, true)
   const other = await f.host.auxiliary.open({ entry: 'assets/other.html' })
   assert.deepEqual(await f.client.pin.list(), [pin])
@@ -60,6 +60,83 @@ test('pin controls stay in plugin assets and list/close only their own presentat
   assert.equal(await f.client.pin.closeAll(), 1)
   assert.equal(f.windows.has(other.windowId), true)
   await assert.rejects(f.client.pin.open({ dataUrl: 'https://example.invalid/image.png' }), /图片/)
+})
+
+test('pins opened before the selectable page still list and close as this plugin\'s pins', async t => {
+  const f = fixture(t)
+  // 升级前打开的贴图用的是旧版页面，宿主只按 entry 归属；它们必须仍可被列出与关闭，不留僵尸窗口。
+  const legacy = await f.host.auxiliary.open({ entry: PREFIX + 'pin.html' })
+  const current = await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture' })
+  assert.deepEqual((await f.client.pin.list()).map(pin => pin.pinId).sort(), [legacy.windowId, current.pinId].sort())
+  assert.equal(await f.client.pin.closeAll(), 2)
+  assert.equal(f.windows.size, 0)
+})
+
+test('pin.open without the text or bounds options opens the centred pin with the toolbar page', async t => {
+  const f = fixture(t)
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', title: 'fixture', width: 420 })
+  const options = f.windows.get('window-1')
+  // 没有文字层也用带工具条的页面，这样复制图片、标注、保存的行为对所有贴图一致。
+  assert.equal(options.entry, PREFIX + 'pin-text.html')
+  assert.deepEqual(options.bounds, { x: undefined, y: undefined, width: 420, height: 315 })
+  assert.deepEqual(options.data, { dataUrl: 'data:image/png;base64,fixture', title: 'fixture' })
+})
+
+test('pin.open places a selection back on the desktop in global DIP', async t => {
+  const f = fixture(t)
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', width: 420,
+    bounds: { x: -2460, y: -1240, width: 400, height: 300 } })
+  assert.deepEqual(f.windows.get('window-1').bounds, { x: -2460, y: -1240, width: 400, height: 300 })
+  // 宿主最小窗口为 80×60 DIP；过小的选区在这里先抬到下限，避免把 0 尺寸交给宿主。
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', bounds: { x: 10, y: 10, width: 12, height: 4 } })
+  assert.deepEqual(f.windows.get('window-2').bounds, { x: 10, y: 10, width: 80, height: 60 })
+  // 不完整的 bounds 不算原位贴图，退回居中，而不是把 NaN 交给宿主。
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', width: 420, bounds: { x: 10, width: 100 } })
+  assert.deepEqual(f.windows.get('window-3').bounds, { x: undefined, y: undefined, width: 420, height: 315 })
+})
+
+test('pin.open with a text layer uses the selectable page and routes its copy request to the owner', async t => {
+  const f = fixture(t)
+  const received = []
+  const { pinId } = await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', width: 420,
+    text: [[{ text: '订单号', x: 10, y: 20, width: 60, height: 22 }, { text: ' 2026', x: 74, y: 20, width: 48, height: 22 }], [{ text: '', x: 0, y: 60, width: 50, height: 20 }, null]],
+    onMessage: event => received.push(event) })
+  const options = f.windows.get(pinId)
+  assert.equal(options.entry, PREFIX + 'pin-text.html')
+  // 空文本与非法框被丢弃，坐标原样保留为原图像素。
+  assert.deepEqual(options.data.text, { lines: [[{ text: '订单号', x: 10, y: 20, width: 60, height: 22 }, { text: ' 2026', x: 74, y: 20, width: 48, height: 22 }]], truncated: false })
+  f.message(pinId, { type: 'copy', kind: 'text', text: '订单号 2026' })
+  await settle()
+  assert.deepEqual(received, [{ type: 'auxiliary.message', windowId: pinId, data: { type: 'copy', kind: 'text', text: '订单号 2026' } }])
+  // 工具条的复制图片、标注、保存不带文字层，同样要能到达所有者页面。
+  for (const data of [{ type: 'copy', kind: 'image' }, { type: 'annotate' }, { type: 'save' }]) f.message(pinId, data)
+  await settle()
+  assert.deepEqual(received.slice(1).map(event => event.data), [{ type: 'copy', kind: 'image' }, { type: 'annotate' }, { type: 'save' }])
+  // 取字贴图与普通贴图一样归入列表，可被统一关闭。
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture' })
+  assert.equal((await f.client.pin.list()).length, 2)
+  assert.equal(await f.client.pin.closeAll(), 2)
+})
+
+test('pin.open without onMessage still opens and ignores page messages', async t => {
+  const f = fixture(t)
+  const { pinId } = await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture' })
+  f.message(pinId, { type: 'copy', kind: 'image' })
+  await settle()
+  assert.equal(f.windows.has(pinId), true)
+})
+
+test('pin.open rejects non-array text and truncates oversized text layers instead of failing', async t => {
+  const f = fixture(t)
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', text: 'not a layer' })
+  assert.equal(f.windows.get('window-1').entry, PREFIX + 'pin-text.html')
+  // 非法文字层被整体丢弃，页面拿不到 text 字段而不是拿到一个坏结构。
+  assert.equal(Object.hasOwn(f.windows.get('window-1').data, 'text'), false)
+  const huge = Array.from({ length: 400 }, () => Array.from({ length: 200 }, () => ({ text: '字'.repeat(500), x: 0, y: 0, width: 10, height: 10 })))
+  await f.client.pin.open({ dataUrl: 'data:image/png;base64,fixture', text: huge })
+  const layer = f.windows.get('window-2').data.text
+  assert.equal(layer.truncated, true)
+  assert.ok(JSON.stringify(layer).length < 600 * 1024)
 })
 
 test('region early replies and close cancellation use the actual preload event shape', async t => {

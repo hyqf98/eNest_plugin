@@ -5,8 +5,9 @@ import { host } from './lib/env.js'
 import { useLibrary } from './lib/library.js'
 import { getThumb } from './lib/assets.js'
 import { loadImageElement, releaseAll } from './lib/blobs.js'
-import { loadDisplays, openAnnotate, openRegion, physicalDisplayBounds } from './lib/surfaces.js'
+import { loadDisplays, openAnnotate, openRegion, physicalDisplayBounds, toDesktopBounds } from './lib/surfaces.js'
 import { captureStill, startLongshot, startRecorder } from './lib/session.js'
+import { recognize } from './lib/ocr.js'
 import {
   canvasToBlob, dataUrlToBlob, extensionForMime, fileToDataUrl, mimeForExtension, writeBlob
 } from './lib/files.js'
@@ -22,11 +23,12 @@ import { PinsView } from './views/PinsView.jsx'
 import { SettingsDialog } from './views/SettingsDialog.jsx'
 
 const DEFAULT_SETTINGS = {
-  captureAction: 'annotate',
+  captureAction: 'pin',
   imageLimit: 200,
   recordAudio: false,
   gifFps: 10,
-  gifWidth: 480
+  gifWidth: 480,
+  pinOcr: true
 }
 
 const safeName = value => String(value || 'record').replace(/[\\/:*?"<>|]/g, '-').slice(0, 100)
@@ -151,11 +153,44 @@ export function App() {
     }
   }, [native])
 
-  const pinImage = useCallback(async (dataUrl, title) => {
+  /** 贴到桌面：默认识别图中文字，使贴图内的文字可被直接选中复制；传 bounds 时贴在截图原位置。
+   *  贴图页没有剪贴板与文件桥，复制、标注、保存都回传到这里执行。 */
+  const pinImage = useCallback(async (dataUrl, title, { bounds, item } = {}) => {
     if (!dataUrl) throw new Error('图片数据为空')
-    const result = await native.pin.open({ dataUrl, title: String(title || '贴图').slice(0, 80), width: 420 })
+    let text = null
+    if (settingsRef.current.pinOcr !== false) {
+      try { text = await recognize(dataUrl) } catch { /* 识别失败不影响贴图，按纯图片显示 */ }
+    }
+    const name = String(title || '贴图').slice(0, 80)
+    const annotate = async () => {
+      const display = displayRef.current
+      if (!display) return
+      await openAnnotate({ display, shotDataUrl: dataUrl, onSaved: result => libraryRef.current.addSaved({
+        kind: 'image', fileId: result.fileId, ext: 'png', name: `${name} 标注`,
+        width: result.width, height: result.height, bytes: result.bytes,
+        source: 'edit', ...(item ? { originId: item.id } : {})
+      }) }).catch(error => notify(error?.message || error, 'error'))
+    }
+    const result = await native.pin.open({
+      dataUrl, title: name,
+      ...(bounds ? { bounds, width: Math.round(bounds.width) } : { width: 420 }),
+      ...(text ? { text: text.lines } : {}),
+      onMessage: async event => {
+        if (event.type !== 'auxiliary.message') return
+        const message = event.data
+        try {
+          if (message?.type === 'copy' && message.kind === 'text') {
+            if (await host.clipboard.writeText(String(message.text || ''))) notify('已复制文字', 'success')
+          } else if (message?.type === 'copy' && message.kind === 'image') {
+            if (await host.clipboard.writeImage(dataUrl)) notify('已复制图片', 'success')
+          } else if (message?.type === 'annotate') await annotate()
+          else if (message?.type === 'save' && await host.shell.saveFile({ defaultName: safeName(`${name}.png`), dataUrl })) notify('已保存', 'success')
+        } catch (error) { notify(error?.message || error, 'error') }
+      }
+    })
     await refreshPins()
-    notify('已贴到桌面', 'success')
+    if (!text && settingsRef.current.pinOcr !== false) notify('未识别到文字，已按图片贴图', 'info')
+    else notify('已贴到桌面，可直接选中文字复制', 'success')
     return result
   }, [native, notify, refreshPins])
 
@@ -268,7 +303,7 @@ export function App() {
     return saved
   }, [])
 
-  const afterCapture = useCallback(async ({ item, shotDataUrl }, display, action) => {
+  const afterCapture = useCallback(async ({ item, shotDataUrl, bounds }, display, action) => {
     try {
       if (usesEditorWindow(action)) {
         const saved = await openAnnotate({
@@ -298,7 +333,8 @@ export function App() {
         await host.clipboard.writeImage(shotDataUrl)
         notify('已复制截图', 'success')
       } else if (action === 'pin') {
-        await pinImage(shotDataUrl, item.name)
+        // 选区坐标是该显示器内的设备像素，贴图窗口要的是桌面全局 DIP。
+        await pinImage(shotDataUrl, item.name, { item, ...(bounds ? { bounds: toDesktopBounds(bounds, display) } : {}) })
       } else {
         setEditorId(item.id)
       }
@@ -361,7 +397,7 @@ export function App() {
   const takeStill = useCallback(async (displayNow, bounds, action = settingsRef.current.captureAction, quickHidden = false) => {
     if (!quickHidden) await host.ui.dismissQuick()
     const shot = await captureStill({ display: displayNow, bounds, library: libraryRef.current })
-    const completion = afterCapture(shot, displayNow, action)
+    const completion = afterCapture({ ...shot, bounds }, displayNow, action)
     if (!usesEditorWindow(action)) await completion
   }, [afterCapture])
 
@@ -558,6 +594,12 @@ export function App() {
       if (stored.recordAudio === undefined && stored.withAudio !== undefined) merged.recordAudio = stored.withAudio === true
       setSettings(merged)
       setPrefsReady(true)
+      // 「标注」曾是默认值，那时贴图还不能落在原位取字；把它视同旧默认，一次性换成现在的默认动作并写回存储。
+      // 写回之后这里不再触发，用户之后在设置里选回「标注」会原样保留。
+      if (stored.captureAction === 'annotate' && DEFAULT_SETTINGS.captureAction !== 'annotate') {
+        setSettings({ ...merged, captureAction: DEFAULT_SETTINGS.captureAction })
+        void kitRef.current?.setPref?.('captureAction', DEFAULT_SETTINGS.captureAction)
+      }
     }).catch(() => setPrefsReady(true))
 
     const disposers = []

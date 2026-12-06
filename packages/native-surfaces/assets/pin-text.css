@@ -1,0 +1,36 @@
+/* 可取字贴图：图像在上层可见，透明文字层按原图坐标叠放，拖选得到的即图中文字。 */
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{cursor:text;user-select:text}
+#wrap{position:absolute;inset:0;overflow:hidden}
+img{position:absolute;left:0;top:0;max-width:100%;max-height:100%;box-shadow:0 8px 28px rgba(0,0,0,.35);border-radius:2px;image-rendering:auto;pointer-events:none;transform-origin:0 0}
+/* 文字层不绘制颜色，仅提供可命中的字形区域；选中高亮由 ::selection 呈现。 */
+#text{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;color:transparent;caret-color:transparent}
+.pin-line{position:absolute;left:0;top:0;width:100%;height:100%}
+.pin-word{position:absolute;white-space:nowrap;overflow:visible;letter-spacing:0;font-family:var(--font,system-ui,sans-serif);pointer-events:auto}
+.pin-word::selection{background:rgba(128,203,180,.45);color:transparent}
+#drag{position:absolute;left:0;right:0;top:0;height:18px;cursor:move}
+/* 拖动模式下不选字，整窗可拖；取字模式下顶栏让位给文字选择。 */
+body[data-selecting="false"]{cursor:move;user-select:none}
+body[data-selecting="false"] .pin-word{pointer-events:none}
+body[data-selecting="true"] #drag{-webkit-app-region:no-drag}
+body[data-selecting="false"] #drag{-webkit-app-region:drag}
+/* 工具条贴在图像下沿外侧；放不下时压在图像底部内侧。 */
+#bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border:1px solid var(--border, #ffffff26);border-radius:8px;background:var(--surface, #253036);box-shadow:0 6px 18px rgba(0,0,0,.35);opacity:0;transition:opacity .15s;-webkit-app-region:no-drag;z-index:1}
+body:hover #bar,body:focus-within #bar{opacity:1}
+button{height:24px;min-width:24px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--text, #f2f3f3);font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--surface-2, #37474e)}
+button[hidden]{display:none}
+#bar-mode{border-color:var(--accent, #80cbb4);color:var(--accent, #80cbb4)}
+#bar-close:hover{color:var(--danger, #ffb1a3)}
+button:focus-visible{outline:2px solid var(--accent, #80cbb4);outline-offset:2px}
+/* 状态提示放在上方，避免与下方的工具条重叠。 */
+#status{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--surface, #253036);color:var(--text, #f2f3f3);font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.3);-webkit-app-region:no-drag;pointer-events:none;z-index:1}
+#status[hidden]{display:none}
+#status.is-note .pin-spin{display:none}
+.pin-spin{width:12px;height:12px;border:2px solid var(--border-strong, #ffffff40);border-top-color:var(--accent, #80cbb4);border-radius:50%;animation:pin-spin .7s linear infinite}
+@keyframes pin-spin{to{transform:rotate(360deg)}}
+#menu{position:fixed;display:flex;flex-direction:column;gap:2px;padding:4px;border:1px solid var(--border, #ffffff26);border-radius:8px;background:var(--surface, #253036);box-shadow:0 8px 24px rgba(0,0,0,.4);-webkit-app-region:no-drag;z-index:2}
+#menu[hidden]{display:none}
+#menu button{text-align:left;padding:5px 10px;font-size:13px;border-radius:5px}
+#menu button:hover{background:var(--surface-2, #37474e)}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}.pin-spin{animation-duration:1.4s}}
