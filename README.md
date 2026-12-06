@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](https://github.com/hyqf98/eNest/blob/main/LICENSE)
 [![eNest Host](https://img.shields.io/badge/宿主-eNest%20%3E%3D0.0.1-6c5ce7?logo=electron&logoColor=white)](https://github.com/hyqf98/eNest/releases)
 [![Node](https://img.shields.io/badge/Node-%3E%3D22.12-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![Plugins](https://img.shields.io/badge/官方插件-47-ff7a1a)](#-插件目录)
+[![Plugins](https://img.shields.io/badge/官方插件-50-ff7a1a)](#-插件目录)
 
 **基于权限沙箱的插件化桌面壳 [eNest](https://github.com/hyqf98/eNest) 的官方插件市场。**
 
@@ -41,17 +41,19 @@
 
 目录展示插件源码。✅ 表示曾收录于已撤回的发行批次，不代表当前可下载。「图片工具箱」的功能已并入屏幕助手，该插件不再单独维护。
 
-### ⚡ 效率（13）
+### ⚡ 效率（15）
 
 | 插件 | 简介 |
 | --- | --- |
 | [<img src="plugins/anything/public/assets/market/icon.svg" width="20" alt=""> **Anything 文件搜索**](plugins/anything) ✅ | Spotlight / Everything 双引擎全盘即时搜索，关键词高亮、预览、定位、废纸篓 |
 | [<img src="plugins/calculator/public/assets/market/icon.svg" width="20" alt=""> **计算器**](plugins/calculator) ✅ | 科学计算、变量赋值、Ans 与内存寄存器、千分位与本地历史 |
+| [<img src="plugins/chinese-calendar/public/assets/market/icon.svg" width="20" alt=""> **中国日历**](plugins/chinese-calendar) | 农历、节气、干支与黄历宜忌，法定节假日调休与倒数，多城市天气 |
 | [<img src="plugins/clipboard/public/assets/market/icon.svg" width="20" alt=""> **剪贴板**](plugins/clipboard) ✅ | 文本/图片/文件历史，快捷回贴、变换工具条与暂存片段 |
 | [<img src="plugins/gantt/public/assets/market/icon.svg" width="20" alt=""> **甘特图**](plugins/gantt) | 项目计划多计划管理、拖拽改期、依赖连线、里程碑，导出 Excel / HTML |
 | [<img src="plugins/markdown/public/assets/market/icon.svg" width="20" alt=""> **Markdown 编辑器**](plugins/markdown) ✅ | Typora 式所见即所得、手绘风 Mermaid、图床上传与本地文件工作台 |
 | [<img src="plugins/password-book/public/assets/market/icon.svg" width="20" alt=""> **密码本**](plugins/password-book) ✅ | 本地加密密码管理：分类、搜索、强度提示、过期提醒、MCP 安全读写 |
 | [<img src="plugins/password-kit/public/assets/market/icon.svg" width="20" alt=""> **密码工具箱**](plugins/password-kit) ✅ | 随机密码/密码短语/PIN 生成，熵与破解时间估算，UUID 批量生成 |
+| [<img src="plugins/pic-bed/public/assets/market/icon.svg" width="20" alt=""> **图床管理**](plugins/pic-bed) | 多图床上传与相册：S3 兼容、GitHub、SM.MS、WebDAV、Imgur、自定义接口；可开启兼容 PicList 的本机上传服务 |
 | [<img src="plugins/pomodoro/public/assets/market/icon.svg" width="20" alt=""> **番茄钟**](plugins/pomodoro) ✅ | 主进程后台专注计时，长短休息、预设、完成提示音与统计 |
 | [<img src="plugins/sticky-notes/public/assets/market/icon.svg" width="20" alt=""> **备忘录**](plugins/sticky-notes) ✅ | 快速记录、Markdown 颜色筛选、标签整理、归档回收与备份 |
 | [<img src="plugins/sysguard/public/assets/market/icon.svg" width="20" alt=""> **进程与端口**](plugins/sysguard) ✅ | 进程/端口巡检仪表盘、双表联动、Top 进程与滚动趋势曲线 |
@@ -81,11 +83,12 @@
 | [<img src="plugins/ssh/public/assets/market/icon.svg" width="20" alt=""> **SSH管理**](plugins/ssh) ✅ | SSH 工作台：快速连接、终端、远程文件、资源进程、服务与隧道 |
 | [<img src="plugins/timestamp/public/assets/market/icon.svg" width="20" alt=""> **时间戳**](plugins/timestamp) ✅ | 时间戳/时区转换、多时区时钟、批量转换、日期加减与时间差 |
 
-### 🎨 设计（5）
+### 🎨 设计（6）
 
 | 插件 | 简介 |
 | --- | --- |
 | [<img src="plugins/ai-canvas/public/assets/market/icon.svg" width="20" alt=""> **AI 画布**](plugins/ai-canvas) ✅ | 手绘风节点画布编排文生图/图生图工作流，生成图自动入画廊 |
+| [<img src="plugins/color-cards/public/assets/market/icon.svg" width="20" alt=""> **配色卡**](plugins/color-cards) | 经典配色、渐变色卡、中日传统色与品牌配色离线浏览，按色值或名称检索、收藏与导出 |
 | [<img src="plugins/color-picker/public/assets/market/icon.svg" width="20" alt=""> **取色器**](plugins/color-picker) ✅ | 屏幕取色 HEX/RGB/HSL/OKLCH，和谐色生成与 WCAG 对比度检查 |
 | [<img src="plugins/drawboard/public/assets/market/icon.svg" width="20" alt=""> **画板**](plugins/drawboard) ✅ | 压感手绘与桌面标注：钢笔、图形、文字贴图，多页草稿与导出 |
 | [<img src="plugins/image-gen/public/assets/market/icon.svg" width="20" alt=""> **AI 生图**](plugins/image-gen) | 对话式生图：Images / Chat / Responses 三协议，会话流与预览库 |
@@ -113,7 +116,7 @@
 | [<img src="plugins/free-canvas/public/assets/market/icon.svg" width="20" alt=""> **自由画布**](plugins/free-canvas) | 在屏幕上框选区域，摆放自己的时钟、便签、待办、番茄钟、计算器与进程概览 |
 | [<img src="plugins/free-desktop/public/assets/market/icon.svg" width="20" alt=""> **自由桌面**](plugins/free-desktop) | 可退出的桌面工作区：文件收纳、便签、时钟与四边程序栏，需在插件内确认后才接管桌面 |
 
-> 未标注 ✅ 的插件（甘特图、AI 生图、媒体浏览、漫画屋、小说屋、影视仓、壁纸社、表情包、游戏盒子、自由画布、自由桌面）已在仓库可用，将随下个 Release 分发。
+> 未标注 ✅ 的插件（甘特图、中国日历、配色卡、图床管理、AI 生图、媒体浏览、漫画屋、小说屋、影视仓、壁纸社、表情包、游戏盒子、自由画布、自由桌面）已在仓库可用，将随下个 Release 分发。
 
 ## 🚀 快速开始
 
