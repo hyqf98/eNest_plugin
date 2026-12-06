@@ -16,6 +16,7 @@
   ],
   "consent": [
     "backend.node",
+    "service.listen",
     "clipboard.read",
     "clipboard.write",
     "clipboard.readImage",
