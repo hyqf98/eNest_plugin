@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: eNest 本体问题
+    url: https://github.com/hyqf98/eNest/issues/new/choose
+    about: eNest 的启动、窗口、安装更新、快捷键问题，请到宿主仓库反馈。
+  - name: 安全问题请私下反馈
+    url: https://github.com/hyqf98
+    about: 漏洞和权限绕过请勿公开发布，请联系维护者私下说明。
