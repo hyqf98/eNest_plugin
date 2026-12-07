@@ -12,15 +12,19 @@
  * - 需参考图的：带入后提示去添加图片；
  * - 含 [方括号] / {花括号} 占位的：带入后提示替换占位符。
  * - 配方：详情里先把槽位填好（每格有默认值），带入的是填完的完整提示词，不再让用户在几百字里找占位符。
+ *
+ * 工具条右侧另有「参考网站」：内置一批开源/免费的提示词与风格站点，点开由系统默认浏览器打开。
+ * 这里只存链接，不抓取对方内容（见 inspiration/references.mjs）。
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { loadInspirations, acquireImage, releaseImages, dropLegacyCache } from '../js/inspiration/index.mjs'
+import { REFERENCES, openReference } from '../js/inspiration/references.mjs'
 import { observeCover } from '../js/inspiration/viewport.mjs'
 import { DEFAULT_GIF_OPTIONS } from '../js/gifOutput.mjs'
 import { CATEGORY_LABELS, CATEGORIES, pick, renderPrompt } from '../js/recipes.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { useMasonry } from '../js/useMasonry.js'
-import { Dialog, DialogContent, DialogOverlay, DialogTitle } from '../ui/index.jsx'
+import { Dialog, DialogContent, DialogOverlay, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/index.jsx'
 import { CheckIcon, CopyIcon, ExternalLinkIcon, LightbulbIcon, SearchIcon, TrashIcon, XIcon } from '../ui/icons.jsx'
 
 const FILTERS = [
@@ -270,6 +274,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
         {source !== MINE && (
           <button type="button" className="ig-act-btn" disabled={loading} onClick={() => void load(true)}>刷新</button>
         )}
+        <ReferenceMenu toast={toast} />
       </div>
 
       {/* 分类行：只对配方/我的显示；一行放不下时横向滚动 */}
@@ -328,6 +333,50 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
           onDelete={source === MINE ? () => { onDeleteMine(detail); setDetail(null) } : null} />
       )}
     </div>
+  )
+}
+
+/**
+ * 参考网站：工具条右侧的入口，点开列出内置的提示词与风格站点。
+ * 用下拉菜单而不是对话框：看完一个站点回来还能接着点下一个，不必重新打开。
+ * 点站点名打开主地址并收起菜单；「源码」打开对应仓库，菜单保持展开。
+ * 打开失败（未授权、宿主不可用）给出提示，不静默失败。
+ */
+function ReferenceMenu({ toast }) {
+  const [open, setOpen] = useState(false)
+  const visit = async (url, name, closeAfter) => {
+    if (!(await openReference(url))) {
+      toast(`无法打开「${name}」的链接`, 'error')
+      return
+    }
+    if (closeAfter) setOpen(false)
+  }
+  return (
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="ig-act-btn" title="参考网站" aria-label="参考网站">
+          <ExternalLinkIcon size={13} />参考网站
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="ig-ref-menu" aria-label="参考网站" side="bottom" align="end">
+        <p className="ig-ref-head">提示词与风格参考站点，用默认浏览器打开</p>
+        {REFERENCES.map(ref => (
+          <div key={ref.id} className="ig-ref-item pk-menu-item">
+            <button type="button" className="ig-ref-main" title={ref.description} onClick={() => void visit(ref.url, ref.name, true)}>
+              <span className="ig-ref-name">{ref.name}</span>
+              <span className="ig-ref-desc">{ref.description}</span>
+            </button>
+            <span className="ig-ref-side">
+              <span className="ig-ref-license" title="内容许可">{ref.license}</span>
+              {ref.repo && (
+                <button type="button" className="ig-ref-repo" title="源码仓库" aria-label={`${ref.name} 的源码仓库`}
+                  onClick={() => void visit(ref.repo, ref.name, false)}>源码</button>
+              )}
+            </span>
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

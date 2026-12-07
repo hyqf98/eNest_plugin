@@ -2243,4 +2243,80 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 .ig-recipe-credit a { color: var(--ig-accent); text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, var(--ig-accent) 45%, transparent); }
 .ig-recipe-credit a:hover { border-bottom-style: solid; }
 
+/* ============================================================
+   参考网站：工具条右侧的下拉面板
+   ============================================================ */
+/* 外壳沿用 .pk-menu 的底色/描边/阴影，这里只定宽高：放得下「站点名 + 说明」两行。
+   选择器带满 .pk-menu.pk-menu-radix：pk-ui.css 在 main.css 之后加载，同为两级类名时它的
+   420px 上限会盖掉这里的值。高度上限比默认放宽——七条站点约 560px，卡在 420 会让后面的
+   条目要滚动才看得到；矮窗口下仍由 Radix 给的可用高度兜底滚动。 */
+.pk-menu.pk-menu-radix.ig-ref-menu {
+  min-width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: min(580px, var(--radix-dropdown-menu-content-available-height, calc(100dvh - 24px)));
+  padding: 6px;
+}
+.ig-ref-head {
+  margin: 4px 8px 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ig-muted);
+}
+/* 每行 = 左侧主按钮（占满）+ 右侧许可与源码；高亮态落在整行上 */
+.ig-ref-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  cursor: default;
+}
+.ig-ref-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: calc(var(--ig-r-control) - 4px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ig-ref-name { font-size: 12.5px; font-weight: 500; color: var(--ig-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 说明允许换到第二行：一行放不下就截断会丢掉「是什么站点」的关键信息，右侧的许可标签又占着宽度 */
+.ig-ref-desc {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ig-muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ig-ref-side { flex: none; display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; }
+.ig-ref-license {
+  font-size: 10.5px;
+  line-height: 1.6;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--ig-line);
+  color: var(--ig-muted);
+  white-space: nowrap;
+}
+.ig-ref-repo {
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  border-radius: calc(var(--ig-r-control) - 4px);
+  color: var(--ig-accent);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ig-ref-repo:hover { background: color-mix(in srgb, var(--ig-text) 7%, transparent); }
+
 .ig-act-btn.ig-act-danger:hover:not(:disabled) { color: var(--danger, #b44c50); background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent); }

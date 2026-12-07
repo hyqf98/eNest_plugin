@@ -12,7 +12,8 @@
   },
   "permissions": [
     "net.fetch",
-    "backend.node"
+    "backend.node",
+    "shell.openExternal"
   ],
   "net": {
     "allowInsecure": true
