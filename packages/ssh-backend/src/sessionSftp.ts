@@ -6,7 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import { basename } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type { SftpDownloadInput, SftpEntry, SftpListInput, SftpTransferResult, SftpUploadInput } from './contracts'
-import { resolveLocalDirectoryTarget, resolveLocalFileHandle, logInfo } from './hostBridge'
+import { resolveLocalDirectoryTarget, resolveLocalFileHandle, logInfo, logWarn } from './hostBridge'
 import { assertSessionCurrent, emitToPlugin, isSessionCurrent, ownedStep, requireSession, type SshSession } from './sessionCore'
 
 export async function getSftp(session: SshSession): Promise<SFTPWrapper> {
@@ -156,6 +156,7 @@ export async function sshSftpDownload(
     return { ok: true, remotePath, localPath, bytes: progress.transferred }
   } catch (error) {
     progress.error((error as Error).message)
+    logWarn('transfer', `download failed ${remotePath} after ${progress.transferred} bytes: ${(error as Error).message}`)
     return { ok: false, remotePath, localPath, error: (error as Error).message }
   }
 }
@@ -188,6 +189,7 @@ export async function sshSftpUpload(
     return { ok: true, localPath, remotePath, bytes: progress.transferred }
   } catch (error) {
     progress.error((error as Error).message)
+    logWarn('transfer', `upload failed ${remotePath} after ${progress.transferred} bytes: ${(error as Error).message}`)
     return { ok: false, localPath, remotePath, error: (error as Error).message }
   }
 }

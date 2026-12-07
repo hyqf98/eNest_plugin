@@ -268,8 +268,14 @@ export function App() {
         },
       })
       if (fileDigestHexRef.current) {
-        kitRef.current?.copy(fileDigestHexRef.current).catch(() => {})
-        kitRef.current?.toast('SHA-256 已算出并复制', 'success')
+        // kit.copy 成功时自己会弹「已复制」，这里只处理失败：
+        // 之前无论成败都补一句「已算出并复制」，剪贴板被拒时用户会以为值在里面。
+        void Promise.resolve(kitRef.current?.copy(fileDigestHexRef.current)).catch((error) => {
+          kitRef.current?.toast('SHA-256 已算出，但复制失败，请手动选中摘要复制', 'warn')
+          try {
+            void window.enest?.log?.write?.({ level: 'debug', source: 'copy', message: `摘要复制失败：${error?.message || error}` })?.catch?.(() => {})
+          } catch { /* 旧宿主无日志桥 */ }
+        })
       }
     } catch (e) {
       setFileResult({ text: '读取失败：' + e.message })

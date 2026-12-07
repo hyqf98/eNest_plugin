@@ -20,6 +20,7 @@ import {
   normalizeHistory,
   formatHistoryTime,
 } from '../js/core.mjs'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 
 const api = window.enest || window.zapi
 const FILE_LIMIT = 8 * 1024 * 1024
@@ -91,7 +92,7 @@ export function App() {
         const rows = pushHistory(prev, entry)
         clearTimeout(historyTimerRef.current)
         historyTimerRef.current = setTimeout(() => {
-          kitRef.current?.save(HISTORY_KEY, rows).catch(() => {})
+          kitRef.current?.save(HISTORY_KEY, rows).catch((e) => logDebug('history', `转换历史保存失败：${errorText(e)}`))
         }, 400)
         return rows
       })
@@ -489,7 +490,7 @@ export function App() {
                 variant="ghost"
                 onClick={() => {
                   setHistory([])
-                  kitRef.current?.save(HISTORY_KEY, []).catch(() => {})
+                  kitRef.current?.save(HISTORY_KEY, []).catch((e) => logDebug('history', `清空转换历史保存失败：${errorText(e)}`))
                 }}
               >
                 清空记录

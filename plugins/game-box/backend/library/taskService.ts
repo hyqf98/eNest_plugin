@@ -18,7 +18,7 @@ import type { CreateTaskRequest, Task } from '../contracts.ts'
 import { DownloadQueue } from '../downloader/queue.ts'
 import { ensureDir } from '../disk.ts'
 import { sanitizeSegment } from '../paths.ts'
-import { acquireActivity, resolveFileHandle } from '../runtime.ts'
+import { acquireActivity, logMessage, resolveFileHandle } from '../runtime.ts'
 import { flushStore, loadSettings, loadTasks, saveTasks, type StoredTask, type StoredTaskFile } from '../store.ts'
 import { newId } from '../util.ts'
 import { requireItem, setInstallInfo } from './items.ts'
@@ -396,6 +396,10 @@ export class TaskService {
       } else {
         task.state = 'failed'
         task.error = error instanceof Error ? error.message : String(error)
+      }
+      // 任务最终失败原本只写进任务卡的 error 字段：切走页面或重开插件后就查不到了。
+      if (task.state === 'failed' || task.state === 'install_failed') {
+        void logMessage('warn', 'task', `任务失败 ${task.id}: ${task.error ?? task.installError ?? '未知错误'}`)
       }
       for (const file of task.files) if (file.state === 'downloading') file.state = 'pending'
       tasks[index] = task

@@ -15,7 +15,7 @@ import type {
   ThumbResult,
   WallpaperItem,
 } from '@backend/contracts'
-import { resolveFileHandle, postEvent, acquireActivity, onShutdown } from '@backend/runtime'
+import { resolveFileHandle, postEvent, acquireActivity, onShutdown, logMessage } from '@backend/runtime'
 import { downloadToFile } from '@backend/net'
 import { pluginPaths, suggestedLibraryPath } from '@backend/paths'
 import { libraryStore, loadSettings, updateSettings } from '@backend/store'
@@ -345,6 +345,7 @@ async function runDownload(job: Job): Promise<void> {
     emit({ jobId: job.id, sourceId: job.item.sourceId, remoteId: job.item.remoteId, title: job.item.title, phase: 'done', percent: 100, libraryId: libraryItem.id })
   } catch (error) {
     const cancelled = job.controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')
+    if (!cancelled) void logMessage('warn', 'download', `下载失败 ${job.item.title}：${errorMessage(error)}`)
     emit({
       jobId: job.id,
       sourceId: job.item.sourceId,

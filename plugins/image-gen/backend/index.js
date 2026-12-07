@@ -70,6 +70,12 @@ function getWrite(writeId) {
 
 function cancelWrite(entry, error) {
   entry.error ??= error
+  // 后端此前零日志：写文件失败只把错误塞回渲染层，页面一关就查不到了。
+  // 关闭时的连锁取消不算故障，不记；其余写失败都留一条。
+  if (!closing) {
+    const message = error instanceof Error ? error.message : String(error)
+    void hostRequest('log.write', { level: 'warn', source: 'file-write', message: `写入失败 ${entry.path ?? ''}: ${message}` }).catch(() => {})
+  }
   entry.stream.destroy(entry.error)
 }
 

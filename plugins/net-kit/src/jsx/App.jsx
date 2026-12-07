@@ -863,7 +863,13 @@ export function App() {
         envStoreRef.current.names = Object.keys(envStoreRef.current.vars)
         historyRef.current.items = Array.isArray(hist) ? hist : []
         if (cols?.groups?.length) collectionsRef.current.groups = cols.groups
-      } catch { /* 首次运行无数据 */ }
+      } catch (error) {
+        // 「首次运行没有数据」与「读取失败」原本走同一分支：存储坏了用户会以为历史和环境变量全丢了。
+        kitInstance.toast?.('读取本地数据失败，本次以空数据启动（原有内容不会被覆盖）', 'warn')
+        try {
+          void window.enest?.log?.write?.({ level: 'warn', source: 'boot', message: `读取本地数据失败：${error?.message || error}` })?.catch?.(() => {})
+        } catch { /* 旧宿主无日志桥 */ }
+      }
       if (!alive) return
       setEnvNames([...envStoreRef.current.names])
       setEnvCurrent(envStoreRef.current.current)

@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_SETTINGS, LIMITS, type AppSettings, type SourceId } from './contracts.ts'
-import { storageGet, storageSet } from './runtime.ts'
+import { logMessage, storageGet, storageSet } from './runtime.ts'
 
 const KEYS = {
   settings: 'settings',
@@ -54,11 +54,23 @@ export function flushStore(): Promise<void> {
   return run
 }
 
+/**
+ * 落盘失败统一从这里报。任务列表、条目、设置都走这条路径，
+ * 之前失败被 `.catch(() => undefined)` 吞掉：用户重启后发现改动全没了，也查不到原因。
+ */
+function reportFlushFailure(scope: string, error: unknown): undefined {
+  void logMessage('warn', 'storage', `${scope} 落盘失败：${error instanceof Error ? error.message : String(error)}`)
+  return undefined
+}
+
 function write(key: string, value: unknown, immediate = false): void {
   pending.set(key, value)
-  if (immediate) { void flushStore().catch(() => undefined); return }
+  if (immediate) { void flushStore().catch(error => reportFlushFailure(key, error)); return }
   if (timers.has(key)) return
-  const timer = setTimeout(() => { timers.delete(key); void flushStore().catch(() => undefined) }, DEBOUNCE_MS)
+  const timer = setTimeout(() => {
+    timers.delete(key)
+    void flushStore().catch(error => reportFlushFailure(key, error))
+  }, DEBOUNCE_MS)
   timer.unref?.()
   timers.set(key, timer)
 }

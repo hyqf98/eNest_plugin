@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { logWarn } from '@enest/plugin-kit/log'
 import '@enest/plugin-kit/tool-settings.css'
 import { fmtBytes, fmtTime, fmtRemain } from '../js/util.mjs'
 import { loadHistory, pushHistory, recordFromShare, historyLine, historyMeta } from '../js/history.mjs'
@@ -168,7 +169,7 @@ export function App() {
     const next = pushHistory(historyRef.current, recordFromShare(done))
     if (mountedRef.current) setHistory(next)
     historyRef.current = next
-    await kit.save('history', { v: 2, entries: next }).catch(() => {})
+    await kit.save('history', { v: 2, entries: next }).catch((error) => { void logWarn('history', `分享历史保存失败：${error?.message ?? error}`) })
   }, [])
 
   /* —— 停止轮询与订阅（等价原 stopTick） —— */
@@ -209,6 +210,8 @@ export function App() {
         if (event.shareId !== started.shareId) return
         const message = event.reason === 'expired' ? '分享已到期，自动关闭'
           : event.reason === 'backend exited' ? '分享后端已退出，分享已停止' : '分享已停止'
+        // 非到期停止对用户只显示「分享已停止」，这里把真实原因留进运行日志便于排查服务故障。
+        if (event.reason !== 'expired') void logWarn('share-stopped', `分享停止，原因：${event.reason || '未知'}`)
         finishShareRef.current?.(message, event.status)
       })
       let checking = false
@@ -275,7 +278,7 @@ export function App() {
     setDeviceName(value)
     clearTimeout(nameTimerRef.current)
     nameTimerRef.current = setTimeout(() => {
-      void kitRef.current?.save('deviceName', value.trim().slice(0, 24)).catch(() => {})
+      void kitRef.current?.save('deviceName', value.trim().slice(0, 24)).catch((error) => { void logWarn('prefs', `设备名保存失败：${error?.message ?? error}`) })
     }, 400)
   }, [])
 
@@ -286,7 +289,7 @@ export function App() {
         if (!dir) return
         const next = dir.displayPath || dir.name || '已选择的目录'
         setRecvDir(next)
-        await kitRef.current?.save('recvDir', next).catch(() => {})
+        await kitRef.current?.save('recvDir', next).catch((error) => { void logWarn('prefs', `接收目录偏好保存失败：${error?.message ?? error}`) })
         kitRef.current?.toast('已记住接收目录', 'success')
       })
       .catch((error) => kitRef.current?.toast(error.message, 'error'))
@@ -499,7 +502,7 @@ export function App() {
                 onClick={async () => {
                   setHistory([])
                   historyRef.current = []
-                  await kitRef.current?.save('history', { v: 2, entries: [] }).catch(() => {})
+                  await kitRef.current?.save('history', { v: 2, entries: [] }).catch((error) => { void logWarn('history', `清空历史保存失败：${error?.message ?? error}`) })
                 }}>清空</button>
             </div>
             <ul id="history-list" className="history-list">

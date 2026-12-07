@@ -194,7 +194,9 @@ async function currentMapForApp(app) {
       map[id] = spec
     }
     return map
-  } catch {
+  } catch (e) {
+    // 读失败按空表处理会让面板曾管理、现已关闭的条目留在目标配置里清不掉，至少留一条排查线索
+    console.warn(`[ccswitch] 读取 ${app} 现有 MCP 配置失败，本次同步按空表合并：`, e?.message || e)
     return {}
   }
 }

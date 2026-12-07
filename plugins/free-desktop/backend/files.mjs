@@ -45,7 +45,10 @@ export function createFiles(host,assertLive,emit){
     try{
       const entry={watcher:watch(ref.path,{persistent:false,recursive:false},()=>{clearTimeout(entry.timer);entry.timer=setTimeout(()=>emit('files.changed',{id:ref.id}),420)})}
       watchers.set(ref.id,entry);entry.watcher.once('error',()=>stopWatch(ref.id))
-    }catch{}
+    }catch(error){
+      // 建立监视失败后这个文件夹不再自动刷新，用户只觉得"内容不更新"。
+      console.warn(`[free-desktop] 无法监视文件夹 ${ref.id}：${error instanceof Error ? error.message : String(error)}`)
+    }
   }
   const bucket=id=>createHash('sha256').update(id).digest('hex').slice(0,2)
   async function loadReferences(){

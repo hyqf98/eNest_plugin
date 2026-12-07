@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createNativeSurfaces } from '@enest/native-surfaces'
+import { logDebug } from '@enest/plugin-kit/log'
 import { host } from './lib/env.js'
 import { useLibrary } from './lib/library.js'
 import { getThumb } from './lib/assets.js'
@@ -146,7 +147,8 @@ export function App() {
     try {
       const list = await native.pin.list()
       setPins(list)
-    } catch {
+    } catch (error) {
+      void logDebug('pin', `贴图列表拉取失败，已显示为空：${error instanceof Error ? error.message : String(error)}`)
       setPins([])
     } finally {
       setPinsLoading(false)

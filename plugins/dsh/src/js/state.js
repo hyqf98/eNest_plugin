@@ -107,7 +107,11 @@
         commit({ sessions })
         if (!state.currentSessionId && sessions.length) void loadSession(sessions[0].sessionId)
         return sessions
-      } catch {
+      } catch (error) {
+        // 扫描失败时静默返回旧列表，用户看到的是「会话没更新」；记一条便于排查。
+        try {
+          void window.enest?.log?.write?.({ level: 'debug', source: 'session', message: `会话列表扫描失败：${error?.message || error}` })?.catch?.(() => {})
+        } catch { /* 旧宿主无日志桥 */ }
         return state.sessions
       } finally {
         scanRequest = null

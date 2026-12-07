@@ -6,6 +6,7 @@
  * 业务核心 store.js / connection.js / vnc-session.js / rdp-session.js / novnc-loader.js 原样复用。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { logWarn } from '@enest/plugin-kit/log'
 import { MoreMenu } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { createNativeSurfaces } from '@enest/native-surfaces'
@@ -270,6 +271,7 @@ export function App() {
       })
       bump()
       if (!payload?.wasConnected) toast(`${profile.name}：${payload?.reason || '连接失败'}`, 'error')
+      else logWarn('session', `${profile.name}（${profile.host}:${profile.port}）连接断开：${payload?.reason || '未知原因'}`)
     })
 
     // 状态条命令

@@ -29,7 +29,15 @@ export function App() {
     let alive = true
     listFavorites().then(entries => {
       if (alive) setFavIds(new Set(entries.map(entry => entry.id)))
-    }).catch(() => {})
+    }).catch((error) => {
+      // 读失败原本静默变空：存了一堆收藏的用户会以为「没有收藏」。留一条日志便于排查。
+      try {
+        void Promise.resolve(window.enest?.log?.write({
+          level: 'warn', source: 'favorites',
+          message: `收藏列表读取失败：${error?.message || error}`
+        })).catch(() => {})
+      } catch { /* 旧宿主没有 log 桥 */ }
+    })
     return () => { alive = false }
   }, [])
 

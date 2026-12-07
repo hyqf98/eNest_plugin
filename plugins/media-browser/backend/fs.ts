@@ -7,6 +7,7 @@ import { readdir, rename, rm, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { childPath, issueDirectory, issueFile, parentOf, pathOf, relativePathOf, rootIdOf } from './entries.ts'
 import { listRoots, resolveInRoot } from './roots.ts'
+import { logMessage } from './runtime.ts'
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, type DeleteResult, type FolderNode, type MediaItem, type MediaKind, type MoveResult } from '../src/shared/contracts.ts'
 
 /** 单次目录读取的条目上限，防止超大目录把后端拖死 */
@@ -68,6 +69,16 @@ async function isLiveDirectory(rootId: string): Promise<boolean> {
   }
 }
 
+/** 目录读取失败按空快照处理；U 盘拔出、权限变化会让统计静默变 0，留 warn 便于对上「为什么计数是 0」 */
+async function readDirectoryOrWarn(rootId: string, relativePath: string): Promise<DirSnapshot | null> {
+  try {
+    return await readDirectory(rootId, relativePath)
+  } catch (error) {
+    void logMessage('warn', 'scan', `目录读取失败（按空处理）：${relativePath || '根目录'} — ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  }
+}
+
 /** 递归统计媒体数与子文件夹数；广度优先，到达走访上限即停 */
 async function countDeep(rootId: string, relativePath: string): Promise<{ media: number; folders: number }> {
   let media = 0
@@ -77,7 +88,7 @@ async function countDeep(rootId: string, relativePath: string): Promise<{ media:
   while (queue.length && visited < MAX_WALK_DIRS) {
     visited++
     const current = queue.shift()!
-    const snapshot = await readDirectory(rootId, current).catch(() => null)
+    const snapshot = await readDirectoryOrWarn(rootId, current)
     if (!snapshot) continue
     media += snapshot.files.length
     folders += snapshot.folders.length
@@ -96,7 +107,7 @@ export async function loadTree(): Promise<{ node: FolderNode; children: FolderNo
   const trees: { node: FolderNode; children: FolderNode[] }[] = []
   for (const root of listRoots()) {
     if (!(await isLiveDirectory(root.rootId))) continue
-    const snapshot = await readDirectory(root.rootId, '').catch(() => null)
+    const snapshot = await readDirectoryOrWarn(root.rootId, '')
     if (!snapshot) continue
     const children: FolderNode[] = []
     for (const folder of snapshot.folders.sort(byName)) {
@@ -213,6 +224,8 @@ export async function moveItems(sourceIds: string[], targetFolderId: string): Pr
       failures.push({ name: await safeNameOf(entryId), reason: messageOf(error) })
     }
   }
+  // 页面 toast 只显示第一项，完整清单进运行日志
+  if (failures.length) void logMessage('warn', 'move', `批量移动 ${failures.length} 个条目失败：${failures.map(f => `${f.name}（${f.reason}）`).join('；')}`)
   return { moved, failed: failures }
 }
 
@@ -252,6 +265,8 @@ export async function deleteItems(entryIds: string[]): Promise<DeleteResult> {
       failures.push({ name: await safeNameOf(entryId), reason: messageOf(error) })
     }
   }
+  // 页面 toast 只显示第一项，真删失败的完整清单进运行日志
+  if (failures.length) void logMessage('warn', 'delete', `批量删除 ${failures.length} 个条目失败：${failures.map(f => `${f.name}（${f.reason}）`).join('；')}`)
   return { deleted, failed: failures }
 }
 

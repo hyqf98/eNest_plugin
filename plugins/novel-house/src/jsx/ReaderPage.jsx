@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { call, saveHistoryEntry, saveProgress, loadSettings, SETTINGS_DEFAULTS } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 
@@ -69,7 +70,10 @@ export function ReaderPage({ params, onExit }) {
       if (!s?.chapters?.includes(chId)) {
         return call('cache.chapter', [sourceKey, bookId, chId, chTitle], { timeoutMs: 1_800_000 })
       }
-    }).catch(() => { /* 静默 */ })
+    }).catch((error) => {
+      // 自动缓存失败时用户以为已离线可读；后端 10 行/秒的上限也不适合记每次失败，用 debug。
+      logWarn('cache', `自动缓存失败 ${bookId}/${chId}: ${errorText(error)}`)
+    })
   }, [settings.autoCache, loading, error, paragraphs.length, sourceKey, bookId, chId, chTitle])
 
   /* ---------------- 历史与进度 ---------------- */
@@ -85,7 +89,10 @@ export function ReaderPage({ params, onExit }) {
         lastOffset: pct,
       })
       await saveProgress(sourceKey, bookId, { chId, chTitle: currentChapterTitle, offset: pct })
-    } catch { /* best effort */ }
+    } catch (error) {
+      // 进度写失败用户只会发现「重开退回上次位置」，留一条便于判断是存储还是源数据问题。
+      logWarn('progress', `阅读进度保存失败 ${bookId}/${chId}: ${errorText(error)}`)
+    }
   }, [sourceKey, bookId, chId, currentChapterTitle, info])
 
   // 滚动位置 → 进度百分比；防抖写历史
@@ -209,7 +216,11 @@ export function ReaderPage({ params, onExit }) {
     try {
       await call('cache.chapter', [sourceKey, bookId, chId, chTitle], { timeoutMs: 1_800_000 })
       setChapterCached(true)
-    } catch { /* 失败恢复按钮态 */ }
+    } catch (error) {
+      // 用户明确点了「缓存本章」，失败后只把按钮态恢复回去，不提示也不留痕。
+      logWarn('cache', `手动缓存失败 ${bookId}/${chId}: ${errorText(error)}`)
+      notifyError(error)
+    }
     finally { setChapterCaching(false) }
   }, [sourceKey, bookId, chId, chTitle])
 

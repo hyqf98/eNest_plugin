@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { onShutdown, requestHost } from './runtime.ts'
+import { onShutdown, requestHost, logMessage } from './runtime.ts'
 import { pathOf } from './entries.ts'
 import { mediaKindOf } from './fs.ts'
 import { extOf, generateThumb } from './thumbs.ts'
@@ -68,10 +68,17 @@ export function urlFor(kind: 't' | 'o' | 'v', entryId: string): string | null {
 export async function startMediaServer(): Promise<string> {
   if (server && origin) return origin
   const next = createServer((req, res) => { void handle(req, res) })
-  await new Promise<void>((resolve, reject) => {
-    next.once('error', reject)
-    next.listen(0, '127.0.0.1', () => { next.removeListener('error', reject); resolve() })
-  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      next.once('error', reject)
+      next.listen(0, '127.0.0.1', () => { next.removeListener('error', reject); resolve() })
+    })
+  } catch (error) {
+    // 监听失败时缩略图和原图全都加载不出来，用户只看到占位块；留一条持久日志便于定位
+    next.close()
+    void logMessage('warn', 'media-server', `媒体回环服务监听失败：${error instanceof Error ? error.message : String(error)}`)
+    throw error
+  }
   server = next
   origin = `http://127.0.0.1:${(next.address() as AddressInfo).port}`
   endpointToken = `media-browser-${randomUUID()}`

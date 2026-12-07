@@ -65,7 +65,11 @@ export async function loadDrafts() {
     }
     drafts.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
     return drafts
-  } catch { /* 首次或存储故障：给一张干净画布 */ }
+  } catch (error) {
+    // 读失败原本与「首次使用」走同一分支：存储故障时用户看到一张空白画布，
+    // 以为自己的所有画布没了。复用写失败的通路告知，不能再静默。
+    writeErrorHandler?.(`画布列表读取失败：${error instanceof Error ? error.message : error}`)
+  }
   return [newDraft('画布 1')]
 }
 

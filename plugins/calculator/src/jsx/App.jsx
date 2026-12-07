@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { calculate, formatNumber, parseAssignment, isVariableName } from '../js/core.mjs'
 import { TooltipProvider, MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 
 const VARS_KEY = 'calculator.vars.v1'
 const KEYS = [
@@ -107,7 +108,7 @@ export function App() {
     ansRef.current = value
     if (assign) {
       varsRef.current[assign.name] = value
-      kitRef.current?.save(VARS_KEY, varsRef.current).catch(() => {})
+      kitRef.current?.save(VARS_KEY, varsRef.current).catch((e) => logDebug('vars', `变量保存失败，重启后变量会丢失：${errorText(e)}`))
     }
     // Group separators are presentation only; continuation must remain a valid expression.
     const nextExpression = formatNumber(value, settingsRef.current.precision, { group: false })

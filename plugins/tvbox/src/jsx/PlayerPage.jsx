@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { logDebug } from '@enest/plugin-kit/log'
 import { call, saveHistoryEntry } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
 
@@ -44,7 +45,7 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
       episodeName: epName, episodeIndex: stateRef.current.episodeIndex,
       positionSec: positionSec || 0, durationSec: durationSec || 0,
       quality: resQualityRef.current || undefined,
-    }).catch(() => {})
+    }).catch(error => { void logDebug('history', `播放历史保存失败：${error instanceof Error ? error.message : String(error)}`) })
   }, [siteKey, siteName, vodId, vodName, cover, flags])
 
   /* 播放器就绪即写一次历史（确保「开始播放就进历史」，不依赖 30s 节流） */

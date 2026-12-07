@@ -170,6 +170,9 @@ function runMdfind(query: string, directory: string | undefined, collectCap: num
         reject(new Error(stderr.trim()))
         return
       }
+      // 有结果时 stderr 仍可能包含 Spotlight 索引异常等线索（如部分目录无法查询），
+      // 之前直接丢弃，排查 Spotlight 问题没有任何依据
+      if (stderr.trim()) console.warn(`[anything] mdfind stderr（有结果，已忽略）：${stderr.trim()}`)
       if (remainder) {
         const filePath = remainder.trim()
         if (filePath && !seen.has(filePath) && results.length < collectCap) {

@@ -245,7 +245,13 @@ export function createAgentBackend(options: BackendOptions) {
         if (context.protocolVersion !== 1 || ![context.appDataPath, context.packagePath, context.appExecPath].every(value => typeof value === 'string' && isAbsolute(value))) throw new Error('Native backend control protocol v1 is required; update eNest')
         service = createAgentConfigService({ homePath: options.homePath, appDataPath: String(context.appDataPath) })
         initialized = true
-      } catch (error) { initializationError = messageError(error); shutdown() }
+      } catch (error) {
+        initializationError = messageError(error)
+        // 初始化失败会让该后端直接退出，页面只会看到「后端不可用」。
+        // 这里用 console.error：宿主会接住插件后端进程的 error 输出并写进统一日志。
+        console.error(`[${options.pluginId}] backend init failed:`, initializationError)
+        shutdown()
+      }
       return
     }
     if (!Number.isSafeInteger(message.id) || Number(message.id) < 1) return

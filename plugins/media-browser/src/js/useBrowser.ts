@@ -3,6 +3,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import type { FolderNode, MediaItem, RootEntry } from '../shared/contracts'
 import { browser, roots, toast, type TreeRoot } from './api'
 import { applySelection } from './selection'
@@ -150,7 +151,10 @@ export function useBrowser() {
     if (!treeFiles.has(key)) {
       browser.folder(key, 0, TREE_FILE_LIMIT).then(page => {
         setTreeFiles(previous => new Map(previous).set(key, page.items))
-      }).catch(() => undefined)
+      }).catch(cause => {
+        // 树侧文件加载失败只表现为文件夹里没有文件，不报错；留 warn 说明真相
+        void logWarn('tree', `树侧文件列表加载失败：${node.name} — ${errorText(cause)}`)
+      })
     }
     // 根目录的直接子文件夹随 tree 一起下发，已经在 root.children 里；其它文件夹首次展开时拉取它的子文件夹
     if (node.depth === 0 || tree.some(root => root.expanded.has(key))) return

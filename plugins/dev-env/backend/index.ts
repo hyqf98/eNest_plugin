@@ -75,15 +75,22 @@ async function snapshot(args: unknown[]): Promise<unknown> {
   const custom = parseCustomList(argObject(args).custom)
   const families = await Promise.all(familyAdapters.map(async adapter => {
     let instances: EnvInstance[] = []
-    try { instances = await adapter.detect(custom) } catch { /* detect errors leave the family empty */ }
+    // 探测抛错与「确实没装」在界面上完全一样（都显示未安装），用户会误判环境缺失。
+    try { instances = await adapter.detect(custom) }
+    catch (error) { console.warn(`[dev-env] detect failed family=${adapter.family}: ${error instanceof Error ? error.message : String(error)}`) }
     return { family: adapter.family, label: adapter.label, instances, installed: instances.length > 0 }
   }))
   const managers = await Promise.all(packageManagerAdapters.map(async adapter => {
     let available = false
-    try { available = await adapter.available() } catch { /* probe failed */ }
+    try { available = await adapter.available() }
+    catch (error) { console.warn(`[dev-env] package manager probe failed id=${adapter.id}: ${error instanceof Error ? error.message : String(error)}`) }
     let prefix: string | undefined
     if (available && adapter.prefix) {
-      try { prefix = await adapter.prefix() } catch { prefix = undefined }
+      try { prefix = await adapter.prefix() }
+      catch (error) {
+        console.warn(`[dev-env] package manager prefix failed id=${adapter.id}: ${error instanceof Error ? error.message : String(error)}`)
+        prefix = undefined
+      }
     }
     return { id: adapter.id, label: adapter.label, available, prefix }
   }))

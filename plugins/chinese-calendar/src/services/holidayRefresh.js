@@ -88,4 +88,52 @@ export function mergeIntoCache(cache, result) {
   return next
 }
 
+/** 取宿主存储桥（插件私有 KV）；没有桥时退回 localStorage，浏览器预览也能用。 */
+function storageBridge() {
+  const host = globalThis.enest?.storage || globalThis.zapi?.storage
+  if (host?.get && host?.set) return { get: key => host.get(key), set: (key, value) => host.set(key, value) }
+  return {
+    get: async key => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null } catch { return null } },
+    set: async (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* 配额满或隐私模式 */ } }
+  }
+}
+
+/**
+ * 启动节假日刷新：先用缓存让今年数据立即生效，再后台拉当前年与下一年，成功即写回缓存。
+ * 每 12 小时一次；页面隐藏时跳过，避免无意义的后台请求。
+ * 任何失败都不抛出——内置表始终打底，联网只是补充。
+ */
+export async function startHolidayRefresh({ now = () => new Date() } = {}) {
+  const store = storageBridge()
+  let cache = null
+  try { cache = await store.get(HOLIDAY_STORAGE_KEY) } catch { cache = null }
+  // 先把上次缓存灌进覆盖表：联网失败时今年数据也不会退回内置表。
+  try { restoreOverrides(cache) } catch { /* 缓存损坏时用内置表 */ }
+
+  const run = async () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    try {
+      const result = await refreshHolidays({ now: now() })
+      // 失败年份只记录不打扰用户：下一年的文件在年中之前通常还不存在，属正常情况。
+      if (result.failed.length) {
+        try {
+          void globalThis.enest?.log?.write?.({
+            level: 'warn', source: 'holidays',
+            message: `节假日数据刷新失败年份：${result.failed.join(', ')}`
+          })?.catch?.(() => {})
+        } catch { /* 旧宿主无日志桥 */ }
+      }
+      if (!result.updated.length) return
+      cache = mergeIntoCache(cache, result)
+      await store.set(HOLIDAY_STORAGE_KEY, cache)
+    } catch { /* 网络或存储失败都静默：内置表兜底 */ }
+  }
+
+  void run()
+  const timer = setInterval(() => void run(), REFRESH_INTERVAL_MS)
+  // 页面卸载时清掉定时器，避免插件关闭后仍在轮询。
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => clearInterval(timer), { once: true })
+  return () => clearInterval(timer)
+}
+
 export { HOLIDAY_STORAGE_KEY, REFRESH_INTERVAL_MS }

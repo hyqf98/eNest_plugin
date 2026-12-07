@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadImage, isFavorited, toggleFavorite } from '../js/api.js'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 
 /** 漫画封面图（经后端代理转 dataUrl；热门区/卡片复用） */
 export function CoverImage({ comic }) {
@@ -42,8 +43,9 @@ export function FavToggle({ comic, size = 'md' }) {
         sourceName: comic.sourceName || '',
       })
       setFaved(next)
-    } catch { /* ignore */ }
-    finally { setBusy(false) }
+    } catch (e) {
+      logWarn('favorite', `收藏切换失败（${comic.title}）：${errorText(e)}`)
+    } finally { setBusy(false) }
   }
   return (
     <button

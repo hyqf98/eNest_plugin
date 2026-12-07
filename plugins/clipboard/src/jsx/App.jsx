@@ -298,7 +298,9 @@ export function App() {
   // —— 暂存片段 ——
   const saveSnippets = (next) => {
     setSnippets(next)
-    return kitRef.current.save(SNIPPET_KEY, next).catch(() => {})
+    // 不再吞错误：调用方（run 包装）会把它变成可见提示。
+    // 原来这里 catch 掉，用户手动暂存的片段写失败时毫无反馈，重开就没了。
+    return kitRef.current.save(SNIPPET_KEY, next)
   }
   const saveCurrentSelection = () =>
     run(async () => {
@@ -327,8 +329,9 @@ export function App() {
       const next = snipDialog?.editingId
         ? stateRef.current.snippets.map((s) => (s.id === snipDialog.editingId ? normalized : s))
         : [normalized, ...stateRef.current.snippets].slice(0, SNIPPET_MAX)
+      // 先落盘再关对话框：保存失败时对话框还开着，catch 里能把错误显示出来。
+      await saveSnippets(next)
       setSnipDialog(null)
-      void saveSnippets(next)
     } catch (err) {
       setSnipDialog((prev) => ({ ...prev, error: err.message }))
     }
@@ -732,8 +735,10 @@ export function App() {
                       className="pk-btn pk-btn-ghost pk-btn-sm"
                       title="删除"
                       onClick={() => {
+                        // 删除失败要能看见：先落盘，成功才提示已删除。
                         void saveSnippets(snippets.filter((x) => x.id !== s.id))
-                        kitRef.current?.toast('已删除片段')
+                          .then(() => kitRef.current?.toast('已删除片段'))
+                          .catch((error) => kitRef.current?.toast(`删除失败：${error?.message || error}`, 'error'))
                       }}
                     >
                       ×

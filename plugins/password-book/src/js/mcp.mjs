@@ -148,7 +148,17 @@ const handlers = {
 export function registerPasswordBookMcp() {
   const api = window.enest || window.zapi
   if (!api?.mcp?.registerHandlers) return Promise.resolve(false)
-  return api.mcp.registerHandlers(handlers).then(() => true).catch(() => false)
+  return api.mcp.registerHandlers(handlers).then(() => true).catch((error) => {
+    // 注册失败时 AI 助手侧只表现为「没有这个工具」，插件侧原本毫无痕迹。
+    // 只记失败事实与错误文本，不碰任何密钥内容。
+    try {
+      void Promise.resolve(api.log?.write({
+        level: 'warn', source: 'mcp',
+        message: `MCP 工具注册失败：${error?.message || error}`
+      })).catch(() => {})
+    } catch { /* 旧宿主没有 log 桥 */ }
+    return false
+  })
 }
 
 void registerPasswordBookMcp()

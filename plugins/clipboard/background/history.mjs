@@ -135,7 +135,13 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
         } else await documentWrite([])
       }
       loaded = true
-    })().catch(error => { loading = null; throw error })
+    })().catch(error => {
+      // 加载/迁移失败会把「读不出历史」呈现成「没有历史」，Quick 冷启动等无 UI 场景没有任何提示；
+      // 后端 console 由宿主进程接管，这里留一条进程级日志供排查。
+      console.warn(`[clipboard] 历史加载失败（原有数据保留）：${error?.message || error}`)
+      loading = null
+      throw error
+    })
     await loading
   }
 

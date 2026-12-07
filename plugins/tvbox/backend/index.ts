@@ -117,7 +117,9 @@ onCookiePersist(() => {
   if (cookiePersistTimer) return
   cookiePersistTimer = setTimeout(() => {
     cookiePersistTimer = null
-    void store.set('cookies.jar', exportCookieJar()).catch(() => {})
+    void store.set('cookies.jar', exportCookieJar()).catch(error => {
+      console.warn('[tvbox] cookie jar persist failed:', error instanceof Error ? error.message : String(error))
+    })
   }, 300)
   cookiePersistTimer.unref?.()
 })
@@ -133,7 +135,9 @@ async function fetchTextCached(url: string): Promise<string> {
   const res = await rawFetch(normalizeUrl(url), { headers: { accept: '*/*' }, maxBytes: MAX_CONFIG_BYTES * 2 })
   if (res.status >= 400) throw new Error(`脚本下载失败 HTTP ${res.status}`)
   extMemCache.set(key, res.body)
-  void store.set(diskKey, res.body).catch(() => {})
+  void store.set(diskKey, res.body).catch(error => {
+    console.warn('[tvbox] script cache write failed:', error instanceof Error ? error.message : String(error))
+  })
   return res.body
 }
 
@@ -511,8 +515,14 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     if (site.type === 3) {
       const spider = await getSpider(site)
       const [homeRes, vodRes] = await Promise.all([
-        withTimeout(spider.invoke('home', true), 30_000, '首页加载超时').catch(() => null),
-        withTimeout(spider.invoke('homeVod'), 30_000, '推荐加载超时').catch(() => null),
+        withTimeout(spider.invoke('home', true), 30_000, '首页加载超时').catch(error => {
+          console.warn('[tvbox] spider home failed', site.key, error instanceof Error ? error.message : String(error))
+          return null
+        }),
+        withTimeout(spider.invoke('homeVod'), 30_000, '推荐加载超时').catch(error => {
+          console.warn('[tvbox] spider homeVod failed', site.key, error instanceof Error ? error.message : String(error))
+          return null
+        }),
       ])
       const home = plain(homeRes)
       const vods = plain(vodRes)
@@ -873,7 +883,11 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
       let useTypes = tops.length ? [tops[0]] : []
       // 探测壳：先拉大类，≤2 条则改用子类
       if (useTypes.length) {
-        const probe = await cms.category(useTypes[0].type_id, 1, {}).catch(() => null)
+        const probe = await cms.category(useTypes[0].type_id, 1, {}).catch((error: unknown) => {
+          // 探测失败与「这个站确实没内容」在界面上一样，都是空列表；留一条 warn 才能区分。
+          console.warn('[tvbox] category probe failed', site.key, useTypes[0].type_id, error instanceof Error ? error.message : String(error))
+          return null
+        })
         if (!probe || probe.list.length <= 2) {
           const subs = wanted.filter(t => t.parent)
           useTypes = subs.slice(0, 3)

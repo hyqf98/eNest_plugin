@@ -112,6 +112,13 @@ export class RdpBridgeService {
     this.detachScope = context.scope.addDisposer(() => this.dispose())
   }
 
+  /** 落一条运行日志。RDP 桥此前完全无日志：协商、握手失败只销毁桥，事后无从查起。 */
+  private log(level: 'info' | 'warn', message: string): void {
+    try {
+      void this.context.hostCall('log.write', { level, source: 'rdp', message: message.slice(0, 16_384) }).catch(() => {})
+    } catch { /* 宿主未就绪时不影响桥 */ }
+  }
+
   private assertCurrent(entry?: Bridge): void {
     if (this.disposed || !this.context.scope.isCurrent() || this.context.scope.signal.aborted || entry?.closed) throw new Error('RDP backend is closing')
   }
@@ -171,7 +178,11 @@ export class RdpBridgeService {
       tokens: SEND_BURST, tokenTime: Date.now(), consumed: false, closed: false, activity: false, endpoint: false, expiresAt: 0
     }
     entry.server = net.createServer(client => this.accept(entry, client, origin))
-    entry.server.on('error', () => this.closeEntry(entry))
+    entry.server.on('error', (error) => {
+      // 本地桥端口出错会静默关掉整条连接，用户只看到「断了」。
+      this.log('warn', `本地桥服务出错 ${entry.host}:${entry.port}: ${error instanceof Error ? error.message : String(error)}`)
+      this.closeEntry(entry)
+    })
     this.bridges.set(entry.id, entry)
     try {
       await this.context.hostCall('activity.acquire', { token: entry.id, reason: 'Remote Desktop RDP connection' })
@@ -272,7 +283,12 @@ export class RdpBridgeService {
           entry.buffer = Buffer.concat([entry.buffer, chunk])
         }
         this.consume(entry)
-      } catch { if (upgraded) this.closeEntry(entry); else client.destroy() }
+      } catch (error) {
+        // 帧协议错误：TLS 升级后断开等于连接中断，升级前断开是协议不匹配，两者原因不同要能区分。
+        this.log('warn', `${upgraded ? 'TLS 通道' : '握手前'}帧处理失败 ${entry.host}:${entry.port}: ${error instanceof Error ? error.message : String(error)}`)
+        if (upgraded) this.closeEntry(entry)
+        else client.destroy()
+      }
     })
   }
 
@@ -307,7 +323,13 @@ export class RdpBridgeService {
         const request = parseRdpCleanPathRequest(payload)
         entry.phase = 'negotiating'
         // The renderer's DER destination is not a routing authority; only rdp.open owns it.
-        void this.negotiate(entry, request.x224ConnectionRequest).catch(() => this.failEntry(entry))
+        void this.negotiate(entry, request.x224ConnectionRequest).catch((error) => {
+          // X.224 协商 / TLS 握手 / 证书确认任一步失败都会直接销毁桥，
+          // 用户只看到一次 toast；这里留下目标与原因。
+          const reason = error instanceof Error ? error.message : String(error)
+          this.log('warn', `协商失败 ${entry.host}:${entry.port}: ${reason}`)
+          this.failEntry(entry)
+        })
       } else if (entry.phase === 'negotiating') {
         if (entry.pending.length >= 256 || entry.pendingBytes + payload.length > MAX_HANDSHAKE_BYTES) throw new Error('RDP pre-approval buffer exceeded')
         entry.pending.push(payload)

@@ -29,7 +29,11 @@ export function createSession(context,host,emit,assertLive){
     const line=JSON.stringify({op,screen,...fields})+'\n';if(desk.child.stdin.writableLength>12*1024*1024){void end(desk,'桌面未响应，已恢复系统桌面');return}desk.child.stdin.write(line)
   }
   function display(desk,id){if(!desk.state||!desk.screens.some(screen=>screen.id===id))return;const blocks=desk.state.layout.blocks.filter(block=>homeScreen(block.screen,desk.screens)===id),listings={};for(const block of blocks)if(Object.hasOwn(desk.state.listings,block.id))listings[block.id]=desk.state.listings[block.id];send(desk,'render',{state:{layout:{...desk.state.layout,blocks},listings,screens:desk.screens,screen:id,running:true,regions:regionMenu,compact:desk.state.compact,appearance:desk.state.appearance}},id)}
-  function finish(desk,reason){if(desk.finished)return;desk.finished=true;clearTimeout(desk.startTimer);clearTimeout(desk.renderTimer);clearTimeout(desk.stopTimer);for(const pending of desk.requests.values())clearTimeout(pending.timer);desk.requests.clear();if(current===desk)current=null;desk.rejectStart(new Error(reason));emit('desktop.status',{active:false,session:desk.id,reason});desk.resolveExit();if(desk.child.pid&&desk.tracked)void host('process.untrack',{pid:desk.child.pid}).catch(()=>{});void host('activity.release',{token:desk.token}).catch(()=>{})}
+  function finish(desk,reason){if(desk.finished)return;desk.finished=true;clearTimeout(desk.startTimer);clearTimeout(desk.renderTimer);clearTimeout(desk.stopTimer);for(const pending of desk.requests.values())clearTimeout(pending.timer);desk.requests.clear();if(current===desk)current=null;desk.rejectStart(new Error(reason));emit('desktop.status',{active:false,session:desk.id,reason});
+    // 用户正常退出接管时不记；其余原因（进程崩溃、通道断开、无显示服务等）都要留痕，
+    // 否则事后无法回答「桌面为什么自己退了」。
+    if(!/^(已恢复系统桌面|未启用接管|接管已取消)/.test(reason))console.warn(`[free-desktop] 接管结束：${reason}`);
+    desk.resolveExit();if(desk.child.pid&&desk.tracked)void host('process.untrack',{pid:desk.child.pid}).catch(()=>{});void host('activity.release',{token:desk.token}).catch(()=>{})}
   async function end(desk,reason='已恢复系统桌面'){
     if(!desk||desk.finished)return;if(!desk.retiring){desk.retiring=true;desk.reason=reason;desk.child.stdin.end();const soft=setTimeout(()=>desk.child.kill('SIGTERM'),220),hard=setTimeout(()=>desk.child.kill('SIGKILL'),1300);soft.unref();hard.unref();desk.exited.then(()=>{clearTimeout(soft);clearTimeout(hard)})}await desk.exited
   }

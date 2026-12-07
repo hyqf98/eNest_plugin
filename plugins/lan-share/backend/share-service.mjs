@@ -67,12 +67,14 @@ function snapshot(entry) {
 }
 
 /** All sharing policy lives here; the host only supplies selected-file capabilities. */
-export function createLanShareService({ hostRequest, emit, listenHost = '0.0.0.0',
+export function createLanShareService({ hostRequest, emit, log, listenHost = '0.0.0.0',
   now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, interfaces = networkInterfaces } = {}) {
   const shares = new Map(), completed = new Map(), starts = new Set()
   let closed = false, shutdown, activeTransfers = 0
   const assertOpen = () => { if (closed) throw new Error('plugin backend is closing') }
   const publish = (event, data) => { if (!closed) emit(event, data) }
+  /** 传输类失败只回给手机端 HTTP 状态，本机侧原本什么都不留；统一从这里落一条日志。 */
+  const reportFailure = (message) => { try { log?.(message) } catch { /* 日志失败不影响传输 */ } }
   const closeFile = token => hostRequest('files.close', { token })
   async function closeFiles(files) {
     const failures = []
@@ -179,7 +181,10 @@ export function createLanShareService({ hostRequest, emit, listenHost = '0.0.0.0
       }
       await pipeline(Readable.from(blocks(), { objectMode: false, highWaterMark: READ_CHUNK_BYTES }), res, { signal: controller.signal })
       if (!range.partial && !entry.stopped && res.writableFinished) entry.downloads++
-    })().catch(() => {
+    })().catch((error) => {
+      // 文件读超时、句柄被撤销、连接中断都在这里；手机端只收到 410 或断流，
+      // 本机侧原本没有任何记录，事后无法判断是文件变了还是传输被打断。
+      reportFailure(`download failed ${file?.name || 'file'}: ${error instanceof Error ? error.message : String(error)}`)
       if (!res.headersSent) send(410, 'selected file changed or unavailable')
       else res.destroy()
     }).finally(() => {
@@ -235,10 +240,20 @@ export function createLanShareService({ hostRequest, emit, listenHost = '0.0.0.0
         server.listen(0, listenHost, () => { server.removeListener('error', reject); resolve() })
       })
       assertOpen()
-      server.on('error', () => { void stopEntry(entry, 'server failed').catch(() => {}) })
+      server.on('error', (error) => {
+        // 端口被占用、socket 异常等：分享会直接停掉，用户只看到「已停止」，原因必须留痕。
+        reportFailure(`share server failed: ${error instanceof Error ? error.message : String(error)}`)
+        void stopEntry(entry, 'server failed').catch(stopError => {
+          reportFailure(`share stop after server failure also failed: ${stopError instanceof Error ? stopError.message : String(stopError)}`)
+        })
+      })
       entry.port = server.address().port
       shares.set(entry.shareId, entry)
-      entry.timer = setTimer(() => { void stopEntry(entry, 'expired').catch(() => {}) }, minutes * 60_000)
+      entry.timer = setTimer(() => {
+        void stopEntry(entry, 'expired').catch(error => {
+          reportFailure(`share stop on expiry failed: ${error instanceof Error ? error.message : String(error)}`)
+        })
+      }, minutes * 60_000)
       entry.timer.unref?.()
       return snapshot(entry)
     } catch (error) {

@@ -93,6 +93,10 @@ async function translate(q, src, tgt, engine) {
     if (String(e.message).includes('permission denied')) throw e
     if (src === 'auto')
       throw Error('Google 暂时不可用。请选择源语言后，可使用 MyMemory 重试。')
+    // 降级到 MyMemory 是用户看不到的决策：记一条便于判断 Google 是暂时抖动还是持续不可用。
+    try {
+      void Promise.resolve(api?.log?.write?.({ level: 'info', source: 'engine', message: `Google 不可用，已降级 MyMemory：${e?.message || e}` }))?.catch?.(() => {})
+    } catch { /* 旧宿主无日志桥 */ }
     return mymemory(q, src, tgt)
   }
 }

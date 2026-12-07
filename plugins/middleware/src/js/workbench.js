@@ -6,6 +6,7 @@
  */
 import { commands, isComposing } from './commands.js'
 import api from './api.js'
+import { logError, errorText } from '@enest/plugin-kit/log'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
 import { renderAll, closeTaskTab, disposePanels, openSettings } from './tabs.js'
@@ -122,8 +123,9 @@ async function boot() {
 }
 
 function fatal(e) {
-  // boot 崩溃也要保证基本可读
+  // boot 崩溃也要保证基本可读；渲染页 console 宿主不采集，经 kit 日志桥持久化一份
   console.error('[middleware] boot failed:', e)
+  void logError('boot', `工作台启动失败：${errorText(e)}`)
   const root = document.getElementById('page-host')
   root?.replaceChildren(emptyState('插件启动失败', { hint: String(e?.message ?? e), role: 'alert' }))
 }

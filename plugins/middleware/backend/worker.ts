@@ -256,7 +256,12 @@ export function createMiddlewareBackend(options: WorkerOptions) {
           } })
           if (typeof context.pageOrigin === 'string') viewHost = createWorkbenchViewHost({ runtime: extensions, host, pageOrigin: context.pageOrigin, assertCurrent, onClose: token => { viewSessions.delete(token) } })
         }
-      } catch { void shutdown() }
+      } catch (error) {
+        // 初始化失败会直接关掉后端：页面只看到「后端不可用」，不记下来就完全无从排查。
+        // console.error 会被宿主接住并写进统一日志。
+        console.error('[middleware] backend init failed:', error instanceof Error ? error.message : String(error))
+        void shutdown()
+      }
       return
     }
     if (!Number.isSafeInteger(message.id) || Number(message.id) < 1) return

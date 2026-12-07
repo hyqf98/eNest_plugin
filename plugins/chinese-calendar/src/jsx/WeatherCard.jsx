@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_CITIES, roundTemp } from '../services/weatherModel.js'
 import { searchCities } from '../services/weather.js'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 import { Cloud, Grip, Plus, Refresh, Search, X, ArrowUp, ArrowDown } from './icons.jsx'
 
 /** 城市行：拖把 + 名称 + 当前温度；拖拽排序，方向键微调 */
@@ -61,7 +62,8 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
     let cancelled = false
     const timer = setTimeout(async () => {
       setSearching(true)
-      try { if (!cancelled) setResults(await searchCities(keyword)) } catch { if (!cancelled) setResults([]) }
+      try { if (!cancelled) setResults(await searchCities(keyword)) }
+      catch (e) { if (!cancelled) { setResults([]); logDebug('weather', `城市搜索失败（${keyword}）：${errorText(e)}`) } }
       finally { if (!cancelled) setSearching(false) }
     }, 300)
     return () => { cancelled = true; clearTimeout(timer) }

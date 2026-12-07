@@ -1,4 +1,5 @@
 /** 插件自有辅助窗口：选区、范围框、录制/长截图控制条。 */
+import { logWarn } from '@enest/plugin-kit/log'
 import { host } from './env.js'
 import { StreamSink } from './files.js'
 
@@ -174,7 +175,8 @@ export async function openFrame({ display, bounds, recording = false }) {
       if (message?.__closed) handlers.delete(result.windowId)
     })
     return result.windowId
-  } catch {
+  } catch (error) {
+    void logWarn('capture', `范围框窗口打开失败（${recording ? '录制' : '长截图'}将在无范围框下继续）：${error instanceof Error ? error.message : String(error)}`)
     return ''
   }
 }

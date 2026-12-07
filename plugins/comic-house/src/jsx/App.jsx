@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useState } from 'react'
 import { call, loadHistory, loadFavorites } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { BrowsePage } from './BrowsePage.jsx'
 import { SourcesPage } from './SourcesPage.jsx'
 import { SettingsPage } from './SettingsPage.jsx'
@@ -74,13 +75,17 @@ function AppInner() {
   const refreshHistory = useCallback(async () => {
     try {
       setHistory(await loadHistory())
-    } catch { /* ignore */ }
+    } catch (e) {
+      logWarn('history', `阅读历史读取失败，列表显示为空：${errorText(e)}`)
+    }
   }, [])
 
   const refreshFavorites = useCallback(async () => {
     try {
       setFavorites(await loadFavorites())
-    } catch { /* ignore */ }
+    } catch (e) {
+      logWarn('favorite', `收藏列表读取失败，列表显示为空：${errorText(e)}`)
+    }
   }, [])
 
   useEffect(() => {

@@ -30,6 +30,7 @@ import {
   toggleMcpApp, resetMcpCache, syncToApp, importFromApp,
 } from '../js/mcp.js'
 import { listSessions, readSession, resumeCommand, exportMarkdown } from '../js/sessions.js'
+import { logWarn, logError, logDebug, errorText } from '@enest/plugin-kit/log'
 import { exportAll as exportSnapshotAll, importAll as importSnapshotAll } from '../js/snapshot.js'
 import { aggregate as aggregateUsage, drawDaily, drawHeatmap, fmtTokens, testEndpoint } from '../js/usage.js'
 import { PRESETS, instantiate } from '../js/presets.js'
@@ -353,9 +354,14 @@ export function App() {
 
   async function duplicateProvider(p) {
     const copy = { ...p, id: '', name: p.name + ' 副本', isDefault: false }
-    await upsertProvider(copy)
-    showToast('已复制 ' + p.name, 'success')
-    await renderProviders()
+    // 原来这里没有 try：持久化失败会变成未处理的 rejection，用户点了「复制」毫无反馈，也没存上。
+    try {
+      await upsertProvider(copy)
+      showToast('已复制 ' + p.name, 'success')
+      await renderProviders()
+    } catch (e) {
+      showToast('复制失败：' + AErrMsg(e), 'error')
+    }
   }
 
   function providerMenuItems(p, isCurrent, mode) {
@@ -439,7 +445,7 @@ export function App() {
           providerId: null,
           name: null,
         }, written)
-      } catch { /* 历史失败不影响切换 */ }
+      } catch (e) { logWarn('history', `切换历史写入失败：${errorText(e)}（回退将缺少该条记录）`) }
     }
     setModalDiff((m) => ({ ...m, open: false }))
     await renderProviders()
@@ -771,11 +777,16 @@ export function App() {
     })
     if (!ok) return
     await removeMcp(entry.id)
+    // 面板里已删掉，但应用配置文件里可能还留着。同步失败必须说出来，
+    // 否则两边长期不一致，用户以为删干净了。
+    const failedApps = []
     for (const appId of Object.keys(entry.apps || {})) {
       if (entry.apps[appId] && state.installed.has(appId)) {
-        try { await syncToApp(appId) } catch { /* best-effort */ }
+        try { await syncToApp(appId) }
+        catch (e) { failedApps.push(`${appId}: ${AErrMsg(e)}`) }
       }
     }
+    if (failedApps.length) showToast(`已从面板删除，但写入应用配置失败（${failedApps.join('；')}）`, 'error')
     await renderMcp()
   }
 

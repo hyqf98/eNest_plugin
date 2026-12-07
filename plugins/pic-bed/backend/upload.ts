@@ -6,7 +6,7 @@
  * 进度经 upload.progress 事件推给页面；取消靠 AbortController。
  */
 
-import { requestHost, postEvent } from './runtime.ts'
+import { requestHost, postEvent, logMessage } from './runtime.ts'
 import { providerOf } from './providers/index.ts'
 import { hex } from './sign.ts'
 import { http, readImageSize } from './http.ts'
@@ -192,6 +192,9 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
       const task = tasks.get(taskId)
       if (task) setTask({ ...task, state: controller.signal.aborted ? 'cancelled' : 'failed', error: message })
     }
+    // 常驻服务模式下页面可能没开，失败只存在于 HTTP 响应里；留一条持久记录。
+    // 用户主动取消不算故障，不记。
+    if (!controller.signal.aborted) void logMessage('warn', 'upload', `上传失败（bed=${input.bedId}）：${message}`)
     throw error instanceof ProviderError ? error : new ProviderError(message)
   } finally {
     if (taskId) aborts.delete(taskId)

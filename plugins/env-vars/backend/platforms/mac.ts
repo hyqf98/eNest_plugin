@@ -166,7 +166,9 @@ export async function deleteVar(name: string, settings: PluginSettings): Promise
   if (!split.managedVars.some(item => item.name === name)) {
     return { ok: false, note: '该变量不在 eNest 受管块中' }
   }
-  try { backupFile(target) } catch { /* 备份失败不阻断 */ }
+  // 删除变量会改写用户 shell 配置；备份失败说明原文件没有可回退的副本，必须留痕。
+  try { backupFile(target) }
+  catch (error) { console.warn(`[env-vars] 删除 ${name} 前备份 ${target} 失败：${error instanceof Error ? error.message : String(error)}`) }
   const next = split.managedVars.filter(item => item.name !== name)
   atomicWrite(target, mergeManaged(content, next))
   const notes: string[] = [`已从 ${target} 移除`]
@@ -206,7 +208,9 @@ export function restoreBackup(file: string): { ok: boolean } {
   assertWhitelisted(file, 'backup')
   if (!fs.existsSync(file)) throw new Error('备份文件不存在')
   if (fs.existsSync(target)) {
-    try { backupFile(target) } catch { /* 当前版备份失败仍允许恢复 */ }
+    // 恢复会用旧备份覆盖当前文件；覆盖前的备份失败意味着当前内容将不可回退。
+    try { backupFile(target) }
+    catch (error) { console.warn(`[env-vars] 恢复前备份当前 ${target} 失败，覆盖后无法回退：${error instanceof Error ? error.message : String(error)}`) }
   }
   fs.copyFileSync(file, target)
   return { ok: true }

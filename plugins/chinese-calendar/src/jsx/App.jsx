@@ -16,6 +16,7 @@ import { WeatherCard } from './WeatherCard.jsx'
 import { createWeatherStore } from '../services/weather.js'
 import { WidgetCard } from './WidgetCard.jsx'
 import { useWheelMonth } from './useWheelMonth.js'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 
 export const DEFAULTS = {
   weekStart: 1,                 // 0 周日 / 1 周一
@@ -130,7 +131,7 @@ export function App() {
     setSelected({ y: date.y, m: date.m, d: date.d })
   }
   const openExternal = async url => {
-    try { await api?.shell?.openExternal?.(url) } catch { /* 用户拒绝或宿主不支持时静默 */ }
+    try { await api?.shell?.openExternal?.(url) } catch (e) { logDebug('open', `外部链接打开失败（${url}）：${errorText(e)}`) }
   }
 
   return (

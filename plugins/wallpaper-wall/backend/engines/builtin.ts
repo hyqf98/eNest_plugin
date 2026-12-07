@@ -15,7 +15,7 @@ import type {
   EngineSettings,
   EngineStatus,
 } from '@backend/contracts'
-import { acquireActivity, postEvent, trackProcess, untrackProcess } from '@backend/runtime'
+import { acquireActivity, postEvent, trackProcess, untrackProcess, logMessage } from '@backend/runtime'
 import { ensurePluginPaths } from '@backend/paths'
 import { helperFileName, helperPathCandidates, helperTarget, resolveExistingHelper } from '@backend/paths'
 import { libraryStore, loadSettings } from '@backend/store'
@@ -161,6 +161,7 @@ export class BuiltinEngine implements EngineAdapter {
         this.session = null
         session.status = { state: 'error', engineId: this.descriptor.id, sessionId, message: `helper 退出（${code ?? 'unknown'}）${stderr.at(-1) ? `：${stderr.at(-1)}` : ''}` }
         postEvent('engine.status', session.status)
+        void logMessage('warn', 'engine', session.status.message ?? 'helper 异常退出')
         void session.releaseActivity()
         void rm(configPath, { force: true }).catch(() => {})
         if (child.pid) void untrackProcess(child.pid)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { logDebug } from '@enest/plugin-kit/log'
 import type {
   AppSettings,
   DiagnosticsReport,
@@ -122,10 +123,10 @@ export function App() {
         api.settings.get(),
       ])
       const [libraryValue, caps, rotationValue, scriptList] = await Promise.all([
-        api.library.list().catch(() => null),
-        api.wallpaper.capabilities().catch(() => null),
-        api.rotation.get().catch(() => null),
-        api.scripts.list().catch(() => []),
+        api.library.list().catch(error => { void logDebug('boot', `媒体库列表加载失败：${parseWallpaperError(error).message}`); return null }),
+        api.wallpaper.capabilities().catch(error => { void logDebug('boot', `引擎能力查询失败：${parseWallpaperError(error).message}`); return null }),
+        api.rotation.get().catch(error => { void logDebug('boot', `轮换设置读取失败：${parseWallpaperError(error).message}`); return null }),
+        api.scripts.list().catch(error => { void logDebug('boot', `源脚本列表加载失败：${parseWallpaperError(error).message}`); return [] }),
       ])
       setSources(sourceList)
       setLibraryData(libraryValue)

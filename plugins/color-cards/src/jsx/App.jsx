@@ -22,6 +22,7 @@ import { describeFailure, fetchList } from '../js/online.js'
 import { exportBaseName, renderPalettePng, saveImage, saveText, toCss, toJson, toMarkdown } from '../js/exporter.js'
 import { parseColor, toHex, toHslString, toRgbString } from '../js/color.js'
 import { registerColorCardsMcp } from '../js/mcp.mjs'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 
 const BUILTIN_IDS = CATEGORIES.filter(item => !item.remote).map(item => item.id)
 
@@ -128,7 +129,7 @@ export function App() {
   useEffect(() => {
     const idle = window.requestIdleCallback ?? (callback => setTimeout(callback, 200))
     const handle = idle(() => {
-      for (const id of BUILTIN_IDS) ensureCategory(id).catch(() => { /* 计数失败不打扰浏览 */ })
+      for (const id of BUILTIN_IDS) ensureCategory(id).catch(e => { /* 计数失败不打扰浏览，留 debug 级线索 */ logDebug('category', `预取分类 ${id} 失败：${errorText(e)}`) })
     })
     return () => (window.cancelIdleCallback ?? clearTimeout)(handle)
   }, [ensureCategory])
@@ -150,12 +151,12 @@ export function App() {
       if (values.rememberCategory !== false && ['all', 'favorites', 'online', ...BUILTIN_IDS].includes(remembered)) {
         setActive(remembered)
       }
-    }).catch(() => { /* 读不到偏好就用默认值，不让提示堆积 */ })
+    }).catch(e => { /* 读不到偏好就用默认值，不让提示堆积 */ logDebug('prefs', `偏好读取失败，使用默认值：${errorText(e)}`) })
     readFavorites().then(setFavorites).catch(() => setFavorites([]))
     // MCP 工具写入收藏后界面要跟着变：订阅与读写层共用同一条广播。
     const offFavorites = onFavoritesChange(setFavorites)
     // MCP 冷启动页面是隐藏的，注册不能等 onEnter 或用户可见。
-    registerColorCardsMcp().catch(() => { /* 未开 MCP 服务时注册失败不影响界面 */ })
+    registerColorCardsMcp().catch(e => { /* 未开 MCP 服务时注册失败不影响界面 */ logDebug('mcp', `MCP 工具注册失败：${errorText(e)}`) })
     return () => {
       offFavorites()
       kit.destroy?.()

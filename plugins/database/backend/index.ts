@@ -6,6 +6,7 @@ import { createDatabaseFacade } from '@backend/facade'
 import { createExtensionRuntime, readLocalExtensionZip, type BundledExtension, type ExtensionRuntime } from '@enest/workbench-extensions'
 import { createWorkbenchViewHost } from '@enest/workbench-view-host'
 import { setDriverRuntime } from '@backend/driverRuntime'
+import { setLogSink } from '@backend/dbSessionCore'
 import type { DbDriver } from '@backend/drivers'
 
 declare const __ENEST_BUNDLED_EXTENSIONS__: readonly BundledExtension[]
@@ -59,6 +60,11 @@ port.on('message', ({ data: raw }) => {
       || !Number.isSafeInteger(message.generation) || Number(message.generation) < 1 || !Number.isSafeInteger(message.wcId)) return
     const context = message.context as { appExecPath?: string; extensionRoot?: string; pageOrigin?: string }
     owner = { pluginId: message.pluginId, generation: Number(message.generation), wcId: Number(message.wcId) }
+    // 会话层之前用的是两个空函数，会话打开与补全加载失败全被丢弃。拿到 owner 后接上真实出口。
+    setLogSink({
+      info: (source, text) => { void hostRequest('log.write', { level: 'info', source, message: text }).catch(() => {}) },
+      warn: (source, text) => { void hostRequest('log.write', { level: 'warn', source, message: text }).catch(() => {}) }
+    })
     const bundled = typeof __ENEST_BUNDLED_EXTENSIONS__ !== 'undefined'
       ? { root: join(__dirname, 'bundled-extensions'), entries: __ENEST_BUNDLED_EXTENSIONS__ }
       : undefined

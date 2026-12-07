@@ -4,7 +4,7 @@
 import { StringDecoder } from 'node:string_decoder'
 import type { Client, ClientChannel, ConnectConfig } from 'ssh2'
 import type { SshConnectInput, SshSessionInfo } from './contracts'
-import { acquirePluginActivity, logInfo } from './hostBridge'
+import { acquirePluginActivity, logInfo, logWarn } from './hostBridge'
 import { getRuntimeScope } from './runtimeScope'
 import { remoteShellStartup } from './shellStartup'
 import { openSshProxy } from './sshProxy'
@@ -86,7 +86,12 @@ export async function sshConnect(
       await ownedStep<void>(session, (resolve, reject) => {
         jumpClient
           .on('ready', () => resolve())
-          .on('error', (err: Error) => { reject(jumpTrustError || err); sshDisconnect(pluginId, sessionId) })
+          .on('error', (err: Error) => {
+            // 跳板机失败与被跳转的主机失败要分开记：否则只看一条「连不上」无法判断是哪一跳。
+            logWarn('ssh', `jump host ${jumpCfg.host}:${jumpCfg.port || 22} failed: ${(jumpTrustError || err).message}`)
+            reject(jumpTrustError || err)
+            sshDisconnect(pluginId, sessionId)
+          })
           .on('close', () => { if (isSessionCurrent(session)) sshDisconnect(pluginId, sessionId) })
           .connect(jumpCfg)
       }, jumpCfg.readyTimeout)
@@ -115,8 +120,11 @@ export async function sshConnect(
         })
         .on('error', (err: Error) => {
           session.status = 'exited'
-          emitToPlugin(pluginId, { type: 'ssh.error', sessionId, message: (trustError || err).message })
-          reject(trustError || err)
+          const reason = trustError || err
+          // 连接/认证失败此前只弹给当前页面，用户重启后无从追查；落一条持久记录，带上目标与原因。
+          logWarn('ssh', `connect failed ${input.host}:${port}: ${reason.message}`)
+          emitToPlugin(pluginId, { type: 'ssh.error', sessionId, message: reason.message })
+          reject(reason)
           sshDisconnect(pluginId, sessionId)
         })
         .on('close', () => {

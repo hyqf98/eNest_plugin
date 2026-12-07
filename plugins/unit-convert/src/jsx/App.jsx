@@ -176,7 +176,11 @@ export function App() {
       setFxInfo({ fetchedAt: parsed.fetchedAt, source: 'live' })
       await kitRef.current.save('fx_cache', { rates: parsed.rates, fetchedAt: parsed.fetchedAt })
       if (!background) kitRef.current.toast('汇率已更新', 'success')
-    } catch {
+    } catch (error) {
+      // 后台刷新失败时既不 toast 也不落日志，用户只知道汇率没变；起码留一条排查记录。
+      try {
+        void Promise.resolve(api?.log?.write?.({ level: 'debug', source: 'fx', message: `汇率刷新失败${background ? '（后台）' : ''}：${error?.message || error}` }))?.catch?.(() => {})
+      } catch { /* 旧宿主无日志桥 */ }
       const cache = await kitRef.current.load('fx_cache', null)
       if (core.isCacheFresh(cache) || cache?.rates) {
         setFxRates(cache.rates)

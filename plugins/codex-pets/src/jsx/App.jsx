@@ -9,6 +9,7 @@ import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import * as UI from '../ui/index.jsx'
 import { createKit } from '../js/kit.js'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { renderGallery, refreshInstalledMarks } from '../js/gallery.js'
 import { getPet, normalizePet, formatCount, petImportCommand, INSTALL_HINT, listPets } from '../js/api.js'
 import { fetchImageBlob, downloadBinary, toDataUrl } from '../js/netbin.js'
@@ -208,7 +209,7 @@ export function App() {
         grid.append(card)
         fetchImageBlob('poster', p.posterUrl).then((url) => { card.querySelector('img').src = url }).catch(() => {})
       }
-    } catch { /* 推荐失败静默 */ }
+    } catch (e) { logWarn('recommend', `推荐区加载失败：${errorText(e)}`) }
   }, [kit, onNavigate])
 
   /** 已安装管理（原 installed.js renderInstalled 逐行等价） */

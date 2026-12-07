@@ -21,7 +21,9 @@ function hostRequest(method, params) {
 }
 
 const service = createLanShareService({ hostRequest,
-  emit(event, data) { if (!closing) port.postMessage({ event, data }) }
+  emit(event, data) { if (!closing) port.postMessage({ event, data }) },
+  // 传输与服务端失败的持久出口；宿主会按本插件归属写进统一日志。
+  log(message) { void hostRequest('log.write', { level: 'warn', source: 'lan-share', message }).catch(() => {}) }
 })
 
 function stop() {
@@ -35,6 +37,10 @@ function stop() {
 }
 process.once('SIGTERM', () => { void stop() })
 process.once('SIGINT', () => { void stop() })
+
+// 进程级兜底：未捕获异常/拒绝不能无声带走传输中的分享；宿主会采集后端进程的 error 输出。
+process.on('uncaughtException', error => { console.error('[lan-share] 未捕获异常：', errorText(error)) })
+process.on('unhandledRejection', reason => { console.error('[lan-share] 未处理的 Promise 拒绝：', errorText(reason)) })
 
 port.on('message', ({ data: message }) => {
   if (!message || typeof message !== 'object' || Array.isArray(message)) return

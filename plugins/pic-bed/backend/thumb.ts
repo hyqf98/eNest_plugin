@@ -9,7 +9,7 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Buffer } from 'node:buffer'
-import { requestHost, resolveSecret, onShutdown } from './runtime.ts'
+import { requestHost, resolveSecret, onShutdown, logMessage } from './runtime.ts'
 import { listBeds } from './store.ts'
 import { http } from './http.ts'
 import { signS3Request } from './sign.ts'
@@ -114,7 +114,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const image = await fetchImage(entry.url, entry.headers)
     res.writeHead(200, { 'content-type': image.mime, 'content-length': String(image.bytes.length), 'cache-control': 'no-store' })
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(image.bytes))
-  } catch {
+  } catch (error) {
+    // 图片显示不出来时这里只回一个 502，控制台与日志都没有线索；记一条便于排查哪张图回源失败。
+    void logMessage('warn', 'thumb', `缩略图回源失败 ${entry.url}：${error instanceof Error ? error.message : String(error)}`)
     if (!res.headersSent) res.writeHead(502)
     res.end('image error')
   }

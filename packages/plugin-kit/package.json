@@ -14,7 +14,8 @@
     "./paper-workbench.css": "./paper-workbench.css",
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",
-    "./launch-index": "./launch-index.js"
+    "./launch-index": "./launch-index.js",
+    "./log": "./log.js"
   },
   "dependencies": {
     "monaco-editor": "^0.57.0"

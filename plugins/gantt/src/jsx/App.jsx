@@ -21,6 +21,16 @@ import { exportPlanXlsx } from '../js/exportXlsx.mjs'
 import { exportPlanHtml } from '../js/exportHtml.mjs'
 
 const GRAN_LABELS = { day: '日', week: '周', month: '月' }
+/**
+ * 统一上报一条运行日志到宿主。旧宿主没有 enest.log，判空后静默跳过；
+ * 写入失败也不能影响业务，所以整体包 try。
+ */
+function reportLog(level, message) {
+  try {
+    const api = globalThis.enest?.log
+    if (api) void Promise.resolve(api.write({ level, source: 'gantt', message })).catch(() => {})
+  } catch { /* 旧宿主或桥不可用 */ }
+}
 const { PromptDialog } = UI
 const { SettingsFrame, SettingsGroup, SettingsSelect, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 const VIEW_DEFAULTS = { initialScale: 'day', showTips: true }
@@ -53,16 +63,36 @@ export function App() {
   useEffect(() => {
     let disposed = false
     ;(async () => {
-      let data = await kit.load(STORE_KEY, null).catch(() => null)
+      // 读失败与「首次使用」原本走同一个分支：存储故障时用户会看到空白示例计划，
+      // 以为自己的数据没了。分开处理，读失败明确告知并停在这里，不覆盖任何东西。
+      let data = null
+      let loadFailed = false
+      try { data = await kit.load(STORE_KEY, null) }
+      catch (error) { loadFailed = true; reportLog('error', `载入失败：${error?.message || error}`) }
       if (disposed) return
+      if (loadFailed) {
+        kit.toast('读取本地数据失败，未做任何改动。请检查磁盘空间或稍后重试。', 'error')
+        setReady(true)
+        return
+      }
       if (!data) {
         data = emptyState()
-        await kit.save(STORE_KEY, data).catch(() => {})
+        await kit.save(STORE_KEY, data).catch(error => reportLog('warn', `首次保存示例计划失败：${error?.message || error}`))
       } else if (!validateState(data)) {
+        // 校验失败绝不覆盖原数据：先把原始内容原样备份到独立 key，
+        // 备份成功才重建；备份失败就停下，宁可这一屏打不开也不能丢用户的数据。
+        const backupKey = `${STORE_KEY}_backup_${Date.now()}`
+        try { await kit.save(backupKey, data) }
+        catch (error) {
+          reportLog('error', `原数据备份失败，已停止重建：${error?.message || error}`)
+          kit.toast('数据格式异常且备份失败，为避免覆盖原数据已停止加载。', 'error')
+          setReady(true)
+          return
+        }
+        // 备份的是原数据；新示例计划写到主 key。
         data = emptyState()
-        // 校验失败不覆盖原数据：换 key 备份后重建（todos 惯例）
-        await kit.save(`${STORE_KEY}_backup_${Date.now()}`, data).catch(() => {})
-        kit.toast('甘特图数据格式异常，已重建示例计划（原数据已备份）', 'warn')
+        await kit.save(STORE_KEY, data).catch(error => reportLog('warn', `重建示例计划写入失败：${error?.message || error}`))
+        kit.toast(`甘特图数据格式异常，已重建示例计划（原数据已备份到 ${backupKey}）`, 'warn')
       }
       if (disposed) return
       setState(data)
@@ -88,7 +118,11 @@ export function App() {
   const persist = useCallback((next) => {
     pushHistory(stateRef.current)
     setState(next)
-    void kit.save(STORE_KEY, next)
+    // 原来是一个没人接的悬浮 promise：存储写失败时用户以为改了，重启才发现没保存。
+    void Promise.resolve(kit.save(STORE_KEY, next)).catch(error => {
+      reportLog('error', `保存失败：${error?.message || error}`)
+      kit.toast('保存失败，本次修改可能在重启后丢失', 'error')
+    })
   }, [kit, pushHistory])
 
   const mutatePlan = useCallback((planId, fn) => {

@@ -10,6 +10,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { applyRules, hasBlocked } from '../js/core.mjs'
 
 const api = window.enest || window.zapi
@@ -234,7 +235,7 @@ export function App() {
         kitRef.current?.toast(`已改名 ${result.succeeded} 个文件`, 'success')
         setStatusText('')
       }
-      await kitRef.current?.save('undoMap', mapping).catch(() => {})
+      await kitRef.current?.save('undoMap', mapping).catch((e) => logWarn('undo', `撤销映射保存失败，重启后无法撤销本次改名：${errorText(e)}`))
       // 成功项移出队列
       const okIds = new Set(result.results.filter((r) => r.ok).map((r) => r.handleId))
       const next = filesRef.current.filter((f) => !okIds.has(f.handleId))
@@ -263,7 +264,7 @@ export function App() {
       lastRunRef.current = null
       setLastRun(null)
       setUndoHidden(true)
-      await kitRef.current?.save('undoMap', []).catch(() => {})
+      await kitRef.current?.save('undoMap', []).catch((e) => logWarn('undo', `撤销映射清除失败，可能残留旧映射：${errorText(e)}`))
     } catch (err) {
       kitRef.current?.toast(err?.message || '撤销失败（文件可能已被移动）', 'error')
     }
@@ -462,7 +463,13 @@ export function App() {
     app.addEventListener('drop', onDrop)
     // 启动：恢复撤销映射（等价原 loadUndo）
     void (async () => {
-      const saved = await kit.load('undoMap', [])
+      let saved
+      try {
+        saved = await kit.load('undoMap', [])
+      } catch (e) {
+        logWarn('undo', `撤销映射读取失败，本次启动撤销不可用：${errorText(e)}`)
+        return
+      }
       const mapping = Array.isArray(saved) && saved.length ? saved : null
       lastRunRef.current = mapping
       setLastRun(mapping)

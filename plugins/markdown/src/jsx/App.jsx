@@ -4,6 +4,7 @@
  * quick 模式：速记编辑器（提交落收件箱，dismissQuick 保活）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { createEditor, resetEditorDocument, updateLiveOpts, toggleLive, extractOutline, computeStats, setTypewriter as setTypewriterCm } from '../cm/live.js'
 import { getImageSourceRange } from '../cm/inlineDecorations.js'
 import { wrapSelection, toggleLinePrefix, insertBlock, FENCE_TEXT, TABLE_TEXT, LINK_TEXT, IMAGE_TEXT } from '../cm/formatOps.js'
@@ -795,7 +796,10 @@ export function App() {
       try {
         const { migrated } = await runLegacyMigration()
         if (migrated && alive) toast('旧数据已迁移到 eNest 统一存储', 'success')
-      } catch { /* 迁移失败静默：下次启动再试 */ }
+      } catch (error) {
+        // 迁移失败意味着旧图床 token 与配置没搬过来；静默会让人以为已经丢数据了。
+        logWarn('migrate', `旧数据迁移失败，下次启动会重试：${errorText(error)}`)
+      }
       // 恢复最近文件
       try {
         const { list } = await call('recent.list')

@@ -332,9 +332,9 @@ export async function boot() {
   // mcp.js 把 registerSshMcp 挂到 window；宿主不支持 MCP 或握手失败时静默降级为纯 UI 插件。
   try {
     await import('../mcp.js')
-    void window.SshMcp?.registerSshMcp?.().catch(() => {})
-  } catch {
-    /* 静默降级 */
+    void window.SshMcp?.registerSshMcp?.().catch((e) => { void window.enest?.log?.write?.({ level: 'debug', source: 'mcp', message: 'MCP 工具注册失败（按设计降级为纯 UI）：' + err(e) }) })
+  } catch (e) {
+    void window.enest?.log?.write?.({ level: 'debug', source: 'mcp', message: 'MCP 模块加载失败（按设计降级为纯 UI）：' + err(e) })
   }
 
   setSidebarCollapsed(!!store.state.ui.sidebarCollapsed, false)

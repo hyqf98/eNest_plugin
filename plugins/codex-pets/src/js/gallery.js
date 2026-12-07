@@ -6,6 +6,7 @@ import { normalizePet, formatCount } from './api.js'
 import { fetchImageBlob } from './netbin.js'
 import { galleryCardState, applySpriteStyle } from './sprite.js'
 import { installPet, listInstalled } from './installer.js'
+import { logDebug, errorText } from '@enest/plugin-kit/log'
 import {
   GALLERY_SORTS, FILTER_TAGS, KIND_OPTIONS, FORMAT_OPTIONS, CONTENT_MODES,
   PAGE_SIZE, RANDOM_PAGE_SIZE, DEFAULT_GALLERY_STATE
@@ -17,7 +18,9 @@ export async function refreshInstalledMarks() {
   installedIds.clear()
   try {
     for (const item of await listInstalled()) installedIds.add(item.id)
-  } catch { /* 检测失败不阻塞宠物市场 */
+  } catch (e) {
+    // 标记刷新失败会让已安装的宠物在市场里不显示「已安装」，不阻塞浏览
+    logDebug('install', `已安装标记刷新失败：${errorText(e)}`)
   }
 }
 

@@ -1,6 +1,6 @@
 import type { LibraryItem, RotationSettings, RotationState } from '@backend/contracts'
 import { DEFAULT_ROTATION_SETTINGS, isWallpaperFit } from '@backend/contracts'
-import { postEvent, storageGet, storageSet } from '@backend/runtime'
+import { postEvent, storageGet, storageSet, logMessage } from '@backend/runtime'
 import { libraryStore, loadSettings, updateSettings } from '@backend/store'
 import { clamp, errorMessage } from '@backend/util'
 import { engineManager } from '../engines/manager'
@@ -110,7 +110,8 @@ class RotationService {
     this.state.nextAt = nextAt
     this.timer = setTimeout(() => {
       this.timer = null
-      void this.next().catch(() => {})
+      // 定时轮换是常驻后台任务：失败时用户只会看到「壁纸不换了」，必须留痕。
+      void this.next().catch(error => { void logMessage('warn', 'rotation', `自动轮换失败：${errorMessage(error)}`) })
     }, Math.max(1_000, nextAt - now))
   }
 

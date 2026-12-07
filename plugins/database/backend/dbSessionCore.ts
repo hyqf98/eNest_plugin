@@ -6,9 +6,6 @@ import type { DbDriverId, DbSessionInfo } from '@backend/contracts/ssh-db'
 import { invalidateCatalog } from '@backend/completion'
 import type { DbDriver, DriverHandle } from '@backend/drivers'
 
-const logInfo = (_source: string, _message: string): void => {}
-const logWarn = (_source: string, _message: string): void => {}
-
 export interface DbSession {
   sessionKey: string
   pluginId: string
@@ -92,6 +89,23 @@ export function assertWriteConfirmed(s: DbSession, confirmed?: boolean, action =
   if (need && confirmed !== true) {
     throw new Error(`${action} requires confirmed=true on prod/protected connection`)
   }
+}
+
+/**
+ * 日志出口：由 index.ts 在拿到宿主端口后注入 log.write 的实现。
+ * 之前这里是两个空函数，会话打开与补全加载失败的记录全被丢掉；
+ * 改成可注入，既不引入对 index 的循环依赖，也让这两个调用点真的能落盘。
+ */
+type LogFn = (source: string, message: string) => void
+let logSink: { info: LogFn; warn: LogFn } | null = null
+/** 注入日志实现；宿主未就绪时保持空实现，日志失败不得影响业务。 */
+export function setLogSink(sink: { info: LogFn; warn: LogFn }): void { logSink = sink }
+
+const logInfo: LogFn = (source, message) => {
+  try { logSink?.info(source, message) } catch { /* 日志失败不影响业务 */ }
+}
+const logWarn: LogFn = (source, message) => {
+  try { logSink?.warn(source, message) } catch { /* 日志失败不影响业务 */ }
 }
 
 export { logInfo, logWarn }

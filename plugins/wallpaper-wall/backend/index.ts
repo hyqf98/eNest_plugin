@@ -96,7 +96,9 @@ async function initializeServices(): Promise<void> {
   await rotationService.initialize()
   await engineManager.initialize()
   const settings = await loadSettings()
-  if (settings.backgroundEnabled) await rotationService.start().catch(() => {})
+  if (settings.backgroundEnabled) await rotationService.start().catch(error => {
+    void logMessage('warn', 'rotation', `开机轮换启动失败：${errorMessage(error)}`)
+  })
 }
 
 async function handleRequest(id: number, method: string, rawArgs: unknown): Promise<void> {

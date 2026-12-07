@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, loadImage, saveHistoryEntry, saveProgress, loadSettings } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
+import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { ReaderImage } from './widgets.jsx'
 
 const MIN_SCALE = 0.5
@@ -93,7 +94,7 @@ export function ReaderPage({ params, onExit, kit }) {
       if (!s?.chapters?.includes(epId)) {
         return call('cache.chapter', [sourceKey, comicId, epId], { timeoutMs: 1_800_000 })
       }
-    }).catch(() => { /* 静默 */ })
+    }).catch(e => { logWarn('cache', `自动缓存章节失败 ${comicId}/${epId}：${errorText(e)}`) })
   }, [settings.autoCache, loading, error, images.length, sourceKey, comicId, epId])
 
   /* ---------------- 历史与进度 ---------------- */
@@ -110,7 +111,11 @@ export function ReaderPage({ params, onExit, kit }) {
         lastPage: page,
       })
       await saveProgress(sourceKey, comicId, { epId, page })
-    } catch { /* best effort */ }
+    } catch (error) {
+      // 阅读进度写失败时用户只会发现「重开退回上次位置」，没有任何提示；
+      // 留一条日志，事后能判断是存储问题还是源数据问题。
+      logWarn('progress', `保存阅读进度失败 ${comicId}/${epId} p${page}: ${errorText(error)}`)
+    }
   }, [sourceKey, comicId, epId, chapters, info?.title])
 
   // 滚动位置 → 页码；防抖写历史
