@@ -41,7 +41,7 @@
 
 目录展示插件源码。✅ 表示曾收录于已撤回的发行批次，不代表当前可下载。「图片工具箱」的功能已并入屏幕助手，该插件不再单独维护。
 
-### ⚡ 效率（15）
+### ⚡ 效率（16）
 
 | 插件 | 简介 |
 | --- | --- |
@@ -51,6 +51,7 @@
 | [<img src="plugins/clipboard/public/assets/market/icon.svg" width="20" alt=""> **剪贴板**](plugins/clipboard) ✅ | 文本/图片/文件历史，快捷回贴、变换工具条与暂存片段 |
 | [<img src="plugins/gantt/public/assets/market/icon.svg" width="20" alt=""> **甘特图**](plugins/gantt) | 项目计划多计划管理、拖拽改期、依赖连线、里程碑，导出 Excel / HTML |
 | [<img src="plugins/markdown/public/assets/market/icon.svg" width="20" alt=""> **Markdown 编辑器**](plugins/markdown) ✅ | Typora 式所见即所得、手绘风 Mermaid、图床上传与本地文件工作台 |
+| [<img src="plugins/mindmap/public/assets/market/icon.svg" width="20" alt=""> **思维导图**](plugins/mindmap) | 树形导图编辑：左右分列布局、分支配色、拖拽换父节点、折叠与搜索，导出 PNG/SVG/Markdown/FreeMind，12 个 MCP 工具 |
 | [<img src="plugins/password-book/public/assets/market/icon.svg" width="20" alt=""> **密码本**](plugins/password-book) ✅ | 本地加密密码管理：分类、搜索、强度提示、过期提醒、MCP 安全读写 |
 | [<img src="plugins/password-kit/public/assets/market/icon.svg" width="20" alt=""> **密码工具箱**](plugins/password-kit) ✅ | 随机密码/密码短语/PIN 生成，熵与破解时间估算，UUID 批量生成 |
 | [<img src="plugins/pic-bed/public/assets/market/icon.svg" width="20" alt=""> **图床管理**](plugins/pic-bed) | 多图床上传与相册：S3 兼容、GitHub、SM.MS、WebDAV、Imgur、自定义接口；可开启兼容 PicList 的本机上传服务 |
@@ -94,11 +95,12 @@
 | [<img src="plugins/image-gen/public/assets/market/icon.svg" width="20" alt=""> **AI 生图**](plugins/image-gen) | 对话式生图：Images / Chat / Responses 三协议，会话流与预览库 |
 | [<img src="plugins/sketchbook/public/assets/market/icon.svg" width="20" alt=""> **素描本**](plugins/sketchbook) ✅ | 纸品手绘主题：桌面、索引卡、便签与牛皮纸，手抖描边与胶带拼贴 |
 
-### 🎬 媒体（6）
+### 🎬 媒体（7）
 
 | 插件 | 简介 |
 | --- | --- |
 | [<img src="plugins/media-browser/public/assets/market/icon.svg" width="20" alt=""> **媒体浏览**](plugins/media-browser) | 关联多个文件夹，树形浏览图片与视频：相机 RAW（NEF 等）、HEIC、视频缩略图，拖拽整理与批量删除 |
+| [<img src="plugins/video-editor/public/assets/market/icon.svg" width="20" alt=""> **视频剪辑**](plugins/video-editor) | 导入视频在时间轴上裁剪、剪开、挪动片段，声音独立成轨，导出 MP4 或 MP3；本机有 ffmpeg 时更快 |
 | [<img src="plugins/comic-house/public/assets/market/icon.svg" width="20" alt=""> **漫画屋**](plugins/comic-house) | 聚合漫画阅读：多源管理、跨源搜索、沉浸式竖向阅读与整部缓存 |
 | [<img src="plugins/novel-house/public/assets/market/icon.svg" width="20" alt=""> **小说屋**](plugins/novel-house) | Legado 书源聚合阅读：多源搜索、舒适排版阅读器、整本缓存 |
 | [<img src="plugins/screen-assistant/public/assets/market/icon.svg" width="20" alt=""> **屏幕助手**](plugins/screen-assistant) ✅ | 截图、长截图、区域/全屏录屏、统一媒体库、GIF、贴图与图片工具 |

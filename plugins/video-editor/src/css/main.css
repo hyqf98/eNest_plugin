@@ -1,0 +1,489 @@
+/*
+ * 视频剪辑布局样式。约定：
+ * - 颜色、圆角、间距、字体、动效时长全部读宿主主题变量，只给兜底值；
+ * - 上：工具栏；中：预览加导出面板；下：时间轴；
+ * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局、时间轴和少量组件外观。
+ * - 片段的位置和宽度是运行时按时间算出来的几何值，由脚本赋值；其余样式都在这里。
+ */
+
+/* ---------------- 根与占满 ---------------- */
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+#root {
+  font: var(--font-size-base, 14px) / 1.5 var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --ve-radius: var(--appearance-control-radius, 8px);
+  --ve-panel-radius: var(--appearance-card-radius, 12px);
+  --ve-gap: var(--appearance-gap, 8px);
+  --ve-line: var(--line, var(--border, #dfe3e8));
+  --ve-ink: var(--text, #252a32);
+  --ve-ink-2: var(--text-2, #747c88);
+  --ve-ink-3: var(--text-3, #a2a9b3);
+  --ve-face: var(--surface, #fff);
+  --ve-face-2: var(--surface-2, #f4f6f8);
+  /* 片段底色：用强调色的淡色调。没有缩略图和波形时靠它和时间轴背景区分开 */
+  --ve-clip-video: color-mix(in srgb, var(--accent, #3579dd) 16%, var(--surface, #fff));
+  --ve-clip-audio: color-mix(in srgb, var(--accent, #3579dd) 26%, var(--surface, #fff));
+  --ve-wash: var(--bg, #f6f7f9);
+  --ve-accent: var(--accent, #3579dd);
+  --ve-on-accent: var(--accent-contrast, #fff);
+  --ve-danger: var(--danger, #b44c50);
+  --ve-speed: var(--pk-speed, 0.15s);
+  --ve-caption: calc(12px * var(--appearance-font-scale, 1));
+}
+
+/* ---------------- 整体 ---------------- */
+
+.ve-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ve-wash);
+  color: var(--ve-ink);
+}
+
+/* ---------------- 提示条 ---------------- */
+
+.ve-notice {
+  position: absolute;
+  z-index: 30;
+  top: var(--ve-gap);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--ve-gap);
+  max-width: min(640px, calc(100% - 32px));
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--ve-line);
+  border-radius: var(--ve-radius);
+  background: var(--ve-face);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  color: var(--ve-ink);
+  font-size: var(--ve-caption);
+  transform: translateX(-50%);
+  animation: ve-drop var(--ve-speed) ease-out;
+}
+.ve-notice-error { border-color: color-mix(in srgb, var(--ve-danger) 50%, var(--ve-line)); }
+.ve-notice-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--ve-radius) - 3px);
+  background: transparent;
+  color: var(--ve-ink-2);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ve-notice-close:hover { background: var(--ve-face-2); color: var(--ve-ink); }
+
+@keyframes ve-drop {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ---------------- 空态 ---------------- */
+
+.ve-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 32px;
+  text-align: center;
+}
+.ve-empty-icon { width: 56px; height: 56px; color: var(--ve-accent); }
+/* 标题和说明是一组，挨近；它们和上下其他元素保持 14px */
+.ve-empty-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; color: var(--ve-ink); }
+.ve-empty-hint { margin: 0; max-width: 460px; color: var(--ve-ink-2); font-size: var(--ve-caption); }
+.ve-empty-title + .ve-empty-hint { margin-top: -8px; }
+.ve-empty-actions { display: flex; gap: var(--ve-gap); }
+
+/* ---------------- 工具栏 ---------------- */
+
+.ve-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--ve-gap);
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ve-line);
+  background: var(--ve-face);
+}
+.ve-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ve-ink);
+  font-size: var(--ve-caption);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 工具栏分块：块与块之间用工具栏的统一间距，同一块里的按钮靠 2px */
+.ve-toolbar-group { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+.ve-tool-btn { gap: 5px; }
+.ve-export-trigger { flex: 0 0 auto; }
+
+/* 纯图标按钮：固定成方形。共享控件的 .pk-btn 在本文件之后加载，同等优先级下它会赢，
+   所以这里用 .pk-btn.ve-icon-btn 把优先级抬高一级，内边距和最小宽度才盖得住 */
+.pk-btn.ve-icon-btn { flex: 0 0 auto; width: 30px; min-width: 30px; padding: 0; gap: 0; }
+.pk-btn.ve-icon-btn-main { width: 36px; min-width: 36px; height: 36px; border-radius: 50%; }
+/* 纯图标按钮里的图标不允许被挤压 */
+.ve-icon-btn svg { flex: 0 0 auto; }
+.ve-icon-btn svg, .ve-tool-btn svg, .ve-empty-actions svg { width: 16px; height: 16px; }
+
+/* ---------------- 预览与导出面板 ---------------- */
+
+.ve-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--ve-gap);
+  padding: var(--ve-gap);
+}
+
+.ve-preview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--ve-gap);
+}
+
+/* 画面区：黑底，视频按比例居中，上下留黑 */
+.ve-screen {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--ve-panel-radius);
+  background: #000;
+}
+.ve-screen-video { display: block; max-width: 100%; max-height: 100%; }
+/* 只出声的那个元素不占位置 */
+.ve-screen-audio { display: none; }
+.ve-screen[data-gap] .ve-screen-video { visibility: hidden; }
+.ve-screen-note {
+  position: absolute;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: rgb(255 255 255 / 85%);
+  font-size: var(--ve-caption);
+  pointer-events: none;
+}
+
+/* 播放条：五个按钮在正中。时间文字脱离排版、贴在右边，不把按钮组往左挤 */
+.ve-transport {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+}
+.ve-time {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  color: var(--ve-ink);
+  font-size: var(--ve-caption);
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.ve-time-total { color: var(--ve-ink-3); }
+
+/* 导出面板：在预览右侧，固定宽度 */
+.ve-export {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  gap: 10px;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--ve-line);
+  border-radius: var(--ve-panel-radius);
+  background: var(--ve-face);
+  animation: ve-slide var(--ve-speed) ease-out;
+}
+@keyframes ve-slide {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.ve-export-head { display: flex; align-items: center; justify-content: space-between; }
+.ve-export-title { font-size: var(--ve-caption); font-weight: 600; }
+.ve-export-rows { display: flex; flex-direction: column; gap: 8px; }
+/* 行高固定成最高控件（分段按钮组）的高度，五行等高；矮一点的控件在行里垂直居中 */
+.ve-export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ve-gap);
+  height: 32px;
+}
+.ve-export-label { flex: 0 0 auto; color: var(--ve-ink-2); font-size: var(--ve-caption); }
+.ve-export-row .pk-segmented, .ve-export-row .pk-select-trigger { flex: 0 1 auto; }
+.ve-export-note {
+  padding: 8px 10px;
+  border-radius: var(--ve-radius);
+  background: var(--ve-face-2);
+  color: var(--ve-ink-2);
+  font-size: var(--ve-caption);
+}
+.ve-export-note p { margin: 0; }
+.ve-export-note p + p { margin-top: 4px; }
+.ve-export-start { width: 100%; }
+.ve-export-start svg { width: 16px; height: 16px; }
+
+.ve-export-progress { display: flex; flex-direction: column; gap: 8px; }
+.ve-progress-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ve-face-2);
+}
+.ve-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ve-accent);
+  transition: width 0.2s linear;
+}
+.ve-progress-text {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ve-ink-2);
+  font-size: var(--ve-caption);
+  font-variant-numeric: tabular-nums;
+}
+.ve-export-progress .pk-btn { align-self: flex-end; }
+
+/* ---------------- 时间轴 ---------------- */
+
+.ve-timeline {
+  display: flex;
+  flex: 0 0 auto;
+  height: 178px;
+  border-top: 1px solid var(--ve-line);
+  background: var(--ve-face);
+  /* 插件自己横向滚动，页面不滚 */
+  overscroll-behavior: contain;
+}
+
+/* 左侧轨名，不随时间轴滚动 */
+.ve-track-names {
+  display: flex;
+  flex: 0 0 56px;
+  flex-direction: column;
+  border-right: 1px solid var(--ve-line);
+  color: var(--ve-ink-3);
+  font-size: var(--ve-caption);
+}
+.ve-track-names > div { display: flex; align-items: center; padding-left: 12px; }
+
+.ve-timeline-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+/* 内层至少铺满容器宽度；淡底色让轨道范围一眼可见，视频很短时右边不会和页面背景连成一片 */
+.ve-timeline-inner { position: relative; height: 100%; min-width: 100%; background: var(--ve-face-2); }
+
+/* 标尺。它和画面轨之间的分隔线由画面轨顶部的伪元素画，这里不再加边框，高度保持精确 */
+.ve-ruler {
+  position: relative;
+  cursor: col-resize;
+  user-select: none;
+}
+.ve-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 5px;
+  border-left: 1px solid var(--ve-line);
+  color: var(--ve-ink-3);
+  font-size: 11px;
+  line-height: 26px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 轨道：片段绝对定位在它上面。
+   分隔线画在轨道顶部的伪元素里，不占布局：片段上下各留 6px，每条轨都一样，不会因为边框差 1px */
+.ve-track {
+  position: relative;
+  height: 64px;
+}
+.ve-track::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--ve-line);
+  pointer-events: none;
+}
+.ve-track + .ve-track::before { display: none; }
+.ve-timeline-scroll:has(.ve-track[data-dragging]) { cursor: grabbing; }
+
+.ve-clip {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: calc(var(--ve-radius) - 2px);
+  background: var(--ve-clip-video);
+  cursor: grab;
+  touch-action: none;
+  transition: border-color var(--ve-speed) ease, box-shadow var(--ve-speed) ease;
+}
+/* 声音轨的片段颜色深一档，两条轨一眼分得开 */
+.ve-track-audio .ve-clip { background: var(--ve-clip-audio); }
+.ve-clip:hover { border-color: color-mix(in srgb, var(--ve-accent) 40%, transparent); }
+.ve-clip.is-selected { border-color: var(--ve-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ve-accent) 25%, transparent); }
+.ve-clip.is-dragging { cursor: grabbing; border-color: var(--ve-accent); opacity: 0.92; }
+.ve-clip:focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: var(--pk-focus-ring); }
+
+/* 画面轨：缩略图平铺 */
+.ve-clip-thumbs { display: flex; height: calc(100% - 16px); overflow: hidden; }
+.ve-thumb-cell {
+  display: block;
+  flex: 0 0 auto;
+  height: 100%;
+  object-fit: cover;
+  background: var(--ve-face-2);
+}
+
+/* 声音轨：波形。整段一张图，片段里只露出它取自原视频的那一段 */
+.ve-clip-wave { position: relative; height: calc(100% - 16px); overflow: hidden; background: var(--ve-clip-audio); }
+.ve-wave-image { position: absolute; top: 0; height: 100%; max-width: none; }
+/* 波形是透明底的黑色线条；深色主题下翻成白色（壳子把主题模式写在根元素的 data-theme 上） */
+:root[data-theme='dark'] .ve-wave-image { filter: invert(1); }
+
+.ve-clip-label {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  left: 4px;
+  overflow: hidden;
+  color: var(--ve-ink);
+  font-size: 10px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 把手：片段左右两条窄条 */
+.ve-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ve-handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 2px;
+  height: 46%;
+  border-radius: 2px;
+  background: var(--ve-ink-3);
+  opacity: 0;
+  transition: opacity var(--ve-speed) ease;
+}
+.ve-handle-start { left: 0; }
+.ve-handle-end { right: 0; }
+.ve-clip:hover .ve-handle::before, .ve-clip.is-selected .ve-handle::before, .ve-clip.is-dragging .ve-handle::before { opacity: 1; }
+
+/* 播放头 */
+.ve-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 0;
+  border-left: 2px solid var(--ve-accent);
+  pointer-events: none;
+}
+.ve-playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--ve-accent);
+  border-bottom: 0;
+}
+
+/* ---------------- 窄窗口 ---------------- */
+
+/* 窄窗口：空间不够让面板和预览并排或上下分，面板改成盖在整个舞台上，
+   用满中部的高度。关掉面板预览就恢复，两者不再抢竖向空间。
+   窗口矮的时候（接近最小的 480 高）五行竖排放不下，改成两列 */
+@media (max-width: 900px) {
+  .ve-export {
+    position: absolute;
+    inset: var(--ve-gap);
+    max-height: none;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+    animation-name: ve-fade;
+  }
+  .ve-tool-btn { padding: 4px 8px; }
+}
+@media (max-width: 900px) and (max-height: 560px) {
+  .ve-export { gap: 8px; padding: 12px 14px; }
+  .ve-export-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+  }
+  /* 说明块在矮窗口里让位给设置行和导出按钮 */
+  .ve-export-note { display: none; }
+}
+@keyframes ve-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ve-notice, .ve-export { animation: none; }
+  .ve-clip, .ve-progress-fill, .ve-handle::before { transition: none; }
+}

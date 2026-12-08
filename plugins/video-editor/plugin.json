@@ -1,0 +1,64 @@
+{
+  "id": "com.github.eNest.video-editor",
+  "name": "视频剪辑",
+  "version": "0.0.1",
+  "description": "导入本地视频，在时间轴上剪开、删除、拖动片段，声音独立成轨可单独剪辑，导出 MP4 或 MP3；本机装有 ffmpeg 时导出更快，没有则使用内置导出。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "layouts": ["shell"],
+    "default": "shell"
+  },
+  "category": "媒体",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "permissions": [
+    "backend.node"
+  ],
+  "window": {
+    "width": 1280,
+    "height": 820,
+    "minWidth": 720,
+    "minHeight": 480
+  },
+  "features": [
+    {
+      "code": "main",
+      "title": "视频剪辑",
+      "explain": "视频剪辑：导入视频，在时间轴上裁剪、切片、分离声音并导出",
+      "cmds": [
+        "剪辑",
+        "视频剪辑",
+        "剪视频",
+        "裁剪视频",
+        "剪切视频",
+        "音频分离",
+        "提取音频",
+        "video",
+        "editor",
+        "video-editor",
+        "clip",
+        "trim"
+      ]
+    }
+  ],
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "opaque",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": ["视频", "剪辑", "裁剪", "音频", "MP4", "MP3", "ffmpeg"],
+    "readme": "assets/market/README.md",
+    "screenshots": ["assets/market/screenshots/01-main.png"]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5230/"
+  },
+  "backend": {
+    "entry": "backend/index.cjs"
+  }
+}

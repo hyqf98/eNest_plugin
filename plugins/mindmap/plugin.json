@@ -1,0 +1,301 @@
+{
+  "id": "com.github.eNest.mindmap",
+  "name": "思维导图",
+  "version": "0.0.1",
+  "description": "树形思维导图：中心主题向外分叉，一键增删子主题与同级主题、折叠展开、拖拽调整结构；多导图管理，横向导图与向下大纲两种布局；导出 PNG、SVG、Markdown、FreeMind 与纯文本；支持 MCP 读写与截图。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "layouts": ["shell"],
+    "default": "shell"
+  },
+  "category": "效率",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "permissions": [],
+  "window": { "width": 1200, "height": 780, "minWidth": 900, "minHeight": 560 },
+  "features": [
+    {
+      "code": "main",
+      "title": "思维导图",
+      "explain": "打开思维导图，梳理思路与知识结构",
+      "cmds": [
+        "思维导图",
+        "导图",
+        "脑图",
+        "心智图",
+        "mindmap",
+        "mind map",
+        "xmind",
+        "daotu",
+        "naotu"
+      ]
+    }
+  ],
+  "contributes": {
+    "mcpTools": [
+      {
+        "id": "maps.list",
+        "title": "List mind maps",
+        "description": "List every mind map stored in this plugin with id, name, topic count and update time, plus which one is currently active. Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "map.create",
+        "title": "Create a mind map",
+        "description": "Create a new mind map and make it the active one. Pass a nested root object ({ text, children: [{ text, children: [...] }] }) to build the whole tree in one call; each node may carry note, link, tags and priority. Returns the created map with its id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Map name. Defaults to an auto-numbered name." },
+            "layout": { "type": "string", "enum": ["mindmap", "outline"], "description": "Layout: mindmap = root centered with branches left and right (default); outline = root on top, expanding downward." },
+            "root": {
+              "type": "object",
+              "description": "Root topic of the new map. Without it the map starts with a single empty center topic.",
+              "properties": {
+                "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+                "note": { "type": "string", "maxLength": 4000 },
+                "link": { "type": "string", "maxLength": 2048, "description": "http(s) URL. Other schemes are dropped." },
+                "tags": { "type": "array", "items": { "type": "string", "maxLength": 24 }, "maxItems": 8 },
+                "priority": { "type": "string", "enum": ["none", "high", "medium", "low"] },
+                "collapsed": { "type": "boolean" },
+                "children": { "type": "array", "items": { "$ref": "#/$defs/topic" }, "maxItems": 500 }
+              },
+              "required": ["text"],
+              "additionalProperties": false
+            },
+            "activate": { "type": "boolean", "description": "Make the new map active, default true." }
+          },
+          "additionalProperties": false,
+          "$defs": {
+            "topic": {
+              "type": "object",
+              "properties": {
+                "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+                "note": { "type": "string", "maxLength": 4000 },
+                "link": { "type": "string", "maxLength": 2048 },
+                "tags": { "type": "array", "items": { "type": "string", "maxLength": 24 }, "maxItems": 8 },
+                "priority": { "type": "string", "enum": ["none", "high", "medium", "low"] },
+                "collapsed": { "type": "boolean" },
+                "children": { "type": "array", "items": { "$ref": "#/$defs/topic" }, "maxItems": 500 }
+              },
+              "required": ["text"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "annotations": { "readOnlyHint": false, "idempotentHint": false }
+      },
+      {
+        "id": "map.get",
+        "title": "Read a mind map",
+        "description": "Return the full topic tree of one map (the active one unless mapId is given) as nested objects: id, text, note (only when includeNotes is true), link, tags, priority, collapsed, children. Use this to read structure before editing. Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id from maps.list; default the active map." },
+            "includeNotes": { "type": "boolean", "description": "Include the note text of each topic, default false to keep the result small." },
+            "maxDepth": { "type": "integer", "minimum": 1, "maximum": 32, "description": "Only return topics down to this depth below the root (1 = root and its direct children). Default: whole tree." }
+          },
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "map.export_text",
+        "title": "Export a mind map as text",
+        "description": "Export one map as plain text without saving a file: format markdown (headings by level, default), list (markdown bullet list with indentation) or text (indented outline, two spaces per level). Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "format": { "type": "string", "enum": ["markdown", "list", "text"], "description": "Output format, default markdown." },
+            "withTags": { "type": "boolean", "description": "Append #tags to topic text, default true." }
+          },
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "map.capture",
+        "title": "Render a mind map as an image",
+        "description": "Render one map to a PNG or JPEG image and return it as image content so the AI can see the layout. The image is composed off-screen around the content bounds (the window does not need to be visible). Options: format png (default) or jpeg (much smaller), maxDim longest edge in pixels (default 1600), scale detail multiplier (default 2), theme light or dark (default light). The result must stay under 1 MiB: the image is downscaled automatically, and if it still does not fit the call returns an error explaining how to shrink it (fewer topics, smaller maxDim, jpeg).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "format": { "type": "string", "enum": ["png", "jpeg"], "description": "Image format, default png." },
+            "maxDim": { "type": "integer", "minimum": 320, "maximum": 2400, "description": "Longest output edge in pixels, default 1600." },
+            "scale": { "type": "number", "minimum": 1, "maximum": 3, "description": "Detail multiplier before downscaling, default 2." },
+            "theme": { "type": "string", "enum": ["light", "dark"], "description": "Color theme of the image, default light." }
+          },
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "map.rename",
+        "title": "Rename a mind map",
+        "description": "Change the name of one map (max 60 characters). Persisted immediately and undoable in the app.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Map id from maps.list." },
+            "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "New name." }
+          },
+          "required": ["mapId", "name"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "idempotentHint": true }
+      },
+      {
+        "id": "map.delete",
+        "title": "Delete a mind map",
+        "description": "Delete one map together with all its topics. The last remaining map cannot be deleted. The deletion enters the app's undo history, so it can be undone in the app.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Map id from maps.list." }
+          },
+          "required": ["mapId"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "node.add",
+        "title": "Add a topic",
+        "description": "Add one topic under an existing topic and return it with its id. The new topic may carry a nested children array to add a whole branch at once. index inserts at that position among the siblings (0 = first); omit it to append at the end.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "parentId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Topic id from map.get. Use the root topic id to add a first-level branch." },
+            "text": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Topic text." },
+            "note": { "type": "string", "maxLength": 4000, "description": "Optional longer note." },
+            "link": { "type": "string", "maxLength": 2048, "description": "Optional http(s) URL. Other schemes are dropped." },
+            "tags": { "type": "array", "items": { "type": "string", "maxLength": 24 }, "maxItems": 8 },
+            "priority": { "type": "string", "enum": ["none", "high", "medium", "low"], "description": "Default none." },
+            "index": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "Position among siblings; omit to append." },
+            "children": {
+              "type": "array",
+              "maxItems": 500,
+              "description": "Optional nested sub-topics added together with the new topic.",
+              "items": { "$ref": "#/$defs/topic" }
+            }
+          },
+          "required": ["parentId", "text"],
+          "additionalProperties": false,
+          "$defs": {
+            "topic": {
+              "type": "object",
+              "properties": {
+                "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+                "note": { "type": "string", "maxLength": 4000 },
+                "link": { "type": "string", "maxLength": 2048 },
+                "tags": { "type": "array", "items": { "type": "string", "maxLength": 24 }, "maxItems": 8 },
+                "priority": { "type": "string", "enum": ["none", "high", "medium", "low"] },
+                "collapsed": { "type": "boolean" },
+                "children": { "type": "array", "items": { "$ref": "#/$defs/topic" }, "maxItems": 500 }
+              },
+              "required": ["text"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "annotations": { "readOnlyHint": false, "idempotentHint": false }
+      },
+      {
+        "id": "node.update",
+        "title": "Update a topic",
+        "description": "Change fields of one topic: text, note, link, tags, priority, collapsed. Only the provided fields change; pass an empty string to clear note or link, an empty array to clear tags. Returns the updated topic.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Topic id from map.get." },
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "note": { "type": "string", "maxLength": 4000, "description": "New note; empty string clears it." },
+            "link": { "type": "string", "maxLength": 2048, "description": "New http(s) URL; empty string clears it." },
+            "tags": { "type": "array", "items": { "type": "string", "maxLength": 24 }, "maxItems": 8, "description": "Replaces all tags." },
+            "priority": { "type": "string", "enum": ["none", "high", "medium", "low"] },
+            "collapsed": { "type": "boolean", "description": "True hides this topic's sub-topics in the app." }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "idempotentHint": true }
+      },
+      {
+        "id": "node.delete",
+        "title": "Delete a topic",
+        "description": "Delete one topic together with its whole sub-tree and return how many topics were removed. The center (root) topic cannot be deleted. Undoable in the app.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Topic id from map.get." }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+      },
+      {
+        "id": "node.move",
+        "title": "Move a topic",
+        "description": "Move a topic (with its sub-tree) under another topic, or reorder it among its siblings. Either give newParentId (optionally with index for the position there), or only index to reorder within the current parent. A topic cannot move under itself or its own descendants, and the center topic cannot move.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Topic id from map.get." },
+            "newParentId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Topic that becomes the new parent." },
+            "index": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "Position among siblings. With newParentId: insert position there (omit to append). Without newParentId: new position in the current parent." }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "idempotentHint": true }
+      },
+      {
+        "id": "map.apply_outline",
+        "title": "Build a mind map from an outline",
+        "description": "Write a text outline into a map in one call. The outline may use markdown headings (# / ## / ###), markdown list items with indentation, or plain indented lines. Inline #tags become topic tags. mode replace (default) turns the whole map into this outline, the first line becoming the center topic; mode append adds the outline as a new branch under parentId, its first line being the branch title. Returns the resulting topic count.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mapId": { "type": "string", "maxLength": 64, "description": "Map id; default the active map." },
+            "outline": { "type": "string", "minLength": 1, "maxLength": 200000, "description": "The outline text." },
+            "mode": { "type": "string", "enum": ["replace", "append"], "description": "replace = whole map, append = new branch under parentId. Default replace." },
+            "parentId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Required when mode is append: the topic the outline is added under." }
+          },
+          "required": ["outline"],
+          "additionalProperties": false
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+      }
+    ]
+  },
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "opaque",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": ["思维导图", "导图", "脑图", "效率"],
+    "readme": "assets/market/README.md",
+    "screenshots": ["assets/market/screenshots/01-main.png"]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5231/"
+  }
+}

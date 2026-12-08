@@ -16,6 +16,8 @@ logs/
 /plugins/*/native/**/.cache/
 # 插件根下的临时验证产物（与宿主的 .cache/verification/ 同性质），不提交
 /plugins/*/.cache/
+# 仓库根目录的验证截图同理，不提交
+/.cache/
 /plugins/*/native/**/.build/
 /plugins/*/native/**/build/
 # 插件测试运行期生成的临时入口与打包产物（如 codex-pets 测试用 esbuild 打平源码），不提交
