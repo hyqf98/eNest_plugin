@@ -123,11 +123,12 @@ jobs:
         working-directory: plugins/wallpaper-wall
 
       # 仓库里已有零件时上面的编译会跳过，但后面的 download-artifact 仍需要这份产物，
-      # 所以这里把已有零件（或刚编好的）统一当作产物上传。
+      # 所以这里把已有零件（或刚编好的）统一当作产物上传。上传整个 helper-cache
+      # 以保留 <平台>/ 目录层级，下载合并后才不会平铺。
       - uses: actions/upload-artifact@v4
         with:
           name: wallpaper-helper-${{ matrix.target }}
-          path: plugins/wallpaper-wall/helper-cache/${{ matrix.target }}
+          path: plugins/wallpaper-wall/helper-cache
           if-no-files-found: error
 
       - name: Build local Mac terminal helper
@@ -162,7 +163,9 @@ jobs:
         if: hashFiles('plugins/free-desktop/plugin.json') != ''
         with:
           name: desktop-helper-${{ matrix.target }}
-          path: plugins/free-desktop/helper-cache/${{ matrix.target }}
+          # 上传整个 helper-cache：保持 <平台>/ 这一层目录，否则下载合并后
+          # 文件会平铺到 helper-cache 根下，平台目录丢失，构建钩子找不到零件。
+          path: plugins/free-desktop/helper-cache
           if-no-files-found: error
 
   release:
