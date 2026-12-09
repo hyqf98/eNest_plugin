@@ -13,7 +13,7 @@
 #include <gtk-layer-shell.h>
 #endif
 
-// GDK 的 X11 专用接口（GDK_IS_X11_DISPLAY、GDK_WINDOW_TYPE_DESKTOP）只在这个头里声明。
+// GDK 的 X11 专用接口（GDK_IS_X11_DISPLAY）只在这个头里声明。
 // 新版 GTK 不再由 gtk/gtk.h 间接带出，缺了它编译期直接报「未声明」。
 #ifdef HAVE_GDK_X11
 #include <gdk/gdkx.h>
@@ -394,7 +394,7 @@ void createWindow() {
   if (GDK_IS_X11_DISPLAY(display)) {
     gtk_widget_realize(g_window);
     GdkWindow *gdkWindow = gtk_widget_get_window(g_window);
-    if (gdkWindow) gdk_window_set_type_hint(gdkWindow, GDK_WINDOW_TYPE_DESKTOP);
+    if (gdkWindow) gdk_window_set_type_hint(gdkWindow, GDK_WINDOW_TYPE_HINT_DESKTOP);
   } else
 #endif
   {
