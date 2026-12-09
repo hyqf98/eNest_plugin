@@ -242,35 +242,6 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: node scripts/prepare-release.mjs
 
-      # 把本次编好的原生零件（plugins/*/helper-cache/<平台>/）提交回 main。
-      # 这些成品本来是发版流程里现编的临时产物，编完就丢，下次发版得再编一遍——
-      # macOS 的 arm64 runner 经常分配不上，一卡就是整批发不出去。
-      # 提交回仓库后，下一次发版直接读现成的二进制，只有源码里的 native 目录改了才需要重编。
-      - name: Commit native helpers back to main
-        run: |
-          set -euo pipefail
-          git config user.name 'enest-release-bot'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          HELPER_PATHS="plugins/wallpaper-wall/helper-cache plugins/ssh/helper-cache plugins/free-desktop/helper-cache"
-          # 只关心 helper-cache；其余工作区内容（构建产物等）一律不提交。
-          git fetch origin main
-          git checkout -B helpers-sync origin/main --force
-          for path in $HELPER_PATHS; do
-            if [ -d "$path" ]; then git add -f "$path"; fi
-          done
-          if git diff --cached --quiet; then
-            echo '[release] native helpers already up to date'
-            exit 0
-          fi
-          git commit -m "chore: 同步原生 helper 成品 for ${RELEASE_TAG} [skip ci]"
-          for attempt in 1 2 3; do
-            if git push origin helpers-sync:main; then exit 0; fi
-            echo "[release] push attempt ${attempt} failed; rebasing on origin/main"
-            git fetch origin main
-            git rebase origin/main || { git rebase --abort; git reset --hard origin/main; }
-          done
-          echo '::warning::原生 helper 回传 main 失败；本次发布的包仍包含零件，只是下次发版还要重新编译。'
-
       - name: Verify release tag still points to this build
         run: |
           node <<'NODE'
@@ -326,3 +297,32 @@ jobs:
             git rebase origin/main
           done
           echo '::warning::registry.json 同步 main 失败（分支持续移动）；raw 兜底停留在上一版，Release 索引不受影响。'
+
+      # 把本次编好的原生零件（plugins/*/helper-cache/<平台>/）提交回 main，下一次发版直接复用。
+      #
+      # 必须放在发版**之后**：这一步会 checkout 到 main 的新提交，一旦先执行，
+      # 后面的「校验 tag 仍指向本次构建」就会因为 main 前进了而判定失败
+      # （报 Release tag moved），整个发版中断。registry 回写同理，也在发版之后。
+      - name: Commit native helpers back to main
+        run: |
+          set -euo pipefail
+          git config user.name 'enest-release-bot'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          HELPER_PATHS="plugins/wallpaper-wall/helper-cache plugins/ssh/helper-cache plugins/free-desktop/helper-cache"
+          git fetch origin main
+          git checkout -B helpers-sync origin/main --force
+          for path in $HELPER_PATHS; do
+            if [ -d "$path" ]; then git add -f "$path"; fi
+          done
+          if git diff --cached --quiet; then
+            echo '[release] native helpers already up to date'
+            exit 0
+          fi
+          git commit -m "chore: 同步原生 helper 成品 for ${RELEASE_TAG} [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin helpers-sync:main; then exit 0; fi
+            echo "[release] push attempt ${attempt} failed; rebasing on origin/main"
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort; git reset --hard origin/main; }
+          done
+          echo '::warning::原生 helper 回传 main 失败；本次发布的包仍包含零件，只是下次发版还要重新编译。'
