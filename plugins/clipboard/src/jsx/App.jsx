@@ -320,7 +320,7 @@ export function App() {
     })
     requestAnimationFrame(() => document.getElementById('snippet-body')?.focus())
   }
-  const submitSnippet = (event) => {
+  const submitSnippet = async (event) => {
     event.preventDefault()
     const nameEl = document.getElementById('snippet-name')
     const bodyEl = document.getElementById('snippet-body')

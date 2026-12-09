@@ -19,7 +19,14 @@ export async function afterBuild({ source, directory, release = false }) {
   for (const target of TARGETS) {
     const from = join(cacheRoot, target)
     if (!existsSync(from)) {
-      if (release) throw new Error(`game-box: release 需要 vendor-cache/${target}，请先运行 npm run vendor`)
+      // 7-Zip 的运行文件只有 Windows 版，而获取脚本要在一台 Windows 机器上跑
+      // （用 7zr.exe 解官方安装包）。构建机是 Linux 或 macOS 时拿不到它，也不该因此
+      // 让整批发版失败：产出一个不带解压工具的包，游戏盒子其余功能照常可用，
+      // 只有「解压下载的游戏包」这一步在缺工具时用不了。
+      //
+      // 补回解压能力：在 Windows 上跑 `npm run vendor`，vendor-cache 会留在工作区，
+      // 之后每次构建都会自动打进包里。
+      console.warn(`game-box: 缺少 vendor-cache/${target}（7-Zip 运行文件只有 Windows 版，需在 Windows 上跑 npm run vendor）；本次产出不含解压工具`)
       continue
     }
     const info = await stat(from).catch(() => null)
