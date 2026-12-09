@@ -81,9 +81,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reloadConfig = useCallback(async () => {
     const config = await api.config.get()
-    setBeds(config.beds)
-    setSettings(config.settings)
-    setDefinitions(config.definitions)
+    // 后端返回残缺结构时按空配置处理：beds 不是数组的话，下面 defaultBed 的
+    // useMemo 会在 beds.find 上抛错，整棵 React 树卸载成白屏。
+    setBeds(Array.isArray(config?.beds) ? config.beds : [])
+    setSettings(config?.settings)
+    setDefinitions(Array.isArray(config?.definitions) ? config.definitions : [])
   }, [])
 
   const notify = useCallback(async (body: string, level: 'info' | 'success' | 'warn' | 'error' = 'info') => {
@@ -121,7 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [applyTask, reloadConfig])
 
   const activeCount = useMemo(() => tasks.filter(task => task.state === 'queued' || task.state === 'reading' || task.state === 'uploading').length, [tasks])
-  const defaultBed = useMemo(() => beds.find(bed => bed.id === settings?.defaultBedId) ?? beds[0], [beds, settings])
+  const defaultBed = useMemo(() => (Array.isArray(beds) ? beds.find(bed => bed.id === settings?.defaultBedId) ?? beds[0] : undefined), [beds, settings])
 
   const value = useMemo<AppState>(() => ({
     ready, bootError, beds, settings: settings ?? {

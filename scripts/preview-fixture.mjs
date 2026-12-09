@@ -1,13 +1,94 @@
 /** Isolated visual fixtures: no real files, credentials, network, clipboard or OS processes. */
 
-/** Demo-only home path for fixture data. Never copy real absolute paths into production code. */
-const DEMO_HOME = '/Users/demo'
-
 export function installPreviewFixture({ pluginId, mode = 'shell' }) {
+  // 演示用的家目录。必须定义在函数内部：本函数被 page.addInitScript 序列化后注入页面，
+  // 模块作用域的常量不会跟着过去，页面里引用就成了未定义变量（曾导致 anything 搜索报
+  // 「DEMO_HOME is not defined」）。
+  const DEMO_HOME = '/Users/demo'
   const events = new Map(), values = new Map(), now = 1791856800000
   // 任务管理器的演示数据：直接驱动界面，供市场截图使用，不接触真实系统
   // 采样帧经 backend.event 推给页面，与宿主后端的推送通道一致
   const emitFrame = (payload) => { for (const callback of events.get('backend.event') ?? []) callback(payload) }
+  // 图床管理的演示数据：没有真实后端时，config.get 必须返回完整结构，
+  // 否则页面 setBeds(undefined) 后在 useMemo 里 .find 直接崩溃、整页空白。
+  const picBedPreview = (method) => {
+    const definitions = [
+      { kind: 's3', label: 'S3 兼容存储', summary: 'AWS S3、Cloudflare R2、MinIO 等', canDelete: true, fields: [
+        { key: 'endpoint', label: '端点地址', type: 'text', required: true, placeholder: 'https://s3.example.com' },
+        { key: 'bucket', label: '存储桶', type: 'text', required: true },
+        { key: 'pathPrefix', label: '路径前缀', type: 'text', required: false, placeholder: 'images/' },
+        { key: 'accessKeyId', label: 'Access Key ID', type: 'secret', required: true },
+        { key: 'secretAccessKey', label: 'Secret Access Key', type: 'secret', required: true }
+      ] },
+      { kind: 'github', label: 'GitHub 仓库', summary: '图片存进仓库，用 jsDelivr 或原始地址访问', canDelete: true, fields: [
+        { key: 'owner', label: '仓库所有者', type: 'text', required: true },
+        { key: 'repo', label: '仓库名', type: 'text', required: true },
+        { key: 'branch', label: '分支', type: 'text', required: false, placeholder: 'main' },
+        { key: 'token', label: '访问令牌', type: 'secret', required: true }
+      ] },
+      { kind: 'webdav', label: 'WebDAV', summary: '坚果云、Nextcloud 等支持 WebDAV 的网盘', canDelete: true, fields: [
+        { key: 'endpoint', label: '服务地址', type: 'text', required: true },
+        { key: 'username', label: '用户名', type: 'text', required: true },
+        { key: 'password', label: '密码', type: 'secret', required: true }
+      ] }
+    ]
+    const beds = [
+      { id: 'demo-bed-s3', kind: 's3', name: '团队图床', config: { endpoint: 'https://s3.example.com', bucket: 'assets', pathPrefix: 'images/' }, secretSet: ['accessKeyId', 'secretAccessKey'], createdAt: now - 86400000 * 30 },
+      { id: 'demo-bed-github', kind: 'github', name: 'GitHub 备用', config: { owner: 'demo', repo: 'images', branch: 'main' }, secretSet: ['token'], createdAt: now - 86400000 * 12 }
+    ]
+    const settings = { defaultBedId: 'demo-bed-s3', linkFormat: 'markdown', customLinkTemplate: '![$fileName]($url)', autoCopy: true, naming: 'timestamp', deleteRemote: false }
+    const items = [
+      ['demo-img-1', 'enest-plugin-market.png', 'image/png', 1200, 800, 1243904, 26],
+      ['demo-img-2', 'ink-river-poster.webp', 'image/webp', 1600, 900, 486912, 120],
+      ['demo-img-3', 'screenshot-home.png', 'image/png', 1440, 900, 892160, 380],
+      ['demo-img-4', 'wireframe-v3.png', 'image/png', 960, 640, 342016, 1500]
+    ].map(([id, fileName, mime, width, height, bytes, minutesAgo]) => ({
+      id, bedId: 'demo-bed-s3', bedKind: 's3', fileName, mime, width, height, bytes,
+      url: `https://cdn.example.com/images/${fileName}`, createdAt: now - minutesAgo * 60000, remote: {}
+    }))
+    if (method === 'config.get') return { beds, settings, definitions }
+    if (method === 'settings.save') return { settings }
+    if (method === 'gallery.list') return { items, total: items.length }
+    if (method === 'gallery.image') return { kind: 'proxy', url: items[0].url, mime: items[0].mime }
+    if (method === 'tasks.list') return []
+    if (method === 'system.hello') return { platform: 'darwin', version: '0.0.1' }
+    if (method === 'bed.test') return { ok: true, url: items[0].url }
+    return { beds, settings, definitions }
+  }
+  // 壁纸社的演示数据：sources.list / settings.get 在首屏就调用，返回非数组会让
+  // 页面在 sourceList.find 上崩溃白屏。
+  const wallpaperPreview = (method) => {
+    const sources = [
+      { id: 'wallhaven', name: 'Wallhaven', description: '综合壁纸站（演示数据）', mediaTypes: ['image'], requiresKey: false, builtin: true, enabledByDefault: true, supportsSearch: true, supportsPagination: true, enabled: true, hasKey: false, available: true },
+      { id: 'bing', name: 'Bing 每日壁纸', description: '每日一张（演示数据）', mediaTypes: ['image'], requiresKey: false, builtin: true, enabledByDefault: true, supportsSearch: false, supportsPagination: false, enabled: true, hasKey: false, available: true }
+    ]
+    const settings = {
+      defaultFit: 'cover', backgroundEnabled: false, libraryPath: null,
+      enabledSources: ['wallhaven', 'bing'], sourceKeyRefs: {},
+      rotation: { enabled: false, intervalMinutes: 30, order: 'random', fit: null, displayIds: [] },
+      engineSettings: {}, selectedEngineId: 'native'
+    }
+    if (method === 'sources.list') return sources
+    if (method === 'sources.setEnabled') return sources
+    if (method === 'sources.search') return { items: [], total: 0, page: 1, hasMore: false, sourceId: 'wallhaven' }
+    if (method === 'sources.cancel') return { ok: true }
+    if (method === 'settings.get') return settings
+    if (method === 'settings.update') return settings
+    if (method === 'settings.migrateDefaultFit') return settings
+    if (method === 'wallpaper.capabilities') return {
+      platform: 'darwin', arch: 'arm64', session: 'desktop',
+      // 静态壁纸能力：字段必须齐全，页面会直接读 static.fits 且没有可选链保护。
+      static: { supported: true, platform: 'darwin', session: 'desktop', multiMonitor: true, fits: ['fill', 'fit', 'stretch', 'center', 'tile', 'span'], current: false },
+      displays: [{ id: '1', index: 0, name: '内置显示器', width: 1440, height: 900, primary: true }],
+      engines: [], activeEngineId: 'native',
+      engineStatus: { state: 'stopped' }
+    }
+    if (method === 'wallpaper.status') return { running: false, displays: [] }
+    if (method === 'rotation.get') return settings.rotation
+    if (method === 'scripts.list') return []
+    if (method === 'library.list') return { items: [], folder: null }
+    return settings
+  }
   const sysguardPreview = (method, args) => {
     if (method === 'system.hello') return { platform: 'darwin', elevated: false, canDisconnect: false, history: { enabled: true, keepDays: 7, maxBytes: 200 * 1024 * 1024 } }
     if (method === 'hardware.get') return {
@@ -153,6 +234,10 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
     'sys.processes': async () => [{ pid: 4201, name: 'eNest', command: 'eNest', user: 'demo', pcpu: 1.8, rss: 145600 }, { pid: 4210, name: 'Vite', command: 'vite', user: 'demo', pcpu: .6, rss: 68400 }],
     'sys.ports': async () => [{ pid: 4210, name: 'Vite', port: 5173, address: '127.0.0.1', protocol: 'TCP', state: 'LISTEN' }],
     'sys.cpuUsage': async () => 12.4,
+    // 屏幕助手要读显示器列表：缺这条时 host.screen.displays() 返回 true，
+    // 页面在 list.some 上一崩到底，整页白屏。
+    'screen.displays': async () => [{ id: 1, primary: true, scaleFactor: 2, bounds: { x: 0, y: 0, width: 1440, height: 900 } }],
+    'screen.capture': async () => ({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=', width: 1000, height: 650, displayId: 1 }),
     'localFiles.pick': async () => ['batch-rename', 'lan-share'].includes(pluginId) ? [
       { id: 'demo-file-1', name: '项目说明.pdf', kind: 'file', size: 142600, displayPath: '演示文件' },
       { id: 'demo-file-2', name: '界面设计.png', kind: 'file', size: 286720, displayPath: '演示文件' }
@@ -219,6 +304,8 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       }
       if (method === 'open' || method === 'reveal' || method === 'trash' || method === 'stat') return true
       if (pluginId === 'sysguard') return sysguardPreview(method, args)
+      if (pluginId === 'pic-bed') return picBedPreview(method)
+      if (pluginId === 'wallpaper-wall') return wallpaperPreview(method)
       return true
     }
   }

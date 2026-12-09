@@ -39,6 +39,11 @@ async function boot() {
   const prefs = { shortcuts: {}, monitorInterval: MONITOR_INTERVAL_DEFAULT, ...await host?.storage?.get(PREFERENCES) }
   const registry = new CommandRegistry()
   let sampleTimer = null
+  // filePane 提前用 let 声明。changeView 是函数声明会提升，而 createWorkbenchCommands
+  // 在它下面几行就注册了 ssh-activate-terminal 监听器；该事件若在 filePane 赋值前到达，
+  // 读取未初始化的 const 会抛「Cannot access before initialization」。
+  // 提前声明后读到的是 undefined，下面按条件调用即可。
+  let filePane
 
   /* —— 基础设施 —— */
   const refreshSyntax=()=>{applySyntax(store.state.ui.commandHighlight);for(const session of bridge.sessions.values())session.draft?.repaint()}
@@ -102,7 +107,7 @@ async function boot() {
   /* —— 文件面板 —— */
   const files = new RemoteFiles(nodes.filesElement, { session: remoteSession, mode: () => state.mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: (path,options) => safe(openFile)(path,options), inspect, transfers: () => dock.openTool('transfers') })
   const localFiles=createLocalExplorer(nodes.localElement,{host,session:bridge.activeSession,open:openFile,menu:bridge.showContextMenu,error,formatBytes})
-  const filePane=createFilePane(nodes.editorPane,{
+  filePane=createFilePane(nodes.editorPane,{
     session:bridge.activeSession,confirm:bridge.confirmDialog,error,formatBytes,resumeButton:nodes.resumeButton,terminal:()=>changeView('terminal'),
     read:(doc,action,values={})=>doc.sessionId.startsWith('local:')?host.backend.call('local.file',[doc.sessionId,{action,path:doc.path,handleId:doc.handleId,...values}]):request(action,{sessionId:doc.sessionId,path:doc.path,...values}),
     reveal:()=>{state.focusOnly=false;state.view='files';app.dataset.view=state.view;document.documentElement.dataset.sshView=state.view;navigation.setView(state.view);if(state.mode!=='quick'&&!state.rightOpen)setRightOpen(true);paintRight()},
@@ -121,7 +126,7 @@ async function boot() {
   }
   const layoutObserver=new ResizeObserver(scheduleLayout);layoutObserver.observe(app);layoutObserver.observe(nodes.right)
   function toggleFocus(){if(state.focusOnly){state.focusOnly=false;changeView(state.focusReturn)}else{state.focusReturn=state.view;state.focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
-  function setRightOpen(open) { state.rightOpen = !!open; if (!state.rightOpen) filePane.hide(); store.setUi({ rightOpen: state.rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
+  function setRightOpen(open) { state.rightOpen = !!open; if (!state.rightOpen) filePane?.hide(); store.setUi({ rightOpen: state.rightOpen }); paintRight(); requestAnimationFrame(() => bridge.activeSession()?.term?.fit()) }
   function closeToolView(target) {
     if (target === 'files' && nodes.editorPane.classList.contains('open')) return changeView('files')
     if (state.mode !== 'quick' && app.dataset.rightOverlay !== 'true') setRightOpen(false)
@@ -137,7 +142,10 @@ async function boot() {
     state.settingsOpen=false;if(next!=='terminal')state.focusOnly=false
     state.view = next; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view
     navigation.setView(state.view)
-    filePane.hide(); paintRight()
+    // filePane 由下面第 110 行赋值，此前是 undefined（已在作用域顶部用 let 声明）。
+    // 初始化窗口内面板还没打开，跳过隐藏即可。
+    filePane?.hide()
+    paintRight()
     if (next === 'files') {
       if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true)
       if (bridge.activeSession()?.kind==='local') localFiles.render()

@@ -28,7 +28,7 @@ export async function runMarketScenario(page, id) {
       await fill('#source', 'name: eNest\nversion: 1.0.0\nmode: shell\nplugins:\n  - calculator\n  - notes\n  - clipboard')
       await fill('#target', 'name: eNest\nversion: 1.1.0\nmode: quick\nplugins:\n  - calculator\n  - markdown\n  - clipboard\n  - screen-assistant')
       await wait(() => document.querySelector('#diff-view .diff-row.add') && document.querySelector('#diff-view .diff-row.del') && document.querySelector('#nav-next')?.disabled === false)
-      await checkMenuAction('对比选项与导出', '导出 patch')
+      await checkMenuAction('更多差异操作', '导出 patch')
       return '比较两个版本配置，显示行级与行内差异'
     case 'com.github.eNest.hash':
       await fill('#hash-input', 'eNest / local tools, thoughtful workflows')
@@ -39,9 +39,13 @@ export async function runMarketScenario(page, id) {
       await click('[data-action="format"]'); await wait(() => document.querySelector('#output').value.includes('\n'))
       return '格式化嵌套 JSON 并显示结果'
     case 'com.github.eNest.password-kit':
-      if (await page.locator('#mask').getAttribute('aria-pressed') !== 'true') await click('#mask')
+      // #mask 所在工具条要等有生成结果才显示（hidden={!genOnly || !values.length}），
+      // 所以必须先填数量并生成，再检查掩码状态。
       await fill('#count', '4'); await click('#generate')
       await wait(() => !document.querySelector('#copy-all').disabled)
+      // 按钮没有 aria-pressed，按文案判断：默认已掩码（文案为「显示内容」），
+      // 只有已经是「隐藏内容」（即当前在显示明文）时才需要点一下切回掩码。
+      if ((await page.locator('#mask').innerText()).trim() === '隐藏内容') await click('#mask')
       return '在本地生成四条演示密码，仅显示掩码'
     case 'com.github.eNest.regex':
       await fill('#pattern', '(\\d{4})-(\\d{2})-(\\d{2})')

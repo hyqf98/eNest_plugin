@@ -346,8 +346,17 @@ body,
         font-size: 12px;
         border-radius: 999px;
         white-space: nowrap;
+        /* 侧栏由共享 kit 的 --editor-rail 决定宽度，窄到 160px 时这里放不下
+           「最近翻译 / 收藏 / ⋯」三个按钮。筛选按钮允许被压窄并把文字省略，
+           否则整排溢出侧栏、把页面撑出横向滚动条。 */
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .history-head button { flex: none; }
+      /* 图标钮（⋯ 与 ×）保持完整，否则点不准。 */
+      .history-head .pk-more-trigger,
+      .history-head #close-history { flex: none; }
       .history-spacer { flex: 1; min-width: 0; }
       .history-head #close-history {
         width: 24px;

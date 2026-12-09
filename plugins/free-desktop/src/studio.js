@@ -1,8 +1,12 @@
 import { initial, change, primaryScreen, homeScreen } from './model.js'
 import { workspaceStore } from './persistence.js'
 import { regionMenu } from './regions.js'
+import { bindModeMirror } from '@enest/plugin-kit/mode-mirror'
 
 const api=window.enest, store=api&&workspaceStore(api.storage), icons=new Map(), localActions=new Set(['create','remove','rect','note','unref','dockSide','dockScreen','reorder','unpin']), helperActions=new Set([...localActions,'open','refresh','launch','quick','workspace','stop'])
+// 把启动模式镜像到 <html data-mode>：主题按 mode 切换样式，市场校验也靠这个标记
+// 确认切换模式后界面确实重绘。手写 DOM 的插件要自己接，共用 kit 框架的插件已自动处理。
+if (api) bindModeMirror(api)
 let layout=initial(),screens=[primaryScreen],editScreen='primary',session=null,locked=true,queue=Promise.resolve(),wallpaper=null,backendUsed=false,visible=true
 let appearance=null
 const appearanceTokens={text:'text',muted:'text-2',surface:'surface',wash:'surface-2',accent:'accent',contrast:'accent-contrast'}

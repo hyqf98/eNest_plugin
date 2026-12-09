@@ -40,11 +40,13 @@ try {
         await page.setViewportSize({ width, height })
         await page.evaluate(({ mode, font }) => { window.__preview.mode(mode); document.documentElement.style.setProperty('--font-size-base', font + 'px'); document.documentElement.style.fontSize = font + 'px' }, { mode, font }).catch(error => errors.push(error.message))
         await page.evaluate(() => new Promise(requestAnimationFrame))
-        const measurements = await page.evaluate(id => {
+        const measurements = await page.evaluate(() => {
+          // 只看 DOM 上的显式标记。<html data-mode> 由 kit 的 bindModeMirror 维护，
+          // 是唯一事实源；过去给 ccswitch 额外读 body 的 quick-mode 类，而那个类早已
+          // 不再使用，恒为「未命中」，切到 quick 时会拼出 quick,shell 造成误判。
           const modeMarkers = [...document.querySelectorAll('[data-mode="quick"], [data-mode="shell"], [data-launch-mode], [data-surface="quick"], [data-surface="shell"]')].map(node => node.dataset.mode || node.dataset.launchMode || node.dataset.surface)
-          if (id === 'ccswitch') modeMarkers.push(document.body.classList.contains('quick-mode') ? 'quick' : 'shell')
           return { width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth > innerWidth + 1, content: document.body.innerText.trim().length, modeMarkers }
-        }, id)
+        })
         if (!measurements.modeMarkers.length || measurements.modeMarkers.some(value => value !== mode)) errors.push(`Mode transition to ${mode} did not update the rendered surface: ${measurements.modeMarkers.join(',')}`)
         sizes.push({ mode, font, ...measurements })
       }

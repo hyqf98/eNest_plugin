@@ -15,6 +15,7 @@
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",
     "./launch-index": "./launch-index.js",
+    "./mode-mirror": "./mode-mirror.js",
     "./log": "./log.js"
   },
   "dependencies": {

@@ -2,6 +2,7 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/tool-settings.css'
 import './manager.css'
 import { STORAGE_KEY, MAX_BOARDS, MAX_CARDS, BOARD_MIN, CARD_MIN, kinds, bounds, content, restore, importGeometry, newBoard, newCard } from './model.js'
+import { bindModeMirror } from '@enest/plugin-kit/mode-mirror'
 
 const api = window.enest
 const entry = 'assets/vendor/free-canvas/surface.html'
@@ -354,6 +355,9 @@ function receive(event) {
 async function boot() {
   render()
   if (!api) throw new Error('请从 eNest 打开自由画布。')
+  // 把当前启动模式镜像到 <html data-mode>：主题样式按 mode 切换，市场校验也靠这个标记
+  // 确认模式切换后界面确实重绘了。共用 kit 的插件由它的框架自动做，这里是手写 DOM。
+  bindModeMirror(api)
   await bindPreferences()
   for (const type of ['auxiliary.closed', 'auxiliary.message', 'auxiliary.changed']) api.on(type, event => receive({ ...event, type }))
   api.onBeforeClose(() => flushPending()); api.onBeforeSuspend(() => flushPending())
