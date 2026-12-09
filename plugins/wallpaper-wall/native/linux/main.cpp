@@ -13,6 +13,12 @@
 #include <gtk-layer-shell.h>
 #endif
 
+// GDK 的 X11 专用接口（GDK_IS_X11_DISPLAY、GDK_WINDOW_TYPE_DESKTOP）只在这个头里声明。
+// 新版 GTK 不再由 gtk/gtk.h 间接带出，缺了它编译期直接报「未声明」。
+#ifdef HAVE_GDK_X11
+#include <gdk/gdkx.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -382,11 +388,16 @@ void createWindow() {
   gtk_window_set_keep_below(GTK_WINDOW(g_window), TRUE);
   gtk_window_set_default_size(GTK_WINDOW(g_window), geometry.width, geometry.height);
   gtk_window_move(GTK_WINDOW(g_window), geometry.x, geometry.y);
+  // X11 后端用 GDK 的桌面窗口类型把窗口压到桌面层；纯 Wayland 构建没有 gdkx.h，
+  // 整段条件编译掉，直接走下面的 gtk-layer-shell 分支。
+#ifdef HAVE_GDK_X11
   if (GDK_IS_X11_DISPLAY(display)) {
     gtk_widget_realize(g_window);
     GdkWindow *gdkWindow = gtk_widget_get_window(g_window);
     if (gdkWindow) gdk_window_set_type_hint(gdkWindow, GDK_WINDOW_TYPE_DESKTOP);
-  } else {
+  } else
+#endif
+  {
 #ifdef HAVE_GTK_LAYER_SHELL
     gtk_layer_init_for_window(GTK_WINDOW(g_window));
     gtk_layer_set_layer(GTK_WINDOW(g_window), GTK_LAYER_SHELL_LAYER_BACKGROUND);
