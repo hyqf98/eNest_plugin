@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "generatedAt": "2026-12-09T07:29:06.908Z",
   "channel": "stable",
   "categories": [
     "效率",
@@ -8,5 +9,2210 @@
     "媒体",
     "其它"
   ],
-  "plugins": []
+  "plugins": [
+    {
+      "id": "com.github.eNest.ai-canvas",
+      "name": "AI 画布",
+      "version": "0.0.1",
+      "description": "AI 视觉工作台：手绘风节点画布编排文生图、图生图与提示词工作流，端口点击即建节点，标准输出协议与变量引用，OpenAI Images 协议自定义接入，生成图自动入库画廊。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ai-canvas/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ai-canvas/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ai-canvas/public/assets/market/screenshots/01-canvas.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "AI 绘画",
+        "节点编排",
+        "gpt-image",
+        "手绘"
+      ],
+      "permissions": [
+        "net.fetch",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "ai-canvas@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/ai-canvas%400.0.1.enestplugin",
+        "size": 402287,
+        "sha256": "3a53a892d04a3af7e7d8b9a8cdf500783493e2bc51f3df69247f313687523a29"
+      }
+    },
+    {
+      "id": "com.github.eNest.anything",
+      "name": "Anything 文件搜索",
+      "version": "0.0.1",
+      "description": "全盘文件即时搜索：Spotlight / Everything 引擎，关键词高亮、排序分页、文本与图片预览，打开、定位、移入废纸篓。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/anything/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/anything/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/anything/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "文件搜索",
+        "Spotlight",
+        "Everything",
+        "效率"
+      ],
+      "permissions": [
+        "backend.node",
+        "contribute",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "anything@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/anything%400.0.1.enestplugin",
+        "size": 209762,
+        "sha256": "3cebaebaa7c5f082af23053f04f8e8a0768eba09579eda36c8b195e3eced9f14"
+      }
+    },
+    {
+      "id": "com.github.eNest.batch-rename",
+      "name": "批量重命名",
+      "version": "0.0.1",
+      "description": "拖入多文件，查找替换（正则）/ 序号 / 日期 / 大小写 / 插入 / 删除片段 / 扩展名规则链实时预览（diff 高亮 + 冲突检测），确认后批量改名，支持撤销。",
+      "author": "eNest Labs",
+      "category": "其它",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/batch-rename/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/batch-rename/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/batch-rename/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/batch-rename/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "重命名",
+        "批量",
+        "文件"
+      ],
+      "permissions": [
+        "fs.rename"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "batch-rename@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/batch-rename%400.0.1.enestplugin",
+        "size": 178439,
+        "sha256": "e347891071ff16a9c401f8db770a676ca0ceda854d8c114fd1afa127f1836aa4"
+      }
+    },
+    {
+      "id": "com.github.eNest.calculator",
+      "name": "计算器",
+      "version": "0.0.1",
+      "description": "科学计算、变量赋值、Ans 与内存寄存器、百分比双语义、千分位显示、可收藏的本地计算历史。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/calculator/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/calculator/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/calculator/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/calculator/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "计算器",
+        "效率"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "calculator@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/calculator%400.0.1.enestplugin",
+        "size": 201216,
+        "sha256": "53d18a7338fa552e1986d27835b189ec9bc8c38cebbdc5a41799e42c244ed9f1"
+      }
+    },
+    {
+      "id": "com.github.eNest.ccswitch",
+      "name": "供应商切换",
+      "version": "0.0.1",
+      "description": "AI CLI 供应商切换台：10 应用配置管理、50+ 预设、切换历史与回退、全量备份、MCP 同步、会话浏览与用量统计（复刻 cc-switch）",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ccswitch/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ccswitch/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ccswitch/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ccswitch/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "AI",
+        "供应商",
+        "MCP",
+        "Claude",
+        "Codex",
+        "开发"
+      ],
+      "permissions": [
+        "net.fetch",
+        "hotkey",
+        "notify",
+        "clipboard.write",
+        "contribute",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "ccswitch@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/ccswitch%400.0.1.enestplugin",
+        "size": 246033,
+        "sha256": "89deebbf60b899cbf7b842abe907efb1d094e4f2d5012b01949bff27aea9272f"
+      }
+    },
+    {
+      "id": "com.github.eNest.chinese-calendar",
+      "name": "中国日历",
+      "version": "0.0.1",
+      "description": "农历、节气、干支与黄历宜忌，法定节假日调休与倒数，多城市天气；Quick 小窗悬停查看当日信息。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/chinese-calendar/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/chinese-calendar/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/chinese-calendar/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/chinese-calendar/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "日历",
+        "农历",
+        "黄历",
+        "效率"
+      ],
+      "permissions": [
+        "net.fetch",
+        "shell.openExternal"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "chinese-calendar@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/chinese-calendar%400.0.1.enestplugin",
+        "size": 343857,
+        "sha256": "b406a238c5311cf5f3290caca0d561cf134b9aa3bceaf1d4a57e6c4c87a6b790"
+      }
+    },
+    {
+      "id": "com.github.eNest.clipboard",
+      "name": "剪贴板",
+      "version": "0.0.1",
+      "description": "搜索与回贴剪贴板历史；可选桌面晾衣绳，把文件、图片和文字夹在桌面上方暂存。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/screenshots/01-main.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/screenshots/02-images.webp",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/screenshots/03-files.webp"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/clipboard/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "剪贴板",
+        "历史",
+        "效率"
+      ],
+      "permissions": [
+        "clipboard.read",
+        "clipboard.write",
+        "clipboard.readImage",
+        "clipboard.writeImage",
+        "clipboard.history",
+        "clipboard.paste",
+        "pin.create"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "clipboard@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/clipboard%400.0.1.enestplugin",
+        "size": 266792,
+        "sha256": "d69058af9ecacd4bc98d8d85c9be8d264df07725adcfbb2db42622a11a70ce16"
+      }
+    },
+    {
+      "id": "com.github.eNest.codec",
+      "name": "编解码",
+      "version": "0.0.1",
+      "description": "Base64、URL、Hex、Unicode、HTML 编解码与 JWT、URL 参数、Data URL 查看；逐行批量、错误定位、文件转 Data URL、最近转换记录。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codec/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codec/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codec/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codec/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "base64",
+        "url",
+        "hex",
+        "开发"
+      ],
+      "permissions": [
+        "clipboard.read",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "codec@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/codec%400.0.1.enestplugin",
+        "size": 175219,
+        "sha256": "93fdf045f04fd3ddb65324d9295f94d1f6e4f8b91a2885e16fbe390952f22871"
+      }
+    },
+    {
+      "id": "com.github.eNest.codex-pets",
+      "name": "Codex 宠物市场",
+      "version": "0.0.1",
+      "description": "浏览 codex-pets.net 社区宠物画廊：搜索、排序、标签筛选与分页；逐帧 sprite 预览与光标跟随动效；一键安装宠物包到本机 Codex（自动检测 ~/.codex），并管理已安装宠物。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codex-pets/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codex-pets/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/codex-pets/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "Codex",
+        "宠物",
+        "sprite",
+        "桌宠",
+        "画廊"
+      ],
+      "permissions": [
+        "net.fetch",
+        "clipboard.write",
+        "shell.openExternal",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "codex-pets@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/codex-pets%400.0.1.enestplugin",
+        "size": 298383,
+        "sha256": "6793470a3fa2efa115c6a4e535dcdc8158dc5b46dc63f4657f2897f2d12baea8"
+      }
+    },
+    {
+      "id": "com.github.eNest.color-cards",
+      "name": "配色卡",
+      "version": "0.0.1",
+      "description": "经典配色、渐变色卡、中日传统色与品牌配色离线浏览，按色值或名称检索，收藏与和谐色、对比度、导出。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-cards/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-cards/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-cards/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-cards/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "配色",
+        "色卡",
+        "设计"
+      ],
+      "permissions": [
+        "net.fetch",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "color-cards@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/color-cards%400.0.1.enestplugin",
+        "size": 301786,
+        "sha256": "37830c9239f16048d0fd6b9e8c922f9fd3dc0e547cf5cc924198029827a4a0bb"
+      }
+    },
+    {
+      "id": "com.github.eNest.color-picker",
+      "name": "取色器",
+      "version": "0.0.1",
+      "description": "屏幕与图片精准取色，HEX/RGB/HSL/OKLCH 一键复制、和谐色生成、WCAG 对比度检查、命名色板与 CSS/JSON 导出。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-picker/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-picker/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-picker/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/color-picker/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "取色",
+        "color",
+        "设计"
+      ],
+      "permissions": [
+        "screen.capture",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "color-picker@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/color-picker%400.0.1.enestplugin",
+        "size": 235767,
+        "sha256": "a72184fce0f25991c2e5db2f8df29eb7a7b331a2b5f79975dfd7f464bfc42ac2"
+      }
+    },
+    {
+      "id": "com.github.eNest.comic-house",
+      "name": "漫画屋",
+      "version": "0.0.1",
+      "description": "聚合漫画阅读：导入多格式 JS 数据源，多源管理、跨源搜索、最热排行、沉浸式竖向阅读（滚轮缩放、浮动侧栏）、整部缓存与阅读历史。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/comic-house/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/comic-house/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/comic-house/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "漫画",
+        "阅读",
+        "数据源",
+        "聚合",
+        "缓存"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "comic-house@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/comic-house%400.0.1.enestplugin",
+        "size": 875435,
+        "sha256": "82257cf0e435cf46db3ba57bafad2129236d0f71b8c4722d95f72575bda65ea7"
+      }
+    },
+    {
+      "id": "com.github.eNest.cron",
+      "name": "Cron 工具",
+      "version": "0.0.1",
+      "description": "五/六域可视化构建、中文人性化描述、未来执行预览、预设库与 crontab 导出。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/cron/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/cron/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/cron/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/cron/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "cron",
+        "定时",
+        "开发"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "cron@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/cron%400.0.1.enestplugin",
+        "size": 301910,
+        "sha256": "6fd7ea9eb2145e953ebdee9bc70e1f7763eadf1a485e8f398b2289f69315aec2"
+      }
+    },
+    {
+      "id": "com.github.eNest.database",
+      "name": "数据库",
+      "version": "0.0.1",
+      "description": "多数据库工作台：内置 MySQL，其余驱动按需安装，支持离线编辑、查询与结果编辑、结构浏览和只读数据比较",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/database/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/database/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/database/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/database/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "数据库",
+        "SQL",
+        "MySQL",
+        "PostgreSQL",
+        "Redis",
+        "MongoDB",
+        "TDengine",
+        "SQLite"
+      ],
+      "permissions": [
+        "net.database",
+        "net.database.query",
+        "net.database.schema",
+        "net.fetch",
+        "notify",
+        "clipboard.write",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "database@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/database%400.0.1.enestplugin",
+        "size": 3864244,
+        "sha256": "ccac49da10a77cb51235cd91b870e2c4412a2c29a0dc56c57f0a01239f6d7142"
+      }
+    },
+    {
+      "id": "com.github.eNest.dev-env",
+      "name": "开发环境管理",
+      "version": "0.0.1",
+      "description": "统一管理本机构建环境：Node/Python/UV/Conda/Java/Maven/Gradle/Go/Rust 自动探测、依赖管理、缓存清理、磁盘占用分析与路径迁移，并接管 Homebrew 与 winget/scoop/choco 包管理。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dev-env/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dev-env/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dev-env/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "开发环境",
+        "包管理",
+        "Homebrew",
+        "依赖管理",
+        "跨平台"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "dev-env@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/dev-env%400.0.1.enestplugin",
+        "size": 280651,
+        "sha256": "bd6182e4d6ea66c596134b9748b1e28418d710a870fd0a573c4e538a56e21be3"
+      }
+    },
+    {
+      "id": "com.github.eNest.diff",
+      "name": "文本对比",
+      "version": "0.0.1",
+      "description": "双栏 LCS 行级对比、行内字符细化、差异导航计数、hex 字节对比与 unified diff 导出。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/diff/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/diff/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/diff/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/diff/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "diff",
+        "对比",
+        "开发"
+      ],
+      "permissions": [
+        "clipboard.write",
+        "clipboard.read"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "diff@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/diff%400.0.1.enestplugin",
+        "size": 221263,
+        "sha256": "d3dd96a9ca0c9ea568a930f6850bc9692d39735780deb8503e101f56335daa3b"
+      }
+    },
+    {
+      "id": "com.github.eNest.drawboard",
+      "name": "画板",
+      "version": "0.0.1",
+      "description": "手绘画板与桌面标注：压感钢笔、荧光笔、图形、文字和贴图，多页草稿自动保存。开启桌面浮动工具后，无需打开主窗口也能画草稿；支持 PNG/JPG 导出与 MCP 绘图。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/drawboard/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/drawboard/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/drawboard/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/drawboard/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "画板",
+        "手绘",
+        "白板",
+        "设计"
+      ],
+      "permissions": [
+        "clipboard.writeImage",
+        "pin.create"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "drawboard@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/drawboard%400.0.1.enestplugin",
+        "size": 423723,
+        "sha256": "a75ab13699481abb1f5c176d49b143ac4fca5e4380a62d662e26a98d1a8852fa"
+      }
+    },
+    {
+      "id": "com.github.eNest.dsh",
+      "name": "DSH 驾驶舱",
+      "version": "0.0.1",
+      "description": "DeepSeek Harness 会话驾驶舱与管理中心：完整 Web UI、快速对话、内核按需在线安装与多版本切换、Profile 环境配置与同步、进程启停和安全备份清理",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dsh/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dsh/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dsh/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/dsh/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "DeepSeek",
+        "DSH",
+        "Agent",
+        "AI",
+        "Harness"
+      ],
+      "permissions": [
+        "backend.node",
+        "shell.openExternal",
+        "notify"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque"
+      },
+      "asset": {
+        "name": "dsh@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/dsh%400.0.1.enestplugin",
+        "size": 1048018,
+        "sha256": "84004bd269c4dac0b55db44a764085f33764aaada36a69fbf04b08fdc68e9a09"
+      }
+    },
+    {
+      "id": "com.github.eNest.env-vars",
+      "name": "环境变量管理",
+      "version": "0.0.1",
+      "description": "跨平台环境变量管理：macOS 与 Windows 用户/系统变量分区查看、编辑、写入与删除，PATH 专用编辑器，写入前自动备份。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/env-vars/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/env-vars/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/env-vars/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "环境变量",
+        "开发",
+        "系统管理",
+        "跨平台"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "env-vars@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/env-vars%400.0.1.enestplugin",
+        "size": 178468,
+        "sha256": "4bc7bb360abcd78da47d5408ea4c3c78e0cf8a556403842d64c55edadbe3e4e8"
+      }
+    },
+    {
+      "id": "com.github.eNest.free-canvas",
+      "name": "自由画布",
+      "version": "0.0.1",
+      "description": "在屏幕上框出工作区，摆放自己的时钟、便签、待办、番茄钟、计算器和进程概览。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-canvas/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-canvas/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-canvas/public/assets/market/screenshots/01-workspace.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "画布",
+        "小组件",
+        "效率"
+      ],
+      "permissions": [
+        "pin.create",
+        "fs.read",
+        "sys.inspect"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "free-canvas@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/free-canvas%400.0.1.enestplugin",
+        "size": 94278,
+        "sha256": "7fc39085bb30b21a0862fca9a93bb134012b6c8002c414d6337bf73fc1830ee8"
+      }
+    },
+    {
+      "id": "com.github.eNest.free-desktop",
+      "name": "自由桌面",
+      "version": "0.0.1",
+      "description": "用可退出的桌面工作区整理文件、便签和常用程序。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-desktop/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-desktop/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/free-desktop/public/assets/market/screenshots/01-workspace.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "桌面",
+        "文件收纳",
+        "程序栏"
+      ],
+      "permissions": [
+        "fs.read",
+        "fs.write",
+        "backend.node",
+        "launcher.access"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque"
+      },
+      "asset": {
+        "name": "free-desktop@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/free-desktop%400.0.1.enestplugin",
+        "size": 590527,
+        "sha256": "d529bbdfc8ec1bce6ea86347c0e0b4671c6a6724657058b3f872afdd33cffaec"
+      }
+    },
+    {
+      "id": "com.github.eNest.game-box",
+      "name": "游戏盒子",
+      "version": "0.0.1",
+      "description": "游戏库与下载器：多数据源浏览 PC 游戏、主机游戏与软件，天翼云盘扫码或账号登录后多线程下载，自动解压安装、启动与卸载，另含修改器、MOD 与网盘搜索。",
+      "author": "eNest Labs",
+      "category": "其它",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/game-box/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/game-box/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/game-box/public/assets/market/screenshots/01-browse-light.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/game-box/public/assets/market/screenshots/02-detail-dark.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "游戏",
+        "下载器",
+        "天翼云盘",
+        "游戏库",
+        "修改器",
+        "MOD"
+      ],
+      "permissions": [
+        "backend.node",
+        "web.login"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "game-box@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/game-box%400.0.1.enestplugin",
+        "size": 1543954,
+        "sha256": "cd2fc21c78bcca3b196a41c75a158e0f72193fa75910aaedfb45e7c889fc84f7"
+      }
+    },
+    {
+      "id": "com.github.eNest.gantt",
+      "name": "甘特图",
+      "version": "0.0.1",
+      "description": "项目计划甘特图：多计划管理、时间范围拖拽调整、进度、依赖连线、子任务与里程碑；支持导出 Excel 与 HTML。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/gantt/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/gantt/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/gantt/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/gantt/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "甘特图",
+        "排期",
+        "项目管理",
+        "效率"
+      ],
+      "permissions": [],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "gantt@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/gantt%400.0.1.enestplugin",
+        "size": 271081,
+        "sha256": "ed3778b5309f50140345d28b19025c14c2fb22bd79c233f6055c7cbaf8e8d316"
+      }
+    },
+    {
+      "id": "com.github.eNest.hash",
+      "name": "哈希与加密",
+      "version": "0.0.1",
+      "description": "多算法同屏哈希（SHA 家族/MD5）、文件哈希进度反馈、校验对比 diff、HMAC、AES-GCM 与 RSA 加解密签名、JWT 解码、hex/base64 输出。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/hash/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/hash/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/hash/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/hash/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "哈希",
+        "加密",
+        "开发"
+      ],
+      "permissions": [
+        "clipboard.write",
+        "clipboard.read"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "hash@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/hash%400.0.1.enestplugin",
+        "size": 239901,
+        "sha256": "4151e88f9b3ba9e840410ee28a0ce062090f3b7b343d59196a4d82535e7cf9a4"
+      }
+    },
+    {
+      "id": "com.github.eNest.image-gen",
+      "name": "AI 生图",
+      "version": "0.0.1",
+      "description": "对话式 AI 生图：多渠道接入 Images / Chat / Responses 三类协议，文生图与图生图会话流、提示词模板、生成记录预览库，一键下载与以图续作。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/image-gen/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/image-gen/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/image-gen/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "AI 绘画",
+        "文生图",
+        "图生图"
+      ],
+      "permissions": [
+        "net.fetch",
+        "backend.node",
+        "shell.openExternal"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "image-gen@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/image-gen%400.0.1.enestplugin",
+        "size": 263236,
+        "sha256": "b64a4c61f1e81c497951763dda01cddd9b8f7d5fc34801be685a88d4e04fc86c"
+      }
+    },
+    {
+      "id": "com.github.eNest.json-tools",
+      "name": "JSON 工具",
+      "version": "0.0.1",
+      "description": "无损数字 JSON 格式化、路径查询、TypeScript 类型生成、统计、树浏览与差异比较。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/json-tools/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/json-tools/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/json-tools/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/json-tools/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "json",
+        "开发",
+        "格式化"
+      ],
+      "permissions": [
+        "clipboard.read",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "json-tools@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/json-tools%400.0.1.enestplugin",
+        "size": 217225,
+        "sha256": "08194b29502e8272abb3f0398e8315ca3a366aa1e0b64a77c5f0d7f0dd3942a1"
+      }
+    },
+    {
+      "id": "com.github.eNest.lan-share",
+      "name": "局域网传件",
+      "version": "0.0.1",
+      "description": "同一 Wi-Fi 下把文件发给手机：取件码 + 二维码即扫即下，限时自动关闭，下载实时日志。",
+      "author": "eNest Labs",
+      "category": "其它",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/lan-share/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/lan-share/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/lan-share/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/lan-share/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "局域网",
+        "传文件",
+        "分享"
+      ],
+      "permissions": [
+        "backend.node",
+        "notify",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "lan-share@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/lan-share%400.0.1.enestplugin",
+        "size": 276007,
+        "sha256": "cac5bee1083ea6f784d9130c10433c73cf5fc22a6bd2506e7f924b339d548614"
+      }
+    },
+    {
+      "id": "com.github.eNest.markdown",
+      "name": "Markdown 编辑器",
+      "version": "0.0.1",
+      "description": "Typora 式所见即所得 Markdown 编辑器：即时渲染、Typora 主题、手绘风 Mermaid、图床上传（PicList/GitHub/自定义脚本）与本地文件工作台。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/markdown/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/markdown/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/markdown/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/markdown/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "Markdown",
+        "编辑器",
+        "Typora",
+        "效率"
+      ],
+      "permissions": [
+        "backend.node",
+        "clipboard.readImage",
+        "clipboard.write",
+        "shell.openExternal"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "markdown@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/markdown%400.0.1.enestplugin",
+        "size": 2179759,
+        "sha256": "03fd77d04382a96f032eb024d2c4da3a5dbcdaacd13e6f924a82e08bd2d34599"
+      }
+    },
+    {
+      "id": "com.github.eNest.media-browser",
+      "name": "媒体浏览",
+      "version": "0.0.1",
+      "description": "关联多个文件夹，树形浏览图片与视频：支持尼康 NEF 等相机 RAW、HEIC 与各类视频缩略图，拖拽整理、Shift 批量选择与批量删除。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/media-browser/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/media-browser/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/media-browser/public/assets/market/screenshots/01-main.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/media-browser/public/assets/market/screenshots/02-browse.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "图片",
+        "视频",
+        "RAW",
+        "NEF",
+        "HEIC",
+        "相册",
+        "文件管理"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "media-browser@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/media-browser%400.0.1.enestplugin",
+        "size": 359378,
+        "sha256": "be8de461f6e98faf6be1423093b7d471a0169ee5d2f79e595f034bc9cc403d90"
+      }
+    },
+    {
+      "id": "com.github.eNest.memes",
+      "name": "表情包",
+      "version": "0.0.1",
+      "description": "内置 ChineseBQB 与发表情多数据源：分类浏览、关键词搜索、点击即复制（动图保动画）、收藏与本地图片导入。",
+      "author": "eNest Labs",
+      "category": "其它",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/memes/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/memes/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/memes/public/assets/market/screenshots/01-browse-light.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/memes/public/assets/market/screenshots/02-browse-dark.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "表情包",
+        "斗图",
+        "ChineseBQB",
+        "搜索",
+        "剪贴板"
+      ],
+      "permissions": [
+        "net.fetch",
+        "clipboard.writeImage"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "memes@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/memes%400.0.1.enestplugin",
+        "size": 934423,
+        "sha256": "edb7511a968c1a908caefac1cb41888540cfa3a7f0546eecad9225f73b2a6d4f"
+      }
+    },
+    {
+      "id": "com.github.eNest.middleware",
+      "name": "中间件控制台",
+      "version": "0.0.1",
+      "description": "可安装驱动扩展的消息中间件控制台：连接、消息、消费组与监控",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/middleware/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/middleware/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/middleware/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/middleware/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "中间件",
+        "消息队列"
+      ],
+      "permissions": [
+        "net.messaging",
+        "net.messaging.read",
+        "net.messaging.admin",
+        "notify",
+        "clipboard.write",
+        "fs.read",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "middleware@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/middleware%400.0.1.enestplugin",
+        "size": 339874,
+        "sha256": "64118ec62396e851197c0194fe0afd8bc6fa850319ffaacadf485d7fde83fdff"
+      }
+    },
+    {
+      "id": "com.github.eNest.mindmap",
+      "name": "思维导图",
+      "version": "0.0.1",
+      "description": "树形思维导图：中心主题向外分叉，一键增删子主题与同级主题、折叠展开、拖拽调整结构；多导图管理，横向导图与向下大纲两种布局；导出 PNG、SVG、Markdown、FreeMind 与纯文本；支持 MCP 读写与截图。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/mindmap/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/mindmap/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/mindmap/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/mindmap/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "思维导图",
+        "导图",
+        "脑图",
+        "效率"
+      ],
+      "permissions": [],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "mindmap@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/mindmap%400.0.1.enestplugin",
+        "size": 230104,
+        "sha256": "61a7414830cd57b82329a02cb7ecec365136c20c94dae43115d945533cc0a136"
+      }
+    },
+    {
+      "id": "com.github.eNest.net-kit",
+      "name": "网络调试台",
+      "version": "0.0.1",
+      "description": "HTTP / TCP / WebSocket 调试工作台：流式响应与 SSE、十六进制字节流、编解码策略、断言、curl 导入导出、集合与历史",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/net-kit/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/net-kit/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/net-kit/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/net-kit/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "HTTP",
+        "TCP",
+        "WebSocket",
+        "curl",
+        "SSE",
+        "调试"
+      ],
+      "permissions": [
+        "net.fetch",
+        "net.socket",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "net-kit@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/net-kit%400.0.1.enestplugin",
+        "size": 206316,
+        "sha256": "c75aa69a7ecba7e73084a91be3f89c893930398e1a13e705eb90dd0fd167c526"
+      }
+    },
+    {
+      "id": "com.github.eNest.novel-house",
+      "name": "小说屋",
+      "version": "0.0.1",
+      "description": "聚合小说阅读：导入多格式 JS 书源（Legado/阅读3 兼容），多源管理、跨源搜索、最热排行、舒适排版阅读器（字号/间距/主题、浮动侧栏）、整本缓存与阅读历史。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/novel-house/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/novel-house/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/novel-house/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "小说",
+        "阅读",
+        "书源",
+        "聚合",
+        "缓存"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "novel-house@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/novel-house%400.0.1.enestplugin",
+        "size": 864660,
+        "sha256": "4c2791522f052395ece622fa709e464f194cc2eff55d89d598ae22e581201f61"
+      }
+    },
+    {
+      "id": "com.github.eNest.password-book",
+      "name": "密码本",
+      "version": "0.0.1",
+      "description": "本地密码本：网站账号密码加密存储，支持分类、搜索、密码强度提示与自动过期提醒，并可通过 MCP 工具让 AI 助手安全读取与写入。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-book/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-book/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-book/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "密码管理",
+        "账号",
+        "MCP",
+        "本地存储"
+      ],
+      "permissions": [
+        "backend.node",
+        "vault.write",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "password-book@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/password-book%400.0.1.enestplugin",
+        "size": 289102,
+        "sha256": "09ce6e8817d4a47c318577fe3f465d6444cd83e22886b0c09650013351dc46cb"
+      }
+    },
+    {
+      "id": "com.github.eNest.password-kit",
+      "name": "密码工具箱",
+      "version": "0.0.1",
+      "description": "随机密码、密码短语与 PIN 生成，强度检查（熵 + 破解时间估算），UUID v4 批量与本地生成历史。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-kit/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-kit/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-kit/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/password-kit/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "密码",
+        "uuid",
+        "安全"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "password-kit@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/password-kit%400.0.1.enestplugin",
+        "size": 206732,
+        "sha256": "63f22267ba2249816465d2556d1cec563029e7fdb844ff94e5347af441342b54"
+      }
+    },
+    {
+      "id": "com.github.eNest.pic-bed",
+      "name": "图床管理",
+      "version": "0.0.1",
+      "description": "多图床管理与上传：S3 兼容、GitHub、SM.MS、WebDAV、Imgur 与自定义接口，相册浏览、链接格式与可选的云端同步删除，并可开启兼容 PicList 的本机上传服务。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pic-bed/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pic-bed/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pic-bed/public/assets/market/screenshots/01-gallery-light.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pic-bed/public/assets/market/screenshots/02-service-dark.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "图床",
+        "上传",
+        "PicList",
+        "相册",
+        "Markdown"
+      ],
+      "permissions": [
+        "backend.node",
+        "service.listen",
+        "clipboard.readImage",
+        "clipboard.write",
+        "shell.openExternal"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "pic-bed@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/pic-bed%400.0.1.enestplugin",
+        "size": 543203,
+        "sha256": "05254f49244018919b3c07f534e4a8807d12ff1c6506d05590694c31e0c9ac8d"
+      }
+    },
+    {
+      "id": "com.github.eNest.pomodoro",
+      "name": "番茄钟",
+      "version": "0.0.1",
+      "description": "主进程后台专注计时，长短休息、时长预设、完成提示音与本地统计。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pomodoro/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pomodoro/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pomodoro/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/pomodoro/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "番茄钟",
+        "专注",
+        "效率"
+      ],
+      "permissions": [
+        "notify"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "pomodoro@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/pomodoro%400.0.1.enestplugin",
+        "size": 218786,
+        "sha256": "8e53af9eeca47e50757269c1bc03b4f87306b59c4b85cb4b39704b6994614b39"
+      }
+    },
+    {
+      "id": "com.github.eNest.regex",
+      "name": "正则工作台",
+      "version": "0.0.1",
+      "description": "正则实时匹配高亮、捕获分组、替换预览、常用片段库与元字符速查。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/regex/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/regex/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/regex/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/regex/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "正则",
+        "开发",
+        "调试"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "regex@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/regex%400.0.1.enestplugin",
+        "size": 240033,
+        "sha256": "cfcdee1bbb836fb110a8db47d1145811ef9584158fa7b82808439eac603e26b6"
+      }
+    },
+    {
+      "id": "com.github.eNest.remote-desktop",
+      "name": "远程桌面",
+      "version": "0.0.1",
+      "description": "VNC / RDP 远程桌面：资产管理、SSH 隧道、多会话画布、剪贴板互通与连接诊断",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/remote-desktop/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/remote-desktop/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/remote-desktop/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/remote-desktop/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "远程桌面",
+        "VNC",
+        "RDP",
+        "开发",
+        "运维"
+      ],
+      "permissions": [
+        "net.socket",
+        "clipboard.read",
+        "clipboard.write",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "remote-desktop@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/remote-desktop%400.0.1.enestplugin",
+        "size": 2653529,
+        "sha256": "f8d32cd1befacf5749b31695dbe343b19105c712332a303baa6d0310429e0263"
+      }
+    },
+    {
+      "id": "com.github.eNest.screen-assistant",
+      "name": "屏幕助手",
+      "version": "0.0.1",
+      "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、原位贴图和图片工具箱；贴图可识别文字并直接选中复制。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/01-main.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/02-library.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/03-tools.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/04-editor.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/05-video.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/screen-assistant/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "截图",
+        "长截图",
+        "录屏",
+        "GIF",
+        "贴图",
+        "文字识别",
+        "图片工具"
+      ],
+      "permissions": [
+        "screen.capture",
+        "screen.record",
+        "pin.create",
+        "clipboard.readImage",
+        "clipboard.writeImage",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "screen-assistant@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/screen-assistant%400.0.1.enestplugin",
+        "size": 22889375,
+        "sha256": "d45dea5533c3fad4626a7c83922935133b8d399e2bb388d5f1a185dd0aea6159"
+      }
+    },
+    {
+      "id": "com.github.eNest.sketchbook",
+      "name": "素描本",
+      "version": "0.0.1",
+      "description": "纸品手绘主题：桌面、索引卡、便签与牛皮纸各有纸色与投影高度，手抖描边与胶带拼贴；首页按不规则长宽陈列，设置页自带纸品与墨色调整。",
+      "author": "eNest Labs",
+      "category": "设计",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/01-market.jpg",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/02-detail.jpg",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/03-workbench.jpg",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/04-dark.jpg"
+      ],
+      "readmeImages": {
+        "./screenshots/01-market.jpg": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/01-market.jpg",
+        "./screenshots/02-detail.jpg": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/02-detail.jpg",
+        "./screenshots/03-workbench.jpg": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/03-workbench.jpg",
+        "./screenshots/04-dark.jpg": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sketchbook/public/assets/market/screenshots/04-dark.jpg"
+      },
+      "tags": [
+        "主题",
+        "手绘",
+        "彩条",
+        "设计"
+      ],
+      "permissions": [],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "sketchbook@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/sketchbook%400.0.1.enestplugin",
+        "size": 683519,
+        "sha256": "36cb767be3b242cbf1780dab4a22f3ca070acee49f38c4022374bee8a1ec3702"
+      }
+    },
+    {
+      "id": "com.github.eNest.ssh",
+      "name": "SSH管理",
+      "version": "0.0.1",
+      "description": "SSH 工作台：快速连接、终端提示、远程文件、三平台资源与进程端口、服务容器、传输和隧道",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ssh/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ssh/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ssh/public/assets/market/screenshots/01-main.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ssh/public/assets/market/screenshots/02-remote-files.webp"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ssh/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "SSH",
+        "终端",
+        "运维",
+        "开发",
+        "SFTP"
+      ],
+      "permissions": [
+        "notify",
+        "clipboard.write",
+        "fs.read",
+        "fs.write",
+        "sys.sshAgent",
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "ssh@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/ssh%400.0.1.enestplugin",
+        "size": 2247631,
+        "sha256": "e92593a4e91d0c18cbc934505198165cfe8bc8b05a35998c58afaeabbb7d8d0b"
+      }
+    },
+    {
+      "id": "com.github.eNest.sticky-notes",
+      "name": "备忘录",
+      "version": "0.0.1",
+      "description": "快速记录、Markdown 预览、颜色筛选、标签整理、归档回收与本地备份。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sticky-notes/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sticky-notes/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sticky-notes/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sticky-notes/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "备忘录",
+        "便签",
+        "笔记"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "sticky-notes@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/sticky-notes%400.0.1.enestplugin",
+        "size": 211920,
+        "sha256": "55adc2b78f28dea16282347004211e8e3503b751a4d3ef72ec565a6af0906f11"
+      }
+    },
+    {
+      "id": "com.github.eNest.sysguard",
+      "name": "任务管理器",
+      "version": "0.1.0",
+      "description": "本机任务管理器：进程、性能、服务、启动项、网络连接与历史记录。CPU、内存、磁盘、网络、显卡实时曲线，进程按应用分组，支持结束进程、启停服务、管理启动项。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sysguard/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sysguard/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sysguard/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/sysguard/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "进程",
+        "性能",
+        "系统",
+        "监控",
+        "服务",
+        "启动项",
+        "任务管理器"
+      ],
+      "permissions": [
+        "backend.node",
+        "sys.inspect",
+        "sys.control",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "sysguard@0.1.0.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/sysguard%400.1.0.enestplugin",
+        "size": 573554,
+        "sha256": "2937b804bf4bfdaa9d361a6def39c81a917b75ac5bba955f6b04ea225b404f4f"
+      }
+    },
+    {
+      "id": "com.github.eNest.timestamp",
+      "name": "时间戳",
+      "version": "0.0.1",
+      "description": "时间戳与时区转换、多时区时钟、格式模板、批量转换、日期加减与时间差。",
+      "author": "eNest Labs",
+      "category": "开发",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/timestamp/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/timestamp/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/timestamp/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/timestamp/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "时间戳",
+        "开发",
+        "日期"
+      ],
+      "permissions": [
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "timestamp@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/timestamp%400.0.1.enestplugin",
+        "size": 280650,
+        "sha256": "5eff127d93ac3f6cb72e30c01bd801d0de193339322f65d6784c9634d459b41d"
+      }
+    },
+    {
+      "id": "com.github.eNest.todos",
+      "name": "待办清单",
+      "version": "0.0.1",
+      "description": "任务清单、拖拽排序、截止日期、优先级、子任务进度与标签；快捷记录，桌面完整整理。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/todos/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/todos/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/todos/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/todos/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "待办",
+        "清单",
+        "效率"
+      ],
+      "permissions": [],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "transparent",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "todos@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/todos%400.0.1.enestplugin",
+        "size": 252283,
+        "sha256": "abf71f287cc2d6cd930e33d8a0ace8539acb5cba74c0f30fb9a931ce387d319f"
+      }
+    },
+    {
+      "id": "com.github.eNest.translate",
+      "name": "翻译",
+      "version": "0.0.1",
+      "description": "多引擎翻译、原文译文对照即时翻译（防抖）、语言快捷切换、历史与收藏、双语复制导出。",
+      "author": "Lingua",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/translate/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/translate/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/translate/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/translate/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "翻译",
+        "谷歌",
+        "效率"
+      ],
+      "permissions": [
+        "net.fetch",
+        "clipboard.read",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": true,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "translate@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/translate%400.0.1.enestplugin",
+        "size": 186789,
+        "sha256": "7ff000ec2e0b18274411df73878a52aa1f2512d43beccf34f8aa90ff36763533"
+      }
+    },
+    {
+      "id": "com.github.eNest.tvbox",
+      "name": "影视仓",
+      "version": "0.0.1",
+      "description": "导入 TVBox/影视仓格式影视配置源：多仓多线路站点管理、分类筛选浏览、跨站聚合搜索、多线路选集播放（hls.js）、直播源、收藏与观看历史。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/tvbox/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/tvbox/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/tvbox/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "影视",
+        "TVBox",
+        "直播",
+        "聚合",
+        "数据源"
+      ],
+      "permissions": [
+        "backend.node",
+        "pin.create"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "tvbox@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/tvbox%400.0.1.enestplugin",
+        "size": 1255565,
+        "sha256": "725bb93f80e75ecb55adc0c12daf73fea81a4789919fa2c38fdeb8a54cba5f87"
+      }
+    },
+    {
+      "id": "com.github.eNest.unit-convert",
+      "name": "单位与汇率",
+      "version": "0.0.1",
+      "description": "长度/面积/体积/质量/温度/速度/数据量/时间/压力/能量/进制/汇率同屏联动换算，公式展示与常用单位置顶，人民币大写。",
+      "author": "eNest Labs",
+      "category": "效率",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/unit-convert/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/unit-convert/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/unit-convert/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/unit-convert/public/assets/market/screenshots/01-main.png"
+      },
+      "tags": [
+        "单位",
+        "汇率",
+        "换算"
+      ],
+      "permissions": [
+        "net.fetch",
+        "clipboard.write"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "unit-convert@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/unit-convert%400.0.1.enestplugin",
+        "size": 213447,
+        "sha256": "dc5b6ae1125cdfbc6c522eb6d8fd3d683b3746647a1f11630c8b93e407818cb8"
+      }
+    },
+    {
+      "id": "com.github.eNest.video-editor",
+      "name": "视频剪辑",
+      "version": "0.0.1",
+      "description": "导入本地视频，在时间轴上剪开、删除、拖动片段，声音独立成轨可单独剪辑，导出 MP4 或 MP3；本机装有 ffmpeg 时导出更快，没有则使用内置导出。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/video-editor/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/video-editor/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/video-editor/public/assets/market/screenshots/01-main.png"
+      ],
+      "readmeImages": {},
+      "tags": [
+        "视频",
+        "剪辑",
+        "裁剪",
+        "音频",
+        "MP4",
+        "MP3",
+        "ffmpeg"
+      ],
+      "permissions": [
+        "backend.node"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "video-editor@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/video-editor%400.0.1.enestplugin",
+        "size": 398975,
+        "sha256": "063e6772b052b468079a35cdeb034f58c47524a5a260fea7be45cabf459f1b0f"
+      }
+    },
+    {
+      "id": "com.github.eNest.wallpaper-wall",
+      "name": "壁纸社",
+      "version": "0.0.1",
+      "description": "聚合壁纸源与本地库：静态壁纸、多显示器设置、内置动态引擎、定时轮换与性能策略。",
+      "author": "eNest Labs",
+      "category": "媒体",
+      "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/icon.svg",
+      "readmeUrl": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/README.md",
+      "screenshots": [
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/01-main.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/02-engines.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/03-settings.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/04-library.png",
+        "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/05-performance.png"
+      ],
+      "readmeImages": {
+        "./screenshots/01-main.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/01-main.png",
+        "./screenshots/02-engines.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/02-engines.png",
+        "./screenshots/04-library.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/04-library.png",
+        "./screenshots/05-performance.png": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/wallpaper-wall/public/assets/market/screenshots/05-performance.png"
+      },
+      "tags": [
+        "壁纸",
+        "动态壁纸",
+        "桌面",
+        "数据源",
+        "聚合",
+        "引擎"
+      ],
+      "permissions": [
+        "backend.node",
+        "shell.openExternal"
+      ],
+      "engines": {
+        "enest": ">=0.0.1"
+      },
+      "featured": false,
+      "ui": {
+        "chrome": "none",
+        "themeAware": true,
+        "background": "opaque",
+        "preferredColorScheme": "auto"
+      },
+      "asset": {
+        "name": "wallpaper-wall@0.0.1.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.1/wallpaper-wall%400.0.1.enestplugin",
+        "size": 3649296,
+        "sha256": "3d1457de9ccab10d2fae629c37fef96494ad9c09ab1471c9b4c99404611be52b"
+      }
+    }
+  ]
 }
