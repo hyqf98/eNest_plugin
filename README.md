@@ -57,7 +57,7 @@
 | [<img src="plugins/pic-bed/public/assets/market/icon.svg" width="20" alt=""> **图床管理**](plugins/pic-bed) | 多图床上传与相册：S3 兼容、GitHub、SM.MS、WebDAV、Imgur、自定义接口；可开启兼容 PicList 的本机上传服务 |
 | [<img src="plugins/pomodoro/public/assets/market/icon.svg" width="20" alt=""> **番茄钟**](plugins/pomodoro) ✅ | 主进程后台专注计时，长短休息、预设、完成提示音与统计 |
 | [<img src="plugins/sticky-notes/public/assets/market/icon.svg" width="20" alt=""> **备忘录**](plugins/sticky-notes) ✅ | 快速记录、Markdown 颜色筛选、标签整理、归档回收与备份 |
-| [<img src="plugins/sysguard/public/assets/market/icon.svg" width="20" alt=""> **进程与端口**](plugins/sysguard) ✅ | 进程/端口巡检仪表盘、双表联动、Top 进程与滚动趋势曲线 |
+| [<img src="plugins/sysguard/public/assets/market/icon.svg" width="20" alt=""> **任务管理器**](plugins/sysguard) ✅ | 进程、性能、服务、启动项、连接、历史与文件占用，实时曲线与写操作 |
 | [<img src="plugins/todos/public/assets/market/icon.svg" width="20" alt=""> **待办清单**](plugins/todos) ✅ | 任务清单、拖拽排序、截止日期、子任务进度、标签与桌面整理 |
 | [<img src="plugins/translate/public/assets/market/icon.svg" width="20" alt=""> **翻译**](plugins/translate) ✅ | 多引擎翻译、对照即时翻译、语言快捷切换、历史与双语导出 |
 | [<img src="plugins/unit-convert/public/assets/market/icon.svg" width="20" alt=""> **单位与汇率**](plugins/unit-convert) ✅ | 12 类单位 + 汇率同屏联动换算，公式展示与常用单位置顶 |

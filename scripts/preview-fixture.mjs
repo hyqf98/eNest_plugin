@@ -5,6 +5,78 @@ const DEMO_HOME = '/Users/demo'
 
 export function installPreviewFixture({ pluginId, mode = 'shell' }) {
   const events = new Map(), values = new Map(), now = 1791856800000
+  // 任务管理器的演示数据：直接驱动界面，供市场截图使用，不接触真实系统
+  // 采样帧经 backend.event 推给页面，与宿主后端的推送通道一致
+  const emitFrame = (payload) => { for (const callback of events.get('backend.event') ?? []) callback(payload) }
+  const sysguardPreview = (method, args) => {
+    if (method === 'system.hello') return { platform: 'darwin', elevated: false, canDisconnect: false, history: { enabled: true, keepDays: 7, maxBytes: 200 * 1024 * 1024 } }
+    if (method === 'hardware.get') return {
+      model: 'Mac mini · 演示', osName: 'macOS', osVersion: '27.0',
+      cpu: { name: 'Apple M2', physicalCores: 8, performanceCores: 4, efficiencyCores: 4, baseClockGhz: null, logicalCount: 8 },
+      memory: { totalBytes: 16 * 1024 ** 3, formFactor: null, speedMts: null, slotsUsed: null, slotsTotal: null, type: '统一内存' },
+      disks: [{ name: 'disk0', kind: 'SSD', totalBytes: 500 * 1000 ** 3, mount: '/' }],
+      networks: [{ name: 'Wi-Fi', interfaceName: 'en0', kind: 'Wi-Fi', linkSpeedMbps: 1200, ipv4: null, ipv6: null, macAddress: '00:00:00:00:00:00' }],
+      gpus: [{ name: 'Apple M2', dedicatedTotalBytes: null, driverVersion: null }]
+    }
+    const frame = (offset, at = now - offset * 1000) => ({
+      tier: 'fast', at,
+      cpu: { percent: 32 + Math.sin(offset / 6) * 12, perCore: [30, 25, 22, 18, 40, 35, 20, 15], logicalCount: 8, physicalCount: 8, frequencyMhz: null, temperatureC: null, powerW: null },
+      memory: { totalBytes: 16 * 1024 ** 3, usedBytes: 12.4 * 1024 ** 3, cachedBytes: 3.8 * 1024 ** 3, swapTotalBytes: null, swapUsedBytes: null },
+      disk: { readBytesPerSec: 4.2 * 1024 ** 2, writeBytesPerSec: 1.8 * 1024 ** 2, activePercent: null },
+      network: { receivedBytesPerSec: 128 * 1024, sentBytesPerSec: 46 * 1024 },
+      gpu: { percent: 24, engines: null, dedicatedUsedBytes: null, dedicatedTotalBytes: null, temperatureC: null, powerW: null },
+      battery: { installed: false, percent: null, charging: null, cycleCount: null },
+      counts: { processCount: 512, threadCount: 20480, handleCount: 13221, uptimeSec: 96 * 3600 },
+      unsupported: []
+    })
+    const processes = [
+      ['WindowServer', 170, 38.2, 780 * 1024 ** 2, true, true],
+      ['Code Helper (Renderer)', 5201, 12.4, 410 * 1024 ** 2, false, false],
+      ['Microsoft Edge', 8812, 9.1, 1.4 * 1024 ** 3, true, false],
+      ['WeType', 77591, 4.3, 180 * 1024 ** 2, false, false],
+      ['node', 6120, 2.8, 130 * 1024 ** 2, false, false],
+      ['Docker', 4402, 1.4, 520 * 1024 ** 2, true, false],
+      ['mds_stores', 233, 1.1, 64 * 1024 ** 2, false, true],
+      ['launchd', 1, 0.2, 8.3 * 1024 ** 2, false, true]
+    ].map(([name, pid, cpu, mem, hasWindow, isOsComponent]) => ({
+      pid, parentPid: 1, identity: `${name}:${pid}`, name, path: `/Applications/${name.split(' ')[0]}.app/${name}`,
+      commandLine: null, user: 'demo', cpuPercent: cpu, memoryBytes: mem,
+      diskReadBytesPerSec: null, diskWriteBytesPerSec: null, networkBytesPerSec: null, gpuPercent: null,
+      threadCount: 12, handleCount: 220, startTimeMs: now - 3600_000, hasWindow, isOsComponent
+    }))
+    if (method === 'sample.start' || method === 'sample.once') {
+      for (let back = 59; back >= 0; back--) emitFrame({ event: 'sample.frame', data: frame(back) })
+      emitFrame({ event: 'sample.frame', data: { tier: 'medium', at: now, processes, unsupported: [] } })
+      return true
+    }
+    if (method === 'sample.stop' || method === 'sample.hidden' || method === 'sample.processesWanted') return true
+    if (method === 'services.list') return [
+      { id: 'example.helper', displayName: '演示后台服务', pid: 63343, state: 'running', startKind: 'manual', startKindLabel: '手动', description: null, needsElevation: false },
+      { id: 'example.updater', displayName: '演示更新程序', pid: null, state: 'stopped', startKind: 'auto', startKindLabel: '自动', description: null, needsElevation: true }
+    ]
+    if (method === 'startup.list') return [
+      { id: 'login:eNest', name: 'eNest', publisher: 'eNest', enabled: true, location: '登录项', locationKind: 'packaged', command: '/Applications/eNest.app', missing: false, needsElevation: false },
+      { id: 'agent:demo', name: '演示代理', publisher: 'Demo Inc.', enabled: false, location: '~/Library/LaunchAgents', locationKind: 'folder', command: 'example.agent', missing: false, needsElevation: false }
+    ]
+    if (method === 'connections.list') return [
+      { pid: 8812, processName: 'Microsoft Edge', protocol: 'TCP', family: 4, localAddress: '192.168.1.20', localPort: 53812, remoteAddress: '142.250.66.78', remotePort: 443, state: 'established', token: 't1' },
+      { pid: 6120, processName: 'node', protocol: 'TCP', family: 4, localAddress: '127.0.0.1', localPort: 5202, remoteAddress: null, remotePort: null, state: 'listen', token: 't2' }
+    ]
+    if (method === 'history.config') return { enabled: true, keepDays: 7, maxBytes: 200 * 1024 * 1024 }
+    if (method === 'history.series') {
+      const [from, to, buckets] = args
+      const span = to - from
+      const series = Array.from({ length: buckets }, (_, i) => ({
+        at: from + (span * (i + 0.5)) / buckets,
+        cpu: 30 + Math.sin(i / 9) * 12, memUsed: 12.4 * 1024 ** 3, diskR: 4e6, diskW: 1.5e6, netRx: 1.2e5, netTx: 6e4, gpu: 22
+      }))
+      return { series, frameCount: buckets * 12 }
+    }
+    if (method === 'history.moment') return { at: now, top: processes.slice(0, 5).map(item => ({ pid: item.pid, name: item.name, cpu: item.cpuPercent, mem: item.memoryBytes })), distanceMs: 1200 }
+    if (method === 'file.locks') return [{ pid: 5201, name: 'Code Helper (Renderer)' }]
+    return true
+  }
+
   window.__appearanceSnapshot ||= {
     version: 2,
     revision: 1,
@@ -146,6 +218,7 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
         encoding: 'utf-8', truncated: false, size: 12980
       }
       if (method === 'open' || method === 'reveal' || method === 'trash' || method === 'stat') return true
+      if (pluginId === 'sysguard') return sysguardPreview(method, args)
       return true
     }
   }

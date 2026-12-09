@@ -58,8 +58,10 @@ export async function runMarketScenario(page, id) {
       await click('#pick-btn')
       return '使用模拟授权句柄加入两个演示文件'
     case 'com.github.eNest.sysguard':
-      await click('#refresh'); await wait(() => document.querySelector('#tab-body').textContent.includes('eNest'))
-      return '通过模拟宿主进程接口读取两条演示进程'
+      // 等待首帧与进程列表渲染：指标卡出现数字且进程表有行
+      await wait(() => document.querySelector('.tm-vital-figure') && !document.querySelector('.tm-vital-figure').textContent.includes('—'))
+      await wait(() => document.querySelectorAll('.tm-table tbody tr').length > 2)
+      return '读取演示采样帧，显示指标卡、进程分组与进程表'
     case 'com.github.eNest.sticky-notes':
       await click('[data-id="demo-note-1"]')
       return '打开隔离存储中的演示笔记'

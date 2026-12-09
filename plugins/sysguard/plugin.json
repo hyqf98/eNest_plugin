@@ -1,13 +1,15 @@
 {
   "id": "com.github.eNest.sysguard",
-  "name": "进程与端口",
-  "version": "0.0.1",
-  "description": "本机进程与端口巡检：概览仪表盘（CPU·内存数据卡 + 迷你趋势 + 阈值告警 + Top 进程）、双表联动、搜索、收藏置顶、结束进程危险确认、滚动曲线、刷新频率可调",
+  "name": "任务管理器",
+  "version": "0.1.0",
+  "description": "本机任务管理器：进程、性能、服务、启动项、网络连接与历史记录。CPU、内存、磁盘、网络、显卡实时曲线，进程按应用分组，支持结束进程、启停服务、管理启动项。",
   "author": "eNest Labs",
   "main": "index.html",
   "views": {
     "default": "shell",
-    "layouts": ["quick", "shell"]
+    "layouts": [
+      "shell"
+    ]
   },
   "category": "效率",
   "icon": "assets/market/icon.svg",
@@ -15,33 +17,40 @@
     "enest": ">=0.0.1"
   },
   "permissions": [
+    "backend.node",
     "sys.inspect",
     "sys.control",
     "clipboard.write"
   ],
   "window": {
-    "width": 760,
-    "height": 420,
-    "minWidth": 480,
-    "minHeight": 240
+    "width": 1180,
+    "height": 760,
+    "minWidth": 880,
+    "minHeight": 560
   },
   "features": [
     {
       "code": "main",
-      "title": "进程与端口",
-      "explain": "进程与端口巡检",
+      "title": "任务管理器",
+      "explain": "本机任务管理器：进程、性能、服务、启动项、连接与历史",
       "cmds": [
+        "任务管理器",
+        "任务管理",
         "进程",
-        "端口",
+        "性能",
+        "系统监控",
+        "资源监视器",
+        "task manager",
+        "taskmgr",
+        "renwu",
+        "rwglq",
         "进程管理",
-        "port",
+        "服务",
+        "启动项",
+        "端口",
         "jincheng",
         "jc",
-        "进程管理器",
-        "kill",
-        "kill端口",
-        "kill port",
-        "结束端口"
+        "kill"
       ]
     }
   ],
@@ -54,9 +63,12 @@
   "market": {
     "tags": [
       "进程",
-      "端口",
+      "性能",
       "系统",
-      "监控"
+      "监控",
+      "服务",
+      "启动项",
+      "任务管理器"
     ],
     "readme": "assets/market/README.md",
     "screenshots": [
@@ -65,5 +77,8 @@
   },
   "development": {
     "main": "http://127.0.0.1:5202/"
+  },
+  "backend": {
+    "entry": "backend/index.cjs"
   }
 }
