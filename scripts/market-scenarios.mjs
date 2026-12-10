@@ -107,8 +107,9 @@ export async function runMarketScenario(page, id) {
       await page.locator('.env-row').nth(2).click()
       return '探测到多个开发环境，选中一个展示详情页签'
     case 'com.github.eNest.password-book':
-      await wait(() => document.querySelectorAll('.entry-card').length >= 5)
-      await page.locator('.entry-card').first().click()
+      await wait(() => document.querySelectorAll('.pb-list .pb-row').length >= 5)
+      await page.locator('.pb-row').first().click()
+      await wait(() => Boolean(document.querySelector('.pb-drawer')))
       return '打开密码本演示条目，展示掩码密码与详情面板'
     case 'com.github.eNest.color-cards':
       await wait(() => document.querySelectorAll('.cc-card').length >= 4)
