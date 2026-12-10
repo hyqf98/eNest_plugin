@@ -1,14 +1,9 @@
-.sa-tools { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(256px, 27%); grid-template-rows: auto minmax(0, 1fr); }
+/* 容器自身是悬浮按钮的定位基准。 */
+.sa-tools { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(256px, 27%); grid-template-rows: auto minmax(0, 1fr); }
 .sa-tools-queue {
   grid-column: 1 / -1; min-width: 0; overflow: auto hidden; padding: 6px var(--sa-gutter); border-bottom: 1px solid var(--sa-line);
   display: flex; gap: 6px; background: var(--sa-card);
 }
-.sa-queue-add {
-  min-height: 42px; padding: 4px 9px; flex: none; border-radius: 8px; border: 1px dashed var(--sa-line);
-  background: transparent; color: var(--sa-text-3); display: inline-flex; align-items: center;
-  cursor: pointer; font-size: 10px; gap: 3px;
-}
-.sa-queue-add:hover { color: var(--sa-accent); border-color: var(--sa-accent); }
 .sa-queue-item {
   position: relative; width: 54px; height: 42px; flex: none; border-radius: 8px; overflow: hidden;
   border: 2px solid transparent; background: var(--sa-soft); padding: 0; cursor: pointer;

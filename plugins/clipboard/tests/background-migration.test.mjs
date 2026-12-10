@@ -45,49 +45,10 @@ function fixture(options = {}) {
 const text = (revision, value, extra = {}) => ({ revision, capturedAt: 2000000000000 + revision, type: 'text', text: value, ...extra })
 const image = (revision, dataUrl = IMAGE) => ({ revision, capturedAt: 2000000000000 + revision, type: 'image', dataUrl, width: 1, height: 1 })
 
-test('挂件与历史分别持有图片；清空、重启或取下均不误删另一方的附件', async () => {
-  const { service, host, blobs } = fixture()
-  await service.onEvent('clipboard.changed', image(1))
-  const entry = (await service.call('history.query')).items[0]
-  const hung = await service.call('line.hang', [entry.id]); assert.equal(blobs.size, 1)
-  await service.call('history.clear'); assert.equal(blobs.size, 1)
-  service.dispose()
-  const restored = createClipboardHistory(host)
-  assert.equal((await restored.call('line.page')).items[0].id, hung.id)
-  await restored.onEvent('clipboard.changed', image(2)); assert.equal(blobs.size, 1)
-  await restored.call('line.remove', [hung.id]); assert.equal(blobs.size, 1)
-  await restored.call('history.clear'); assert.equal(blobs.size, 0)
-})
-
-test('自动挂起默认关闭、排除来源、不回填，固定和数量上限不裁掉溢出项', async () => {
-  const { service, state } = fixture()
-  await service.call('line.configure', [{ texts: true, links: true, visible: 1 }])
-  await service.onEvent('clipboard.changed', text(1, '启用前'))
-  state.settings.desktopClothesline = true
-  await service.call('history.setPreferences', [{ excludedApps: 'Private App' }])
-  await service.onEvent('clipboard.changed', text(2, '不应出现', { sourceApp: { name: 'Private App' } }))
-  await service.onEvent('clipboard.changed', text(3, '记录一'))
-  const first = (await service.call('line.page')).items[0]
-  await service.call('line.fixed', [first.id]); await service.onEvent('clipboard.changed', text(4, 'https://example.org'))
-  const page = await service.call('line.page', [{ limit: 1 }]); assert.equal(page.total, 2); assert.deepEqual(page.items.map(value => value.id), [first.id])
-  assert.equal((await service.call('line.page', [{ query: 'example' }])).items[0].kind, 'link')
-  await service.call('history.setPreferences', [{ monitoring: false }]); await service.onEvent('clipboard.changed', text(5, '暂停中'))
-  assert.equal((await service.call('line.page')).total, 2)
-})
-
-test('文件副本重复时只回收多余的输出，移除挂件后才允许回收保留的副本', async () => {
-  const { service } = fixture(), first = crypto.randomUUID(), second = crypto.randomUUID(), file = { name: '资料.zip', size: 12, hash: 'a'.repeat(64) }
-  const item = await service.call('line.file', [{ ...file, id: first }])
-  await service.call('line.file', [{ ...file, id: second }]); assert.deepEqual(await service.call('line.trash'), [second])
-  await service.call('line.collected', [second]); assert.equal(await service.call('line.ownsFile', [first]), true)
-  await service.call('line.remove', [item.id]); assert.deepEqual(await service.call('line.trash'), [first])
-})
-
-test('text, image and files deduplicate while retaining ID and pin metadata', async () => {
+test('text, image and files deduplicate while retaining ID and source metadata', async () => {
   const f = fixture()
   await f.service.onEvent('clipboard.changed', text(1, 'same text'))
   const original = (await f.service.call('history.query', [{}])).items[0]
-  await f.service.call('history.togglePin', [original.id])
   await f.service.onEvent('clipboard.changed', text(2, 'same text', { sourceApp: { name: 'Fixture', evidence: 'owner' } }))
   await f.service.onEvent('clipboard.changed', image(3))
   await f.service.onEvent('clipboard.changed', image(4))
@@ -97,7 +58,7 @@ test('text, image and files deduplicate while retaining ID and pin metadata', as
   const result = await f.service.call('history.query', [{}])
   assert.equal(result.total, 3)
   assert.equal(result.items[0].id, original.id)
-  assert.equal(result.items[0].pinned, true)
+  assert.equal('pinned' in result.items[0], false)
   assert.equal(result.items[0].sourceApp.name, 'Fixture')
   assert.equal(f.blobs.size, 1)
   assert.equal((await f.service.call('history.get', [result.items.find(item => item.type === 'image').id])).dataUrl, IMAGE)
@@ -112,20 +73,18 @@ test('source exclusion remains effective when recording source metadata is disab
   assert.equal(items[0].sourceApp, undefined)
 })
 
-test('capacity, retention, pinned-first pagination and clear preserve pinned records', async () => {
+test('capacity, retention and clear apply to every record', async () => {
   const f = fixture({ settings: { historyLimit: 50, retentionDays: 1 } })
-  await f.service.onEvent('clipboard.changed', text(1, 'pinned old'))
-  const pin = (await f.service.call('history.query', [{}])).items[0]
-  await f.service.call('history.togglePin', [pin.id])
+  await f.service.onEvent('clipboard.changed', text(1, 'oldest'))
   for (let i = 2; i <= 58; i++) await f.service.onEvent('clipboard.changed', text(i, `row ${i}`))
   await f.service.onEvent('clipboard.changed', text(59, 'expired', { capturedAt: 1 }))
   const result = await f.service.call('history.query', [{ limit: 10 }])
   assert.equal(result.total, 50)
-  assert.equal(result.items[0].id, pin.id)
   assert.equal(result.nextCursor, 10)
   assert.equal((await f.service.call('history.query', [{ query: 'expired' }])).total, 0)
+  assert.equal((await f.service.call('history.query', [{ query: 'oldest' }])).total, 0)
   await f.service.call('history.clear')
-  assert.deepEqual((await f.service.call('history.query', [{}])).items.map(item => item.id), [pin.id])
+  assert.deepEqual((await f.service.call('history.query', [{}])).items, [])
 })
 
 test('failed index commit never removes a still-live image and capture is retryable', async () => {
@@ -153,6 +112,7 @@ test('all migration IDs, unknown fields and image bytes survive without retentio
   const result = await f.service.call('history.query', [{}])
   assert.deepEqual(result.items.map(item => item.id), ['old-text', 'old-image'])
   assert.equal(result.items[0].customField, 'preserve')
+  assert.equal('pinned' in result.items[0], false)
   assert.equal((await f.service.call('history.get', ['old-image'])).dataUrl, IMAGE)
   assert.equal(f.state.marker, true)
   assert.ok(f.operations.indexOf('document') < f.operations.indexOf('legacy.commit'))
@@ -257,8 +217,11 @@ test('manifest declares sandboxed background and no Node backend or plugin polli
   const source = await readFile(new URL('../background/history.mjs', import.meta.url), 'utf8')
   assert.equal(manifest.background.entry, 'assets/background.html')
   assert.equal(manifest.background.quickSearch, true)
-  assert.equal(manifest.permissions.includes('backend.node'), false)
+  assert.equal(manifest.backend, undefined)
   assert.equal(manifest.background.eventSettings, undefined)
-  assert.equal(manifest.contributes, undefined)
+  assert.equal(manifest.activation, undefined)
+  assert.equal(manifest.features.some(feature => feature.code === 'desktop-clothesline'), false)
+  assert.deepEqual(manifest.contributes?.shortcuts?.map(item => item.id), ['quick-panel'])
+  assert.equal(manifest.permissions, undefined)
   assert.doesNotMatch(source, /setInterval|setTimeout|from ['"](?:node:|electron|@main)/)
 })

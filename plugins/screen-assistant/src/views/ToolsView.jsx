@@ -1,8 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
 import { Empty } from '../components/Empty.jsx'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import { host } from '../lib/env.js'
-import { base64ToBytes, blobToDataUrl, canvasToBlob, writeBlob } from '../lib/files.js'
+import { base64ToBytes, blobToDataUrl, canvasToBlob, fileToDataUrl, mimeForExtension, writeBlob } from '../lib/files.js'
+import { getThumb } from '../lib/assets.js'
 import { thumbFromImage } from '../lib/media.js'
 import { formatBytes, stampName } from '../lib/format.js'
 import {
@@ -170,6 +172,29 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     if (!image?.dataUrl) throw new Error('剪贴板中没有图片')
     await addItems([{ dataUrl: image.dataUrl, name: `剪贴板图片 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}` }])
   })
+
+  /** 从媒体库取历史截图直接进工作台，不必先导出再导入。 */
+  const pickFromLibrary = () => {
+    if (!library?.items?.length) { toast('媒体库还没有截图', 'info'); return }
+    const images = library.items.filter(item => item.kind === 'image' && (item.fileId || item.thumbId || item.legacyBlobId))
+    if (!images.length) { toast('媒体库里没有可编辑的截图', 'info'); return }
+    void run(async () => {
+      const rows = []
+      for (const item of images.slice(0, 24)) {
+        try {
+          const dataUrl = item.fileId
+            ? await fileToDataUrl(item.fileId, mimeForExtension(item.ext))
+            : item.legacyBlobId
+              ? (await host.storage.blobs.get(item.legacyBlobId))?.dataUrl
+              : await getThumb(item.thumbId)
+          if (dataUrl) rows.push({ dataUrl, name: item.name })
+        } catch (error) {
+          toast(`${item.name}：${error.message}`, 'error')
+        }
+      }
+      await addItems(rows)
+    })
+  }
 
   const onDrop = event => {
     event.preventDefault()
@@ -537,10 +562,6 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   return (
     <div className="sa-tools">
       <aside className="sa-tools-queue" aria-label="图片队列">
-        <button type="button" className="sa-queue-add" onClick={pickFiles} disabled={locked}>
-          <Icon name="plus" size={16} />
-          添加
-        </button>
         {queue.map(item => (
           <div
             key={item.id}
@@ -699,7 +720,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                 <div className="sa-field">
                   <span className="row">
                     <span>选区</span>
-                    <output>{crop ? `${Math.round(crop.width)} × ${Math.round(crop.height)}` : '在预览上拖动'}</output>
+                    <output>{crop ? `${Math.round(crop.width)} × ${Math.round(crop.height)}` : ''}</output>
                   </span>
                   <div className="sa-inline-actions">
                     <button type="button" className="pk-btn" disabled={!crop || locked} onClick={applyCrop}>应用裁剪</button>
@@ -800,6 +821,29 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
           </>
         )}
       </aside>
+      {/* 右下角悬浮的添加入口：放在容器上而不是预览区里，避免被预览区的 overflow 裁掉。
+          点击展开两项来源：本地文件与媒体库历史。 */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="pk-iconbtn pk-iconbtn--floating" title="添加图片" aria-label="添加图片" disabled={locked}>
+            <Icon name="plus" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top" aria-label="添加图片">
+          <DropdownMenuItem onSelect={pickFiles}>
+            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-label">从文件选择</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={pickFromLibrary}>
+            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-label">从媒体库选择</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={paste}>
+            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-label">从剪贴板粘贴</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

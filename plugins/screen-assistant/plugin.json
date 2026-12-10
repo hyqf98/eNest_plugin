@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.screen-assistant",
   "name": "屏幕助手",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、原位贴图和图片工具箱；贴图可识别文字并直接选中复制。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,14 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "screen.capture",
-    "screen.record",
-    "pin.create",
-    "clipboard.readImage",
-    "clipboard.writeImage",
-    "clipboard.write"
-  ],
   "window": {
     "width": 1020,
     "height": 700,
@@ -56,12 +48,6 @@
       "cmds": ["全屏录屏", "quanpingluping", "fullscreen recording"]
     },
     {
-      "code": "pin",
-      "title": "贴图",
-      "explain": "管理桌面贴图，贴图内文字可直接选中复制",
-      "cmds": ["贴图", "取字", "文字识别", "pin", "tt", "tietu", "ocr"]
-    },
-    {
       "code": "tools",
       "title": "图片工具箱",
       "explain": "图片压缩、转换与处理",
@@ -86,6 +72,9 @@
     }
   ],
   "contributes": {
+    "shortcuts": [
+      { "id": "capture-region", "label": "区域截图", "accelerator": "Alt+Shift+A", "mode": "quick", "code": "capture" }
+    ],
     "openWith": [
       {
         "id": "image-files",

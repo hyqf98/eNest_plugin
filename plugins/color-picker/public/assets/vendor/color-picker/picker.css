@@ -1,0 +1,98 @@
+/* 吸管覆盖层：透明全屏、无滚动、取色光标。 */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  cursor: crosshair;
+  user-select: none;
+  font: 12px/1.4 "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+[hidden] { display: none; }
+
+/* 底图按屏幕尺寸铺满，坐标换算以 naturalWidth/innerWidth 为准。 */
+#shot {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* 十字准星：difference 混合保证在亮底和暗底上都看得见。 */
+#crosshair {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+#crosshair .line-x,
+#crosshair .line-y {
+  position: absolute;
+  background: #fff;
+}
+#crosshair .line-x {
+  left: -100vw;
+  width: 200vw;
+  top: 0;
+  height: 1px;
+}
+#crosshair .line-y {
+  top: -100vh;
+  height: 200vh;
+  left: 0;
+  width: 1px;
+}
+
+/* 放大镜：定位由 JS 写入 transform，这里只定外观。 */
+#loupe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(18, 24, 28, .82);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  pointer-events: none;
+  will-change: transform;
+}
+#magnifier {
+  display: block;
+  width: 110px;
+  height: 110px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  background: #1b2126;
+}
+#loupe .readout {
+  display: grid;
+  gap: 1px;
+  margin-top: 6px;
+  color: #f2f5f7;
+}
+#loupe-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  letter-spacing: .4px;
+}
+#loupe-rgb {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #b6c0c7;
+}
+
+#hint {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  pointer-events: none;
+}

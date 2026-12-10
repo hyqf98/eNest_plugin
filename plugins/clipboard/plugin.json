@@ -1,8 +1,8 @@
 {
   "id": "com.github.eNest.clipboard",
   "name": "剪贴板",
-  "version": "0.0.1",
-  "description": "搜索与回贴剪贴板历史；可选桌面晾衣绳，把文件、图片和文字夹在桌面上方暂存。",
+  "version": "0.0.2",
+  "description": "搜索与回贴剪贴板历史：文本、图片和文件，点选或回车即复制回贴。",
   "author": "eNest Labs",
   "main": "index.html",
   "views": {
@@ -14,15 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.read",
-    "clipboard.write",
-    "clipboard.readImage",
-    "clipboard.writeImage",
-    "clipboard.history",
-    "clipboard.paste",
-    "pin.create"
-  ],
   "background": {
     "entry": "assets/background.html",
     "events": [
@@ -30,16 +21,11 @@
     ],
     "quickSearch": true
   },
-  "activation": { "resident": { "setting": "desktopClothesline", "code": "desktop-clothesline", "default": false } },
   "window": {
     "minWidth": 420,
     "minHeight": 360
   },
   "features": [
-    {
-      "code": "desktop-clothesline", "title": "桌面晾衣绳", "explain": "在当前屏幕展开剪贴板的暂存绳",
-      "cmds": ["晾衣绳", "桌面晾衣绳", "挂文件", "clothesline"], "activation": { "type": "command" }
-    },
     {
       "code": "main",
       "title": "剪贴板",
@@ -51,19 +37,13 @@
         "jtb",
         "jiantieban"
       ]
-    },
-    {
-      "code": "manage",
-      "title": "剪贴板管理",
-      "explain": "管理剪贴板历史",
-      "cmds": [
-        "剪贴板管理",
-        "剪贴板历史",
-        "jtgl",
-        "clipboard history"
-      ]
     }
   ],
+  "contributes": {
+    "shortcuts": [
+      { "id": "quick-panel", "label": "剪贴板小窗", "accelerator": "Alt+V", "mode": "quick", "code": "main" }
+    ]
+  },
   "ui": {
     "chrome": "none",
     "themeAware": true,

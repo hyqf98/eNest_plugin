@@ -143,9 +143,10 @@
 
 /* ---------- 媒体库 ---------- */
 .sa-library { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 顶栏只留类型筛选、搜索和多选入口；统计数字与「清空」已去掉。 */
 .sa-lib-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 10px var(--sa-gutter); border-bottom: 1px solid var(--sa-softer);
+  padding: 10px var(--sa-gutter);
 }
 .sa-search {
   display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px;
@@ -157,31 +158,35 @@
   color: var(--text); font-size: 12px;
 }
 .sa-search .sa-icon { width: 15px; height: 15px; }
-.sa-lib-meta { margin-left: auto; font-size: 11px; color: var(--sa-text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* 媒体库右侧的多选 / 清空。清空按钮首次点击进入确认态，3.2 秒后自动撤销。 */
+/* 多选入口靠右；进入多选后原地换成批量操作。 */
+.sa-lib-multi, .sa-lib-select { margin-left: auto; }
 .sa-lib-select { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
 .sa-lib-select .pk-btn { height: 28px; }
-.sa-lib-select .sa-btn-danger { color: var(--sa-danger); }
-.sa-lib-select .sa-btn-armed { background: var(--sa-danger); color: #fff; }
 .sa-lib-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--sa-gutter) var(--sa-gutter); }
+/* 日期分组只做定位提示，去掉整行底色与分隔线。 */
 .sa-day {
-  position: sticky; top: 0; z-index: 1; margin: 0 0 8px; padding: 10px 2px 6px;
-  font-size: 11px; color: var(--sa-text-3);
-  background: linear-gradient(var(--bg) 72%, transparent);
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 2px 6px;
+  font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--sa-text-3);
+  background: var(--bg); opacity: .85;
 }
-.sa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+/* 无边框缩略图网格：卡片本身不加框和底色，只在 hover 时给一层很淡的背景。 */
+.sa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
 .sa-card {
-  position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden;
-  background: var(--sa-soft); border: 1px solid var(--sa-line); cursor: zoom-in; padding: 0;
+  position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden;
+  background: transparent; border: 0; cursor: zoom-in; padding: 0;
+  transition: background-color .14s ease;
 }
 .sa-card img { width: 100%; height: 100%; object-fit: contain; }
-.sa-card:hover { border-color: color-mix(in oklab, var(--sa-accent) 45%, var(--sa-line)); }
+.sa-card:hover { background: var(--sa-soft); }
+.sa-card:focus-visible { outline: 2px solid var(--sa-accent); outline-offset: -2px; }
 .sa-card-meta {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center;
   justify-content: space-between; gap: 6px; padding: 18px 8px 6px;
   background: linear-gradient(transparent, rgba(0, 0, 0, .58));
   color: #fff; font-size: 10px; pointer-events: none;
+  opacity: 0; transition: opacity .14s ease;
 }
+.sa-card:hover .sa-card-meta, .sa-card:focus-within .sa-card-meta { opacity: 1; }
 .sa-card-actions {
   position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px;
   opacity: 0; transform: translateY(2px); transition: opacity .14s ease, transform .14s ease;
@@ -199,7 +204,7 @@
 .sa-card-actions button.armed { background: var(--sa-danger); border-color: transparent; color: #fff; }
 /* 多选：整卡可点选，左上角的勾选标记表示选中状态。 */
 .sa-card.is-selectable { cursor: pointer; }
-.sa-card.is-selected { border-color: var(--sa-accent); box-shadow: 0 0 0 2px var(--sa-accent-soft); }
+.sa-card.is-selected { box-shadow: inset 0 0 0 2px var(--sa-accent); background: var(--sa-accent-soft); }
 .sa-check {
   position: absolute; top: 6px; left: 6px; display: grid; place-items: center;
   width: 20px; height: 20px; border-radius: 6px; color: transparent;
@@ -290,27 +295,21 @@
 .sa-sheet-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .sa-sheet-foot .spacer { flex: 1; }
 
-/* ---------- 贴图 ---------- */
-.sa-pins { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: var(--sa-gutter); width: 100%; }
-.sa-pin-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 9px; }
-.sa-pin-action {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 92px;
-  padding: 14px; border-radius: 12px; border: 1px solid var(--sa-line);
-  background: var(--sa-card); cursor: pointer; text-align: left; color: var(--text);
-}
-.sa-pin-action:hover { border-color: color-mix(in oklab, var(--sa-accent) 45%, var(--sa-line)); }
-.sa-pin-action .sa-icon { width: 20px; height: 20px; color: var(--sa-text-2); }
-.sa-pin-action strong { font-size: 12px; font-weight: 600; }
-.sa-pin-list { flex: 1; margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
-.sa-pin-row {
-  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 12px;
-  border: 1px solid var(--sa-line); border-radius: 9px; background: var(--sa-card);
-}
-.sa-pin-row span { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sa-pin-row small { font-size: 10px; color: var(--sa-text-3); }
-
 /* ---------- 设置 ---------- */
 .sa-app .pk-tool-settings .pk-set > .pk-segmented { margin-bottom: 8px; flex-wrap: wrap; }
+/* 设置弹框压缩：屏幕助手只有五项设置，通用 kit 的行距与分组间距是按长表单定的，
+   照搬到五项上显得松散，小窗里还会撑出滚动。这里收紧分组间距、行内边距与内边距。 */
+.sa-app .pk-tool-settings .pk-tool-settings-body { padding: 6px 20px 10px; }
+.sa-app .pk-tool-settings .pk-set-group + .pk-set-group { margin-block-start: 2px; padding-block-start: 6px; }
+.sa-app .pk-tool-settings .pk-set-group-title { margin: 2px 0 0; font-size: .84em; line-height: 1.5; }
+.sa-app .pk-tool-settings .pk-set-row { padding: 5px 0; gap: 4px 12px; align-items: center; }
+.sa-app .pk-tool-settings .pk-set-label { line-height: 1.45; }
+/* 窄窗（小窗宽度约 480px 以下）进一步收紧，并让标签与控件同一行。 */
+@container tool-settings (max-width: 420px) {
+  .sa-app .pk-tool-settings .pk-tool-settings-body { padding: 4px 16px 8px; }
+  .sa-app .pk-tool-settings .pk-set-row { padding: 4px 0; }
+  .sa-app .pk-tool-settings .pk-set-row { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); }
+}
 
 @media (max-width: 760px) {
   .sa-recent-card, .sa-recent-thumb { width: 140px; }

@@ -52,18 +52,36 @@
 .sa-session-pill .sa-session-stop { background: var(--sa-danger); color: #fff; }
 
 :root[data-mode="quick"] .sa-chrome { padding: 6px 16px 0; }
+/* 小窗顶部只有主按钮、它的 caret 与「更多」：主按钮和 caret 拼成一组，更多与它们视觉分开。 */
 .sa-quick-command { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
-.sa-quick-split { display: inline-flex; max-width: 100%; }
-.sa-quick-command :is(.sa-quick-primary, .sa-capture-alternatives, .sa-switch-capture, .pk-more-trigger) { min-height: 34px; }
-.sa-quick-command .sa-quick-primary { gap: 6px; border-start-end-radius: 0; border-end-end-radius: 0; }
-.sa-quick-command .sa-capture-alternatives {
-  min-width: 30px; padding-inline: 6px; margin-inline-start: 1px;
-  border-start-start-radius: 0; border-end-start-radius: 0;
-  background: var(--sa-accent-soft); color: var(--text);
+/* 主操作与它的下拉拼成一颗按钮：共用外框、圆角和底色，中间一条细分隔线。 */
+.sa-quick-command .pk-more-trigger { min-height: 34px; }
+.sa-quick-merge {
+  display: inline-flex; align-items: stretch; max-width: 100%; min-height: 34px;
+  border-radius: 9px; overflow: hidden;
+  background: var(--sa-accent); color: var(--accent-contrast, #fff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .14);
 }
-.sa-quick-command .sa-capture-alternatives:hover:not(:disabled) { background: var(--sa-soft); }
+.sa-quick-merge:has(:disabled) { opacity: .55; }
+.sa-quick-merge :is(.sa-quick-merge-main, .sa-quick-merge-caret) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 34px; margin: 0; border: 0; background: transparent; color: inherit; cursor: pointer;
+}
+.sa-quick-merge-main { gap: 6px; padding: 0 13px 0 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.sa-quick-merge-caret { position: relative; padding: 0 8px; }
+.sa-quick-merge-caret::before {
+  content: ''; position: absolute; inset-block: 9px; inset-inline-start: 0; inline-size: 1px;
+  background: color-mix(in oklab, currentColor 32%, transparent);
+}
+.sa-quick-merge :is(.sa-quick-merge-main, .sa-quick-merge-caret):hover:not(:disabled) {
+  background: color-mix(in oklab, #fff 14%, transparent);
+}
+.sa-quick-merge :disabled { cursor: default; }
+.sa-quick-command .pk-more-trigger { margin-inline-start: 6px; }
 .sa-quick-command .sa-icon { width: 16px; height: 16px; }
 .sa-quick-command :is(.sa-quick-target, .sa-quick-preparing) { font-size: 11px; color: var(--sa-text-2); }
+/* 录屏的系统声音只留一个图标加开/关，文字说明在 title 与 aria-label 里。 */
+.sa-quick-target { display: inline-flex; align-items: center; gap: 3px; }
 .sa-quick-preparing { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 560px) {

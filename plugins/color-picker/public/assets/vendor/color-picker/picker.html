@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>吸管取色</title>
+  <link rel="stylesheet" href="picker.css" />
+  <script type="module" src="picker.js"></script>
+</head>
+<body>
+  <img id="shot" alt="当前屏幕" />
+  <div id="crosshair" aria-hidden="true" hidden><i class="line-x"></i><i class="line-y"></i></div>
+  <div id="loupe" aria-hidden="true" hidden>
+    <canvas id="magnifier" width="110" height="110"></canvas>
+    <div class="readout">
+      <code id="loupe-hex">#000000</code>
+      <span id="loupe-rgb">rgb(0, 0, 0)</span>
+    </div>
+  </div>
+  <div id="hint">点击确认取色 · Esc 取消</div>
+</body>
+</html>

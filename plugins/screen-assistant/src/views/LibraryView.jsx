@@ -3,7 +3,7 @@ import { Segmented, Button } from '../ui/index.jsx'
 import { Icon } from '../components/Icon.jsx'
 import { MediaCard } from '../components/MediaCard.jsx'
 import { Empty } from '../components/Empty.jsx'
-import { formatBytes, groupLabel } from '../lib/format.js'
+import { groupLabel } from '../lib/format.js'
 
 const FILTERS = [
   { value: 'all', label: '全部' },
@@ -22,32 +22,18 @@ export function LibraryView({
   loading,
   filter,
   onFilter,
-  query,
-  onQuery,
   onOpen,
   onEdit,
   onExport,
   onDelete,
   ensureThumb,
-  totalBytes,
   onCapture,
-  onClearSearch,
   onBack
 }) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
-  const [clearTarget, setClearTarget] = useState(null)
 
-  const filtered = useMemo(() => {
-    const text = query.trim().toLowerCase()
-    return items.filter(item => {
-      if (!matchesFilter(item, filter)) return false
-      if (!text) return true
-      const date = new Date(item.createdAt).toLocaleString('zh-CN')
-      return `${item.name} ${date}`.toLowerCase().includes(text)
-    })
-  }, [items, filter, query])
-  const armClear = clearTarget === filtered
+  const filtered = useMemo(() => items.filter(item => matchesFilter(item, filter)), [items, filter])
 
   // 筛选或搜索变化后，已不在列表里的选中项自动剔除；列表清空则退出多选。
   useEffect(() => {
@@ -61,7 +47,7 @@ export function LibraryView({
     if (!filtered.length && selecting) { setSelecting(false); setSelected(new Set()) }
   }, [filtered.length, selecting])
 
-  const exitSelecting = () => { setSelecting(false); setSelected(new Set()); setClearTarget(null) }
+  const exitSelecting = () => { setSelecting(false); setSelected(new Set()) }
   const toggleSelect = item => setSelected(current => {
     const next = new Set(current)
     if (next.has(item.id)) next.delete(item.id)
@@ -77,19 +63,6 @@ export function LibraryView({
     exitSelecting()
     void onDelete(list)
   }
-
-  // 「清空」同样两次点击确认：范围是当前筛选/搜索的结果，而不是整个媒体库。
-  const clearFiltered = () => {
-    if (!armClear) { setClearTarget(filtered); return }
-    const list = [...filtered]
-    exitSelecting()
-    void onDelete(list)
-  }
-  useEffect(() => {
-    if (!clearTarget) return undefined
-    const timer = setTimeout(() => setClearTarget(null), 3200)
-    return () => clearTimeout(timer)
-  }, [clearTarget])
 
   const groups = useMemo(() => {
     const list = []
@@ -111,23 +84,6 @@ export function LibraryView({
           </Button>
         )}
         <Segmented value={filter} options={FILTERS} onChange={onFilter} ariaLabel="媒体类型" />
-        {!onBack && (
-          <label className="sa-search">
-            <Icon name="search" />
-            <input
-              value={query}
-              onChange={event => onQuery(event.target.value)}
-              placeholder="搜索截图或录屏"
-              aria-label="搜索截图或录屏"
-            />
-            {query ? (
-              <button type="button" className="sa-icon-btn" style={{ width: 20, height: 20 }} aria-label="清空搜索" onClick={onClearSearch}>
-                <Icon name="close" size={12} />
-              </button>
-            ) : null}
-          </label>
-        )}
-        <span className="sa-lib-meta">{filtered.length} 项 · {formatBytes(totalBytes)}</span>
         {selecting ? (
           <div className="sa-lib-select" role="toolbar" aria-label="批量操作">
             <Button variant="ghost" size="sm" onClick={selectAll} disabled={!filtered.length}>全选</Button>
@@ -135,21 +91,17 @@ export function LibraryView({
             <Button variant="danger" size="sm" onClick={removeSelected} disabled={!selected.size}>
               <Icon name="trash" size={14} /> 删除{selected.size ? ` (${selected.size})` : ''}
             </Button>
-            <Button variant="ghost" size="sm" className={armClear ? 'sa-btn-armed' : 'sa-btn-danger'} onClick={clearFiltered} disabled={!filtered.length}>
-              {armClear ? `确认清空 ${filtered.length} 项` : '清空'}
-            </Button>
           </div>
         ) : filtered.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setSelecting(true)}>多选</Button>
+          <Button variant="ghost" size="sm" className="sa-lib-multi" onClick={() => setSelecting(true)}>多选</Button>
         )}
       </div>
       <div className={`sa-lib-scroll${filtered.length ? '' : ' is-empty'}`}>
         {loading ? (
           <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在读取媒体库…</div>
         ) : !filtered.length ? (
-          <Empty icon="library" text={query ? '没有匹配的记录' : filter === 'record' ? '暂无录屏' : filter === 'image' ? '暂无截图' : '媒体库暂无内容'}>
-            {query ? <Button variant="ghost" size="sm" onClick={onClearSearch}>清除关键词</Button>
-              : filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : null}
+          <Empty icon="library" text={filter === 'record' ? '暂无录屏' : filter === 'image' ? '暂无截图' : '媒体库暂无内容'}>
+            {filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : null}
           </Empty>
         ) : (
           <div className="sa-grid">

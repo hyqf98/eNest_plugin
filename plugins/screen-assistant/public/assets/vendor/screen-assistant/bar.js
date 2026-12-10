@@ -17,7 +17,6 @@ const video = document.getElementById('video')
 const crop = document.getElementById('crop')
 const cropContext = crop.getContext('2d')
 const buttons = {
-  start: document.getElementById('start'),
   pause: document.getElementById('pause'),
   resume: document.getElementById('resume'),
   stop: document.getElementById('stop'),
@@ -251,16 +250,8 @@ function renderLoop() {
   else raf = requestAnimationFrame(renderLoop)
 }
 
-async function countdown() {
-  for (const value of [3, 2, 1]) {
-    if (stopping) return
-    setState('countdown', String(value), '准备录制')
-    await new Promise(resolve => setTimeout(resolve, 1000))
-  }
-}
-
 async function startRecording() {
-  if (stopping || bar.dataset.state !== 'idle') return
+  if (stopping || startedAt || recorder) return
   setState('preparing', '录屏', '正在准备…')
   controls(['cancel'])
   try {
@@ -286,7 +277,7 @@ async function startRecording() {
         try { pauseEncoder() } catch (error) { fail(error) }
       }
     }
-    await countdown()
+    // 用户在选区页框选时就已经决定了要录，这里不再插倒计时，取到画面立即开录。
     if (stopping) return
     recorder.start(250)
     startedAt = Date.now()
@@ -525,7 +516,7 @@ async function longshotStep() {
 }
 
 async function startLongshot() {
-  if (stopping || bar.dataset.state !== 'idle') return
+  if (stopping || longshot) return
   setState('preparing', '长截图', '正在准备…')
   controls(['cancel'])
   try {
@@ -633,7 +624,6 @@ async function cancel() {
   await api.close()
 }
 
-buttons.start.addEventListener('click', () => { void (mode === 'record' ? startRecording() : startLongshot()) })
 buttons.pause.addEventListener('click', () => togglePause(true))
 buttons.resume.addEventListener('click', () => togglePause(false))
 buttons.stop.addEventListener('click', () => { void (mode === 'record' ? stopRecording() : stopLongshot(false)) })
@@ -657,6 +647,9 @@ if (mode !== 'record' && mode !== 'longshot') {
   fail(new Error('采集模式无效，请重新开始'))
 } else {
   label.textContent = mode === 'record' ? '录屏' : '长截图'
-  sub.textContent = mode === 'record' ? `点击开始 · ${withAudio ? '含系统声音' : '无声录制'}` : '滚动页面采集'
-  controls(['start', 'cancel'])
+  // 打开即开始：用户已在选区页亲手确认过范围，这里不再要求点第二个「开始」。
+  // 取流必须发生在真实手势内，窗口创建本身由那次点击带动，自动开录仍是同一手势链。
+  sub.textContent = mode === 'record' ? `正在开始 · ${withAudio ? '含系统声音' : '无声录制'}` : '滚动页面采集'
+  controls(['cancel'])
+  void (mode === 'record' ? startRecording() : startLongshot())
 }

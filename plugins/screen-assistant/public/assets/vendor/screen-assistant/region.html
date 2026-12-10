@@ -8,32 +8,81 @@
   <script type="module" src="region.js"></script>
 </head>
 <body>
-  <div id="veil" aria-hidden="true">
-    <span id="mask-top"></span><span id="mask-bottom"></span><span id="mask-left"></span><span id="mask-right"></span>
-  </div>
-  <div id="selection" aria-hidden="true">
+  <img id="background" alt="当前屏幕">
+  <div id="selection">
+    <div id="selection-live"><video id="live" muted playsinline autoplay></video></div>
+    <canvas id="ink"></canvas>
+    <!-- 文字编辑：透明输入框只显示光标与正在输入的文字，底色完全透出底图，
+         不再是一块黑框。输入框尺寸随文字自动收放，提交后由画布接管显示。 -->
+    <div id="text-input" contenteditable="plaintext-only" role="textbox" aria-label="标注文字" spellcheck="false" hidden></div>
     <span class="handle" data-h="nw"></span><span class="handle" data-h="n"></span><span class="handle" data-h="ne"></span>
     <span class="handle" data-h="w"></span><span class="handle" data-h="e"></span>
     <span class="handle" data-h="sw"></span><span class="handle" data-h="s"></span><span class="handle" data-h="se"></span>
   </div>
-  <span id="badge"></span>
-  <template id="record-audio">
-    <button type="button" class="tool audio" title="录制系统声音" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="wave" d="M16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-      <span>系统声音</span>
-    </button>
+  <span id="badge" hidden></span>
+  <!-- 工具名提示：自绘而非用 title，title 出现要一秒多，且会被选框外的压暗遮罩盖住。 -->
+  <div id="tool-tip" role="tooltip" hidden></div>
+  <div id="tools" role="toolbar" aria-label="标注工具" hidden>
+    <div class="tool-group">
+      <button type="button" class="tool" data-tool="rect" data-name="矩形" title="矩形" aria-label="矩形">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="ellipse" data-name="椭圆" title="椭圆" aria-label="椭圆">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="arrow" data-name="箭头" title="箭头" aria-label="箭头">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5m0 0h-7m7 0v7"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="pen" data-name="画笔" title="画笔" aria-label="画笔">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 12-12a2 2 0 0 0-3-3l-12 12L4 20Zm11.5-14 3 3"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="mosaic" data-name="马赛克" title="马赛克" aria-label="马赛克">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="8.8" y="8.8" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><rect x="14" y="14" width="6.5" height="6.5" rx="1"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="text" data-name="文字" title="文字" aria-label="文字">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v12M9 18h6"/></svg>
+      </button>
+    </div>
+    <!-- 文字颜色：只在文字工具下显示，五个常用色，避免为一次标注开拾色器。 -->
+    <div class="tool-group" id="text-colors" hidden>
+      <button type="button" class="swatch" data-color="#f2483f" data-name="红色" style="--swatch:#f2483f" aria-label="红色"></button>
+      <button type="button" class="swatch" data-color="#ffb400" data-name="黄色" style="--swatch:#ffb400" aria-label="黄色"></button>
+      <button type="button" class="swatch" data-color="#1aad19" data-name="绿色" style="--swatch:#1aad19" aria-label="绿色"></button>
+      <button type="button" class="swatch" data-color="#1a73e8" data-name="蓝色" style="--swatch:#1a73e8" aria-label="蓝色"></button>
+      <button type="button" class="swatch" data-color="#ffffff" data-name="白色" style="--swatch:#ffffff" aria-label="白色"></button>
+    </div>
     <span class="sep" aria-hidden="true"></span>
-  </template>
-  <div id="tools" role="toolbar" aria-label="选区操作">
-    <button type="button" id="cancel" class="tool" title="取消（Esc）">
+    <div class="tool-group">
+      <button type="button" class="tool" data-act="undo" data-name="撤销" title="撤销上一笔" aria-label="撤销">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9.5a5.5 5.5 0 0 1 0 11H12"/></svg>
+      </button>
+      <button type="button" class="tool" data-act="pin" data-name="钉在屏幕" title="钉在屏幕（贴到桌面原位置）" aria-label="钉在屏幕">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 3.8h5.6l-.7 6.4 3.4 3.2v1.8H6.5v-1.8l3.4-3.2-.7-6.4Z"/><path d="M12 15.2V21"/></svg>
+      </button>
+      <button type="button" class="tool" data-act="save" data-name="保存到文件" title="保存到文件" aria-label="保存">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0-3.5-3.5M12 14l3.5-3.5"/><path d="M5 17v3h14v-3"/></svg>
+      </button>
+    </div>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="tool-group">
+      <button type="button" class="tool" data-act="close" data-name="取消（Esc）" title="取消（Esc）" aria-label="取消">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <button type="button" class="tool primary" data-act="confirm" data-name="确认：保存并复制（Enter）" title="确认：保存文件并复制到剪贴板（Enter）" aria-label="确认">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="tools-confirm" role="toolbar" aria-label="选区操作" hidden>
+    <button type="button" id="cancel" class="tool" title="取消（Esc）" aria-label="取消">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
       <span>取消</span>
     </button>
-    <button type="button" id="confirm" class="tool primary">
+    <button type="button" id="confirm" class="tool primary" title="确认范围（Enter）">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
       <span id="confirm-label">确定</span>
     </button>
   </div>
-  <div id="hint">拖动选择区域，松开即截图 · Esc 取消</div>
+  <div id="hint">拖动框选 · 松手后可标注 · Enter 确认</div>
 </body>
 </html>

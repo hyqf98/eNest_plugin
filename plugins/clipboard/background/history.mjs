@@ -1,6 +1,6 @@
-import { createClothesline } from './clothesline.mjs'
-
 const DOCUMENT = 'clipboard.history.v2'
+/** v2 文档里还留着收藏字段；v3 起收藏功能移除，加载时一次性清掉 pinned。 */
+const DOCUMENT_VERSION = 3
 const PREFERENCES_DOCUMENT = 'clipboard.preferences.v1'
 const LEGACY_SOURCE = 'clipboard-history-v1'
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -45,7 +45,9 @@ function validateEntry(value) {
     throw new Error('Invalid clipboard file record')
   }
   if (value.blobId !== undefined && !/^[A-Za-z0-9._-]{1,128}$/.test(value.blobId)) throw new Error('Invalid clipboard attachment identifier')
-  return { ...structuredClone(value), pinned: value.pinned === true }
+  // 收藏已从产品移除；旧记录里残留的 pinned 在这里丢掉，不再参与任何排序或保留判断。
+  const { pinned: _pinned, ...rest } = structuredClone(value)
+  return rest
 }
 
 /** Business state is plugin-owned. The host only provides durable private documents and native snapshots. */
@@ -54,7 +56,6 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
   let newestRevision = -1
   let currentPreferences = preferences()
   const assertCurrent = () => { if (disposed) throw new Error('Clipboard background is closed') }
-  const line = createClothesline(host, { uuid, now, assertCurrent, history: () => entries })
   const serial = task => {
     const result = tail.catch(() => {}).then(async () => { assertCurrent(); return task() })
     tail = result
@@ -63,7 +64,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
 
   async function documentWrite(next, nextMigration = migration) {
     assertCurrent()
-    const document = { version: 2, entries: next, migration: nextMigration }
+    const document = { version: DOCUMENT_VERSION, entries: next, migration: nextMigration }
     if (encoder.encode(JSON.stringify(document)).byteLength > MAX_DOCUMENT_BYTES) throw new Error('Clipboard history exceeds private document limit; existing data retained')
     await host.private.writeDocument(DOCUMENT, document)
     assertCurrent()
@@ -94,9 +95,11 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
       const stored = await host.private.readDocument(DOCUMENT)
       assertCurrent()
       if (stored !== null && stored !== undefined) {
-        if (stored.version !== 2 || !Array.isArray(stored.entries)) throw new Error('Invalid private clipboard history; existing data retained')
+        if (![2, DOCUMENT_VERSION].includes(stored.version) || !Array.isArray(stored.entries)) throw new Error('Invalid private clipboard history; existing data retained')
+        // 旧格式（v2）在这里整体重写成 v3：validateEntry 已去掉 pinned，写回后不再留收藏字段。
         entries = stored.entries.map(validateEntry)
         migration = stored.migration ?? null
+        if (stored.version !== DOCUMENT_VERSION) await documentWrite(entries)
         if (migration?.token && !migration.complete) {
           await host.legacy.commit(LEGACY_SOURCE, migration.token)
           await documentWrite(entries, { ...migration, complete: true })
@@ -155,21 +158,18 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
     await documentWrite(next)
     const kept = new Set(next.map(entry => entry.blobId).filter(Boolean))
     const retired = previous.filter(entry => entry.blobId && !kept.has(entry.blobId))
-    const hung = retired.length ? await line.liveBlobs().catch(() => null) : null
     for (const entry of retired) {
-      if (hung && !hung.has(entry.blobId)) {
-        assertCurrent()
-        // An index commit must precede garbage collection; failed cleanup cannot delete live data.
-        await host.private.removeBlob(entry.blobId).catch(() => {})
-      }
+      assertCurrent()
+      // An index commit must precede garbage collection; failed cleanup cannot delete live data.
+      await host.private.removeBlob(entry.blobId).catch(() => {})
     }
     await changed()
   }
 
+  /** 容量与保留天数只按时间裁剪；收藏已移除，不再有置顶豁免。 */
   function trim(next, settings) {
-    const pinned = next.filter(entry => entry.pinned)
-    const rest = next.filter(entry => !entry.pinned && (!settings.retentionDays || entry.ts >= now() - settings.retentionDays * 86400000))
-    return [...pinned, ...rest.slice(0, Math.max(0, settings.historyLimit - pinned.length))]
+    const rest = next.filter(entry => !settings.retentionDays || entry.ts >= now() - settings.retentionDays * 86400000)
+    return rest.slice(0, Math.max(0, settings.historyLimit))
   }
 
   async function capture(snapshot) {
@@ -201,11 +201,9 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
     assertCurrent()
     const existing = entries.find(entry => entry.type === snapshot.type && entry.hash === hash)
     if (snapshot.type === 'image' && !existing) {
-      const shared = await line.sharedImage(hash).catch(() => null)
-      if (shared) nextEntry.blobId = shared
-      else { newBlob = await host.private.putBlob({ dataUrl: snapshot.dataUrl }); nextEntry.blobId = newBlob.id }
+      newBlob = await host.private.putBlob({ dataUrl: snapshot.dataUrl }); nextEntry.blobId = newBlob.id
     }
-    const entry = { ...(existing || { id: uuid(), pinned: false }), ...nextEntry, hash, ts: timestamp, sourceApp }
+    const entry = { ...(existing || { id: uuid() }), ...nextEntry, hash, ts: timestamp, sourceApp }
     try {
       assertCurrent()
       await commit(trim([entry, ...entries.filter(value => value.id !== entry.id)], settings))
@@ -214,16 +212,15 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
       if (newBlob && !entries.some(value => value.blobId === newBlob.id)) await host.private.removeBlob(newBlob.id).catch(() => {})
       throw error
     }
-    try { await line.capture(entry) } catch (error) { await host.emit('clothesline.error', { message: error.message }).catch(() => {}) }
     return true
   }
 
   async function query(options = {}) {
     await load()
     const q = String(options.query || '').trim().toLocaleLowerCase()
-    const filtered = entries.filter(entry => (!options.type || entry.type === options.type) && (!options.pinned || entry.pinned) &&
+    const filtered = entries.filter(entry => (!options.type || entry.type === options.type) &&
       (!q || `${entry.text || ''} ${entry.preview} ${entry.sourceApp?.name || ''} ${entry.files?.map(file => file.path).join(' ') || ''}`.toLocaleLowerCase().includes(q)))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts)
+      .sort((a, b) => b.ts - a.ts)
     const offset = Math.max(0, Math.floor(Number(options.cursor) || 0))
     const limit = Math.max(1, Math.min(100, Number(options.limit) || 60))
     return { items: filtered.slice(offset, offset + limit).map(publicEntry), total: filtered.length, nextCursor: offset + limit < filtered.length ? offset + limit : null }
@@ -244,7 +241,6 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
 
   async function call(method, args = []) {
     await load()
-    if (method.startsWith('line.')) return line.call(method.slice(5), args)
     if (method === 'history.query') return query(args[0])
     if (method === 'history.get') return get(String(args[0] || ''))
     if (method === 'history.list') return entries.filter(entry => entry.type !== 'files').slice(0, Math.max(1, Math.min(10000, Number(args[0]?.limit) || 100))).map(publicEntry)
@@ -254,14 +250,7 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
       await commit(entries.filter(entry => entry.id !== id))
       return true
     }
-    if (method === 'history.clear') { await commit(entries.filter(entry => entry.pinned)); return true }
-    if (method === 'history.togglePin') {
-      const old = entries.find(entry => entry.id === args[0])
-      if (!old) throw new Error('History entry not found')
-      const updated = { ...old, pinned: !old.pinned }
-      await commit(entries.map(entry => entry.id === old.id ? updated : entry))
-      return publicEntry(updated)
-    }
+    if (method === 'history.clear') { await commit([]); return true }
     if (method === 'history.preferencesChanged') {
       await commit(trim(entries, currentPreferences))
       return true
@@ -289,11 +278,11 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
         const text = (entry.text || entry.preview).toLowerCase(), preview = entry.preview.toLowerCase()
         score = preview.startsWith(q) ? 60 : preview.includes(q) ? 40 : text.startsWith(q) ? 50 : text.includes(q) ? 30 : 0
       } else if (`${entry.width ?? ''}x${entry.height ?? ''} ${entry.preview} ${entry.files?.map(file => file.path).join(' ') || ''}`.toLowerCase().includes(q)) score = 12
-      if (score) scores.push({ entry, score: score + (entry.pinned ? 6 : 0) + Math.max(0, 4 - Math.floor((now() - entry.ts) / 86400000)) })
+      if (score) scores.push({ entry, score: score + Math.max(0, 4 - Math.floor((now() - entry.ts) / 86400000)) })
     }
     return scores.sort((a, b) => b.score - a.score || b.entry.ts - a.entry.ts).slice(0, Math.max(1, Math.min(20, Number(limit) || 6))).map(({ entry }) => ({
       id: entry.id, title: entry.type === 'image' ? `图片 ${entry.preview}` : entry.preview,
-      subtitle: `剪贴板 · ${entry.pinned ? '置顶 · ' : ''}${new Date(entry.ts).toLocaleString()}`,
+      subtitle: `剪贴板 · ${new Date(entry.ts).toLocaleString()}`,
       code: 'main', payload: { historyId: entry.id }
     }))
   }

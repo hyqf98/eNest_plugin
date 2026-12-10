@@ -26,10 +26,11 @@ body { padding: 5px; }
   background: var(--dot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 16%, transparent);
 }
 #bar[data-state="recording"] #dot { --dot: var(--bar-danger); animation: pulse 1.2s ease-in-out infinite; }
-#bar[data-state="countdown"] #dot { --dot: var(--warning, #cc8629); }
+/* 暂停与长截图仍是采集中的会话，红点保持常亮但不闪；取消态用灰点表示已结束。 */
+#bar[data-state="paused"] #dot, #bar[data-state="longshot"] #dot { --dot: var(--bar-danger); }
 #bar[data-state="saving"] #dot, #bar[data-state="preparing"] #dot { --dot: var(--bar-accent); animation: pulse 1s linear infinite; }
 #bar[data-state="saved"] #dot { --dot: var(--bar-ok); }
-#bar[data-state="error"] #dot { --dot: var(--bar-danger); }
+#bar[data-state="error"] #dot, #bar[data-state="cancelled"] #dot { --dot: var(--bar-danger); }
 @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
 @media (prefers-reduced-motion: reduce) { #bar #dot { animation: none !important; } }
 #text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; flex: 1; }
@@ -41,13 +42,16 @@ body { padding: 5px; }
   height: 30px; min-width: 44px; padding: 0 10px; border-radius: 7px;
   border: 1px solid var(--bar-line); background: var(--bar-surface);
   color: var(--bar-text); font: inherit; font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 #actions button:hover { background: var(--bar-soft); }
 #actions button:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: 1px; }
 #actions button:disabled { opacity: .55; cursor: wait; }
 #actions button.primary { background: var(--bar-accent); border-color: var(--bar-accent); color: var(--accent-contrast, #fff); }
 #actions button.primary:hover { background: color-mix(in srgb, var(--bar-accent) 88%, var(--bar-surface)); }
+/* 停止是危险动作：危险底色 + 前置红点，录制中一眼能找到。 */
 #actions button.danger { background: color-mix(in srgb, var(--bar-danger) 12%, var(--bar-surface)); border-color: var(--bar-danger); color: var(--bar-danger); }
+#actions button.danger::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--bar-danger); margin-inline-end: 5px; }
 #actions button.danger:hover { background: color-mix(in srgb, var(--bar-danger) 20%, var(--bar-surface)); }
 #actions button.icon { min-width: 30px; width: 30px; padding: 0; font-size: 16px; color: var(--bar-muted); }
 #actions button.icon:hover { color: var(--bar-text); }

@@ -1,11 +1,16 @@
+/* 选区覆盖层：微信截图式的框选、标注与工具栏。
+ * 这里不跟随宿主主题：覆盖层直接压在桌面画面上，白底工具栏、绿色选框在任何壁纸和
+ * 明暗背景下都要保持同一套可读性，所以颜色是固定的。 */
 :root {
-  color-scheme: light dark;
-  --region-accent: var(--accent, #81e2c4);
-  --region-surface: var(--surface, #202629);
-  --region-text: var(--text, #f2f3f3);
-  --region-line: var(--border, #ffffff26);
-  --region-soft: var(--surface-2, #323a3e);
-  font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif);
+  --region-accent: #1aad19;
+  --region-ink: #f2483f;
+  --region-surface: #ffffff;
+  --region-surface-2: #f2f2f2;
+  --region-text: #191919;
+  --region-text-2: #7d7d7d;
+  --region-line: rgb(0 0 0 / .08);
+  --region-shadow: 0 4px 16px rgb(0 0 0 / .18), 0 1px 4px rgb(0 0 0 / .12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -13,58 +18,164 @@ html, body {
   cursor: crosshair; user-select: none; -webkit-user-select: none;
 }
 body:not([data-ready]), body[data-finished] { visibility: hidden; }
+/* 覆盖层不铺底色：用户看到的是真实桌面（或宿主交来的静态画面）。
+ * 只用一个几乎不可见的底色，确保透明窗口在合成时不会闪黑。 */
 body[data-ready]:not([data-finished])::before { content: ''; position: fixed; inset: 0; background: rgb(0 0 0 / .004); }
-#veil { position: fixed; inset: 0; z-index: 1; display: none; pointer-events: none; }
-#veil span { position: absolute; background: rgba(8, 10, 14, .22); }
+body[data-tool="text"] { cursor: text; }
+/* 底图是宿主交来的静态截图；拿到实时流时洞内改用视频，底图仍作兜底裁剪来源。 */
+#background {
+  position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill;
+  pointer-events: none;
+}
+#background[hidden] { display: none; }
+
+/* 选框：1px 绿边 + 外面的 50% 压暗。压暗用超大 spread 的 box-shadow 实现，
+ * 这样不需要四个方向的遮罩元素，也不必同步四块几何。 */
 #selection {
-  position: fixed; z-index: 2; display: none;
-  outline: 1px solid var(--region-accent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .54);
+  position: fixed; z-index: 2; display: none; overflow: hidden;
+  outline: 1px solid var(--region-accent);
+  box-shadow: 0 0 0 1px rgb(26 173 25 / .55), 0 0 0 9999px rgb(0 0 0 / .5);
 }
+/* 挖洞方向：视频与底图同尺寸铺满全屏，负偏移让它在选框内的位置与全屏坐标对齐。 */
+#selection-live { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; }
+#selection-live video { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; object-fit: fill; }
+#selection-live[hidden] { display: none; }
+#ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+/* 文字编辑框：完全透明，只有光标和正在输入的文字可见，底图原样透出。
+   描边用极淡的虚框提示编辑区，提交后这段虚线随之消失，由画布上的文字接管显示。 */
+#text-input {
+  position: absolute; z-index: 4; min-width: 8px; max-width: 100%;
+  padding: 0 2px; border: 1px dashed rgb(26 173 25 / .7); border-radius: 2px;
+  background: transparent; color: var(--region-ink);
+  font: 600 16px/1.35 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  text-shadow: 0 0 2px rgb(0 0 0 / .55);
+  caret-color: currentColor;
+}
+#text-input[hidden] { display: none; }
+#text-input:empty::before { content: ''; }
+
+/* 8 个手柄：白底 + 绿边的小方块，贴在选框内侧（容器按内容裁剪，露在外面的会被切掉）。 */
 .handle {
-  position: absolute; width: 9px; height: 9px; border-radius: 2px;
+  position: absolute; z-index: 3; width: 8px; height: 8px; border-radius: 1px;
   background: var(--region-surface); border: 1.5px solid var(--region-accent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .3); pointer-events: none;
 }
-.handle[data-h="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
-.handle[data-h="n"] { left: 50%; top: -5px; margin-left: -4.5px; cursor: ns-resize; }
-.handle[data-h="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
-.handle[data-h="w"] { left: -5px; top: 50%; margin-top: -4.5px; cursor: ew-resize; }
-.handle[data-h="e"] { right: -5px; top: 50%; margin-top: -4.5px; cursor: ew-resize; }
-.handle[data-h="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
-.handle[data-h="s"] { left: 50%; bottom: -5px; margin-left: -4.5px; cursor: ns-resize; }
-.handle[data-h="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.handle[data-h="nw"] { left: 0; top: 0; }
+.handle[data-h="n"] { left: 50%; top: 0; margin-left: -4px; }
+.handle[data-h="ne"] { right: 0; top: 0; }
+.handle[data-h="w"] { left: 0; top: 50%; margin-top: -4px; }
+.handle[data-h="e"] { right: 0; top: 50%; margin-top: -4px; }
+.handle[data-h="sw"] { left: 0; bottom: 0; }
+.handle[data-h="s"] { left: 50%; bottom: 0; margin-left: -4px; }
+.handle[data-h="se"] { right: 0; bottom: 0; }
+
+/* 尺寸角标：白底黑字小胶囊，默认在选区左上角外侧。 */
 #badge {
-  position: fixed; z-index: 3; display: none; padding: 3px 7px; border-radius: 5px;
+  position: fixed; z-index: 3; display: block; padding: 2px 7px; border-radius: 4px;
   background: var(--region-surface); color: var(--region-text);
-  font: 11px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace;
-  border: 1px solid var(--region-line); pointer-events: none; white-space: nowrap;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  box-shadow: var(--region-shadow); pointer-events: none; white-space: nowrap;
 }
-#tools {
-  position: fixed; display: none; align-items: center; gap: 2px;
-  padding: 4px; border-radius: 10px;
+#badge[hidden] { display: none; }
+
+/* 钉图悬浮图标：停在选区右上角外侧，白圆底、深色图钉。 */
+#pin-float {
+  position: fixed; z-index: 11; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--region-surface); color: var(--region-text);
+  box-shadow: var(--region-shadow); cursor: pointer;
+}
+#pin-float[hidden] { display: none; }
+#pin-float:hover { background: var(--region-surface-2); }
+#pin-float:focus-visible { outline: 2px solid var(--region-accent); outline-offset: 2px; }
+#pin-float svg {
+  width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 工具栏：白底圆角胶囊，图标 20px，hover 浅灰，当前工具绿底。 */
+#tools, #tools-confirm {
+  position: fixed; z-index: 10; display: flex; align-items: center; gap: 2px;
+  padding: 5px; border-radius: 10px;
   background: var(--region-surface);
-  border: 1px solid var(--region-line);
-  box-shadow: var(--shadow-float, 0 10px 30px #0006);
-  z-index: 10;
+  box-shadow: var(--region-shadow);
+  font-size: 12px; color: var(--region-text);
 }
-#tools .tool {
-  display: inline-flex; align-items: center; gap: 5px; height: 30px;
-  padding: 0 9px; border: 0; border-radius: 7px; background: transparent;
+#tools[hidden], #tools-confirm[hidden] { display: none; }
+.tool-group { display: flex; align-items: center; gap: 2px; }
+#tools .tool, #tools-confirm .tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 32px; height: 32px; padding: 0 6px;
+  border: 0; border-radius: 7px; background: transparent;
   color: var(--region-text); font: inherit; font-size: 12px; cursor: pointer;
 }
-#tools .tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#tools .tool:hover { background: var(--region-soft); }
-#tools .tool:focus-visible { outline: 2px solid var(--region-accent); outline-offset: 1px; }
-#tools .tool[aria-pressed="true"] { color: var(--region-text); background: var(--accent-soft, var(--region-soft)); }
-#tools .audio[aria-pressed="false"] .wave { opacity: .35; }
-#tools .tool.primary { background: var(--region-accent); color: var(--accent-contrast, #132723); padding: 0 12px; }
-#tools .tool.primary:hover { background: color-mix(in srgb, var(--region-accent) 88%, var(--region-surface)); }
-#tools .sep { width: 1px; height: 18px; background: var(--region-line); margin: 0 2px; }
+#tools .tool svg, #tools-confirm .tool svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+#tools .tool:hover, #tools-confirm .tool:hover { background: var(--region-surface-2); }
+#tools .tool:focus-visible, #tools-confirm .tool:focus-visible {
+  outline: 2px solid var(--region-accent); outline-offset: -2px;
+}
+/* 当前工具：绿色图标 + 浅绿底，和微信的选中态一致。 */
+#tools .tool[aria-pressed="true"] {
+  background: rgb(26 173 25 / .12); color: var(--region-accent);
+}
+#tools .tool:disabled { opacity: .35; cursor: default; background: transparent; }
+#tools .tool.primary, #tools-confirm .tool.primary {
+  background: var(--region-accent); color: #fff; padding: 0 12px;
+}
+#tools .tool.primary:hover, #tools-confirm .tool.primary:hover {
+  background: #159a14;
+}
+#tools .sep, #tools-confirm .sep {
+  width: 1px; height: 18px; background: var(--region-line); margin: 0 4px; flex: 0 0 auto;
+}
+
+/* 候选窗口：只描边、不填色，鼠标压上去变绿。
+ * 深色虚线配一圈白色外描边，浅色桌面和深色窗口上都看得见。 */
+.window-hints { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.window-hints[hidden] { display: none; }
+.window-hint {
+  position: absolute; border: 1px dashed rgb(0 0 0 / .45);
+  border-radius: 2px; box-shadow: 0 0 0 1px rgb(255 255 255 / .5); pointer-events: none;
+}
+.window-hint.is-hot {
+  border: 1px solid var(--region-accent);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .85), 0 0 0 3px rgb(26 173 25 / .22);
+}
+
 #hint {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-  padding: 6px 11px; border-radius: 7px;
-  background: var(--region-surface); color: var(--region-text);
-  font-size: 11px; line-height: 1.4; border: 1px solid var(--region-line);
+  padding: 6px 12px; border-radius: 6px;
+  background: rgb(0 0 0 / .72); color: #fff;
+  font-size: 12px; line-height: 1.4;
   pointer-events: none; transition: opacity .18s ease;
 }
 #hint.is-hidden { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+
+/* 文字色板：只在文字工具下出现，圆形色块，选中的加一圈描边。 */
+#text-colors { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
+#text-colors[hidden] { display: none; }
+#text-colors .swatch {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / .18); background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); cursor: pointer;
+}
+#text-colors .swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--region-surface), 0 0 0 4px var(--region-accent);
+}
+#text-colors .swatch:focus-visible { outline: 2px solid var(--region-accent); outline-offset: 2px; }
+
+/* 工具名提示：自绘浮层，独立于选区外的压暗遮罩，出现快且不会被盖住。 */
+#tool-tip {
+  position: fixed; z-index: 30; max-width: 240px;
+  padding: 4px 8px; border-radius: 5px;
+  background: rgb(20 22 26 / .94); color: #fff;
+  font-size: 11.5px; line-height: 1.4; white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .35);
+  pointer-events: none;
+}
+#tool-tip[hidden] { display: none; }

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createNativeSurfaces } from '@enest/native-surfaces'
-import { logDebug } from '@enest/plugin-kit/log'
 import { host } from './lib/env.js'
 import { useLibrary } from './lib/library.js'
 import { getThumb } from './lib/assets.js'
@@ -15,12 +14,11 @@ import {
 import { thumbFromCanvas, thumbFromImage } from './lib/media.js'
 import { flushDrafts } from './lib/draft.js'
 import { Rail } from './components/Rail.jsx'
-import { CaptureToolbar, CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
+import { CaptureCommand, CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
 import { LibraryView } from './views/LibraryView.jsx'
 import { Lightbox } from './views/Lightbox.jsx'
 import { EditorView } from './views/EditorView.jsx'
 import { ToolsView } from './views/ToolsView.jsx'
-import { PinsView } from './views/PinsView.jsx'
 import { SettingsDialog } from './views/SettingsDialog.jsx'
 
 const DEFAULT_SETTINGS = {
@@ -34,6 +32,8 @@ const DEFAULT_SETTINGS = {
 
 const safeName = value => String(value || 'record').replace(/[\\/:*?"<>|]/g, '-').slice(0, 100)
 const usesEditorWindow = action => action === 'annotate' || action === 'preview'
+/** 这些 reason 说明用户在命令面板、Quick、快捷键或外部「打开方式」里显式选了动作。 */
+const COMMAND_REASONS = new Set(['quick', 'shortcut', 'open-with', 'mcp', 'resident-setting', 'resident-restore', 'widget'])
 
 function matchesFilter(item, filter, text) {
   if (filter === 'image' && item.kind !== 'image') return false
@@ -49,7 +49,6 @@ export function App() {
   const [prefsReady, setPrefsReady] = useState(false)
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [view, setView] = useState('capture')
-  const [captureMode, setCaptureMode] = useState('image')
   const [displays, setDisplays] = useState([])
   const [displayId, setDisplayId] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -59,8 +58,6 @@ export function App() {
   const [lightboxId, setLightboxId] = useState(null)
   const [editorId, setEditorId] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [pins, setPins] = useState(null)
-  const [pinsLoading, setPinsLoading] = useState(false)
   const [toolsIncoming, setToolsIncoming] = useState(null)
   const [enterEvent, setEnterEvent] = useState(null)
 
@@ -98,7 +95,6 @@ export function App() {
   const settingsRef = useRef(settings)
   const modeRef = useRef(mode)
   const viewRef = useRef(view)
-  const captureModeRef = useRef(captureMode)
   const settingsOpenRef = useRef(settingsOpen)
   const displayRef = useRef(display)
   const activeRef = useRef(active)
@@ -117,51 +113,38 @@ export function App() {
   lightboxIdRef.current = lightboxId
   editorIdRef.current = editorId
 
-  const selectCaptureMode = useCallback(next => {
-    if (next !== 'image' && next !== 'record') return
-    captureModeRef.current = next
-    setCaptureMode(next)
-  }, [])
-
   const showSession = useCallback(next => {
     activeRef.current = next
     setActive(next)
   }, [])
 
   /* ---------- 基础数据 ---------- */
+  /**
+   * 拍摄目标屏按插件窗口所在屏幕自动选择：宿主没有「光标在哪块屏」的接口，
+   * 用窗口原点（window.screenX/screenY，桌面 DIP）落到哪块显示器的 bounds 里来判断，
+   * 找不到（坐标为 0 的异常环境、显示器已断开）时退回主屏。
+   */
   const getCaptureDisplay = useCallback(async () => {
-    const selectedId = displayRef.current?.id
     const list = await loadDisplays()
     setDisplays(list)
-    const selected = list.find(entry => entry.id === selectedId)
-    if (selected) return selected
-    const primary = list.find(entry => entry.primary) || list[0]
-    setDisplayId(primary?.id ?? null)
-    if (!primary) throw new Error('没有可用显示器')
-    if (selectedId != null) throw new Error('所选显示器已断开，请重新选择后再试')
-    return primary
+    if (!list.length) throw new Error('没有可用显示器')
+    const point = { x: Number(window.screenX) || 0, y: Number(window.screenY) || 0 }
+    const onSameScreen = list.find(entry => point.x >= entry.bounds.x && point.x < entry.bounds.x + entry.bounds.width
+      && point.y >= entry.bounds.y && point.y < entry.bounds.y + entry.bounds.height)
+    const target = onSameScreen || list.find(entry => entry.primary) || list[0]
+    setDisplayId(target.id)
+    return target
   }, [])
 
-  const refreshPins = useCallback(async () => {
-    setPinsLoading(true)
-    try {
-      const list = await native.pin.list()
-      setPins(list)
-    } catch (error) {
-      void logDebug('pin', `贴图列表拉取失败，已显示为空：${error instanceof Error ? error.message : String(error)}`)
-      setPins([])
-    } finally {
-      setPinsLoading(false)
-    }
-  }, [native])
-
   /** 贴到桌面：默认识别图中文字，使贴图内的文字可被直接选中复制；传 bounds 时贴在截图原位置。
-   *  贴图页没有剪贴板与文件桥，复制、标注、保存都回传到这里执行。 */
+   *  贴图窗口本身没有剪贴板与文件桥，复制、标注、保存都回传到这里执行。
+   *  贴图窗口起不来时退回复制：截图早已进媒体库，桌面至少要有一个可见结果。 */
   const pinImage = useCallback(async (dataUrl, title, { bounds, item } = {}) => {
     if (!dataUrl) throw new Error('图片数据为空')
+    // OCR 只决定贴图里有没有可选文字；识别失败不阻断贴图，按纯图片显示。
     let text = null
     if (settingsRef.current.pinOcr !== false) {
-      try { text = await recognize(dataUrl) } catch { /* 识别失败不影响贴图，按纯图片显示 */ }
+      try { text = await recognize(dataUrl) } catch { text = null }
     }
     const name = String(title || '贴图').slice(0, 80)
     const annotate = async () => {
@@ -173,28 +156,37 @@ export function App() {
         source: 'edit', ...(item ? { originId: item.id } : {})
       }) }).catch(error => notify(error?.message || error, 'error'))
     }
-    const result = await native.pin.open({
-      dataUrl, title: name,
-      ...(bounds ? { bounds, width: Math.round(bounds.width) } : { width: 420 }),
-      ...(text ? { text: text.lines } : {}),
-      onMessage: async event => {
-        if (event.type !== 'auxiliary.message') return
-        const message = event.data
-        try {
-          if (message?.type === 'copy' && message.kind === 'text') {
-            if (await host.clipboard.writeText(String(message.text || ''))) notify('已复制文字', 'success')
-          } else if (message?.type === 'copy' && message.kind === 'image') {
-            if (await host.clipboard.writeImage(dataUrl)) notify('已复制图片', 'success')
-          } else if (message?.type === 'annotate') await annotate()
-          else if (message?.type === 'save' && await host.shell.saveFile({ defaultName: safeName(`${name}.png`), dataUrl })) notify('已保存', 'success')
-        } catch (error) { notify(error?.message || error, 'error') }
+    let result
+    try {
+      result = await native.pin.open({
+        dataUrl, title: name,
+        ...(bounds ? { bounds, width: Math.round(bounds.width) } : { width: 420 }),
+        ...(text ? { text: text.lines } : {}),
+        onMessage: async event => {
+          if (event.type !== 'auxiliary.message') return
+          const message = event.data
+          try {
+            if (message?.type === 'copy' && message.kind === 'text') {
+              if (await host.clipboard.writeText(String(message.text || ''))) notify('已复制文字', 'success')
+            } else if (message?.type === 'copy' && message.kind === 'image') {
+              if (await host.clipboard.writeImage(dataUrl)) notify('已复制图片', 'success')
+            } else if (message?.type === 'annotate') await annotate()
+            else if (message?.type === 'save' && await host.shell.saveFile({ defaultName: safeName(`${name}.png`), dataUrl })) notify('已保存', 'success')
+          } catch (error) { notify(error?.message || error, 'error') }
+        }
+      })
+    } catch (error) {
+      // 贴图窗口打不开（置顶授权、显示器变化、窗口额度耗尽）：退回到剪贴板，回执说明做了什么。
+      if (await host.clipboard.writeImage(dataUrl).catch(() => false)) {
+        notify('贴图失败，已复制到剪贴板', 'warn')
+        return null
       }
-    })
-    await refreshPins()
+      throw error
+    }
     if (!text && settingsRef.current.pinOcr !== false) notify('未识别到文字，已按图片贴图', 'info')
     else notify('已贴到桌面，可直接选中文字复制', 'success')
     return result
-  }, [native, notify, refreshPins])
+  }, [native, notify])
 
   const itemDataUrl = useCallback(async item => {
     if (item.fileId) return fileToDataUrl(item.fileId, mimeForExtension(item.ext))
@@ -305,12 +297,32 @@ export function App() {
     return saved
   }, [])
 
-  const afterCapture = useCallback(async ({ item, shotDataUrl, bounds }, display, action) => {
+  const afterCapture = useCallback(async ({ item, shotDataUrl, bounds }, display, action, options = {}) => {
+    // 选区页可能已把裁好的图连同按钮动作一起回传；有现成图就不再走宿主二次截屏。
+    const shot = options.dataUrl || shotDataUrl
+    /** 确认 = 保存到文件 + 复制到剪贴板，用户只点一次。
+     *  两步互不牵连：保存被用户取消（返回 null）算正常取消，复制失败只提示一次；
+     *  图片已经先落进媒体库，任何一步失败都不丢图。 */
+    const saveAndCopy = async () => {
+      let saved = false
+      try {
+        const result = await host.shell.saveFile({ defaultName: safeName(`${item.name}.png`), dataUrl: shot })
+        saved = result?.ok === true
+      } catch (error) {
+        notify(`已存入媒体库，另存为失败：${error?.message || error}`, 'error')
+      }
+      try {
+        await host.clipboard.writeImage(shot)
+        notify(saved ? '已保存并复制' : '已复制截图', 'success')
+      } catch (error) {
+        notify(saved ? '已保存，复制到剪贴板失败' : `已存入媒体库：${error?.message || error}`, saved ? 'warn' : 'error')
+      }
+    }
     try {
       if (usesEditorWindow(action)) {
         const saved = await openAnnotate({
           display,
-          shotDataUrl,
+          shotDataUrl: shot,
           preview: action === 'preview',
           onSaved: result => libraryRef.current.addSaved({
             kind: 'image',
@@ -331,16 +343,26 @@ export function App() {
           await host.clipboard.writeImage(await fileToDataUrl(saved.fileId, 'image/png'))
           notify('已复制截图', 'success')
         }
+      } else if (action === 'confirm') {
+        await saveAndCopy()
       } else if (action === 'copy') {
-        await host.clipboard.writeImage(shotDataUrl)
+        await host.clipboard.writeImage(shot)
         notify('已复制截图', 'success')
+      } else if (action === 'save') {
+        // 系统保存对话框要求当前有用户手势；选区页点击后手势有时效，过期就说明图已在媒体库。
+        const result = await host.shell.saveFile({ defaultName: safeName(`${item.name}.png`), dataUrl: shot })
+          .catch(error => { throw new Error(`已存入媒体库，另存为失败：${error?.message || error}`) })
+        if (result?.ok) notify('已保存', 'success')
       } else if (action === 'pin') {
         // 选区坐标是该显示器内的设备像素，贴图窗口要的是桌面全局 DIP。
-        await pinImage(shotDataUrl, item.name, { item, ...(bounds ? { bounds: toDesktopBounds(bounds, display) } : {}) })
+        await pinImage(shot, item.name, { item, ...(bounds ? { bounds: toDesktopBounds(bounds, display) } : {}) })
       } else {
         setEditorId(item.id)
       }
-    } catch (error) { notify(`截图已保存：${error?.message || error}`, 'error') }
+    } catch (error) {
+      // 只有无法恢复的错误才到这里：贴图失败已在 pinImage 内退回复制，图片也已先落库。
+      notify(`截图已保存：${error?.message || error}`, 'error')
+    }
   }, [notify, pinImage])
 
   /* ---------- 录制 / 长截图 ---------- */
@@ -396,31 +418,54 @@ export function App() {
     }
   }, [getCaptureDisplay, notify])
 
-  const takeStill = useCallback(async (displayNow, bounds, action = settingsRef.current.captureAction, quickHidden = false) => {
+  const takeStill = useCallback(async (displayNow, bounds, action = settingsRef.current.captureAction, quickHidden = false, region = null) => {
     if (!quickHidden) await host.ui.dismissQuick()
-    const shot = await captureStill({ display: displayNow, bounds, library: libraryRef.current })
-    const completion = afterCapture({ ...shot, bounds }, displayNow, action)
+    const shot = await captureStill({
+      display: displayNow, bounds, library: libraryRef.current,
+      dataUrl: region?.dataUrl, width: region?.width, height: region?.height
+    })
+    const completion = afterCapture({ ...shot, bounds }, displayNow, action, region ? { dataUrl: region.dataUrl } : {})
     if (!usesEditorWindow(action)) await completion
+    return shot.item
   }, [afterCapture])
 
   const runCapture = useCallback((action, options = {}) => {
     return withCaptureDisplay(async displayNow => {
-      selectCaptureMode(action === 'record' || action === 'record-full' ? 'record' : 'image')
       setView('capture')
       if (action === 'full') return takeStill(displayNow, undefined, options.after)
       if (action === 'record-full') return startCaptureSession('record', null, displayNow, modeRef.current === 'quick' ? 'visible' : null)
       let quickHidden = false
+      // 「钉在屏幕」打开时选区不关闭，每完成一张就按当前动作交付一次，直到用户点关闭或按 Esc。
       const result = await openRegion({
         display: displayNow,
         prefer: action,
         ...(action === 'record' ? { withAudio: settingsRef.current.recordAudio === true } : {}),
-        beforeShow: async () => { quickHidden = await host.ui.dismissQuick() }
+        beforeShow: async () => { quickHidden = await host.ui.dismissQuick() },
+        ...(action === 'image' ? {
+          onShot: async shot => {
+            if (shot.shotAction === 'close') return
+            // 选区页已确认成功，回传的整屏坐标是设备像素，贴图仍需换算成桌面 DIP。
+            await takeStill(displayNow, shot.bounds, shot.shotAction, true, shot)
+          }
+        } : {})
       })
       if (!result) return
-      if (action === 'image') return takeStill(displayNow, result.bounds, options.after, quickHidden)
-      return startCaptureSession(action, result, displayNow, quickHidden ? 'dismissed' : null)
+      if (action === 'record' || action === 'longshot') {
+        // 选区页还留在屏幕上：先把采集窗口接好，再放行关闭，用户看不到选框闪一下又出现。
+        try {
+          return await startCaptureSession(action, result, displayNow, quickHidden ? 'dismissed' : null)
+        } finally {
+          result.release?.()
+        }
+      }
+      // 区域截图：选区页停在选框上，由工具栏按钮决定复制、保存、贴图或关闭。
+      if (result.shotAction === 'close') return
+      return takeStill(displayNow, result.bounds, result.shotAction, quickHidden, result)
     })
-  }, [selectCaptureMode, startCaptureSession, takeStill, withCaptureDisplay])
+  }, [startCaptureSession, takeStill, withCaptureDisplay])
+
+  // 小窗主按钮与下拉共用：runCapture 按动作分派，这里直接转交。
+  const handleQuickCapture = useCallback(action => runCapture(action), [runCapture])
 
   const controlSession = useCallback(async action => {
     const current = activeRef.current
@@ -486,15 +531,33 @@ export function App() {
     else openToolsImages(images)
   }, [importImageToEditor, notify, openToolsImages])
 
+  /**
+   * 普通打开与显式命令分开：只有用户在 Quick 里真的提交了「截图」这类动作，才立刻弹选区；
+   * 从首页卡片、搜索结果、设置页打开插件时只切到拍摄视图。
+   *
+   * 判定依据：宿主下发的 enter 事件目前不带 reason（PluginLifecycleMessage 的 enter 只有
+   * code/type/payload/input/mode），所以按「容器」判定：Quick 容器里不存在浏览语义，
+   * 带 code 的进入一定来自搜索提交；workspace、首页卡片、设置页、Tab 重新激活都走 shell 容器。
+   * 一旦宿主开始传 reason，就改用 reason 白名单，不再依赖容器。
+   */
   const handleEnterNow = useCallback(async event => {
     const code = event?.code || ''
     if (code === 'open-file') { await openHandles(event.payload); return }
     const images = Array.isArray(event?.input?.images)
       ? event.input.images.map(image => ({ dataUrl: image.dataUrl, name: image.name || '图片' }))
       : []
-    if (code === 'capture') return runCapture('image')
-    if (['full', 'longshot', 'record', 'record-full'].includes(code)) return runCapture(code)
-    if (code === 'pin') { setView('pins'); void refreshPins(); return }
+    const reason = event?.reason
+    const explicitCommand = typeof reason === 'string'
+      ? COMMAND_REASONS.has(reason)
+      : event?.mode === 'quick' && Boolean(code)
+    if (code === 'capture') {
+      if (explicitCommand) return runCapture('image')
+      setView('capture'); return
+    }
+    if (['full', 'longshot', 'record', 'record-full'].includes(code)) {
+      if (explicitCommand) return runCapture(code)
+      setView('capture'); return
+    }
     if (code === 'tools') { setView('tools'); if (images.length) openToolsImages(images); return }
     if (code === 'library') { setView('library'); return }
     if (images.length) {
@@ -503,36 +566,7 @@ export function App() {
       return
     }
     setView('capture')
-  }, [importImageToEditor, openHandles, openToolsImages, refreshPins, runCapture])
-
-  /* ---------- 贴图 ---------- */
-  const closePin = useCallback(async pinId => {
-    await native.pin.close(pinId).catch(() => {})
-    await refreshPins()
-  }, [native, refreshPins])
-
-  const closeAllPins = useCallback(async () => {
-    await native.pin.closeAll().catch(() => {})
-    await refreshPins()
-  }, [native, refreshPins])
-
-  const pinFromClipboard = useCallback(async () => {
-    try {
-      const image = await host.clipboard.readImage()
-      if (!image?.dataUrl) throw new Error('剪贴板中没有图片')
-      await pinImage(image.dataUrl, '剪贴板图片')
-    } catch (error) { notify(error?.message || error, 'error') }
-  }, [notify, pinImage])
-
-  const pinFromFile = useCallback(async () => {
-    try {
-      const handles = await host.localFiles.pick({ kind: 'file', multiple: false, access: 'read' })
-      const handle = handles?.[0]
-      if (!handle) return
-      const dataUrl = await host.localFiles.read({ handleId: handle.id, encoding: 'dataUrl' })
-      await pinImage(dataUrl, handle.name)
-    } catch (error) { notify(error?.message || error, 'error') }
-  }, [notify, pinImage])
+  }, [importImageToEditor, openHandles, openToolsImages, runCapture])
 
   /* ---------- 导航 / 设置 ---------- */
   const changeQuery = useCallback(value => {
@@ -544,8 +578,7 @@ export function App() {
     setView(next)
     setLightboxId(null)
     setEditorId(null)
-    if (next === 'pins') void refreshPins()
-  }, [refreshPins])
+  }, [])
 
   const updateSetting = useCallback((key, value) => {
     setSettings(prev => ({ ...prev, [key]: value }))
@@ -565,7 +598,8 @@ export function App() {
     if (settingsOpenRef.current || editorIdRef.current) return
     if (action === 'next' || action === 'previous') { navigateLightbox(action === 'next' ? 1 : -1); return }
     if (action === 'submit' && !lightboxIdRef.current) {
-      if (viewRef.current === 'capture') { void runCapture(captureModeRef.current); return }
+      // 拍摄页只有一种默认动作：区域截图。其他方式都在主按钮的下拉里显式选。
+      if (viewRef.current === 'capture') { void runCapture('image'); return }
       if (viewRef.current !== 'library') return
       const first = filteredRef.current[0]
       if (first) setLightboxId(first.id)
@@ -645,10 +679,6 @@ export function App() {
   }, [enterEvent, prefsReady, library.ready, handleEnterNow, notify])
 
   useEffect(() => {
-    if (view === 'pins') void refreshPins()
-  }, [view, refreshPins])
-
-  useEffect(() => {
     if (lightboxId && lightboxIndex < 0) setLightboxId(null)
   }, [lightboxId, lightboxIndex])
 
@@ -661,14 +691,12 @@ export function App() {
     <main className="sa-app">
       <div className="sa-chrome">
         {quickCapture ? (
-          <QuickCaptureToolbar captureMode={captureMode} onCaptureModeChange={selectCaptureMode} busy={busy}
-            displays={displays} displayId={display?.id} onDisplayChange={setDisplayId} recordAudio={settings.recordAudio}
-            active={active} onSessionAction={controlSession} onAction={runCapture} onNavigate={go} onSettings={openSettings} />
+          <QuickCaptureToolbar busy={busy}
+            active={active} onSessionAction={controlSession} onAction={handleQuickCapture} onNavigate={go} onSettings={openSettings} />
         ) : (
           <>
-            <Rail view={view} onChange={go} onSettings={openSettings}
-              pinCount={pins?.length || 0} libraryCount={library.items.length} />
-            {showingCapture && <CaptureToolbar captureMode={captureMode} onCaptureModeChange={selectCaptureMode} active={active} busy={busy} />}
+            <Rail view={view} onChange={go} onSettings={openSettings} libraryCount={library.items.length} />
+            {showingCapture && !active && <CaptureCommand busy={busy} onAction={handleQuickCapture} />}
             {active && <SessionPill active={active} onAction={controlSession} />}
           </>
         )}
@@ -680,16 +708,11 @@ export function App() {
           <>
             {view === 'capture' ? (
               <CaptureView
-                displays={displays}
-                displayId={display?.id}
-                onDisplayChange={setDisplayId}
-                settings={settings}
-                captureMode={captureMode}
-                onToggleAudio={checked => updateSetting('recordAudio', checked === true)}
                 recent={library.items}
                 ensureThumb={library.ensureThumb}
                 busy={busy}
                 active={active}
+                onSessionAction={controlSession}
                 onAction={runCapture}
                 onOpenItem={item => { setFilter('all'); changeQuery(''); setView('library'); setLightboxId(item.id) }}
                 onOpenLibrary={() => setView('library')}
@@ -702,17 +725,13 @@ export function App() {
                 loading={!library.ready}
                 filter={filter}
                 onFilter={setFilter}
-                query={query}
-                onQuery={changeQuery}
                 onBack={mode === 'quick' ? () => { changeQuery(''); go('capture') } : undefined}
                 onOpen={item => setLightboxId(item.id)}
                 onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
                 onExport={item => { void exportItem(item) }}
                 onDelete={deleteItems}
                 ensureThumb={library.ensureThumb}
-                totalBytes={library.totalBytes}
                 onCapture={() => { void runCapture('image') }}
-                onClearSearch={() => changeQuery('')}
               />
             ) : null}
             {view === 'tools' ? (
@@ -721,18 +740,6 @@ export function App() {
                 library={library}
                 onPinImage={pinImage}
                 toast={notify}
-              />
-            ) : null}
-            {view === 'pins' ? (
-              <PinsView
-                pins={pins}
-                loading={pinsLoading}
-                onRefresh={() => { void refreshPins() }}
-                onClosePin={pinId => { void closePin(pinId) }}
-                onCloseAll={() => { void closeAllPins() }}
-                onPinCapture={() => { void runCapture('image', { after: 'pin' }) }}
-                onPinClipboard={() => { void pinFromClipboard() }}
-                onPinFile={() => { void pinFromFile() }}
               />
             ) : null}
           </>
@@ -771,7 +778,6 @@ export function App() {
       </div>
 
       {settingsOpen && <SettingsDialog
-        initialSection={captureMode}
         settings={settings}
         onChange={updateSetting}
         onClose={() => setSettingsOpen(false)}

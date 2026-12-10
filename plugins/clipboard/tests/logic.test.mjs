@@ -1,4 +1,4 @@
-/** 纯逻辑自测：password-kit 熵/密码短语、clipboard 文本变换。
+/** 纯逻辑自测：password-kit 熵/密码短语。
     运行：node --test plugins-logic.test.mjs （需 Node 18+，WebCrypto 走 globalThis.crypto） */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..', '..')
 const pwCore = await import(join(root, 'plugins/password-kit/src/js/core.mjs'))
-const tk = await import(join(root, 'plugins/clipboard/src/js/textkit.js'))
 
 // —— password-kit ——
 test('熵估计与生成约束', () => {
@@ -58,40 +57,4 @@ test('检查器：guessEntropy 与规则提示', () => {
   assert.ok(issues.some((s) => s.includes('12 位')))
   assert.ok(pwCore.strengthIssues('abcdefgh1').some((s) => s.includes('大写')))
   assert.ok(pwCore.crackTimeEstimate(128).seconds > pwCore.crackTimeEstimate(40).seconds)
-})
-
-// —— clipboard textkit ——
-test('formatJson：格式化与压缩、非法输入报错', () => {
-  assert.equal(tk.formatJson('{"a":1}'), '{\n  "a": 1\n}')
-  assert.equal(tk.formatJson(' { "a" : [ 1 , 2 ] } ', { minify: true }), '{"a":[1,2]}')
-  assert.throws(() => tk.formatJson('{bad}'), SyntaxError)
-})
-test('uniqueLines / sortLines', () => {
-  assert.equal(tk.uniqueLines('a\nb\na\n b \nc'), 'a\nb\nc')
-  assert.equal(tk.uniqueLines('a\n\nb', { dropEmpty: true }), 'a\nb')
-  assert.equal(tk.sortLines('b\na\nc'), 'a\nb\nc')
-  assert.equal(tk.sortLines('b\na\nc', 'desc'), 'c\nb\na')
-})
-test('changeCase 六种', () => {
-  assert.equal(tk.changeCase('hello world', 'upper'), 'HELLO WORLD')
-  assert.equal(tk.changeCase('HeLLo World', 'lower'), 'hello world')
-  assert.equal(tk.changeCase('hello world', 'camel'), 'helloWorld')
-  assert.equal(tk.changeCase('helloWorld', 'snake'), 'hello_world')
-  assert.equal(tk.changeCase('hello world', 'kebab'), 'hello-world')
-  assert.equal(tk.changeCase('hello world', 'title'), 'Hello World')
-})
-test('stripFormatting / regexReplace', () => {
-  assert.equal(tk.stripFormatting('  a \n\n b\tc  '), 'a b c')
-  assert.equal(tk.regexReplace('a1b22c333', '\\d+', '-'), 'a-b-c-')
-  assert.equal(tk.regexReplace('john smith', '(\\w+) (\\w+)', '$2 $1'), 'smith john')
-  assert.throws(() => tk.regexReplace('x', '(', 'y'), /正则表达式无效/)
-  assert.throws(() => tk.regexReplace('x', '', 'y'), /为空/)
-})
-test('normalizeSnippet：默认标题与截断', () => {
-  const s = tk.normalizeSnippet({ body: '  first line\nsecond' })
-  assert.equal(s.title, 'first line')
-  assert.equal(s.body, '  first line\nsecond')
-  assert.throws(() => tk.normalizeSnippet({ body: '   ' }), /为空/)
-  const long = tk.normalizeSnippet({ body: 'x'.repeat(6000), maxBody: 5000 })
-  assert.equal(long.body.length, 5000)
 })

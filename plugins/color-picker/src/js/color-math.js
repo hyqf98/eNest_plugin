@@ -1,4 +1,4 @@
-/** Color conversion and WCAG contrast math, shared by the UI and its tests. */
+/** 颜色解析与格式化：HEX / RGB / HSL 互转，供主界面与吸管取色共用。 */
 ;(function (root) {
   const clamp = (n, min = 0, max = 1) => Math.min(max, Math.max(min, n))
   const normalized = (c) => ({ r: Math.round(clamp(c.r, 0, 255)), g: Math.round(clamp(c.g, 0, 255)), b: Math.round(clamp(c.b, 0, 255)), a: clamp(c.a ?? 1) })
@@ -61,69 +61,6 @@
     const values = `${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%`
     return c.a < 1 ? `hsla(${values}, ${alphaText(c.a)})` : `hsl(${values})`
   }
-  function composite(foreground, background = { r: 255, g: 255, b: 255, a: 1 }) {
-    const f = normalized(foreground), b = normalized(background), a = f.a + b.a * (1 - f.a)
-    return { r: a ? (f.r * f.a + b.r * b.a * (1 - f.a)) / a : 0, g: a ? (f.g * f.a + b.g * b.a * (1 - f.a)) / a : 0, b: a ? (f.b * f.a + b.b * b.a * (1 - f.a)) / a : 0, a }
-  }
-  function luminance(c) {
-    const values = [c.r, c.g, c.b].map((v) => { const n = v / 255; return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4 })
-    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722
-  }
-  function contrast(foreground, background) {
-    const bg = composite(background)
-    const fg = composite(foreground, bg)
-    const l1 = luminance(fg), l2 = luminance(bg)
-    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-  }
-  function cssPalette(name, colors) {
-    const slug = String(name).replace(/[^a-zA-Z0-9_-]/g, '-').replace(/^-+|-+$/g, '') || 'palette'
-    return `:root {\n${colors.map((item, index) => `  --${slug}-${index + 1}: ${rgb(item.color || item)};`).join('\n')}\n}\n`
-  }
 
-  // ---------- OKLCH（感知均匀色彩空间，CSS Color 4） ----------
-  const linear = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
-  function oklchParts(color) {
-    const c = composite(color)
-    const alpha = normalized(color).a
-    const r = linear(c.r), g = linear(c.g), b = linear(c.b)
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
-    const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-    const hue = (Math.atan2(B, A) * 180 / Math.PI + 360) % 360
-    return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: hue, a: alpha }
-  }
-  function oklch(color) {
-    const { l, c, h, a } = oklchParts(color)
-    const body = `${(Math.round(l * 1000) / 10).toFixed(1)}% ${(Math.round(c * 1000) / 1000).toFixed(3)} ${Math.round(h)}`
-    return a < 1 ? `oklch(${body} / ${alphaText(a)})` : `oklch(${body})`
-  }
-
-  // ---------- 和谐色：在同一 HSL 骨架上旋转色相 ----------
-  function hslParts(color) {
-    const c = normalized(color), r = c.r / 255, g = c.g / 255, b = c.b / 255
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2
-    let h = 0, s = 0
-    if (d) {
-      s = d / (1 - Math.abs(2 * l - 1))
-      h = (max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60
-    }
-    return { h, s, l, a: c.a }
-  }
-  const HARMONY_OFFSETS = {
-    complement: [0, 180],
-    analogous: [-30, 0, 30],
-    triadic: [0, 120, 240],
-    square: [0, 90, 180, 270]
-  }
-  /** harmony(color, 'complement'|'analogous'|'triadic'|'square') → [{ role, color }] */
-  function harmony(color, kind = 'triadic') {
-    const offsets = HARMONY_OFFSETS[kind] || HARMONY_OFFSETS.triadic
-    const base = hslParts(color)
-    const roles = { complement: ['基色', '互补'], analogous: ['冷邻', '基色', '暖邻'], triadic: ['基色', '第二', '第三'], square: ['基色', '直角', '互补', '斜角'] }
-    return offsets.map((offset, index) => ({ role: roles[kind]?.[index] || `色 ${index + 1}`, color: hslToRgb(base.h + offset, base.s, base.l, base.a) }))
-  }
-
-  root.ColorMath = { parse, hex, rgb, hsl, oklch, oklchParts, contrast, composite, hslToRgb, hslParts, harmony, normalized, cssPalette }
+  root.ColorMath = { parse, hex, rgb, hsl, normalized }
 })(globalThis)

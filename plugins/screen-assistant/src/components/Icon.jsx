@@ -53,7 +53,8 @@ const paths = {
   monitor: <><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M9 20h6M12 16.5V20" /></>,
   scroll: <><rect x="7" y="3" width="10" height="18" rx="5" /><path d="M12 7v4" /></>,
   external: <><path d="M14 4h6v6M20 4l-8 8" /><path d="M18 14v5H5V6h5" /></>,
-  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  chevronDown: <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
 }
 
 export function Icon({ name, size, className = '', ...props }) {

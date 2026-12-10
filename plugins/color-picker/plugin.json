@@ -1,16 +1,12 @@
 {
   "id": "com.github.eNest.color-picker",
   "name": "取色器",
-  "version": "0.0.1",
-  "description": "屏幕与图片精准取色，HEX/RGB/HSL/OKLCH 一键复制、和谐色生成、WCAG 对比度检查、命名色板与 CSS/JSON 导出。",
+  "version": "0.0.2",
+  "description": "屏幕任意位置吸管取色，当前颜色大色块，HEX/RGB/HSL 点击即复制。",
   "author": "eNest Labs",
   "main": "index.html",
   "category": "设计",
   "icon": "assets/market/icon.svg",
-  "permissions": [
-    "screen.capture",
-    "clipboard.write"
-  ],
   "engines": {
     "enest": ">=0.0.1"
   },
@@ -18,7 +14,7 @@
     {
       "code": "main",
       "title": "屏幕取色",
-      "explain": "屏幕取色",
+      "explain": "吸管取色与色值复制",
       "cmds": [
         "取色",
         "颜色",
@@ -26,10 +22,22 @@
         "qs",
         "quse",
         "拾色器",
+        "吸管",
         "color picker"
       ]
     }
   ],
+  "contributes": {
+    "shortcuts": [
+      {
+        "id": "eyedropper",
+        "label": "屏幕取色",
+        "accelerator": "Alt+Shift+C",
+        "mode": "quick",
+        "code": "main"
+      }
+    ]
+  },
   "ui": {
     "chrome": "none",
     "themeAware": true,

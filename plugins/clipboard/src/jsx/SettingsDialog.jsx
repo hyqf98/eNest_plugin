@@ -1,15 +1,15 @@
-/** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。 */
-import { Dialog, DialogContent, DialogTitle, Select, Input, Switch } from '../ui/index.jsx'
-import { ClotheslineSettings } from './ClotheslineSettings.jsx'
+/** 插件内设置弹窗：storage 自存（kit.setPref 即时生效），不再注册壳设置页。
+ * 只保留后台真正解释的四项：监控、历史容量、保留天数、Enter 默认操作。
+ */
+import { Dialog, DialogContent, DialogTitle, Input, Switch } from '../ui/index.jsx'
 
-export function SettingsDialog({ open, onClose, settings, onChange, clothesline }) {
+export function SettingsDialog({ open, onClose, settings, onChange }) {
   const set = (key, value) => onChange(key, value)
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="pk-set-dialog">
+      <DialogContent>
         <DialogTitle>剪贴板设置</DialogTitle>
         <div className="pk-set">
-          <ClotheslineSettings line={clothesline} />
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">监控剪贴板</span>
@@ -51,58 +51,6 @@ export function SettingsDialog({ open, onClose, settings, onChange, clothesline 
                   const next = Number(e.target.value)
                   if (Number.isFinite(next) && next >= 0 && next <= 3650) set('retentionDays', next)
                 }}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">记录系统可识别的来源应用</span>
-            </div>
-            <div className="pk-set-control">
-              <Switch
-                aria-label="记录系统可识别的来源应用"
-                checked={settings.recordSource !== false}
-                onCheckedChange={(v) => set('recordSource', v)}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">Enter 默认操作</span>
-            </div>
-            <div className="pk-set-control">
-              <Select
-                ariaLabel="Enter 默认操作"
-                value={settings.defaultAction ?? 'paste'}
-                options={[{ label: '回贴到呼出前的应用', value: 'paste' }, { label: '复制到剪贴板', value: 'copy' }]}
-                onChange={(v) => set('defaultAction', v)}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">历史列表密度</span>
-            </div>
-            <div className="pk-set-control">
-              <Select
-                ariaLabel="历史列表密度"
-                value={settings.density ?? 'comfortable'}
-                options={[{ label: '舒适', value: 'comfortable' }, { label: '紧凑', value: 'compact' }]}
-                onChange={(v) => set('density', v)}
-              />
-            </div>
-          </div>
-          <div className="pk-set-row">
-            <div className="pk-set-text">
-              <span className="pk-set-label">排除应用（逗号分隔）</span>
-            </div>
-            <div className="pk-set-control">
-              <Input
-                style={{ width: 220 }}
-                aria-label="排除应用（逗号分隔）"
-                placeholder="应用名称或应用 ID"
-                value={settings.excludedApps ?? ''}
-                onChange={(e) => set('excludedApps', e.target.value)}
               />
             </div>
           </div>

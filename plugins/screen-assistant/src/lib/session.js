@@ -39,7 +39,8 @@ async function writeDataUrl(dataUrl, extension) {
   }
 }
 
-export async function captureStill({ display, bounds, library }) {
+/** 截图落库。选区页已裁好图时传 dataUrl，省掉宿主二次截屏；只有 bounds 时由宿主按该区域重截。 */
+export async function captureStill({ display, bounds, library, dataUrl, width, height }) {
   if (bounds) {
     const current = (await loadDisplays()).find(entry => entry.id === display.id)
     if (!current || current.scaleFactor !== display.scaleFactor ||
@@ -47,7 +48,7 @@ export async function captureStill({ display, bounds, library }) {
       throw new Error('显示器已变化，请重新框选')
     }
   }
-  const shot = await captureDisplay({ displayId: display.id, bounds })
+  const shot = dataUrl ? { dataUrl, width: width || 0, height: height || 0 } : await captureDisplay({ displayId: display.id, bounds })
   const file = await writeDataUrl(shot.dataUrl, 'png')
   const thumb = await thumbFromDataUrl(shot.dataUrl).catch(() => '')
   const item = await library.addSaved({
@@ -111,6 +112,8 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
       bounds,
       onMessage: message => {
         if (finished || finalizing || !message || typeof message !== 'object') return
+        // 宿主在系统权限或交互资格不足时会单独发一条原因：getDisplayMedia 只会折叠成 NotAllowedError。
+        if (message.type === 'enest:capture-failed') { void fail(new Error(message.message || '采集失败')); return }
         if (message.type === 'image-start') {
           if (header || ![message.bytes, message.width, message.height].every(positiveInteger)) { void fail(new Error('长截图数据无效')); return }
           header = { bytes: message.bytes, width: message.width, height: message.height, thumb: message.thumb }
@@ -224,6 +227,8 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
       withAudio: withAudio === true,
       onMessage: message => {
         if (finished || finalizing || !message || typeof message !== 'object') return
+        // 宿主在系统权限或交互资格不足时会单独发一条原因：getDisplayMedia 只会折叠成 NotAllowedError。
+        if (message.type === 'enest:capture-failed') { void fail(new Error(message.message || '采集失败')); return }
         if (message.type === 'started') {
           if (frameId) setFrameState(frameId, true)
           onState?.('recording')

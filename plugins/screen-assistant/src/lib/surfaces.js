@@ -38,20 +38,24 @@ export async function closeWindow(windowId) {
   return host.auxiliary.close(windowId).catch(() => false)
 }
 
-async function openDisplayOverlay(options) {
-  try { return await host.auxiliary.open({ ...options, alwaysOnTop: true }) }
-  catch (error) {
-    if (!String(error?.message || error).includes('permission denied: pin.create')) throw error
-    return host.auxiliary.open(options)
-  }
-}
-
 export async function loadDisplays() {
   return host.screen.displays()
 }
 
 export async function captureDisplay({ displayId, bounds } = {}) {
   return host.screen.capture({ ...(displayId != null ? { displayId } : {}), ...(bounds ? { bounds } : {}) })
+}
+
+/**
+ * 选区吸附候选：目标屏上各窗口的可见矩形（相对屏左上角 DIP）。
+ * 老宿主没有这个方法、或平台不支持枚举时都当没有候选，选区退回手动框选。
+ */
+export async function loadWindowCandidates(displayId) {
+  if (typeof host.screen?.windows !== 'function') return []
+  try {
+    const list = await host.screen.windows(displayId)
+    return Array.isArray(list) ? list : []
+  } catch { return [] }
 }
 
 export function physicalDisplayBounds(display) {
@@ -100,28 +104,97 @@ export function barPosition(display, bounds) {
   return { ...position, width, height }
 }
 
-export async function openRegion({ display, withAudio = false, prefer = 'image', beforeShow }) {
+/** 选区动作：区域截图的手势先落在选区内，由工具栏按钮决定后续；录制与长截图按确认即开始。
+ *  选区页自己裁图并分块回传，因此截图不必再由宿主二次抓取。
+ *  工具栏动作：confirm（保存文件 + 复制剪贴板）、save（只存文件）、pin（钉到桌面，选区不关闭）、
+ *  close（取消）。选区页在 pin 时带 sticky，其余动作都会自己关窗。 */
+const REGION_ACTIONS = ['image', 'longshot', 'record']
+const SHOT_ACTIONS = ['pin', 'save', 'confirm', 'close']
+
+export async function openRegion({ display, withAudio = false, prefer = 'image', beforeShow, onShot, holdUntil }) {
   if (!['image', 'longshot', 'record'].includes(prefer)) throw new Error('选区动作无效')
   ensureEvents()
   const recording = prefer === 'record'
-  const { windowId } = await openDisplayOverlay({
+  /**
+   * 录屏与长截图要在选区关闭后由控制条接手采集。如果先关选区再开控制条，
+   * 用户会看到选框消失一下又出来。所以这两类先不关窗：把这边的 resolve 交给
+   * holdUntil，由调用方在采集窗口就绪后调它的 release，选区页才收到 handed 并关闭。
+   */
+  const handoffUntil = prefer === 'record' || prefer === 'longshot'
+  // 区域截图顺带取一次窗口候选，让用户点一下就能吸附到某个窗口；取不到就当没有候选。
+  // 录屏与长截图不走吸附，省掉这次枚举。
+  const windows = prefer === 'image' ? await loadWindowCandidates(display.id) : []
+  // 置顶选区页只认用户亲手操作；后台或 MCP 调用会被宿主拒绝，原样抛出它写的中文原因。
+  const { windowId } = await host.auxiliary.open({
     entry: 'assets/vendor/screen-assistant/region.html',
     title: '选择区域',
     placement: 'display',
     displayId: display.id,
     transparent: true,
     visible: false,
+    alwaysOnTop: true,
     interaction: 'capture',
     contentProtection: true,
-    data: { display, action: prefer, ...(recording ? { withAudio: withAudio === true } : {}) }
+    data: { action: prefer, ...(windows.length ? { windows } : {}), ...(recording ? { withAudio: withAudio === true } : {}) }
   })
   let readyTimer
+  let frame = null
+  let tail = Promise.resolve()
+  // 延迟关闭模式下，finally 不立刻关窗，等 release 或超时。
+  let handed = false
+  let releaseHold = null
+  const holdDone = handoffUntil ? new Promise(resolve => { releaseHold = resolve }) : null
   try {
     return await new Promise((resolve, reject) => {
       let ready = false
       readyTimer = setTimeout(() => reject(new Error('选区窗口未就绪，请重试')), 8000)
+      // 选区页自己裁好图再回传：头信息带按钮动作与钉屏开关，分片按 index 拼回 dataUrl。
+      // 分块大小和限速由选区页控制，这边只校验结构与范围。
+      const accept = message => {
+        const action = SHOT_ACTIONS.includes(message.action) ? message.action : 'pin'
+        const { bounds } = message
+        const full = physicalDisplayBounds(display)
+        if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger)
+          || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1
+          || bounds.x + bounds.width > full.width || bounds.y + bounds.height > full.height) {
+          throw new Error('选区已失效，请重新框选')
+        }
+        return {
+          action: REGION_ACTIONS.includes(prefer) ? prefer : 'image',
+          // 只有区域截图才由工具栏按钮决定后续；录制与长截图确认即开始采集。
+          shotAction: prefer === 'image' ? action : 'pin',
+          sticky: message.sticky === true,
+          bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
+          ...(Number.isSafeInteger(message.width) && message.width > 0 ? { width: message.width } : {}),
+          ...(Number.isSafeInteger(message.height) && message.height > 0 ? { height: message.height } : {}),
+          ...(recording ? { withAudio: message.withAudio === true } : {})
+        }
+      }
+      // 钉屏选区可以连续取图：每次成图串行交付，选区继续等下一次操作。
+      // 串行是必须的——每次交付都会写媒体库并可能贴图，并发会互相覆盖索引。
+      // 只有 pin 会保持选区（选区页带 sticky）；确认与保存都被选区页自己关窗。
+      const deliver = shot => {
+        if (!shot.sticky || typeof onShot !== 'function') { resolve(shot); return }
+        tail = tail.then(() => onShot(shot)).catch(error => reject(error))
+      }
+      const takeFrame = message => {
+        if (message.type === 'confirm-frame') {
+          if (!Number.isInteger(message.pieces) || message.pieces < 1 || message.pieces > 64) return null
+          frame = { head: accept(message), parts: new Array(message.pieces).fill('') }
+          return null
+        }
+        if (message.type !== 'confirm-frame-chunk' || !frame) return null
+        if (!Number.isInteger(message.index) || message.index < 0 || message.index >= frame.parts.length) return null
+        frame.parts[message.index] = String(message.data ?? '')
+        if (!frame.parts.every(part => part.length > 0)) return null
+        const dataUrl = frame.parts.join('')
+        const head = frame.head
+        frame = null
+        // 帧数据异常时按普通确认走：不给 dataUrl，宿主按 bounds 二次截屏兜底。
+        return { ...head, ...(/^data:image\/png;base64,/.test(dataUrl) ? { dataUrl } : {}) }
+      }
       attach(windowId, message => {
-        if (message?.__closed || message?.type === 'cancel') { resolve(null); return }
+        if (message?.__closed || message?.type === 'cancel') { frame = null; resolve(null); return }
         if (message?.type === 'failed') { reject(new Error(message.message || '选区不可用')); return }
         if (message?.type === 'ready' && !ready) {
           ready = true
@@ -130,24 +203,37 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
           }).then(() => clearTimeout(readyTimer)).catch(reject)
           return
         }
-        if (!ready || message?.type !== 'action') return
-        if (message.action !== prefer || (recording ? typeof message.withAudio !== 'boolean' : Object.hasOwn(message, 'withAudio'))) {
-          reject(new Error('选区操作与当前模式不符')); return
+        if (!ready) return
+        if (message?.type === 'confirm-frame' || message?.type === 'confirm-frame-chunk') {
+          try { const shot = takeFrame(message); if (shot) deliver(shot) } catch (error) { reject(error) }
+          return
         }
-        const { bounds } = message
-        const full = physicalDisplayBounds(display)
-        if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger)
-          || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1
-          || bounds.x + bounds.width > full.width || bounds.y + bounds.height > full.height) {
-          reject(new Error('选区已失效，请重新框选')); return
-        }
-        const { x, y, width, height } = bounds
-        resolve({ action: prefer, bounds: { x, y, width, height }, ...(recording ? { withAudio: message.withAudio } : {}) })
+        if (message?.type !== 'confirm') return
+        try {
+          const shot = accept(message)
+          // 录屏/长截图把关闭权交给调用方：先交付结果，等它开好采集窗口再放行，避免选框闪一下。
+          // release 先通知选区页「已交接」，再放开 finally 里的关窗等待，两边顺序一致。
+          if (handoffUntil && holdDone) {
+            resolve({
+              ...shot,
+              release: () => {
+                if (handed) return
+                handed = true
+                void host.auxiliary.send(windowId, { type: 'handed' }).catch(() => {})
+                releaseHold?.()
+              }
+            })
+            return
+          }
+          deliver(shot)
+        } catch (error) { reject(error) }
       })
       host.auxiliary.send(windowId, { type: 'attached' }).catch(reject)
     })
   } finally {
     clearTimeout(readyTimer)
+    // 延迟关闭：等调用方把采集窗口接上再放行，同时兜一个超时，避免异常时选区页一直挂着。
+    if (holdDone && !handed) await Promise.race([holdDone, new Promise(resolve => setTimeout(resolve, 6000))])
     handlers.delete(windowId)
     await host.auxiliary.close(windowId)
   }
@@ -200,7 +286,8 @@ export async function openBar({ mode, display, bounds, withAudio = false, quickO
     contentProtection: true,
     movable: true,
     focus: true,
-    capture: { displayId: display.id, ...audio },
+    // 用户已经在选区页亲手确认了范围，这里直接开录，不再要求窗口内点第二个「开始」。
+    capture: { displayId: display.id, autoStart: true, ...audio },
     data: { mode, bounds, display, ...audio }
   }
   const createBar = async () => {

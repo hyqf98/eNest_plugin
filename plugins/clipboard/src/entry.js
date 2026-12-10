@@ -4,7 +4,7 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'clipboard', family: 'collection', scope: '#root',
-  regions: { navigation: '.filters', toolbar: 'header', main: '.history', auxiliary: '#detail', status: 'footer' }
+  regions: { navigation: '.filters', main: '.history', status: 'footer' }
 })
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
