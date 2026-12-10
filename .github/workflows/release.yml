@@ -221,7 +221,42 @@ jobs:
           echo '::warning::Historical unit and package tests failed; see their logs. Source, distribution, production CSP and archive checks remain required.'
           printf '%s\n' '### Historical test boundary' 'The historical unit/package suite failed. Its logs are retained and this is not a passing test result. Source manifests, complete builds, distribution validation, production CSP, archives and registry checks remain mandatory.' >> "$GITHUB_STEP_SUMMARY"
 
+      # 用上一个 Release 拿到的资产名做比对依据：gh release view 取最近一个正式发布。
+      - name: Read previously published versions
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PREV_TAG=$(gh release list --limit 20 --json tagName,isDraft,isPrerelease \
+            --jq '[.[] | select(.isDraft|not) | select(.isPrerelease|not)][0].tagName' || true)
+          if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "$RELEASE_TAG" ]; then
+            echo "没有可参考的上一个发布，全部按新插件处理"
+            : > previous-assets.txt
+            echo "tag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "上一个发布: $PREV_TAG"
+            gh release view "$PREV_TAG" --json assets --jq '.assets[].name' > previous-assets.txt
+            echo "tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
+          fi
+          wc -l < previous-assets.txt
+
+      - name: Determine which plugins actually changed
+        id: changes
+        run: |
+          # 包名带版本号，版本没变就不该重新打包上传。
+          # 上一个 Release 的资产名反推出「已发布过的版本」，与本次清单比对。
+          node scripts/release-changes.mjs --previous-assets=previous-assets.txt > changes.json
+          node -e '
+            const { appendFileSync } = require("node:fs")
+            const r = require("./changes.json")
+            console.log(`本次需重新打包 ${r.changed.length} 个插件，复用 ${r.unchanged.length} 个已发布版本`)
+            appendFileSync(process.env.GITHUB_OUTPUT, `changed=${r.changed.join(" ")}\n`)
+            appendFileSync(process.env.GITHUB_OUTPUT, `changed_count=${r.changed.length}\n`)
+            appendFileSync(process.env.GITHUB_OUTPUT, `unchanged_count=${r.unchanged.length}\n`)
+          '
+
       - name: Build every plugin
+        # 完整构建确保源码都能编过；打包阶段才做增量筛选。
         run: npm run build
 
       - name: Validate every distribution
@@ -233,14 +268,71 @@ jobs:
       - name: Verify every plugin under production CSP
         run: npm run capture:market -- --check
 
-      - name: Pack validated distributions
-        run: npm run pack -- --no-build --platform-variants
+      - name: Pack only changed distributions
+        # 只打包版本号有变化的插件；未变的留空，由下一步从上一个 Release 补齐。
+        run: |
+          if [ -z "${{ steps.changes.outputs.changed }}" ]; then
+            echo "没有需要重新打包的插件"
+            mkdir -p dist
+          else
+            node scripts/pack-plugin.mjs ${{ steps.changes.outputs.changed }} --no-build --platform-variants
+          fi
+
+      - name: Carry forward unchanged archives from the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
+          PREV_TAG: ${{ steps.previous.outputs.tag }}
+        run: |
+          # registry 必须列出全部插件，否则老壳找不到未变化的包。
+          # 把上一个 Release 里的旧资产下载到 dist/，只补本次没有重新打包的那些。
+          node -e '
+            const { readFileSync, existsSync, mkdirSync } = require("node:fs")
+            const { execFileSync } = require("node:child_process")
+            const changed = new Set((process.env.CHANGED || "").split(/\s+/).filter(Boolean))
+            const assets = existsSync("previous-assets.txt")
+              ? readFileSync("previous-assets.txt", "utf8").split("\n").map(s => s.trim()).filter(Boolean)
+              : []
+            const keep = assets.filter(name => {
+              if (!name.endsWith(".enestplugin")) return false
+              const slug = name.split("@")[0]
+              return !changed.has(slug)
+            })
+            mkdirSync("dist", { recursive: true })
+            const missing = keep.filter(name => !existsSync(`dist/${name}`))
+            console.log(`carry forward ${missing.length} archives`)
+            if (missing.length && process.env.PREV_TAG) {
+              execFileSync("gh", ["release", "download", process.env.PREV_TAG, "--pattern", "*.enestplugin", "--dir", "dist", "--clobber"], { stdio: "inherit" })
+            } else if (missing.length) {
+              throw new Error("需要复用旧包但没有上一个发布可下载")
+            }
+          '
 
       - name: Prepare archive-backed release registries
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
-        run: node scripts/prepare-release.mjs
+        run: |
+          # dist/ 里可能同时存在同一插件的旧版本包（本次重新打包前留下的）和复用的旧包。
+          # registry 只按当前清单版本取包，旧版本不会被引用；但上传会把它们一起带上，
+          # 所以先删掉「版本与当前清单不一致」的包，只留本版资产。
+          node -e '
+            const { readdirSync, rmSync, existsSync } = require("node:fs")
+            const { join } = require("node:path")
+            const { pluginIds, readManifest } = require("./scripts/plugin-contract.mjs")
+            const expected = new Map(pluginIds().map(slug => [slug, readManifest(join("plugins", slug)).version]))
+            let removed = 0
+            for (const name of readdirSync("dist")) {
+              if (!name.endsWith(".enestplugin")) continue
+              const match = /^(.+)@([^@]+?)(?:-[a-z0-9-]+)?\.enestplugin$/i.exec(name)
+              if (!match) continue
+              const [, slug, version] = match
+              const want = expected.get(slug)
+              if (want && want !== version) { rmSync(join("dist", name), { force: true }); removed++ }
+            }
+            console.log(`removed ${removed} archives whose version is not the current one`)
+          '
+          node scripts/prepare-release.mjs
 
       - name: Verify release tag still points to this build
         run: |
