@@ -256,6 +256,7 @@ jobs:
             const r = require("./changes.json")
             console.log(`本次需重新打包 ${r.changed.length} 个插件，复用 ${r.unchanged.length} 个已发布版本`)
             appendFileSync(process.env.GITHUB_OUTPUT, `changed=${r.changed.join(" ")}\n`)
+            appendFileSync(process.env.GITHUB_OUTPUT, `unchanged=${r.unchanged.join(" ")}\n`)
             appendFileSync(process.env.GITHUB_OUTPUT, `changed_count=${r.changed.length}\n`)
             appendFileSync(process.env.GITHUB_OUTPUT, `unchanged_count=${r.unchanged.length}\n`)
           '
@@ -287,27 +288,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHANGED: ${{ steps.changes.outputs.changed }}
+          UNCHANGED: ${{ steps.changes.outputs.unchanged }}
           PREV_TAG: ${{ steps.previous.outputs.tag }}
         run: |
           # registry 必须列出全部插件，否则老壳找不到未变化的包。
-          # 把上一个 Release 里的旧资产下载到 dist/，只补本次没有重新打包的那些。
+          # 只搬「当前清单里、版本未变」的那些（UNCHANGED 由 release-changes.mjs
+          # 按当前 plugins/ 目录生成），不能拿上一版资产名反推：
+          # 已从源码删掉的插件（如并入 free-desktop 的 free-canvas）仍是上一版的
+          # 资产名，按名字搬会把已删插件重新带上发布页。
           node -e '
             const { readFileSync, existsSync, mkdirSync } = require("node:fs")
             const { execFileSync } = require("node:child_process")
-            const changed = new Set((process.env.CHANGED || "").split(/\s+/).filter(Boolean))
+            const unchanged = new Set((process.env.UNCHANGED || "").split(/\s+/).filter(Boolean))
             const assets = existsSync("previous-assets.txt")
               ? readFileSync("previous-assets.txt", "utf8").split("\n").map(s => s.trim()).filter(Boolean)
               : []
             const keep = assets.filter(name => {
               if (!name.endsWith(".enestplugin")) return false
-              const slug = name.split("@")[0]
-              return !changed.has(slug)
+              return unchanged.has(name.split("@")[0])
             })
             mkdirSync("dist", { recursive: true })
             const missing = keep.filter(name => !existsSync(`dist/${name}`))
             console.log(`carry forward ${missing.length} archives`)
             if (missing.length && process.env.PREV_TAG) {
-              execFileSync("gh", ["release", "download", process.env.PREV_TAG, "--pattern", "*.enestplugin", "--dir", "dist", "--clobber"], { stdio: "inherit" })
+              // 逐个精确下载：用 *.enestplugin 通配会把已删插件的旧包一起拉下来。
+              for (const name of missing) {
+                execFileSync("gh", ["release", "download", process.env.PREV_TAG, "--pattern", name, "--dir", "dist", "--clobber"], { stdio: "inherit" })
+              }
             } else if (missing.length) {
               throw new Error("需要复用旧包但没有上一个发布可下载")
             }
@@ -321,6 +328,8 @@ jobs:
           # dist/ 里可能同时存在同一插件的旧版本包（本次重新打包前留下的）和复用的旧包。
           # registry 只按当前清单版本取包，旧版本不会被引用；但上传会把它们一起带上，
           # 所以先删掉「版本与当前清单不一致」的包，只留本版资产。
+          # 当前清单里已经没有的 slug（插件被删或并入别的插件）同样删掉，
+          # 否则会以孤立资产的形式留在发布页上。
           node -e '
             const { readdirSync, rmSync, existsSync } = require("node:fs")
             const { join } = require("node:path")
@@ -333,9 +342,9 @@ jobs:
               if (!match) continue
               const [, slug, version] = match
               const want = expected.get(slug)
-              if (want && want !== version) { rmSync(join("dist", name), { force: true }); removed++ }
+              if (!want || want !== version) { rmSync(join("dist", name), { force: true }); removed++ }
             }
-            console.log(`removed ${removed} archives whose version is not the current one`)
+            console.log(`removed ${removed} archives that are not the current plugin set`)
           '
           node scripts/prepare-release.mjs
 
