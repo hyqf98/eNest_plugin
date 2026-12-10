@@ -31,7 +31,7 @@
 | `node --test scripts/tests/utility-tools.test.mjs` | 科学计算优先级/错误、时区与 DST、严格编解码、JSON 大整数与路径差异、随机密码与 UUID 位、二维码模板/SVG |
 | `UTILITY_UI=1 node --test scripts/tests/utility-tools.test.mjs` | 六个工具的实际 DOM 操作、复制/导出调用、JSON 树/diff、二维码生成后识别、双向入口迁移 |
 | `DUAL_MODE_UI=1 node --test scripts/tests/dual-mode-tools.spec.mjs` | 13 插件 × 4 模式/宽度组合；浅深主题 token、低/中/高动画档、草稿迁移、7 类持久状态重新载入、功能入口与横向溢出 |
-| `node scripts/validate-manifests.mjs` | 插件 manifest、权限与声明式设置格式 |
+| `node scripts/validate-manifests.mjs` | 插件 manifest 与声明式设置格式 |
 
 统一浏览器测试现在读取每个插件的 `dist/`，在生产 CSP 下执行。`@enest/plugin-kit` 由 Vite 编译进 `assets/app/`，没有共享目录回退或 `assets/shared` 副本。先执行 `npm run build`；指定部分项目时使用 `node scripts/build-plugin.mjs <id...>`。
 

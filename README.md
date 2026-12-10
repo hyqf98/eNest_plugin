@@ -9,7 +9,7 @@
 [![Node](https://img.shields.io/badge/Node-%3E%3D22.12-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Plugins](https://img.shields.io/badge/官方插件-50-ff7a1a)](#-插件目录)
 
-**基于权限沙箱的插件化桌面壳 [eNest](https://github.com/hyqf98/eNest) 的官方插件市场。**
+**插件化桌面壳 [eNest](https://github.com/hyqf98/eNest) 的官方插件市场。**
 
 [安装市场](#-安装插件) ·
 [快速开始](#-快速开始) ·
@@ -26,7 +26,7 @@
 
 本仓库维护 eNest 的官方插件源码、共享 UI 工具（`@enest/plugin-kit`）、API 类型（`@enest/plugin-sdk`）、开发文档和发布工具。
 
-插件没有特殊待遇：**界面、算法、数据模型、协议处理都住在插件里**；宿主只提供窗口、权限、存储、网络和系统集成等通用原生能力。Vue、React 和原生前端通过同一份 `plugin.json` + `index.html` 契约接入壳子。
+插件没有特殊待遇：**界面、算法、数据模型、协议处理都住在插件里**；宿主只提供窗口、系统权限、存储、网络和系统集成等通用原生能力。Vue、React 和原生前端通过同一份 `plugin.json` + `index.html` 契约接入壳子。
 
 ## 📦 安装插件
 
@@ -115,10 +115,9 @@
 | [<img src="plugins/lan-share/public/assets/market/icon.svg" width="20" alt=""> **局域网传件**](plugins/lan-share) ✅ | 同一 Wi-Fi 取件码 + 二维码向手机传文件，限时自动关闭 |
 | [<img src="plugins/memes/public/assets/market/icon.svg" width="20" alt=""> **表情包**](plugins/memes) | ChineseBQB + 发表情双数据源：分类浏览、关键词搜索、点击即复制（动图保动画）、收藏与本地导入 |
 | [<img src="plugins/game-box/public/assets/market/icon.svg" width="20" alt=""> **游戏盒子**](plugins/game-box) | 多数据源游戏库与下载器：分片并发、断点续传，自动解压安装，统一启动与卸载 |
-| [<img src="plugins/free-canvas/public/assets/market/icon.svg" width="20" alt=""> **自由画布**](plugins/free-canvas) | 在屏幕上框选区域，摆放自己的时钟、便签、待办、番茄钟、计算器与进程概览 |
-| [<img src="plugins/free-desktop/public/assets/market/icon.svg" width="20" alt=""> **自由桌面**](plugins/free-desktop) | 可退出的桌面工作区：文件收纳、便签、时钟与四边程序栏，需在插件内确认后才接管桌面 |
+| [<img src="plugins/free-desktop/public/assets/market/icon.svg" width="20" alt=""> **自由桌面**](plugins/free-desktop) | 可退出的桌面工作区（文件收纳、便签、时钟、四边程序栏）加浮动画布（在屏幕上框出区域摆放时钟、便签、待办、番茄钟、计算器、进程概览），接管桌面需在插件内确认 |
 
-> 未标注 ✅ 的插件（甘特图、中国日历、配色卡、图床管理、AI 生图、媒体浏览、漫画屋、小说屋、影视仓、壁纸社、表情包、游戏盒子、自由画布、自由桌面）已在仓库可用，将随下个 Release 分发。
+> 未标注 ✅ 的插件（甘特图、中国日历、配色卡、图床管理、AI 生图、媒体浏览、漫画屋、小说屋、影视仓、壁纸社、表情包、游戏盒子、自由桌面）已在仓库可用，将随下个 Release 分发。
 
 ## 🚀 快速开始
 
@@ -173,7 +172,7 @@ git clone https://github.com/hyqf98/eNest_plugin.git ~/Work/eNest_plugin
 ln -s ~/Work/eNest_plugin/skills/enest-development ~/.agents/skills/enest-development
 ```
 
-技能内的 `references/` 自带完整的官方指南（API 参考、TypeScript 类型、权限、存储、主题等），由同步脚本生成，所以软链或复制到任何技能目录后都能直接读取。技能按任务路由到对应文件：查 `window.enest` 方法与权限 → `references/api.md` 的「方法索引」；改壳窗口/IPC/安全 → `host-development.md`；新建插件 → `getting-started.md` + `structure.md`；UI → `ui-standard.md`；调试白屏/HMR → `debug.md`。类型签名以 `packages/plugin-sdk/index.d.ts` 为准。
+技能内的 `references/` 自带完整的官方指南（API 参考、TypeScript 类型、系统权限、存储、主题等），由同步脚本生成，所以软链或复制到任何技能目录后都能直接读取。技能按任务路由到对应文件：查 `window.enest` 方法 → `references/api.md` 的「方法索引」；系统权限与亲手操作 → `permissions.md`；改壳窗口/IPC/安全 → `host-development.md`；新建插件 → `getting-started.md` + `structure.md`；UI → `ui-standard.md`；调试白屏/HMR → `debug.md`。类型签名以 `packages/plugin-sdk/index.d.ts` 为准。
 
 **维护文档**：宿主契约指南只在宿主仓库的 `docs/site/plugin/` 修改（它同时是官网网页版），插件仓自有指南改 `docs/developer/` 对应文件；然后在插件仓运行 `npm run docs:sync -- --host-root /path/to/eNest`，`docs/developer/` 与技能 `references/` 一起更新。不要直接改 `references/`，`npm run docs:check` 会把这类改动或陈旧副本判为失败。
 
@@ -182,9 +181,9 @@ ln -s ~/Work/eNest_plugin/skills/enest-development ~/.agents/skills/enest-develo
 <details>
 <summary><b>核心契约速览</b>（技能同款要点）</summary>
 
-- 源码目录 `plugins/<短名>`，目录名与 package.name 等于 manifest.id 末段；完整 `manifest.id` 才是权限、安装与数据归属身份。
+- 源码目录 `plugins/<短名>`，目录名与 package.name 等于 manifest.id 末段；完整 `manifest.id` 才是安装与数据归属身份。
 - 图标 `icon: assets/market/icon.svg`，详情 `market.readme`，截图在同一包 `assets/market/screenshots/`；发布必须有真实界面截图 1–8 张。
-- 页面没有 Node 权限，浏览器原生 API 不是权限失败后的备选通道；`window.enest` 的存储、UI、设置等基础能力直接用，敏感能力声明最小权限并由用户授权。
+- 页面没有 Node 权限，浏览器原生 API 不是宿主 API 失败后的备选通道；`window.enest` 的存储、UI、设置等能力直接在后台也能用，只有会弹系统窗口的操作要求用户亲手点击。
 - 业务放在插件，壳只提供通用能力——不为业务功能新增宿主特判。
 - `.enestplugin` 根直接是 dist 内容，文件名 `{短名}@{version}.enestplugin`；源码、测试、`.env`、根 node_modules、软链不进包。
 

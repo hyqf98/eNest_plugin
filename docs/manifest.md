@@ -1,6 +1,6 @@
 # plugin.json 参考
 
-权威校验是 [plugin-manifest.schema.json](plugin-manifest.schema.json)。宿主类型与权限表由 API 类型生成流程同步；本文是仓库导航，完整字段与行为见同步的 [manifest 参考](developer/manifest.md) 和 [API](developer/api.md)。不要以历史权限名推断宿主仍提供同名业务 API。
+权威校验是 [plugin-manifest.schema.json](plugin-manifest.schema.json)。宿主类型与系统能力说明由 API 类型生成流程同步；本文是仓库导航，完整字段与行为见同步的 [manifest 参考](developer/manifest.md)、[API](developer/api.md) 与[系统能力与系统权限](developer/permissions.md)。不要以历史权限名推断宿主仍提供同名业务 API。
 
 ## 最小清单
 
@@ -13,7 +13,6 @@
   "main": "index.html",
   "icon": "assets/market/icon.svg",
   "category": "效率",
-  "permissions": [],
   "features": [{ "code": "main", "explain": "打开工具", "cmds": ["hello"] }],
   "ui": { "chrome": "none", "themeAware": true },
   "market": {
@@ -40,12 +39,11 @@
 | `author`、`homepage` | 作者与项目主页 |
 | `category` | 效率 / 开发 / 设计 / 媒体 / 其它 |
 | `engines.enest` | 宿主版本范围，支持 `*`、`^x.y.z`、`>=x.y.z` 或精确版本 |
-| `permissions` | 本插件使用的敏感能力；基础存储/UI/设置/主题无需声明，分类见 plugin-permission-policy.json |
 | `features` | `{code,cmds,explain?}` 数组；入口 code 由 `onEnter` 接收 |
 | `window` | 内容尺寸建议，宿主按容器与可用屏幕区域限制；插件布局不能依赖固定像素外框 |
 | `development.main` | 源码开发 HTTP(S) URL，不含凭据、fragment；发行包中禁止。优先级低于 package.json `enest.dev.url` |
 | `ui` | 是否跟随主题、背景与宿主 chrome |
-| `net` | `allowInsecure` 声明；仍受实际网络权限与宿主校验约束 |
+| `net` | `allowInsecure` 声明；仍受宿主校验约束 |
 | `contributes` | 设置、首页入口、轨道入口和主题等声明式扩展 |
 
 `market.readme` 固定 `assets/market/README.md`，最大 512 KiB。截图固定在 `assets/market/screenshots/`，允许中文和空格，扩展名为 png/jpg/jpeg/webp（不区分大小写）。首次源码初始化可为空，正式构建/打包必须 1–8 张且不重复。源码的实际文件在 `public/` 下，完整路径规则见 [工程结构](PLUGIN_STRUCTURE.md)。
@@ -68,23 +66,23 @@
 
 插件通过 `enest.onEnter` 处理 `code`、`payload` 与 `mode`，通过 `getLaunchMode` / `onModeChange` 区分 `quick` 与 `shell`。容器迁移不应重建会丢数据的业务状态。Quick 宽度由宿主与可用工作区确定；`window.width/minWidth` 不应作为插件布局的硬约束。详见 [UI Standard](developer/ui-standard.md) 与 [生命周期](developer/lifecycle.md)。
 
-## 权限与隔离
+## 隔离与亲手操作
 
-页面运行在宿主隔离环境，没有 Node/Electron 权限。外部资源只能通过 `window.enest` 的受控能力访问；权限未声明、未授权、已撤销或选择器取消时，插件必须处理失败。
+页面运行在宿主隔离环境，没有 Node/Electron 权限。外部资源只能通过 `window.enest` 的受控能力访问。
 
-能力键以 schema 与 [同源分类快照](plugin-permission-policy.json) 为准，详细授权、资源边界和兼容权限解释统一维护在 [权限文档](developer/permissions.md)，此处不再复制另一份容易漂移的权限表。
+插件清单不再声明权限；调用宿主能力不需要声明。唯一的运行时限制是会弹系统窗口的操作只认用户亲手点。
 
-私有存储、UI、设置、主题等基础能力无需额外授权；用户文件由宿主原生选择器签发用途匹配的句柄，不能静默读取任意路径。敏感能力必须声明并授权。插件持久数据使用 `enest.storage`，不手工操作 `~/.eNest`。
+私有存储、UI、设置、主题与文件句柄都已按实例校验归属，不能静默读取任意路径。插件持久数据使用 `enest.storage`，不手工操作 `~/.eNest`。
 
-AI 配置、LAN、数据库、中间件、SSH 与 DSH 的业务实现位于插件及其自有后端；本机后端必须显式声明并获得 `backend.node` 完整 Node 信任。旧的 `config.agent.*`、`lan.share`、`ssh.session/exec/sftp`、`dsh.*` 不是当前宿主权限或 API。仍保留的细分授权名不代表恢复同名宿主业务处理器，详见 [本机后端](developer/backend.md)。
+AI 配置、LAN、数据库、中间件、SSH 与 DSH 的业务实现位于插件及其自有后端；本机后端由清单 `backend.entry` 声明，不是权限字段。旧的 `config.agent.*`、`lan.share`、`ssh.session/exec/sftp`、`dsh.*` 不是当前宿主 API。仍保留的兼容能力名不代表恢复同名宿主业务处理器，详见 [本机后端](developer/backend.md)。
 
-`net.allowInsecure: true` 声明插件确实需要明文 HTTP / WebSocket，宿主仍校验目标与权限；清单不能自行放宽任意 localhost 来源。
+`net.allowInsecure: true` 声明插件确实需要明文 HTTP / WebSocket，宿主仍校验目标与调用身份；清单不能自行放宽任意 localhost 来源。
 
 ## UI 与主题插件
 
 `ui` 默认相当于 `chrome: "none"`、`themeAware: true`、`background: "opaque"`、`preferredColorScheme: "auto"`。`minimal` 请求宿主细条；弃用值 `default` 等价于 none。插件使用宿主注入的 token 和字体，不能在切换主题时保留不适配的固定背景。
 
-第三方主题插件同样遵守工程与发行结构，无需声明额外 `theme` 权限，通过 `contributes.themePacks` 提供安装即可发现的主题，或通过 `enest.theme.register(pack)` 动态注册。主题的 source 由宿主绑定插件 ID；注册不会自动激活，不应直接修改宿主 DOM 或设置文件。主题 schema、`presentation`、选项 `preview` 与 pack 级 `palettes` 驱动默认外观表单；主题也可声明隔离 `settingsPage`，通过受限描述符自绘设置，不获取完整壳 API。细则见 [主题开发](developer/themes.md) 与 [设置边界](developer/settings-and-windows.md)。
+第三方主题插件同样遵守工程与发行结构，无需额外声明主题能力，通过 `contributes.themePacks` 提供安装即可发现的主题，或通过 `enest.theme.register(pack)` 动态注册。主题的 source 由宿主绑定插件 ID；注册不会自动激活，不应直接修改宿主 DOM 或设置文件。主题 schema、`presentation`、选项 `preview` 与 pack 级 `palettes` 驱动默认外观表单；主题也可声明隔离 `settingsPage`，通过受限描述符自绘设置，不获取完整壳 API。细则见 [主题开发](developer/themes.md) 与 [设置边界](developer/settings-and-windows.md)。
 
 ## contributes
 

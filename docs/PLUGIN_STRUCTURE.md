@@ -49,7 +49,7 @@ node scripts/build-plugin.mjs com.github.eNest.calculator
 node scripts/pack-plugin.mjs com.github.eNest.calculator --no-build
 ```
 
-构建与打包共用标识解析器：只接受已存在的目录短名或大小写完全一致的 manifest.id，不按官方前缀剥离或仅按末段猜测；未知、重复或与其它目录冲突的标识均拒绝。完整 ID 始终保留为安装、权限和数据归属身份，产物目录与归档文件名仍用源码短名；`--target`、`--no-build` 和 `--platform-variants` 也遵守相同规则。
+构建与打包共用标识解析器：只接受已存在的目录短名或大小写完全一致的 manifest.id，不按官方前缀剥离或仅按末段猜测；未知、重复或与其它目录冲突的标识均拒绝。完整 ID 始终保留为安装和数据归属身份，产物目录与归档文件名仍用源码短名；`--target`、`--no-build` 和 `--platform-variants` 也遵守相同规则。
 
 统一构建脚本读取插件自己的 Vite 配置，从根 `index.html` 构建。Vue 项目安装 `vue` 和 `@vitejs/plugin-vue`，React 项目安装 `react`、`react-dom` 及对应 Vite 插件，再在本项目 `vite.config.ts` 注册；HTML、manifest、public 和 dist 契约不变。构建使用相对 base，脚本固定产物目录、文件命名、禁用 Source Map，并拒绝 library/SSR 入口。
 
@@ -79,6 +79,6 @@ DSH 的版本、缓存构建和运行时归档均位于 `plugins/dsh/scripts/`�
 
 ## 数据与响应式布局
 
-插件自行实现业务逻辑；壳提供统一能力。插件私有数据使用 `enest.storage`，设置使用 `enest.settings`，这些基础能力无需声明或弹窗；宿主默认数据根为 `~/.eNest`。读写用户文件必须经 `enest.localFiles` 的授权选择和句柄，不接受自行拼出的绝对路径。详见 [权限与隔离](developer/permissions.md)。
+插件自行实现业务逻辑；壳提供统一能力。插件私有数据使用 `enest.storage`，设置使用 `enest.settings`；宿主能力都不需要声明，也不弹授权框，只有会弹系统窗口的操作要求用户亲手点击。宿主默认数据根为 `~/.eNest`。读写用户文件必须经 `enest.localFiles` 的选择和句柄，不接受自行拼出的绝对路径。详见 [系统能力与系统权限](developer/permissions.md)。
 
 Quick 和 shell 是同一插件实例的两种容器形态，不按固定屏幕宽度设计两套页面。用 `getLaunchMode` 与 `onModeChange` 切换工具布局，并保留输入、编辑模型与连接；用 Grid/Flex、`minmax(0,1fr)`、`min-width:0` 和容器/媒体查询实现窄窗收缩。至少验证 720×420、480×320、960×640，以及明暗主题和动画档位。完整约定见 [UI Standard](developer/ui-standard.md)。
