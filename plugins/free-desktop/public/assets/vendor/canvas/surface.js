@@ -55,6 +55,7 @@ const rectangle = (left, top, right, bottom) => {
   return { x, y, width: Math.round(right) - x, height: Math.round(bottom) - y }
 }
 const enough = (rect, minimum) => rect.width >= minimum.width && rect.height >= minimum.height
+const MIN_CARD = { width: 140, height: 96 }
 
 function draw(node, chosen, clip = node) {
   drag(node, start => {
@@ -122,22 +123,47 @@ function defaultCardRect(viewport, cards) {
   return { x: clamp(left + offset, left, right - width), y: clamp(top + offset, top, bottom - height), width, height }
 }
 
+// 组件不能拖出画布可见范围：拖到边上就停住，用户始终知道内容在自己框出的范围内。
+// 用可见区域（clientWidth/clientHeight）而不是滚动内容尺寸，否则往右下拖会把画布一直撑大。
+function cardArea() {
+  const viewport = get('viewport')
+  return { width: Math.max(MIN_CARD.width, viewport.clientWidth), height: Math.max(MIN_CARD.height, viewport.clientHeight) }
+}
+function placeCard(original, dx, dy) {
+  const area = cardArea()
+  return {
+    ...original,
+    x: clamp(original.x + dx, 0, Math.max(0, area.width - original.width)),
+    y: clamp(original.y + dy, 0, Math.max(0, area.height - original.height)),
+  }
+}
+function resizeCard(original, dx, dy) {
+  const area = cardArea()
+  return {
+    ...original,
+    width: clamp(original.width + dx, MIN_CARD.width, Math.max(MIN_CARD.width, area.width - original.x)),
+    height: clamp(original.height + dy, MIN_CARD.height, Math.max(MIN_CARD.height, area.height - original.y)),
+  }
+}
+
 function cardGesture(view, handle, resize) {
   handle.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown')
   handle.addEventListener('keydown', event => {
     const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, offset = offsets[event.key]
     if (!offset || event.isComposing) return
     const card = cardById(view.id); if (!card) return
-    event.preventDefault(); const delta = event.shiftKey ? 24 : 4, current = card.rect
-    card.rect = resize ? { ...current, width: Math.max(140, current.width + offset[0] * delta), height: Math.max(96, current.height + offset[1] * delta) } : { ...current, x: Math.max(0, current.x + offset[0] * delta), y: Math.max(0, current.y + offset[1] * delta) }
-    size(view.root, card.rect); send({ type: 'card.move', id: card.id, rect: card.rect })
+    event.preventDefault(); const delta = event.shiftKey ? 24 : 4
+    const next = resize
+      ? resizeCard(card.rect, offset[0] * delta, offset[1] * delta)
+      : placeCard(card.rect, offset[0] * delta, offset[1] * delta)
+    card.rect = next; size(view.root, next); send({ type: 'card.move', id: card.id, rect: next })
   })
   drag(handle, start => {
     const card = cardById(view.id); if (!card) return
     const original = { ...card.rect }
     const rect = next => {
       const dx = next.clientX - start.clientX, dy = next.clientY - start.clientY
-      return resize ? { ...original, width: Math.max(140, original.width + dx), height: Math.max(96, original.height + dy) } : { ...original, x: Math.max(0, original.x + dx), y: Math.max(0, original.y + dy) }
+      return resize ? resizeCard(original, dx, dy) : placeCard(original, dx, dy)
     }
     return { move: next => size(view.root, rect(next)), end(next) { card.rect = rect(next); size(view.root, card.rect); send({ type: 'card.move', id: card.id, rect: card.rect }) }, cancel: () => size(view.root, original) }
   })
@@ -206,14 +232,18 @@ function applyBoard(next, acknowledged, failed = false) {
       remove.title = `移除${name}`; remove.setAttribute('aria-label', remove.title)
       const toggle = button('⋯', () => handle.focus({ preventScroll: true }), 'controls-toggle')
       toggle.setAttribute('aria-label', `显示${name}编辑控件`)
+      // 右下角常驻拉伸柄：不依赖 hover 才出现，鼠标和触摸都能直接抓到
+      const resizeGrip = button('', null, 'card-resize')
+      resizeGrip.title = `调整${name}大小（拖动或使用方向键）`
+      resizeGrip.setAttribute('aria-label', resizeGrip.title)
       root.dataset.kind = card.kind; root.setAttribute('aria-label', name); view = { id: card.id, root, face }; views.set(card.id, view)
       if (inlineTitles[card.kind]) content.append(element('h2', inlineTitles[card.kind], 'card-label'))
-      content.append(face); controls.append(handle, grip, remove); root.append(content, controls, toggle); get('space').append(root)
-      initFace(view, card.kind); cardGesture(view, handle, false); cardGesture(view, grip, true)
+      content.append(face); controls.append(handle, grip, remove); root.append(content, controls, resizeGrip, toggle); get('space').append(root)
+      initFace(view, card.kind); cardGesture(view, handle, false); cardGesture(view, grip, true); cardGesture(view, resizeGrip, true)
     }
     size(view.root, card.rect); view.update?.(); view.tick?.()
   }
-  get('space').style.width = `${Math.max(0,...board.cards.map(card => card.rect.x + card.rect.width))}px`; get('space').style.height = `${Math.max(0,...board.cards.map(card => card.rect.y + card.rect.height))}px`
+  get('space').style.width = `${Math.max(0, ...board.cards.map(card => card.rect.x + card.rect.width))}px`; get('space').style.height = `${Math.max(0, ...board.cards.map(card => card.rect.y + card.rect.height))}px`
   updateTicker()
   if (failed) status('保存失败，已恢复到已提交内容。')
 }
@@ -277,11 +307,25 @@ function setupBoard(initial, minRect, minWindow) {
   }
   palette.addEventListener('close', () => { nextRect = null; placementFrame?.remove(); placementFrame = undefined })
   get('cancel').onclick = () => palette.close(); get('add').onclick = () => pick(); get('close').onclick = () => send({ type: 'window.close' })
-  for (const [id, resize] of [['move', false], ['window-size', true]]) drag(get(id), start => {
+  drag(get('move'), start => {
     const original = { x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight }
-    const rect = next => { const dx = next.screenX - start.screenX, dy = next.screenY - start.screenY; return resize ? { ...original, width: Math.max(minWindow.width, original.width + dx), height: Math.max(minWindow.height, original.height + dy) } : { ...original, x: original.x + dx, y: original.y + dy } }
-    return { move(next) { const current = rect(next); get('status').textContent = resize ? `${current.width} × ${current.height}` : `${current.x}, ${current.y}` }, end(next) { get('status').textContent = ''; send({ type: 'window.bounds', rect: rect(next) }) }, cancel() { get('status').textContent = '' } }
+    const rect = next => { const dx = next.screenX - start.screenX, dy = next.screenY - start.screenY; return { ...original, x: original.x + dx, y: original.y + dy } }
+    return { move(next) { const current = rect(next); get('status').textContent = `${current.x}, ${current.y}` }, end(next) { get('status').textContent = ''; send({ type: 'window.bounds', rect: rect(next) }) }, cancel() { get('status').textContent = '' } }
   })
+  // 画布窗口的边缘抓手：右侧拉宽、下侧拉高、右下角同时改宽高
+  for (const grip of document.querySelectorAll('.board-grips i')) {
+    const axis = grip.dataset.grip
+    drag(grip, start => {
+      const original = { x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight }
+      const rect = next => {
+        const dx = next.screenX - start.screenX, dy = next.screenY - start.screenY
+        const width = axis === 's' ? original.width : Math.max(minWindow.width, original.width + dx)
+        const height = axis === 'e' ? original.height : Math.max(minWindow.height, original.height + dy)
+        return { x: original.x, y: original.y, width, height }
+      }
+      return { move(next) { const current = rect(next); get('status').textContent = `${current.width} × ${current.height}` }, end(next) { get('status').textContent = ''; send({ type: 'window.bounds', rect: rect(next) }) }, cancel() { get('status').textContent = '' } }
+    })
+  }
   applyBoard(initial)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const view of views.values()) view.tick?.(); updateTicker() }); window.addEventListener('pagehide', () => clearInterval(ticker), { once: true })
 }

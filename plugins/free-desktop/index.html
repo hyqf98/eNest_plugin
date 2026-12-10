@@ -1,3 +1,14 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自由桌面</title><link rel="stylesheet" href="/assets/vendor/desk/surface.css"></head>
-<body><div id="desk"></div><script src="/assets/vendor/desk/surface.js"></script><script type="module" src="./src/studio.js"></script></body></html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>自由桌面</title><link rel="stylesheet" href="./assets/vendor/desk/surface.css"></head>
+<body>
+<div id="root">
+  <nav class="fd-tabs" role="tablist" aria-label="自由桌面视图">
+    <button type="button" role="tab" id="tab-desktop" data-tab="desktop" aria-controls="panel-desktop" aria-selected="true">桌面</button>
+    <button type="button" role="tab" id="tab-canvas" data-tab="canvas" aria-controls="panel-canvas" aria-selected="false">画布</button>
+  </nav>
+  <div class="fd-panel" id="panel-desktop" role="tabpanel" aria-labelledby="tab-desktop" data-panel="desktop"><div id="desk"></div></div>
+  <div class="fd-panel" id="panel-canvas" role="tabpanel" aria-labelledby="tab-canvas" data-panel="canvas" hidden><div id="canvas"></div></div>
+</div>
+<script src="./assets/vendor/desk/surface.js"></script>
+<script type="module" src="./src/entry.js"></script>
+</body></html>

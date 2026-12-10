@@ -7,6 +7,11 @@
   --line: var(--border, color-mix(in srgb, var(--ink) 22%, transparent));
   --canvas-accent: var(--accent, light-dark(#24674f, #91d2b6));
   --card-material: light-dark(color-mix(in srgb, var(--sheet) 65%, transparent), color-mix(in srgb, var(--sheet) 74%, transparent));
+  /* 画布窗口是透明置顶浮窗，必须自己画出边界，否则用户看不出画布铺到哪儿 */
+  --canvas-frame: color-mix(in srgb, var(--canvas-accent) 62%, transparent);
+  /* 底色不能太透：太透就和桌面融在一起，边界看起来像没有 */
+  --canvas-fill: color-mix(in srgb, var(--sheet) 72%, transparent);
+  --canvas-grip: color-mix(in srgb, var(--canvas-accent) 78%, #ffffff);
   --frame-light: #f6fbff;
   --frame-dark: #203349;
   color: var(--ink);
@@ -14,7 +19,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: transparent !important; }
+html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
 [hidden] { display: none !important; }
 button, input, textarea { font: inherit; color: inherit; }
 button {
@@ -25,8 +30,25 @@ button:disabled { opacity: .55; cursor: default; }
 button:enabled:hover { border-color: var(--canvas-accent); }
 :focus-visible { outline: 2px solid var(--canvas-accent); outline-offset: 1px; }
 
-#board { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
-#board, #viewport, #space { background: transparent; }
+/* 整块画布：半透明底 + 深浅双色描边，和截图选区的框选观感一致。
+   外层深色保证浅色桌面上看得见，内层亮色保证深色桌面上也看得见。 */
+#board {
+  position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--canvas-fill);
+  border: 2px solid var(--frame-dark);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px var(--frame-light),
+    inset 0 0 24px color-mix(in srgb, var(--canvas-accent) 12%, transparent);
+}
+/* 画布四角画角标，明确「这就是画布范围」 */
+#board::before, #board::after {
+  content: ""; position: absolute; width: 20px; height: 20px; pointer-events: none; z-index: 6;
+  border: 3px solid var(--canvas-accent); border-radius: 2px;
+}
+#board::before { left: 3px; top: 3px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+#board::after { right: 3px; bottom: 3px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+#viewport, #space { background: transparent; }
 .board-tools {
   display: flex; align-items: center; gap: 5px; width: max-content; max-width: calc(100% - 14px);
   flex: none; padding: 4px; margin: 6px 7px; border-radius: 10px;
@@ -45,9 +67,22 @@ button:enabled:hover { border-color: var(--canvas-accent); }
   padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--sheet); color: var(--muted); pointer-events: none; text-align: center;
 }
-#window-size {
-  flex: none; min-width: 22px; cursor: nwse-resize; touch-action: none;
+
+/* 画布窗口边缘的三个抓手：左/右/下边和右下角，常驻可见 */
+.board-grips { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+.board-grips i {
+  position: absolute; pointer-events: auto; touch-action: none;
+  background: color-mix(in srgb, var(--canvas-accent) 34%, transparent);
+  border-radius: 4px;
 }
+.board-grips i[data-grip="e"] { top: 18%; bottom: 18%; right: 0; width: 8px; cursor: ew-resize; }
+.board-grips i[data-grip="s"] { left: 18%; right: 18%; bottom: 0; height: 8px; cursor: ns-resize; }
+.board-grips i[data-grip="se"] {
+  right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize;
+  background: var(--canvas-grip);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.board-grips i:hover { background: var(--canvas-accent); }
 
 .card {
   container-type: size;
@@ -88,6 +123,24 @@ button:enabled:hover { border-color: var(--canvas-accent); }
   .card:not(:focus-within) .controls-toggle, .card:has(.controls-toggle:focus) .controls-toggle { display: grid; place-items: center; }
   .card-label { padding-inline-end: 23px; }
 }
+/* 右下角常驻拉伸柄：不依赖 hover，鼠标和触摸都能直接抓到，且始终可见 */
+.card-resize {
+  position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; padding: 0;
+  display: grid; place-items: center; cursor: nwse-resize; touch-action: none;
+  border: 0; border-radius: 0 0 15px 0; background: transparent; color: var(--canvas-accent);
+  font-size: 11px; line-height: 1; z-index: 2;
+}
+.card-resize::before {
+  content: ""; position: absolute; right: 4px; bottom: 4px; width: 13px; height: 13px;
+  background:
+    linear-gradient(135deg, transparent 44%, currentColor 46%, currentColor 56%, transparent 58%),
+    linear-gradient(135deg, transparent 68%, currentColor 70%, currentColor 80%, transparent 82%);
+  opacity: .7;
+}
+.card:hover .card-resize, .card:focus-within .card-resize { color: var(--canvas-accent); }
+.card:hover .card-resize::before, .card:focus-within .card-resize::before { opacity: 1; }
+/* hover 时给一个可见的抓手底，告诉用户这里能拖 */
+.card:hover .card-resize { background: color-mix(in srgb, var(--canvas-accent) 16%, transparent); }
 .face { flex: 1; min-height: 0; min-width: 0; overflow: hidden auto; padding: 5px 3px 6px 9px; }
 .card input:not([type="checkbox"]) {
   width: 100%; min-width: 0; max-width: 100%; padding: 3px 5px;
@@ -115,7 +168,7 @@ button:enabled:hover { border-color: var(--canvas-accent); }
 #selector { position: fixed; inset: 0; background: transparent; user-select: none; }
 #selection-area { position: absolute; cursor: crosshair; touch-action: none; }
 .outline {
-  position: absolute; z-index: 3; pointer-events: none; background: transparent;
+  position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--canvas-accent) 12%, transparent);
   border: 2px solid var(--frame-light); outline: 1px solid var(--frame-dark); border-radius: 3px;
   box-shadow: inset 0 0 0 1px var(--frame-dark);
 }
@@ -143,5 +196,5 @@ dialog h2 { font-size: 15px; margin: 0 0 8px; }
   padding: 4px 8px; border-radius: 6px; background: var(--sheet); color: var(--ink); pointer-events: none;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --card-material: var(--sheet); }
+  :root { --card-material: var(--sheet); --canvas-fill: var(--sheet); }
 }

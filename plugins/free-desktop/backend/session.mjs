@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { realpath, lstat, chmod } from 'node:fs/promises'
 import { join, relative, isAbsolute, sep } from 'node:path'
-import { readLayout, homeScreen } from '../src/model.js'
-import { regionMenu } from '../src/regions.js'
+import { readLayout, homeScreen } from '../src/desktop/model.js'
+import { regionMenu } from '../src/desktop/regions.js'
 
 const safeText=(value,max)=>typeof value==='string'&&value.length>0&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)
 const allowedActions=new Set(['create','rect','note','remove','unref','open','refresh','dockSide','dockScreen','reorder','unpin','launch','quick','workspace','stop'])

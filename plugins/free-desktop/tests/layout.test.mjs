@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { change, homeScreen, initial, readLayout } from '../src/model.js'
-import { workspaceStore } from '../src/persistence.js'
+import { change, homeScreen, initial, readLayout } from '../src/desktop/model.js'
+import { workspaceStore } from '../src/desktop/persistence.js'
 
 const screens = [{ id: 'internal', primary: true }, { id: 'external', primary: false }]
 

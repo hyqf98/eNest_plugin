@@ -1,10 +1,20 @@
-export const STORAGE_KEY = 'free-canvas.workspaces'
+// 画布数据模型：一块画布 = 一块屏幕区域 + 若干内置组件。
+// 只保存几何与组件内容，不保存窗口句柄、绝对路径或截图。
+export const STORAGE_KEY = 'canvas.boards'
 export const MAX_BOARDS = 12
 export const MAX_CARDS = 20
 export const BOARD_MIN = { width: 240, height: 160 }
 export const CARD_MIN = { width: 140, height: 96 }
 export const kinds = ['clock', 'note', 'tasks', 'timer', 'calculator', 'monitor']
-const legacyKinds = new Map([['com.github.eNest.timestamp', 'clock'], ['com.github.eNest.sticky-notes', 'note'], ['com.github.eNest.todos', 'tasks'], ['com.github.eNest.pomodoro', 'timer'], ['com.github.eNest.calculator', 'calculator'], ['com.github.eNest.sysguard', 'monitor']])
+// 组件在管理页预览卡里的标识：名称、短标签、色调，只用于展示，不参与持久化。
+export const kindInfo = {
+  clock: { label: '时钟', tag: '时钟', tint: 'clock' },
+  note: { label: '便签', tag: '便签', tint: 'note' },
+  tasks: { label: '待办', tag: '待办', tint: 'tasks' },
+  timer: { label: '番茄钟', tag: '计时', tint: 'timer' },
+  calculator: { label: '计算器', tag: '算式', tint: 'calculator' },
+  monitor: { label: '进程概览', tag: '进程', tint: 'monitor' },
+}
 const integer = (value, low, high, fallback = low) => Number.isFinite(value) ? Math.max(low, Math.min(high, Math.round(value))) : fallback
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value)
 
@@ -23,6 +33,13 @@ export function content(kind, value = {}) {
 
 export const newCard = (kind, rect) => ({ id: crypto.randomUUID(), kind, rect: bounds(rect), data: content(kind) })
 export const newBoard = (displayId, rect, title) => ({ id: crypto.randomUUID(), title, displayId, rect: bounds(rect, true), cards: [] })
+
+// 预览卡用的画布范围：至少覆盖所有组件，空画布按画布自身尺寸。
+export function boardExtent(board) {
+  const width = Math.max(board.rect.width, ...board.cards.map(card => card.rect.x + card.rect.width), 1)
+  const height = Math.max(board.rect.height, ...board.cards.map(card => card.rect.y + card.rect.height), 1)
+  return { width, height }
+}
 
 function validContent(kind, data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false
@@ -48,23 +65,4 @@ export function restore(raw) {
   return raw
 }
 
-const rectValid = rect => rect && ['x','y','width','height'].every(field => Number.isFinite(rect[field])) && rect.width > 0 && rect.height > 0
-
-export function importGeometry(raw, room) {
-  const source = raw?.version === 1 && raw.panels
-  if (!Array.isArray(source) || source.length > 64) throw new Error('请选择宿主导出的旧布局 JSON。')
-  const boards = []
-  let skipped = 0
-  for (const panel of source) {
-    if (!rectValid(panel?.bounds) || !Array.isArray(panel.widgets)) continue
-    if (boards.length >= room) throw new Error('剩余画布位置不足；本次未导入。')
-    const board = newBoard(Number.isSafeInteger(panel.bounds.displayId) ? panel.bounds.displayId : -1, panel.bounds, `导入的画布 ${boards.length + 1}`)
-    for (const widget of [...panel.widgets].sort((first, second) => (Number.isSafeInteger(first?.z) ? first.z : 0) - (Number.isSafeInteger(second?.z) ? second.z : 0))) {
-      if (!legacyKinds.has(widget?.pluginId) || !rectValid(widget) || board.cards.length >= MAX_CARDS) { skipped++; continue }
-      board.cards.push(newCard(legacyKinds.get(widget.pluginId), widget))
-    }
-    boards.push(board)
-  }
-  if (!boards.length) throw new Error('未找到可导入的画布。')
-  return { boards, skipped }
-}
+const rectValid = rect => rect && ['x', 'y', 'width', 'height'].every(field => Number.isFinite(rect[field])) && rect.width > 0 && rect.height > 0

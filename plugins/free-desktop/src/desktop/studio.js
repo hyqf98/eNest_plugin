@@ -1,12 +1,9 @@
 import { initial, change, primaryScreen, homeScreen } from './model.js'
 import { workspaceStore } from './persistence.js'
 import { regionMenu } from './regions.js'
-import { bindModeMirror } from '@enest/plugin-kit/mode-mirror'
 
 const api=window.enest, store=api&&workspaceStore(api.storage), icons=new Map(), localActions=new Set(['create','remove','rect','note','unref','dockSide','dockScreen','reorder','unpin']), helperActions=new Set([...localActions,'open','refresh','launch','quick','workspace','stop'])
-// 把启动模式镜像到 <html data-mode>：主题按 mode 切换样式，市场校验也靠这个标记
-// 确认切换模式后界面确实重绘。手写 DOM 的插件要自己接，共用 kit 框架的插件已自动处理。
-if (api) bindModeMirror(api)
+// 启动模式镜像由入口 src/entry.js 统一处理（它先于本模块加载），这里不再重复订阅。
 let layout=initial(),screens=[primaryScreen],editScreen='primary',session=null,locked=true,queue=Promise.resolve(),wallpaper=null,backendUsed=false,visible=true
 let appearance=null
 const appearanceTokens={text:'text',muted:'text-2',surface:'surface',wash:'surface-2',accent:'accent',contrast:'accent-contrast'}
@@ -60,7 +57,7 @@ async function loadFolder(item){if(!item?.binding)return;try{listings[item.id]=a
 function writableBlock(id,screen){const item=layout.blocks.find(entry=>entry.id===id);if(!item||homeScreen(item.screen,screens)!==screen)throw Error('区域不可用');return item}
 async function perform(action,screen,fromHelper){
   if(locked)throw Error('布局未就绪或无法读取，未修改文件')
-  if(fromHelper&&!helperActions.has(action.action))throw Error('请在插件工作区完成此操作')
+  if(fromHelper&&!helperActions.has(action.action))throw Error('此操作需要在 eNest 内的自由桌面里完成')
   if(localActions.has(action.action)){
     const removed=action.action==='unpin'&&layout.dock.targets.find(entry=>entry.id===action.id)
     if(removed)await api?.launcher?.forgetTarget(action.id)
@@ -69,7 +66,7 @@ async function perform(action,screen,fromHelper){
     if(backendUsed&&['remove','unref'].includes(action.action)){await call('files.retain',[layout.blocks.flatMap(block=>block.binding?[block.binding.id]:(block.refs||[]).map(ref=>ref.id))]);await api.storage.flush()}
     return
   }
-  if(!api)throw Error('这是普通工作区预览；本机能力仅在 eNest 内可用。')
+  if(!api)throw Error('此功能需要在 eNest 应用内使用')
   if(action.action==='editScreen'){editScreen=action.value;draw();return}
   if(action.action==='workspace'){
     const opened=await api.launcher?.showWorkspace?.().catch(()=>false)
@@ -154,9 +151,15 @@ api?.ui?.onThemeChange?.(event=>{
 void api?.theme?.getTokens?.().then(event=>{if(!themeChanged)appearance=readAppearance(event)}).catch(()=>{})
 function flushEditor(){const field=document.activeElement;if(field?.tagName==='TEXTAREA'&&field.dataset.dirty)field.dispatchEvent(new Event('change'));return queue}
 api?.onBeforeSuspend(flushEditor);api?.onBeforeClose(async()=>{await flushEditor();if(session&&backendUsed)await call('desktop.stop',[session])})
-async function init(){
-  try {layout=store?await store.read():initial();locked=false;draw();if(layout.wallpaper){const image=await api.storage.assets.get(layout.wallpaper);if(image)await wall(image.dataUrl)}
-    for(const target of layout.dock.targets.filter(item=>item.iconAsset)){const image=await api.storage.assets.get(target.iconAsset);if(image)icons.set(target.id,image.dataUrl)}draw()
-  }catch(error){draw();surface.notice(String(error.message||error))}
+// 桌面视图由入口按需挂载：用户先看画布时不必读取桌面布局、文件授权和后台。
+// 重复调用直接返回，避免切回标签时重复订阅事件。
+let desktopStarted = false
+export function mountDesktop(){
+  if(desktopStarted)return
+  desktopStarted=true
+  void (async()=>{
+    try {layout=store?await store.read():initial();locked=false;draw();if(layout.wallpaper){const image=await api.storage.assets.get(layout.wallpaper);if(image)await wall(image.dataUrl)}
+      for(const target of layout.dock.targets.filter(item=>item.iconAsset)){const image=await api.storage.assets.get(target.iconAsset);if(image)icons.set(target.id,image.dataUrl)}draw()
+    }catch(error){draw();surface.notice(String(error.message||error))}
+  })()
 }
-void init()

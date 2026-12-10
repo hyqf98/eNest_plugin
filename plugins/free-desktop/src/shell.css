@@ -1,0 +1,32 @@
+/* 自由桌面外壳：顶部标签 + 两个面板，桌面面板铺满剩余高度。 */
+:root {
+  --fd-line: var(--border, color-mix(in srgb, currentColor 18%, transparent));
+  --fd-sheet: var(--surface, Canvas);
+  --fd-accent: var(--accent, #306a58);
+  --fd-wash: var(--surface-2, color-mix(in srgb, currentColor 7%, var(--fd-sheet)));
+  color-scheme: light dark;
+  background: var(--bg, Canvas);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+#root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.fd-tabs {
+  flex: none; display: flex; gap: 2px; padding: 6px 10px 0;
+  border-bottom: 1px solid var(--fd-line); background: var(--fd-sheet);
+}
+.fd-tabs button {
+  appearance: none; border: 1px solid transparent; border-bottom: 0; background: transparent;
+  color: inherit; font: inherit; cursor: pointer; padding: 7px 14px;
+  border-radius: 8px 8px 0 0; color: color-mix(in srgb, currentColor 70%, transparent);
+}
+.fd-tabs button:hover { background: var(--fd-wash); }
+.fd-tabs button[aria-selected="true"] {
+  color: inherit; background: var(--bg, Canvas);
+  border-color: var(--fd-line); border-bottom: 1px solid var(--bg, Canvas);
+  margin-bottom: -1px; font-weight: 600;
+}
+.fd-tabs button:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: -2px; }
+.fd-panel { flex: 1; min-height: 0; position: relative; }
+.fd-panel[hidden] { display: none; }
+.fd-panel[data-panel="desktop"] #desk { height: 100%; }
+.fd-panel[data-panel="canvas"] { overflow: auto; }

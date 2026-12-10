@@ -1,6 +1,6 @@
 {
   "name": "free-desktop",
-  "version": "0.0.1",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,8 @@
     "native:linux": "sh native/linux/build.sh",
     "native:windows": "powershell -NoProfile -File native/windows/build.ps1"
   },
+  "dependencies": { "@enest/plugin-kit": "0.0.1" },
+  "devDependencies": { "vite": "^8.3.4" },
   "enestBackend": { "entry": "backend/index.mjs", "dependencies": [] },
   "enestBuild": { "entry": "scripts/build-hooks.mjs" }
 }
