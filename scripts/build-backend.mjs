@@ -64,7 +64,7 @@ export async function buildBackend(source, destination, { root = repositoryRoot,
   const manifest = JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8'))
   if (!manifest.backend) return
   const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')), spec = pkg.enestBackend
-  if (!spec || !Array.isArray(spec.dependencies) || !manifest.permissions?.includes('backend.node')) throw new Error('backend requires enestBackend build config and backend.node permission')
+  if (!spec || !Array.isArray(spec.dependencies)) throw new Error('backend requires enestBackend build config')
   const excludedFiles = backendPackageFileExclusions(spec)
   if (manifest.backend.entry !== 'backend/index.cjs') throw new Error('build backend output must be backend/index.cjs')
   const entry = localFile(source, spec.entry), target = join(destination, 'backend')

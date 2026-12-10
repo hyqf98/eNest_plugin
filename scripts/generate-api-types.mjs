@@ -13,9 +13,9 @@ try { ts = createRequire(join(repository,'package.json'))('typescript') }
 catch { ts = createRequire(join(host,'package.json'))('typescript') }
 const typesRoot = join(host, 'src/shared/types')
 const declarationGroups = new Map([
- ['ipc.ts', ['shellEvents', 'orbRail', 'proxy', 'pluginSave', 'account', 'update', 'pluginEvents', 'install', 'pluginRpc', 'development', 'permissions'].map(name => `ipc/${name}.ts`)],
+ ['ipc.ts', ['shellEvents', 'orbRail', 'proxy', 'pluginSave', 'account', 'update', 'pluginEvents', 'install', 'pluginRpc', 'development'].map(name => `ipc/${name}.ts`)],
  ['plugin.ts', [
-  'plugin/permissions.ts', 'locale.ts', 'plugin/screen.ts', 'plugin/features.ts', 'plugin/presentation.ts',
+  'locale.ts', 'plugin/screen.ts', 'plugin/permission.ts', 'plugin/features.ts', 'plugin/presentation.ts',
   'plugin/contributions.ts', 'plugin/manifest.ts', 'plugin/market.ts', 'plugin/development.ts', 'plugin/marketInstall.ts',
   'plugin/tabs.ts', 'appearanceRegistration.ts', 'proxy.ts', 'quickPreferences.ts', 'splashAppearance.ts',
   'plugin/session.ts', 'generalSettings.ts', 'accountProfile.ts', 'appData.ts', 'plugin/paths.ts',
@@ -60,24 +60,6 @@ for(const [file,content]of [[join(repository,'packages/plugin-sdk/index.d.ts'),t
 }
 const schemaPath=join(repository,'docs/plugin-manifest.schema.json')
 const schema=JSON.parse(fs.readFileSync(schemaPath,'utf8'))
-const permissionType=declarations.get('PluginPermission')?.node
-const permissions=permissionType?.type?.types?.map(t=>t.literal?.text).filter(Boolean)
-if(!permissions?.length)throw new Error('PluginPermission union is missing')
-if(JSON.stringify([...schema.properties.permissions.items.enum].sort())!==JSON.stringify([...permissions].sort())){
- if(check){console.error('Plugin permission schema is out of date');stale=true}
- else{schema.properties.permissions.items.enum=permissions;fs.writeFileSync(schemaPath,JSON.stringify(schema,null,2)+'\n')}
-}
-const policySource=ts.createSourceFile('pluginPermissionPolicy.ts',fs.readFileSync(join(host,'src/shared/pluginPermissionPolicy.ts'),'utf8'),ts.ScriptTarget.Latest,true)
-let builtinNode
-for(const statement of policySource.statements)if(ts.isVariableStatement(statement))for(const declaration of statement.declarationList.declarations)if(declaration.name.getText(policySource)==='BUILTIN_PLUGIN_CAPABILITIES')builtinNode=declaration.initializer
-while(builtinNode&&(ts.isAsExpression(builtinNode)||ts.isSatisfiesExpression(builtinNode)||ts.isParenthesizedExpression(builtinNode)))builtinNode=builtinNode.expression
-if(!builtinNode||!ts.isArrayLiteralExpression(builtinNode))throw new Error('BUILTIN_PLUGIN_CAPABILITIES must be a literal array')
-const builtin=builtinNode.elements.map(node=>{if(!ts.isStringLiteral(node))throw new Error('Invalid built-in capability');return node.text})
-if(new Set(builtin).size!==builtin.length||builtin.some(name=>!permissions.includes(name)))throw new Error('Built-in policy does not match PluginPermission')
-const policyText=JSON.stringify({builtin,consent:permissions.filter(name=>!builtin.includes(name))},null,2)+'\n'
-const policyPath=join(repository,'docs/plugin-permission-policy.json')
-if(check){if(!fs.existsSync(policyPath)||fs.readFileSync(policyPath,'utf8')!==policyText){console.error('Plugin permission policy snapshot is out of date');stale=true}}
-else fs.writeFileSync(policyPath,policyText)
 const sdkSchema=join(repository,'packages/plugin-sdk/src/manifest-schema.json')
 const mcpValidatorSource=fs.readFileSync(join(host,'src/shared/mcp/tools.ts'),'utf8')
 const mcpValidatorText='/** Generated from the host shared MCP declaration validator. Do not edit. */\n'+ts.transpileModule(mcpValidatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText

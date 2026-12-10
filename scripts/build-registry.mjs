@@ -99,7 +99,7 @@ export function buildRegistry(repositoryRoot = root, { outDir = join(repositoryR
     return {
       id: m.id, name: m.name, version: m.version, description: m.description, author: m.author ?? '', category: m.category ?? '其它',
       icon: media.get(m.icon), readmeUrl: media.get(m.market.readme), screenshots: m.market.screenshots.map(path => media.get(path)), readmeImages, tags: m.market.tags ?? [],
-      permissions: m.permissions ?? [], engines: m.engines ?? {}, featured: m.market.featured ?? false, ui: m.ui ?? {},
+      engines: m.engines ?? {}, featured: m.market.featured ?? false, ui: m.ui ?? {},
       asset: { name, url: packageBaseUrl + encodeURIComponent(name), size: archive.length, sha256: createHash('sha256').update(archive).digest('hex') }
     }
   })

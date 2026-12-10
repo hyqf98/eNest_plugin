@@ -4,9 +4,6 @@ import { fileURLToPath } from 'node:url'
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const MAX_README_BYTES = 512 * 1024
-// Generated from the host policy by api:generate; never maintain a second list here.
-export const pluginPermissionPolicy = JSON.parse(readFileSync(join(repositoryRoot, 'docs/plugin-permission-policy.json'), 'utf8'))
-export function requiresUserConsent(permission) { return !pluginPermissionPolicy.builtin.includes(permission) }
 export function pluginIds(root = repositoryRoot) {
   return readdirSync(join(root, 'plugins'), { withFileTypes: true }).filter(entry => entry.isDirectory() && existsSync(join(root, 'plugins', entry.name, 'plugin.json'))).map(entry => entry.name).sort()
 }
