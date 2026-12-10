@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { Client, ConnectConfig } from 'ssh2'
 import type { SshConnectInput } from './contracts'
-import { authorizePluginPermission, resolveLocalFileHandle, resolveSecret } from './hostBridge'
+import { resolveLocalFileHandle, resolveSecret } from './hostBridge'
 import { assertSessionCurrent, emitToPlugin, isSessionCurrent, sshDisconnect, type SshSession } from './sessionCore'
 
 const authChallenges = new Map<string, { session: SshSession; count: number; finish: (answers: string[]) => void; cleanup: () => void }>()
@@ -66,7 +66,6 @@ export async function buildConnectConfig(input: SshConnectInput & { password?: s
     return cfg
   }
   if (authType === 'agent') {
-    await authorizePluginPermission(pluginId, 'sys.sshAgent', `使用本机 SSH Agent 连接 ${input.username}@${input.host}`)
     cfg.agent = process.env.SSH_AUTH_SOCK || (process.platform === 'win32' ? 'pageant' : undefined)
     if (!cfg.agent) throw new Error('SSH_AUTH_SOCK not set; ssh-agent unavailable')
     return cfg

@@ -16,7 +16,8 @@
     "./file-inputs": "./file-inputs.js",
     "./launch-index": "./launch-index.js",
     "./mode-mirror": "./mode-mirror.js",
-    "./log": "./log.js"
+    "./log": "./log.js",
+    "./icons": "./icons.js"
   },
   "dependencies": {
     "monaco-editor": "^0.57.0"

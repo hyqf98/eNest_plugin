@@ -68,10 +68,21 @@ button:disabled { cursor: default; opacity: .45; }
  * `button, a, input, … :focus-visible { outline: 2px solid }`，与插件自己的
  * `input:focus-visible { border-color; box-shadow }` 同为 (0,1,1) 且加载在后，而插件那条没有
  * 声明 outline，于是插件的柔光环外面再套一圈矩形蓝框——两圈高亮。
- * 柔光环本身留给插件按自己的强调色去画；插件没画的，由下面 :where() 的低优先级规则补上。 */
+ *
+ * 这里不再给输入框补外扩柔光环：多数搜索框、表单行是「外层容器画边框 + 内层裸 input」的结构，
+ * 容器用 :focus-within 已经表达了焦点，再给内层 input 加 3px 环就变成一大一小两个框套在一起。
+ * 兜底改成只换边框颜色，且用普通权重而不是 :where()：:where() 权重是 0，连插件自己的
+ * `.rule-item input[type="text"] { border: 1px solid … }` 都压不过，等于没兜底。
+ * 容器里的裸 input 都是 border: 0，换色看不见；独立成框的输入框边框转强调色，正好是想要的反馈。
+ * 插件自己写了 focus 规则（权重更高）时以插件为准，不会被这条盖掉。
+ * 只作用于文本类输入：复选框/单选框/滑块/取色器已有各自的选中与聚焦表达，换边框颜色是多余的。 */
 button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent, #3579dd); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
-:where(input, textarea, select):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3579dd) 20%, transparent); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--accent, #3579dd);
+}
 button { transition: background-color var(--pk-speed), border-color var(--pk-speed), opacity var(--pk-speed); }
 button:active:not(:disabled) { filter: brightness(.96); }
 [hidden] { display: none !important; }
@@ -548,6 +559,72 @@ select:not(.pk-select-native) {
   background: color-mix(in srgb, var(--accent, #3579dd) 7%, transparent);
   color: var(--text, #252a32);
 }
+
+/* 纯图标按钮：只在有标准语义的动作用；主操作仍用带文字的 .pk-btn。
+   尺寸用 inline/block-size 精确给定，并同时写死 min/max：插件业务 CSS 常给裸
+   `button` 设 `min-height` 与横向 padding，那些规则在本文件之后加载，会把 24px 的
+   `--sm` 档硬顶到 28px 并撑宽。写死下限插件就不必各自补 `button.pk-iconbtn` 覆盖。 */
+.pk-iconbtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;box-sizing:border-box;
+  inline-size:28px;block-size:28px;
+  min-inline-size:28px;max-inline-size:28px;
+  min-block-size:28px;max-block-size:28px;
+  padding:0;margin:0;
+  border:1px solid transparent;border-radius:calc(var(--pk-radius,8px) - 1px);
+  background:transparent;color:var(--text-2,#747c88);
+  font:inherit;line-height:1;cursor:pointer;
+  transition:background-color var(--pk-speed,.15s) ease,color var(--pk-speed,.15s) ease,border-color var(--pk-speed,.15s) ease;
+}
+.pk-iconbtn svg{width:16px;height:16px;display:block;pointer-events:none}
+.pk-iconbtn:hover:not(:disabled){background:color-mix(in srgb,var(--text,#252a32) 8%,transparent);color:var(--text,#252a32);border-color:transparent}
+.pk-iconbtn:active:not(:disabled){background:color-mix(in srgb,var(--text,#252a32) 14%,transparent)}
+.pk-iconbtn:focus-visible{outline:2px solid var(--accent,#3579dd);outline-offset:1px}
+.pk-iconbtn:disabled{opacity:.4;cursor:default}
+.pk-iconbtn[data-tone='danger']{color:var(--danger,#b44c50)}
+.pk-iconbtn[data-tone='danger']:hover:not(:disabled){background:color-mix(in srgb,var(--danger,#b44c50) 12%,transparent);color:var(--danger,#b44c50)}
+.pk-iconbtn[aria-pressed='true']{background:color-mix(in srgb,var(--accent,#3579dd) 12%,transparent);color:var(--accent,#3579dd)}
+/* 尺寸档必须改全部四个方向：只写 width/height 时，插件的 min-block-size 仍会生效。 */
+.pk-iconbtn--sm{
+  inline-size:24px;block-size:24px;
+  min-inline-size:24px;max-inline-size:24px;
+  min-block-size:24px;max-block-size:24px;
+}
+.pk-iconbtn--sm svg{width:14px;height:14px}
+.pk-iconbtn--lg{
+  inline-size:32px;block-size:32px;
+  min-inline-size:32px;max-inline-size:32px;
+  min-block-size:32px;max-block-size:32px;
+}
+.pk-iconbtn--lg svg{width:18px;height:18px}
+/* 右下悬浮：替代常驻操作条/左上角添加按钮 */
+.pk-iconbtn--floating{
+  position:absolute;right:16px;bottom:16px;
+  inline-size:40px;block-size:40px;
+  min-inline-size:40px;max-inline-size:40px;
+  min-block-size:40px;max-block-size:40px;
+  border-radius:50%;
+  border-color:var(--border,#d9dfe6);background:var(--surface,#fff);
+  color:var(--text,#252a32);box-shadow:0 4px 14px color-mix(in srgb,var(--text,#252a32) 14%,transparent);
+  z-index:20;
+}
+.pk-iconbtn--floating svg{width:18px;height:18px}
+.pk-iconbtn--floating:hover:not(:disabled){background:var(--surface,#fff);color:var(--accent,#3579dd);border-color:color-mix(in srgb,var(--accent,#3579dd) 40%,var(--border,#d9dfe6))}
+@media (prefers-reduced-motion:reduce){.pk-iconbtn{transition:none}}
+@media (forced-colors:active){.pk-iconbtn:focus-visible{outline:2px solid Highlight}}
+
+/* 图标悬停提示：深色小胶囊，body 级 fixed 定位，位置由 menus.js 的 mountIconHint 计算 */
+.pk-icon-hint{
+  position:fixed;z-index:90;pointer-events:none;
+  padding:3px 8px;border-radius:5px;
+  background:var(--text,#252a32);color:var(--surface,#fff);
+  font-size:11.5px;line-height:1.4;white-space:nowrap;
+  opacity:0;transform:translateY(2px);
+  transition:opacity .12s ease,transform .12s ease;
+}
+.pk-icon-hint[data-shown='true']{opacity:1;transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){.pk-icon-hint{transition:none}}
+
 @media (prefers-reduced-motion: reduce) {
   .pk-select-trigger, .pk-select-trigger::after, .pk-btn { transition: none; }
 }

@@ -3,6 +3,8 @@ let activeMenu = null
 let activePeek = null
 let sequence = 0
 const hoverBindings = new Set()
+// 悬停提示的清理函数：HMR 或页面卸载时统一移除，避免残留挂到 body 的 span。
+const iconHints = new Set()
 
 function normalizeItems(items) {
   return (items || []).flatMap(item => {
@@ -376,7 +378,84 @@ export function hoverFlyout(anchor, items, options = {}) {
   return binding
 }
 
+/**
+ * 给图标按钮挂轻量悬停提示。不依赖 Radix Tooltip：45 个插件里只有 1 个包了
+ * TooltipProvider，其余用 Radix Tooltip 会直接抛错并卸载整棵树。
+ * 按钮必须有可读的 label（同时写 aria-label 与 title 兜底）。
+ * 定位复用 placeMenu 的翻边逻辑：quick 视口只有 718×480，向上弹会被窗口顶边裁掉。
+ */
+export function mountIconHint(button, label, options = {}) {
+  if (!button || !label) return () => {}
+  const delay = options.delay ?? 350
+  const hint = document.createElement('span')
+  hint.className = 'pk-icon-hint'
+  hint.textContent = String(label)
+  hint.setAttribute('role', 'tooltip')
+  hint.setAttribute('data-shown', 'false')
+  hint.hidden = true
+  // 挂到 body：按钮多带 overflow:hidden 的容器，放按钮内会被裁掉。
+  document.body.append(hint)
+  const controller = new AbortController()
+  const { signal } = controller
+  let showTimer = 0
+
+  const hide = () => {
+    clearTimeout(showTimer)
+    hint.removeAttribute('data-shown')
+    hint.hidden = true
+  }
+
+  const place = () => {
+    const rect = button.getBoundingClientRect()
+    const hintRect = hint.getBoundingClientRect()
+    const spaceAbove = rect.top
+    // 上方空间不足时翻到下方；翻不动就仍然贴顶 clamp。
+    const above = spaceAbove >= hintRect.height + 8
+    const top = above ? rect.top - hintRect.height - 6 : rect.bottom + 6
+    let left = rect.left + rect.width / 2 - hintRect.width / 2
+    left = Math.max(8, Math.min(left, innerWidth - hintRect.width - 8))
+    const clampedTop = Math.max(8, Math.min(top, innerHeight - hintRect.height - 8))
+    hint.style.left = `${Math.round(left)}px`
+    hint.style.top = `${Math.round(clampedTop)}px`
+  }
+
+  const show = () => {
+    if (button.disabled) return
+    if (document.hidden) return
+    // 先取消 hidden 定位，再翻转 data-shown；中间读一次布局，避免 display:none→block
+    // 与 opacity 同帧生效导致过渡被跳过。
+    hint.hidden = false
+    place()
+    void hint.offsetWidth
+    hint.setAttribute('data-shown', 'true')
+  }
+
+  const scheduleShow = () => {
+    clearTimeout(showTimer)
+    if (button.disabled) return
+    showTimer = setTimeout(show, delay)
+  }
+
+  button.addEventListener('mouseenter', scheduleShow, { signal })
+  button.addEventListener('mouseleave', hide, { signal })
+  button.addEventListener('focus', scheduleShow, { signal })
+  button.addEventListener('blur', hide, { signal })
+  button.addEventListener('pointerdown', hide, { signal })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hide() }, { signal })
+  window.addEventListener('blur', hide, { signal })
+
+  const dispose = () => {
+    clearTimeout(showTimer)
+    controller.abort()
+    hint.remove()
+    iconHints.delete(dispose)
+  }
+  iconHints.add(dispose)
+  return dispose
+}
+
 if (import.meta.hot) import.meta.hot.dispose(() => {
   closeMenu({ restoreFocus: false })
   for (const binding of [...hoverBindings]) binding.destroy()
+  for (const dispose of [...iconHints]) dispose()
 })

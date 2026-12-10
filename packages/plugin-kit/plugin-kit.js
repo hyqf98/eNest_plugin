@@ -1,7 +1,9 @@
 /**
  * plugin-kit.js — PluginKit 静态组合根，保持公开对象与 select、模式镜像和 HMR 的初始化顺序。
  */
-import { openMenu, closeMenu, attachContextMenu, hoverFlyout, bindHoverPanel } from './menus.js'
+import { openMenu, closeMenu, attachContextMenu, hoverFlyout, bindHoverPanel, mountIconHint } from './menus.js'
+import { pkIconPaths, pkIcon, pkIconHtml } from './icons.js'
+import { createIconButton as pkIconButton } from './icon-button.js'
 
 import { createAppearanceAdapter } from './appearance.js'
 import { dataTable, hexDump, workbench, badge, quickBar, commandPalette } from './components.js'
@@ -22,7 +24,8 @@ const PluginKit = (() => {
   return {
     create, escape, upgradeSelects, useAppearanceLayout,
     dataTable, hexDump, workbench, badge, quickBar, commandPalette,
-    openMenu, closeMenu, attachContextMenu, hoverFlyout, bindHoverPanel
+    openMenu, closeMenu, attachContextMenu, hoverFlyout, bindHoverPanel,
+    pkIcons: pkIconPaths, pkIcon, pkIconHtml, mountIconHint, pkIconButton
   }
 })()
 window.PluginKit = PluginKit

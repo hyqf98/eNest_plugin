@@ -1,9 +1,11 @@
 /** 插件内设置框架；从调用者取得 React 和已有的无障碍控件，不装配全局设置。 */
+import { pkIcon } from './icons.js'
+
 export function createToolSettings(React, UI) {
   const { createElement: element, useEffect, useRef, useState } = React
   const { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Select, Switch } = UI
 
-  function SettingsFrame({ open, onClose, title, description, children, status, closeLabel = '完成' }) {
+  function SettingsFrame({ open, onClose, title, description, children, status, closeLabel = null }) {
     const trigger = useRef(null)
     return element(Dialog, { open, onOpenChange: next => { if (!next) onClose() } },
       element(DialogOverlay, { className: 'pk-dialog-overlay pk-tool-settings-overlay' }),
@@ -19,7 +21,15 @@ export function createToolSettings(React, UI) {
       },
       element('div', { className: 'pk-tool-settings-head' },
         element('div', null, element(DialogTitle, null, title), description && element(DialogDescription, null, description)),
-        element(DialogClose, { asChild: true }, element(Button, { variant: 'ghost', size: 'sm' }, closeLabel)),
+        element(DialogClose, { asChild: true },
+          closeLabel
+            // 调用方显式给了文字（如「取消」）时仍用文字按钮，向后兼容。
+            ? element(Button, { variant: 'ghost', size: 'sm' }, closeLabel)
+            : element('button', {
+              type: 'button', className: 'pk-iconbtn pk-iconbtn--sm',
+              'aria-label': '关闭', title: '关闭',
+              dangerouslySetInnerHTML: { __html: pkIcon('close', 14) },
+            })),
       ),
       element('div', { className: 'pk-tool-settings-body' }, element('div', { className: 'pk-set' }, children)),
       status ? element('p', { className: 'pk-tool-settings-status', role: status.error ? 'alert' : 'status' }, status.message) : null),

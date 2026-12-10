@@ -37,7 +37,6 @@ export function hostCall<T>(pluginId: string, method: string, params: Record<str
   })
 }
 export const resolveSecret = (id: string, ref: string): Promise<string | null> => hostCall(id, 'secret.resolve', { ref })
-export const authorizePluginPermission = async (id: string, permission: string, summary: string): Promise<void> => { await hostCall(id, 'permission.authorize', { permission, summary }) }
 export const resolveLocalFileHandle = (id: string, handleId: string, access: 'read' | 'write' = 'read'): Promise<string> => hostCall(id, 'files.resolve', { handleId, access })
 export const resolveLocalDirectoryTarget = (id: string, handleId: string, name: string): Promise<string> => hostCall(id, 'files.directoryTarget', { handleId, name })
 export const pickLocalFiles = (id: string, options?: LocalFilePickOptions): Promise<LocalFileHandle[]> => hostCall(id, 'files.pick', { options })

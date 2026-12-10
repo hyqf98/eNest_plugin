@@ -259,14 +259,12 @@ test('concurrent stage acquisition cannot evade its reservation budget', async t
   assert.deepEqual(readdirSync(f.stageRoot), [])
 })
 
-test('plugin packages declare explicit Node trust and bundle private shared source only', async () => {
+test('plugin packages declare a Node backend and bundle private shared source only', async () => {
   for (const [plugin, version] of [['ccswitch', '1.3.0'], ['codex-pets', '1.2.0']]) {
     const root = join(repo, 'plugins', plugin)
     const manifest = JSON.parse(readFileSync(join(root, 'plugin.json'), 'utf8'))
     assert.equal(manifest.version, version)
     assert.equal(manifest.engines.enest, '>=0.2.2')
-    assert.ok(manifest.permissions.includes('backend.node'))
-    assert.ok(!manifest.permissions.some(permission => permission.startsWith('config.agent')))
     assert.equal(manifest.backend.entry, 'backend/index.cjs')
     const result = await build({ entryPoints: [join(root, 'backend/index.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, alias: { '@enest/agent-config-backend/worker': join(packageRoot, 'src/worker.ts') }, metafile: true, logLevel: 'silent' })
     assert.ok(Object.keys(result.metafile.inputs).every(path => !path.includes('src/main/')))

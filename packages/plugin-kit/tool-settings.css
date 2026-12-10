@@ -44,6 +44,11 @@
   border-block-end: 1px solid var(--tool-settings-line);
   background: none;
 }
+/* 头部关闭钮：图标按钮不伸缩，始终贴右；标题过长时只挤压标题列。 */
+.pk-tool-settings .pk-tool-settings-head > .pk-iconbtn {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
 .pk-tool-settings .pk-dialog-title {
   margin: 0;
   font-size: calc(var(--font-size-base, 13px) * 1.23);
@@ -101,9 +106,14 @@ body:has(.pk-tool-settings) .pk-select-pop {
 body:has(.pk-tool-settings) .pk-menu-radix {
   max-block-size: min(280px, var(--radix-dropdown-menu-content-available-height, calc(100dvh - 24px)));
 }
-.pk-tool-settings :is(.pk-btn, .pk-input, .pk-select-trigger, .pk-switch):focus-visible {
-  outline: 2px solid var(--accent, Highlight);
-  outline-offset: 2px;
+/* 设置弹框里的控件已有自己的焦点表达（.pk-input / .pk-select-trigger 的柔光环、
+ * .pk-switch 的胶囊变色），这里再补一圈 2px 矩形 outline 会在柔光环外面套一个方角框，
+ * 圆角控件看起来像被框住。只在强制高对比模式下退回系统描边。 */
+@media (forced-colors: active) {
+  .pk-tool-settings :is(.pk-btn, .pk-input, .pk-select-trigger, .pk-switch):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 @container tool-settings (max-width: 335px) {

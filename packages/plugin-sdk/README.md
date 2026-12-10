@@ -149,7 +149,7 @@ packages/plugin-sdk/
 
 - [API 完整参考](../../docs/developer/api.md)
 - [类型文档（生成产物）](../../docs/developer/api-types.md)
-- [权限表](../../docs/developer/permissions.md)
+- [系统能力与系统权限](../../docs/developer/permissions.md)
 - [生命周期](../../docs/developer/lifecycle.md)
 - [MCP 工具贡献](../../docs/developer/mcp.md)
 

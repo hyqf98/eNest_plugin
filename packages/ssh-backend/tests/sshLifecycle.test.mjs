@@ -37,7 +37,7 @@ function fixture({ deferJump = false, deferShell = false, deferExec = false, def
   const api = load('./sshSessionManager.ts', {
     ssh2: { Client }, electron: { dialog: {} },
     'node:fs': { ...require('node:fs'), createWriteStream: () => { const stream = new PassThrough(); transferStreams.push(stream); return stream } },
-    '@main/plugin/PluginPermissions':{authorizePluginPermission:async()=>{throw new Error('permission denied')}},'@main/plugin/localFiles':{resolveLocalFileHandle:async()=>'/tmp/selected-file',resolveLocalDirectoryTarget:async()=>'/tmp/selected-file'},'@main/plugin/PluginRuntimeScope': scopeApi,
+    '@main/plugin/localFiles':{resolveLocalFileHandle:async()=>'/tmp/selected-file',resolveLocalDirectoryTarget:async()=>'/tmp/selected-file'},'@main/plugin/PluginRuntimeScope': scopeApi,
     '@main/ssh/sshProxy': load('./sshProxy.ts'), '@main/vault/secretVault': { resolveSecret: () => 'secret' },
     '@main/ssh/commandDict': { SSH_COMMAND_DICT: [], SSH_SUBCOMMANDS: {}, detectDangerous: () => null, lookupDictCmd: () => [] },
     '@main/window/createShellWindow': { getMainWindow: () => null },
@@ -153,11 +153,16 @@ test('closing a download destroys both the remote stream and the local destinati
   assert.equal(f.transferStreams[0].destroyed, true)
 })
 
-test('SSH rejects arbitrary key/agent paths and requires a separate host-agent grant',async()=>{
+test('SSH rejects arbitrary key/agent paths and needs an available ssh-agent',async()=>{
   const f=fixture()
-  for(const input of [{privateKeyPath:'/etc/passwd'},{agentPath:'/tmp/agent'},{authType:'agent'}]) {
-    await assert.rejects(f.connect(input),/raw credential paths|permission denied/)
+  for(const input of [{privateKeyPath:'/etc/passwd'},{agentPath:'/tmp/agent'}]) {
+    await assert.rejects(f.connect(input),/raw credential paths/)
   }
+  const savedAgent=process.env.SSH_AUTH_SOCK
+  delete process.env.SSH_AUTH_SOCK
+  try {
+    if(process.platform!=='win32') await assert.rejects(f.connect({authType:'agent'}),/SSH_AUTH_SOCK/)
+  } finally { if(savedAgent===undefined) delete process.env.SSH_AUTH_SOCK; else process.env.SSH_AUTH_SOCK=savedAgent }
   assert.equal(f.clients.length,0)
   assert.equal(f.scope.activityCount,0)
   await f.scope.dispose()

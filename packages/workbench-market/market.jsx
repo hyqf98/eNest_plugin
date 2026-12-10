@@ -13,7 +13,7 @@ const formatSize = bytes => !Number.isSafeInteger(bytes) || bytes < 1 ? '' : byt
 const errorText = error => String(error?.message || error || '操作失败').slice(0, 500)
 const driverResource = id => `driver:${id.toLowerCase()}`
 const sourceResource = source => `source:${source.toLowerCase()}`
-const permissionDenied = error => ['permission-denied', 'needs-consent', 'interaction-required'].includes(error?.code) || /^permission (?:denied|requires consent)(?::|$)/i.test(errorText(error))
+const permissionDenied = error => ['permission-denied', 'interaction-required'].includes(error?.code) || /^permission denied(?::|$)/i.test(errorText(error))
 const backendUnavailable = error => (permissionDenied(error) && /\bbackend\.node\b/i.test(errorText(error))) || /^(?:plugin (?:runtime is closing or stale|backend (?:closed|exited|failed|replaced|initialization failed|request timed out))|previous plugin backend is still retiring|extension runtime is disposed)$/i.test(errorText(error)) || /^(?:当前宿主不支持驱动扩展|插件缺少本机后端|插件「[^」]+」(?:缺少本机后端入口|的本机后端尚未构建))/.test(errorText(error))
 const marketAuthority = () => ({ ready: false, reading: false, refreshing: false, local: null, remote: new Set(), reconciled: Promise.resolve() })
 const listOf = (value, valid) => Array.isArray(value) && value.every(valid)
@@ -315,7 +315,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
   if (!loaded) return <section className="dm-panel dm-unavailable" aria-label="驱动管理">
     <div className="dm-results" aria-busy={!problem}>
       {problem ? <div className="dm-problem">
-        <strong role="status">{problem.denied ? '未获本机后端授权' : '无法读取本机驱动'}</strong>
+        <strong role="status">{problem.denied ? '本机后端未运行' : '无法读取本机驱动'}</strong>
         <Button onClick={loadState}>重试</Button>
         <details><summary>错误详情</summary><small>{problem.detail}</small></details>
       </div> : <p className="dm-empty" role="status">正在读取本机驱动…</p>}
