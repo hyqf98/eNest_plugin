@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.middleware",
   "name": "中间件控制台",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "可安装驱动扩展的消息中间件控制台：连接、消息、消费组与监控",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,15 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.messaging",
-    "net.messaging.read",
-    "net.messaging.admin",
-    "notify",
-    "clipboard.write",
-    "fs.read",
-    "backend.node"
-  ],
   "window": {
     "width": 720,
     "height": 440,

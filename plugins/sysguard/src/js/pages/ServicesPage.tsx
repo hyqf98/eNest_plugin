@@ -53,8 +53,8 @@ export function ServicesPage({ search }: { search: string }) {
   return (
     <div className="tm-page" style={{ gridTemplateRows: 'auto minmax(0, 1fr)' }}>
       <div className="tm-toolbar">
-        <button type="button" className="tm-btn" onClick={() => void load()} disabled={loading}>
-          <RefreshIcon size={14} />刷新
+        <button type="button" className="tm-icon-btn" onClick={() => void load()} disabled={loading} aria-label="刷新" title="刷新">
+          <RefreshIcon size={16} />
         </button>
         <label className="tm-toggle">
           <button type="button" className={`tm-switch${hideSystem ? ' on' : ''}`} onClick={() => setHideSystem(value => !value)} aria-pressed={hideSystem} />

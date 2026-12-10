@@ -6,6 +6,7 @@
  * 替换本文件时保持返回形状不变即可。
  */
 import { bindDockResize, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { icon } from '../icons.js'
 
 /** 工具坞标签页：(data-tool id, 显示名) */
 const TOOL_TABS = [['processes','进程'],['ports','端口'],['services','服务'],['docker','Docker'],['tunnels','隧道'],['transfers','传输'],['history','历史']]
@@ -44,7 +45,7 @@ export function createWorkbenchLayout(deps) {
   main.querySelector('.session-tabs').after(context)
   /* 会话上下文条右端的全局入口。命令面板保留快捷键（Mod+Shift+P）与命令表，不再占按钮位。 */
   const contextActions = document.createElement('span'); contextActions.className = 'wb-context-actions'
-  contextActions.innerHTML = '<button data-overview-toggle type="button" title="显示或隐藏服务器总览" aria-pressed="false">服务器</button><button data-side-toggle type="button" title="显示或隐藏右侧工作列" aria-pressed="true">右侧面板</button><button class="wb-open-shell" type="button" data-command="desktop" title="在桌面展开">在桌面展开 ↗</button>'
+  contextActions.innerHTML = `<button data-overview-toggle type="button" title="显示或隐藏服务器总览" aria-pressed="false">服务器</button><button data-side-toggle type="button" title="显示或隐藏右侧工作列" aria-pressed="true">右侧面板</button><button class="wb-open-shell wb-icon-action" type="button" data-command="desktop" title="在桌面展开" aria-label="在桌面展开">${icon('expand', { size: 15 })}</button>`
   // 「连接」在未选中任何连接时列出已保存连接供挑选；没有连接则直接开新建表单，
   // 绝不把焦点甩到左侧搜索框（旧行为让人误以为点错了按钮）。
   context.querySelector('[data-connect]').onclick = safe(async () => {
@@ -89,7 +90,7 @@ export function createWorkbenchLayout(deps) {
   right.append(summary)
   const filesElement = document.createElement('aside'); filesElement.className = 'wb-files wb-remote-explorer'; right.append(filesElement)
   const dock = document.createElement('section'); dock.className = 'wb-dock open'; right.append(dock)
-  dock.innerHTML = `<div class="wb-dock-resize"></div><div class="wb-tool-tabs"><nav>${TOOL_TABS.map(([id,label]) => `<button data-tool="${id}">${label}</button>`).join('')}</nav><button data-tool-close title="收起工具坞">⌄</button></div><div class="wb-tool-toolbar"><input type="search" placeholder="过滤当前列表" aria-label="过滤当前列表"><span class="wb-tool-status"></span><button data-tool-refresh>刷新</button></div><div class="wb-tool-body"></div>`
+  dock.innerHTML = `<div class="wb-dock-resize"></div><div class="wb-tool-tabs"><nav>${TOOL_TABS.map(([id,label]) => `<button data-tool="${id}">${label}</button>`).join('')}</nav><button data-tool-close class="wb-icon-action" title="收起工具坞" aria-label="收起工具坞">${icon('chevronDown', { size: 15 })}</button></div><div class="wb-tool-toolbar"><input type="search" placeholder="过滤当前列表" aria-label="过滤当前列表"><span class="wb-tool-status"></span><button data-tool-refresh class="wb-icon-action" title="刷新" aria-label="刷新">${icon('refresh', { size: 15 })}</button></div><div class="wb-tool-body"></div>`
   bindDockResize(dock.querySelector('.wb-dock-resize'), dock, { axis: 'y', min: 120, max: 520, invert: true, onChange: height => store.setUi({ dockHeight: height }) })
   dock.style.height = `${store.state.ui.dockHeight || 260}px`
   const rightResize = document.createElement('div'); rightResize.className = 'wb-right-resize'; right.append(rightResize)
@@ -108,7 +109,7 @@ export function createWorkbenchLayout(deps) {
 
   /* —— 服务器总览容器（数据与渲染在 server-overview*.js）—— */
   const overview = document.createElement('section'); overview.className = 'sov'; overview.hidden = true; overview.setAttribute('aria-label', '服务器总览')
-  overview.innerHTML = `<div class="sov-toolbar"><span class="sov-summary"></span><span class="sov-toolbar-end"><button type="button" data-overview-widget aria-label="打开服务器资源小组件" title="打开服务器资源小组件"><svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="m4 9 2-2 2 3 3-4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>资源小组件</span></button><button type="button" data-overview-refresh title="重新读取全部服务器">刷新</button></span></div><div class="sov-scroller"><div class="sov-list"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong></div></div>`
+  overview.innerHTML = `<div class="sov-toolbar"><span class="sov-summary"></span><span class="sov-toolbar-end"><button type="button" data-overview-widget aria-label="打开服务器资源小组件" title="打开服务器资源小组件"><svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="m4 9 2-2 2 3 3-4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>资源小组件</span></button><button type="button" class="wb-icon-action" data-overview-refresh title="刷新" aria-label="刷新">${icon('refresh', { size: 15 })}</button></span></div><div class="sov-scroller"><div class="sov-list"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong></div></div>`
   workspace.prepend(overview)
   const overviewEmpty = overview.querySelector('.sov-empty')
   const overviewTitle = overviewEmpty.querySelector('.pk-empty-title')

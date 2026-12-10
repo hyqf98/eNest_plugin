@@ -100,13 +100,11 @@ async function until(condition) {
   assert.fail('condition did not become true')
 }
 
-test('migration declares a new native permission and keeps the renderer on standard backend transport', async () => {
+test('migration declares a Node backend and keeps the renderer on standard backend transport', async () => {
   const manifest = JSON.parse(await readFile(new URL('plugin.json', pluginRoot), 'utf8'))
   const pkg = JSON.parse(await readFile(new URL('package.json', pluginRoot), 'utf8'))
   assert.equal(manifest.version, '0.0.1')
   assert.equal(manifest.engines.enest, '>=0.2.2')
-  assert.ok(manifest.permissions.includes('backend.node'))
-  assert.ok(!manifest.permissions.includes('lan.share'))
   assert.equal(manifest.backend.entry, 'backend/index.cjs')
   assert.deepEqual(pkg.enestBackend.dependencies, [])
   const calls = [], listeners = new Map()

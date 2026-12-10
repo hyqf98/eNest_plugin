@@ -4,6 +4,7 @@
  * 宽度拖拽在 App 层（把手元素与侧栏相邻），本组件只负责内容。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, resolveImageToDataUrl } from '../js/rpc.js'
 import { extractResources, KIND_ICON, KIND_LABEL, isImageExt, titleFor } from '../js/resources.js'
 
@@ -232,7 +233,8 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
               {roots.map((r) => <option key={r} value={r}>{r.split('/').pop()}</option>)}
             </select>
             {!compact && <button className="pk-btn pk-btn-sm" onClick={() => void pickRoot()} title="打开目录">＋</button>}
-            <button className="pk-btn pk-btn-sm" onClick={() => void loadTree(activeRoot)} title="刷新">⟳</button>
+            <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => void loadTree(activeRoot)} aria-label="刷新" title="刷新"
+              dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
           </div>
           {tree.length > 0 ? (
             <div className="md-file-tree" role="tree">

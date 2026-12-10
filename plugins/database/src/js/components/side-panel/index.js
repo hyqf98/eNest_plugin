@@ -11,6 +11,7 @@ import { DATABASE_SETTINGS_SECTIONS } from '../../constants.js'
 import { openCtxMenu } from '../../ctxMenu.js'
 import { driverDescriptor } from '../../driverDirectory.js'
 import { hasDriverSettings } from '@enest/workbench-market'
+import { bindRailTips } from '../../railTips.js'
 import { rootKey, driverMeta, driverLabel } from './treeModel.js'
 import * as render from './render.js'
 import * as loaders from './loaders.js'
@@ -64,17 +65,10 @@ export class SidePanel {
   }
 
   _bind() {
-    this.railTip = document.createElement('div'); this.railTip.className = 'nav-rail-tooltip'; this.railTip.id = `nav-tip-${this.instanceId}`; this.railTip.setAttribute('role', 'tooltip'); this.railTip.hidden = true; document.body.append(this.railTip)
-    const hideRailTip = () => { this.railTip.hidden = true; this.root.querySelectorAll('[aria-describedby]').forEach((button) => button.removeAttribute('aria-describedby')) }
-    const showRailTip = (event) => {
-      const button = event.target.closest('.nav-toolrail-button, .ide-rail-button'); if (!button) return
-      if (this.root.closest('.app')?.dataset.navCollapsed === 'true' && window.PluginKit?.hoverFlyout) { hideRailTip(); return }
-      this.railTip.textContent = button.getAttribute('aria-label'); this.railTip.hidden = false; button.setAttribute('aria-describedby', this.railTip.id)
-      const rect = button.getBoundingClientRect(); this.railTip.style.left = `${Math.min(rect.right + 9, window.innerWidth - this.railTip.offsetWidth - 6)}px`; this.railTip.style.top = `${Math.max(4, Math.min(rect.top + (rect.height - this.railTip.offsetHeight) / 2, window.innerHeight - this.railTip.offsetHeight - 4))}px`
-    }
     const rail = this.rail || this.root.querySelector('.nav-toolrail')
-    rail.addEventListener('pointerover', showRailTip); rail.addEventListener('focusin', showRailTip)
-    rail.addEventListener('pointerout', (event) => { if (!event.target.closest('.nav-toolrail-button, .ide-rail-button')?.contains(event.relatedTarget)) hideRailTip() }); rail.addEventListener('focusout', hideRailTip); rail.addEventListener('click', hideRailTip)
+    // 名称提示交给 railTips：收起态下竖条是唯一入口，提示必须照常显示；
+    // 底部收起钮自己带 hoverFlyout 导航面板，排除掉避免两层浮层叠在一起。
+    this.unbindRailTips = bindRailTips(rail, { side: 'right', skip: (button) => button.hasAttribute('data-nav-collapse') })
     rail.addEventListener('click', (event) => {
       // 收起/展开钮由 NavigationMotion 接管（toggle.onclick），这里只处理工具窗口切换
       const button = event.target.closest('[data-nav]')

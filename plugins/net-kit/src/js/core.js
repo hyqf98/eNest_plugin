@@ -44,7 +44,7 @@ export function netError(message) {
   if (/socket limit/i.test(m)) return '连接数达上限：单插件最多 8 条并发 socket，请先关闭部分连接'
   if (/only http/i.test(m)) return '协议被拒绝：HTTP 明文需 manifest 声明 allowInsecure（本插件已声明，请检查 URL）'
   if (/response body too large/i.test(m)) return '响应体超限：流式上限 32 MB，非流式 2 MB'
-  if (/permission denied/i.test(m)) return '权限不足：请在插件设置或宿主中授权后重试'
+  // 系统权限（屏幕录制、麦克风等）与宿主拒绝的原因由宿主写明缺什么、去哪开，原样显示
   return m || '未知错误'
 }
 

@@ -35,7 +35,7 @@ export function invalidateKinds(issue) {
 }
 export function driverCatalogIssue() {
   if (!catalogError) return null
-  if (catalogError.code === 'PERM') return { code: 'PERM', title: '未获后台权限', hint: '在插件权限管理中允许本机 Node 后端，再重试。' }
+  if (catalogError.code === 'PERM') return { code: 'PERM', title: '本机后端尚未运行', hint: '重新打开插件后重试；开发环境需先构建插件后端。' }
   if (catalogError.code === 'HOST_LAG') return { title: '本机后端不可用', hint: '请更新 eNest 和中间件插件后重试。' }
   return { title: '无法读取驱动清单', hint: '若重试仍失败，请重新打开中间件工作台。' }
 }

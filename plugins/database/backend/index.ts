@@ -27,8 +27,8 @@ function hostRequest(method: string, params: Record<string, unknown>): Promise<u
   if (controls.size >= 64) return Promise.reject(new Error('too many pending host operations'))
   const id = ++sequence
   return new Promise((resolve, reject) => {
-    // Native consent and pickers are user-paced; only machine operations have a short deadline.
-    const timeout = ['permission.authorize', 'dialog.confirm', 'files.pick', 'files.save'].includes(method) ? 86_400_000 : 5000
+    // 原生确认框和文件选择器由用户决定什么时候回应；只有机器操作才用短超时。
+    const timeout = ['dialog.confirm', 'files.pick', 'files.save'].includes(method) ? 86_400_000 : 5000
     const timer = setTimeout(() => { controls.delete(id); reject(new Error(`host operation timed out: ${method}`)) }, timeout)
     timer.unref()
     controls.set(id, { resolve, reject, timer })

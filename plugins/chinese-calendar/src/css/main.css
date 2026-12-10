@@ -633,8 +633,8 @@ button.chip:hover { filter: brightness(0.94); }
 .wx-day-range i { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--wash-3); }
 .wx-day-range i b { position: absolute; top: 0; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #3b82f6, #f59e0b); }
 .wx-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 8px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--work) 8%, transparent); font-size: 12px; color: var(--work); }
-.wx-error .pk-btn { display: inline-flex; align-items: center; gap: 4px; }
-.wx-error .pk-btn svg { width: 12px; height: 12px; }
+/* 错误条里的重试已换成 .pk-iconbtn：只保留它在危险色文案里该有的颜色。 */
+.wx-error .pk-iconbtn { color: var(--work); }
 .wx-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 10.5px; color: var(--muted); }
 .wc-refresh { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted-2); }
 .wc-refresh:hover { background: var(--wash-2); color: var(--ink); }

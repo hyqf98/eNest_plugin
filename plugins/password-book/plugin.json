@@ -1,37 +1,40 @@
 {
   "id": "com.github.eNest.password-book",
   "name": "密码本",
-  "version": "0.0.1",
-  "description": "本地密码本：网站账号密码加密存储，支持分类、搜索、密码强度提示与自动过期提醒，并可通过 MCP 工具让 AI 助手安全读取与写入。",
+  "version": "0.1.1",
+  "description": "本地密码本：网站与开发环境的账号密码加密存储，支持标签、搜索与 Quick 快速复制，并可通过 MCP 工具让 AI 助手安全读写。密码用本机主密钥加密，可随宿主 GitHub 同步在其它电脑用同步密码解锁。",
   "author": "eNest Labs",
   "main": "index.html",
   "views": {
     "default": "shell",
-    "layouts": ["shell"]
+    "layouts": [
+      "quick",
+      "shell"
+    ]
   },
   "category": "效率",
   "icon": "assets/market/icon.svg",
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "backend.node",
-    "vault.write",
-    "clipboard.write"
-  ],
   "contributes": {
     "mcpTools": [
       {
         "id": "list",
         "title": "List password entries",
-        "description": "List password book entries with title, site, username, category, strength and updatedAt. Never returns passwords or secret references; use get to reveal one entry when the user explicitly asks.",
+        "description": "List password book entries with title, site, username, tags, strength and updatedAt. Never returns passwords or ciphertext; use get to reveal one entry when the user explicitly asks.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "keyword": {
               "type": "string",
               "maxLength": 64,
-              "description": "Optional filter matched against title, site and username."
+              "description": "Optional filter matched against title, site, username and tags."
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 24,
+              "description": "Optional exact tag filter."
             }
           },
           "additionalProperties": false
@@ -44,7 +47,7 @@
       {
         "id": "get",
         "title": "Read one entry with password",
-        "description": "Return the full entry including the password in clear text, resolved through the plugin backend vault. Intended only for a trusted AI assistant acting on the user's explicit request; treat the result as confidential and never echo it into logs.",
+        "description": "Return the full entry including the password in clear text, decrypted by the plugin backend with the local master key. Intended only for a trusted AI assistant acting on the user's explicit request; treat the result as confidential and never echo it into logs.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -69,7 +72,7 @@
       {
         "id": "create",
         "title": "Create password entry",
-        "description": "Create a new entry. The password is stored in the plugin encrypted vault (never in plain storage); the entry keeps only a secret reference plus title, site, username, category and notes.",
+        "description": "Create a new entry. The password is encrypted with the local master key and stored in the plugin data, so it travels with host sync; the entry keeps only metadata.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -92,13 +95,18 @@
               "minLength": 1,
               "maxLength": 256
             },
-            "category": {
-              "type": "string",
-              "maxLength": 32
-            },
             "notes": {
               "type": "string",
               "maxLength": 1024
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 24
+              },
+              "maxItems": 8,
+              "description": "Free-form tags, e.g. \"开发\" \"测试\" \"生产\"."
             }
           },
           "required": [
@@ -116,7 +124,7 @@
       {
         "id": "update",
         "title": "Update password entry",
-        "description": "Update an existing entry by id (or exact title). Omitted fields are left unchanged; password is optional and, when provided, replaces the vault secret.",
+        "description": "Update an existing entry by id (or exact title). Omitted fields are left unchanged; password is optional and, when provided, replaces the encrypted secret.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -143,13 +151,18 @@
               "maxLength": 256,
               "description": "New password; omit to keep the current one."
             },
-            "category": {
-              "type": "string",
-              "maxLength": 32
-            },
             "notes": {
               "type": "string",
               "maxLength": 1024
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 24
+              },
+              "maxItems": 8,
+              "description": "Free-form tags, e.g. \"开发\" \"测试\" \"生产\"."
             }
           },
           "required": [
@@ -165,7 +178,7 @@
       {
         "id": "delete",
         "title": "Delete password entry",
-        "description": "Delete an entry by id (or exact title). The vault secret is removed together with the entry metadata; this cannot be undone.",
+        "description": "Delete an entry by id (or exact title). The encrypted secret is removed together with the entry metadata; this cannot be undone.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -221,8 +234,9 @@
     "tags": [
       "密码管理",
       "账号",
+      "标签",
       "MCP",
-      "本地存储"
+      "同步加密"
     ],
     "readme": "assets/market/README.md",
     "screenshots": [

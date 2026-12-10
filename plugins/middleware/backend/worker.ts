@@ -126,12 +126,12 @@ export function createMiddlewareBackend(options: WorkerOptions) {
     assertCurrent()
     const value = object(raw), action = text(value.action, 80)
     if (action === 'kinds.list') return descriptors()
-    const permission = mwWorkbenchPermission(action), input = { ...object(value.input ?? {}) }
+    // 仍然校验 action 是否已知（未知动作直接拒绝），但不再请求宿主授权。
+    mwWorkbenchPermission(action)
+    const input = { ...object(value.input ?? {}) }
     if (input.sessionKey !== undefined) text(input.sessionKey, 128)
     if (input.tailId !== undefined) text(input.tailId, 128)
-    const allowed = await host('permission.authorize', { permission, summary: `中间件操作：${action}` })
     assertCurrent()
-    if (allowed !== true) throw new Error('permission denied')
     if (action === 'test' || action === 'session.open') text(object(input.config).kind, 80)
     assertCurrent()
     checkScope?.()

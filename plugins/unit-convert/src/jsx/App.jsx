@@ -5,6 +5,7 @@
  * 原生 select 仍由 plugin-kit upgradeSelects 接管。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, FloatingAction, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import * as core from '../js/core.js'
@@ -374,7 +375,7 @@ export function App() {
           : fxInfo.source === 'cache'
             ? `网络不可用，展示 ${new Date(fxInfo.fetchedAt).toLocaleString()} 的缓存汇率`
             : '网络不可用且无缓存，展示静态参考汇率（仅供参考）'
-        : '修改任一行，其余即时联动 · ★ 置顶常用单位',
+        : '',
     )
   }, [activeTab, fxInfo])
 
@@ -510,7 +511,9 @@ export function App() {
           <label>
             金额<input id="fx-amount" className="mono" inputMode="decimal" value={fxAmount} onInput={(e) => setFxAmount(e.target.value)} onChange={() => {}} />
           </label>
-          <Button id="fx-refresh" onClick={() => void refreshFx()}>刷新汇率</Button>
+          {/* 刷新汇率是工具栏动作：换成图标，和两侧 select / 金额框同高，横向不再被文字占掉一格。 */}
+          <button id="fx-refresh" type="button" className="pk-iconbtn" onClick={() => void refreshFx()}
+            aria-label="刷新汇率" title="刷新汇率" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
           <span id="fx-state" className="muted">
             {fxState ||
               (fxInfo.source === 'live'
@@ -557,15 +560,22 @@ export function App() {
           </label>
         </div>
         <div className="rmb-results">
+          {/* 两行各有一个「复制」，是行内动作：换图标后右侧列宽固定，长金额不会被挤成两行。 */}
           <div className="rmb-row">
             <span className="cap">票据大写</span>
             <span id="rmb-upper" className="mono">{rmbText.upper || '—'}</span>
-            <Button variant="ghost" size="sm" data-copy-target="rmb-upper" onClick={() => rmbText.upper && rmbText.upper !== '—' && copyText(rmbText.upper, '已复制')}>复制</Button>
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-copy-target="rmb-upper"
+              aria-label="复制票据大写" title="复制票据大写"
+              onClick={() => rmbText.upper && rmbText.upper !== '—' && copyText(rmbText.upper, '已复制')}
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
           </div>
           <div className="rmb-row">
             <span className="cap">中文数字</span>
             <span id="rmb-cn" className="mono">{rmbText.cn || '—'}</span>
-            <Button variant="ghost" size="sm" data-copy-target="rmb-cn" onClick={() => rmbText.cn && rmbText.cn !== '—' && copyText(rmbText.cn, '已复制')}>复制</Button>
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-copy-target="rmb-cn"
+              aria-label="复制中文数字" title="复制中文数字"
+              onClick={() => rmbText.cn && rmbText.cn !== '—' && copyText(rmbText.cn, '已复制')}
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
           </div>
         </div>
       </section>
@@ -578,9 +588,8 @@ export function App() {
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        settings={{ ...settings, precision, scientific, precisionOptions: PRECISION_OPTIONS.includes(precision) ? PRECISION_OPTIONS : [...PRECISION_OPTIONS, precision] }}
+        settings={settings}
         onChange={(key, value) => {
-          if (key === 'precision' || key === 'scientific') { updateDisplay(key, value); return }
           setSettings((prev) => ({ ...prev, [key]: value }))
           kitRef.current?.setPref(key, value)
         }}

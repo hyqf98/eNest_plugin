@@ -8,6 +8,7 @@ import * as React from 'react'
 import { bindFileInput, readDroppedFiles } from '@enest/plugin-kit/file-inputs'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   md5, bytesToHex, bytesToBase64, base64ToBytes,
   HASH_ALGOS, subtle,
@@ -629,7 +630,8 @@ export function App() {
             onClick={() => void changeEncoding('base64')}
           >Base64</button>
         </div>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+        {/* 设置里只剩 HMAC 默认算法，而加密页在 Quick 隐藏；Quick 里齿轮会开出空弹框，所以只在桌面显示 */}
+        {mode !== 'quick' && <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />}
       </header>
 
       {/* ── 哈希区 ─────────────────────── */}
@@ -639,7 +641,9 @@ export function App() {
             <label htmlFor="hash-input">输入内容</label>
             <span className="field-actions">
               <button id="hash-paste" onClick={pasteHash}>粘贴</button>
-              <button id="hash-clear" onClick={() => setHashText('')}>清空</button>
+              <button id="hash-clear" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空"
+                onClick={() => setHashText('')}
+                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </span>
           </div>
           <textarea
@@ -705,13 +709,16 @@ export function App() {
                 <span className="pk-row-actions">
                   <button
                     data-copy={a.id}
-                    className="card-copy"
+                    className="pk-iconbtn pk-iconbtn--sm"
+                    aria-label={`复制 ${a.label}`}
+                    title={`复制 ${a.label}`}
                     disabled={hashValues[a.id]?.empty}
                     onClick={() => {
                       const value = hashValues[a.id]?.value
                       if (value && !hashValues[a.id]?.empty) copy(value)
                     }}
-                  >复制</button>
+                    dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
+                  />
                 </span>
               </div>
               <span className={'value' + (hashValues[a.id]?.empty ? ' empty' : '')} data-algo={a.id}>
@@ -724,7 +731,7 @@ export function App() {
         <section className="verify">
           <div className="verify-head">
             <label htmlFor="verify-input">校验对比</label>
-            <span className="hint">粘贴期望的哈希值，自动逐字符对比</span>
+            <span className="hint">粘贴期望的哈希值</span>
           </div>
           <div className="verify-row">
             <input
@@ -734,12 +741,13 @@ export function App() {
               onChange={(e) => setVerifyInput(e.target.value)}
             />
             <button
-              id="verify-copy" className="mono" disabled={verifyCopyDisabled} title="复制当前首个结果"
+              id="verify-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={verifyCopyDisabled} aria-label="复制结果" title="复制当前首个结果"
               onClick={() => {
                 const value = sha256Value
                 if (value && value !== '—') copy(value)
               }}
-            >复制结果</button>
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
+            />
           </div>
           <p id="verify-out" className="verify-out" hidden={!verdict}>
             {verdict && (
@@ -790,7 +798,9 @@ export function App() {
             <div className="result-row" data-row-actions>
               <output id="hmac-out" className="mono">{hmacOut}</output>
               <span className="pk-row-actions">
-                <button id="hmac-copy" disabled={hmacCopyDisabled} onClick={() => copy(lastOutputRef.current.hmac)}>复制</button>
+                <button id="hmac-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={hmacCopyDisabled} aria-label="复制" title="复制"
+                  onClick={() => copy(lastOutputRef.current.hmac)}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               </span>
             </div>
           </div>
@@ -828,7 +838,9 @@ export function App() {
               <button id="aes-encrypt" onClick={aesEncrypt}>加密</button>
               <button id="aes-decrypt" onClick={aesDecrypt}>解密</button>
               <span className="pk-row-actions">
-                <button id="aes-copy" disabled={!aesOut} onClick={() => copy(lastOutputRef.current.aes)}>复制</button>
+                <button id="aes-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={!aesOut} aria-label="复制" title="复制"
+                  onClick={() => copy(lastOutputRef.current.aes)}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               </span>
             </div>
             <p id="aes-error" className="error-bar" role="alert" hidden={!aesError}>{aesError}</p>
@@ -856,7 +868,9 @@ export function App() {
               <button id="rsa-sign" disabled={!rsaReady} onClick={rsaSign}>私钥签名</button>
               <button id="rsa-verify" disabled={!rsaReady} onClick={rsaVerify}>公钥验签</button>
               <span className="pk-row-actions">
-                <button id="rsa-copy" disabled={!rsaReady || !rsaOut} onClick={() => copy(lastOutputRef.current.rsa)}>复制</button>
+                <button id="rsa-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={!rsaReady || !rsaOut} aria-label="复制" title="复制"
+                  onClick={() => copy(lastOutputRef.current.rsa)}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               </span>
             </div>
             <p id="rsa-error" className="error-bar" role="alert" hidden={!rsaError}>{rsaError}</p>
@@ -867,14 +881,15 @@ export function App() {
           <button id="gen-random" onClick={() => { lastOutputRef.current.random = randomB64(16); setRandomOut(lastOutputRef.current.random) }}>随机盐 / IV 生成器</button>
           <output id="random-out" className="mono">{randomOut}</output>
           <span className="pk-row-actions">
-            <button id="random-copy" disabled={randomCopyDisabled} onClick={() => copy(lastOutputRef.current.random)}>复制</button>
+            <button id="random-copy" className="pk-iconbtn pk-iconbtn--sm" disabled={randomCopyDisabled} aria-label="复制" title="复制"
+              onClick={() => copy(lastOutputRef.current.random)}
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
           </span>
         </div>
       </section>
 
       {/* ── JWT 区 ─────────────────────── */}
       <section className="page" id="page-jwt" role="tabpanel" aria-labelledby="tab-jwt" hidden={tab !== 'jwt'}>
-        <p className="hint jwt-note">仅解码展示 header / payload（不验签）；签名段原样透出。</p>
         <div className="field">
           <label htmlFor="jwt-input">JWT</label>
           <textarea id="jwt-input" rows="4" className="mono" spellCheck="false"
@@ -898,10 +913,6 @@ export function App() {
         </div>
       </section>
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="哈希与加密设置">
-        <SettingsGroup title="摘要显示">
-          <SettingsSelect label="输出编码" note="只改变哈希的显示和复制格式。" value={encoding}
-            choices={[[ 'hex', 'HEX' ], [ 'base64', 'Base64' ]]} onChange={(value) => void changeEncoding(value)} />
-        </SettingsGroup>
         {mode !== 'quick' && <SettingsGroup title="加密">
           <SettingsSelect label="HMAC 默认算法" value={hmacAlg} choices={HMAC_ALGS.map(({ value, label }) => [value, label])} onChange={changeHmacAlgorithm} />
         </SettingsGroup>}

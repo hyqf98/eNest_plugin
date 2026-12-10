@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.codex-pets",
   "name": "Codex 宠物市场",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "浏览 codex-pets.net 社区宠物画廊：搜索、排序、标签筛选与分页；逐帧 sprite 预览与光标跟随动效；一键安装宠物包到本机 Codex（自动检测 ~/.codex），并管理已安装宠物。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,12 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.fetch",
-    "clipboard.write",
-    "shell.openExternal",
-    "backend.node"
-  ],
   "window": {
     "width": 960,
     "height": 640,

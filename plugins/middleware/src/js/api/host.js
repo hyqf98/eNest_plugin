@@ -3,15 +3,15 @@
  * 宿主引用由 bridge.js 提供，UI 通道不反向依赖本模块。
  * 错误约定：
  *  - backend.call 缺失       → HOST_LAG
- *  - 权限被拒绝或尚未授权 → PERM
+ *  - 宿主拒绝本次本机后端调用 → PERM
  *  - 其余失败原样 reject Error；err.original 保留宿主原文
  */
 import { host } from './bridge.js'
 import { toast } from './system.js'
 
 const MSG = {
-  hostLag: '请使用 eNest 0.0.1 或更新版本并更新中间件插件，启用插件 Node 后端',
-  perm: '权限不足：请在插件设置→权限管理授权本机 Node 后端与所需 mw.* 能力'
+  hostLag: '请使用 eNest 0.0.1 或更新版本并更新中间件插件，本机后端需要重新构建',
+  perm: '本机后端调用失败：请重新打开插件后重试'
 }
 
 export function wrapError(e, fallback = '宿主调用失败') {
@@ -22,7 +22,7 @@ export function wrapError(e, fallback = '宿主调用失败') {
 export function translateMwError(e) {
   const raw = String(e?.message ?? e ?? '')
   let err
-  if (['permission-denied', 'needs-consent'].includes(e?.code) || /permission (?:denied|requires consent)/i.test(raw)) {
+  if (e?.code === 'permission-denied' || /permission denied/i.test(raw)) {
     err = new Error(MSG.perm)
     err.code = 'PERM'
   } else if (/unknown method/i.test(raw)) {

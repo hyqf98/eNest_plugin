@@ -32,7 +32,8 @@ export function renderMessages(rs, ed) {
 
 export function quickResultBarMarkup(description, remote, expanded) {
   const escaped = esc(description)
-  return `<span class="wb-quick-results-meta" title="${escaped}">${escaped}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn" data-copy-results title="复制${remote ? '服务器当前页' : '筛选后的已加载结果'}">复制</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
+  const copyLabel = `复制${remote ? '服务器当前页' : '筛选后的已加载结果'}`
+  return `<span class="wb-quick-results-meta" title="${escaped}">${escaped}</span><span class="spacer"></span><button class="btn" data-expand-results>${expanded ? '返回查询' : '展开结果'}</button><button class="btn icon xs" data-copy-results title="${copyLabel}" aria-label="复制">${svgIcon('copy')}</button><button class="btn" data-export-results title="导出${remote ? '服务器当前页' : '筛选后的已加载结果'}">导出</button>`
 }
 
 export function quickFilterMarkup({ names, activeColumn, remote, activeText }) {
@@ -40,5 +41,10 @@ export function quickFilterMarkup({ names, activeColumn, remote, activeText }) {
 }
 
 export function serverPagerMarkup({ offset, rows, paging, request, quickOrigin, limit }) {
-  return `<span>服务器 · ${offset + (rows ? 1 : 0)}–${offset + rows} 行</span>${paging.stableOrder ? '' : '<span class="muted">翻页顺序可能变化</span>'}<span class="spacer"></span><button class="btn" data-server-filter>筛选${request.filters?.length ? ` (${request.filters.length})` : ''}</button><button class="btn" data-server-prev ${offset === 0 ? 'disabled' : ''}>上一页</button><button class="btn" data-server-next ${!paging.hasMore ? 'disabled' : ''}>下一页</button><select aria-label="服务器每页行数">${[50, 100, 200, ...(quickOrigin ? [] : [500, 1000])].map((size) => `<option ${size === limit ? 'selected' : ''}>${size}</option>`).join('')}</select><button class="btn" data-server-refresh>刷新</button>`
+  // 「筛选」带条件计数时属于状态文字，保留原文；翻页与刷新是纯动作，换成图标。
+  const filterCount = request.filters?.length || 0
+  const filterButton = filterCount
+    ? `<button class="btn" data-server-filter>筛选 (${filterCount})</button>`
+    : `<button class="btn icon sm" data-server-filter title="筛选" aria-label="筛选">${svgIcon('filter')}</button>`
+  return `<span>服务器 · ${offset + (rows ? 1 : 0)}–${offset + rows} 行</span>${paging.stableOrder ? '' : '<span class="muted">翻页顺序可能变化</span>'}<span class="spacer"></span>${filterButton}<button class="btn icon sm" data-server-prev title="上一页" aria-label="上一页" ${offset === 0 ? 'disabled' : ''}>${svgIcon('chevronUp')}</button><button class="btn icon sm" data-server-next title="下一页" aria-label="下一页" ${!paging.hasMore ? 'disabled' : ''}>${svgIcon('chevronDown')}</button><select aria-label="服务器每页行数">${[50, 100, 200, ...(quickOrigin ? [] : [500, 1000])].map((size) => `<option ${size === limit ? 'selected' : ''}>${size}</option>`).join('')}</select><button class="btn icon sm" data-server-refresh title="刷新" aria-label="刷新">${svgIcon('refresh')}</button>`
 }

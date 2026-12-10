@@ -554,7 +554,7 @@ export function App() {
           value={value}
           onChange={onChange}
         ></textarea>
-        <div className="drop-hint" hidden>松开以读取文件</div>
+        <div className="drop-hint" hidden></div>
       </div>
     </div>
   )

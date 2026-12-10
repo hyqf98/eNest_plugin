@@ -388,7 +388,7 @@ function AddGameDialog({ open, onClose, onAdded }: { open: boolean; onClose: () 
               <span>已选择 {exe.name}</span>
             </div>
           ) : null}
-          <p className="gh-field-hint"><Glyph icon={Pause} size={11} /> 添加后可在游戏库与我的游戏里启动；卸载只移除记录。</p>
+          <p className="gh-field-hint"><Glyph icon={Pause} size={11} /> 卸载只移除记录。</p>
         </div>
         <div className="gh-dialog-actions">
           <Button onClick={resetAndClose} disabled={busy}>取消</Button>

@@ -14,7 +14,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
   return (
     <SettingsFrame open={open} onClose={onClose} title="番茄钟设置">
       <SettingsGroup title="计时周期">
-        <SettingsSelect label="时长预设" note="专注 / 短休息时长，下次开始时生效。" value={custom ? 'custom' : settings.preset ?? '25,5'} choices={DURATION_CHOICES} onChange={value => set('preset', value === 'custom' ? '' : value)} />
+        <SettingsSelect label="时长预设" note="专注 / 短休息时长" value={custom ? 'custom' : settings.preset ?? '25,5'} choices={DURATION_CHOICES} onChange={value => set('preset', value === 'custom' ? '' : value)} />
         {custom && <>
           <SettingsNumber label="默认专注分钟" value={settings.focusMin ?? 25} min={1} max={180} onChange={value => set('focusMin', value)} />
           <SettingsNumber label="默认短休息分钟" value={settings.breakMin ?? 5} min={1} max={60} onChange={value => set('breakMin', value)} />

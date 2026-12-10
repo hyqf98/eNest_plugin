@@ -130,14 +130,14 @@ export class DatabaseWorkbench {
   }
   navigationItems() {
     const hint = this.mode === 'quick' ? '桌面继续' : undefined
+    // 设置入口只留状态栏齿轮、右键菜单和 Mod+, 快捷键；左栏不再重复一项
     return [
       { key: 'connections', label: '查询控制台', hint: `${state.connections.length} 个连接`, checked: ['query', 'object', 'empty'].includes(this.page) },
       { key: 'query', label: '返回当前查询', disabled: !this.currentQueryTab() },
       { key: 'newQuery', label: '新建查询', disabled: !state.connections.length },
       'sep',
       { key: 'history', label: '文档与历史', checked: false, hint },
-      { key: 'resources', label: '资源中心', checked: false, hint },
-      { key: 'settings', label: '设置', checked: this.page === 'settings', hint }
+      { key: 'resources', label: '资源中心', checked: false, hint }
     ]
   }
   currentQueryTab() {

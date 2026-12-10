@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
 import { ErrorBox, useKit } from './widgets.jsx'
@@ -80,7 +81,7 @@ export function LivePage({ onBack }) {
             <div style={{ fontSize: 13, maxWidth: 420, textAlign: 'center', lineHeight: 1.7 }}>{error}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               {channel && channel.urls.length > 1 ? <button onClick={() => { setError(''); setLineIndex(i => i + 1) }}>换线路（{(lineIndex + 1) % channel.urls.length + 1}/{channel.urls.length}）</button> : null}
-              <button onClick={() => { setError(''); setChannelKey('') }}>返回列表</button>
+              <button className="pk-iconbtn pk-iconbtn--sm" title="返回列表" aria-label="返回列表" onClick={() => { setError(''); setChannelKey('') }} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
               <button onClick={() => onBack?.()}>退出直播</button>
             </div>
           </div>

@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react'
-import { SignIn, SignOut, Users, Warning } from '@phosphor-icons/react'
+import { SignOut, Users, Warning } from '@phosphor-icons/react'
 import { Button } from '../../ui'
 import { ConfirmDialog } from '../../components/ext'
 import { Empty, Spinner } from '../../components/base'
@@ -93,11 +93,6 @@ export function AccountPanel() {
       )}
 
       {busy === 'logout' || busy === 'forget' ? <Spinner label={busy === 'logout' ? '正在退出…' : '正在处理…'} /> : null}
-
-      <p className="gh-set-note">
-        <Glyph icon={SignIn} size={12} />
-        登录在天翼云盘自己的页面完成，会话保存在系统密钥库；插件不接触也不保存你的密码。
-      </p>
 
       <ConfirmDialog
         open={logoutOpen}

@@ -7,7 +7,7 @@
  */
 
 import { useState } from 'react'
-import { ArrowSquareOut, SignIn, SpinnerGap } from '@phosphor-icons/react'
+import { ArrowSquareOut, SpinnerGap } from '@phosphor-icons/react'
 import { Button } from '../../ui'
 import { Glyph } from '../../components/Glyph'
 import { useApp } from '../../js/state'
@@ -41,10 +41,6 @@ export function WebLogin({ onLoggedIn }: { onLoggedIn?: () => void }) {
 
   return (
     <div className="gh-set-weblogin">
-      <p className="gh-set-weblogin-hint">
-        <Glyph icon={SignIn} size={14} />
-        <span>点击后在弹出的窗口里登录，可以用扫码或账号密码。登录页由天翼云盘提供，账号密码不经过本插件。</span>
-      </p>
       {error ? <p className="gh-set-error" role="alert">{error}</p> : null}
       <Button variant="primary" onClick={() => void login()} disabled={busy}>
         {busy ? <Glyph icon={SpinnerGap} size={14} className="gh-spin" /> : <Glyph icon={ArrowSquareOut} size={14} />}

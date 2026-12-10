@@ -8,7 +8,6 @@
 /* ============ 布局骨架 ============ */
 
 .mm-app {
-  --mm-tile-width: 168px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -16,22 +15,11 @@
   background: var(--bg);
   color: var(--text);
 }
-.mm-app[data-tile-size='compact'] { --mm-tile-width: 128px; }
-.mm-app[data-tile-size='large'] { --mm-tile-width: 216px; }
 
-.mm-nav {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 46px;
-  padding: 0 14px;
-  flex: none;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-}
-
-.mm-nav-tabs { display: flex; gap: 2px; }
-.mm-nav > .pk-set-trigger { margin-inline-start: auto; }
+/* 右下角悬浮菜单钮：入口（表情包/收藏夹/设置）全在这一个钮里，
+   页面内不再留常驻顶栏。40px 圆形详见 .pk-iconbtn--floating，
+   这里只补一点阴影与安全内缩，避免贴着窗口边缘。 */
+.mm-menu-btn { right: 20px; bottom: 20px; }
 
 .mm-tab {
   border: 0;
@@ -250,23 +238,33 @@
 
 /* ============ masonry 网格（核心） ============ */
 
-.mm-masonry {
-  column-width: var(--mm-tile-width);
-  column-gap: var(--appearance-gap, 12px);
+/* 分列布局：列数与每列的卡片分配由 useMasonry 计算，翻页只往最短列末尾追加。
+   不用 CSS 多列（columns）是因为它会在追加内容时整体重新平衡，已有卡片被
+   重新分配、看起来像右侧列在刷新，而不是底部继续长出卡片。 */
+.mm-columns {
+  display: flex;
+  align-items: flex-start;
   width: 100%;
 }
 
+.mm-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 卡片之间靠列内 gap 分隔；margin 会在 flex 列里叠加成双倍间距。 */
 .mm-card {
   position: relative;
-  display: inline-block;
+  display: block;
   width: 100%;
-  margin: 0 0 var(--appearance-gap, 12px);
+  margin: 0;
   border-radius: 10px;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   cursor: pointer;
-  break-inside: avoid;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
@@ -441,7 +439,7 @@
 
 /* 拖拽导入高亮 */
 
-.mm-masonry.is-drag::after {
+.mm-columns.is-drag::after {
   content: '松开导入到收藏';
   position: fixed;
   inset: 0;
@@ -457,7 +455,10 @@
 
 /* ============ 加载/空/错态 ============ */
 
+/* 骨架占位块：间距由 .mm-column 的 gap 提供，自身不再加 margin。 */
 .mm-skel-card {
+  display: block;
+  width: 100%;
   border-radius: 10px;
   background: linear-gradient(
     100deg,

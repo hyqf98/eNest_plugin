@@ -74,5 +74,23 @@ export const Icon = {
       <path d="M8 1.5 13.5 3.5V8c0 3.3-2.3 5.6-5.5 6.5C4.8 13.6 2.5 11.3 2.5 8V3.5z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
       <path d="m5.8 7.8 1.6 1.6 3-3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  ),
+  tag: (size = 13) => (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2 8V3a1 1 0 0 1 1-1h5l6 6-6 6z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="5.4" cy="5.4" r="1" fill="currentColor" />
+    </svg>
+  ),
+  close: (size = 14) => (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  ),
+  settings: (size = 15) => (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="2.1" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.05 1.05M11.25 11.25l1.05 1.05M12.3 3.7l-1.05 1.05M4.75 11.25 3.7 12.3"
+        stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
   )
 }

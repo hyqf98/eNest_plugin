@@ -180,7 +180,7 @@ input:disabled { opacity: .45; }
 }
 .rmb-row .cap { font-size: 11.5px; color: var(--faint); }
 .rmb-row .mono { overflow-wrap: anywhere; }
-.rmb-row button { height: auto; min-height: 24px; font-size: 11px; padding: 2px 9px; }
+/* 复制已换成 .pk-iconbtn：24px 方块本身自带尺寸，不再套用按钮文字的内边距。 */
 
 footer {
   display: flex;

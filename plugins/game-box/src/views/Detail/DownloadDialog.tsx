@@ -108,12 +108,12 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
           ) : null}
 
           <PathField label="下载路径" value={downloadDir} onPick={() => void pickDownload()} disabled={busy} />
-          <p className="gh-field-hint" aria-live="polite">{downloadTarget ? '已确认' : '尚未授权，点击右侧选择以确认目录'}</p>
+          <p className="gh-field-hint" aria-live="polite">{downloadTarget ? '已确认' : '尚未授权'}</p>
           {/* 安装路径只在要自动安装时才需要：只下载的话（修改器压缩包、想自己解压的包）不该被一个用不到的目录卡住 */}
           {autoInstall ? (
             <>
               <PathField label="安装路径" value={installDir} onPick={() => void pickInstall()} disabled={busy} />
-              <p className="gh-field-hint" aria-live="polite">{installTarget ? '已确认' : '尚未授权，点击右侧选择以确认目录'}</p>
+              <p className="gh-field-hint" aria-live="polite">{installTarget ? '已确认' : '尚未授权'}</p>
             </>
           ) : null}
 

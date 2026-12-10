@@ -751,12 +751,11 @@ export function App() {
               ) : noMatch ? (
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">没有匹配的文件</strong>
-                  <p className="pk-empty-hint">{mode === 'quick' ? '试试缩短关键词或去掉排除项。' : '试试缩短关键词、去掉排除项，或切换搜索范围。'}</p>
+                  {mode === 'quick' && <p className="pk-empty-hint">试试缩短关键词或去掉排除项。</p>}
                 </div>
               ) : (
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">{booted ? '输入文件关键词开始搜索' : '正在检测搜索引擎…'}</strong>
-                  {booted && mode === 'quick' && <p className="pk-empty-hint">例如：报告 pdf</p>}
                   {booted && mode === 'shell' && <dl className="search-examples">
                     <dt>多个关键词</dt><dd>同时命中文件名，顺序不限：报告 pdf</dd>
                     <dt>"精确短语"</dt><dd>引号内连续匹配："年度报告"</dd>

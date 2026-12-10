@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
   MoreMenu,
 } from '../ui/index.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 const api = window.enest || window.zapi
 const KEY = 'notes_v2'
@@ -619,7 +620,7 @@ export function App() {
             <Button className="new" type="submit" disabled={!ready || !quickText.trim()}>记录</Button>
             <MoreMenu ariaLabel="备忘录操作" items={[
               { key: 'new', label: '新建空白笔记', disabled: !ready, onSelect: () => create() },
-              { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
+              { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
               { sep: true },
               ...libraryMenu,
             ]} />
@@ -691,8 +692,10 @@ export function App() {
                   </div>
                 </div>
                 <div className="pk-row-actions note-actions" onClick={(e) => e.stopPropagation()}>
-                  {!compact && <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title="复制内容"
-                    onClick={() => copyNote(n.id)}>复制</button>}
+                  {!compact && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
+                    aria-label="复制" title="复制内容"
+                    onClick={() => copyNote(n.id)}
+                    dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />}
                   <MoreMenu
                     buttonClassName="pk-btn-sm"
                     ariaLabel="更多笔记操作"
@@ -716,7 +719,6 @@ export function App() {
         {!current ? (
           <div className="pk-empty-state" id="editor-empty">
             <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : ready ? '尚未选择笔记' : '正在读取笔记…'}</strong>
-            {ready && <p className="pk-empty-hint">从列表选择一条笔记，或新建一条开始记录。</p>}
             {quick && <Button variant="ghost" onClick={closeQuickEditor}>返回列表</Button>}
           </div>
         ) : (
@@ -744,7 +746,9 @@ export function App() {
               <span className="spacer"></span>
               {!compact && <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '已收藏' : '收藏'}</button>}
               <button id="preview-toggle" className="pk-btn pk-btn-ghost" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>{preview ? '编辑' : '预览'}</button>
-              <button id="copy" className="pk-btn pk-btn-ghost" onClick={() => copyNote(current.id)}>复制</button>
+              <button id="copy" className="pk-iconbtn" aria-label="复制" title="复制"
+                onClick={() => copyNote(current.id)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <MoreMenu label="更多" ariaLabel="更多笔记操作" buttonClassName="editor-more" items={noteMenu} />
             </div>
             <div className="document">
@@ -762,7 +766,9 @@ export function App() {
             <div className="editor-foot">
               <span className="stat">{wc.chars} 字符 · {wc.words} 词</span>
               <span className="stat" title={new Date(current.updatedAt).toLocaleString()}>编辑于 {relTime(current.updatedAt)}</span>
-              <button id="undo" className="pk-btn pk-btn-ghost pk-btn-sm" hidden={!undo} onClick={() => undoDelete()}>撤销删除</button>
+              <button id="undo" className="pk-iconbtn pk-iconbtn--sm" hidden={!undo}
+                aria-label="撤销删除" title="撤销删除" onClick={() => undoDelete()}
+                dangerouslySetInnerHTML={{ __html: pkIcon('undo') }} />
               <button id="save-state" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void persist()}>{saveState}</button>
             </div>
           </>

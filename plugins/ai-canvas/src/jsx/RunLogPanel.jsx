@@ -3,6 +3,7 @@
  * 每个节点一行：标题、状态、耗时、输入摘要、输出摘要、错误。
  * 数据直接从节点的 state/lastRun 推导，不额外维护一份日志存储。
  */
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { getNodeDef } from '../js/nodeRegistry.mjs'
 import { PORT_KIND, PORT_KINDS } from '../js/nodeSchema.mjs'
 
@@ -30,7 +31,8 @@ export function RunLogPanel({ nodes, onClose }) {
       <header className="ac-log-head">
         <span className="ac-log-title">执行日志</span>
         <span className="ac-log-count">{rows.length} 个节点</span>
-        <button type="button" className="ac-insp-close" onClick={onClose}>收起</button>
+        <button type="button" className="ac-insp-close" onClick={onClose} aria-label="收起" title="收起"
+          dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </header>
       <div className="ac-log-rows">
         {rows.length === 0 && (

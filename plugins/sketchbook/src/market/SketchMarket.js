@@ -702,7 +702,6 @@ export function createMarketView(controller) {
     const busy = Boolean(state.busy.has(detail.pluginId))
     const disabled = detail.installed && detail.enabled === false
     const shots = safeShots(detail)
-    const perms = detail.permissions ?? []
 
     const actionButton = (label, className, onClick, isDisabled = false) => {
       const button = h('button', {
@@ -741,8 +740,7 @@ export function createMarketView(controller) {
             ? h('span', null, '最新 ', h('b', null, detail.latestVersion)) : null,
           detail.category ? h('span', null, '分类 ', h('b', null, detail.category)) : null,
           formatBytes(detail.packageSize) ? h('span', null, '包大小 ', h('b', null, formatBytes(detail.packageSize))) : null,
-          detail.installs ? h('span', null, '安装量 ', h('b', null, detail.installs)) : null),
-        perms.length ? h('div', { class: 'sk-perms' }, perms.map(permission => h('span', { class: 'sk-perm' }, permission))) : null),
+          detail.installs ? h('span', null, '安装量 ', h('b', null, detail.installs)) : null)),
       actions))
 
     let shotsBody

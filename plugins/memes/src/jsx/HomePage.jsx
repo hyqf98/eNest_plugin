@@ -1,15 +1,18 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SOURCES, getSource } from '../js/sources/index.mjs'
+import { useMasonry } from '../js/useMasonry.js'
 import { MemeCard } from './MemeCard.jsx'
 import { Lightbox } from './Lightbox.jsx'
 import { SkeletonMasonry, LoadingMore, ErrorState, EmptyState, FilterChips } from './widgets.jsx'
+
+const TILE_WIDTHS = { compact: 128, regular: 168, large: 216 }
 
 /**
  * HomePage — 浏览/搜索主页面。
  * 源 Segmented 切换 → 按源渲染筛选条件（BQB:分类+动图；发表情:热门词）；
  * 搜索回车触发；触底无限加载；点击卡片复制、hover 快捷收藏/放大。
  */
-export function HomePage({ showToast, isFavorite, onFavoriteChange, goFavorites }) {
+export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = 'regular' }) {
   const [sourceId, setSourceId] = useState(SOURCES[0].id)
   const [filters, setFilters] = useState([]) // FilterGroup[]
   const [filterValues, setFilterValues] = useState({}) // { [key]: value }
@@ -26,6 +29,10 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, goFavorites 
   const reqRef = useRef(0)
   const scrollRef = useRef(null)
 
+  // 瀑布流按列分桶：翻页只往列尾追加，已显示的卡片不重排。
+  const tileWidth = TILE_WIDTHS[tileSize] ?? TILE_WIDTHS.regular
+  const masonry = useMasonry(items, { tileWidth, gap: 12 })
+
   const source = getSource(sourceId)
 
   // 拉源筛选元数据
@@ -40,9 +47,10 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, goFavorites 
   }, [sourceId])
 
   const query = useMemo(() => {
-    const fbqHotword = sourceId === 'fbq' ? (filterValues.hotword ?? '') : ''
+    // 斗图啦 / 发表情用「热门词」当一次搜索；它们没有分类维度。
+    const hotword = sourceId === 'bqb' ? '' : (filterValues.hotword ?? '')
     return {
-      keyword: fbqHotword || searchWord,
+      keyword: hotword || searchWord,
       category: sourceId === 'bqb' ? (filterValues.category ?? '') : '',
       animated: sourceId === 'bqb' ? (filterValues.animated ?? '') : '',
     }
@@ -136,11 +144,17 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, goFavorites 
         text: effectiveKeyword ? `没有找到「${effectiveKeyword}」相关表情包` : '这个筛选条件下没有表情包',
         hint: effectiveKeyword ? '换个关键词试试，或切换数据源' : '试试清除筛选条件',
       }),
-      phase === 'ready' && items.length > 0 && createElement('div', { className: 'mm-masonry' },
-        items.map((item, index) => createElement(MemeCard, {
-          key: item.id, item, isFavorite: isFavorite(item.id), onFavoriteChange, showToast,
-          onZoom: () => setZoom({ item, index }),
-        })),
+      phase === 'ready' && items.length > 0 && createElement('div', {
+        className: 'mm-columns', ref: masonry.containerRef, style: { gap: `${masonry.gap}px` },
+      },
+        masonry.columns.map((column, columnIndex) => createElement('div', {
+          key: `col-${columnIndex}`, className: 'mm-column', style: { gap: `${masonry.gap}px` },
+        },
+          column.map(item => createElement(MemeCard, {
+            key: item.id, item, isFavorite: isFavorite(item.id), onFavoriteChange, showToast,
+            onZoom: () => setZoom({ item, index: items.indexOf(item) }),
+          })),
+        )),
       ),
       loadingMore && createElement(LoadingMore, null),
       phase === 'ready' && !hasMore && items.length > 0 && createElement('div', { className: 'mm-end' },

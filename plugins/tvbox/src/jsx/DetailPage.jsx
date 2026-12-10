@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadFavorites, loadHistory, toggleFavorite } from '../js/api.js'
 import { ErrorBox, useKit } from './widgets.jsx'
 
@@ -73,7 +74,7 @@ export function DetailPage({ params, onBack, onPlay }) {
   return (
     <div className="tb-body">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0 12px' }}>
-        <button className="pk-btn pk-btn-sm" onClick={onBack}>← 返回</button>
+        <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
         {loading ? <span className="tb-muted">详情加载中…</span> : null}
       </div>
       <ErrorBox error={error} onRetry={() => setDetail(null)} />

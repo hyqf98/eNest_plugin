@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, clearHistory, loadFavorites, loadHistory, removeHistoryEntry } from '../js/api.js'
 import { extractQuality } from './HomePage.jsx'
 import { Empty, ErrorBox, useKit } from './widgets.jsx'
@@ -112,10 +113,10 @@ export function ConfigPage({ onConfigChanged }) {
             </div>
             {!c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.use', [c.id]); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>切换</button> : null}
             {c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.reload'); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>重载</button> : null}
-            <button className="pk-btn pk-btn-sm" onClick={async () => {
+            <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除配置" aria-label="删除" onClick={async () => {
               if (!window.confirm(`删除配置「${c.name}」？`)) return
               try { await call('config.remove', [c.id]); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) }
-            }}>删除</button>
+            }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
           </div>
         ))}
       </div>
@@ -168,7 +169,7 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
       {list?.length ? (
         <div className="tb-library-meta">
           <span className="tb-muted">{list.length} 部</span>
-          {mode === 'history' && <button className="pk-btn pk-btn-ghost pk-btn-sm" onClick={async () => { await clearHistory(); await refresh() }}>清空历史</button>}
+          {mode === 'history' && <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="清空历史" aria-label="清空历史" onClick={async () => { await clearHistory(); await refresh() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />}
         </div>
       ) : null}
       <ErrorBox error={error} onRetry={refresh} />

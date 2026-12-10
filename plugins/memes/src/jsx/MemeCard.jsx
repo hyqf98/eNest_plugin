@@ -33,12 +33,13 @@ export function MemeCard({ item, isFavorite, onFavoriteChange, onZoom, showToast
     return () => { alive = false }
   }, [])
 
-  // 复制：点击卡片 → 拉原图（LRU）→ clipboard.writeImage
+  // 复制：点击卡片 → 拉原图（LRU）→ clipboard.writeImage。
+  // priority：一屏缩略图会占满并发队列，点击必须插队，否则要排在几十张预取后面才轮到。
   async function handleCopy() {
     if (copyState === 'busy') return
     setCopyState('busy')
     try {
-      const dataUrl = await loadImageBytes(item.imageUrl)
+      const dataUrl = await loadImageBytes(item.imageUrl, { priority: true })
       const ok = await copyImage(dataUrl)
       if (!ok) throw new Error('写入剪贴板失败')
       setCopyState('done')

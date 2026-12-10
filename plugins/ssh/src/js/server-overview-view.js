@@ -7,6 +7,7 @@
  */
 
 import { bytesText, rateText, uptimeText, networkTotal, rootDisk, sumGpu, manualText } from './server-overview.js'
+import { icon as baseIcon } from './icons.js'
 
 const PAGE_SIZE = 12
 const PLATFORM_NAME = { linux: 'Linux', darwin: 'macOS', win32: 'Windows' }
@@ -14,15 +15,8 @@ const PLATFORM_NAME = { linux: 'Linux', darwin: 'macOS', win32: 'Windows' }
 const MOUNT_NAME = { '/': '根分区', '/System/Volumes/Data': '数据卷' }
 const mountName = mount => MOUNT_NAME[mount] || mount || ''
 
-const ICON = {
-  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
-  memory: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M12 7v10M17 7v10M6 17v3M12 17v3M18 17v3"/>',
-  disk: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M5.6 5.6a9 9 0 0 1 4-2.3"/>',
-  gpu: '<path d="M4 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/><path d="M2 9v6M8 18v3M16 18v3M9 10h6M9 13h4"/>',
-  net: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
-  terminal: '<path d="m5 7 5 5-5 5M12 17h7"/>',
-}
-const icon = name => `<svg class="sov-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`
+/** 指标图标沿用 .sov-icon 类，尺寸与透明度仍由 server-overview.css 决定 */
+const icon = name => baseIcon(name, { className: 'sov-icon' })
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
 const pct = value => Number.isFinite(value) ? `${value.toFixed(1)}%` : '—'

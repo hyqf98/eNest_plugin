@@ -257,7 +257,8 @@ body,
         white-space: nowrap;
       }
       .translation-tools { margin-inline-start: auto; }
-      .pane-label :is(#paste, #clear) {
+      /* 粘贴仍是文字按钮；清空已换成图标钮，只对文字按钮套紧凑尺寸 */
+      .pane-label :is(#paste, #clear):not(.pk-iconbtn) {
         padding: 4px 9px;
         min-height: 26px;
         font-size: 12px;
@@ -265,7 +266,7 @@ body,
         background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
         color: var(--muted);
       }
-      .pane-label :is(#paste, #clear):hover:not(:disabled) {
+      .pane-label :is(#paste, #clear):not(.pk-iconbtn):hover:not(:disabled) {
         border-color: color-mix(in srgb, var(--blue) 45%, transparent);
         color: var(--text);
       }
@@ -431,13 +432,9 @@ body,
         font-size: 11px;
         color: var(--muted);
       }
-      /* 复制译文：图标钮（14px SVG），紧凑方钮与 pane-bottom 行高对齐 */
-      #copy {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        min-height: 24px;
+      /* 复制译文：图标钮尺寸交给 .pk-iconbtn--sm，这里只清掉裸 button 的最小高度 */
+      button.pk-iconbtn {
+        min-height: 0;
         padding: 0;
       }
       [data-mode='quick'] .app .workspace {

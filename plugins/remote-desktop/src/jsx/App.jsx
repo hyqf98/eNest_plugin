@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logWarn } from '@enest/plugin-kit/log'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { MoreMenu } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { createNativeSurfaces } from '@enest/native-surfaces'
@@ -179,7 +180,7 @@ export function App() {
         <div class="zoom-seg" role="group" aria-label="缩放">
           <button data-zoom="fit">适应</button><button data-zoom="1:1">1:1</button><button data-zoom="stretch">拉伸</button>
         </div>
-        <button class="pk-btn pk-btn-ghost pk-btn-sm" data-cmd="more" title="会话更多操作" aria-label="会话更多操作" aria-haspopup="menu">⋯</button>
+        <button class="pk-iconbtn" data-cmd="more" title="会话更多操作" aria-label="会话更多操作" aria-haspopup="menu">${pkIcon('more')}</button>
         <button class="pk-btn pk-btn-danger pk-btn-sm" data-cmd="close" title="断开">断开</button>
       </div>
       <div class="canvas-wrap" data-zoom="fit">
@@ -237,7 +238,7 @@ export function App() {
         overlay.hidden = false
         overlay.innerHTML = `<div class="reason">${esc(reason || '连接失败')}</div>
           <button class="pk-btn pk-btn-primary" data-retry>重试</button>
-          <button class="pk-btn pk-btn-ghost" data-back>返回</button>`
+          <button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>`
         overlay.querySelector('[data-retry]').onclick = () => { overlay.hidden = true; session.reconnectNow() }
         overlay.querySelector('[data-back]').onclick = () => void closeSession(id)
       } else if (phase === 'reconnecting') {
@@ -245,7 +246,7 @@ export function App() {
         overlay.innerHTML = `<div class="skeleton"></div><div>${esc(reason || '重连中…')}</div><div class="hint">重连不清屏，画面保留</div>`
       } else if (phase === 'closed') {
         overlay.hidden = false
-        overlay.innerHTML = `<div>${esc(reason || '已断开')}</div><button class="pk-btn pk-btn-ghost" data-back>返回</button>`
+        overlay.innerHTML = `<div>${esc(reason || '已断开')}</div><button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>`
         overlay.querySelector('[data-back]').onclick = () => void closeSession(id)
       }
       bump()
@@ -373,7 +374,7 @@ export function App() {
           <div class="form-hint">密码经 vault 加密保存，任何界面不回读明文。</div>
         </div>
         <div class="dlg-foot">
-          ${isEdit ? '<button type="button" class="pk-btn pk-btn-danger f-delete" id="f-delete">删除</button>' : ''}
+          ${isEdit ? `<button type="button" class="pk-iconbtn f-delete" data-tone="danger" id="f-delete" aria-label="删除" title="删除">${pkIcon('trash')}</button>` : ''}
           <button type="button" class="pk-btn pk-btn-ghost" data-close>取消</button>
           <button type="submit" class="pk-btn pk-btn-primary">保存</button>
         </div>

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.markdown",
   "name": "Markdown 编辑器",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Typora 式所见即所得 Markdown 编辑器：即时渲染、Typora 主题、手绘风 Mermaid、图床上传（PicList/GitHub/自定义脚本）与本地文件工作台。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,12 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "backend.node",
-    "clipboard.readImage",
-    "clipboard.write",
-    "shell.openExternal"
-  ],
   "backend": {
     "entry": "backend/index.cjs"
   },

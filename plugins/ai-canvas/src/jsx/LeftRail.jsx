@@ -65,7 +65,6 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
               ))}
             </div>
           ))}
-          <div className="ac-rail-hint">拖入画布或点击添加</div>
         </aside>
       )}
     </div>

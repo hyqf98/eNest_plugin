@@ -11,9 +11,11 @@ import { InspirationView } from './InspirationView.jsx'
 import { Lightbox } from './Lightbox.jsx'
 import { SettingsDialog, loadTemplates, loadSaveDir } from './SettingsDialog.jsx'
 import {
-  ArrowUpRightIcon, GalleryIcon, LightbulbIcon, MenuIcon, MessageIcon, SettingsIcon
+  GalleryIcon, LightbulbIcon, MenuIcon, MessageIcon, SettingsIcon
 } from '../ui/icons.jsx'
 import { loadProviders, getDefaultProvider } from '../js/providers.mjs'
+import { persistAttachment } from '../js/attachments.mjs'
+import { operationLabel, resolveOperation } from '../js/operation.mjs'
 import { loadLlm, optimizePrompt, isLlmConfigured } from '../js/promptOptimizer.mjs'
 import { renderPrompt, recipeFromRecord, loadMine, addMine, removeMine } from '../js/recipes.mjs'
 import { runGeneration, loadSessionIndex, loadSession, persistSession, deleteSession } from '../js/agent.mjs'
@@ -29,28 +31,29 @@ const isGifAsset = asset => asset?.mime === 'image/gif' || /^data:image\/gif[;,]
 
 const uid = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
+/** 会话栏展开状态（true = 收起）。默认收起的规则见 App 里的 railCollapsed。 */
+const RAIL_PREF_KEY = 'image-gen.railCollapsed.v1'
+
 export function App() {
   const kitRef = useRef(null)
   const api = window.enest || window.zapi
 
   const [ready, setReady] = useState(false)
   const [quickMode, setQuickMode] = useState(() => (api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode')) === 'quick')
-  /* 窄窗（<760px）会话栏是抽屉，默认应收起，否则一进页面就压住一半正文 */
-  const [railCollapsed, setRailCollapsed] = useState(() => (
-    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches
-  ))
-  /* 只有在抽屉形态（窄窗）下，选完会话才需要顺手收起；宽屏保持展开 */
+  /* 会话栏默认收起：一进页面先把正文放到最大，需要时点左上角按钮展开。
+     用户手动切换过就记住这次选择（存插件 KV），下次进来保持。
+     窗口宽度不再自动改这个状态——之前的「窄窗自动收、宽屏自动展」会覆盖用户的选择。 */
+  const [railCollapsed, setRailCollapsed] = useState(true)
+  const toggleRail = useCallback(() => {
+    setRailCollapsed(prev => {
+      const next = !prev
+      try { void api?.storage?.set?.(RAIL_PREF_KEY, next) } catch { /* 旧宿主无 storage，忽略 */ }
+      return next
+    })
+  }, [])
+  /* 窄窗下面板是抽屉，选完会话要顺手收起；宽屏保持展开，用户接着还能看到列表。 */
   const collapseRailIfDrawer = useCallback(() => {
     if (window.matchMedia?.('(max-width: 760px)').matches) setRailCollapsed(true)
-  }, [])
-
-  /* 窗口跨过 760px 边界时同步抽屉状态：
-     变窄自动收起（否则一进去就压住正文），变宽自动展开（否则宽屏看不到会话栏）。 */
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 760px)')
-    const sync = () => setRailCollapsed(mq.matches)
-    mq.addEventListener?.('change', sync)
-    return () => mq.removeEventListener?.('change', sync)
   }, [])
   const [view, setView] = useState('chat')
 
@@ -71,6 +74,9 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState('providers')
+  /* 小窗点设置时记下目标分区；等 openInShell 把模式切成 shell 后再开框。
+     直接在小窗里 setSettingsOpen(true) 会让四栏设置挤进 Quick 视图（宽度只有窗前宽）。 */
+  const [pendingSettings, setPendingSettings] = useState(null)
 
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState([])
@@ -117,6 +123,11 @@ export function App() {
         setPrefs({ ...kit.settings })
         const [prov, tpl, dir, index, lm, mn] = await Promise.all([loadProviders(), loadTemplates(), loadSaveDir(), loadSessionIndex(), loadLlm(), loadMine()])
         if (!alive) return
+        // 会话栏：默认收起，用户手动切换过就用存下来的那次选择
+        try {
+          const savedRail = await api?.storage?.get?.(RAIL_PREF_KEY)
+          if (alive && typeof savedRail === 'boolean') setRailCollapsed(savedRail)
+        } catch { /* 首次或旧宿主，保持默认收起 */ }
         setProviders(prov)
         setTemplates(tpl)
         setSaveDir(dir)
@@ -140,6 +151,14 @@ export function App() {
     kit.onMode(next => setQuickMode(next === 'quick'))
     return () => { alive = false }
   }, [toast])
+
+  /* 小窗点设置 → 请求迁到主窗；模式切到 shell 后补开设置框。
+     放在独立 effect 里盯两个值：迁移由宿主异步完成，模式变化是唯一可靠的完成信号。 */
+  useEffect(() => {
+    if (quickMode || pendingSettings === null) return
+    setPendingSettings(null)
+    setSettingsOpen(true)
+  }, [quickMode, pendingSettings])
 
   /* —— Quick onEnter：带入文本/图片 —— */
   useEffect(() => {
@@ -263,6 +282,12 @@ export function App() {
       return
     }
     const options = overrideOptions ?? { ...outputOptions, size, quality: prefs?.defaultQuality ?? 'auto', n: nCount }
+    // 带参考图但当前模型不支持编辑：先拦住并说明原因，不要发出去再报 404/400。
+    const operation = resolveOperation(provider, atts)
+    if (operation.mode === 'edit' && !operation.canEdit) {
+      toast(operation.reason || '当前渠道不支持参考图编辑', 'error')
+      return
+    }
     let requestOptions
     try {
       const gifOptions = getGifOptions(provider, options)
@@ -509,7 +534,13 @@ export function App() {
         // 读不到内容（空串/非 data:）的不能当附件加进去：否则缩略图是灰块，发送时才在解析阶段报错，
         // 用户只看到「生成失败」却不知道是哪张图没读出来
         if (typeof dataUrl !== 'string' || !/^data:image\//.test(dataUrl)) { unreadable += 1; continue }
-        next.push({ id: uid(), dataUrl, name: handle.name })
+        // 与粘贴走同一条持久化：文件选择进来的参考图也存进插件资源，删得掉、重开还在
+        try {
+          next.push(await persistAttachment({ dataUrl, name: handle.name }))
+        } catch (error) {
+          unreadable += 1
+          toast(error?.message || '保存参考图失败', 'error')
+        }
       }
       if (unreadable) toast(`${unreadable} 张图片读取失败，已跳过`, 'error')
       if (next.length) setAttachments(prev => {
@@ -576,10 +607,20 @@ export function App() {
     document.querySelector('.ig-composer-textarea')?.focus()
   }, [])
 
+  /* 设置只在桌面打开：小窗撑不起四栏设置（渠道/优化/保存位置/模板/参数），
+     硬塞进去会占满整个小窗。这里先把分区记好，再请求把插件迁到主窗；
+     迁移完成、模式切到 shell 后再弹设置框（见下面 effect），
+     同一个实例搬过去，输入内容与会话都不丢。 */
   const openSettingsAt = useCallback((section) => {
     setSettingsSection(section)
+    if (quickMode) {
+      setPendingSettings(section)
+      if (api?.ui?.openInShell) api.ui.openInShell()
+      else setSettingsOpen(true)   // 没有迁移接口的老壳：退化成都小窗里打开，总比点了没反应好
+      return
+    }
     setSettingsOpen(true)
-  }, [])
+  }, [quickMode])
 
   /* 带入配方时保留附件；动图从自动尺寸起步，避免沿用静态图的大尺寸。 */
   const useRecipe = useCallback((item, { values = {}, extra = '' } = {}) => {
@@ -609,26 +650,31 @@ export function App() {
       {currentProvider?.model && <span className="ig-chip-model">{currentProvider.model}</span>}
     </span>
   )
-  const quickTools = quickMode ? (
-    <div className="pk-float-tools ig-quick-tools" role="group" aria-label="生成渠道与设置">
+  /* 渠道与操作条统一放在输入卡顶部（Quick 与桌面同一个位置）：
+     以前 Quick 用浮层飘在卡片外面、桌面塞在顶栏左侧，两处都要跨半个窗口去找。
+     现在两者都贴在输入框上方，视线落点固定在写提示词的地方。
+     桌面顶栏已有齿轮入口；Quick 这里只留齿轮，点了直接跳到主窗再开设置——
+     小窗撑不起四栏设置页（渠道/模板/参数/保存位置），也没有必要在里面硬挤。
+     「在主窗口打开」的独立箭头已去掉：设置本身就是唯一的迁移入口。 */
+  const composerTools = (
+    <div className="ig-composer-tools" role="group" aria-label="生成渠道与设置">
       {providerStatus}
-      <button type="button" className="ig-icon-btn" title={currentProvider ? '设置' : '配置渠道'} aria-label={currentProvider ? '打开设置' : '配置渠道'}
-        onClick={() => currentProvider ? setSettingsOpen(true) : openSettingsAt('providers')}>
-        <SettingsIcon size={15} />
-      </button>
-      <button type="button" className="ig-icon-btn" title="在主窗口打开" aria-label="在主窗口打开" onClick={() => api?.ui?.openInShell?.()}>
-        <ArrowUpRightIcon size={15} />
-      </button>
+      {quickMode && (
+        <button type="button" className="ig-icon-btn" title={currentProvider ? '在主窗口设置' : '配置渠道'}
+          aria-label={currentProvider ? '在主窗口打开设置' : '配置渠道'}
+          onClick={() => openSettingsAt('providers')}>
+          <SettingsIcon size={15} />
+        </button>
+      )}
     </div>
-  ) : null
+  )
   const topbar = !quickMode && (
     <header className="ig-topbar">
       <button type="button" className="ig-icon-btn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
         aria-label={railCollapsed ? '展开会话列表' : '收起会话列表'} data-on={railCollapsed ? '' : undefined}
-        onClick={() => setRailCollapsed(v => !v)}>
+        onClick={toggleRail}>
         <MenuIcon size={16} />
       </button>
-      {providerStatus}
       <span className="ig-topbar-spacer" />
       <span className="ig-view-switch" role="group" aria-label="视图">
         <button type="button" className="ig-icon-btn" data-on={view === 'chat' ? '' : undefined}
@@ -663,9 +709,17 @@ export function App() {
     [messages]
   )
 
+  /* 参考图模式说明：按渠道协议 + 模型名判断能不能带参考图编辑。
+     有附件时给出「会怎么处理」，没有附件时说明当前模型的编辑能力。 */
+  const operation = resolveOperation(currentProvider, attachments)
+  const modeHint = operation.mode === 'generate'
+    ? (operation.canEdit ? '添加参考图后会用当前模型的编辑能力' : operation.reason)
+    : (operation.canEdit ? '会把参考图一起交给模型改写' : operation.reason)
+
   const composerProps = {
     value: input, onChange: setInput, onSend: () => void send(), busy: running, onStop: stopRun,
     attachments, onAttachmentsChange: setAttachments,
+    modeHint,
     size, onSizeChange: setSize, n: nCount, onNChange: v => setNCount(Math.min(4, Math.max(1, v))),
     outputOptions, onOutputOptionsChange: setOutputOptions, gifSupported: supportsGifOutput(currentProvider),
     templates, onOpenTemplateSettings: () => openSettingsAt('templates'),
@@ -674,7 +728,7 @@ export function App() {
     toast, editMode: attachments.length > 0,
     onOpenSettings: () => openSettingsAt('providers'),
     hasProvider: Boolean(currentProvider),
-    contextTools: quickTools,
+    contextTools: composerTools,
     historyPrompts,
     onUsePrompt: text => setInput(text),
     focusRequest
@@ -776,6 +830,8 @@ export function App() {
         />
       )}
 
+      {/* 设置只在桌面渲染：小窗一旦把四栏设置框打开就会铺满整窗（宽度只有窗前宽）。
+          唯一例外是没有 openInShell 的老壳，那里退化回小窗内打开。 */}
       <SettingsDialog
         open={settingsOpen} onOpenChange={setSettingsOpen}
         section={settingsSection} onSectionChange={setSettingsSection}

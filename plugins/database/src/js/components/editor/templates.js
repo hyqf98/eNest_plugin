@@ -1,4 +1,5 @@
 /** Lightweight editor HTML; callers resolve metadata and completion state before rendering. */
+import { svgIcon } from '@db/icons.js'
 
 export function editorMarkup() {
   return `
@@ -17,7 +18,7 @@ export function editorMarkup() {
 }
 
 export function findMarkup() {
-  return '<label>查找<input data-find-query aria-label="查找查询文本"></label><label data-replace-row>替换<input data-find-replacement aria-label="替换为"></label><button type="button" data-find-next>下一处</button><button type="button" data-find-replace>替换</button><button type="button" data-find-all>全部替换</button><span data-find-status role="status"></span><button type="button" data-find-close aria-label="关闭查找">×</button>'
+  return '<label>查找<input data-find-query aria-label="查找查询文本"></label><label data-replace-row>替换<input data-find-replacement aria-label="替换为"></label><button type="button" class="btn icon sm" data-find-next title="下一处" aria-label="下一处">' + svgIcon('chevronDown') + '</button><button type="button" data-find-replace>替换</button><button type="button" data-find-all>全部替换</button><span data-find-status role="status"></span><button type="button" data-find-close aria-label="关闭查找">×</button>'
 }
 
 /** HTML 文本转义（编辑器浮层与查找面板共用） */

@@ -49,6 +49,8 @@ button {
 button:hover:not(:disabled) { background: var(--wash); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 button:active:not(:disabled) { transform: scale(0.97); background: var(--wash); }
 button:disabled { opacity: 0.4; cursor: default; }
+/* 图标按钮按 .pk-iconbtn 的 24/28px 档位定尺寸，不吃裸 button 的最小高度与左右内边距 */
+button.pk-iconbtn { min-height: 0; padding: 0; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #fff); }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #000); border-color: color-mix(in srgb, var(--accent) 86%, #000); }
 button.danger { color: var(--danger-c); border-color: color-mix(in srgb, var(--danger-c) 45%, var(--line)); }
@@ -144,7 +146,7 @@ fieldset label, .check { display: flex; align-items: center; gap: 7px; font-size
 .gen-actions { display: flex; gap: 8px; }
 .gen-actions .primary { flex: 1.4; }
 .gen-actions button { flex: 1; }
-.board-head button { min-height: 26px; }
+.board-head button:not(.pk-iconbtn) { min-height: 26px; }
 #error { color: var(--danger-c); font-size: 11px; line-height: 1.6; min-height: 1em; }
 
 /* —— 展示板 —— */
@@ -154,9 +156,9 @@ fieldset label, .check { display: flex; align-items: center; gap: 7px; font-size
   border-bottom: 1px solid var(--line);
 }
 .board-head h2 { font-size: 13px; font-weight: 600; margin-right: 2px; }
-.board-head button { font-size: 11px; padding: 4px 10px; }
+.board-head button:not(.pk-iconbtn) { font-size: 11px; padding: 4px 10px; }
 .secret-result-tools { margin-inline-start: auto; }
-.board-head .secret-result-tools button { min-height: 24px; padding: 2px 6px; }
+.board-head .secret-result-tools button:not(.pk-iconbtn) { min-height: 24px; padding: 2px 6px; }
 .board-scroll { flex: 1; overflow: auto; min-height: 0; }
 
 .results { display: flex; flex-direction: column; }
@@ -177,7 +179,8 @@ fieldset label, .check { display: flex; align-items: center; gap: 7px; font-size
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; flex: 1;
   word-break: break-word;
 }
-.secret-row .action { font-size: 10px; color: var(--faint); flex: none; }
+.secret-row .action { color: var(--faint); flex: none; display: inline-flex; align-items: center; }
+.secret-row .action svg { display: block; }
 .recent { border-top: 1px solid var(--line); }
 .recent summary {
   display: flex; align-items: center; gap: 8px; padding: 10px 18px;
@@ -187,8 +190,8 @@ fieldset label, .check { display: flex; align-items: center; gap: 7px; font-size
 .recent summary::before { content: "▸"; transition: transform var(--speed); }
 .recent[open] summary::before { transform: rotate(90deg); }
 .recent summary:hover { color: var(--text); }
-.recent summary #clear-history { margin-left: auto; min-height: 22px; padding: 1px 8px; font-size: 10.5px; border-radius: calc(var(--radius) - 4px); }
-.recent summary #clear-history:hover { color: var(--danger-c); border-color: color-mix(in srgb, var(--danger-c) 40%, transparent); background: color-mix(in srgb, var(--danger-c) 7%, transparent); }
+/* 清空历史是图标按钮：只保留贴右，尺寸交给 .pk-iconbtn--sm */
+.recent summary #clear-history { margin-left: auto; }
 .recent .secret-row { padding: 8px 18px; }
 .recent .secret { font-size: 12.5px; }
 .empty { padding: 20px 12px; color: var(--muted); line-height: 1.7; text-align: center; font-size: 12px; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { Card } from './HomePage.jsx'
 import { Empty } from './widgets.jsx'
@@ -43,7 +44,7 @@ export function CollectPage({ params, onOpenVod, onBack }) {
     <div className="tb-empty-page">
       {onBack ? (
         <div className="tb-section-title" style={{ marginTop: 0 }}>
-          <button className="pk-btn pk-btn-sm" onClick={onBack}>← 返回</button>
+          <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
           <span>「{keyword}」搜索结果</span>
           {searching
             ? <span className="tb-more">搜索中…（{doneCount} 站已返回）</span>

@@ -371,10 +371,18 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-fab:hover { transform: scale(1.06); color: var(--accent, #4772bf); }
 
 .db-app .pk-tool-settings { --wash: var(--surface-2, Canvas); --line: var(--border, #7f898933); }
+/* kit 的 .pk-set-row 把控制列压到 min(46%, 210px)：右侧标签列留出大片空白，
+ * 四段纹理控件和四张主题卡却挤在 210px 里。画板的控件本身是横向排布
+ * （主题卡 2×2、纹理 4 段、滑块带数值），控制区更需要宽度，这里把比例调成
+ * 标签 : 控件 ≈ 1 : 1.6，只在画板内生效。 */
+.db-app .pk-tool-settings .pk-set-row { grid-template-columns: minmax(0, 1fr) minmax(0, min(62%, 340px)); }
 .db-settings-control { display: flex; align-items: center; gap: 10px; width: 100%; }
-.db-settings-control .pk-segmented { flex: 1; width: 100%; flex-wrap: wrap; }
+/* 四段「横线/方格/点阵/无」用默认 12px 内边距合计已超列宽，会折成两行。
+ * 收紧到 8px 并禁用折行，四段保持一行；40px 刚好容纳两个汉字，窄窗下不贴边。 */
+.db-settings-control .pk-segmented { flex: 1; width: 100%; flex-wrap: nowrap; }
 .db-settings-control .pk-segmented .pk-segmented-item {
-  flex: 1; display: inline-flex; align-items: center; justify-content: center;
+  flex: 1 1 40px; min-width: 40px; padding-inline: 8px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .db-settings-control .pk-slider { flex: 1; }
 .db-settings-value { width: 38px; flex: none; text-align: right; color: var(--muted); font-size: 12px; }

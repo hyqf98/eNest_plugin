@@ -3,13 +3,18 @@
  * 数据归一化 / 排序 / 拖拽排序管线与原版逐行等价。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, MoreMenu } from '../ui/index.jsx'
+import { Button, MoreMenu, Dialog, DialogContent, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
 import { registerTodosMcp } from '../js/mcp.mjs'
 
 const KEY = 'todos_v2'
 const LABELS = { all: '全部', today: '今天', important: '重要', done: '已完成', archived: '归档' }
 const EMPTY_VIEWS = { all: '暂无待办', today: '今天没有到期任务', important: '暂无重要任务', done: '暂无已完成任务', archived: '暂无归档任务' }
+
+/** 新增任务的 + 图标：与 .pk-iconbtn 的 1.8 描边同规格，不引共享包避免多一层依赖。 */
+const PLUS_HTML = {
+  __html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+}
 
 const uid = () => globalThis.crypto.randomUUID()
 const today = () => {
@@ -48,7 +53,6 @@ export function App() {
   const [tasks, setTasks] = useState([])
   const [lists, setLists] = useState(['收件箱'])
   const [query, setQuery] = useState('')
-  const [newTaskText, setNewTaskText] = useState('')
   const [view, setView] = useState('all')
   const [list, setList] = useState('全部清单')
   const [selectedId, setSelectedId] = useState('')
@@ -56,9 +60,12 @@ export function App() {
   const [undoSnapshot, setUndoSnapshot] = useState(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [saveState, setSaveState] = useState('已保存')
   const [dayStats, setDayStats] = useState({ doneToday: 0, totalToday: 0 })
   const [listFormOpen, setListFormOpen] = useState(false)
+  /** 新增任务弹框：文本 + 目标清单。中间那条常驻输入框已移除。 */
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [composerText, setComposerText] = useState('')
+  const [composerList, setComposerList] = useState('')
   const [settings, setSettings] = useState({ showCompleted: false, defaultView: 'all' })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mode, setMode] = useState(() => api?.getLaunchMode?.() || 'shell')
@@ -94,7 +101,8 @@ export function App() {
     return () => { binding.destroy(); navBindingRef.current = null }
   }, [navCollapsed, mode])
 
-  const newTaskRef = useRef(null)
+  /** onEnter 在 addTask 之前注册，用 ref 取最新实现，避免把 effect 依赖拉长。 */
+  const addTaskRef = useRef((text) => {})
   const listNameRef = useRef(null)
   const tasksRef = useRef(null)
   const detailRef = useRef(null)
@@ -151,16 +159,13 @@ export function App() {
     return 0
   }, [])
 
-  /** 持久化（等价原 persist：立即写、状态条反馈） */
+  /** 持久化：立即写盘。界面不再显示「保存中/已保存」状态；失败走 toast。 */
   const persist = useCallback(async (snapshot) => {
     const kit = kitRef.current
     if (!kit || !stateRef.current.ready) return
-    setSaveState('保存中…')
     try {
       await kit.save(KEY, { version: 2, tasks: snapshot.tasks, lists: snapshot.lists })
-      setSaveState('已保存')
     } catch (e) {
-      setSaveState('保存失败 · 点击重试')
       kit.toast(e.message, 'error')
     }
   }, [])
@@ -197,21 +202,24 @@ export function App() {
     setUndoSnapshot({ tasks: stateRef.current.tasks, lists: stateRef.current.lists })
   }, [])
 
-  /** 添加任务（等价原 composer onsubmit） */
+  /** 添加任务；listOverride 来自新增弹框的清单选择，缺省沿用当前视图的清单。 */
   const addTask = useCallback(
-    (text) => {
+    (text, listOverride) => {
       if (!stateRef.current.ready) return
       const trimmed = text.trim()
       if (!trimmed) return
-      const t = normalize({ id: uid(), text: trimmed, list: stateRef.current.list === '全部清单' ? '收件箱' : stateRef.current.list })
+      const target = listOverride || (stateRef.current.list === '全部清单' ? '收件箱' : stateRef.current.list)
+      const t = normalize({ id: uid(), text: trimmed, list: target })
       checkpoint()
       setTasks((prev) => [t, ...prev])
       setSelectedId(t.id)
       setView('all')
-      saveNow([t, ...stateRef.current.tasks])
+      if (!stateRef.current.lists.includes(target)) setLists((prev) => [...prev, target])
+      saveNow([t, ...stateRef.current.tasks], stateRef.current.lists.includes(target) ? undefined : [...stateRef.current.lists, target])
     },
     [checkpoint, saveNow],
   )
+  addTaskRef.current = addTask
 
   /** 勾选完成（等价原 toggle） */
   const toggle = useCallback(
@@ -537,10 +545,8 @@ export function App() {
     api?.onEnter?.(async ({ payload }) => {
       await initializedRef.current
       const text = typeof payload === 'string' ? payload : payload?.type === 'text' ? payload.text : ''
-      if (text) {
-        setNewTaskText(text.slice(0, 500))
-        newTaskRef.current?.focus()
-      }
+      // 带文本进入（如 Quick 里「加待办 xxx」）直接建任务，不再往输入框里塞。
+      if (text) addTaskRef.current(text.slice(0, 500))
     })
     api?.onBeforeClose?.(async () => {
       await initializedRef.current
@@ -825,21 +831,6 @@ export function App() {
   return (
     <>
       <header className="shell-only">
-        <div className="progress-wrap" title="今日完成度">
-          <div className="progress-track">
-            <div className="progress-fill" id="day-fill" style={{ width: pct + '%' }}></div>
-          </div>
-          <span className="progress-label" id="day-label">
-            {totalToday ? (
-              <>
-                今日 <b>{doneToday}</b>/{totalToday}
-              </>
-            ) : (
-              '今日 0/0'
-            )}
-          </span>
-        </div>
-        <span className="grow"></span>
         <input
           className="search"
           id="search"
@@ -888,8 +879,10 @@ export function App() {
           }}>＋ 新建清单</button>
           <form id="list-form" hidden={!listFormOpen} onSubmit={submitListForm}>
             <input id="list-name" ref={listNameRef} placeholder="清单名称" maxLength={50} aria-label="新清单名称" />
-            <button className="pk-btn pk-btn-primary pk-btn-sm">创建</button>
-            <button type="button" id="cancel-list" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setListFormOpen(false)}>取消</button>
+            <div className="list-form-actions">
+              <button className="pk-btn pk-btn-primary pk-btn-sm">创建</button>
+              <button type="button" id="cancel-list" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setListFormOpen(false)}>取消</button>
+            </div>
           </form>
           {!compactNav && <>
             <hr />
@@ -915,37 +908,19 @@ export function App() {
                   )
                 })}
               </div>
+              {/* 新增入口收到筛选条末端：常驻输入框占掉了一整行，改成一个 + 图标，点开弹框填写。 */}
+              <div className="list-filters-tail">
+                <button type="button" id="composer-open" className="pk-iconbtn"
+                  aria-label="新增任务" title="新增任务" disabled={!ready}
+                  onClick={() => { setComposerList(list === '全部清单' ? '收件箱' : list); setComposerText(''); setComposerOpen(true) }}
+                  dangerouslySetInnerHTML={PLUS_HTML} />
+                {quick && <MoreMenu ariaLabel="待办操作" items={[
+                  { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
+                  { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
+                  { key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks },
+                ]} />}
+              </div>
             </div>
-            <form
-              className="composer"
-              id="composer"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!ready || !newTaskText.trim()) return
-                addTask(newTaskText)
-                setNewTaskText('')
-                newTaskRef.current?.focus()
-              }}
-            >
-              <input
-                className="pk-input"
-                id="new-task"
-                ref={newTaskRef}
-                autoComplete="off"
-                maxLength={500}
-                value={newTaskText}
-                onChange={event => setNewTaskText(event.target.value)}
-                placeholder="下一件要做的事…"
-                aria-label="新任务"
-                disabled={!ready}
-              />
-              <Button variant="primary" type="submit" disabled={!ready || !newTaskText.trim()}>添加</Button>
-              {quick && <MoreMenu ariaLabel="待办操作" items={[
-                { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) },
-                { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
-                { key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks },
-              ]} />}
-            </form>
           </div>
           <div
             id="tasks"
@@ -1065,7 +1040,6 @@ export function App() {
             }}>归档已完成</button>
           </div>
           <footer>
-            <span id="count">{ready ? `${rows.length} 条 · ${open.length} 待完成` : ''}</span>
             <button
               id="undo"
               className="pk-btn pk-btn-ghost pk-btn-sm"
@@ -1081,8 +1055,15 @@ export function App() {
             >
               撤销
             </button>
-            <Button id="save-state" variant="ghost" size="sm" hidden={!ready}
-              onClick={() => void persist(stateRef.current)}>{saveState}</Button>
+            {/* 今日完成度挪到底部居中：顶部那条常驻的统计条占掉了工具栏的视觉重心。 */}
+            <div className="progress-wrap" title="今日完成度" role="status">
+              <div className="progress-track">
+                <div className="progress-fill" style={{ width: pct + '%' }}></div>
+              </div>
+              <span className="progress-label">
+                今日 <b>{doneToday}</b>/{totalToday}
+              </span>
+            </div>
           </footer>
         </section>
         <aside className={`detail${detailOpen ? ' open' : ''}`} id="detail" ref={detailRef}>
@@ -1164,6 +1145,50 @@ export function App() {
           )}
         </aside>
       </div>
+      {/* 新增任务弹框：替代原来常驻在列表上方的输入框。 */}
+      <Dialog open={composerOpen} onOpenChange={(open) => { if (!open) setComposerOpen(false) }}>
+        <DialogContent className="pk-prompt todo-composer" aria-label="新增任务">
+          <DialogTitle>新增任务</DialogTitle>
+          <form
+            className="todo-composer-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!composerText.trim()) return
+              addTask(composerText, composerList || undefined)
+              setComposerOpen(false)
+              setComposerText('')
+            }}
+          >
+            <Input
+              autoFocus
+              aria-label="任务内容"
+              placeholder="下一件要做的事…"
+              maxLength={500}
+              value={composerText}
+              onChange={(e) => setComposerText(e.target.value)}
+            />
+            <label className="todo-composer-list">
+              <span>清单</span>
+              {/* 用原生 select：kit 的 upgradeSelects 会自动把它包成 pk-select-trigger。
+                  Radix Select 内部还会渲染一个隐藏的 native select，会被同一套升级逻辑
+                  再包一层，弹框里就会出现两个下拉。 */}
+              <select
+                aria-label="目标清单"
+                value={composerList || '收件箱'}
+                onChange={(e) => setComposerList(e.target.value)}
+              >
+                {['收件箱', ...lists].filter((v, i, a) => a.indexOf(v) === i).map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="todo-composer-actions">
+              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => setComposerOpen(false)}>取消</button>
+              <button type="submit" className="pk-btn pk-btn-primary pk-btn-sm" disabled={!composerText.trim()}>添加</button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

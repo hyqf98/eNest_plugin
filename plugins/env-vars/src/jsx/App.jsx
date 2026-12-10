@@ -5,6 +5,7 @@
  * 写操作把 settings 附带给后端。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, MoreMenu, Segmented, Switch } from '../ui/index.jsx'
 import { backend, demoMode } from '../js/backend.js'
 import { formatSize, formatWhen, originLabel, scopeLabel, tildePath } from '../js/format.js'
@@ -360,10 +361,13 @@ export function App() {
                       <span className="col-value" title={item.value}>{item.value || <span className="empty-value">（空）</span>}</span>
                       <span className="col-origin" title={item.origin ?? ''}>{originLabel(item)}</span>
                       <span className="col-actions pk-row-actions" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="sm" aria-label={`编辑 ${item.name}`}
-                          onClick={() => setDialog({ kind: 'edit', item })}>编辑</Button>
-                        <Button variant="ghost" size="sm" className="danger-ghost" aria-label={`删除 ${item.name}`}
-                          onClick={() => askDelete(item)}>删除</Button>
+                        {/* 行内编辑/删除改图标：两列文字按钮在 40px 行里把变量值挤窄，图标只占 48px。 */}
+                        <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label={`编辑 ${item.name}`}
+                          title={`编辑 ${item.name}`} onClick={() => setDialog({ kind: 'edit', item })}
+                          dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
+                        <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除 ${item.name}`}
+                          title={`删除 ${item.name}`} onClick={() => askDelete(item)}
+                          dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                       </span>
                     </div>
                     {expanded === index && (

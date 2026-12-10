@@ -5,6 +5,7 @@
  * 进程/服务/容器操作二次确认后带 confirmed:true。
  */
 import { createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { icon } from '../icons.js'
 
 const bytes = n => n == null ? '—' : n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`
 export const formatBytes = bytes
@@ -66,7 +67,7 @@ export function createDock(ctx) {
     const noMatches = !!(ctx.toolData.length && q)
     dock.querySelector('.wb-tool-status').textContent = `${data.length} 项${ctx.lastSample?.platform ? ' · ' + platformLabel(ctx.lastSample.platform) : ''}`
     if (ctx.tool === 'tunnels') {
-      body.innerHTML = `<div class="wb-table-actions"><button data-create-tunnel ${connected() ? '' : 'disabled'}>新建隧道</button></div>` + (data.length ? table(['方向', '本地端口', '目标', '操作'], data.map(x => `<tr><td>${x.direction === 'local' ? '本地转发' : '远程转发'}</td><td>${x.localPort}</td><td>${esc(x.remoteHost)}:${x.remotePort}</td><td><button data-close-tunnel="${esc(x.id)}">关闭</button></td></tr>`)) : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的隧道' : '暂无隧道'}</strong></div>`)
+      body.innerHTML = `<div class="wb-table-actions"><button data-create-tunnel ${connected() ? '' : 'disabled'}>新建隧道</button></div>` + (data.length ? table(['方向', '本地端口', '目标', '操作'], data.map(x => `<tr><td>${x.direction === 'local' ? '本地转发' : '远程转发'}</td><td>${x.localPort}</td><td>${esc(x.remoteHost)}:${x.remotePort}</td><td><button class="wb-icon-action" data-close-tunnel="${esc(x.id)}" title="关闭隧道" aria-label="关闭">${icon('close', { size: 14 })}</button></td></tr>`)) : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的隧道' : '暂无隧道'}</strong></div>`)
       body.querySelector('[data-create-tunnel]').onclick = newTunnel
       body.querySelectorAll('[data-close-tunnel]').forEach(b => b.onclick = safe(async () => { await request('tunnel.close', { id: b.dataset.closeTunnel }); await loadTool() })); return
     }

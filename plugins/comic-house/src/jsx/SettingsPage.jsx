@@ -66,7 +66,6 @@ export function SettingsPage() {
         <div className="ch-set-row">
           <div className="ch-set-info">
             <div className="ch-set-label">页面间距</div>
-            <div className="pk-muted ch-set-note">阅读时漫画页之间的留白</div>
           </div>
           <div className="ch-set-control">
             <input
@@ -81,7 +80,6 @@ export function SettingsPage() {
         <div className="ch-set-row">
           <div className="ch-set-info">
             <div className="ch-set-label">向后预加载</div>
-            <div className="pk-muted ch-set-note">阅读时预先下载后续页数</div>
           </div>
           <div className="ch-set-control">
             <input
@@ -154,7 +152,6 @@ export function SettingsPage() {
         <div className="ch-set-row">
           <div className="ch-set-info">
             <div className="ch-set-label">缓存总量上限</div>
-            <div className="pk-muted ch-set-note">超过后按最旧整部自动清理</div>
           </div>
           <div className="ch-set-control">
             <input
@@ -184,7 +181,6 @@ export function SettingsPage() {
         <div className="ch-set-row">
           <div className="ch-set-info">
             <div className="ch-set-label">历史上限</div>
-            <div className="pk-muted ch-set-note">超过后自动淘汰最早的记录</div>
           </div>
           <div className="ch-set-control">
             <input
@@ -196,7 +192,6 @@ export function SettingsPage() {
             <span className="pk-mono ch-set-value">{settings.historyLimit} 条</span>
           </div>
         </div>
-        <p className="pk-muted ch-note">收藏、历史、设置与源数据均通过宿主统一存储 API 持久化（storage.commit 原子提交），随插件数据迁移。</p>
       </section>
     </div>
   )

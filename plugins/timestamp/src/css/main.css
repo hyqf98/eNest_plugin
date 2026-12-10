@@ -35,6 +35,8 @@ button {
 button:hover { background: var(--wash); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { opacity: 0.45; cursor: default; }
+/* 图标按钮按 .pk-iconbtn 的 28px 方块定尺寸，不吃裸 button 的最小高度与内边距 */
+button.pk-iconbtn { min-height: 0; padding: 0; }
 button.danger { color: var(--time-danger); border-color: color-mix(in srgb, var(--time-danger) 45%, var(--line)); }
 button.danger:hover { background: color-mix(in srgb, var(--time-danger) 8%, transparent); }
 :focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -143,7 +145,8 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 
 .result-row.selected { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 2px 0 var(--accent); }
 .result-row .label { width: 126px; flex: none; font-size: 11px; color: var(--muted); }
 .result-row .value { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.result-row .copy-hint { margin-left: auto; font-size: 10px; color: var(--muted); opacity: 0; transition: opacity var(--speed); }
+.result-row .copy-hint { margin-left: auto; color: var(--muted); opacity: 0; transition: opacity var(--speed); display: inline-flex; align-items: center; }
+.result-row .copy-hint svg { display: block; }
 .result-row:hover .copy-hint, .result-row.selected .copy-hint { opacity: 1; }
 
 /* —— 格式模板卡阵列 —— */

@@ -4,7 +4,7 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'password-book', family: 'collection', scope: '#root',
-  regions: { navigation: '.sidebar', toolbar: 'header', main: '.entries', status: 'footer' }
+  regions: { toolbar: '.pb-head', main: '.pb-list-pane', status: '.pb-foot' }
 })
 // MCP handler 注册：模块加载即注册（不等 onEnter，MCP 冷启动页面隐藏）
 import './js/mcp.mjs'

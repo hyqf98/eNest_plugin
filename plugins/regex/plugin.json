@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.regex",
   "name": "正则工作台",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "正则实时匹配高亮、捕获分组、替换预览、常用片段库与元字符速查。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,9 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.write"
-  ],
   "window": {
     "width": 860,
     "height": 560,

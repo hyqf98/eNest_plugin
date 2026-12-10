@@ -42,7 +42,6 @@ function fixture(options = {}) {
     async request(method, params) {
       controls.push({ method, params: structuredClone(params) })
       await options.beforeControl?.(method, params)
-      if (method === 'permission.authorize') { if (options.denied === params.permission) throw new Error('permission denied'); return true }
       if (method === 'secret.resolve') return 'private-fixture-password'
       if (method === 'files.resolve') return `/selected/${params.handleId}`
       if (method === 'files.pick') return [{ id: 'selected', name: 'fixture.sqlite', kind: 'file' }]
@@ -65,7 +64,7 @@ test('database distribution owns its adapter and requires the generic backend AP
   const manifest = JSON.parse(await readFile(new URL('../../plugin.json', import.meta.url), 'utf8'))
   assert.equal(manifest.version, '1.4.0')
   assert.equal(manifest.engines.enest, '>=0.2.2')
-  assert.ok(manifest.permissions.includes('backend.node'))
+  assert.ok(manifest.backend.entry)
   const source = await readFile(new URL('../../backend/facade.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /from ['"](?:electron|@main\/|@shared\/)/)
 })
@@ -102,9 +101,9 @@ test('raw database/import paths and unknown actions are rejected by plugin polic
   assert.equal(f.calls.length, 0)
 })
 
-test('permission denial does not invoke drivers or resolve secrets', async () => {
-  const f = fixture({ denied: 'net.database' })
-  await assert.rejects(f.facade.call('db.open', [{ driver: 'mysql', secretRef: 'denied' }]), /permission denied/)
+test('unknown methods do not invoke drivers or resolve secrets', async () => {
+  const f = fixture()
+  await assert.rejects(f.facade.call('db.unknownMethod', [{}]), /unknown database method/)
   assert.equal(f.calls.length, 0)
   assert.equal(f.controls.some(control => control.method === 'secret.resolve'), false)
   assert.equal(workbenchPermission('drivers.list'), null)
@@ -180,7 +179,7 @@ test('failing an activity grant closes the new driver and releases its token', a
   assert.ok(f.calls.some(call => call.method === 'dbClose'))
 })
 
-test('renderer adapter preserves a frozen host API, moves deadlines after consent, and stops blocked cancellation', async () => {
+test('renderer adapter preserves a frozen host API, keeps the authorize preflight out of the query deadline, and stops blocked cancellation', async () => {
   const calls = [], sentinel = { ui: true }
   let stops = 0, timedOut = false
   const host = Object.freeze({ ui: sentinel, backend: Object.freeze({
@@ -199,7 +198,7 @@ test('renderer adapter preserves a frozen host API, moves deadlines after consen
   assert.equal(calls[1].options.timeoutMs, 120_500)
   calls.length = 0; timedOut = true
   await assert.rejects(api.db.workbench({ action: 'cancel', input: { sessionKey: 'test' } }), /timed out/)
-  assert.equal(calls.length, 1, 'cancel must not wait on a blocked backend authorization preflight')
+  assert.equal(calls.length, 1, 'cancel must not wait on a blocked authorize preflight')
   assert.equal(calls[0].options.timeoutMs, 250)
   assert.equal(stops, 1)
   assert.equal(api.db.completion.suggest, api.db.completion)
@@ -222,7 +221,6 @@ test('native entry uses initialized owner identity, generational shutdown, bound
     messages.push(message)
     if (message.type !== 'host.request') return
     let data
-    if (message.method === 'permission.authorize') data = true
     if (message.method === 'secret.resolve') data = 'fixture-secret'
     if (message.method === 'activity.acquire') mock.activities.add(message.params.token)
     if (message.method === 'activity.release') mock.activities.delete(message.params.token)

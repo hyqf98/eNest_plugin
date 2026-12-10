@@ -60,6 +60,10 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+/* 上面的裸 button 基线给所有按钮加了 28px 最小高度，图标按钮按自己 24/28px 档位定高 */
+button.pk-iconbtn {
+  min-height: 0;
+}
 button[aria-pressed="true"] {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
@@ -217,7 +221,8 @@ footer {
   font-variant-numeric: tabular-nums;
 }
 #history-count:empty { display: none; }
-.history-head button {
+/* 文字按钮的紧凑尺寸；图标按钮自带尺寸，不参与这条 padding 覆盖 */
+.history-head button:not(.pk-iconbtn) {
   flex: none;
   min-height: 24px;
   padding: 2px 8px;
@@ -285,19 +290,14 @@ footer {
   max-width: 60%;
   font-size: 17px;
 }
-.record .pk-row-actions button {
+.record .pk-row-actions button:not(.pk-iconbtn) {
   min-height: 24px;
   padding: 2px 8px;
   font-size: 11px;
 }
+/* 收藏星标：未选中时也用强调色，选中态由 .pk-iconbtn[aria-pressed] 提供底色 */
 .record .star {
-  min-width: 50px;
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
-  background: transparent;
-}
-.record .star[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .record button:active:not(:disabled) { transform: scale(0.97); }
 footer {

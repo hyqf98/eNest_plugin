@@ -4,6 +4,7 @@ import { calculate, formatNumber, parseAssignment, isVariableName } from '../js/
 import { TooltipProvider, MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 const VARS_KEY = 'calculator.vars.v1'
 const KEYS = [
@@ -284,10 +285,11 @@ export function App() {
             />
             <div className="answer">
               <output id="result" aria-live="polite" className={result.error ? 'error' : ''}>{result.text}</output>
-              <button id="copy" type="button" disabled={result.value == null}
-                onClick={() => result.value != null && copy(fmt(result.value))}>复制结果</button>
+              <button id="copy" type="button" className="pk-iconbtn" disabled={result.value == null}
+                aria-label="复制结果" title="复制结果"
+                onClick={() => result.value != null && copy(fmt(result.value))}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
-            <p className="status" id="status">x = 5 赋值变量 · 10% 百分比 · 10 % 3 取模</p>
             <nav className="memory" aria-label="记忆操作">
               <button type="button" onClick={() => insert('Ans')}>Ans</button>
               <button type="button" onClick={() => insert('M')}>MR</button>
@@ -311,16 +313,15 @@ export function App() {
                   onClick={() => applyKey(key)}>{key}</button>
               ))}
             </div>
-            <div className="function-guide">
-              <span>sqrt / pow / abs</span><span>sin / cos / tan</span><span>ln / log / π / e / g</span>
-            </div>
           </div>
           <aside className="history">
             <div className="history-head">
               <h2 title="↑ ↓ 选择历史">计算记录</h2>
               <span id="history-count">{history.length ? String(history.length) : ''}</span>
-              <button id="favorites" type="button" aria-pressed={onlyFavorites}
-                onClick={() => { setOnlyFavorites((favorite) => !favorite); setSelected(-1) }}>收藏</button>
+              <button id="favorites" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-pressed={onlyFavorites}
+                aria-label="收藏" title="收藏"
+                onClick={() => { setOnlyFavorites((favorite) => !favorite); setSelected(-1) }}
+                dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
               <MoreMenu
                 ariaLabel="历史记录操作"
                 buttonClassName="pk-btn-sm"
@@ -343,7 +344,10 @@ export function App() {
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">{!history.length ? '暂无计算记录' : historySearch ? '没有匹配的记录' : '暂无收藏'}</strong>
                   <p className="pk-empty-hint">{!history.length ? '输入表达式并按 Enter 保存结果。' : historySearch ? '试试更短的表达式或结果。' : '收藏一条计算记录后，就能在这里找到。'}</p>
-                  {historySearch && history.length > 0 && <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" onClick={() => { setSearch(''); setSelected(-1) }}>清除搜索</button>}
+                  {historySearch && history.length > 0 && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
+                    aria-label="清除搜索" title="清除搜索"
+                    onClick={() => { setSearch(''); setSelected(-1) }}
+                    dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />}
                 </div>
               ) : (
                 records.map((r, i) => (
@@ -354,13 +358,18 @@ export function App() {
                       <span className="value" title={r.result}>{r.result}</span>
                     </button>
                     <span className="pk-row-actions">
-                      <button type="button" className="star" aria-pressed={r.favorite}
+                      <button type="button" className="pk-iconbtn pk-iconbtn--sm star" aria-pressed={r.favorite}
+                        aria-label={r.favorite ? '已收藏' : '收藏'} title={r.favorite ? '已收藏' : '收藏'}
                         onClick={() => {
                           const rows = historyRef.current.map((row) => row.id === r.id ? { ...row, favorite: !row.favorite } : row)
                           setHistory(rows)
                           void persist(rows)
-                        }}>{r.favorite ? '已收藏' : '收藏'}</button>
-                      <button type="button" onClick={() => copy(r.result)}>复制</button>
+                        }}
+                        dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+                      <button type="button" className="pk-iconbtn pk-iconbtn--sm"
+                        aria-label="复制" title="复制"
+                        onClick={() => copy(r.result)}
+                        dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
                     </span>
                   </article>
                 ))

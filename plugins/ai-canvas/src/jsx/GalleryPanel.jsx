@@ -4,6 +4,7 @@
  * 拖拽载荷是 assetId（application/x-ai-canvas-asset），节点侧直接接收。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button } from '../ui/index.jsx'
 import { loadGallery, deleteAsset, getAsset, renameAsset, assetPreviewUrl } from '../js/assets.mjs'
 
@@ -123,7 +124,8 @@ export function GalleryPanel({ onOpenImage, onClose, onChanged, askText }) {
         <span className="ac-gallerypanel-count">{items.length} 张</span>
         <span className="ac-gallerypanel-flex" />
         {selected.size > 0 && <Button size="sm" variant="danger" onClick={removeSelected}>删除选中 {selected.size}</Button>}
-        <button type="button" className="ac-insp-close" onClick={onClose}>收起</button>
+        <button type="button" className="ac-insp-close" onClick={onClose} aria-label="收起" title="收起"
+          dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </header>
       <div className="ac-gallerypanel-body">
         {items.length === 0 && (loading ? (
@@ -148,9 +150,6 @@ export function GalleryPanel({ onOpenImage, onClose, onChanged, askText }) {
           </section>
         ))}
       </div>
-      {items.length > 0 && <footer className="ac-gallerypanel-foot">
-        <span>拖到画布节点即可引入 · 双击名称重命名</span>
-      </footer>}
     </aside>
   )
 }

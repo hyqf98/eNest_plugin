@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { DownloadSimple, FolderOpen } from '@phosphor-icons/react'
+import { DownloadSimple, FolderOpen, ArrowUp } from '@phosphor-icons/react'
 import type { DetailData, ResourcePackage, ShareParseResult } from '../../shared/contracts'
 import { ErrorBar, Spinner } from '../../components/base'
 import { Glyph } from '../../components/Glyph'
@@ -96,8 +96,9 @@ export function PackageList({ detail, onDownload, downloadBusy }: {
         <>
           <div className="gh-pkg-head">
             <h3>资源</h3>
-            <button type="button" className="pk-btn pk-btn-sm" onClick={() => setStack(current => current.slice(0, -1))}>
-              <Glyph icon={FolderOpen} size={12} /><span>返回上级</span>
+            <button type="button" className="pk-btn pk-btn-sm gh-icon-btn" onClick={() => setStack(current => current.slice(0, -1))}
+              aria-label="返回上级" title="返回上级">
+              <Glyph icon={ArrowUp} size={14} />
             </button>
           </div>
           <nav className="gh-pkg-crumb" aria-label="文件夹路径">

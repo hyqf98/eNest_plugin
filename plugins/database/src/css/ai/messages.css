@@ -111,6 +111,16 @@
   cursor: pointer;
 }
 .dbai-iconbtn:hover { background: var(--dbai-hover); color: var(--dbai-text); }
+/* 纯图标形态：按钮里只有 SVG，按方形给盒子，图标尺寸固定，不随字号抖动 */
+.dbai-iconbtn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.dbai-iconbtn-icon .nav-icon { width: 14px; height: 14px; }
 .dbai-code-body {
   margin: 0;
   padding: 8px 10px;

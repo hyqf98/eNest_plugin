@@ -51,7 +51,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">编辑器自动换行</span>
-              <span className="pk-set-note">仅改变屏幕显示，不改动 JSON 文本。</span>
             </div>
             <div className="pk-set-control">
               <Switch

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.gantt",
   "name": "甘特图",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "项目计划甘特图：多计划管理、时间范围拖拽调整、进度、依赖连线、子任务与里程碑；支持导出 Excel 与 HTML。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -15,7 +15,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [],
   "features": [
     {
       "code": "main",

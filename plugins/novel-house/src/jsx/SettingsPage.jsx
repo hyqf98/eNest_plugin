@@ -88,7 +88,6 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">行距</div>
-            <div className="pk-muted nh-set-note">正文行高倍数</div>
           </div>
           <div className="nh-set-control">
             <input
@@ -103,7 +102,6 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">段间距</div>
-            <div className="pk-muted nh-set-note">段落之间的留白</div>
           </div>
           <div className="nh-set-control">
             <input
@@ -118,7 +116,6 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">版心宽度</div>
-            <div className="pk-muted nh-set-note">正文最大列宽</div>
           </div>
           <div className="nh-set-control">
             <input
@@ -133,7 +130,6 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">阅读底色</div>
-            <div className="pk-muted nh-set-note">自动沿用当前插件配色，也可只为阅读选择底色</div>
           </div>
           <div className="nh-set-control nh-theme-picker">
             {READER_THEMES.map(t => (
@@ -227,7 +223,6 @@ export function SettingsPage() {
         <div className="nh-set-row">
           <div className="nh-set-info">
             <div className="nh-set-label">历史上限</div>
-            <div className="pk-muted nh-set-note">超过后自动淘汰最早的记录</div>
           </div>
           <div className="nh-set-control">
             <input
@@ -239,7 +234,6 @@ export function SettingsPage() {
             <span className="pk-mono nh-set-value">{settings.historyLimit} 条</span>
           </div>
         </div>
-        <p className="pk-muted nh-note">书架、历史、设置与书源数据均通过宿主统一存储 API 持久化（storage.commit 原子提交），随插件数据迁移。</p>
       </section>
     </div>
   )

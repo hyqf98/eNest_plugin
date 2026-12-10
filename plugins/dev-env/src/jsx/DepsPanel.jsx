@@ -1,5 +1,6 @@
 /** 依赖页：全局依赖/工具表格，hover 删除 + 确认。 */
 import { useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { formatBytes } from '../js/format.js'
@@ -60,7 +61,10 @@ export function DepsPanel({ selected, cap, search, say }) {
           <span className="col-size">{formatBytes(dep.size)}</span>
           <span className="col-note muted">{dep.note ?? ''}</span>
           <span className="col-action row-actions">
-            <Button variant="ghost" size="sm" className="danger-text" disabled={busy} onClick={() => setPending(dep)}>删除</Button>
+            {/* 行内删除改图标：表格每行高度固定，文字按钮会把动作列撑宽、挤掉备注。 */}
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除 ${dep.name}`}
+              title={`删除 ${dep.name}`} disabled={busy} onClick={() => setPending(dep)}
+              dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
           </span>
         </div>
       ))}

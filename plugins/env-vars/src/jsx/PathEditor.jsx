@@ -1,5 +1,6 @@
 /** PATH 专用编辑器：每行一条、上移/下移/删除/新增；mac 附 /etc/paths 来源视图。 */
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button } from '../ui/index.jsx'
 import { originLabel } from '../js/format.js'
 
@@ -56,9 +57,13 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
             <span className="path-index mono">{index + 1}</span>
             <span className="path-entry mono" title={entry}>{entry}</span>
             <span className="path-row-actions pk-row-actions">
+              {/* 上移/下移原本就是箭头符号，保留；删除是行内动作，换成共享垃圾桶，
+                  三颗按钮宽度一致，长路径不会被挤成两行。 */}
               <Button variant="ghost" size="sm" aria-label="上移" disabled={index === 0} onClick={() => move(index, -1)}>↑</Button>
               <Button variant="ghost" size="sm" aria-label="下移" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>↓</Button>
-              <Button variant="ghost" size="sm" className="danger-ghost" aria-label="删除" onClick={() => remove(index)}>删除</Button>
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除第 ${index + 1} 条`}
+                title={`删除第 ${index + 1} 条`} onClick={() => remove(index)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </span>
           </div>
         ))}

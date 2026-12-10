@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.media-browser",
   "name": "媒体浏览",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "关联多个文件夹，树形浏览图片与视频：支持尼康 NEF 等相机 RAW、HEIC 与各类视频缩略图，拖拽整理、Shift 批量选择与批量删除。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,9 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "backend.node"
-  ],
   "window": {
     "width": 1200,
     "height": 760,

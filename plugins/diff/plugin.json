@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.diff",
   "name": "文本对比",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "双栏 LCS 行级对比、行内字符细化、差异导航计数、hex 字节对比与 unified diff 导出。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,10 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.write",
-    "clipboard.read"
-  ],
   "window": {
     "width": 920,
     "height": 600,

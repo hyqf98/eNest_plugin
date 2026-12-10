@@ -140,6 +140,22 @@ function mimeOf(url) {
   return 'image/png'
 }
 
+/** 斗图啦搜索页：卡片是 image_dtb，图片在 data-backup（与 src 同链） */
+/** 斗图啦搜索页：卡片是 image_dtb，图片在 data-backup（与 src 同链）。
+    不同主题必须给不同 URL，否则多主题合并去重后只剩一页的量，看不出真实规模。 */
+function fakeDoutulaHtml(page, word) {
+  const seed = [...(word || '')].reduce((sum, ch) => sum + ch.codePointAt(0), 0)
+  const start = (page - 1) * 72
+  const imgs = Array.from({ length: 72 }, (_, i) => {
+    const n = start + i
+    // 主题偏移 + 主题内偏移，保证跨主题不重复
+    const id = ((seed * 7 + n) % 999) + 1
+    const url = `https://doutupk.fake.local/${id}.${id % 4 === 0 ? 'gif' : 'jpg'}`
+    return `<img referrerpolicy="no-referrer" src="${url}" class="img-responsive image_dtb" data-backup="${url}" alt=" - ${word || '表情'}">`
+  }).join('')
+  return `<html><body><div class="picture-list">${imgs}</div></body></html>`
+}
+
 /* ---------------- net.fetch 模拟 ---------------- */
 
 /** 真实数据模式：浏览器直连（zhaoolee.com CORS 全开），模拟宿主 net.fetch 语义 */
@@ -169,8 +185,7 @@ async function realFetch(req) {
   return { status: res.status, headers: { 'content-type': res.headers.get('content-type') ?? '' }, body: text, streamed: false }
 }
 
-function resolveFixtureUrl(url) {
-  if (url.includes('catalog/index.json')) return { kind: 'json', value: catalogIndex() }
+function resolveFixtureUrl(url) {  if (url.includes('catalog/index.json')) return { kind: 'json', value: catalogIndex() }
   if (url.includes('catalog/search.json')) return { kind: 'json', value: catalogSearch() }
   if (url.includes('/search/bqb/keyword/')) {
     const word = decodeURIComponent(url.split('/keyword/')[1] || '')
@@ -189,6 +204,14 @@ function resolveFixtureUrl(url) {
   }
   const fakeImg = /sinaimg\.fake\.local\/(\d+)/.exec(url)
   if (fakeImg) return { kind: 'bytes', value: fakeImageBytes(Number(fakeImg[1]) - 1), contentType: mimeOf(url) }
+  // 斗图啦：搜索页带 type=photo&more=1，卡片类名 image_dtb
+  if (url.includes('doutula.com/search')) {
+    const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1)
+    const word = decodeURIComponent((/[?&]keyword=([^&]*)/.exec(url) ?? [])[1] ?? '')
+    return { kind: 'text', value: fakeDoutulaHtml(page, word), contentType: 'text/html' }
+  }
+  const dtlImg = /doutupk\.fake\.local\/(\d+)/.exec(url)
+  if (dtlImg) return { kind: 'bytes', value: fakeImageBytes(Number(dtlImg[1]) - 1), contentType: mimeOf(url) }
   const bqbImg = /\/(media|thumbs)\/(\d+)\./.exec(url)
   /* thumbs 实际是 canvas 生成的 PNG 字节，统一按 image/png 返回，避免 webp 声明与字节不符 */
   if (bqbImg) return { kind: 'bytes', value: fakeImageBytes(Number(bqbImg[2]) - 1), contentType: 'image/png' }
@@ -203,13 +226,16 @@ function fixtureFetch(req) {
   if (req.stream) {
     reqSeq += 1
     const reqId = `freq-${reqSeq}`
+    // json/text 都要先转成字符串再 base64：kind: 'json' 的 value 是对象，
+    // 直接 btoa 会得到 "[object Object]"（大索引走流式时就会这样）。
+    const textChunk = resolved.kind === 'bytes' ? null : resolved.kind === 'json' ? JSON.stringify(resolved.value) : resolved.value
     setTimeout(() => {
       for (const cb of chunkListeners) {
-        if (resolved.kind === 'bytes') {
+        if (textChunk === null) {
           /* 每块独立 base64（宿主语义），不做跨块切分 */
           cb({ reqId, chunk: bytesToBase64(resolved.value) })
         } else {
-          cb({ reqId, chunk: btoa(unescape(encodeURIComponent(resolved.value))) })
+          cb({ reqId, chunk: btoa(unescape(encodeURIComponent(textChunk))) })
         }
         cb({ reqId, chunk: '', done: true })
       }

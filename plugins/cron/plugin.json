@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.cron",
   "name": "Cron 工具",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "五/六域可视化构建、中文人性化描述、未来执行预览、预设库与 crontab 导出。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,9 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.write"
-  ],
   "window": {
     "width": 860,
     "height": 560,

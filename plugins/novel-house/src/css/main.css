@@ -249,6 +249,10 @@
 .nh-dock-tools { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 14px; flex: 0 0 auto; }
 .nh-dock-tools .pk-btn { background: var(--rhover); border-color: var(--rsurface-border); color: var(--rtext); }
 .nh-dock-tools .pk-btn:hover { background: var(--rhover); filter: brightness(1.08); }
+/* 上下章图标钮跟随阅读器配色（纸张/夜间/护眼各有自己的 --rtext） */
+.nh-dock-tools .pk-iconbtn { align-self: center; color: var(--rtext-dim); }
+.nh-dock-tools .pk-iconbtn:hover:not(:disabled) { background: var(--rhover); color: var(--rtext); }
+.nh-dock-tools .pk-iconbtn:disabled { opacity: .35; }
 .nh-zoom { display: flex; align-items: center; gap: 6px; }
 .nh-zoom-value { flex: 1; text-align: center; font-size: 12px; color: var(--rtext-dim); padding: 4px 0; border-radius: 6px; border: 0; background: transparent; }
 .nh-zoom-value:hover { background: var(--rhover); }

@@ -268,7 +268,6 @@ function ServicePanel() {
   const status = app.service
   const [toggling, setToggling] = useState(false)
   const running = status?.state === 'running'
-  const needsConsent = !!status?.enabled && status.state === 'failed' && status.error.includes('授权')
   const port = status?.address ? new URL(status.address).port : '36677'
 
   const toggle = async (next: boolean): Promise<void> => {
@@ -289,15 +288,10 @@ function ServicePanel() {
           <h3 className="pb-section-title">本机上传服务</h3>
           <span className={running ? 'pb-state is-on' : 'pb-state'}>{running ? '运行中' : status?.state === 'starting' ? '启动中' : status?.state === 'failed' ? '启动失败' : '未开启'}</span>
         </header>
-        <p className="pb-hint">
-          开启后在本机监听端口，兼容 PicList 的上传接口。Typora、Obsidian 等按 PicGo / PicList 配置的软件可以直接把图片传到这里。
-          服务不依赖插件页面：关掉页面或重启应用后仍会运行。
-        </p>
 
         <div className="pb-service-toggle">
           <div className="pb-service-toggle-text">
             <span className="pb-field-label">启用上传服务</span>
-            <span className="pb-field-hint">默认只监听本机 127.0.0.1，只有这台电脑上的软件能访问</span>
           </div>
           <Switch checked={!!status?.enabled} disabled={toggling} onCheckedChange={checked => { void toggle(checked) }} aria-label="启用上传服务" />
         </div>
@@ -312,11 +306,10 @@ function ServicePanel() {
         ) : null}
 
         {status?.error ? (
-          <p className="pb-form-error" role="alert">
-            {status.error}
-            {needsConsent ? <span className="pb-field-hint"> 到「插件设置 → 权限管理」里把「运行本机后端」与「在本机监听端口并提供常驻服务」设为允许。</span> : null}
-          </p>
+          <p className="pb-form-error" role="alert">{status.error}</p>
         ) : null}
+
+        <p className="pb-field-hint">上传的图片会进入「相册」，和手动上传的一样可以复制链接与删除。</p>
       </div>
 
       <div className="pb-card pb-service-api">
@@ -335,17 +328,7 @@ function ServicePanel() {
             <dd>探活，返回 <code>{'{"success":true,"result":"alive"}'}</code></dd>
           </div>
         </dl>
-        <p className="pb-field-hint">端口 {port}；被占用时服务会启动失败，不会自动换端口。</p>
-      </div>
-
-      <div className="pb-card pb-service-usage">
-        <header className="pb-card-head"><h3 className="pb-section-title">在外部软件里使用</h3></header>
-        <ol className="pb-steps">
-          <li><strong>Typora</strong>：偏好设置 → 图像 → 上传服务选「PicGo (app)」或自定义命令，上传地址填 <code>{status?.address || 'http://127.0.0.1:' + port}</code></li>
-          <li><strong>Obsidian</strong>：安装 Image auto upload 插件，上传服务选 PicGo (app)，接口地址同上</li>
-          <li><strong>其它软件</strong>：凡是支持 PicGo / PicList Server 的，都按同一地址配置</li>
-        </ol>
-        <p className="pb-field-hint">上传的图片会进入「相册」，和手动上传的一样可以复制链接与删除。</p>
+        <p className="pb-field-hint">端口 {port}</p>
       </div>
     </section>
   )

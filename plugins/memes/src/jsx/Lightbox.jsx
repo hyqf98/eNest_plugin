@@ -19,7 +19,8 @@ export function Lightbox({ item, isFavorite, onFavoriteChange, onClose, showToas
     setDataUrl(null)
     ;(async () => {
       try {
-        const url = await loadImageBytes(item.imageUrl)
+        // 点开大图是用户主动操作，插队拉原图，不排在缩略图预取后面。
+        const url = await loadImageBytes(item.imageUrl, { priority: true })
         if (alive) { setDataUrl(url); setState('done') }
       } catch {
         if (alive) setState('error')

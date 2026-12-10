@@ -2,6 +2,7 @@
  * MarkdownBlock.jsx — AI 消息的 markdown 渲染块：白名单标签、安全链接、代码高亮与 SQL 代码块复制。
  */
 import { createElement, Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { svgIcon } from '@db/icons.js'
 import { clipboardWrite } from '../../api.js'
 import { disposeChart } from './charts.mjs'
 import { chartKindOfLegacy, mountChartHolder, unmountChartHolder } from './legacyFence.mjs'
@@ -75,8 +76,8 @@ export function CodeBlock({ language = '', code, onOpenInEditor, streaming = fal
       <div className="dbai-code-head">
         <span className="dbai-code-lang">{language || '文本'}</span>
         <div className="dbai-code-actions">
-          <button type="button" className="dbai-iconbtn" disabled={streaming} onClick={() => void copy(code)}>{status || '复制'}</button>
-          {openSql && <button type="button" className="dbai-iconbtn" disabled={streaming} onClick={() => onOpenInEditor(code)}>在编辑器打开</button>}
+          <button type="button" className="dbai-iconbtn dbai-iconbtn-icon" disabled={streaming} onClick={() => void copy(code)} title="复制" aria-label="复制" dangerouslySetInnerHTML={{ __html: svgIcon('copy') }} />
+          {openSql && <button type="button" className="dbai-iconbtn dbai-iconbtn-icon" disabled={streaming} onClick={() => onOpenInEditor(code)} title="在编辑器打开" aria-label="在编辑器打开" dangerouslySetInnerHTML={{ __html: svgIcon('edit') }} />}
         </div>
         <span className="dbai-copy-status" role="status">{status}</span>
       </div>

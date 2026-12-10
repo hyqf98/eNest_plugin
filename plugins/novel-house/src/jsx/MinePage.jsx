@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadFavorites, removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { CoverImage } from './widgets.jsx'
@@ -45,7 +46,9 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
           历史{history.length ? ` · ${history.length}` : ''}
         </button>
         {tab === 'history' && history.length > 0 && (
-          <button className="pk-btn pk-btn-sm nh-danger nh-mine-clear" onClick={() => { if (confirm('清空全部阅读历史？')) void doClearHistory() }}>清空</button>
+          <button className="pk-iconbtn pk-iconbtn--sm nh-mine-clear" data-tone="danger" aria-label="清空" title="清空"
+            onClick={() => { if (confirm('清空全部阅读历史？')) void doClearHistory() }}
+            dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         )}
       </div>
 
@@ -72,7 +75,6 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
         ) : (
           <div className="pk-empty-state">
             <strong className="pk-empty-title">书架暂无收藏</strong>
-            <p className="pk-empty-hint">点击书籍卡片或详情页的收藏按钮，即可添加。</p>
           </div>
         )
       ) : (

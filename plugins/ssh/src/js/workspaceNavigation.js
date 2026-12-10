@@ -1,16 +1,7 @@
 /** Navigation owns only presentation. Collapsing a pane never changes a live SSH session. */
-export const sidebarWidth = value => Math.max(220, Math.min(360, Number(value) || 240))
+import { icon } from './icons.js'
 
-const paths = {
-  connections: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/>',
-  terminal: '<path d="m5 6 6 6-6 6m9 0h5"/>',
-  files: '<path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-  resources: '<path d="M4 19V9m8 10V4m8 15v-7"/>',
-  history: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v5l3 2"/>',
-  snippets: '<path d="m8 5-5 7 5 7m8-14 5 7-5 7m-3-16-2 20"/>',
-  settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
-}
-const icon = key => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]}</svg>`
+export const sidebarWidth = value => Math.max(220, Math.min(360, Number(value) || 240))
 
 export function createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings, onLayout }) {
   const store = bridge.store, sidebar = app.querySelector('#sidebar'), rail = app.querySelector('#side-rail')
@@ -22,7 +13,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
   let width = sidebarWidth(store.state.ui.sidebarWidth)
   rail.setAttribute('role', 'navigation'); rail.setAttribute('aria-label', 'SSH 工作区导航')
   const railButton = ([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id === 'library' ? 'snippets' : id)}</button>`
-  rail.innerHTML = [['connections','连接'],['terminal','终端'],['files','文件'],['resources','资源'],['library','命令库']].map(railButton).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(railButton).join('') + '<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">⋯</button>'
+  rail.innerHTML = [['connections','连接'],['terminal','终端'],['files','文件'],['resources','资源'],['library','命令库']].map(railButton).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(railButton).join('') + `<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">${icon('more')}</button>`
   rail.querySelector('[data-more]').onclick = event => { hideFlyouts(); bridge.showMoreMenu(event.currentTarget) }
   const navButtons = [...rail.querySelectorAll('[data-navigation]')], drawer = app.querySelector('#drawer'), historyButton = rail.querySelector('[data-navigation="history"]')
   historyButton.setAttribute('aria-controls', 'drawer')

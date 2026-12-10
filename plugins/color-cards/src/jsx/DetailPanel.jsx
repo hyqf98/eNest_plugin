@@ -8,6 +8,7 @@
  * 抽屉的遮罩是 App 里的独立元素 .cc-scrim，不在这里：抽屉带位移，放里面盖不住左侧网格。
  */
 import { useMemo, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, Segmented, Select } from '../ui/index.jsx'
 import {
   COLOR_BLIND_TYPES, contrastRatio, describePalette, harmony, readableTextColor, simulateColorBlindness
@@ -121,7 +122,9 @@ export function DetailPanel({
                 >
                   <span className="cc-swatch-chip" style={{ background: color }} aria-hidden="true" />
                   <span className="cc-swatch-value">{color.toUpperCase()}</span>
-                  <span className="cc-swatch-copy" aria-hidden="true">复制</span>
+                  {/* 悬停提示从「复制」两个字换成共享复制图标：整行本身就是一个复制按钮，
+                      文字在 36px 行里会把色值挤窄，图标不占额外宽度。 */}
+                  <span className="cc-swatch-copy" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
                 </button>
               </li>
             ))}

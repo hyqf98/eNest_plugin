@@ -613,15 +613,6 @@ export function CanvasStage(props) {
           </div>
         )
       })()}
-      {!transparent && tool !== 'select' && !spaceDown && (
-        <div className="db-toolhint">
-          {tool === 'pen' && '钢笔 · 右键快速切换工具 · 滚轮缩放 · 空格平移'}
-          {tool === 'highlighter' && '荧光笔 · 右键快速切换工具'}
-          {(tool === 'eraser') && '橡皮 · 划过擦除，图形/文字整删'}
-          {['rect', 'ellipse', 'line', 'arrow'].includes(tool) && '拖拽绘制 · Shift 约束比例/角度'}
-          {tool === 'text' && '点击画布输入文字 · 双击已有文字可编辑'}
-        </div>
-      )}
     </div>
   )
 }

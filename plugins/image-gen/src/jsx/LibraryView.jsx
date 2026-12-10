@@ -200,8 +200,8 @@ export function LibraryView({ records, topbar, onOpen, onAction, onCopy, onBulkD
           <button type="button" className="pk-btn pk-btn-sm" onClick={() => onBulkDownload([...selected])}>
             <DownloadIcon size={13} />下载
           </button>
-          <button type="button" className="pk-btn pk-btn-sm pk-btn-danger" onClick={() => onBulkDelete([...selected])}>
-            <TrashIcon size={13} />删除
+          <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除选中" aria-label="删除" onClick={() => onBulkDelete([...selected])}>
+            <TrashIcon size={14} />
           </button>
           <button type="button" className="ig-icon-btn" title="取消选择" aria-label="取消选择"
             onClick={() => setSelected(new Set())}>

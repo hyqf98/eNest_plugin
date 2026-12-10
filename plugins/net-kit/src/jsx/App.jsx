@@ -9,6 +9,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   DEFAULT_ENVS, EnvStore, envResolve, buildUrl,
   parseCurl, toCurl,
@@ -679,11 +680,17 @@ export function App() {
     const head = document.createElement('div')
     head.className = 'nk-dlg-head'
     const span = document.createElement('span'); span.textContent = `历史（最近 ${Math.min(history.items.length, HISTORY_LIMIT)} 条）`; head.append(span)
-    const clear = document.createElement('button'); clear.className = 'x pk-btn pk-btn-ghost pk-btn-sm'; clear.type = 'button'; clear.textContent = '清空'
+    const clear = document.createElement('button')
+    clear.className = 'pk-iconbtn pk-iconbtn--sm'
+    clear.type = 'button'
+    clear.setAttribute('aria-label', '清空历史')
+    clear.title = '清空历史'
+    clear.innerHTML = pkIcon('trash')
     clear.disabled = !history.items.length
     clear.addEventListener('click', () => { history.clear(); void persistAll(); rerender(); dlg.close() })
     const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.title = '关闭'; x.textContent = '✕'
     x.addEventListener('click', () => dlg.close())
+    // .x 自带 margin-left:auto，会把「清空 + 关闭」这一组一起推到右边，不需要额外占位元素。
     head.append(clear, x)
     const list = document.createElement('ul')
     list.className = 'nk-hist nk-dlg-body'
@@ -1319,7 +1326,8 @@ export function App() {
                       <input type="checkbox" checked={s.showTimestamp}
                         onChange={(e) => { s.showTimestamp = e.target.checked; rerender() }} />时间戳
                     </label>
-                    <button className="pk-btn pk-btn-ghost pk-btn-sm" type="button" onClick={() => { s.rx.clear(); rerender() }}>清空</button>
+                    <button className="pk-iconbtn pk-iconbtn--sm" type="button" aria-label="清空接收缓冲" title="清空接收缓冲"
+                      onClick={() => { s.rx.clear(); rerender() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                   </div>
                   <div className="nk-stream">
                     {!bytes.length && !decodeError ? <PanelEmpty title="暂无接收数据" /> : <div className="nk-viewer nk-viewer-plain">
@@ -1416,7 +1424,8 @@ export function App() {
                   <span className="nk-spacer"></span>
                   <button className="pk-btn pk-btn-ghost pk-btn-sm" type="button"
                     onClick={() => { s.wsPaused = !s.wsPaused; rerender() }}>{s.wsPaused ? '继续' : '暂停'}</button>
-                  <button className="pk-btn pk-btn-ghost pk-btn-sm" type="button" onClick={() => { s.wsFrames = []; rerender() }}>清空</button>
+                  <button className="pk-iconbtn pk-iconbtn--sm" type="button" aria-label="清空消息" title="清空消息"
+                    onClick={() => { s.wsFrames = []; rerender() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 </div>
                 <div className="nk-sse nk-sse-fill">
                   {!s.wsFrames.length && <PanelEmpty title="暂无消息" />}
@@ -1545,12 +1554,12 @@ export function App() {
 
       <footer className="nk-foot">
         <span id="foot-status">{foot}</span>
-        <span className="nk-foot-hint shell-only">出站连接由宿主代理 · 单插件 8 并发 · 收流 4MB 环形缓冲</span>
+        <span className="nk-foot-hint shell-only">出站连接由宿主代理</span>
       </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="网络调试设置" status={responsePrefs.status}>
         <SettingsGroup title="HTTP 响应">
-          <SettingsSwitch label="响应文本自动换行" note="仅影响文本视图，不改变下载内容、JSON 树或十六进制视图。"
+          <SettingsSwitch label="响应文本自动换行"
             checked={responsePrefs.value.wrapResponse} disabled={!responsePrefs.ready}
             onChange={(value) => void responsePrefs.setPreference('wrapResponse', value)} />
         </SettingsGroup>

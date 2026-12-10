@@ -105,8 +105,8 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
         </div>
         <div className="ig-lightbox-acts">
           {onCopyPrompt && item.prompt && (
-            <button type="button" className="ig-lb-btn" onClick={() => onCopyPrompt(item)}>
-              <CopyIcon size={13} />复制提示词
+            <button type="button" className="ig-lb-btn ig-lb-btn--icon" title="复制提示词" aria-label="复制提示词" onClick={() => onCopyPrompt(item)}>
+              <CopyIcon size={13} />
             </button>
           )}
           {onContinue && !isGif && (
@@ -115,8 +115,8 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
             </button>
           )}
           {onCopyImage && !isGif && (
-            <button type="button" className="ig-lb-btn" onClick={() => onCopyImage(item)}>
-              <CopyIcon size={13} />复制图片
+            <button type="button" className="ig-lb-btn ig-lb-btn--icon" title="复制图片" aria-label="复制图片" onClick={() => onCopyImage(item)}>
+              <CopyIcon size={13} />
             </button>
           )}
           {onDownload && (!isGif || item.assetId) && (
@@ -125,8 +125,8 @@ export function Lightbox({ items, index, onIndexChange, onClose, onContinue, onC
             </button>
           )}
           {onDelete && (
-            <button type="button" className="ig-lb-btn" onClick={() => onDelete(item)}>
-              <TrashIcon size={13} />删除
+            <button type="button" className="ig-lb-btn ig-lb-btn--icon" title="删除" aria-label="删除" onClick={() => onDelete(item)}>
+              <TrashIcon size={13} />
             </button>
           )}
         </div>

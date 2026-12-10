@@ -90,9 +90,8 @@ export function DetailView({ itemId }: { itemId: string }) {
     <div className="gh-detail">
       {/* 页头：与列表页的工具栏同高同基线（返回按钮 36px，下面同一条细线），所以从列表进详情时页头不会跳 */}
       <header className="gh-detail-head">
-        <button type="button" className="gh-detail-back" onClick={app.closeDetail} aria-label="返回列表">
+        <button type="button" className="gh-detail-back" onClick={app.closeDetail} aria-label="返回" title="返回">
           <Glyph icon={ArrowLeft} size={16} />
-          <span>返回</span>
         </button>
         <h2 className="gh-detail-head-title">{detail?.item.title || (loading ? '加载中…' : '详情')}</h2>
         {detail ? (
@@ -204,7 +203,6 @@ export function DetailView({ itemId }: { itemId: string }) {
               {isManualSource ? (
                 <div className="gh-pkg">
                   <h3 className="gh-detail-block-title">下载资源</h3>
-                  <p className="gh-detail-note">点击「打开下载页」将在浏览器中打开下载资源页面</p>
                   <button type="button" className="pk-btn pk-btn-primary gh-detail-page-btn" disabled={!downloadPageUrl} onClick={() => openExternal(downloadPageUrl)}>
                     <Glyph icon={ArrowSquareOut} size={14} /><span>打开下载页</span>
                   </button>

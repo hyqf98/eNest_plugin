@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.image-gen",
   "name": "AI 生图",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "对话式 AI 生图：多渠道接入 Images / Chat / Responses 三类协议，文生图与图生图会话流、提示词模板、生成记录预览库，一键下载与以图续作。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,11 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.fetch",
-    "backend.node",
-    "shell.openExternal"
-  ],
   "net": {
     "allowInsecure": true
   },

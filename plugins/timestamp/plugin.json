@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.timestamp",
   "name": "时间戳",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "时间戳与时区转换、多时区时钟、格式模板、批量转换、日期加减与时间差。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,9 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.write"
-  ],
   "window": {
     "width": 760,
     "height": 480,

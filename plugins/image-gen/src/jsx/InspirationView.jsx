@@ -25,7 +25,7 @@ import { CATEGORY_LABELS, CATEGORIES, pick, renderPrompt } from '../js/recipes.m
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { useMasonry } from '../js/useMasonry.js'
 import { Dialog, DialogContent, DialogOverlay, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/index.jsx'
-import { CheckIcon, CopyIcon, ExternalLinkIcon, LightbulbIcon, SearchIcon, TrashIcon, XIcon } from '../ui/icons.jsx'
+import { CheckIcon, CopyIcon, ExternalLinkIcon, LightbulbIcon, RotateIcon, SearchIcon, TrashIcon, XIcon } from '../ui/icons.jsx'
 
 const FILTERS = [
   { id: 'all', label: '全部' },
@@ -272,7 +272,7 @@ export function InspirationView({ topbar, onUsePrompt, onUseRecipe, onCopyPrompt
         </label>
         <span className="ig-insp-count">{loading ? '加载中…' : `${filtered.length} 条`}</span>
         {source !== MINE && (
-          <button type="button" className="ig-act-btn" disabled={loading} onClick={() => void load(true)}>刷新</button>
+          <button type="button" className="ig-act-btn ig-act-icon" title="刷新" aria-label="刷新" disabled={loading} onClick={() => void load(true)}><RotateIcon size={14} /></button>
         )}
         <ReferenceMenu toast={toast} />
       </div>
@@ -458,12 +458,12 @@ function DetailDialog({ detail, isRecipe, onClose, onUse, onUseRecipe, onCopy, o
         </div>
         <div className="ig-insp-detail-acts">
           {onDelete && (
-            <button type="button" className="ig-act-btn ig-act-danger" onClick={onDelete}><TrashIcon size={13} />删除</button>
+            <button type="button" className="ig-act-btn ig-act-icon ig-act-danger" title="删除" aria-label="删除" onClick={onDelete}><TrashIcon size={14} /></button>
           )}
           {detail.sourceUrl && !isRecipe && (
             <a className="ig-act-btn" href={detail.sourceUrl} target="_blank" rel="noreferrer"><ExternalLinkIcon size={13} />原帖</a>
           )}
-          <button type="button" className="ig-act-btn" onClick={onCopy}><CopyIcon size={13} />复制提示词</button>
+          <button type="button" className="ig-act-btn ig-act-icon" title="复制提示词" aria-label="复制提示词" onClick={onCopy}><CopyIcon size={14} /></button>
           <span className="ig-insp-detail-spacer" />
           <button type="button" className="pk-btn pk-btn-primary" onClick={submit}>
             <CheckIcon size={13} />带入输入框

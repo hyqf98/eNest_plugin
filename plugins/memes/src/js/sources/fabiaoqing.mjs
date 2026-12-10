@@ -24,8 +24,10 @@ function parseItems(html) {
     if (!url || !/^https?:\/\//.test(url)) continue
     if (!/\.(gif|png|jpe?g|webp)(\?|$)/i.test(url)) continue
     const title = decodeEntities(extractAttr(tag, 'title') || extractAttr(tag, 'alt') || '')
-    // 只取表情缩略/列表区，跳过站点 logo 等装饰图
-    if (!/(aliyuncs|alicdn|sinaimg|fabiaoqing|hdslb)/i.test(url)) continue
+    // 跳过站点 logo / 横幅等装饰图：只排除站点自己的静态素材域名，
+    // 其余图片域名一律放行。站点图片域名换过（sinaimg → img.soutula.com），
+    // 此前写死旧域名白名单会把搜索结果全过滤掉，页面一直显示「没有表情包」。
+    if (/static\.fabiaoqing\.com/i.test(url)) continue
     seq += 1
     items.push({
       id: `fbq:${seq}:${url}`,

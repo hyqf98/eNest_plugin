@@ -15,7 +15,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">新笔记颜色</span>
-              <span className="pk-set-note">仅应用于之后创建的笔记。</span>
             </div>
             <div className="pk-set-control">
               <Select

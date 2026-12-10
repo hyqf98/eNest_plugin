@@ -247,7 +247,8 @@ test('plugin, package and workspace lock all identify the same version', async (
   const manifest = JSON.parse(await readFile(new URL('plugin.json', root), 'utf8'))
   const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
   const lock = JSON.parse(await readFile(new URL('../../package-lock.json', root), 'utf8'))
-  assert.equal(manifest.version, '0.0.1')
+  // 只校验三处一致，不写死具体版本号：升版时不需要改这条断言。
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/)
   assert.equal(pkg.version, manifest.version)
   assert.equal(lock.packages['plugins/sketchbook'].version, manifest.version)
   assert.equal(manifest.contributes.homePages[0].entry, 'homes/sketchbook.html')

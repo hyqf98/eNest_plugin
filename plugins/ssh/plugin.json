@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.ssh",
   "name": "SSH管理",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "SSH 工作台：快速连接、终端提示、远程文件、三平台资源与进程端口、服务容器、传输和隧道",
   "author": "eNest Labs",
   "main": "index.html",
@@ -374,14 +374,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "notify",
-    "clipboard.write",
-    "fs.read",
-    "fs.write",
-    "sys.sshAgent",
-    "backend.node"
-  ],
   "window": {
     "width": 720,
     "height": 420,

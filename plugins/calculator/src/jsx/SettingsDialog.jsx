@@ -15,7 +15,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">显示有效数字</span>
-              <span className="pk-set-note">只影响显示和复制，不改变内部计算精度。</span>
             </div>
             <div className="pk-set-control">
               <Input
@@ -47,11 +46,11 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           </div>
           <div className="pk-set-row">
             <div className="pk-set-text">
-              <span className="pk-set-label">默认角度单位</span>
+              <span className="pk-set-label">启动时默认角度单位</span>
             </div>
             <div className="pk-set-control">
               <Select
-                ariaLabel="默认角度单位"
+                ariaLabel="启动时默认角度单位"
                 value={settings.angleUnit ?? 'rad'}
                 options={[{ label: '弧度 RAD', value: 'rad' }, { label: '角度 DEG', value: 'deg' }]}
                 onChange={(v) => set('angleUnit', v)}

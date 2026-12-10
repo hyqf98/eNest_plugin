@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowClockwise, CheckSquare, Copy, Image, Trash, X } from '@phosphor-icons/react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { useApp } from '../js/state'
 import * as api from '../js/api'
 import type { GalleryItem } from '../shared/contracts'
@@ -259,7 +260,10 @@ export function GalleryView() {
               {preview.width && preview.height ? preview.width + ' × ' + preview.height : ''}
               {preview.bytes ? ' · ' + formatBytes(preview.bytes) : ''} · {formatTime(preview.createdAt)}
             </span>
-            <Button size="sm" onClick={() => { void copyText([preview]) }}><Glyph icon={Copy} size={14} />复制</Button>
+            {/* 预览条上的复制是行内动作：换成共享图标，用 --sm 与右侧 24px 关闭钮等高。 */}
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制链接" title="复制链接"
+              onClick={() => { void copyText([preview]) }}
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             <Button size="sm" variant="ghost" onClick={() => setPreview(null)} aria-label="关闭"><Glyph icon={X} size={14} /></Button>
           </div>
         </div>

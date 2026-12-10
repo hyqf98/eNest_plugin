@@ -38,11 +38,11 @@ function UserMessage({ message, onCopy, onRecall }) {
       {message.prompt && <div className="ig-user-bubble">{message.prompt}</div>}
       <div className="ig-user-acts">
         {message.requestOptions?.outputFormat === 'gif' && <span className="ig-gif-note">GIF 动图</span>}
-        <button type="button" className="ig-act-btn" onClick={() => onCopy(message.prompt)}>
-          <CopyIcon size={12} />复制
+        <button type="button" className="ig-act-btn ig-act-icon" title="复制" aria-label="复制" onClick={() => onCopy(message.prompt)}>
+          <CopyIcon size={13} />
         </button>
-        <button type="button" className="ig-act-btn" onClick={() => onRecall(message)}>
-          <PencilIcon size={12} />重新编辑
+        <button type="button" className="ig-act-btn ig-act-icon" title="重新编辑" aria-label="重新编辑" onClick={() => onRecall(message)}>
+          <PencilIcon size={13} />
         </button>
       </div>
     </div>
@@ -77,8 +77,8 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
             <span className="ig-running-title">{message.requestOptions?.outputFormat === 'gif' ? '正在生成 GIF 动图' : '正在生成'}</span>
             <span className="ig-running-sub" aria-live="polite">{kb > 0 ? `${kb} KB` : '等待响应'}</span>
           </span>
-          <button type="button" className="ig-stop-btn" onClick={onStop} title="停止生成">
-            <SquareIcon size={11} strokeWidth={2.4} />停止
+          <button type="button" className="ig-stop-btn ig-stop-btn--icon" onClick={onStop} title="停止生成" aria-label="停止">
+            <SquareIcon size={11} strokeWidth={2.4} />
           </button>
         </div>
       </div>
@@ -160,6 +160,8 @@ function AssistantMessage({ message, prompt, onOpenImage, onImageAction, onRetry
       </div>
       {revisedOpen && message.revised && <div className="ig-revised-body">{message.revised}</div>}
       <div className="ig-result-acts">
+        {/* 这一排与「下载 / 重新生成 / 以此图继续」并排，两个复制动作图标相同会分不清，
+            所以保持文字；只有上方用户消息的悬停小工具条换成图标。 */}
         {promptToCopy && (
           <button type="button" className="ig-act-btn" title={message.revised ? '复制模型改写后的提示词' : '复制这条生成用的提示词'}
             onClick={() => onCopyPrompt(promptToCopy)}>
@@ -238,8 +240,7 @@ function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) 
       <span className="ig-welcome-mark" aria-hidden="true"><SparklesIcon size={22} /></span>
       <h1 className="ig-welcome-title">描述画面，生成图片</h1>
       <p className="ig-welcome-desc">
-        写清构图、光线和质感效果最好。<br className="ig-welcome-br" />
-        参考图可直接拖进窗口，或用 ⌘V 粘贴剪贴板里的图做图生图。
+        写清构图、光线和质感效果最好。
       </p>
       {hasProvider ? (
         <div className="ig-welcome-list">

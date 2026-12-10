@@ -9,6 +9,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import { logWarn } from '@enest/plugin-kit/log'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import '@enest/plugin-kit/tool-settings.css'
 import { fmtBytes, fmtTime, fmtRemain } from '../js/util.mjs'
 import { loadHistory, pushHistory, recordFromShare, historyLine, historyMeta } from '../js/history.mjs'
@@ -375,7 +376,7 @@ export function App() {
                   <path d="M10 32v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" />
                 </svg>
                 <p className="dz-title">把文件拖到这里</p>
-                <p className="dz-sub">仅本机局域网可见 · 6 位取件码门禁 · 到期自动关闭</p>
+                <p className="dz-sub">仅限本机局域网 · 6 位取件码</p>
                 <button id="pick-btn" type="button" className="btn primary"
                   onClick={(e) => { e.stopPropagation(); pickFiles() }}>选择文件</button>
               </div>
@@ -384,8 +385,10 @@ export function App() {
                   <li key={item.handleId}>
                     <span className="f-name" title={item.name}>{item.name}</span>
                     <span className="f-size">{fmtBytes(item.size)}</span>
-                    <button type="button" aria-label={`移除 ${item.name}`}
-                      onClick={() => removePicked(item.handleId)}>移除</button>
+                    <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
+                      aria-label={`移除 ${item.name}`} title={`移除 ${item.name}`}
+                      onClick={() => removePicked(item.handleId)}
+                      dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                   </li>
                 ))}
               </ul>
@@ -416,8 +419,10 @@ export function App() {
                   <div className="code-block">
                     <span className="field-label">取件码</span>
                     <span id="share-code" className="code-value pk-mono">{share.code}</span>
-                    <button id="copy-code" type="button" className="btn ghost"
-                      onClick={() => { void kitRef.current?.copy(share.code) }}>复制</button>
+                    <button id="copy-code" type="button" className="pk-iconbtn pk-iconbtn--sm"
+                      aria-label="复制" title="复制"
+                      onClick={() => { void kitRef.current?.copy(share.code) }}
+                      dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
                   </div>
                   <ul id="addr-list" className="addr-list pk-mono">
                     {urls.map((url) => (
@@ -493,17 +498,18 @@ export function App() {
                 placeholder="如：演示工作台" aria-label="设备自定义名称"
                 value={deviceName} onInput={onDeviceNameInput} />
             </div>
-            <p className="hint">仅用于历史记录与日志中辨识本机。</p>
           </div>
           <div className="panel history-panel">
             <div className="panel-head">
               <p className="block-title">分享历史</p>
-              <button id="clear-history" type="button" className="btn ghost sm" hidden={history.length === 0}
+              <button id="clear-history" type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={history.length === 0}
+                aria-label="清空" title="清空"
                 onClick={async () => {
                   setHistory([])
                   historyRef.current = []
                   await kitRef.current?.save('history', { v: 2, entries: [] }).catch((error) => { void logWarn('history', `清空历史保存失败：${error?.message ?? error}`) })
-                }}>清空</button>
+                }}
+                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </div>
             <ul id="history-list" className="history-list">
               {history.length === 0 && (

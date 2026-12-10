@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, saveSearchKeyword } from '../js/api.js'
 import { HomePage } from './HomePage.jsx'
 import { VodPage } from './VodPage.jsx'
@@ -8,18 +9,18 @@ import { ConfigPage, ListPage } from './ConfigPage.jsx'
 import { CloudPage } from './CloudPage.jsx'
 import { SearchBox } from './SearchBox.jsx'
 import { useKit } from './widgets.jsx'
-import { MoreMenu } from '../ui/index.jsx'
 
 const PlayerPage = lazy(() => import('./PlayerPage.jsx').then(module => ({ default: module.PlayerPage })))
 const LivePage = lazy(() => import('./LivePage.jsx').then(module => ({ default: module.LivePage })))
 const loadingPlayer = <div role="status">正在加载播放器…</div>
 
+/** 左侧导航：图标取自 kit 共享图标表，文字标签只在够宽时显示（CSS 收窄时只留图标）。 */
 const RAIL = [
-  { name: 'home', label: '首页' },
-  { name: 'vod', label: '分类' },
-  { name: 'live', label: '直播' },
-  { name: 'cloud', label: '网盘' },
-  { name: 'library', label: '我的' },
+  { name: 'home', label: '首页', icon: 'library' },
+  { name: 'vod', label: '分类', icon: 'grid' },
+  { name: 'live', label: '直播', icon: 'play' },
+  { name: 'cloud', label: '网盘', icon: 'folder' },
+  { name: 'library', label: '我的', icon: 'star' },
 ]
 
 /**
@@ -128,13 +129,34 @@ export function App() {
               type="button"
               className={`tb-rail-btn${activePage === item.name ? ' pk-active' : ''}`}
               aria-current={activePage === item.name ? 'page' : undefined}
+              aria-label={item.label}
+              title={item.label}
               onClick={() => setView({ name: item.name })}
-            >{item.label}</button>
+            >
+              <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(item.icon) }} />
+              <span className="tb-rail-label">{item.label}</span>
+            </button>
           ))}
-          {!player && <MoreMenu ariaLabel="影视仓更多操作" buttonClassName="tb-rail-more" items={[
-            { key: 'settings', label: '设置', onSelect: () => setView({ name: 'config' }) },
-            { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSites() } },
-          ]} />}
+          {/* 设置与刷新恢复成竖条上的独立图标按钮，不再收进「更多」 */}
+          <button
+            type="button"
+            className={`tb-rail-btn tb-rail-icon${view.name === 'config' ? ' pk-active' : ''}`}
+            aria-current={view.name === 'config' ? 'page' : undefined}
+            aria-label="设置"
+            title="设置"
+            onClick={() => setView({ name: 'config' })}
+          >
+            <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
+          </button>
+          {!player && <button
+            type="button"
+            className="tb-rail-btn tb-rail-icon"
+            aria-label="刷新当前页"
+            title="刷新当前页"
+            onClick={() => { setReloadSeq(s => s + 1); void refreshSites() }}
+          >
+            <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+          </button>}
         </div>
       </nav>
 

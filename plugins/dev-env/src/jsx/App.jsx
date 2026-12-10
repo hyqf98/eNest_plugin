@@ -41,7 +41,7 @@ export function App() {
   const [detail, setDetail] = useState(null)
   const [tab, setTab] = useState('deps')
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState({ text: isPreviewFixture() ? '演示数据（截图模式）' : '正在探测开发环境…', kind: '' })
+  const [status, setStatus] = useState({ text: '正在探测开发环境…', kind: '' })
   const [tasks, setTasks] = useState([]) // [{ taskId, label, lastLine, lines, running, ok, note }]
   const [addOpen, setAddOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -212,9 +212,7 @@ export function App() {
             onChange={(event) => setSearch(event.target.value)} />
           <SettingsGear onClick={() => setSettingsOpen(true)} />
           <MoreMenu label="⋯" ariaLabel="更多操作" items={[
-            { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
-            'sep',
-            { key: 'about', label: '说明', onSelect: () => say('dev-env 统一管理本机构建环境与包管理器（macOS / Windows）') }
+            { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() }
           ]} />
         </div>
       </header>
@@ -267,7 +265,7 @@ export function App() {
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="开发环境设置" status={display.status}>
         <SettingsGroup title="环境列表">
-          <SettingsSwitch label="显示未安装的环境" note="只影响列表，不更改环境探测或系统配置"
+          <SettingsSwitch label="显示未安装的环境"
             checked={display.value.showUnavailable} disabled={!display.ready}
             onChange={value => void display.setPreference('showUnavailable', value)} />
         </SettingsGroup>

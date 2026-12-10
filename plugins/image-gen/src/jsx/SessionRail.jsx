@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
-import { PencilIcon, PlusIcon, TrashIcon } from '../ui/icons.jsx'
+import { PencilIcon, PlusIcon, TrashIcon, MoreIcon } from '../ui/icons.jsx'
 
 function timeLabel(at) {
   if (!at) return ''
@@ -89,7 +89,8 @@ export function SessionRail({ sessions, activeId, onSelect, onNew, onDelete, onR
                 <span className="ig-rail-more">
                   <MoreMenu
                     ariaLabel="会话操作"
-                    buttonClassName="ig-act-btn"
+                    buttonClassName="ig-act-btn ig-act-icon"
+                    label={<MoreIcon size={14} />}
                     items={[
                       { key: 'rename', label: '重命名', onSelect: () => setRenamingId(s.id) },
                       { key: 'delete', label: '删除会话', danger: true, onSelect: () => onDelete(s.id) }

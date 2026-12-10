@@ -1,15 +1,13 @@
 /**
  * mcp.mjs —— 密码本 MCP 工具处理器注册
- * handler 键集合必须与 plugin.json contributes.mcpTools 完全一致（宿主注册握手
- * 逐一对比，不符即拒绝）。模块加载即注册，不等 onEnter——MCP 冷启动页面是
- * 隐藏的。handler 复用与 UI 相同的 store 层（storage + vault）。
+ * handler 键集合必须与 plugin.json contributes.mcpTools 完全一致（宿主注册握手逐一对比，
+ * 不符即拒绝）。模块加载即注册，不等 onEnter——MCP 冷启动页面是隐藏的。
+ * handler 复用与 UI 相同的 store 层（KV 密文 + 主密钥）。
  * demo 模式（window.__preview）下 fixture 的 registerHandlers 是 no-op proxy，
  * 本模块仍可安全加载并注册（不产生真实副作用）。
  */
-import { backend, isDemo } from './backend.js'
+import { backend } from './backend.js'
 import * as store from './store.js'
-
-const REF_ONLY = /^sv:/ // 条目内的 ref 不透传给 list 结果
 
 const ok = (text, structured) => ({
   content: [{ type: 'text', text }],
@@ -32,6 +30,12 @@ function text(value, max) {
   return String(value ?? '').slice(0, max)
 }
 
+function tagsArg(value) {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) throw new Error('tags 必须是字符串数组')
+  return [...new Set(value.filter(tag => typeof tag === 'string' && tag.trim()).map(tag => tag.trim().slice(0, 24)))].slice(0, 8)
+}
+
 function requireIdOrTitle(args) {
   const id = text(args.id, 64).trim()
   const title = text(args.title, 128).trim()
@@ -42,49 +46,50 @@ function requireIdOrTitle(args) {
   return target
 }
 
+/** 脱敏视图：绝不含密码与密文。 */
 function publicView(entry) {
-  // 绝不含 secretRef 与密码
-  const { id, title, site, username, category, notes, strength, updatedAt } = entry
-  return { id, title, site, username, category, notes, strength, updatedAt }
+  const { id, title, site, username, tags, notes, strength, updatedAt } = entry
+  return { id, title, site, username, tags, notes, strength, updatedAt }
 }
 
 const handlers = {
   list: wrap(async (args) => {
     await store.load()
     const keyword = text(args.keyword, 64).trim().toLowerCase()
+    const tag = text(args.tag, 24).trim()
     let entries = store.snapshot().entries
+    if (tag) entries = entries.filter(entry => entry.tags.includes(tag))
     if (keyword) {
-      entries = entries.filter(entry =>
-        [entry.title, entry.site, entry.username].some(field => String(field || '').toLowerCase().includes(keyword)))
+      entries = entries.filter(entry => [entry.title, entry.site, entry.username, ...entry.tags]
+        .some(field => String(field || '').toLowerCase().includes(keyword)))
     }
     entries = [...entries].sort((a, b) => b.updatedAt - a.updatedAt)
     const lines = entries.map((entry, index) =>
-      `${index + 1}. ${entry.title}${entry.site ? `（${entry.site}）` : ''} · ${entry.username} · ${entry.category} · 强度 ${entry.strength}`)
-    const head = keyword ? `关键词「${keyword}」命中 ${entries.length} 条` : `共 ${entries.length} 条`
+      `${index + 1}. ${entry.title}${entry.site ? `（${entry.site}）` : ''} · ${entry.username}${entry.tags.length ? ` · [${entry.tags.join(',')}]` : ''} · 强度 ${entry.strength}`)
+    const head = `共 ${entries.length} 条`
     return ok(entries.length ? `${head}：\n${lines.join('\n')}` : `${head}。`, {
       count: entries.length,
-      entries: entries.map(publicView)
+      entries: entries.map(publicView),
     })
   }),
 
   get: wrap(async (args) => {
     await store.load()
     const target = requireIdOrTitle(args)
-    if (!target.secretRef || !REF_ONLY.test(target.secretRef)) throw new Error('该条目没有可读取的密码')
-    const { secret } = await backend.revealSecret(target.secretRef)
-    if (typeof secret !== 'string' || !secret) throw new Error('密码解密失败，请检查系统密钥库')
+    const { password } = await store.revealPassword(target.id)
+    if (typeof password !== 'string' || !password) throw new Error('密码解密失败')
     const view = publicView(target)
     const textResult = [
       `标题：${view.title}`,
       view.site ? `站点：${view.site}` : '',
       `用户名：${view.username}`,
-      `密码：${secret}`,
-      `分类：${view.category}`,
+      `密码：${password}`,
+      view.tags.length ? `标签：${view.tags.join(', ')}` : '',
       view.notes ? `备注：${view.notes}` : '',
       `强度：${view.strength}`,
-      `更新时间：${new Date(view.updatedAt).toLocaleString('zh-CN')}`
+      `更新时间：${new Date(view.updatedAt).toLocaleString('zh-CN')}`,
     ].filter(Boolean).join('\n')
-    return ok(textResult, { ...view, password: secret })
+    return ok(textResult, { ...view, password })
   }),
 
   create: wrap(async (args) => {
@@ -101,11 +106,11 @@ const handlers = {
     const entry = await store.createEntry({
       title, username, password,
       site: text(args.site, 256).trim(),
-      category: text(args.category, 32).trim() || 'default',
+      tags: tagsArg(args.tags) || [],
       notes: text(args.notes, 1024),
-      strength
+      strength,
     })
-    return ok(`已创建条目「${entry.title}」（id：${entry.id}），密码已加密存入保险库。`, publicView(entry))
+    return ok(`已创建条目「${entry.title}」（id：${entry.id}），密码已加密保存。`, publicView(entry))
   }),
 
   update: wrap(async (args) => {
@@ -124,7 +129,7 @@ const handlers = {
       patch.username = username
     }
     if (args.site !== undefined) patch.site = text(args.site, 256).trim()
-    if (args.category !== undefined) patch.category = text(args.category, 32).trim() || 'default'
+    if (args.tags !== undefined) patch.tags = tagsArg(args.tags) || []
     if (args.notes !== undefined) patch.notes = text(args.notes, 1024)
     if (args.password !== undefined) {
       const password = text(args.password, 256)
@@ -140,8 +145,8 @@ const handlers = {
     await store.load()
     const target = requireIdOrTitle(args)
     await store.deleteEntry(target.id)
-    return ok(`已删除条目「${target.title}」，保险库中的密码已同步移除。`, { id: target.id, title: target.title })
-  })
+    return ok(`已删除条目「${target.title}」。`, { id: target.id, title: target.title })
+  }),
 }
 
 /** 模块加载即注册（MCP 冷启动页面隐藏，不能等 onEnter）；失败静默，页面加载后可重试 */
@@ -149,12 +154,10 @@ export function registerPasswordBookMcp() {
   const api = window.enest || window.zapi
   if (!api?.mcp?.registerHandlers) return Promise.resolve(false)
   return api.mcp.registerHandlers(handlers).then(() => true).catch((error) => {
-    // 注册失败时 AI 助手侧只表现为「没有这个工具」，插件侧原本毫无痕迹。
-    // 只记失败事实与错误文本，不碰任何密钥内容。
     try {
       void Promise.resolve(api.log?.write({
         level: 'warn', source: 'mcp',
-        message: `MCP 工具注册失败：${error?.message || error}`
+        message: `MCP 工具注册失败：${error?.message || error}`,
       })).catch(() => {})
     } catch { /* 旧宿主没有 log 桥 */ }
     return false

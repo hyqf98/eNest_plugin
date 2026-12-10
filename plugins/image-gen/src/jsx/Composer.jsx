@@ -9,8 +9,9 @@
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { SIZE_OPTIONS } from '../js/params.mjs'
+import { addImageFile, discardAttachment } from '../js/attachments.mjs'
 import { GIF_FRAME_COUNT, GIF_FRAME_DURATION_MS } from '../js/gifOutput.mjs'
-import { Input, Segmented } from '../ui/index.jsx'
+import { Input, Select } from '../ui/index.jsx'
 import {
   ArrowUpIcon, ChevronDownIcon, MinusIcon, PaperclipIcon, PlusIcon, SettingsIcon, SparklesIcon, SquareIcon, XIcon
 } from '../ui/icons.jsx'
@@ -26,6 +27,9 @@ export function Composer({
   templates, onOpenTemplateSettings,
   onPickFiles, onImageClick, toast, editMode,
   onOpenSettings, hasProvider, contextTools, historyPrompts = [],
+  /* 参考图编辑的说明文案（由 App 按渠道协议 + 模型算出来）：
+     支持时讲清「会用参考图」，不支持时直接说明为什么不能用。 */
+  modeHint = '',
   /* 外部请求聚焦输入框：「带入提示词」等操作后由 App 设置 { token, select?: [start, end] }。
      不在调用处直接 .focus()——那时输入框可能还没挂载（刚从灵感页切回来）；
      也不靠 requestAnimationFrame——窗口未获焦时它会被节流，实测 1.5s 内不触发。
@@ -54,12 +58,20 @@ export function Composer({
     if (range) ta.setSelectionRange(range[0], range[1])
   }, [focusRequest])
 
-  /* textarea 自动增高（1-6 行） */
+  /* 输入框随内容增高，超过上限（--ig-composer-max-h）后改为内部滚动。
+     先把 height 归零再读 scrollHeight，否则收缩时量到的是上一次的高度，永远变不矮。
+     行高 × 行数才是真实需要的高度：直接读 scrollHeight 在已有滚动条时会把它算进去。 */
   useEffect(() => {
     const ta = taRef.current
     if (!ta) return
     ta.style.height = 'auto'
-    ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`
+    const max = Number.parseInt(getComputedStyle(ta).getPropertyValue('--ig-composer-max-h'), 10) || 200
+    const next = Math.min(ta.scrollHeight, max)
+    ta.style.height = `${next}px`
+    // 内容超过上限时才允许在这块区域里滚动；否则滚轮应继续滚会话流。
+    const scrolling = ta.scrollHeight > max
+    ta.style.overflowY = scrolling ? 'auto' : 'hidden'
+    ta.classList.toggle('is-scroll', scrolling)
   }, [value])
 
   /* 模板菜单点外部关闭：原先只能再点一次按钮，容易漏掉 */
@@ -105,7 +117,8 @@ export function Composer({
     onSend()
   }
 
-  /* ⌘V 粘贴图片（clipboardData） */
+  /* ⌘V 粘贴图片（clipboardData）：每张先落插件私有资源，再进附件列表。
+     这样参考图在刷新/重开会话后还在，删附件时也删得掉对应文件。 */
   const onPaste = (event) => {
     const files = [...(event.clipboardData?.items ?? [])]
       .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
@@ -113,27 +126,31 @@ export function Composer({
       .filter(Boolean)
     if (!files.length) return
     event.preventDefault()
-    addFiles(files)
+    void addFiles(files)
   }
 
-  const addFiles = (files) => {
+  const addFiles = async (files) => {
     const room = MAX_ATTACHMENTS - attachments.length
     if (room <= 0) { toast(`最多 ${MAX_ATTACHMENTS} 张附件`); return }
     const take = files.slice(0, room)
     if (files.length > room) toast(`最多 ${MAX_ATTACHMENTS} 张附件，已忽略 ${files.length - room} 张`)
-    let pending = take.length
-    const next = [...attachments]
+    const added = []
     for (const file of take) {
-      const reader = new FileReader()
-      reader.onload = () => {
-        next.push({ id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, dataUrl: String(reader.result), name: file.name })
-        if (--pending === 0) onAttachmentsChange(next)
+      try {
+        added.push(await addImageFile(file))
+      } catch (error) {
+        toast(error?.message || '添加图片失败', 'error')
       }
-      reader.readAsDataURL(file)
     }
+    if (added.length) onAttachmentsChange([...attachments, ...added])
   }
 
-  const removeAttachment = (id) => onAttachmentsChange(attachments.filter(a => a.id !== id))
+  const removeAttachment = (id) => {
+    const target = attachments.find(a => a.id === id)
+    // 先清界面再删资源：删除失败不该把条目留在列表里点不动。
+    onAttachmentsChange(attachments.filter(a => a.id !== id))
+    if (target) void discardAttachment(target)
+  }
   const canSend = Boolean(value.trim() || attachments.length)
 
   return (
@@ -143,6 +160,9 @@ export function Composer({
           {contextTools && <div className="ig-composer-context">{contextTools}</div>}
           {attachments.length > 0 && (
             <div className="ig-composer-atts">
+              <span className="ig-att-mode" title={modeHint}>
+                {attachments.length > 1 ? `参考编辑 · ${attachments.length}` : '参考编辑'}
+              </span>
               {attachments.map(att => (
                 <div key={att.id} className="ig-att-chip">
                   <button type="button" className="ig-att-open" title={att.name || '附件'} aria-label="预览附件"
@@ -198,18 +218,14 @@ export function Composer({
               <PaperclipIcon size={16} />
             </button>
 
-            <Segmented className="ig-output-format" ariaLabel="输出类型" value={outputOptions.outputFormat}
-              options={OUTPUT_OPTIONS} onChange={outputFormat => setOutput({ outputFormat })} />
+            {/* 输出类型与尺寸都收成下拉：原先四段尺寸按钮并排会把这一行挤满，
+                加档位（4:3、16:9 等）后更放不下，下拉既能收住宽度也能继续扩档。 */}
+            <Select className="ig-foot-select ig-output-select" ariaLabel="输出类型"
+              value={outputOptions.outputFormat} options={OUTPUT_OPTIONS}
+              onChange={outputFormat => setOutput({ outputFormat })} />
 
-            <span className="ig-param-group" role="group" aria-label="尺寸">
-              {SIZE_OPTIONS.map(o => (
-                <button key={o.value} type="button"
-                  className={`ig-param-opt ${size === o.value ? 'active' : ''}`}
-                  aria-pressed={size === o.value}
-                  title={o.value === 'auto' ? '由模型决定尺寸' : o.value}
-                  onClick={() => onSizeChange(o.value)}>{o.label}</button>
-              ))}
-            </span>
+            <Select className="ig-foot-select ig-size-select" ariaLabel="尺寸"
+              value={size} options={SIZE_OPTIONS} onChange={onSizeChange} />
 
             <span className="ig-stepper" role="group" aria-label="生成数量">
               <button type="button" aria-label="减少数量" disabled={n <= 1} onClick={() => onNChange(n - 1)}>
@@ -271,7 +287,8 @@ export function Composer({
             <span id={gifHintId}>{hasProvider ? '当前渠道不支持 GIF 动图，切换渠道或改选静态图' : '请配置支持 GIF 动图的渠道'}</span>
             <ChevronDownIcon size={12} className="ig-composer-hint-arrow" />
           </button>
-        ) : !hasProvider && !contextTools && (
+        ) : !hasProvider && (
+          /* 渠道条常驻卡片顶部后，这里只在真的没有渠道时提示；contextTools 恒存在，不再当条件 */
           <button type="button" className="ig-composer-hint" onClick={onOpenSettings}>
             <SettingsIcon size={13} />
             还没有可用渠道，先添加一个才能生成

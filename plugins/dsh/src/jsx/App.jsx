@@ -156,7 +156,7 @@ function ShellView({ state, onGoSettings, autoStartRef, kernelGuide }) {
       <header className="shellbar">
         <span className={`dot${ready ? ' dot-ok' : booting ? ' dot-run' : error ? ' dot-err' : ''}`} />
         <span>DSH 完全体</span>
-        <span className="port">{web?.running && web?.port ? `127.0.0.1:${web.port}` : booting ? '启动中' : '已停止'}{web?.profile ? ` / ${web.profile}` : ''}</span>
+        <span className="port">{web?.running ? (web?.profile || '运行中') : booting ? '启动中' : '已停止'}</span>
         <span className="sep" />
         <button
           className="icon-btn" title={web?.running ? '停止服务' : '启动服务'} aria-label={web?.running ? '停止服务' : '启动服务'} disabled={Boolean(pending)}
@@ -172,11 +172,12 @@ function ShellView({ state, onGoSettings, autoStartRef, kernelGuide }) {
         <main className="guide">
           <section className="guide-card" aria-live="polite">
             <h1 className="guide-title">{!state.ready ? '正在检测 DSH 内核' : !state.runtime?.available ? '尚未找到可用内核' : booting ? '正在启动 DSH' : error ? 'DSH 启动未完成' : 'DSH 已停止'}</h1>
-            <p className="guide-text">{!state.runtime?.available ? '进入管理中心，检查内核安装与版本选择。' : booting ? '正在等待本地服务就绪，首次启动可能需要初始化 Profile。' : '启动将使用管理中心选择的 Profile。首选端口被占用时会自动换口。'}</p>
+            <p className="guide-text">{!state.runtime?.available ? '进入管理中心，检查内核安装与版本选择。' : booting ? '正在等待本地服务就绪，首次启动可能需要初始化 Profile。' : '启动将使用管理中心选择的 Profile。'}</p>
             {error && <pre className="guide-log dsh-error-text">{String(error).slice(-1600)}</pre>}
             <div className="guide-actions">
               <Button variant="primary" disabled={!state.ready || !state.runtime?.available || Boolean(pending) || state.webBooting} onClick={() => void run(error ? 'restart' : 'start', () => error ? window.DshState.restartWeb() : window.DshState.ensureWeb())}>{booting ? '启动中' : error ? '重新启动' : '启动服务'}</Button>
-              <Button onClick={onGoSettings}>管理中心</Button>
+              {/* 顶栏齿轮已常驻；只有完全没有内核时才在 guide 里补一个出口，有内核就不重复 */}
+              {!state.runtime?.available && <Button onClick={onGoSettings}>管理中心</Button>}
             </div>
           </section>
         </main>

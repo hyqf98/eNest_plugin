@@ -7,6 +7,7 @@ import { MAX_CITIES, roundTemp } from '../services/weatherModel.js'
 import { searchCities } from '../services/weather.js'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
 import { Cloud, Grip, Plus, Refresh, Search, X, ArrowUp, ArrowDown } from './icons.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 /** 城市行：拖把 + 名称 + 当前温度；拖拽排序，方向键微调 */
 function CityRow({ city, weather, active, error, onPick, onRemove, onMove, onDragStart, onDragOver, onDrop }) {
@@ -137,7 +138,9 @@ export function WeatherCard({ store, enabled, onEnabledChange }) {
           {currentError && !current && (
             <div className="wx-error">
               <span>{currentError}</span>
-              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => store.refresh(currentId)}><Refresh />重试</button>
+              {/* 错误条只有一行高，重试就是重新拉一次天气：改成图标，跟条内其他刷新动作一致。 */}
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => store.refresh(currentId)}
+                aria-label="重试" title="重试" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
             </div>
           )}
           {current && (

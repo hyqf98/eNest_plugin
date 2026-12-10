@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.chinese-calendar",
   "name": "中国日历",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "农历、节气、干支与黄历宜忌，法定节假日调休与倒数，多城市天气；Quick 小窗悬停查看当日信息。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,10 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.fetch",
-    "shell.openExternal"
-  ],
   "features": [
     {
       "code": "main",

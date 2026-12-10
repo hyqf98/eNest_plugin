@@ -32,7 +32,7 @@ export async function loadDialects() {
     if (!Array.isArray(list) || list.some(driver => typeof driver?.id !== 'string' || !driver.id || typeof driver.language !== 'string' || (driver.editor && typeof driver.editor !== 'object'))) throw new Error('无效的驱动目录')
     dialects = list
   } catch (error) {
-    failure = driverReadMessage(['PERM', 'permission-denied', 'needs-consent', 'interaction-required'].includes(error?.code) || /permission (?:denied|requires consent)/i.test(error?.message))
+    failure = driverReadMessage(['PERM', 'permission-denied', 'interaction-required'].includes(error?.code) || /permission denied/i.test(error?.message))
   }
   if (revision !== rt.driverLoadRevision) return false
   setDriverDirectory(dialects, failure)

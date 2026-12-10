@@ -1,9 +1,9 @@
-/** 右侧详情：字段逐行展示；密码默认掩码，「显示」调 backend.revealSecret，复制走 clipboard。 */
+/** 条目详情抽屉：字段展示 + 显示/复制密码（走 store.revealPassword）+ 编辑/删除。 */
 import { useEffect, useState } from 'react'
 import { Button } from '../ui/index.jsx'
-import { backend } from '../js/backend.js'
+import * as store from '../js/store.js'
 import { Icon } from './icons.jsx'
-import { StrengthBadge, relTime } from './EntryList.jsx'
+import { relTime } from './EntryList.jsx'
 
 const MASK = '••••••••'
 
@@ -11,101 +11,75 @@ const api = () => window.enest || window.zapi
 
 function Field({ label, mono, children, actions }) {
   return (
-    <div className="field-row">
-      <span className="field-label">{label}</span>
-      <span className={'field-value' + (mono ? ' mono' : '')}>{children}</span>
-      <span className="field-actions">{actions}</span>
+    <div className="pb-field">
+      <span className="pb-field-label">{label}</span>
+      <span className={'pb-field-value' + (mono ? ' mono' : '')}>{children}</span>
+      {actions ? <span className="pb-field-actions">{actions}</span> : null}
     </div>
   )
 }
 
-export function EntryDetail({ entry, categoryText, onEdit, onDelete, onCopy, toast }) {
+export function EntryDrawer({ entry, onClose, onEdit, onDelete, onCopy, toast }) {
   const [secret, setSecret] = useState('')
-  const [revealing, setRevealing] = useState(false)
   const [revealed, setRevealed] = useState(false)
+  const [revealing, setRevealing] = useState(false)
 
   useEffect(() => {
-    setSecret('')
-    setRevealed(false)
-    setRevealing(false)
+    setSecret(''); setRevealed(false); setRevealing(false)
   }, [entry?.id])
 
-  if (!entry) {
-    return (
-      <div className="pk-empty-state">
-        <p className="pk-empty-title">尚未选择条目</p>
-        <p className="pk-empty-hint">从左侧选择条目查看详情。</p>
-      </div>
-    )
-  }
+  if (!entry) return null
 
   const reveal = async () => {
     if (revealed) { setRevealed(false); setSecret(''); return }
-    if (!entry.secretRef) { toast('该条目没有存储密码', 'error'); return }
     setRevealing(true)
     try {
-      const { secret: text } = await backend.revealSecret(entry.secretRef)
-      setSecret(text)
-      setRevealed(true)
+      const { password } = await store.revealPassword(entry.id)
+      setSecret(password); setRevealed(true)
     } catch (error) {
       toast(error.message, 'error')
-    } finally {
-      setRevealing(false)
-    }
+    } finally { setRevealing(false) }
   }
 
   const copySecret = async () => {
-    if (!revealed) {
-      if (!entry.secretRef) { toast('该条目没有存储密码', 'error'); return }
-      try {
-        const { secret: text } = await backend.revealSecret(entry.secretRef)
-        onCopy(text, { excludeFromHistory: true })
-      } catch (error) {
-        toast(error.message, 'error')
-      }
-      return
-    }
-    onCopy(secret, { excludeFromHistory: true })
+    try {
+      const text = revealed ? secret : (await store.revealPassword(entry.id)).password
+      await api()?.clipboard?.writeText?.(text, { excludeFromHistory: true })
+      toast('密码已复制（不进剪贴板历史）', 'success')
+    } catch (error) { toast(error.message, 'error') }
   }
 
   return (
-    <section className="detail" aria-label={`条目详情 ${entry.title}`}>
-      <header className="detail-head">
-        <div className="detail-head-main">
+    <aside className="pb-drawer" role="dialog" aria-label={`条目详情 ${entry.title}`}>
+      <header className="pb-drawer-head">
+        <div className="pb-drawer-title">
           <h2>{entry.title}</h2>
-          <div className="detail-badges">
-            <StrengthBadge level={entry.strength} />
-            <span className="badge cat">{categoryText}</span>
+          <div className="pb-drawer-tags">
+            {entry.tags.map(name => <span className="pb-chip-xs" key={name}>{name}</span>)}
           </div>
         </div>
-        <div className="detail-head-actions">
-          <Button onClick={() => onEdit(entry)}>{Icon.edit(13)} 编辑</Button>
-          <Button variant="danger" onClick={() => onDelete(entry)}>{Icon.trash(13)} 删除</Button>
-        </div>
+        <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={onClose} aria-label="关闭详情" title="关闭">{Icon.close(14)}</button>
       </header>
-      <div className="detail-body">
-        <Field label="站点">{entry.site || '—'}</Field>
-        <Field label="用户名" mono>{entry.username || '—'}</Field>
-        <Field
-          label="密码" mono
-          actions={
-            <>
-              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void reveal()} disabled={revealing} title={revealed ? '隐藏' : '显示'}>
-                {revealed ? Icon.eyeOff() : Icon.eye()} {revealing ? '解密中…' : revealed ? '隐藏' : '显示'}
-              </button>
-              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void copySecret()} title="复制密码">{Icon.copy()} 复制</button>
-            </>
-          }
-        >
-          {revealed ? secret : MASK}
-        </Field>
+      <div className="pb-drawer-body">
+        <Field label="站点" mono>{entry.site || '—'}</Field>
+        <Field label="用户名" mono actions={
+          <button type="button" className="pk-iconbtn pk-iconbtn--sm" title="复制用户名" aria-label="复制用户名"
+            onClick={async () => { try { await api()?.clipboard?.writeText?.(entry.username); toast('用户名已复制', 'success') } catch (e) { toast(e.message, 'error') } }}>{Icon.copy()}</button>
+        }>{entry.username || '—'}</Field>
+        <Field label="密码" mono actions={
+          <>
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => void reveal()} disabled={revealing}
+              title={revealed ? '隐藏' : '显示'} aria-label={revealed ? '隐藏密码' : '显示密码'}>{revealed ? Icon.eyeOff() : Icon.eye()}</button>
+            <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={() => void copySecret()} title="复制密码" aria-label="复制密码">{Icon.copy()}</button>
+          </>
+        }>{revealed ? secret : MASK}</Field>
         <Field label="备注">{entry.notes || '—'}</Field>
-        <Field label="创建时间" mono>{new Date(entry.createdAt).toLocaleString('zh-CN')}</Field>
         <Field label="更新时间" mono>{relTime(entry.updatedAt)}</Field>
       </div>
-      <footer className="detail-note">
-        {Icon.lock(12)} 密码通过后端 secret.resolve 解密，不落本地存储；复制使用剪贴板并排除历史记录
+      <footer className="pb-drawer-foot">
+        <Button onClick={() => onEdit(entry)}>{Icon.edit(13)} 编辑</Button>
+        <Button variant="danger" onClick={() => onDelete(entry)}>{Icon.trash(13)} 删除</Button>
       </footer>
-    </section>
+    </aside>
   )
 }

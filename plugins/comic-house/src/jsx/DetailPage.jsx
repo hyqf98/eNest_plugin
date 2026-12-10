@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ChapterList, ErrorBox, Loading } from './widgets.jsx'
@@ -124,7 +125,7 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
   return (
     <div className="ch-detail">
       <div className="ch-detail-bar">
-        <button className="pk-btn pk-btn-sm" onClick={onBack}>← 返回</button>
+        <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
         <span className="ch-detail-title">{loading ? '' : info?.title || ''}</span>
       </div>
       {loading && <Loading label="加载详情中…" />}
@@ -174,9 +175,13 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
                 </button>
                 {cacheState.cachedChapters.length > 0 && !cacheState.busy && (
                   <button
-                    className="pk-btn pk-btn-sm ch-danger"
+                    className="pk-iconbtn pk-iconbtn--sm"
+                    data-tone="danger"
+                    title="删除缓存"
+                    aria-label="删除缓存"
                     onClick={() => void call('cache.remove', [sourceKey, comicId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] })))}
-                  >删除缓存</button>
+                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
+                  />
                 )}
               </div>
               {progressText && <p className="pk-muted ch-cache-progress">{progressText}</p>}
@@ -198,7 +203,6 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
       {coverBig && cover && (
         <div className="ch-cover-viewer" onClick={() => setCoverBig(false)} role="dialog" aria-label="封面大图">
           <img src={cover} alt="" />
-          <span className="ch-cover-hint pk-muted">点击任意处关闭</span>
         </div>
       )}
     </div>

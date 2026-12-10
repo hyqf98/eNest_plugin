@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.net-kit",
   "name": "网络调试台",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "HTTP / TCP / WebSocket 调试工作台：流式响应与 SSE、十六进制字节流、编解码策略、断言、curl 导入导出、集合与历史",
   "author": "eNest Labs",
   "main": "index.html",
@@ -10,11 +10,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.fetch",
-    "net.socket",
-    "clipboard.write"
-  ],
   "net": {
     "allowInsecure": true
   },

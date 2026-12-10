@@ -60,7 +60,7 @@ export function ConnectionsPage({ search, platform }: ConnectionsPageProps) {
   return (
     <div className="tm-page" style={{ gridTemplateRows: 'auto minmax(0, 1fr)' }}>
       <div className="tm-toolbar">
-        <button type="button" className="tm-btn" onClick={() => void load()} disabled={loading}><RefreshIcon size={14} />刷新</button>
+        <button type="button" className="tm-icon-btn" onClick={() => void load()} disabled={loading} aria-label="刷新" title="刷新"><RefreshIcon size={16} /></button>
         <span className="tm-card-meta">{filtered.length} 条连接</span>
         {!canDisconnect ? <span className="tm-card-meta">此平台不支持断开单个连接</span> : null}
         {error ? <span className="tm-card-meta" style={{ color: 'var(--danger, #c54f46)' }}>{error}</span> : null}

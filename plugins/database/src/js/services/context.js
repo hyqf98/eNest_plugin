@@ -147,7 +147,7 @@ export function gridAvailable(action) {
 }
 
 export function driverReadMessage(denied) {
-  return denied ? '未获后台权限。在插件权限管理中允许本机 Node 后端后重试。' : '请重新读取驱动目录；若仍失败，请检查工作台是否需要更新。'
+  return denied ? '本机后端尚未运行。请重新打开插件后重试；开发环境需先构建插件后端。' : '请重新读取驱动目录；若仍失败，请检查工作台是否需要更新。'
 }
 
 export function openCurrentQuery() { const session = currentSession(), doc = currentEditor(); if (session && doc) rt.workbench?.openQuery(session, doc) }

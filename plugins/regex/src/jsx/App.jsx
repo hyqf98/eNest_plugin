@@ -8,6 +8,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   FLAG_DEFS,
   CHEATSHEET,
@@ -220,7 +221,6 @@ export function App() {
         })
         .join('') +
       '</tbody></table>'
-    if (matches.length > 1) html += '<p class="empty-note">点击匹配列表可切换查看。</p>'
     return { which: `第 ${shown + 1} 处`, html }
   }, [matches, activeIndex])
 
@@ -421,9 +421,9 @@ export function App() {
                 }}
                 onChange={() => {}}
               />
-              <button id="copy-result" type="button" disabled={!matches.length} onClick={copyResult}>
-                复制结果
-              </button>
+              {/* 行内动作换图标：复制结果与输入框同一行，图标 28px 方块和输入框高度齐平。 */}
+              <button id="copy-result" type="button" className="pk-iconbtn" disabled={!matches.length} onClick={copyResult}
+                aria-label="复制结果" title="复制结果" dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
             <div
               id="replace-output"

@@ -308,11 +308,8 @@ label {
   color: var(--text-2, #6b7686);
   font-family: var(--mono);
 }
-.card-copy {
-  font-size: 11px;
-  padding: 2px 8px;
-}
-.hash-card .card-copy:disabled {
+/* 哈希卡片的复制图标：值为空时整颗隐藏，避免一排灰色禁用图标 */
+.hash-card .pk-iconbtn:disabled {
   display: none;
 }
 .hash-card .value {

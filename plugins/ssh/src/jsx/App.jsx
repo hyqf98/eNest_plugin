@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react'
 import { sshIndexedView } from '@ssh/js/launch-index.js'
+import { icon } from '@ssh/js/icons.js'
 
 /** 原版静态骨架逐字复刻（不含 vendor script 与模块脚本，二者由 entry/index.html 承担） */
 function AppSkeleton() {
@@ -32,7 +33,7 @@ function AppSkeleton() {
             <button className="rail-btn" id="rail-search" title="搜索连接" aria-label="搜索连接" data-tip="搜索连接">⌕</button>
             <button className="rail-btn" id="rail-drawer" title="历史与常用" aria-label="历史与常用" data-tip="历史与常用">⏱</button>
             <div className="rail-spacer"></div>
-            <button className="rail-btn" id="rail-more" title="更多操作" aria-label="更多操作" data-tip="更多操作">⋯</button>
+            <button className="rail-btn" id="rail-more" title="更多操作" aria-label="更多操作" data-tip="更多操作" dangerouslySetInnerHTML={{ __html: icon('more') }} />
           </div>
 
           <div className="side-body" id="side-body">
@@ -101,7 +102,7 @@ function AppSkeleton() {
                 <input id="sftp-path" type="text" placeholder="路径" aria-label="远程路径" />
                 <button className="icon-btn" id="btn-sftp-up" title="上一级" aria-label="上一级">↑</button>
                 <button className="icon-btn" id="btn-sftp-refresh" title="刷新" aria-label="刷新">↻</button>
-                <button className="icon-btn" id="btn-sftp-more" title="更多" aria-label="更多">⋯</button>
+                <button className="icon-btn" id="btn-sftp-more" title="更多" aria-label="更多" dangerouslySetInnerHTML={{ __html: icon('more', { size: 15 }) }} />
               </div>
               <div className="sftp-meta" id="sftp-meta"></div>
               <div className="sftp-list" id="sftp-list">
@@ -126,7 +127,7 @@ function AppSkeleton() {
               <option value="current">当前</option>
               <option value="all">全部</option>
             </select>
-            <button className="icon-btn" id="btn-drawer-more" title="设置" aria-label="设置">⋯</button>
+            <button className="icon-btn" id="btn-drawer-more" title="更多" aria-label="更多" dangerouslySetInnerHTML={{ __html: icon('more', { size: 15 }) }} />
           </div>
           <div className="right-body" id="right-body">
             <div className="pk-empty-state" role="status">加载中…</div>

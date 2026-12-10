@@ -4,6 +4,7 @@
  * 改完即可只跑下游验证，不必重跑上游网络请求。
  */
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { getNodeDef } from '../js/nodeRegistry.mjs'
 import { PORT_KIND, PORT_KINDS } from '../js/nodeSchema.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
@@ -43,7 +44,8 @@ export function InspectorPanel({ nodes, getOutputs, onOverride, onCollapse }) {
       <div className="ac-inspector">
         <div className="ac-insp-head">
           <span className="ac-insp-title">变量检视</span>
-          <button type="button" className="ac-insp-close" onClick={onCollapse}>收起</button>
+          <button type="button" className="ac-insp-close" onClick={onCollapse} aria-label="收起" title="收起"
+            dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
         </div>
         <div className="ac-insp-rows">
           <div className="pk-empty-state">
@@ -58,8 +60,8 @@ export function InspectorPanel({ nodes, getOutputs, onOverride, onCollapse }) {
     <div className="ac-inspector">
       <div className="ac-insp-head">
         <span className="ac-insp-title">变量检视</span>
-        <span className="ac-insp-hint">文本可编辑，改完直接「运行下游」</span>
-        <button type="button" className="ac-insp-close" onClick={onCollapse}>收起</button>
+        <button type="button" className="ac-insp-close" onClick={onCollapse} aria-label="收起" title="收起"
+          dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </div>
       <div className="ac-insp-rows">
         {rows.map(node => {

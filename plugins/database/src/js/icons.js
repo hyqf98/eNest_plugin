@@ -25,6 +25,17 @@ export const ICON = {
   plus: '<path d="M10 4v12M4 10h12"/>',
   chevron: '<path d="m7 4 6 6-6 6"/>',
   more: '<circle cx="4" cy="10" r=".8"/><circle cx="10" cy="10" r=".8"/><circle cx="16" cy="10" r=".8"/>',
+  /* 工具条与行内动作：原先只有文字按钮的地方改用这些形状 */
+  copy: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>',
+  trash: '<path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/><path d="M9 9v5M11 9v5"/>',
+  filter: '<path d="M3 5h14l-5.5 6.5V16l-3 1.5v-6L3 5z"/>',
+  edit: '<path d="m5 15 .8-3.2L14.2 3.4a1.6 1.6 0 0 1 2.3 2.3L8.1 14.2 5 15z"/><path d="m13 5 2 2"/>',
+  undo: '<path d="M8 6 4 10l4 4"/><path d="M4 10h7.5a4.5 4.5 0 0 1 0 9H9"/>',
+  list: '<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="4" cy="5" r=".9"/><circle cx="4" cy="10" r=".9"/><circle cx="4" cy="15" r=".9"/>',
+  back: '<path d="M16 10H4m0 0 5-5m-5 5 5 5"/>',
+  chevronUp: '<path d="m5 12 5-5 5 5"/>',
+  chevronDown: '<path d="m5 8 5 5 5-5"/>',
+  swap: '<path d="M4 7h11m0 0-3-3m3 3-3 3"/><path d="M16 13H5m0 0 3-3m-3 3 3 3"/>',
   /* 壳子专用形状（原 main.js / statusBar.js 内联） */
   play: '<path d="M6 4.5v11l9-5.5z"/>',
   refresh: '<path d="M16 10a6 6 0 1 1-1.8-4.3M16 3v4h-4"/>',

@@ -906,14 +906,15 @@ html, body, #root {
   border-bottom: 1px solid var(--border, rgba(41, 44, 46, .08));
 }
 
-/* 特异性要高于 plugin-kit 给所有按钮套的控件圆角与边框 */
+/* 特异性要高于 plugin-kit 给所有按钮套的控件圆角与边框；只留箭头后收成方形图标按钮 */
 .gh-detail .gh-detail-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   flex: 0 0 auto;
+  width: 36px;
   height: 36px;
-  padding: 0 12px 0 10px;
+  padding: 0;
   border: 1px solid var(--border, rgba(41, 44, 46, .08));
   border-radius: var(--appearance-control-radius, 10px);
   background: var(--surface, #fff);
@@ -1279,6 +1280,19 @@ html, body, #root {
 .gh-pkg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 .gh-pkg-head h3 { margin: 0; }
+
+/* 纯图标按钮：只有图标的行内动作收成正方形，避免文字按钮撑宽资源头部 */
+.pk-btn.gh-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+}
+
+.pk-btn.gh-icon-btn svg { display: block; }
 
 .gh-pkg-crumb {
   display: flex;

@@ -3,6 +3,7 @@
  * 业务核心复用 src/js/*（api/providers/history/mcp/sessions/usage/snapshot/presets，语义未改动）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { MoreMenu, PromptDialog, SettingsGear } from '../ui/index.jsx'
 import { CompactNavigation } from './CompactNavigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
@@ -1194,7 +1195,7 @@ export function App() {
       { key: 'refresh', label: '刷新切换历史', onSelect: () => void loadHistoryPage() },
       { key: 'clear', label: '清空切换历史', danger: true, onSelect: async () => {
         const ok = await confirmDialog({
-          title: '清空切换历史', text: '清空全部切换记录？回退入口将一并消失。', hint: '不影响当前各应用的生效配置。', okText: '清空', danger: true,
+          title: '清空切换历史', text: '清空全部切换记录？回退入口将一并消失。', okText: '清空', danger: true,
         })
         if (!ok) return
         await clearHistory()
@@ -1379,15 +1380,18 @@ export function App() {
               <span className="tag">{entry.spec?.type || 'stdio'}</span>
               <div className="spacer"></div>
               <span className="pk-row-actions">
-                <button className="pk-btn pk-btn-sm pk-btn-ghost" onClick={() => openMcpModal(entry)}>编辑</button>
-                <button className="pk-btn pk-btn-sm pk-btn-danger" onClick={() => deleteMcpEntry(entry)}>删除</button>
+                <button className="pk-iconbtn pk-iconbtn--sm" aria-label="编辑" title="编辑"
+                  onClick={() => openMcpModal(entry)}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
+                <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label="删除" title="删除"
+                  onClick={() => deleteMcpEntry(entry)}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
               </span>
             </div>
             <div className="card-row">
               <span className="k">命令</span>
               <span className="v mono">{entry.spec?.command || entry.spec?.url || '—'}</span>
             </div>
-            <div className="field-hint">点击应用名启用/停用并同步到对应配置文件</div>
             <div className="chips">
               {APPS.map((meta) => {
                 const on = Boolean(entry.apps?.[meta.id])
@@ -1462,12 +1466,15 @@ export function App() {
               <span className="title">{s.title || s.sessionId}</span>
               <span className="pk-row-actions">
                 <button
-                  className="pk-btn pk-btn-sm pk-btn-ghost"
+                  className="pk-iconbtn pk-iconbtn--sm"
+                  aria-label="复制 resume"
+                  title="复制 resume"
                   onClick={async (e) => {
                     e.stopPropagation()
                     await copyResume(s)
                   }}
-                >复制 resume</button>
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
+                />
               </span>
             </div>
             <div className="meta">
@@ -1661,9 +1668,13 @@ export function App() {
             >应用</button>
             <span className="pk-row-actions">
               <button
-                className="pk-btn pk-btn-sm pk-btn-danger"
+                className="pk-iconbtn pk-iconbtn--sm"
+                data-tone="danger"
+                aria-label="删除"
+                title="删除"
                 onClick={() => void deleteProject(proj)}
-              >删除</button>
+                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
+              />
             </span>
           </div>
         ))}
@@ -1706,12 +1717,12 @@ export function App() {
         </div>
         <div className="nav-foot">
           <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-          <button className="nav-item" id="nav-collapse" ref={navCollapseRef}
+          <button className="pk-iconbtn" id="nav-collapse" ref={navCollapseRef}
             title={navCollapsed ? '展开导航（悬停查看快捷入口）' : '收起导航'}
             aria-label={navCollapsed ? '展开导航' : '收起导航'} aria-controls="nav" aria-expanded={!navCollapsed}
-            onClick={() => setNavCollapsed((value) => !value)}>
-            <span className="glyph">{navCollapsed ? '»' : '«'}</span><span className="t">收起</span>
-          </button>
+            onClick={() => setNavCollapsed((value) => !value)}
+            dangerouslySetInnerHTML={{ __html: pkIcon(navCollapsed ? 'chevronRight' : 'chevronLeft') }}
+          />
         </div>
       </aside>}
 
@@ -1794,10 +1805,12 @@ export function App() {
         {/* 会话页 */}
         <section className="page" id="page-sessions" hidden={page !== 'sessions'}>
           <header className="page-head" hidden={compact && !sessionDetail}>
-            <button className="pk-btn pk-btn-ghost" id="btn-session-back"
+            <button className="pk-iconbtn" id="btn-session-back"
               hidden={sessionsView.mode !== 'detail'}
+              aria-label="返回" title="返回"
               onClick={() => { state.sessionDetail = null; setSessionsView((v) => ({ ...v, mode: 'list' })); renderSessionList() }}
-            >← 返回</button>
+              dangerouslySetInnerHTML={{ __html: pkIcon('back') }}
+            />
             <div className="page-titles">
               <div className="page-title" id="sessions-title">会话</div>
               <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
@@ -1931,7 +1944,6 @@ export function App() {
             </div>
             <div className="form-pane" id="provider-json-pane" hidden={pfTab !== 'json'}>
               <textarea id="pf-json" className="mono" rows="14" spellCheck="false" placeholder='{"name":"…","settingsConfig":{…}}' value={pf.json} onInput={(e) => setPf((f) => ({ ...f, json: e.target.value }))}></textarea>
-              <div className="field-hint">直接编辑 JSON 源；保存时与表单字段合并校验</div>
             </div>
           </div>
           <footer className="drawer-foot">
@@ -1986,7 +1998,6 @@ export function App() {
             </div>
           </div>
           <div className="modal-foot">
-            <div className="field-hint" id="preset-source">{modalPresets.source || '预设数据移植自 cc-switch（Apache-2.0）社区清单，支持后续远程更新'}</div>
             <div className="spacer"></div>
             <button className="pk-btn pk-btn-ghost" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}>关闭</button>
           </div>
@@ -2066,7 +2077,6 @@ export function App() {
               ))}
               {modalDiff.multi > 1 && <div className="field-hint">{`通用供应商：将同步写入 ${modalDiff.multi} 个应用`}</div>}
             </div>
-            <div className="field-hint">写入前插件后端自动快照当前配置（可在「备份」页恢复），本次切换会记入「切换历史」</div>
           </div>
           <div className="modal-foot">
             <div className="spacer"></div>
@@ -2149,7 +2159,6 @@ export function App() {
                   <span>合并导入（保留现有数据，按名称/ID 去重）；不勾选则覆盖</span>
                 </label>
               )}
-              {promptModal.mergeCheck && <div className="field-hint">快照不含密钥明文；secretRef 引用原样保留，跨环境使用需重新录入密钥</div>}
             </div>
             <div className="modal-foot">
               <div className="spacer"></div>

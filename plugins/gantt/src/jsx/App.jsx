@@ -7,6 +7,7 @@ import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   STORE_KEY, emptyState, validateState, makeTask, makePlan, summarize,
   flattenTasks, planStats, todayStr, addDays, genId, autoSchedule
@@ -410,9 +411,11 @@ export function App() {
           <UI.MoreMenu ariaLabel="更多计划操作" items={[
             { key: 'excel', label: '导出 Excel', onSelect: () => doExport(plan, 'xlsx') },
             { key: 'html', label: '导出 HTML', onSelect: () => doExport(plan, 'html') },
-            { sep: true },
-            { key: 'settings', label: '甘特图设置', onSelect: () => setSettingsOpen(true) },
           ]} />
+          {/* 设置唯一入口：工具栏齿轮。原 MoreMenu 里的「甘特图设置」已删除，避免同一动作两个入口 */}
+          <button type="button" className="pk-iconbtn" title="甘特图设置" aria-label="甘特图设置"
+            onClick={() => setSettingsOpen(true)}
+            dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
           <button type="button" className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => openNewTask()}>+ 新建任务</button>
         </div>
       </header>

@@ -4,6 +4,7 @@
  * 快照渲染（render/renderJournal）等价迁移为派生渲染 + latest-ref 桥接。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { createPomodoroController } from '../timer/pomodoro.js'
 import { DURATION_PRESETS, SettingsDialog } from './SettingsDialog.jsx'
 
@@ -328,7 +329,8 @@ export function App() {
             </div>
           </div>
           <div className="controls">
-            {status !== 'idle' && <button id="stop" title="停止本次计时" disabled={busy} onClick={() => void call('stop')}>停止</button>}
+            {status !== 'idle' && <button id="stop" className="pk-iconbtn" title="停止本次计时" aria-label="停止本次计时" disabled={busy}
+              onClick={() => void call('stop')} dangerouslySetInnerHTML={{ __html: pkIcon('stop') }} />}
             <button id="toggle" className="primary" disabled={busy || !ready} onClick={() => void toggle()}>{toggleText}</button>
             {status !== 'idle' && <button id="skip" title="跳过阶段，不计入完成" disabled={busy} onClick={() => void call('skip')}>跳过</button>}
           </div>
@@ -374,8 +376,12 @@ export function App() {
                     </div>
                   </div>
                   <span className="record-time">{Math.round(r.durationMs / 60000)}′</span>
-                  <button data-edit={r.id}>编辑</button>
-                  <button data-delete={r.id} aria-label="删除记录">×</button>
+                  {/* 行内动作改图标：编辑/删除同一排，文字会把 100 条记录的行高撑乱。
+                      data-edit 仍挂在按钮上，onRecordsClick 的 closest 委托不受 SVG 子节点影响。 */}
+                  <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-edit={r.id} aria-label="编辑这条记录" title="编辑这条记录"
+                    dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
+                  <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-delete={r.id} aria-label="删除记录" title="删除记录"
+                    data-tone="danger" dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 </div>
               ))
             ) : (

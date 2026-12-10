@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logDebug } from '@enest/plugin-kit/log'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, saveHistoryEntry } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
 
@@ -209,16 +210,14 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
 
       {/* 业务按钮：由 Artplayer 移入控制栏；不悬浮时隐藏的占位，避免 React 卸载节点 */}
       <div ref={dockRef} className="tb-player-dock">
-        <button className="tb-player-icon-btn" onClick={() => (floating ? exitFloat() : onExit?.())} title={floating ? '还原到主窗口' : '返回'}>
-          {floating ? '⤢' : '←'}
-        </button>
+        <button className="tb-player-icon-btn tb-player-icon-btn--icon" onClick={() => (floating ? exitFloat() : onExit?.())} title={floating ? '还原到主窗口' : '返回'} aria-label={floating ? '还原到主窗口' : '返回'} dangerouslySetInnerHTML={{ __html: pkIcon(floating ? 'expand' : 'back') }} />
         <span className="tb-player-dock-title">
           {vodName}{episode ? ` · ${episode.name || `第 ${episodeIdx + 1} 集`}` : ''}
         </span>
         {resolution ? <span className="tb-player-res" title="视频实际分辨率">{resolution}</span> : null}
         {epCount > 0 ? <span className="tb-player-dock-note">{episodeIdx + 1}/{epCount}</span> : null}
-        {epCount > 1 ? <button className="tb-player-icon-btn" onClick={() => gotoEpisode(episodeIdx - 1)} disabled={episodeIdx === 0} title="上一集">上一集</button> : null}
-        {epCount > 1 ? <button className="tb-player-icon-btn" onClick={() => gotoEpisode(episodeIdx + 1)} disabled={episodeIdx >= epCount - 1} title="下一集">下一集</button> : null}
+        {epCount > 1 ? <button className="tb-player-icon-btn tb-player-icon-btn--icon" onClick={() => gotoEpisode(episodeIdx - 1)} disabled={episodeIdx === 0} title="上一集" aria-label="上一集" dangerouslySetInnerHTML={{ __html: pkIcon('chevronLeft') }} /> : null}
+        {epCount > 1 ? <button className="tb-player-icon-btn tb-player-icon-btn--icon" onClick={() => gotoEpisode(episodeIdx + 1)} disabled={episodeIdx >= epCount - 1} title="下一集" aria-label="下一集" dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} /> : null}
         {flags?.length > 1 ? (
           <button className="tb-player-icon-btn" onClick={() => gotoFlag((flagIndex + 1) % flags.length)} title="切换线路">
             线路（{flag?.flag}）
@@ -237,7 +236,7 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="tb-player-icon-btn" onClick={() => { setError(''); setUrl(''); const u = url; setTimeout(() => setUrl(u), 0) }}>重试</button>
             {flags?.length > 1 ? <button className="tb-player-icon-btn" onClick={() => gotoFlag((flagIndex + 1) % flags.length)}>换线路</button> : null}
-            <button className="tb-player-icon-btn" onClick={() => onExit?.()}>返回</button>
+            <button className="tb-player-icon-btn" onClick={() => onExit?.()} title="返回" aria-label="返回" dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
           </div>
         </div>
       ) : null}

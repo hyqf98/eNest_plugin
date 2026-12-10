@@ -37,6 +37,9 @@ export function initializeNavigation(mode) {
   const toggle = document.getElementById('nav-toggle')
   const scrim = document.getElementById('nav-scrim')
   const shell = document.getElementById('open-shell')
+  // 竖条名称提示走 kit 的 mountIconHint：原生 title 要停一秒才出现，且短窗口里会被裁掉。
+  // 收起钮自己带 hoverFlyout 导航浮层，不挂提示避免两层浮层叠在一起。
+  const hintDisposers = [connectionsButton, settingsButton].map(button => window.PluginKit.mountIconHint(button, button.getAttribute('aria-label')))
   const flyout = window.PluginKit.hoverFlyout(toggle, () => {
     const connections = store.connections.filter(conn => descriptorOf(conn.kind))
     return [
@@ -121,6 +124,7 @@ export function initializeNavigation(mode) {
   shell.addEventListener('click', onShell)
   nav.navigationCleanup = () => {
     flyout.destroy()
+    hintDisposers.forEach(dispose => dispose())
     connectionsButton.removeEventListener('click', onConnections)
     settingsButton.removeEventListener('click', onSettings)
     rail.removeEventListener('keydown', onRailKey)

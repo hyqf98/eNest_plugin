@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.color-cards",
   "name": "配色卡",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "经典配色、渐变色卡、中日传统色与品牌配色离线浏览，按色值或名称检索，收藏与和谐色、对比度、导出。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,10 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "net.fetch",
-    "clipboard.write"
-  ],
   "window": {
     "width": 1240,
     "height": 800,

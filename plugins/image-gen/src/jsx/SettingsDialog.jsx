@@ -9,14 +9,14 @@ import {
   AlertIcon, CheckIcon, ChevronDownIcon, FolderIcon, KeyIcon, PencilIcon, RotateIcon, SlidersIcon, TrashIcon, WandIcon, XIcon
 } from '../ui/icons.jsx'
 import { normalizeBaseUrl, upsertProvider, removeProvider, API_KIND, API_KINDS, getProtocol, isLikelyImageModel } from '../js/providers.mjs'
-import { detectTarget, getStandard, isLlmConfigured, saveLlm, TARGETS, testLlm } from '../js/promptOptimizer.mjs'
+import { detectTarget, getBuiltinStandard, isLlmConfigured, isStandardCustomized, resolveStandard, saveLlm, TARGETS, testLlm } from '../js/promptOptimizer.mjs'
 import { pickSaveDirectory } from '../js/backendBridge.mjs'
 import { SIZE_OPTIONS, QUALITY_OPTIONS } from '../js/params.mjs'
 
 const SECTIONS = [
-  { id: 'providers', label: '渠道', desc: '接入地址、模型与密钥。密钥只存宿主保险库，页面不留明文。', Icon: KeyIcon },
+  { id: 'providers', label: '渠道', desc: '接入地址、模型与密钥。', Icon: KeyIcon },
   { id: 'optimizer', label: '优化提示词', desc: '配置一门语言模型，输入框里一键把提示词按目标生图模型的标准扩写。', Icon: WandIcon },
-  { id: 'saveDir', label: '保存位置', desc: '生成图默认落在插件资产库；选自定义目录后同时写一份到该目录。', Icon: FolderIcon },
+  { id: 'saveDir', label: '保存位置', desc: '选自定义目录后同时写一份到该目录。', Icon: FolderIcon },
   { id: 'templates', label: '提示词模板', desc: '常用提示词存成模板，在输入卡的模板菜单里一键追加。', Icon: PencilIcon },
   { id: 'defaults', label: '默认参数', desc: '新会话的初始生成参数，发送时可临时调整。', Icon: SlidersIcon }
 ]
@@ -234,8 +234,8 @@ function ProviderSection({ providers, onChange, toast }) {
                   <button type="button" className="ig-act-btn"
                     onClick={async () => { await upsertProvider({ ...p, isDefault: true }); onChange() }}>设默认</button>
                 )}
-                <button type="button" className="ig-act-btn" aria-label="编辑渠道" title="编辑"
-                  onClick={() => openForm({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKind: p.apiKind, isDefault: p.isDefault, _hasKey: Boolean(p.secretRef) })}>编辑</button>
+                <button type="button" className="ig-act-btn ig-act-icon" aria-label="编辑渠道" title="编辑"
+                  onClick={() => openForm({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKind: p.apiKind, isDefault: p.isDefault, _hasKey: Boolean(p.secretRef) })}><PencilIcon size={14} /></button>
                 {confirmDelete === p.id
                   ? <>
                       <button type="button" className="pk-btn pk-btn-sm pk-btn-danger"
@@ -256,7 +256,7 @@ function ProviderSection({ providers, onChange, toast }) {
             <div className="ig-form-section-head">
               <div className="ig-form-section-title" style={{ margin: 0 }}>{draft.id ? '编辑渠道' : '新增渠道'}</div>
               {providers.length > 0 && (
-                <button type="button" className="ig-act-btn" onClick={() => { reset(); setFormOpen(false) }}>收起</button>
+                <button type="button" className="ig-act-btn ig-act-icon" title="收起" aria-label="收起" onClick={() => { reset(); setFormOpen(false) }}><ChevronDownIcon size={14} /></button>
               )}
             </div>
             <div className="ig-form-grid">
@@ -333,15 +333,11 @@ function SaveDirSection({ saveDir, onChange, toast }) {
         <span className="ig-save-dir-icon" aria-hidden="true"><FolderIcon size={16} /></span>
         <span className="ig-save-dir-name">{saveDir ? '自定义目录' : '插件资产库'}</span>
         {saveDir && <span className="ig-save-dir-path" title={saveDir.displayPath}>{saveDir.displayPath}</span>}
-        {!saveDir && <span className="ig-form-note" style={{ flex: 1 }}>eNest 数据根下的插件私有目录</span>}
       </div>
       <div className="ig-form-actions" style={{ justifyContent: 'flex-start' }}>
         <Button size="sm" disabled={busy} onClick={pick}>{saveDir ? '更换目录' : '选择目录'}</Button>
         {saveDir && <Button size="sm" variant="ghost" onClick={clear}>清除（回到资产库）</Button>}
       </div>
-      <p className="ig-form-note" style={{ marginTop: 12 }}>
-        目录句柄失效时该次自动落回资产库，不会丢图。
-      </p>
     </div>
   )
 }
@@ -444,6 +440,11 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
   const [error, setError] = useState('')
+  /* 优化标准的编辑态：规则按行存，模板单行存。切换目标家族时用该家族的自定义或出厂值重填。 */
+  const [rulesDraft, setRulesDraft] = useState([])
+  const [templateDraft, setTemplateDraft] = useState('')
+  const [stdBusy, setStdBusy] = useState(false)
+  const [stdError, setStdError] = useState('')
 
   useEffect(() => {
     setDraft({
@@ -456,8 +457,44 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
 
   const autoTarget = detectTarget(imageModel)
   const activeTarget = draft.target === 'auto' ? autoTarget : draft.target
-  const standard = getStandard(activeTarget)
+  const standard = resolveStandard(activeTarget, llm?.custom)
+  const builtin = getBuiltinStandard(activeTarget)
+  const customized = isStandardCustomized(activeTarget, llm?.custom)
   const hasKey = Boolean(llm?.secretRef)
+
+  /* 切家族时把该家族当前生效的标准灌进编辑框：有自定义用自定义，没有用出厂。 */
+  useEffect(() => {
+    const current = resolveStandard(activeTarget, llm?.custom)
+    setRulesDraft([...current.rules])
+    setTemplateDraft(current.template)
+    setStdError('')
+  }, [activeTarget, llm?.custom])
+
+  /* 保存标准：写入 llm.custom[家族]。规则全空视为无效；与出厂完全一致时删掉该家族的记录，
+     这样「已自定义」标记和恢复默认按钮都会自然回到未修改状态。 */
+  async function saveStandard() {
+    setStdError('')
+    const rules = rulesDraft.map(rule => String(rule ?? '').trim()).filter(Boolean)
+    if (!rules.length) { setStdError('至少要保留一条改写规则'); return }
+    const sameAsBuiltin = rules.length === builtin.rules.length
+      && rules.every((rule, i) => rule === builtin.rules[i])
+      && templateDraft.trim() === builtin.template
+    setStdBusy(true)
+    try {
+      const custom = { ...(llm?.custom && typeof llm.custom === 'object' ? llm.custom : {}) }
+      if (sameAsBuiltin) delete custom[activeTarget]
+      else custom[activeTarget] = { rules, template: templateDraft.trim() }
+      const next = await saveLlm({
+        baseUrl: llm?.baseUrl ?? '', model: llm?.model ?? '',
+        secretRef: llm?.secretRef ?? '', target: llm?.target ?? '',
+        custom
+      })
+      onChange(next)
+      toast(sameAsBuiltin ? '已恢复出厂标准' : '优化标准已保存', 'success')
+    } catch (err) {
+      setStdError(err instanceof Error ? err.message : String(err))
+    } finally { setStdBusy(false) }
+  }
 
   async function save() {
     setError('')
@@ -545,17 +582,45 @@ function OptimizerSection({ llm, imageModel, onChange, toast }) {
             </span>
           </label>
         </div>
-        <div className="ig-std-card">
-          <div className="ig-std-head">
+
+        {/* 标准可编辑：上面三步决定用哪一套，这里改这一套的具体内容。
+            逐条编辑规则、改模板，存进 llm.custom[家族]，优化时直接用改后的文本。 */}
+        <div className="ig-std-editor">
+          <div className="ig-std-editor-head">
             <span className="ig-std-name">{standard.label}</span>
             <span className="ig-std-src" data-official={activeTarget === 'nano-banana' ? '' : undefined}>
               {activeTarget === 'nano-banana' ? '来源：Google 官方指南' : '来源：本插件整理'}
             </span>
+            <span className="ig-std-editor-spacer" />
+            {customized && <span className="ig-std-badge">已自定义</span>}
+            <button type="button" className="pk-btn" disabled={!customized}
+              onClick={() => { setRulesDraft([...builtin.rules]); setTemplateDraft(builtin.template); setStdError('') }}>恢复默认</button>
           </div>
-          <ol className="ig-std-rules">
-            {standard.rules.map(rule => <li key={rule}>{rule}</li>)}
-          </ol>
+
+          <label className="ig-form-label">改写规则（一行一条，喂给语言模型的系统提示词）
+            <textarea className="pk-input ig-std-rules-input" rows={Math.min(10, Math.max(4, rulesDraft.length + 1))}
+              value={rulesDraft.join('\n')} spellCheck={false}
+              onChange={e => setRulesDraft(e.target.value.split('\n'))}
+              placeholder="每条规则写一行，例如：用完整的自然语言句子叙述画面。" />
+          </label>
+
+          <label className="ig-form-label">参考结构模板（可留空）
+            <textarea className="pk-input ig-std-template-input" rows={3} value={templateDraft} spellCheck={false}
+              onChange={e => setTemplateDraft(e.target.value)}
+              placeholder="{主体描述}，{动作}，位于{场景}。{光线描述}。" />
+          </label>
+
+          <div className="ig-form-acts">
+            {stdError && <span className="ig-form-error" role="alert">{stdError}</span>}
+            <span className="ig-form-note" style={{ marginRight: 'auto' }}>
+              规则与模板只影响「一键优化」，不改动你输入的提示词本身。
+            </span>
+            <button type="button" className="pk-btn pk-btn-primary" disabled={stdBusy} onClick={() => void saveStandard()}>
+              {stdBusy ? '保存中…' : '保存标准'}
+            </button>
+          </div>
         </div>
+
         {activeTarget === 'gpt-image' && (
           <span className="ig-form-note">OpenAI 的官方提示词指南当时无法访问，以上是按通用原则整理的，不是 OpenAI 的官方文本。</span>
         )}

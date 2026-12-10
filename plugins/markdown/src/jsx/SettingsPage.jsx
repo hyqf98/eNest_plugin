@@ -9,6 +9,7 @@ import { describeImageDir } from '../js/imageDir.js'
 import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme, loadUserThemes } from '../js/preferences.js'
 import { TOKEN_VAULT_KEY } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 const MOD = modLabel()
 
@@ -497,7 +498,8 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
               {themeList.map((t) => (
                 <div key={t.id} className={`md-theme-item ${t.id === activeTheme ? 'is-active' : ''}`}>
                   <button className="md-theme-name" onClick={() => onThemeChange(t.id)}>{t.name}</button>
-                  {t.source === 'user' && <button className="pk-btn pk-btn-sm" disabled={themeBusy} onClick={() => void deleteTheme(t.id)}>删除</button>}
+                  {t.source === 'user' && <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" disabled={themeBusy} onClick={() => void deleteTheme(t.id)} aria-label="删除" title="删除"
+                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />}
                 </div>
               ))}
             </div>

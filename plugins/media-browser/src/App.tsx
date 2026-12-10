@@ -221,9 +221,8 @@ export function App() {
       <aside className="mb-side" aria-label="文件夹">
         <div className="mb-side-head">
           <span className="mb-side-title">文件夹</span>
-          <Button size="sm" variant="ghost" onClick={() => void addRoot()} disabled={busy} aria-label="关联文件夹">
+          <Button size="sm" variant="ghost" onClick={() => void addRoot()} disabled={busy} aria-label="关联文件夹" title="关联文件夹">
             <FolderPlus size={16} aria-hidden="true" />
-            <span>关联</span>
           </Button>
         </div>
         <div className="mb-side-body">

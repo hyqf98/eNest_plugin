@@ -1,7 +1,8 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { copyImage, localFiles } from '../js/api.mjs'
 import { listFavorites, removeFavorite, clearFavorites, importLocal, favoriteDataUrlCached } from '../js/favorites.mjs'
-import { SkeletonMasonry, LoadingMore, ErrorState, EmptyState, FilterChips } from './widgets.jsx'
+import { useMasonry } from '../js/useMasonry.js'
+import { SkeletonMasonry, ErrorState, EmptyState } from './widgets.jsx'
 import { Lightbox } from './Lightbox.jsx'
 
 /**
@@ -12,7 +13,6 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
   const [entries, setEntries] = useState(null)
   const [images, setImages] = useState({}) // id -> dataUrl
   const [error, setError] = useState('')
-  const [loadingMore, setLoadingMore] = useState(false)
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
   const [zoom, setZoom] = useState(null)
@@ -116,6 +116,7 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
 
   const filtered = entries ? entries.filter(entry => !search.trim() || (entry.label || '').toLowerCase().includes(search.trim().toLowerCase())) : null
   const visible = filtered ? filtered.slice(0, visibleCount.current) : []
+  const masonry = useMasonry(visible, { tileWidth: 168, gap: 12 })
 
   return createElement('div', { className: 'mm-page' },
     createElement('div', { className: 'mm-top' },
@@ -144,42 +145,46 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
         text: '暂无收藏', hint: '点击表情包上的 ☆ 收藏，或将图片拖入此处。',
       }),
       entries && entries.length > 0 && filtered.length === 0 && createElement(EmptyState, { text: '没有匹配的收藏' }),
-      filtered && filtered.length > 0 && createElement('div', { className: `mm-masonry${dragOver ? ' is-drag' : ''}` },
-        visible.map((entry, index) => {
-          const dataUrl = images[entry.id]
-          const ratio = entry.width > 0 && entry.height > 0 ? entry.width / entry.height : 1
-          const isSel = selected.has(entry.id)
-          return createElement('div', {
-            key: entry.id,
-            className: `mm-card${selectMode && isSel ? ' is-selected' : ''}${selectMode ? ' is-select' : ''}`,
-            style: { aspectRatio: String(ratio) },
-            onClick: () => {
-              if (selectMode) {
-                setSelected(prev => { const next = new Set(prev); next.has(entry.id) ? next.delete(entry.id) : next.add(entry.id); return next })
-              } else handleCopy(entry, dataUrl)
+      filtered && filtered.length > 0 && createElement('div', { className: `mm-columns${dragOver ? ' is-drag' : ''}`, style: { gap: '12px' } },
+        masonry.columns.map((column, columnIndex) => createElement('div', {
+          key: `col-${columnIndex}`, className: 'mm-column', style: { gap: '12px' },
+        },
+          column.map(entry => {
+            const dataUrl = images[entry.id]
+            const ratio = entry.width > 0 && entry.height > 0 ? entry.width / entry.height : 1
+            const isSel = selected.has(entry.id)
+            return createElement('div', {
+              key: entry.id,
+              className: `mm-card${selectMode && isSel ? ' is-selected' : ''}${selectMode ? ' is-select' : ''}`,
+              style: { aspectRatio: String(ratio) },
+              onClick: () => {
+                if (selectMode) {
+                  setSelected(prev => { const next = new Set(prev); next.has(entry.id) ? next.delete(entry.id) : next.add(entry.id); return next })
+                } else handleCopy(entry, dataUrl)
+              },
+              title: `${entry.label || ''} · 点击复制`,
             },
-            title: `${entry.label || ''} · 点击复制`,
-          },
-            createElement('div', { className: 'mm-card-media' },
-              dataUrl
-                ? createElement('img', { src: dataUrl, alt: entry.label || '', draggable: false })
-                : createElement('div', { className: 'mm-card-ph' }, createElement('span', { className: 'mm-spinner' })),
-              entry.animated && createElement('span', { className: 'mm-badge mm-badge-gif' }, 'GIF'),
-              entry.source === 'local' && createElement('span', { className: 'mm-badge mm-badge-local' }, '本地'),
-            ),
-            createElement('div', { className: 'mm-card-actions' },
-              createElement('button', {
-                type: 'button', className: 'mm-act mm-act-danger', title: '删除',
-                onClick: e => { e.stopPropagation(); handleRemove([entry.id]) },
-              }, '🗑'),
-              createElement('button', {
-                type: 'button', className: 'mm-act', title: '放大',
-                onClick: e => { e.stopPropagation(); setZoom({ entry, dataUrl, index }) },
-              }, '⤢'),
-            ),
-            selectMode && createElement('span', { className: `mm-check${isSel ? ' is-on' : ''}` }, isSel ? '✓' : ''),
-          )
-        }),
+              createElement('div', { className: 'mm-card-media' },
+                dataUrl
+                  ? createElement('img', { src: dataUrl, alt: entry.label || '', draggable: false })
+                  : createElement('div', { className: 'mm-card-ph' }, createElement('span', { className: 'mm-spinner' })),
+                entry.animated && createElement('span', { className: 'mm-badge mm-badge-gif' }, 'GIF'),
+                entry.source === 'local' && createElement('span', { className: 'mm-badge mm-badge-local' }, '本地'),
+              ),
+              createElement('div', { className: 'mm-card-actions' },
+                createElement('button', {
+                  type: 'button', className: 'mm-act mm-act-danger', title: '删除',
+                  onClick: e => { e.stopPropagation(); handleRemove([entry.id]) },
+                }, '🗑'),
+                createElement('button', {
+                  type: 'button', className: 'mm-act', title: '放大',
+                  onClick: e => { e.stopPropagation(); setZoom({ entry, dataUrl, index: visible.indexOf(entry) }) },
+                }, '⤢'),
+              ),
+              selectMode && createElement('span', { className: `mm-check${isSel ? ' is-on' : ''}` }, isSel ? '✓' : ''),
+            )
+          }),
+        )),
       ),
       filtered && filtered.length > visibleCount.current && createElement('button', {
         type: 'button', className: 'mm-loadmore', onClick: () => { visibleCount.current += 60; setEntries(prev => [...prev]) },

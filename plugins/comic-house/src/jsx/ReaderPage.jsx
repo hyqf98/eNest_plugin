@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, saveHistoryEntry, saveProgress, loadSettings } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
@@ -378,8 +379,8 @@ export function ReaderPage({ params, onExit, kit }) {
         </div>
         <div className="ch-dock-tools">
           <button className="pk-btn pk-btn-sm" onClick={() => void recordHistory(pageNo).then(onExit)}>退出阅读</button>
-          <button className="pk-btn pk-btn-sm" disabled={!prevEp} onClick={() => goEp(prevEp)} title="←">上一章</button>
-          <button className="pk-btn pk-btn-sm" disabled={!nextEp} onClick={() => goEp(nextEp)} title="→">下一章</button>
+          <button className="pk-iconbtn pk-iconbtn--sm" disabled={!prevEp} onClick={() => goEp(prevEp)} title="上一章" aria-label="上一章" dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
+          <button className="pk-iconbtn pk-iconbtn--sm" disabled={!nextEp} onClick={() => goEp(nextEp)} title="下一章" aria-label="下一章" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown') }} />
           <button
             className="pk-btn pk-btn-sm"
             disabled={chapterCaching || !images.length}
@@ -389,11 +390,11 @@ export function ReaderPage({ params, onExit, kit }) {
             {chapterCaching ? `缓存中 ${cachePct}%` : chapterCached ? '✓ 已缓存' : '缓存本章'}
           </button>
           <div className="ch-zoom">
-            <button className="pk-btn pk-btn-sm" onClick={() => setScaleTop(scaleRef.current / 1.15)} title="-">−</button>
+            <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setScaleTop(scaleRef.current / 1.15)} title="缩小" aria-label="缩小" dangerouslySetInnerHTML={{ __html: pkIcon('minus') }} />
             <button className="ch-zoom-value pk-mono" onClick={() => setScaleTop(1)} title="双击复位">
               {Math.round(scale * 100)}%
             </button>
-            <button className="pk-btn pk-btn-sm" onClick={() => setScaleTop(scaleRef.current * 1.15)} title="+">＋</button>
+            <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setScaleTop(scaleRef.current * 1.15)} title="放大" aria-label="放大" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
           </div>
           <div className="ch-dock-meta pk-muted">
             <div>{pageNo} / {images.length || '…'} 页</div>

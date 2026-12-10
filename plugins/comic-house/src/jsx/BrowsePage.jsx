@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ComicGrid, ComicParts, GridSkeleton, ErrorBox, LoadMore, CoverImage, FavToggle } from './widgets.jsx'
@@ -185,7 +186,7 @@ function SearchBox({ sourceKey, onSearching, onOpenComic }) {
               <div className="ch-searchbox-drop-head">
                 <span className="pk-muted">历史记录</span>
                 {history.length > 0 && (
-                  <button type="button" onClick={() => { void clearSearchHistory().then(() => setHistory([])) }}>清空</button>
+                  <button type="button" className="pk-iconbtn pk-iconbtn--sm" title="清空搜索历史" aria-label="清空" onClick={() => { void clearSearchHistory().then(() => setHistory([])) }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 )}
               </div>
               {histSuggestions.map((h, i) => (
@@ -403,6 +404,7 @@ function FilterTermsView({ groups, active, onFilter }) {
                 onClick={() => onFilter({ kind: t.kind, key: d.sourceKey, name: d.sourceName, value: t.value, label: t.label })}
               >{t.label}</button>
             ))}
+            {/* 「更多 +N」带剩余数量，属于状态文字，保留原文；相邻的「收起」是同一个展开/收起开关，一起保留文字 */}
             {hidden > 0 && (
               <button className="ch-seg ch-filter-more" onClick={() => setExpanded(prev => ({ ...prev, [d.sourceKey]: true }))}>
                 更多 +{hidden}

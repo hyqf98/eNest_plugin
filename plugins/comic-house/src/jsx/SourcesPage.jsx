@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { notifyError, notifyOk } from '../js/notify.js'
 import { ErrorBox, Loading } from './widgets.jsx'
@@ -142,7 +143,7 @@ function RepoSection({ sources, onChanged }) {
                     </button>
                   )}
                   {installed && (
-                    <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                    <button type="button" className="pk-iconbtn pk-iconbtn--sm"
                       aria-label={`${installed.name}的更多操作`}
                       title="更多操作" aria-haspopup="menu"
                       disabled={!!busyName}
@@ -152,7 +153,8 @@ function RepoSection({ sources, onChanged }) {
                           if (confirm(`卸载数据源「${installed.name}」？\n\n该源的阅读历史、收藏、进度、缓存与私有数据也会一并清除，此操作不可撤销。`)) void uninstall(installed.key)
                         } },
                       ], null, { align: 'end', ariaLabel: `${installed.name}的更多操作` })}
-                    >⋯</button>
+                      dangerouslySetInnerHTML={{ __html: pkIcon('more') }}
+                    />
                   )}
                 </div>
               </li>
@@ -227,7 +229,7 @@ function ImportSection({ onChanged }) {
         </form>
       )}
       {error && <ErrorBox message={error} />}
-      <p className="pk-muted ch-note">仅支持 http(s) 地址；源脚本在插件后端的隔离沙箱中运行，仅按地址读取，不收集任何数据。</p>
+      <p className="pk-muted ch-note">仅支持 http(s) 地址</p>
     </section>
   )
 }

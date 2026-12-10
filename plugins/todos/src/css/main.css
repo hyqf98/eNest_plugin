@@ -189,21 +189,26 @@ nav #import {
   width: 100%;
   justify-content: flex-start;
 }
+/* 新建清单：方形输入框 + 两个按钮。之前横排时 input 的 flex:1 与全局 min-width:0
+   组合把宽度压到 18px，只剩一条白框；改纵向排列，输入框独占一行。 */
 #list-form {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 4px 0;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 2px;
 }
 #list-form input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  min-height: 30px;
   padding: 4px 8px;
 }
 #list-form .pk-btn {
-  flex: none;
   min-height: 28px;
   padding-inline: 7px;
+}
+#list-form .list-form-actions {
+  display: flex;
+  gap: 5px;
 }
 .list-pane {
   min-height: 0;
@@ -219,6 +224,14 @@ nav #import {
   min-width: 0;
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
+}
+/* 新增任务按钮与 Quick 里的更多菜单排在筛选条末端 */
+.list-filters-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-inline-start: auto;
 }
 .filters {
   display: flex;
@@ -413,15 +426,15 @@ nav #import {
   gap: 5px;
   border-top: 1px solid var(--line);
 }
+/* 详情与左侧导航共用窗口底色：之前这里铺了一层 surface 74% + 背景模糊，
+   在浅色主题下看起来像一块突兀的白板，和左边透明背景形成左右割裂。 */
 .detail {
   overflow: auto;
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--line);
   padding: 18px;
-  background: var(--chrome-bg);
-  backdrop-filter: var(--chrome-blur);
-  -webkit-backdrop-filter: var(--chrome-blur);
+  background: transparent;
   container: todo-detail / inline-size;
 }
 .detail label {
@@ -508,15 +521,19 @@ nav #import {
 footer {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   min-width: 0;
   align-items: center;
-  gap: 12px;
   font-size: 11px;
   color: var(--muted);
   padding: 9px 18px;
   border-top: 1px solid var(--line);
 }
+/* 今日完成度在底部居中；撤销靠左，两侧留等宽占位让进度条真正居中。 */
+footer .progress-wrap {
+  margin-inline: auto;
+  flex: 0 1 auto;
+}
+footer #undo { flex: none; }
 #save-state {
   margin-left: auto;
 }
@@ -634,4 +651,25 @@ footer {
 .workspace[data-nav-compact='true'] { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 900px) {
   [data-mode='shell'] .workspace.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 新增任务弹框：输入 + 清单选择 + 底部两个按钮 */
+.todo-composer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.todo-composer-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.todo-composer-list .pk-select { flex: 1; min-width: 0; }
+.todo-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
 }

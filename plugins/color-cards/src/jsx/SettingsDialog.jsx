@@ -32,7 +32,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
         <div className="pk-set-row">
           <div className="pk-set-text">
             <span className="pk-set-label">复制格式</span>
-            <span className="pk-set-note">点色块或按 Enter 时写入剪贴板的值。</span>
           </div>
           <div className="pk-set-control">
             <Select
@@ -46,7 +45,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
         <div className="pk-set-row">
           <div className="pk-set-text">
             <span className="pk-set-label">网格列数</span>
-            <span className="pk-set-note">窗口足够宽时按固定列数排布，自适应则按可用宽度决定。</span>
           </div>
           <div className="pk-set-control">
             <Select
@@ -81,7 +79,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
         <div className="pk-set-row">
           <div className="pk-set-text">
             <span className="pk-set-label">记住上次分类</span>
-            <span className="pk-set-note">下次打开直接回到这个分类；关闭则每次回到全部。</span>
           </div>
           <div className="pk-set-control">
             <Switch
@@ -94,7 +91,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
         <div className="pk-set-row">
           <div className="pk-set-text">
             <span className="pk-set-label">自动加载联网分类</span>
-            <span className="pk-set-note">打开后切到「配色大全」会直接请求配色卡站；关闭则显示手动加载按钮。</span>
           </div>
           <div className="pk-set-control">
             <Switch
@@ -104,9 +100,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
             />
           </div>
         </div>
-        <p className="cc-settings-note">
-          五个内置分类共 2119 张卡，随插件保存在本机，不联网也能用。只有「配色大全」需要联网读取，并且要先授权网络访问。
-        </p>
       </SettingsGroup>
     </SettingsFrame>
   )

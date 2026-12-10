@@ -69,7 +69,6 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
           <div className="pk-set-row">
             <div className="pk-set-text">
               <span className="pk-set-label">保留生成历史</span>
-              <span className="pk-set-note">历史只保存在这台设备的插件存储中。</span>
             </div>
             <div className="pk-set-control">
               <Switch

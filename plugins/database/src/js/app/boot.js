@@ -11,6 +11,7 @@ import { api, applyShellTheme, registerPluginSettings, DbHost, setTitle, toConne
 import { bindDockResize } from '@enest/plugin-kit/workbench'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { bindIconTips } from '@db/tips.js'
+import { bindRailTips } from '@db/railTips.js'
 import { createStatusBar } from '@db/statusBar.js'
 import { initAiLauncher } from '@db/ai/launcher.mjs'
 import { SqlEditor } from '@db/components/editor/index.js'
@@ -212,6 +213,8 @@ export async function boot() {
     }
   })
   rt.ui.renderRightRail()
+  // 右竖条的名称提示：按钮每次重渲染都会换掉，事件挂在竖条容器上做委托。
+  bindRailTips(rt.dom.railRight, { side: 'left' })
   // AI 面板的「隐藏」钮：关掉整个右工具窗口
   document.addEventListener('database-ai-hide', () => {
     state.ui.rightOpen = false

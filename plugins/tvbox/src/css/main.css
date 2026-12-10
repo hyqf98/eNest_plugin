@@ -5,10 +5,21 @@
 
 .tb-rail { flex: 0 0 76px; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; }
 .tb-rail-inner { display: flex; flex: none; flex-direction: column; gap: 3px; margin: 0 7px; padding: 5px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--border, #d8d5cf); }
-.tb-rail-btn { min-block-size: 30px; padding: 4px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2, #747c88); font-size: 12px; line-height: 1.3; white-space: nowrap; cursor: pointer; }
+/* 导航项：图标在上、文字在下。图标来自 kit 共享图标表（SVG，随 currentColor 变色）。 */
+.tb-rail-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-block-size: 46px; padding: 5px 4px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2, #747c88); font-size: 11px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .tb-rail-btn:hover { background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
 .tb-rail-btn.pk-active { background: color-mix(in srgb, var(--accent, #bd542b) 12%, transparent); color: var(--accent, #bd542b); font-weight: 600; }
+.tb-rail-glyph { display: block; line-height: 0; }
+.tb-rail-glyph svg { display: block; width: 18px; height: 18px; pointer-events: none; }
+/* 纯图标项（设置 / 刷新）：没有文字标签，方盒等高 */
+.tb-rail-icon { min-block-size: 34px; padding: 0; }
+.tb-rail-icon .tb-rail-glyph svg { width: 17px; height: 17px; }
 .tb-rail-more { align-self: center; }
+/* 「更多」触发钮换成图标后按方盒给尺寸，和同列的文字导航按钮保持等高；
+   图标本身 block 化，避免基线留白把它往下推。 */
+.tb-icon-trigger { display: inline-flex; align-items: center; justify-content: center; width: 34px; min-block-size: 30px; padding: 0; }
+.tb-icon-trigger-glyph { display: block; line-height: 0; }
+.tb-icon-trigger svg { display: block; pointer-events: none; }
 .tb-library-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 8px; }
 .tb-library-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
 
@@ -16,6 +27,9 @@
   .tb-app:not(.tb-app-floating) { flex-direction: column; }
   .tb-rail { flex-basis: auto; overflow: visible; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d8d5cf); }
   .tb-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; margin: 0; padding: 4px 10px; border: 0; border-radius: 0; }
+  /* 横排时图标与文字回到一行，省高度 */
+  .tb-rail-btn { flex-direction: row; gap: 5px; min-block-size: 32px; padding: 4px 9px; }
+  .tb-rail-icon { min-block-size: 32px; padding: 0 7px; }
   .tb-rail-more { margin-inline-start: auto; }
 }
 
@@ -136,6 +150,10 @@
 .tb-player-icon-btn:disabled { opacity: .4; cursor: default; }
 /* 控制栏里的按钮：高度对齐控件行，悬停态用 Artplayer 同款高亮 */
 .art-control .tb-player-icon-btn { padding: 4px 9px; border-radius: 6px; }
+/* 纯图标形态：横向内边距是给文字留的，只有图标时收成方钮并居中，避免图标贴边 */
+.tb-player-icon-btn--icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px; width: 28px; }
+.art-control .tb-player-icon-btn--icon { width: 28px; padding: 3px; }
+.tb-player-icon-btn--icon svg { display: block; pointer-events: none; }
 .tb-player-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(255 255 255 / .9); font-size: 13px; gap: 10px; flex-direction: column; z-index: 20; }
 .tb-player-spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(255 255 255 / .2); border-top-color: var(--accent, #e98654); animation: tb-spin .9s linear infinite; }
 @keyframes tb-spin { to { transform: rotate(360deg) } }

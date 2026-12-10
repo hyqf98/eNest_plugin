@@ -772,7 +772,6 @@ function Workbench() {
           {menu && <FloatingMenu anchor={menu.anchor} items={menu.items} onClose={() => setMenu(null)} />}
         </div>
         <div className="ac-status">
-          <span>点端口 ＋ 接出节点 · 线中点插入 · {mode === 'pointer' ? '拖拽框选 / 滚轮平移（V 指针）' : '拖拽平移（H 手）'} · {modLabel()}Z 撤销 · 右键更多</span>
           <span className="ac-status-flex" />
           <span>{workflowRunning ? '运行中，编辑已锁定，可停止' : '就绪'}</span>
         </div>

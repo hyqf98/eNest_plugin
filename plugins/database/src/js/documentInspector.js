@@ -2,6 +2,7 @@
  * documentInspector.js — 单元格值查看器：把 JSON / 结构化字符串解析成可展开的树，供结果网格双击查看。
  */
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { svgIcon } from './icons.js'
 import { clipboardWrite } from './api.js'
 
 export function structuredValue(value) {
@@ -14,7 +15,7 @@ export function structuredValue(value) {
 export function openValueInspector(value, title = '单元格详情') {
   const parsed = structuredValue(value), display = parsed ?? value
   const source = typeof value === 'string' ? value : JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? item.toString() : item, 2)
-  const modal = createDialog({ title, className: 'wb-document-inspector', content: '<div class="wb-document-actions"><button class="btn" data-tree>树形</button><button class="btn" data-source>原始内容</button><span class="spacer"></span><button class="btn" data-copy>复制内容</button></div><div class="wb-document-tree"></div><pre class="wb-document-source" hidden></pre>' })
+  const modal = createDialog({ title, className: 'wb-document-inspector', content: `<div class="wb-document-actions"><button class="btn" data-tree>树形</button><button class="btn" data-source>原始内容</button><span class="spacer"></span><span class="muted" data-copy-status role="status"></span><button class="btn icon" data-copy title="复制内容" aria-label="复制内容">${svgIcon('copy')}</button></div><div class="wb-document-tree"></div><pre class="wb-document-source" hidden></pre>` })
   const root = modal.body.querySelector('.wb-document-tree'), raw = modal.body.querySelector('.wb-document-source'); raw.textContent = source ?? 'NULL'
   const append = (parent, key, item, depth = 0) => {
     const complex = item !== null && typeof item === 'object', node = document.createElement(complex ? 'details' : 'div'); node.className = 'wb-json-node'
@@ -38,6 +39,7 @@ export function openValueInspector(value, title = '单元格详情') {
   append(root, 'root', display)
   modal.body.querySelector('[data-tree]').onclick = () => { root.hidden = false; raw.hidden = true }
   modal.body.querySelector('[data-source]').onclick = () => { root.hidden = true; raw.hidden = false }
-  modal.body.querySelector('[data-copy]').onclick = async (event) => { await clipboardWrite(source ?? 'NULL'); event.target.textContent = '已复制' }
+  // 复制结果写进旁边的状态位，不能写进按钮本身——图标按钮的文本节点已被 SVG 取代。
+  modal.body.querySelector('[data-copy]').onclick = async () => { await clipboardWrite(source ?? 'NULL'); modal.body.querySelector('[data-copy-status]').textContent = '已复制' }
   return modal
 }

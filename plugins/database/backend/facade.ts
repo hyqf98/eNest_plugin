@@ -58,12 +58,10 @@ export function createDatabaseFacade(host: Host, service: NativeService) {
     if (!Object.hasOwn(routes, method)) throw new Error('unknown database method')
     return routes[method]!.permission
   }
+  /** 只校验方法名是否已知；宿主不再有插件权限授权步骤。 */
   async function authorize(method: string, action?: string) {
     assertCurrent()
-    const required = permission(method, action)
-    if (required && await host.request('permission.authorize', { permission: required, summary: `Database: ${method}${action ? `/${action}` : ''}` }) === false) {
-      throw new Error(`permission denied: ${required}`)
-    }
+    permission(method, action)
     assertCurrent()
   }
   function release(entry: ConnectionLease): Promise<void> {
@@ -163,7 +161,6 @@ export function createDatabaseFacade(host: Host, service: NativeService) {
           const grant = getGrant()
           if (!grant) throw new Error('database view grant unavailable')
           return invoke('dbInvokeView', [{ operation, sessionKey, viewToken, viewId: grant.viewId, driverId: grant.id, input, authorize: async (write: boolean) => {
-            if (await host.request('permission.authorize', { permission: write ? 'net.database.query' : 'net.database.schema', summary: `Database view: ${grant.id}/${String(operation)}` }) !== true) throw new Error('数据库操作未授权')
             if (write && await host.request('dialog.confirm', { title: '确认修改数据库', message: `执行 ${grant.id} 扩展的 ${String(operation)} 操作？` }) !== true) throw new Error('已取消操作')
             getGrant()
             assertCurrent()

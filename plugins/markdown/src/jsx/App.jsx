@@ -15,6 +15,7 @@ import { resolveImageDir } from '../js/imageDir.js'
 import { applyContentMetrics, applyMotionSettings, loadUserThemes, applyUserTheme } from '../js/preferences.js'
 import { runLegacyMigration } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Sidebar } from './Sidebar.jsx'
 import { SettingsPage } from './SettingsPage.jsx'
 import { UploadMenu } from './UploadMenu.jsx'
@@ -1091,7 +1092,8 @@ export function App() {
           )}
           {/* 右上角浮动菜单：不占布局行高，悬停才完全显形 */}
           <div className="md-float-menu md-more-wrap" ref={moreRef}>
-            <button type="button" className="md-more-btn" onClick={() => setMoreOpen((v) => !v)} aria-label="更多操作" aria-expanded={moreOpen} aria-haspopup="menu" title="更多操作">⋯</button>
+            <button type="button" className="md-more-btn" onClick={() => setMoreOpen((v) => !v)} aria-label="更多操作" aria-expanded={moreOpen} aria-haspopup="menu" title="更多操作"
+              dangerouslySetInnerHTML={{ __html: pkIcon('more') }} />
             {moreOpen && (
               <div className="md-more-menu" role="menu">
                 <div className="md-menu-label">文件</div>
@@ -1210,7 +1212,8 @@ function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snap
         <span>速记 · Esc 收起</span>
         <span className="md-grow" />
         <span>{saved ? '已同步' : '草稿…'}</span>
-        <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" onClick={onOpenSettings}>设置</button>
+        <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={onOpenSettings} aria-label="设置" title="设置"
+          dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
       </footer>
     </main>
   )

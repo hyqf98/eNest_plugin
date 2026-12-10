@@ -19,6 +19,7 @@ import {
 } from '../js/core.mjs'
 import { SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 const api = window.enest || window.zapi
 const HISTORY_KEY = 'password_kit.history.v1'
@@ -433,13 +434,17 @@ export function App() {
             <div className="secret-result-tools pk-float-tools" role="group" aria-label="生成结果操作"
               data-history-only={!values.length || undefined} hidden={!genOnly || !(values.length || (historyEnabledRef.current && history.length))}>
               <button id="mask" type="button" ref={maskButtonRef} className="pk-btn ghost" onClick={() => setMasked((m) => !m)}>{masked ? '显示内容' : '隐藏内容'}</button>
-              <button id="copy-all" type="button" className="pk-btn ghost" hidden={!values.length} onClick={() => copy(formatted())}>全部复制</button>
-              <button id="clear-results" type="button" className="pk-btn ghost" hidden={!values.length} onClick={() => {
-                const canMaskHistory = kitRef.current?.mode !== 'quick' && historyEnabledRef.current && history.length
-                const nextFocus = canMaskHistory ? maskButtonRef : generateDisabled ? boardTitleRef : generateButtonRef
-                nextFocus.current?.focus()
-                setValues([])
-              }}>清空</button>
+              <button id="copy-all" type="button" className="pk-iconbtn pk-iconbtn--sm" hidden={!values.length}
+                aria-label="全部复制" title="全部复制" onClick={() => copy(formatted())}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
+              <button id="clear-results" type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={!values.length}
+                aria-label="清空" title="清空" onClick={() => {
+                  const canMaskHistory = kitRef.current?.mode !== 'quick' && historyEnabledRef.current && history.length
+                  const nextFocus = canMaskHistory ? maskButtonRef : generateDisabled ? boardTitleRef : generateButtonRef
+                  nextFocus.current?.focus()
+                  setValues([])
+                }}
+                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </div>
           </div>
           <div className="board-scroll">
@@ -461,16 +466,15 @@ export function App() {
               )}
             </div>
             <div id="results" className="results">
-              {values.length === 0 ? (
-                <p className="empty">设置参数后点击生成。<br />每条结果都可以单独复制。</p>
-              ) : (
-                values.map((v, i) => <SecretRow key={`${i}-${v}`} value={v} index={i} masked={masked} reveal={display(v, false)} onCopy={() => copy(v)} />)
-              )}
+              {values.map((v, i) => <SecretRow key={`${i}-${v}`} value={v} index={i} masked={masked} reveal={display(v, false)} onCopy={() => copy(v)} />)}
             </div>
             <details id="history-details" className="recent" hidden={kind === 'inspect' || !historyEnabledRef.current}>
               <summary>
                 <span>生成历史</span><span id="history-count" className="muted">{history.length ? history.length + ' 条' : ''}</span>
-                <button id="clear-history" className="pk-btn ghost" onClick={(e) => { e.preventDefault(); clearHistory() }}>清空历史</button>
+                <button id="clear-history" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
+                  aria-label="清空历史" title="清空历史"
+                  onClick={(e) => { e.preventDefault(); clearHistory() }}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
               </summary>
               <div id="history">
                 {history.map((v, i) => <SecretRow key={`${i}-${v}`} value={v} index={i} isHistory masked={masked} reveal={display(v, true)} onCopy={() => copy(v)} />)}
@@ -482,7 +486,6 @@ export function App() {
 
       <footer>
         <span id="privacy">{KIND_META[kind].privacy}</span>
-        <span className="shell-only">按住条目可临时显示 · 点击复制</span>
       </footer>
       <SettingsDialog
         open={settingsOpen}
@@ -526,7 +529,8 @@ function SecretRow({ value, index, isHistory, masked, reveal, onCopy }) {
     >
       <span className="number">{String(index + 1).padStart(2, '0')}</span>
       <span className="secret">{text}</span>
-      <span className="action">复制</span>
+      {/* 行尾只是复制提示图形，真正的按钮是整行；读屏靠行上的 aria-label */}
+      <span className="action" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
     </button>
   )
 }

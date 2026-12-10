@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { Empty, ErrorBox, useKit } from './widgets.jsx'
 
@@ -135,10 +136,10 @@ export function CloudPage() {
               <button className="pk-btn pk-btn-sm" onClick={() => setLoginPrompt({ id: a.id })}>去授权</button>
             ) : null}
             <button className="pk-btn pk-btn-sm" onClick={() => openFolder(a, '/')}>浏览</button>
-            <button className="pk-btn pk-btn-sm" onClick={async () => {
+            <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除网盘" aria-label="删除" onClick={async () => {
               if (!window.confirm(`删除网盘「${a.name}」？`)) return
               try { await call('openlist.remove', [a.id]); await refresh() } catch (e) { setError(e?.message || String(e)) }
-            }}>删除</button>
+            }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
           </div>
         ))}
         {!accounts.length && !error ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
@@ -177,7 +178,7 @@ export function CloudPage() {
               <span>{browse.account.name}</span>
               <span className="tb-muted" style={{ fontWeight: 400 }}>{browse.path}</span>
               <span style={{ flex: 1 }} />
-              <button className="pk-btn pk-btn-sm" onClick={() => setBrowse(null)}>关闭</button>
+              <button className="pk-iconbtn pk-iconbtn--sm" title="关闭" aria-label="关闭" onClick={() => setBrowse(null)} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
             </div>
             <div style={{ flex: 1, overflow: 'auto', padding: 10 }}>
               {browse.items.map((f, i) => (

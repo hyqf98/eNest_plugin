@@ -158,7 +158,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
           </button>
         )
       case 'downloading':
-        return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={pause}><Glyph icon={Pause} size={14} /><span>暂停</span></button>
+        return <button type="button" className="pk-btn pk-btn-primary gh-icon-btn" disabled={busy !== ''} onClick={pause} aria-label="暂停" title="暂停"><Glyph icon={Pause} size={14} /></button>
       case 'paused':
         return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={resume}><Glyph icon={Play} size={14} /><span>继续</span></button>
       case 'queued':
@@ -166,7 +166,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
         return <button type="button" className="pk-btn" disabled aria-busy="true"><span>{current === 'queued' ? '排队中…' : '启动中…'}</span></button>
       case 'installing':
         return (
-          <button type="button" className="pk-btn" disabled={busy !== ''} onClick={pause}><Glyph icon={Pause} size={14} /><span>暂停</span></button>
+          <button type="button" className="pk-btn gh-icon-btn" disabled={busy !== ''} onClick={pause} aria-label="暂停" title="暂停"><Glyph icon={Pause} size={14} /></button>
         )
       case 'install_failed':
         return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={retryInstall}><span>{busy === 'retry' ? '重试中…' : '重试安装'}</span></button>
@@ -179,7 +179,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
         return !task?.installed
           ? <button type="button" className="pk-btn" disabled={busy !== ''} onClick={reveal}><Glyph icon={FolderOpen} size={14} /><span>打开目录</span></button>
           : running
-            ? <button type="button" className="pk-btn" onClick={close} disabled={busy !== ''}><Glyph icon={X} size={14} /><span>关闭游戏</span></button>
+            ? <button type="button" className="pk-btn gh-icon-btn" onClick={close} disabled={busy !== ''} aria-label="关闭游戏" title="关闭游戏"><Glyph icon={X} size={14} /></button>
             : (
               <button type="button" className="pk-btn pk-btn-primary" onClick={launch} disabled={launching || busy !== ''} aria-busy={launching || undefined}>
                 <Glyph icon={Play} size={14} />
@@ -194,7 +194,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
   /** 标题行下方的次要操作（删除 / 卸载 / 打开目录） */
   function secondaryActions(current: Task['state'] | null): ReactNode {
     const remove = (
-      <button type="button" className="pk-btn pk-btn-danger" disabled={busy !== ''} onClick={() => setConfirm('task')}><Glyph icon={Trash} size={14} /><span>删除</span></button>
+      <button type="button" className="pk-btn pk-btn-danger gh-icon-btn" disabled={busy !== ''} onClick={() => setConfirm('task')} aria-label="删除" title="删除"><Glyph icon={Trash} size={14} /></button>
     )
     switch (current) {
       case null:
@@ -211,7 +211,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
         // 暂停：任务与已选目录都保留，想下的时候再继续。排队中的任务暂停后不会自动开跑
         return (
           <>
-            <button type="button" className="pk-btn" disabled={busy !== ''} onClick={pause}><Glyph icon={Pause} size={14} /><span>暂停</span></button>
+            <button type="button" className="pk-btn gh-icon-btn" disabled={busy !== ''} onClick={pause} aria-label="暂停" title="暂停"><Glyph icon={Pause} size={14} /></button>
             {remove}
           </>
         )

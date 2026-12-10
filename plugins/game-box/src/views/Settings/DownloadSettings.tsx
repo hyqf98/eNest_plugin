@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { FolderOpen, Gauge, SlidersHorizontal } from '@phosphor-icons/react'
+import { Gauge, SlidersHorizontal } from '@phosphor-icons/react'
 import type { AppSettings } from '../../shared/contracts'
 import { LIMITS } from '../../shared/contracts'
 import { Slider, Switch } from '../../ui'
@@ -158,10 +158,6 @@ export function DownloadSettings() {
       </label>
 
       {picking !== '' || saving ? <Spinner label={picking ? '请选择目录…' : '正在保存…'} /> : null}
-      <p className="gh-set-note">
-        <Glyph icon={FolderOpen} size={12} />
-        默认目录只用于预填；创建任务时需在对话框里点击选择以确认授权。
-      </p>
     </section>
   )
 }

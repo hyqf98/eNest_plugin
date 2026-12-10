@@ -1,4 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadHistory, loadFavorites } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
@@ -116,14 +117,25 @@ function AppInner() {
     <div className="ch-app">
       <nav className="ch-rail ch-nav" aria-label="页面">
         <div className="ch-rail-inner">
-          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} onClick={() => setView({ name: 'browse' })}>发现</button>
-          <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>我的</button>
-          <button type="button" className="pk-btn pk-btn-ghost ch-rail-more" aria-label="漫画屋更多操作" title="更多操作" aria-haspopup="menu"
-            onClick={event => window.PluginKit.openMenu(event.currentTarget, [
-              { key: 'sources', label: '管理数据源', onSelect: () => setView({ name: 'sources' }) },
-              { key: 'settings', label: '设置', onSelect: () => setView({ name: 'settings' }) },
-              { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() } },
-            ], null, { align: 'end', ariaLabel: '漫画屋更多操作' })}>⋯</button>
+          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} aria-label="发现" title="发现" onClick={() => setView({ name: 'browse' })}>
+            <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('grid') }} />
+            <span className="ch-rail-label">发现</span>
+          </button>
+          <button type="button" className={railClass(view, 'sources')} aria-current={view.name === 'sources' ? 'page' : undefined} aria-label="数据源" title="数据源" onClick={() => setView({ name: 'sources' })}>
+            <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('link') }} />
+            <span className="ch-rail-label">数据源</span>
+          </button>
+          <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} aria-label="我的" title="我的" onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>
+            <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+            <span className="ch-rail-label">我的</span>
+          </button>
+          <button type="button" className={railClass(view, 'settings')} aria-current={view.name === 'settings' ? 'page' : undefined} aria-label="设置" title="设置" onClick={() => setView({ name: 'settings' })}>
+            <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
+            <span className="ch-rail-label">设置</span>
+          </button>
+          <button type="button" className="ch-rail-btn ch-rail-icon" aria-label="刷新当前页" title="刷新当前页" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
+            <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+          </button>
         </div>
       </nav>
       <main className="ch-main ch-body" key={reloadSeq}>

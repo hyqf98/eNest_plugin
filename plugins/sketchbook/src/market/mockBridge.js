@@ -149,7 +149,6 @@ export async function createMockBridge({ mode = 'light' } = {}) {
     if (!item) return null
     return {
       ...item,
-      permissions: ['clipboard.write', 'net.fetch', 'settings.register'],
       readmeUrl: `enest-home://catalog/${encodeURIComponent(id)}/readme`,
       readmeImages: {},
     }

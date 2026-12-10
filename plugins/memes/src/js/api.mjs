@@ -1,21 +1,27 @@
 /**
  * api — 表情包插件宿主接口封装：net.fetch（流式二进制收集）+ clipboard + storage + localFiles。
  * 宿主约束：非流式响应 2MB、流式 32MB（base64 分片经 net.chunk 推送）、并发 8（此处自限 6）。
+ *
+ * 排队分优先级：一屏 60 张缩略图会一次把所有并发位占满，用户此时点卡片要复制原图，
+ * 请求排在缩略图队尾，转圈能持续几十秒。用户主动触发的复制走队首，缩略图只填剩余并发位。
  */
 
 const CONCURRENCY = 6
-const queue = []
+const queue = [] // 低优先级：缩略图等预取任务
+const urgent = [] // 高优先级：用户点击触发的下载
 let active = 0
 
-function schedule(task) {
+function schedule(task, { priority = false } = {}) {
   return new Promise((resolve, reject) => {
-    queue.push({ task, resolve, reject })
+    const entry = { task, resolve, reject }
+    if (priority) urgent.push(entry)
+    else queue.push(entry)
     pump()
   })
 }
 function pump() {
-  while (active < CONCURRENCY && queue.length > 0) {
-    const { task, resolve, reject } = queue.shift()
+  while (active < CONCURRENCY && (urgent.length > 0 || queue.length > 0)) {
+    const { task, resolve, reject } = urgent.length > 0 ? urgent.shift() : queue.shift()
     active += 1
     task().then(resolve, reject).finally(() => { active -= 1; pump() })
   }
@@ -70,8 +76,9 @@ export function fromDataUrl(dataUrl) {
 /**
  * 流式下载二进制：远程 URL → { bytes, mime, status }。
  * 同 image-gen 的 downloadBinary 模式：reqId 未知时分片暂存，拿到后重放；done 帧重组。
+ * priority: true 时插到队列最前（用户点击触发的复制原图）。
  */
-export function fetchBytes({ url, headers, timeoutMs = 60000, mimeHint, onProgress, signal }) {
+export function fetchBytes({ url, headers, timeoutMs = 60000, mimeHint, onProgress, signal, priority = false }) {
   if (signal?.aborted) return Promise.reject(new DOMException('已取消', 'AbortError'))
   return schedule(() => new Promise((resolve, reject) => {
     const enest = api()
@@ -121,7 +128,7 @@ export function fetchBytes({ url, headers, timeoutMs = 60000, mimeHint, onProgre
         if (settled) break
       }
     }).catch(err => finish(() => reject(err instanceof Error ? err : new Error(String(err)))))
-  }))
+  }, { priority }))
 }
 
 /** 简单文本 GET（非流式，<2MB，用于小 JSON/HTML） */
@@ -155,10 +162,10 @@ export function cachedImageDataUrl(url) {
   return hit.dataUrl
 }
 
-export async function loadImageBytes(url, { signal } = {}) {
+export async function loadImageBytes(url, { signal, priority = false } = {}) {
   const cached = cachedImageDataUrl(url)
   if (cached) return cached
-  const { bytes, mime } = await fetchBytes({ url, signal })
+  const { bytes, mime } = await fetchBytes({ url, signal, priority })
   const dataUrl = toDataUrl(bytes, mime)
   imageCache.set(url, { dataUrl, bytes: bytes.length })
   imageCacheBytes += bytes.length

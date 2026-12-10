@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadFavorites, removeFavorite, removeHistoryEntry, clearHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { CoverImage } from './widgets.jsx'
@@ -45,7 +46,7 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
           历史{history.length ? ` · ${history.length}` : ''}
         </button>
         {tab === 'history' && history.length > 0 && (
-          <button className="pk-btn pk-btn-sm ch-danger ch-mine-clear" onClick={() => { if (confirm('清空全部观看历史？')) void doClearHistory() }}>清空</button>
+          <button className="pk-iconbtn pk-iconbtn--sm ch-danger" title="清空观看历史" aria-label="清空" onClick={() => { if (confirm('清空全部观看历史？')) void doClearHistory() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         )}
       </div>
 

@@ -115,7 +115,6 @@ export function SettingsProfileEditor({ profile, controller, onSaved, onDirtyCha
               {patchOpen ? <textarea id={`${id}-patch`} className="dsh-settings-code-input dsh-settings-patch-input" rows={14} spellCheck={false} value={patch} disabled={blocked} onChange={(event) => setPatch(event.target.value)} /> : (
                 <div className="dsh-settings-private-content">
                   <strong>{patch ? `补丁已隐藏（${patch.split('\n').length} 行）` : '尚无 YAML 补丁'}</strong>
-                  <p>原始内容只在你主动打开后显示，避免在共享屏幕时暴露敏感配置。</p>
                   <Button disabled={Boolean(controller.pending)} onClick={() => setPatchOpen(true)}>{patch ? '查看并编辑补丁' : '编写补丁'}</Button>
                 </div>
               )}

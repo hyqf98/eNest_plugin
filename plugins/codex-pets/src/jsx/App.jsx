@@ -7,6 +7,7 @@ import * as React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import * as UI from '../ui/index.jsx'
 import { createKit } from '../js/kit.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
@@ -57,7 +58,6 @@ export function App() {
 
     const rows = detailTabs(pet.spriteVersionNumber)
     const installed = await isInstalled(pet.id)
-    const report = pet.validationReport ?? {}
 
     body.innerHTML = `
       <div class="cp-detail">
@@ -83,14 +83,14 @@ export function App() {
             <div class="cp-look-ring"></div>
           </div>
           <div class="cp-detail-share">
-            <button type="button" class="cp-btn ghost" id="d-copy-link">复制原站链接</button>
+            <button type="button" class="pk-iconbtn" id="d-copy-link" aria-label="复制原站链接" title="复制原站链接">${pkIcon('copy')}</button>
             <button type="button" class="cp-btn ghost" id="d-open">在浏览器打开</button>
           </div>
         </article>
 
         <article class="cp-detail-install">
           <h3>安装到 Codex</h3>
-          <p class="cp-muted">${INSTALLED_HINT(pet, installed)}</p>
+          <p class="cp-muted">${INSTALLED_HINT(installed)}</p>
           <button type="button" class="cp-btn primary cp-install-main" data-install ${installed ? 'data-reinstall' : ''}>${installed ? '重新安装 / 更新' : '一键安装到 Codex'}</button>
           <div class="cp-cmd">
             <div class="cp-cmd-head">
@@ -99,19 +99,11 @@ export function App() {
                 <button type="button" class="cp-seg is-active" data-mode="cli">CLI</button>
                 <button type="button" class="cp-seg" data-mode="curl">curl</button>
               </div>
-              <button type="button" class="cp-btn ghost" id="d-copy-cmd">复制</button>
+              <button type="button" class="pk-iconbtn pk-iconbtn--sm" id="d-copy-cmd" aria-label="复制" title="复制">${pkIcon('copy')}</button>
             </div>
             <pre class="cp-cmd-body"><code id="d-cmd"></code></pre>
           </div>
           <button type="button" class="cp-btn ghost" id="d-export">导出 .codex-pet.zip</button>
-          <dl class="cp-pkg">
-            <div><dt>manifest</dt><dd>${escapeHtmlLocal(report.manifestId ?? pet.id)}</dd></div>
-            <div><dt>格式</dt><dd>V${report.spriteVersionNumber ?? pet.spriteVersionNumber}</dd></div>
-            <div><dt>图集</dt><dd>${escapeHtmlLocal(report.atlasSize ?? (pet.spriteVersionNumber === 2 ? '1536x2288' : '1536x1872'))}</dd></div>
-            <div><dt>行数</dt><dd>${report.statesDetected ?? (pet.spriteVersionNumber === 2 ? 11 : 9)}</dd></div>
-            <div><dt>pet.json</dt><dd>${formatBytes(report.manifestBytes)}</dd></div>
-            <div><dt>spritesheet</dt><dd>${formatBytes(report.spritesheetBytes)}</dd></div>
-          </dl>
           <p class="cp-muted cp-install-hint">${escapeHtmlLocal(INSTALL_HINT)}</p>
         </article>
       </div>
@@ -256,7 +248,7 @@ export function App() {
     body.innerHTML = `
       <div class="cp-installed-head">
         <p>本机已安装 <strong>${items.length}</strong> 只宠物 · 占用约 ${formatSize(totalBytes)}</p>
-        <p class="cp-muted">安装目录：~/.codex/pets · 在 Codex 设置 → Pets 或 /pet 命令中选择宠物</p>
+        <p class="cp-muted">在 Codex 设置 → Pets 或 /pet 命令中选择宠物</p>
       </div>
       <div class="cp-grid" id="i-grid"></div>
     `
@@ -278,7 +270,7 @@ export function App() {
         <div class="cp-card-actions">
           <button type="button" class="cp-btn ghost" data-detail>详情</button>
           <button type="button" class="cp-btn ghost" data-install data-reinstall>重装 / 更新</button>
-          <button type="button" class="cp-btn danger ghost" data-delete>删除</button>
+          <button type="button" class="pk-iconbtn pk-iconbtn--sm" data-tone="danger" data-delete aria-label="删除" title="删除">${pkIcon('trash')}</button>
         </div>
       `
       grid.append(card)
@@ -319,7 +311,7 @@ export function App() {
         btn.disabled = true
         try {
           await deleteInstalled(item.id)
-          kit.toast(`已删除 ~/.codex/pets/${item.id}`, 'success')
+          kit.toast(`已删除 ${item.id}`, 'success')
           card.remove()
           remaining -= 1
           if (remaining === 0 && grid.isConnected) onNavigate('#/installed')
@@ -437,9 +429,9 @@ export function App() {
   )
 }
 
-function INSTALLED_HINT(pet, installed) {
-  if (installed) return `已安装到本机（~/.codex/pets/${pet.id}）。可重新安装以更新到线上最新版本。`
-  return `将下载 .codex-pet.zip 并写入 ~/.codex/pets/${pet.id}/（写入前会弹出确认）。`
+function INSTALLED_HINT(installed) {
+  if (installed) return '已安装到本机。可重新安装以更新到线上最新版本。'
+  return '将下载宠物包并安装到本机（写入前会弹出确认）。'
 }
 
 async function isInstalled(petId) {
@@ -488,11 +480,4 @@ function formatSize(bytes) {
   if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
   if (n >= 1024) return `${Math.round(n / 1024)} KB`
   return `${n} B`
-}
-
-function formatBytes(bytes) {
-  const n = Number(bytes) || 0
-  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  if (n >= 1024) return `${Math.round(n / 1024)} KB`
-  return n > 0 ? `${n} B` : '—'
 }

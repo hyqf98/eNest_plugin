@@ -23,11 +23,12 @@
 }
 .md-more-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .md-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 30px;
   height: 28px;
-  padding: 0 8px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  padding: 0 6px;
   border-radius: 8px;
   background: var(--surface, #fff);
   border: 1px solid var(--border, #e0e0e0);
@@ -36,6 +37,7 @@
   opacity: .9;
   transition: opacity .18s ease, border-color .18s ease;
 }
+.md-more-btn svg { display: block; }
 .md-float-menu:hover .md-more-btn,
 .md-more-btn:focus-visible { opacity: 1; border-color: var(--text-2, #999); }
 .md-grow { flex: 1; }

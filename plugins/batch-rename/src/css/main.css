@@ -196,17 +196,15 @@ button.danger:disabled { opacity: 0.45; }
 }
 .rule-item input[type="number"] { width: 4.5em; }
 .rule-item input[type="text"] { width: 9em; }
+/* 这两个输入框自己带边框、又没有外层容器表达焦点，共享 kit 现在只换边框颜色（不再外扩柔光环），
+   所以这里得自己给一条：边框转强调色，不额外加环。 */
+.rule-item input[type="text"]:focus-visible,
+.rule-item input[type="number"]:focus-visible {
+  outline: none;
+  border-color: var(--accent, #3579dd);
+}
 .rule-item .r-order { color: var(--text-2, #747c88); cursor: grab; font-variant-numeric: tabular-nums; }
 .rule-item .pk-row-actions { margin-left: auto; }
-.rule-item .r-del {
-  min-height: 0;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-  color: var(--text-2, #747c88);
-}
-.rule-item .r-del:hover { color: var(--danger, #b44c50); border-color: color-mix(in srgb, var(--danger, #b44c50) 45%, transparent); }
 .rule-error {
   margin: 8px 0 0;
   padding: 6px 10px;

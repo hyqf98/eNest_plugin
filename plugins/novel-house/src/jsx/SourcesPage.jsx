@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { notifyError, notifyOk } from '../js/notify.js'
 import { ErrorBox } from './widgets.jsx'
@@ -126,7 +127,7 @@ function RepoSection({ sources, onChanged }) {
                     </button>
                   )}
                   {installed && (
-                    <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                    <button type="button" className="pk-iconbtn pk-iconbtn--sm"
                       aria-label={`${installed.name}的更多操作`}
                       title="更多操作" aria-haspopup="menu"
                       disabled={!!busyName}
@@ -136,7 +137,8 @@ function RepoSection({ sources, onChanged }) {
                           if (confirm(`卸载书源「${installed.name}」？`)) void uninstall(installed.key)
                         } },
                       ], null, { align: 'end', ariaLabel: `${installed.name}的更多操作` })}
-                    >⋯</button>
+                      dangerouslySetInnerHTML={{ __html: pkIcon('more') }}
+                    />
                   )}
                 </div>
               </li>
@@ -208,7 +210,6 @@ function ImportSection({ onChanged }) {
         </form>
       )}
       {error && <ErrorBox message={error} />}
-      <p className="pk-muted nh-note">书源规则在插件后端的隔离沙箱中解析执行；出网请求由后端统一代理转发，不收集任何数据。</p>
     </section>
   )
 }

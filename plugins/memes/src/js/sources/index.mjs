@@ -6,8 +6,9 @@
 
 import { bqbSource } from './bqb.mjs'
 import { fabiaoqingSource } from './fabiaoqing.mjs'
+import { doutulaSource } from './doutula.mjs'
 
-export const SOURCES = [bqbSource, fabiaoqingSource]
+export const SOURCES = [bqbSource, doutulaSource, fabiaoqingSource]
 
 export function getSource(id) {
   return SOURCES.find(source => source.id === id) ?? SOURCES[0]

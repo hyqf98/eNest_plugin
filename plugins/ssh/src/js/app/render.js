@@ -6,6 +6,7 @@ import { $, api, store, dict, sessions, state, statusLabel, profileTitle, escape
 import { renderMetrics } from './render-metrics.js'
 import { renderSftp } from './render-sftp.js'
 import { snippetsListHtml, historyListHtml, sessionTabHtml, sessionActionsHtml } from '../templates/chrome.js'
+import { icon } from '../icons.js'
 
 /** @type {{ setActiveTab: Function, persistWorkspace: Function, orderPinnedTabs: Function, canMergeTerminalSplit: Function, openLocal: Function, closeTab: Function, connectProfileById: Function, editProfile: Function, profileMenuItems: Function, openProfileForm: Function }} */
 let chromeActions
@@ -58,8 +59,8 @@ export function renderSelBar() {
     escapeHtml(profileTitle(p)) +
     '</span>' +
     '<button class="icon-btn" data-sel="connect" title="连接" aria-label="连接" data-tip="连接">↗</button>' +
-    '<button class="icon-btn" data-sel="edit" title="编辑" aria-label="编辑" data-tip="编辑">✎</button>' +
-    '<button class="icon-btn" data-sel="more" title="更多操作" aria-label="更多操作" data-tip="更多操作">⋯</button>'
+    `<button class="icon-btn" data-sel="edit" title="编辑" aria-label="编辑" data-tip="编辑">${icon('edit', { size: 15 })}</button>` +
+    `<button class="icon-btn" data-sel="more" title="更多操作" aria-label="更多操作" data-tip="更多操作">${icon('more', { size: 15 })}</button>`
   bar.onclick = (ev) => {
     const b = ev.target.closest('[data-sel]')
     if (!b) return

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.wallpaper-wall",
   "name": "壁纸社",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "聚合壁纸源与本地库：静态壁纸、多显示器设置、内置动态引擎、定时轮换与性能策略。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,10 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "backend.node",
-    "shell.openExternal"
-  ],
   "activation": {
     "resident": {
       "setting": "backgroundEnabled",

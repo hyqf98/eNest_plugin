@@ -25,7 +25,7 @@ function Process({ kind, state, settings, controller }) {
       <dl className="dsh-settings-process-facts">
         <div><dt>运行 Profile</dt><dd>{info?.running ? profile || '宿主未提供' : '未运行'}</dd></div>
         <div><dt>下次启动</dt><dd>{selectedProfile || '未读取'}</dd></div>
-        <div><dt>{isWeb ? '本地端口' : '进程 PID'}</dt><dd>{isWeb ? (info?.port ? `127.0.0.1:${info.port}` : '未分配') : info?.pid ?? '未启动'}</dd></div>
+        {isWeb && <div><dt>本地端口</dt><dd>{info?.port ? `127.0.0.1:${info.port}` : '未分配'}</dd></div>}
       </dl>
       {info?.portRetries > 0 && <p className="dsh-settings-help">端口占用，已自动换口 {info.portRetries} 次。</p>}
       <InlineMessage>{error}</InlineMessage>

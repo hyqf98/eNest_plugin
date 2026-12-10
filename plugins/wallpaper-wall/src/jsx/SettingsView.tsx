@@ -227,7 +227,7 @@ export function SettingsView({
             <div key={script.id} className="wh-script-row">
               <div>
                 <strong>{script.name}</strong>
-                <span>{script.id} · v{script.version} · {formatDate(script.installedAt)}</span>
+                <span>{formatDate(script.installedAt)}</span>
               </div>
               <Switch checked={script.enabled} onCheckedChange={value => onToggleScript(script.id, value)} disabled={busy} aria-label={script.name} />
               <Button size="sm" variant="ghost" onClick={() => onRemoveScript(script.id)} disabled={busy}><Icon name="trash" /></Button>

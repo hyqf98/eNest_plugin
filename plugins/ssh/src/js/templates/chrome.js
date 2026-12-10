@@ -2,6 +2,7 @@
  * chrome.js — render 的纯 HTML 模板，不访问 DOM 或应用状态
  */
 import { escapeHtml, fmtRelTime } from '../services/display.js'
+import { icon } from '../icons.js'
 
 export function snippetsListHtml(list, hasFilteredSnippets) {
   return (
@@ -57,7 +58,8 @@ export function sessionTabHtml(s, title, details, activeSessionId) {
 }
 
 export function sessionActionsHtml(canMerge) {
+  // 分屏是工具条上的视图动作，换成图标；可发现性靠 aria-label 与 title 补足。
   return (
-    `<div class="wb-session-actions"><button type="button" data-terminal-command="split-horizontal" aria-label="左右分屏（终端）">左右分屏</button><button type="button" data-terminal-command="split-vertical" aria-label="上下分屏（终端）">上下分屏</button><button type="button" data-terminal-command="unsplit" aria-label="合并分屏（终端）"${canMerge ? '' : ' hidden'}>合并分屏</button></div>`
+    `<div class="wb-session-actions"><button type="button" data-terminal-command="split-horizontal" title="左右分屏（终端）" aria-label="左右分屏">${icon('splitHorizontal', { size: 15 })}</button><button type="button" data-terminal-command="split-vertical" title="上下分屏（终端）" aria-label="上下分屏">${icon('splitVertical', { size: 15 })}</button><button type="button" data-terminal-command="unsplit" title="合并分屏（终端）" aria-label="合并分屏"${canMerge ? '' : ' hidden'}>${icon('merge', { size: 15 })}</button></div>`
   )
 }

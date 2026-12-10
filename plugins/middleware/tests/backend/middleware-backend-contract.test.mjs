@@ -26,7 +26,7 @@ class Port extends EventEmitter {
   messages = []
   waiters = new Map()
   sequence = 0
-  control = request => request.method === 'permission.authorize' ? true : request.method === 'secret.resolve' ? `fixture-${request.params.ref}` : undefined
+  control = request => request.method === 'secret.resolve' ? `fixture-${request.params.ref}` : undefined
   postMessage(message) {
     this.messages.push(message)
     if (message.type === 'host.request') {
@@ -81,7 +81,7 @@ function fixture(t, { initialize = true } = {}) {
 const open = (f, input = {}) => f.port.call('session.open', { sessionKey: 'mw:fixture', config: { kind: 'kafka', ...input } })
 const controls = (f, method) => f.port.messages.filter(message => message.method === method)
 
-test('connection/query/admin permission mapping is private and rejects unknown actions', () => {
+test('connection/query/admin action mapping is private and rejects unknown actions', () => {
   for (const action of ['kinds.list', 'test', 'session.open', 'session.close', 'session.list']) assert.equal(mwWorkbenchPermission(action), 'net.messaging')
   for (const action of ['overview', 'messages.query', 'tail.start', 'tail.stop', 'configs.describe']) assert.equal(mwWorkbenchPermission(action), 'net.messaging.read')
   for (const action of ['topic.delete', 'topic.purge', 'messages.send', 'configs.alter']) assert.equal(mwWorkbenchPermission(action), 'net.messaging.admin')
@@ -104,15 +104,13 @@ test('protocol v1 initialization is mandatory, single-use and bound to the runti
   assert.equal(bad.backend.state.initialized, false)
 })
 
-test('denied/failed domain authorization cannot resolve credentials or contact a driver', async t => {
+test('a failed secret resolution cannot contact a driver', async t => {
   const f = fixture(t)
-  f.port.control = () => false
+  f.port.control = request => { if (request.method === 'secret.resolve') throw new Error('permission denied: fixture'); return undefined }
   await assert.rejects(open(f, { secretRef: 'private' }), /permission denied/)
-  f.port.control = () => { throw new Error('permission denied: fixture') }
-  await assert.rejects(f.port.call('test', { config: { kind: 'kafka' } }), /permission denied/)
-  assert.equal(controls(f, 'secret.resolve').length, 0)
-  assert.equal(controls(f, 'activity.acquire').length, 0)
+  await assert.rejects(f.port.call('test', { config: { kind: 'kafka', secretRef: 'private' } }), /permission denied/)
   assert.equal(f.operations.length, 0)
+  assert.equal(controls(f, 'activity.acquire').length, controls(f, 'activity.release').length)
 })
 
 test('both connection and EMQX refs resolve inside the backend and never return as plaintext', async t => {
@@ -134,9 +132,9 @@ test('both connection and EMQX refs resolve inside the backend and never return 
   assert.equal(f.operations.find(item => item.op === 'test').password, 'temporary-fixture')
 })
 
-test('missing secret fails closed, while read-only policy rejects writes after authorization', async t => {
+test('missing secret fails closed, while read-only policy rejects writes', async t => {
   const f = fixture(t)
-  f.port.control = request => request.method === 'permission.authorize' ? true : undefined
+  f.port.control = () => undefined
   await assert.rejects(open(f, { secretRef: 'missing' }), /credential is missing/)
   assert.equal(f.operations.length, 0)
   const info = await open(f, { readOnly: true })
@@ -145,7 +143,6 @@ test('missing secret fails closed, while read-only policy rejects writes after a
   await f.port.call('overview', { sessionKey: 'mw:fixture' })
   await assert.rejects(f.port.call('topic.delete', { sessionKey: 'mw:fixture', name: 'fixture' }), /Read-only/)
   assert.equal(f.operations.some(item => item.op === 'delete'), false)
-  assert.ok(controls(f, 'permission.authorize').some(item => item.params.permission === 'net.messaging.admin'))
 })
 
 test('tails use generic event envelopes and close waits for real driver cleanup before release', async t => {
@@ -255,11 +252,10 @@ test('six release ZIPs run through the real workbench against isolated wire fixt
     pulsar: { serviceUrl: wires.httpUrl, secretRef: 'pulsar' }
   }
   const fixtureControl = port.control
-  let acceptDialogs = false, deferOverview = false, pendingOverview
+  let acceptDialogs = false
   port.control = request => {
     if (request.method === 'files.resolve') return join(folder, `${request.params.handleId}.zip`)
     if (request.method === 'dialog.confirm') return acceptDialogs
-    if (deferOverview && request.method === 'permission.authorize' && request.params.summary.endsWith('：overview')) { pendingOverview = request.id; return DEFER }
     return fixtureControl(request)
   }
   for (const id of Object.keys(configs)) {
@@ -333,12 +329,7 @@ test('six release ZIPs run through the real workbench against isolated wire fixt
   assert.equal(live.data.message.payload, 'fixture-pulsar-message')
   await port.call('tail.stop', { sessionKey: 'mw:pulsar', tailId })
   await waitFor(() => wires.pulsarClients() === 0)
-  deferOverview = true
-  const revoked = assert.rejects(view('invoke', { token: brokers.token, action: 'overview' }), /会话已关闭/)
-  await waitFor(() => pendingOverview !== undefined)
   for (const kind of Object.keys(configs)) assert.equal(await port.call('session.close', { sessionKey: `mw:${kind}` }), true)
-  port.respond(pendingOverview, true, true)
-  await revoked
   await waitFor(() => wires.mqttClients() === 0)
   assert.deepEqual(await port.call('session.list'), [])
   assert.deepEqual(await complete({ field: 'header', value: 'ce_', caret: 3 }), [])
@@ -350,20 +341,20 @@ test('six release ZIPs run through the real workbench against isolated wire fixt
   assert.ok(controls({ port }, 'endpoint.revoke').some(message => message.params.token === brokers.token))
 })
 
-test('request/result budgets and late permission responses cannot start work after shutdown', async t => {
+test('request/result budgets and late host responses cannot start work after shutdown', async t => {
   const f = fixture(t)
   await assert.rejects(f.port.call('test', { padding: 'x'.repeat(4 * 1024 * 1024) }), /Invalid/)
   f.driver.test = async () => ({ data: 'x'.repeat(8 * 1024 * 1024) })
   await assert.rejects(f.port.call('test', { config: { kind: 'kafka' } }), /8 MiB/)
-  f.port.control = () => DEFER
+  f.port.control = request => request.method === 'activity.acquire' ? DEFER : undefined
   const result = open(f).catch(error => error)
   await tick()
-  const request = controls(f, 'permission.authorize').at(-1)
+  const request = controls(f, 'activity.acquire').at(-1)
   await f.backend.shutdown()
   f.port.respond(request.id, true, true)
   await tick()
-  assert.match((await result).message, /exited/)
-  assert.equal(controls(f, 'activity.acquire').length, 0)
+  assert.match((await result).message, /closing|exited/)
+  assert.equal(f.operations.length, 0)
 })
 
 test('driver close failures report unsuccessful retirement and do not release connection early', async t => {
@@ -402,8 +393,9 @@ test('frontend works with frozen host API, bounded timeout options and backend.e
 
 test('version-gated plugin entry bundles no host facade or production host contracts', async () => {
   const manifest = JSON.parse(readFileSync(root + '../plugin.json', 'utf8'))
-  assert.equal(manifest.version, '0.0.1'); assert.equal(manifest.engines.enest, '>=0.0.1')
-  assert.ok(manifest.permissions.includes('backend.node'))
+  // 这里关心的是「清单存在且声明了宿主版本下限」，具体版本号随发版变化，不写死。
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/); assert.equal(manifest.engines.enest, '>=0.0.1')
+  assert.ok(manifest.backend.entry)
   const entry = await build({ entryPoints: [root + 'index.ts'], bundle: true, write: false, platform: 'node', format: 'cjs', tsconfig: root + 'tsconfig.json', external: ['amqplib', 'ioredis', 'kafkajs', 'mqtt', 'ws'], metafile: true, logLevel: 'silent' })
   assert.ok(Object.keys(entry.metafile.inputs).every(path => !path.includes('src/main/') && !path.includes('src/shared/')))
   const frontend = readFileSync(root + '../src/js/api.js', 'utf8')

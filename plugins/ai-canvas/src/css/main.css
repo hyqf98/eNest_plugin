@@ -428,8 +428,12 @@
 .ac-insp-head { display: flex; align-items: center; gap: 10px; padding: 6px 11px; border-bottom: 1.3px dashed color-mix(in srgb, var(--ac-ink) 26%, transparent); flex: none; }
 .ac-insp-title { font-size: 12.5px; font-weight: 700; }
 .ac-insp-hint { font-size: 10.5px; color: var(--ac-ink-soft); }
-.ac-insp-close { margin-left: auto; border: 1.3px solid color-mix(in srgb, var(--ac-ink) 45%, transparent); background: none; color: var(--ac-ink-soft);
-  font-family: var(--ac-font); font-size: 10.5px; padding: 1px 8px; border-radius: 8px 10px 9px 11px; cursor: pointer; }
+/* 面板头部的收起按钮：只有图标，收成正方形并垂直居中 */
+.ac-insp-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; flex: none; padding: 0;
+  border: 1.3px solid color-mix(in srgb, var(--ac-ink) 45%, transparent); background: none; color: var(--ac-ink-soft);
+  border-radius: 8px 10px 9px 11px; cursor: pointer; }
+.ac-insp-close svg { display: block; }
 .ac-insp-close:hover { color: var(--ac-ink); border-color: var(--ac-ink); }
 .ac-insp-rows { overflow: auto; padding: 5px 8px 7px; display: flex; flex-direction: column; gap: 4px; }
 .ac-insp-row { display: flex; align-items: flex-start; gap: 10px; padding: 3px 4px; border-radius: 8px; }

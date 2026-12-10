@@ -20,6 +20,7 @@ import {
   HIGHLIGHT_LINE_LIMIT,
 } from '../js/core.mjs'
 import { queryJson, jsonStats, toTypeScript } from '../js/extra.mjs'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 
@@ -813,8 +814,6 @@ export function App() {
             ...[['sort', '键排序'], ['escape', '转义'], ['unescape', '反转义']].map(([action, label]) => ({
               key: action, label, hint: mode === action ? '当前' : undefined, onSelect: () => transform(action),
             })),
-            'sep',
-            { key: 'clear', label: '清空', onSelect: clearAll },
           ]} />
           <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         </div>
@@ -833,6 +832,9 @@ export function App() {
               </select>
             </label>
             <button id="paste" className="ghost" onClick={() => void paste()}>粘贴</button>
+            {/* 清空只留这一处：贴着输入区，比藏进「更多」菜单更好找 */}
+            <button id="clear" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空"
+              onClick={clearAll} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
           </div>
           <textarea
             id="input"
@@ -862,7 +864,9 @@ export function App() {
                   onClick={() => switchView(name)}>{label}</button>
               ))}
             </nav>
-            <button id="copy" className="ghost" onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}>复制</button>
+            <button id="copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制" title="复制"
+              onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}
+              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             <MoreMenu
               ariaLabel="结果操作"
               items={[
@@ -922,8 +926,10 @@ export function App() {
                 value={searchText}
                 onChange={(e) => onSearchInput(e.target.value)}
               /><span id="search-count" className="count-hint">{searchCount}</span>
-              <button id="tree-expand" className="ghost" onClick={expandAllTree}>全部展开</button>
-              <button id="tree-collapse" className="ghost" onClick={collapseTree}>全部收起</button>
+              <button id="tree-expand" className="pk-iconbtn pk-iconbtn--sm" onClick={expandAllTree} aria-label="全部展开" title="全部展开"
+                dangerouslySetInnerHTML={{ __html: pkIcon('expand') }} />
+              <button id="tree-collapse" className="pk-iconbtn pk-iconbtn--sm" onClick={collapseTree} aria-label="全部收起" title="全部收起"
+                dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
             </div>
             <div id="tree" className="tree-body" ref={treeBodyRef} onClick={onTreeClick}
               dangerouslySetInnerHTML={{ __html: treeRootHtml || treeSearchHtml }}
@@ -959,10 +965,11 @@ export function App() {
                 <input id="ts-root-name" value={tsRootName} spellCheck="false" onChange={(e) => onTsRootInput(e.target.value)} />
               </label>
               <span className="tool-gap"></span>
-              <button id="ts-copy" onClick={() => {
+              <button id="ts-copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制类型" title="复制类型" onClick={() => {
                 if (tsText) copy(tsText)
                 else kitRef.current.toast('先在输入中提供 JSON', 'info')
-              }}>复制类型</button>
+              }}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
             <pre id="ts-output" className="code-block" tabIndex={0} aria-label="TypeScript 类型">{tsText}</pre>
           </div>
@@ -991,7 +998,8 @@ export function App() {
             ></textarea>
             <div className="diff-actions">
               <button id="compare-run" onClick={compare}>比较</button>
-              <button id="diff-copy" className="ghost" onClick={() => copy(JSON.stringify(differencesRef.current, null, 2))}>复制差异</button>
+              <button id="diff-copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制差异" title="复制差异" onClick={() => copy(JSON.stringify(differencesRef.current, null, 2))}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <span className="view-hint-inline">按路径比较，数字按原始 token 比较</span>
             </div>
             <div id="diff-results" dangerouslySetInnerHTML={{ __html: diffHtml }}></div>

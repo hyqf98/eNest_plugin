@@ -10,6 +10,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { applyRules, hasBlocked } from '../js/core.mjs'
 
@@ -497,7 +498,8 @@ export function App() {
               <h2>文件队列 <span id="queue-count" className="pk-muted">{queueCount}</span></h2>
               <div className="rn-head pk-float-tools" role="group" aria-label="文件队列操作">
                 <button id="pick-btn" className="ghost" onClick={pickFiles}>添加文件</button>
-                <button id="clear-queue" className="ghost" hidden={clearQueueHidden} onClick={clearQueue}>清空</button>
+                <button id="clear-queue" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={clearQueueHidden} onClick={clearQueue} aria-label="清空" title="清空"
+                  dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
               </div>
             </div>
@@ -512,7 +514,8 @@ export function App() {
                   <span className="f-name" title={f.name}>{f.name}</span>
                   <span className="f-size">{fmtBytes(f.size)}</span>
                   <span className="pk-row-actions">
-                    <button onClick={() => removeFile(i)}>移除</button>
+                    <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" onClick={() => removeFile(i)} aria-label="移除" title="移除"
+                      dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
                   </span>
                 </li>
               ))}
@@ -551,7 +554,8 @@ export function App() {
                     <span className="r-kind">{RULE_LABEL[rule.type] || rule.type}</span>
                     {renderRuleControls(rule, idx)}
                     <span className="pk-row-actions">
-                      <button className="r-del" onClick={() => deleteRule(idx)}>删除</button>
+                      <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" onClick={() => deleteRule(idx)} aria-label="删除" title="删除"
+                        dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                     </span>
                   </li>
                 ))
@@ -566,7 +570,8 @@ export function App() {
           <div className="panel-head">
             <h2>预览 <span id="preview-meta" className="pk-muted">{previewMeta}</span></h2>
             <div className="rename-preview-actions pk-float-tools" role="group" aria-label="改名操作">
-              <button id="undo-btn" className="ghost" hidden={undoHidden} onClick={() => void undo()}>撤销上次</button>
+              <button id="undo-btn" className="pk-iconbtn" hidden={undoHidden} onClick={() => void undo()} aria-label="撤销上次" title="撤销上次"
+                dangerouslySetInnerHTML={{ __html: pkIcon('undo') }} />
               <button id="run-btn" className="danger" disabled={runDisabled} onClick={() => void run()}>执行改名</button>
             </div>
           </div>
@@ -597,7 +602,7 @@ export function App() {
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="批量重命名设置" status={previewPrefs.status}>
         <SettingsGroup title="预览">
-          <SettingsSwitch label="长文件名自动换行" note="展开预览中的完整文件名，不改变改名规则。" checked={previewPrefs.value.wrapNames}
+          <SettingsSwitch label="长文件名自动换行" checked={previewPrefs.value.wrapNames}
             disabled={!previewPrefs.ready} onChange={(value) => void previewPrefs.setPreference('wrapNames', value)} />
         </SettingsGroup>
       </SettingsFrame>

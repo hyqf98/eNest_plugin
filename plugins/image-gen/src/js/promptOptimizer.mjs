@@ -34,7 +34,9 @@ export const DEFAULT_LLM = {
   model: '',
   secretRef: '',
   // 目标生图模型家族：gpt-image | nano-banana | generic；空 = 按当前生图模型自动判断
-  target: ''
+  target: '',
+  // 用户改过的优化标准：{ [家族]: { rules: string[], template: string } }，只存改动过的家族
+  custom: {}
 }
 
 export const TARGETS = [
@@ -129,8 +131,36 @@ export function getStandard(target) {
   return STANDARDS[target] ?? STANDARDS.generic
 }
 
-function buildSystemPrompt(target, imageModel) {
-  const standard = getStandard(target)
+/** 出厂标准（UI 用来判断「是否已被用户改过」并提供一键恢复） */
+export function getBuiltinStandard(target) {
+  return STANDARDS[target] ?? STANDARDS.generic
+}
+
+/**
+ * 解析实际生效的标准：用户自定义优先，没有自定义就用出厂那套。
+ * custom 形如 { 'gpt-image': { rules: string[], template: string } }，只存被改过的家族。
+ */
+export function resolveStandard(target, custom) {
+  const builtin = getStandard(target)
+  const own = custom && typeof custom === 'object' ? custom[target] : null
+  if (!own || typeof own !== 'object') return builtin
+  const rules = Array.isArray(own.rules)
+    ? own.rules.map(rule => String(rule ?? '').trim()).filter(Boolean)
+    : builtin.rules
+  return {
+    label: builtin.label,
+    rules: rules.length ? rules : builtin.rules,
+    template: typeof own.template === 'string' && own.template.trim() ? own.template : builtin.template,
+  }
+}
+
+/** 用户是否自定义过这个家族（用于 UI 显示「已自定义」与恢复按钮） */
+export function isStandardCustomized(target, custom) {
+  return Boolean(custom && typeof custom === 'object' && custom[target])
+}
+
+function buildSystemPrompt(target, imageModel, custom) {
+  const standard = resolveStandard(target, custom)
   return [
     '你是一位资深的文生图提示词工程师。你的任务是把用户的提示词改写成更适合目标生图模型、更具体、更可执行的版本。',
     '',
@@ -174,7 +204,7 @@ export async function optimizePrompt({ prompt, imageModel, target, llm }) {
       max_tokens: 600,
       temperature: 0.7,
       messages: [
-        { role: 'system', content: buildSystemPrompt(family, imageModel || standardLabel(family)) },
+        { role: 'system', content: buildSystemPrompt(family, imageModel || standardLabel(family), llm.custom) },
         { role: 'user', content: text }
       ]
     }

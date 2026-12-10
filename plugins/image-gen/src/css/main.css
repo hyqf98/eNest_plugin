@@ -51,7 +51,9 @@ body {
 /* —— 应用骨架 —— */
 .ig-app {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* 第一列就是会话栏宽度：收起时设为 0，展开时回到 --ig-rail-w。
+     用列宽而不是只给 rail 负 margin——负 margin 会让 auto 列算成 0，展开后列宽长不回来。 */
+  grid-template-columns: var(--ig-rail-w) minmax(0, 1fr);
   height: 100%;
   min-width: 0;
   background: var(--ig-paper);
@@ -59,6 +61,10 @@ body {
   font-size: 13px;
   font-family: var(--ig-font);
 }
+/* 不给 grid-template-columns 做过渡：Chrome 不支持它的动画，
+   写上反而会让列宽取值卡在旧状态（实测展开后一直停在 0px）。
+   收起/展开是瞬时的，视觉上由 rail 自身的细微淡出足够。 */
+.ig-app[data-rail-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
 
 /* ============================================================
    左侧会话栏
@@ -73,7 +79,19 @@ body {
   min-height: 0;
   transition: margin-left var(--ig-speed) var(--ig-ease);
 }
-.ig-app[data-rail-collapsed] .ig-rail { margin-left: calc(var(--ig-rail-w) * -1); }
+/* 收起的两处约束缺一不可：
+   1. .ig-app 第一列设 0；
+   2. rail 自己的 width / min-width 也设 0——grid 子项默认 min-width:auto，
+      236px 的内容宽会把 0 宽列重新撑开（这就是之前「展开后列宽长不回来」的根因）。
+   动画交给 grid 列宽过渡，rail 不做位移，避免收起瞬间内容闪一下。 */
+.ig-app[data-rail-collapsed] .ig-rail {
+  width: 0;
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.ig-app { overflow-x: clip; }
 
 .ig-rail-head {
   display: flex;
@@ -286,18 +304,27 @@ body {
 }
 
 /* 视图切换：轨道 + 抬起项，比两个实心图标按钮更清楚自己在哪一屏 */
+/* 视图切换：容器只做分隔，不做灰底。原先 6% 灰底会让未选中的三个按钮看起来像
+   「一个个灰色方块」，而选中项白底下的小圆角又和内层圆角对不上，显得胶囊是方的。
+   现在容器透明，选中项自己出白底 + 描边，未选中项只留图标。 */
 .ig-view-switch {
   display: inline-flex;
-  gap: 1px;
+  align-items: center;
+  gap: 2px;
   padding: 2px;
-  border-radius: calc(var(--ig-r-control) - 1px);
-  background: color-mix(in srgb, var(--ig-text) 6%, transparent);
+  border-radius: calc(var(--ig-r-control) + 4px);
+  background: transparent;
 }
-.ig-view-switch .ig-icon-btn { width: 28px; height: 26px; border-radius: calc(var(--ig-r-control) - 3px); }
+.ig-view-switch .ig-icon-btn {
+  width: 28px; height: 26px;
+  border-radius: calc(var(--ig-r-control) + 2px);
+  color: var(--ig-muted);
+}
+.ig-view-switch .ig-icon-btn:hover:not([data-on]) { color: var(--ig-text); }
 .ig-view-switch .ig-icon-btn[data-on] {
   color: var(--ig-text);
   background: var(--ig-paper);
-  box-shadow: var(--ig-shadow-1);
+  box-shadow: inset 0 0 0 1px var(--ig-line), var(--ig-shadow-1);
 }
 
 /* ============================================================
@@ -415,6 +442,16 @@ body {
   color: var(--ig-text);
   background: color-mix(in srgb, var(--ig-text) 7%, transparent);
 }
+/* 纯图标形态：ig-act-btn 的内边距是给文字留的，只剩图标时收成方盒。
+   只改盒模型与图标块级化，颜色和悬停沿用上面的规则。 */
+.ig-act-btn.ig-act-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  gap: 0;
+}
+.ig-act-btn.ig-act-icon svg { display: block; pointer-events: none; }
 
 .ig-assistant-block {
   /* 撑满内容宽度：父级 .ig-msg-assistant 是 align-items:flex-start，不撑满的话整块会跟着图片收缩，
@@ -490,6 +527,8 @@ body {
   color: var(--danger, #b44c50);
 }
 .ig-stop-btn:active:not(:disabled) { transform: scale(.96); }
+/* 只放图标时收成方钮：高度与文字态一致，宽度按方形给，避免右侧留一条空内边距 */
+.ig-stop-btn.ig-stop-btn--icon { width: 30px; padding: 0; gap: 0; }
 
 /* —— 取消 / 失败 —— */
 .ig-cancelled {
@@ -856,9 +895,24 @@ body {
 
 .ig-composer-atts {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
   padding: 10px 10px 0;
   flex-wrap: wrap;
+}
+/* 参考图模式标签：和缩略图同高的一条，告诉用户这次会走编辑而不是纯生图 */
+.ig-att-mode {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .ig-att-chip {
   position: relative;
@@ -912,9 +966,16 @@ body {
   font: inherit;
   font-size: 13.5px;
   line-height: 1.6;
-  max-height: 160px;
+  /* 高度由脚本按内容写入（不超过 --ig-composer-max-h），这里只声明上限与滚动行为。
+     超出上限后内部滚动，卡片本身不再继续长高。 */
+  --ig-composer-max-h: 240px;
+  max-height: var(--ig-composer-max-h);
+  overflow-y: hidden;
+  overscroll-behavior: contain;
   padding: 12px 14px 4px;
 }
+/* 内容超过上限、进入内部滚动时（脚本挂 .is-scroll），右侧让出滚动条位置 */
+.ig-composer-textarea.is-scroll { padding-right: 20px; }
 /* 聚焦环只由外层卡片画一次（上面的 .ig-composer-card:focus-within）。
    共享 kit 有一条 `:where(textarea):focus-visible { box-shadow: 0 0 0 3px … }` 给所有输入框兜底柔光环；
    这里的 textarea 是透明、嵌在卡片里的，再画一圈就成了贴着文字的第二圈高亮。 */
@@ -930,32 +991,16 @@ body {
   flex-wrap: wrap;
 }
 .ig-composer-actions { display: flex; align-items: center; gap: 6px; flex: none; margin-inline-start: auto; }
-.ig-composer-context { display: flex; justify-content: flex-end; padding: 6px 8px 0; }
-.ig-quick-tools { max-width: 100%; }
-.ig-quick-tools .ig-provider-status { height: auto; padding-inline-start: 6px; }
-.ig-quick-tools .ig-icon-btn { flex: none; width: 26px; height: 26px; }
+/* 渠道条常驻输入卡顶部：与卡片同底、无浮层边框和阴影，视觉上是输入框的一部分。
+   左对齐并占满一行，右端操作按钮靠右。 */
+.ig-composer-context {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px 0; min-width: 0;
+}
+.ig-composer-tools { display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; }
+.ig-composer-tools .ig-provider-status { height: auto; max-width: none; flex: 1; min-width: 0; }
+.ig-composer-tools .ig-icon-btn { flex: none; width: 24px; height: 24px; }
 
-/* 输出选择与现有尺寸控件同高；折叠的动图参数在窄窗里自然换行。 */
-.ig-composer-foot .ig-output-format {
-  flex: none;
-  gap: 1px;
-  padding: 2px;
-  border: 0;
-  border-radius: calc(var(--ig-r-control) - 1px);
-  background: color-mix(in srgb, var(--ig-text) 6%, transparent);
-}
-.ig-output-format .pk-segmented-item {
-  padding: 0 8px;
-  border-radius: calc(var(--ig-r-control) - 3px);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-.ig-output-format .pk-segmented-item[data-state='on'] {
-  background: var(--ig-paper);
-  box-shadow: var(--ig-shadow-1);
-  color: var(--ig-text);
-  font-weight: 500;
-}
 .ig-gif-options {
   margin: 3px 8px 4px;
   background: var(--ig-paper-2);
@@ -981,38 +1026,26 @@ body {
 .ig-gif-fields .pk-input { box-sizing: border-box; width: 70px; font-variant-numeric: tabular-nums; }
 .ig-gif-fields .pk-input:invalid { border-color: var(--danger, #cf4747); }
 
-/* 尺寸 / 数量：同一组细分段控件 */
-.ig-param-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 2px;
+/* 底行下拉：输出类型与尺寸。比按钮组窄得多，档位再加也不会把这一行挤满。
+   高度对齐 26px 的图标按钮与 stepper，触发器本身改成紧凑样式。 */
+.ig-composer-foot .ig-foot-select { flex: none; }
+.ig-foot-select .pk-select-trigger {
+  height: 26px;
+  min-height: 0;
+  padding: 0 6px 0 8px;
+  gap: 4px;
   border-radius: calc(var(--ig-r-control) - 1px);
   background: color-mix(in srgb, var(--ig-text) 6%, transparent);
-}
-.ig-param-opt {
-  border: none;
-  background: transparent;
-  color: var(--ig-muted);
-  font: inherit;
+  border-color: transparent;
+  color: var(--ig-text);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: calc(var(--ig-r-control) - 3px);
-  cursor: pointer;
-  min-height: 0;
-  white-space: nowrap;
-  transition: color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
-.ig-param-opt:hover:not(.active):not(:disabled) { color: var(--ig-text); }
-.ig-param-opt.active {
-  color: var(--ig-text);
-  background: var(--ig-paper);
-  box-shadow: var(--ig-shadow-1);
-  font-weight: 500;
-}
-.ig-param-opt:disabled { opacity: .4; cursor: default; }
+.ig-foot-select .pk-select-trigger:hover { background: color-mix(in srgb, var(--ig-text) 10%, transparent); }
+.ig-foot-select .pk-select-value { white-space: nowrap; }
+.ig-foot-select .pk-select-caret { color: var(--ig-muted); }
+/* 尺寸档位带说明文字，触发器给一个最小宽度，免得标签长短变化时整行跳动。 */
+.ig-size-select .pk-select-trigger { min-width: 84px; }
 
 .ig-stepper {
   display: inline-flex;
@@ -1621,6 +1654,56 @@ body:has(.ig-set-dialog) .pk-select-pop {
   flex-wrap: wrap;
 }
 
+/* 优化标准编辑器：规则一行一条，模板单独一个输入框。
+   这一块以前完全没有样式（只有裸 <ol>），既看不出可编辑也没有边界，
+   现在给它卡片底板、明确的标题行和「已自定义」标记。 */
+.ig-std-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ig-line);
+  border-radius: var(--ig-r-card);
+  background: var(--ig-paper-2);
+}
+.ig-std-editor-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ig-std-editor-spacer { flex: 1; }
+.ig-std-name { font-size: 12.5px; font-weight: 600; color: var(--ig-text); }
+.ig-std-src {
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ig-text) 7%, transparent);
+  color: var(--ig-muted);
+  white-space: nowrap;
+}
+.ig-std-src[data-official] { background: color-mix(in srgb, var(--ok, #2f9e6e) 14%, transparent); color: var(--ok, #2f9e6e); }
+.ig-std-badge {
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ig-accent-soft);
+  color: var(--ig-accent);
+  white-space: nowrap;
+}
+.ig-std-editor .ig-form-label { font-size: 11.5px; }
+.ig-std-editor .ig-form-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 规则框按行高给足空间：行数由 rows 控制，超出时内部滚动而不是把设置页撑高。 */
+.ig-std-rules-input,
+.ig-std-template-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 72px;
+  max-height: 260px;
+  padding: 8px 10px;
+  line-height: 1.6;
+  font-size: 12px;
+  font-family: inherit;
+}
+.ig-std-template-input { font-family: var(--ig-mono); font-size: 11.5px; min-height: 56px; }
+
 /* 模型下拉：输入 + 拉取按钮同高并排 */
 .ig-combo { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .ig-combo-field { display: flex; gap: 6px; min-width: 0; align-items: stretch; }
@@ -1836,6 +1919,8 @@ body:has(.ig-set-dialog) .pk-select-pop {
   transition: background-color var(--ig-speed) var(--ig-ease);
 }
 .ig-lb-btn:hover:not(:disabled) { background: color-mix(in srgb, #fff 24%, transparent); }
+/* 纯图标形态：底色和描边保留，横向内边距收成方形，图标居中 */
+.ig-lb-btn.ig-lb-btn--icon { width: 28px; padding: 0; gap: 0; justify-content: center; }
 .ig-lightbox-nav {
   position: absolute;
   top: 50%;

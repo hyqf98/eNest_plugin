@@ -301,7 +301,9 @@ function DesktopTools() {
         style={{ '--petal-x': `${close.x}px`, '--petal-y': `${close.y}px`, '--petal-delay': `${close.delay}ms`, '--petal-tilt': `${close.tilt ?? 0}deg` }}
         tabIndex={expanded ? 0 : -1}
         onClick={closeAll} title="关闭桌面画板" aria-label="关闭桌面画板">
-        <span className="db-petal-glyph">×</span><span className="db-petal-label">关闭</span>
+        {/* 与另外十片工具花瓣统一成描边图标：原来的 × 是字体字符，粗细和端点在深色桌面上偏细。 */}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+        <span className="db-petal-label">关闭</span>
       </button>
     </div>
 

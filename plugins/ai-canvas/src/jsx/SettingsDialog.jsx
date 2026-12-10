@@ -125,7 +125,6 @@ function ProviderSection({ kind, providers, onChange }) {
 
 function DefaultsSection({ prefs, onChange }) {
   return <div className="ac-set-section">
-    <p className="ac-set-desc">新生成/编辑类节点的初始参数（每个节点仍可单独调整）。</p>
     <SettingsGroup title="图像输出">
       <SettingsRow label="默认尺寸">
         <Select ariaLabel="默认尺寸" value={prefs.defaultSize} onChange={v => onChange({ ...prefs, defaultSize: v })} options={[
@@ -175,7 +174,6 @@ function StorageSection({ onChanged }) {
     } finally { setBusy(false); setConfirming(false) }
   }
   return <div className="ac-set-section">
-    <p className="ac-set-desc">生成图片存于 eNest 数据根下本插件私有目录（与其他插件相互隔离），配额 1 GB。</p>
     <div className="ac-storage-row">
       <span>{usage ? `${usage.count} 张 · ${formatBytes(usage.bytes)} / 1 GB` : '统计中…'}</span>
       {confirming

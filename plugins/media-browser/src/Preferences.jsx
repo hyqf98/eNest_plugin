@@ -16,7 +16,7 @@ export function MediaPreferencesDialog({ open, onClose, preferences }) {
   return (
     <SettingsFrame open={open} onClose={onClose} title="媒体浏览设置" status={preferences.status}>
       <SettingsGroup title="缩略图">
-        <SettingsSelect label="网格密度" note="改变目录内缩略图大小，不影响文件或完整预览。"
+        <SettingsSelect label="网格密度"
           value={preferences.value.tileSize} choices={TILE_SIZES} disabled={!preferences.ready}
           onChange={value => void preferences.setPreference('tileSize', value)} />
       </SettingsGroup>

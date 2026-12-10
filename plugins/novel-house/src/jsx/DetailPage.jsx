@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadCover, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ChapterList, ErrorBox, Loading } from './widgets.jsx'
@@ -136,7 +137,8 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
   return (
     <div className="nh-detail">
       <div className="nh-detail-bar">
-        <button className="pk-btn pk-btn-sm" onClick={onBack}>← 返回</button>
+        <button className="pk-iconbtn pk-iconbtn--sm" onClick={onBack} aria-label="返回" title="返回"
+          dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
         <span className="nh-detail-title">{loading ? '加载中…' : info?.title || hintTitle || ''}</span>
       </div>
       {loading && <Loading label="加载详情中…" />}
@@ -178,9 +180,13 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
                 </button>
                 {cacheState.cachedChapters.length > 0 && !cacheState.busy && (
                   <button
-                    className="pk-btn pk-btn-sm nh-danger"
+                    className="pk-iconbtn pk-iconbtn--sm"
+                    data-tone="danger"
+                    aria-label="删除缓存"
+                    title="删除缓存"
                     onClick={() => void call('cache.remove', [sourceKey, bookId]).then(() => setCacheState(prev => ({ ...prev, cachedChapters: [] })))}
-                  >删除缓存</button>
+                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
+                  />
                 )}
               </div>
               {progressText && <p className="pk-muted nh-cache-progress">{progressText}</p>}

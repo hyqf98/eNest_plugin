@@ -1453,18 +1453,6 @@
 .sk-readme a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 .sk-readme img { max-width: 100%; }
 
-.sk-perms { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
-.sk-perm {
-  padding: 1px 7px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--sk-ink-soft);
-  border: 1px solid var(--sk-edge-soft);
-  border-radius: 1px;
-  rotate: -.6deg;
-}
-.sk-perm:nth-child(2n) { rotate: .8deg; }
-
 /* ── 入场：纸片像被一张张贴上桌面 ── */
 .sk-market.is-entering .sk-scroll { animation: sk-content-in .24s var(--sk-ease-out) both; }
 :root[data-anim='high'] .sk-market.is-entering .sk-scroll { animation-duration: .34s; }

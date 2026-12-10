@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.mindmap",
   "name": "思维导图",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "树形思维导图：中心主题向外分叉，一键增删子主题与同级主题、折叠展开、拖拽调整结构；多导图管理，横向导图与向下大纲两种布局；导出 PNG、SVG、Markdown、FreeMind 与纯文本；支持 MCP 读写与截图。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,7 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [],
   "window": { "width": 1200, "height": 780, "minWidth": 900, "minHeight": 560 },
   "features": [
     {

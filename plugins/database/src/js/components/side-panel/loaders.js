@@ -221,7 +221,7 @@ export async function dispose(panel) {
   if (panel.disposed) return
   panel.disposed = true
   clearTimeout(panel.searchTimer)
-  panel.railTip?.remove()
+  panel.unbindRailTips?.()
   const ids = new Set([...panel.metadataSessions.values(), ...panel.openingSessions.values()].map((entry) => entry.connectionId))
   await Promise.allSettled([...ids].map((id) => panel.invalidateConnection(id)))
   panel.treeData.clear(); panel.nodes.clear(); panel.requests.clear(); panel.errors.clear()

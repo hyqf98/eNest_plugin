@@ -109,9 +109,9 @@ export function Viewer({ items, index, onClose, onDelete }: ViewerProps) {
             <ArrowRight size={16} aria-hidden="true" />
           </button>
           <span className="mb-viewer-spacer" />
-          <button type="button" className="pk-btn pk-btn-danger" aria-label="删除此文件" disabled={busy} onClick={() => void remove()}>
+          {/* 预览条上的动作统一成图标方块：删除走危险色，与两侧翻页、关闭同高，不再让文字把条撑高。 */}
+          <button type="button" className="pk-iconbtn" data-tone="danger" aria-label="删除此文件" title="删除此文件" disabled={busy} onClick={() => void remove()}>
             <Trash size={16} aria-hidden="true" />
-            <span>删除</span>
           </button>
           <button type="button" className="pk-btn pk-btn-ghost" aria-label="关闭" onClick={onClose}>
             <X size={16} aria-hidden="true" />

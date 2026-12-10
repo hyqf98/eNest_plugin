@@ -13,8 +13,17 @@
   border: 1px solid var(--wb-rule, var(--border));
   overflow: hidden;
 }
-.ide-rail.left { border-radius: var(--wb-card-radius, 10px) 0 0 var(--wb-card-radius, 10px); margin-inline-end: 0; }
-.ide-rail.right { border-radius: 0 var(--wb-card-radius, 10px) var(--wb-card-radius, 10px) 0; margin-inline-start: 0; }
+/* 竖条默认独立成一张卡：四角全圆 + 与主区之间留框架缝隙（收起态树窗口和分隔条都不显示，
+   缝隙只能由竖条自己让出来，否则直接贴死主区）。展开态再与树窗口拼成一整块。 */
+.ide-rail.left { border-radius: var(--wb-card-radius, 10px); margin-inline-end: var(--wb-frame-gap, 6px); }
+.ide-rail.right { border-radius: var(--wb-card-radius, 10px); margin-inline-start: var(--wb-frame-gap, 6px); }
+/* 左侧树窗口展开时与竖条贴成一整块：两边内侧都收直角，否则相邻两块各自圆角会在交界处留凹口。
+   选择器要压过 workspace.css 的 `#app > .workspace > .side`，所以写成同样的 id + 子代链。 */
+.app:not([data-nav-collapsed=true]) .ide-rail.left { border-start-end-radius: 0; border-end-end-radius: 0; margin-inline-end: 0; }
+#app:not([data-nav-collapsed=true]) > .workspace > .side { border-start-start-radius: 0; border-end-start-radius: 0; }
+/* 右侧工具窗口打开时与竖条贴成一整块，两侧内侧同样收直角 */
+#app > .workspace:has(> .right-panel:not([hidden])) .ide-rail.right { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: 0; }
+#app > .workspace:has(> .right-panel:not([hidden])) .right-panel { border-start-end-radius: 0; border-end-end-radius: 0; }
 .ide-rail[hidden] { display: none; }
 
 .ide-rail-button {

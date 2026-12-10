@@ -1,4 +1,5 @@
 import { Component, useCallback, useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadHistory, loadFavorites } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { BrowsePage } from './BrowsePage.jsx'
@@ -99,12 +100,14 @@ function AppInner() {
         <div className="nh-rail-inner">
           <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} onClick={() => setView({ name: 'browse' })}>发现</button>
           <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>我的</button>
-          <button type="button" className="pk-btn pk-btn-ghost nh-rail-more" aria-label="小说屋更多操作" title="更多操作" aria-haspopup="menu"
+          <button type="button" className="pk-iconbtn pk-iconbtn--sm nh-rail-more" aria-label="小说屋更多操作" title="更多操作" aria-haspopup="menu"
             onClick={event => window.PluginKit.openMenu(event.currentTarget, [
               { key: 'sources', label: '管理书源', onSelect: () => setView({ name: 'sources' }) },
               { key: 'settings', label: '设置', onSelect: () => setView({ name: 'settings' }) },
               { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() } },
-            ], null, { align: 'end', ariaLabel: '小说屋更多操作' })}>⋯</button>
+            ], null, { align: 'end', ariaLabel: '小说屋更多操作' })}
+            dangerouslySetInnerHTML={{ __html: pkIcon('more') }}
+          />
         </div>
       </nav>
       <main className="nh-main nh-body" key={reloadSeq}>

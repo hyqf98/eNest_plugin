@@ -1,6 +1,8 @@
 /**
- * backend.call 包装：revealSecret / strength / generatePassword。
+ * backend.call 包装：密码加解密、同步密钥包裹、强度与生成。
  * demo 模式（window.__preview）返回写死的演示结果，保证截图与无后端预览可用。
+ *
+ * 注意：这里只做参数转发，密钥内容不进日志、不进异常文本。
  */
 const api = () => window.enest || window.zapi
 
@@ -17,26 +19,44 @@ async function call(method, args = []) {
 }
 
 export const backend = {
-  /** 解密 vault 引用，返回明文（仅用于「显示」与复制后立即清除展示） */
-  revealSecret: async ref => {
-    if (isDemo()) return { secret: demoSecret(ref) }
-    return call('revealSecret', [{ ref }])
-  },
-  strength: async password => {
-    if (isDemo()) return demoStrength(password)
-    return call('strength', [password])
-  },
-  generatePassword: async options => {
-    if (isDemo()) return { password: demoPassword(options) }
-    return call('generatePassword', [options || {}])
-  }
+  /** 新建主密钥（全新安装时调用一次）。 */
+  createMasterKey: async () => isDemo() ? { masterKey: 'demo-master-key' } : call('createMasterKey', []),
+  /** 用主密钥加密一条密码。 */
+  sealEntry: async ({ masterKey, password }) => isDemo()
+    ? { blob: { v: 1, iv: 'demo', tag: 'demo', ct: 'demo' } }
+    : call('sealEntry', [{ masterKey, password }]),
+  /** 用主密钥解密一条密码。 */
+  openEntry: async ({ masterKey, blob }) => isDemo()
+    ? { password: demoPasswordValue() }
+    : call('openEntry', [{ masterKey, blob }]),
+  /** 用同步密码包裹主密钥。 */
+  sealKeyblob: async ({ masterKey, password }) => isDemo()
+    ? { blob: { v: 1, kdf: 'pbkdf2-sha256', iter: 1, salt: 'd', iv: 'd', tag: 'd', ct: 'd' } }
+    : call('sealKeyblob', [{ masterKey, password }]),
+  /** 用同步密码解开 keyblob。 */
+  openKeyblob: async ({ blob, password }) => isDemo()
+    ? { masterKey: 'demo-master-key' }
+    : call('openKeyblob', [{ blob, password }]),
+  /** 判断本机钥匙串与 KV 里的密钥状态。 */
+  keyState: async () => isDemo()
+    ? { hasLocalRef: true, hasSyncKey: true }
+    : call('keyState', []),
+  /** 从系统钥匙串取回主密钥（页面 vault 无明文 get）。 */
+  resolveMaster: async ({ ref }) => isDemo()
+    ? { masterKey: 'demo-master-key' }
+    : call('resolveMaster', [{ ref }]),
+  /** 旧数据迁移：解密本插件旧 vault 条目。 */
+  revealSecret: async ({ ref }) => isDemo()
+    ? { secret: demoPasswordValue() }
+    : call('revealSecret', [{ ref }]),
+  strength: async password => isDemo() ? demoStrength(password) : call('strength', [password]),
+  generatePassword: async options => isDemo()
+    ? { password: demoPassword(options) }
+    : call('generatePassword', [options || {}]),
 }
 
-/* —— demo 模式固定结果（截图与预览环境，无真实 vault） —— */
-function demoSecret(ref) {
-  const tail = String(ref || '').split(':').pop() || 'demo'
-  return `demo-${tail.slice(0, 6)}-8fQ!v2`
-}
+/* —— demo 固定结果（截图与预览环境，无真实后端） —— */
+function demoPasswordValue() { return 'demo-8fQ!v2x9' }
 function demoStrength(password) {
   const len = String(password || '').length
   const score = Math.max(12, Math.min(96, 18 + len * 3 + (/[A-Z]/.test(password) ? 8 : 0) + (/\d/.test(password) ? 8 : 0) + (/[^\w]/.test(password) ? 12 : 0)))

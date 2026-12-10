@@ -6,10 +6,14 @@
 /* —— 左侧悬浮竖向导航（垂直居中的浮动胶囊，不贴边、无分隔线） —— */
 .ch-rail { flex: 0 0 auto; width: 76px; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; }
 .ch-rail-inner { display: flex; flex: none; flex-direction: column; gap: 2px; width: min(62px, 100%); margin: 0 auto; padding: 6px 7px; border-radius: 16px; background: var(--surface, #fff); border: 1px solid color-mix(in srgb, var(--border, #d9dfe6) 80%, transparent); box-shadow: 0 6px 24px color-mix(in srgb, var(--text, #252a32) 10%, transparent), 0 1px 4px color-mix(in srgb, var(--text, #252a32) 5%, transparent); }
-.ch-rail-btn { padding: 4px 9px; min-block-size: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2, #747c88); font-size: 12px; line-height: 1.3; white-space: nowrap; cursor: pointer; }
+/* 导航项：图标在上、文字在下（与影视仓一致）。图标来自 kit 共享图标表，随 currentColor 变色。 */
+.ch-rail-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 7px 2px; min-block-size: 46px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2, #747c88); font-size: 11px; line-height: 1.25; white-space: nowrap; cursor: pointer; }
 .ch-rail-btn:hover { background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
 .ch-rail-btn.pk-active { background: color-mix(in srgb, var(--accent, #3579dd) 12%, transparent); color: var(--accent, #3579dd); font-weight: 600; }
-.ch-rail-more { align-self: center; }
+.ch-rail-glyph { display: block; line-height: 0; }
+.ch-rail-glyph svg { display: block; width: 18px; height: 18px; pointer-events: none; }
+/* 纯图标项（刷新）：没有文字标签，方盒收窄 */
+.ch-rail-icon { min-block-size: 32px; padding: 0; }
 
 /* —— 主体（flex 容器：子页与空态可伸展居中） —— */
 /* 内容区不裁切（避免裁掉下拉浮层）；滚动交给内部各页面的滚动区域 */
@@ -150,6 +154,14 @@
 .ch-src-meta { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-src-actions { display: flex; gap: 6px; flex: 0 0 auto; }
 .ch-danger { color: var(--danger, #b44c50); border-color: color-mix(in srgb, var(--danger, #b44c50) 35%, var(--border, #d9dfe6)); }
+/* pk-iconbtn 与 .pk-btn 并排时的对齐：图标按钮不参与文字基线，
+   在 flex 行里固定不缩放，避免被相邻文字按钮挤窄。 */
+.ch-app .pk-iconbtn { flex: 0 0 auto; }
+/* 图标按钮和 .ch-seg 胶囊（5px 上下内边距 + 12.5px 字 = 约 29px 高）并排时，
+   24px 的方盒会矮一截。只有这一处容器需要撑到同高；详情页和阅读器里相邻的是
+   .pk-btn-sm（24px），保持 pk-iconbtn--sm 原尺寸即可对齐。 */
+.ch-browse-tabs .pk-iconbtn { width: 29px; height: 29px; }
+.ch-browse-tabs .pk-iconbtn svg { width: 15px; height: 15px; }
 .ch-repo-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .ch-repo-list { max-height: 480px; overflow: auto; }
 .ch-import-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -252,7 +264,9 @@
   .ch-app { flex-direction: column; }
   .ch-rail { width: 100%; overflow: visible; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d9dfe6); }
   .ch-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; width: 100%; padding: 4px 10px; border: 0; border-radius: 0; box-shadow: none; }
-  .ch-rail-more { margin-inline-start: auto; }
+  /* 横排时图标与文字回到一行，省高度 */
+  .ch-rail-btn { flex-direction: row; gap: 5px; min-block-size: 32px; padding: 4px 9px; border-radius: 7px; }
+  .ch-rail-icon { min-block-size: 32px; padding: 0 8px; margin-inline-start: auto; }
   .ch-browse-source { margin-left: 0; width: 100%; justify-content: flex-end; }
   .ch-main { padding: 12px; }
   .ch-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
@@ -282,7 +296,6 @@
 .ch-set-control input[type="range"] { width: 140px; accent-color: var(--accent, #3579dd); }
 .ch-set-control input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent, #3579dd); }
 .ch-set-value { min-width: 52px; text-align: right; font-size: 12px; }
-.ch-mine-clear { margin-left: 8px; }
 .ch-hist-progress { color: var(--accent, #3579dd); }
 .ch-hist-continue { position: absolute; right: 6px; bottom: 46px; z-index: 2; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #3579dd) 88%, transparent); color: #fff; font-size: 10.5px; opacity: 0; transition: opacity var(--pk-speed); pointer-events: none; }
 .ch-hist-card:hover .ch-hist-continue { opacity: 1; }

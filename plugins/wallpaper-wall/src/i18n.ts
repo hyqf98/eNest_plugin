@@ -107,7 +107,6 @@ const zhCN = {
   'label.notStored': '未保存',
   'label.script': '源脚本',
   'label.installedAt': '安装时间',
-  'label.permissions': '权限',
   'label.all': '全部',
   'label.duration': '时长',
   'label.displays': '显示器',
@@ -123,8 +122,6 @@ const zhCN = {
   'order.sequential': '顺序',
   'order.random': '随机',
   'hint.scriptTrust': '源脚本是用户信任代码；只安装你信任的来源。',
-  'settings.privacyBody': 'API Key 仅保存在宿主密钥库；不收集遥测；来源许可与署名随条目展示。',
-  'settings.nonGoals': '不支持专有着色器场景与 Steam Workshop 内容。',
   'media.image': '图片',
   'media.video': '视频',
   'media.gif': 'GIF',
@@ -205,13 +202,11 @@ const zhCN = {
   'hint.dynamicUnsupported': '当前平台/会话不支持此引擎',
   'hint.wayland': 'GNOME/KDE Wayland 不开放任意桌面层；请使用静态壁纸',
   'hint.bing': 'Bing 每日图仅限个人桌面使用，不提供导出',
-  'hint.resident': '开启后，关闭标签页仍会保持动态壁纸与轮换；退出 eNest 即停止。',
   'hint.permission': '首次开启需要在可见页面完成授权，并选择“允许并记住”。',
   'source.enabled': '已启用',
   'source.disabled': '已停用',
   'engine.installHint': '安装方式',
   'engine.license': '许可',
-  'footer.version': '壁纸社 0.0.1',
 } as const
 
 type MessageKey = keyof typeof zhCN
@@ -323,7 +318,6 @@ const enUS: Record<MessageKey, string> = {
   'label.notStored': 'Not saved',
   'label.script': 'Source script',
   'label.installedAt': 'Installed at',
-  'label.permissions': 'Permissions',
   'label.all': 'All',
   'label.duration': 'Duration',
   'label.displays': 'Displays',
@@ -339,8 +333,6 @@ const enUS: Record<MessageKey, string> = {
   'order.sequential': 'Sequential',
   'order.random': 'Random',
   'hint.scriptTrust': 'Source scripts are trusted user code; only install sources you trust.',
-  'settings.privacyBody': 'API keys live only in the host vault; no telemetry; licenses and attribution are shown with each item.',
-  'settings.nonGoals': 'Proprietary shader scenes and Steam Workshop content are not supported.',
   'media.image': 'Image',
   'media.video': 'Video',
   'media.gif': 'GIF',
@@ -421,13 +413,11 @@ const enUS: Record<MessageKey, string> = {
   'hint.dynamicUnsupported': 'This engine is unsupported on the current platform/session',
   'hint.wayland': 'GNOME/KDE Wayland does not expose a desktop layer; use static wallpaper',
   'hint.bing': 'Bing daily images are for personal desktop use only; export is disabled',
-  'hint.resident': 'When enabled, closing the tab keeps dynamic wallpaper and rotation alive; quitting eNest stops it.',
   'hint.permission': 'Enable this once from a visible page and choose “Allow and remember”.',
   'source.enabled': 'Enabled',
   'source.disabled': 'Disabled',
   'engine.installHint': 'Install method',
   'engine.license': 'License',
-  'footer.version': 'Wallpaper Wall 0.0.1',
 }
 
 const dictionaries = { 'zh-CN': zhCN, 'en-US': enUS } as const

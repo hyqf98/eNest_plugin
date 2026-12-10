@@ -7,6 +7,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   DOMAINS,
   PRESETS,
@@ -321,7 +322,9 @@ export function App() {
             <div className="expr-row">
               <input id="expression" className="mono" spellCheck="false" placeholder="*/5 * * * *"
                 value={expression} onInput={(e) => setExpression(e.target.value)} />
-              <button id="copy-expression" type="button" className="ghost" disabled={!schedule} onClick={copyExpression}>复制</button>
+              {/* 复制是行内动作：图标按钮 28px 高，与右侧输入框对齐，不再占用表达式行的横向宽度。 */}
+              <button id="copy-expression" type="button" className="pk-iconbtn" disabled={!schedule} onClick={copyExpression}
+                aria-label="复制表达式" title="复制表达式" dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
             <div id="expr-error" className="error-bar" role="alert" hidden={!errorMessage}>{errorMessage}</div>
             <p id="humanize" className="humanize">{humanize}</p>
@@ -418,7 +421,7 @@ export function App() {
       </section>
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Cron 设置">
         <SettingsGroup title="执行时间预览">
-          <SettingsSelect label="预览时区" note="只改变显示时区，不改变计划的计算基准。" value={timezone}
+          <SettingsSelect label="预览时区" note="仅预览时区" value={timezone}
             choices={[[ 'local', '本地时区' ], [ 'UTC', 'UTC' ]]} disabled={!preferencesReady}
             onChange={(value) => void updatePreview(TZ_KEY, value)} />
           <SettingsSelect label="预览次数" value={previewCount} choices={PREVIEW_COUNTS.map(value => [value, `${value} 次`])}

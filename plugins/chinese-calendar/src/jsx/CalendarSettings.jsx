@@ -15,7 +15,7 @@ export function CalendarSettings({ open, onClose, settings, onChange }) {
       </SettingsGroup>
       <SettingsGroup title="天气与组件">
         <SettingsSwitch label="显示天气" checked={settings.showWeather !== false} onChange={value => onChange('showWeather', value)} />
-        <SettingsSwitch label="显示日历卡片" note="仅在完整工作区的侧栏显示。" checked={settings.widgetOpen !== false} onChange={value => onChange('widgetOpen', value)} />
+        <SettingsSwitch label="显示日历卡片" checked={settings.widgetOpen !== false} onChange={value => onChange('widgetOpen', value)} />
         <SettingsSelect label="卡片内容" value={settings.widgetStyle} choices={[["today", "今日信息"], ["countdown", "节日倒计时"], ["mini", "迷你月历"]]} disabled={settings.widgetOpen === false} onChange={value => onChange('widgetStyle', value)} />
       </SettingsGroup>
     </SettingsFrame>

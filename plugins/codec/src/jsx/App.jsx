@@ -4,6 +4,7 @@
  * 业务核心 convert/convertLines/locateError/Data URL/历史记录 复用 core.mjs（未改动）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, MoreMenu, Select, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import {
@@ -457,7 +458,8 @@ export function App() {
           </div>
           <MoreMenu label={batch ? '逐行' : live ? '即时' : '选项'} ariaLabel="转换选项" buttonClassName="pk-btn-sm"
             items={[
-              { key: 'live', label: '即时转换', as: 'check', checked: live, onCheckedChange: setLive },
+              // 与设置弹框「输入后自动转换」是同一个偏好键，走 setPref 才落盘；kit.onSettings 回调负责同步 live 并重跑
+              { key: 'live', label: '即时转换', as: 'check', checked: live, onCheckedChange: (v) => { const kit = kitRef.current; if (!kit) return setLive(v); void kit.setPref('liveConversion', v).catch(() => setLive(kit.settings.liveConversion !== false)) } },
               { key: 'batch', label: '逐行转换', as: 'check', checked: batch, onCheckedChange: setBatch },
             ]} />
           <span id="mode-help" className="hint">{modeHelp}</span>
@@ -546,7 +548,8 @@ export function App() {
             >
               粘贴
             </Button>
-            <Button id="clear" size="sm" variant="ghost" onClick={clear}>清空</Button>
+            <button id="clear" type="button" className="pk-iconbtn" onClick={clear} aria-label="清空输入" title="清空输入"
+              dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
           </div>
           <textarea
             id="input"
@@ -563,7 +566,10 @@ export function App() {
             <span id="out-size" className="hint num">{outSize}</span>
             <div className="pk-float-tools codec-result-tools" role="group" aria-label="转换和结果操作">
               <Button id="run" size="sm" variant="primary" onClick={() => run()}>执行</Button>
-              <Button id="copy" size="sm" variant="ghost" disabled={copyDisabled} onClick={() => resultRef.current && copy(resultRef.current)}>复制</Button>
+              <button id="copy" type="button" className="pk-iconbtn" disabled={copyDisabled}
+                aria-label="复制结果" title="复制结果"
+                onClick={() => resultRef.current && copy(resultRef.current)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <MoreMenu ariaLabel="结果操作" buttonClassName="pk-btn-sm" items={[
                 { key: 'swap', label: '回填反转', disabled: !output, onSelect: swap },
                 { key: 'save-file', label: '存为文件', disabled: saveFileHidden || saveDisabled, onSelect: onSaveFile },

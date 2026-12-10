@@ -1,4 +1,5 @@
 /** ResultGrid HTML only. Inputs are read-only display snapshots; no DOM, events or state writes. */
+import { svgIcon } from '@db/icons.js'
 import { columnAlignment } from '../../gridLayout.js'
 import { ROW_H, hasBufferedValues, formatCell, escape } from './model.js'
 
@@ -8,7 +9,7 @@ export function gridMarkup() {
         <span class="badge" data-el="badge">—</span>
         <div class="grid-selbar" data-el="selbar" hidden></div>
         <div class="spacer"></div>
-        <button type="button" class="btn sm rg-filter-toggle" data-el="filterToggle" hidden title="列筛选">筛选</button>
+        <button type="button" class="btn sm icon rg-filter-toggle" data-el="filterToggle" hidden title="列筛选" aria-label="筛选">${svgIcon('filter')}</button>
         <span class="grid-meta" data-el="status"></span>
       </div>
       <div class="grid-body" data-el="body">
@@ -34,10 +35,11 @@ export function selectionBarMarkup({ sel, pending, dirty, canWrite, undoAvailabl
     parts.push(`<button type="button" class="btn sm" data-sel="revert">放弃</button>`)
   }
   if (canWrite) parts.push(`<button type="button" class="btn sm" data-sel="insert">新增</button>`)
-  if (canWrite && sel) parts.push(`<button type="button" class="btn sm" data-sel="batch">批量编辑</button><button type="button" class="btn sm" data-sel="delete">删除</button>`)
-  if (canWrite && undoAvailable) parts.push(`<button type="button" class="btn sm" data-sel="undo" title="撤销上一步本地操作">撤销</button>`)
+  // 「批量编辑」保留文字：铅笔图标读不出「批量」，与旁边的「新增」也容易混淆。
+  if (canWrite && sel) parts.push(`<button type="button" class="btn sm" data-sel="batch">批量编辑</button><button type="button" class="btn sm icon" data-sel="delete" title="删除选中行" aria-label="删除">${svgIcon('trash')}</button>`)
+  if (canWrite && undoAvailable) parts.push(`<button type="button" class="btn sm icon" data-sel="undo" title="撤销上一步本地操作" aria-label="撤销">${svgIcon('undo')}</button>`)
   parts.push(
-    `<button type="button" class="btn icon" data-sel="more" title="更多" aria-label="更多">⋯</button>`
+    `<button type="button" class="btn sm icon" data-sel="more" title="更多" aria-label="更多">${svgIcon('more')}</button>`
   )
   return parts.join('')
 }

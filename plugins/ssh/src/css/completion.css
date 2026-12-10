@@ -193,6 +193,18 @@
 .ssh-packs .pack-list > p { margin: 0; padding: 24px 8px; color: var(--text-2); text-align: center; }
 .ssh-packs [data-list] > .pack-toolbar { border-block-start: 1px solid var(--ssh-prefs-edge); padding-block-start: var(--ssh-prefs-gap); }
 .ssh-packs [data-list] > .pack-toolbar > small { margin-inline-end: auto; }
+/* 命令库的按钮没有 .btn 类（走裸 button 样式），图标按钮要单独对齐：
+   高度取相邻裸按钮的 24px，宽度按方盒给，否则图标会把按钮压矮一截。 */
+.ssh-packs .pack-toolbar > button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  min-block-size: 24px;
+  padding-inline: 0;
+  line-height: 0;
+}
+.ssh-packs .pack-toolbar > button > svg { display: block; pointer-events: none; }
 .ssh-packs .wb-settings-form > :is(.pack-toolbar, div:last-child:not([data-slots])) {
   display: flex;
   justify-content: flex-end;

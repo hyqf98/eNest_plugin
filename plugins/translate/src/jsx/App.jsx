@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 const api = window.enest || window.zapi
 const KEY = 'translate_history_v2'
@@ -509,7 +510,7 @@ export function App() {
   )
   const historyEmptyTitle = historyError ? '无法读取翻译历史' : !loaded ? '正在读取翻译历史…' :
     !history.length ? '暂无翻译记录' : historySearch ? '没有匹配的记录' : '暂无收藏'
-  const historyEmptyHint = historyError || (!loaded ? '' : !history.length ? '成功的译文会保存在本机。' :
+  const historyEmptyHint = historyError || (!loaded ? '' : !history.length ? '' :
     historySearch ? '试试更短的关键词。' : '收藏一条译文后，就能在这里找到。')
   const hasResult = !!result
   const starred = hasResult && !!history.find((h) => h.id === result.id)?.starred
@@ -598,7 +599,9 @@ export function App() {
                 <span>原文</span>
                 <div>
                   <button id="paste" onClick={paste}>粘贴</button>
-                  <button id="clear" onClick={clear}>清空</button>
+                  <button id="clear" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
+                    aria-label="清空" title="清空" onClick={clear}
+                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 </div>
               </div>
               <textarea
@@ -646,10 +649,9 @@ export function App() {
                   <span className="dot blink" aria-hidden="true"></span>
                   <span className="busy-text" id="output-state-text">正在获取译文…</span>
                 </div>
-                <button id="copy" aria-label="复制译文" title="复制译文" disabled={!hasResult}
-                  onClick={() => hasResult && kitRef.current?.copy(result.text).catch((e) => kitRef.current?.toast(e.message, 'error'))}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-                </button>
+                <button id="copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制译文" title="复制译文" disabled={!hasResult}
+                  onClick={() => hasResult && kitRef.current?.copy(result.text).catch((e) => kitRef.current?.toast(e.message, 'error'))}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
                 <span className="spacer"></span>
                 <MoreMenu
                   ariaLabel="译文操作"
@@ -709,7 +711,9 @@ export function App() {
               <div className="pk-empty-state">
                 <strong className="pk-empty-title">{historyEmptyTitle}</strong>
                 {historyEmptyHint && <p className="pk-empty-hint">{historyEmptyHint}</p>}
-                {historySearch && history.length > 0 && <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" onClick={() => setHistoryQuery('')}>清除搜索</button>}
+                {historySearch && history.length > 0 && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
+                  aria-label="清除搜索" title="清除搜索" onClick={() => setHistoryQuery('')}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />}
               </div>
             ) : (
               historyRows.map((h) => (

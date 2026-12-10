@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { call, saveHistoryEntry, saveProgress, loadSettings, SETTINGS_DEFAULTS } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
@@ -327,8 +328,10 @@ export function ReaderPage({ params, onExit }) {
         </div>
         <div className="nh-dock-tools">
           <button className="pk-btn pk-btn-sm" onClick={() => { void recordProgress(progressPct); onExit() }}>退出阅读</button>
-          <button className="pk-btn pk-btn-sm" disabled={!prevCh} onClick={() => goCh(prevCh)} title="←">上一章</button>
-          <button className="pk-btn pk-btn-sm" disabled={!nextCh} onClick={() => goCh(nextCh)} title="→">下一章</button>
+          <button className="pk-iconbtn pk-iconbtn--sm" disabled={!prevCh} onClick={() => goCh(prevCh)} aria-label="上一章" title="上一章"
+            dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
+          <button className="pk-iconbtn pk-iconbtn--sm" disabled={!nextCh} onClick={() => goCh(nextCh)} aria-label="下一章" title="下一章"
+            dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown') }} />
           <button
             className="pk-btn pk-btn-sm"
             disabled={chapterCaching || !paragraphs.length}

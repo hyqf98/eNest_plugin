@@ -44,12 +44,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   border-color: transparent;
   background: transparent;
   color: var(--text-3);
   font-size: 14px;
 }
 .btn.icon:hover:not(:disabled) { color: var(--text); background: var(--accent-soft); border-color: transparent; }
+/* 图标按钮的紧凑档：窄条（Quick 结果条 26px、服务器分页器、选择条 24px）里跟着相邻
+   文字按钮一起缩，不然 28px 会把整行撑高。只改盒模型，悬停/焦点沿用上面的规则。 */
+.btn.icon.sm { width: 24px; height: 24px; min-height: 24px; }
+.btn.icon.xs { width: 21px; height: 21px; min-height: 21px; }
+.btn.icon.sm .nav-icon { width: 15px; height: 15px; }
+.btn.icon.xs .nav-icon { width: 13px; height: 13px; }
 
 .muted { color: var(--text-3); }
 .muted.sm, .sm { font-size: 11px; }

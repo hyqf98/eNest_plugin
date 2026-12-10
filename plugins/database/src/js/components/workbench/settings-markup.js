@@ -1,5 +1,6 @@
 /** Pure HTML builders. Callers provide display data; storage, events and async work stay in controllers. */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { svgIcon } from '@db/icons.js'
 import { DATABASE_SETTINGS_SECTIONS, SHORTCUT_GROUPS } from '../../constants.js'
 import { helpDisclosure } from '../../helpDisclosure.js'
 
@@ -8,7 +9,7 @@ export function settingsMarkup({ ui, followShellTheme }) {
     <header class="db-settings-header">
       <h1>数据库设置</h1>
       <select class="db-settings-index" aria-label="设置分区" data-settings-index>${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => `<option value="${id}">${title}</option>`).join('')}</select>
-      <button type="button" class="btn ghost" data-back>返回查询</button>
+      <button type="button" class="btn icon" data-back title="返回查询" aria-label="返回查询">${svgIcon('back')}</button>
     </header>
       <section class="wb-settings-section wb-prefs-card" id="settings-appearance">
         <header class="wb-prefs-cardhead"><h2>界面主题</h2></header>
@@ -54,8 +55,8 @@ export function aiSettingsMarkup({ providers, confirmWrites }) {
             <div class="db-provider-copy"><strong>${esc(provider.name)}</strong>${provider.isDefault ? ' <span class="db-provider-default">默认</span>' : ''}<small class="muted">${esc(provider.model)} · ${esc(provider.displayBaseUrl)}${provider.secretRef ? ' · 已存密钥' : ' · 无密钥'}</small></div>
             <div class="db-provider-actions">
               ${provider.isDefault ? '' : `<button type="button" class="btn ghost" data-ai-default="${esc(provider.id)}">设为默认</button>`}
-              <button type="button" class="btn ghost" data-ai-edit="${esc(provider.id)}">编辑</button>
-              <button type="button" class="btn ghost" data-ai-remove="${esc(provider.id)}">删除</button>
+              <button type="button" class="btn ghost icon" data-ai-edit="${esc(provider.id)}" title="编辑" aria-label="编辑">${svgIcon('edit')}</button>
+              <button type="button" class="btn ghost icon" data-ai-remove="${esc(provider.id)}" title="删除" aria-label="删除">${svgIcon('trash')}</button>
             </div>
           </li>`).join('')}
         </ul>` : '<p class="db-settings-empty">尚未添加可供助手使用的模型供应商。</p>'}

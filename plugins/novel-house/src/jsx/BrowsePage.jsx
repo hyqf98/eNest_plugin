@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { BookGrid, GridSkeleton, ErrorBox, LoadMore, FavToggle, CoverImage } from './widgets.jsx'
@@ -185,7 +186,9 @@ function SearchBox({ onSearching }) {
               <div className="nh-searchbox-drop-head">
                 <span className="pk-muted">历史记录</span>
                 {history.length > 0 && (
-                  <button type="button" onClick={() => { void clearSearchHistory().then(() => setHistory([])) }}>清空</button>
+                  <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空搜索历史" title="清空搜索历史"
+                    onClick={() => { void clearSearchHistory().then(() => setHistory([])) }}
+                    dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 )}
               </div>
               {histSuggestions.map((h, i) => (

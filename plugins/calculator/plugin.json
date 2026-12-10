@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.calculator",
   "name": "计算器",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "科学计算、变量赋值、Ans 与内存寄存器、百分比双语义、千分位显示、可收藏的本地计算历史。",
   "author": "eNest Labs",
   "main": "index.html",
@@ -14,9 +14,6 @@
   "engines": {
     "enest": ">=0.0.1"
   },
-  "permissions": [
-    "clipboard.write"
-  ],
   "window": {
     "width": 760,
     "height": 480,

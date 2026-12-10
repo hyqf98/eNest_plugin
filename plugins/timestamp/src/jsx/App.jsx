@@ -1,6 +1,7 @@
 /** Shared controller: layout changes retain conversion state and saved world zones. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, SettingsGear } from '../ui/index.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { parseTime, timeRows, formatZoned, formatTemplates, durationText, zoneOffsetText } from '../js/core.mjs'
 import { SettingsDialog } from './SettingsDialog.jsx'
 
@@ -419,7 +420,6 @@ export function App() {
               />
               <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
             </div>
-            <p className="zone-hint">点击城市跳到换算 · ⌫ 删除</p>
           </details>
         </aside>
         <section className="pane-scroll">
@@ -480,7 +480,8 @@ export function App() {
                 >
                   <span className="label">{row.label}</span>
                   <span className="value mono">{row.value}</span>
-                  <span className="copy-hint">复制</span>
+                  {/* 整行是复制按钮，行尾只放图形提示；读屏靠行内文字 */}
+                  <span className="copy-hint" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
                 </button>
               ))}
             </div>
@@ -501,7 +502,7 @@ export function App() {
                 ))}
               </div>
               <div className="templates">
-                <p className="eyebrow">格式模板 · 点击复制</p>
+                <p className="eyebrow">格式模板</p>
                 <div id="template-grid" className="template-grid">
                   {templates.map((template) => (
                     <button key={template.label} type="button" className="template-card" onClick={() => {
@@ -535,7 +536,9 @@ export function App() {
             ></textarea>
             <div className="actions">
               <button id="batch-run" type="button" className="pk-btn primary" onClick={runBatch}>转换</button>
-              <button id="batch-copy" type="button" className="pk-btn" hidden={!batchResult} onClick={() => batchResult && copy(batchResult)}>复制结果</button>
+              <button id="batch-copy" type="button" className="pk-iconbtn" hidden={!batchResult}
+                aria-label="复制结果" title="复制结果" onClick={() => batchResult && copy(batchResult)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <button
                 id="batch-save"
                 type="button"
@@ -566,13 +569,14 @@ export function App() {
             <output id="add-result" aria-live="polite">{addResult}</output>
             <div className="actions">
               <button id="date-add" type="button" className="pk-btn primary" onClick={dateAdd}>计算偏移</button>
-              <button id="add-copy" type="button" className="pk-btn" onClick={() => copy(addResult)}>复制偏移结果</button>
+              <button id="add-copy" type="button" className="pk-iconbtn"
+                aria-label="复制偏移结果" title="复制偏移结果" onClick={() => copy(addResult)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
           </section>
         </section>
       </div>
       <footer>
-        <span>点击结果行复制 · ↑ ↓ 选择</span>
         <span className="mono" id="footer-clock">{footerClock}</span>
       </footer>
       <SettingsDialog

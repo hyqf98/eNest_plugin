@@ -1,4 +1,4 @@
-/** 条目卡片列表：首字母圆标 + 标题/用户名/强度徽章/相对时间；点击进详情。 */
+/** 条目列表：单行结构（首字母圆标 + 标题/站点 + 标签 + 强度）；Quick 与 Shell 共用。 */
 import { Icon } from './icons.jsx'
 
 const STRENGTH_LABEL = { weak: '弱', fair: '中', strong: '强' }
@@ -18,56 +18,78 @@ export function relTime(ts) {
   return `${Math.floor(months / 12)} 年前`
 }
 
-function Avatar({ entry }) {
-  const letter = String(entry.title || '?').trim().charAt(0).toUpperCase()
+export function StrengthDot({ level }) {
+  return <span className={`pb-dot strength-${level || 'weak'}`} title={`强度：${STRENGTH_LABEL[level] || '弱'}`} aria-label={`强度${STRENGTH_LABEL[level] || '弱'}`} />
+}
+
+/** 首字符做头像：中英文都取第一个字，取不到才退回占位点。 */
+function initial(entry) {
+  const text = String(entry.title || '').trim()
+  const first = text.slice(0, 1)
+  if (!first) return '·'
+  return /[a-z]/i.test(first) ? first.toUpperCase() : first
+}
+
+/**
+ * 列表。selectedId 高亮；onActivate 是「主操作」（Shell=打开抽屉，Quick=复制密码）。
+ * 行内不再放编辑/删除按钮：Shell 的操作在抽屉里，Quick 不编辑。
+ */
+export function EntryList({ entries, selectedId, onActivate, onHover }) {
+  if (!entries.length) return null
   return (
-    <span className="avatar" aria-hidden="true">
-      {/[a-z0-9]/i.test(letter) ? letter : <>{Icon.globe(18)}</>}
-    </span>
+    <div className="pb-list" role="listbox" aria-label="密码条目">
+      {entries.map((entry) => (
+        <button
+          type="button"
+          key={entry.id}
+          role="option"
+          aria-selected={entry.id === selectedId}
+          className={'pb-row' + (entry.id === selectedId ? ' active' : '')}
+          onClick={() => onActivate(entry)}
+          onMouseEnter={onHover ? () => onHover(entry) : undefined}
+          title={`${entry.title}${entry.site ? ` · ${entry.site}` : ''}`}
+        >
+          <span className="pb-row-avatar" aria-hidden="true">{initial(entry)}</span>
+          <span className="pb-row-main">
+            <span className="pb-row-title">{entry.title}</span>
+            <span className="pb-row-sub">
+              {entry.site ? <span className="pb-row-site">{entry.site}</span> : null}
+              {entry.username ? <span className="pb-row-user">{entry.username}</span> : null}
+            </span>
+          </span>
+          <span className="pb-row-side">
+            {entry.tags.length > 0 && (
+              <span className="pb-row-tags">
+                {entry.tags.slice(0, 2).map(name => <span className="pb-chip-xs" key={name}>{name}</span>)}
+              </span>
+            )}
+            <StrengthDot level={entry.strength} />
+          </span>
+        </button>
+      ))}
+    </div>
   )
 }
 
-export function StrengthBadge({ level }) {
-  return <span className={`badge strength-${level || 'weak'}`}>{STRENGTH_LABEL[level] || '弱'}</span>
-}
-
-export function EntryList({ entries, activeId, onSelect, onEdit, onDelete }) {
-  if (!entries.length) return null
+/** 标签芯片行：全部 + 各标签（带计数）+ 新建。 */
+export function TagChips({ tags, counts, total, active, onPick, onCreate }) {
   return (
-    <div className="entry-grid" role="list">
-      {entries.map((entry, index) => (
-        <article
-          key={entry.id}
-          className={'entry-card' + (entry.id === activeId ? ' active' : '')}
-          role="listitem"
-          style={{ '--i': Math.min(index, 12) }}
-          onClick={(event) => onSelect(entry, event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
-            event.preventDefault()
-            onSelect(entry, event.currentTarget)
-          }}
-          tabIndex={0}
-          aria-label={`条目 ${entry.title}`}
-        >
-          <div className="entry-head">
-            <Avatar entry={entry} />
-            <div className="entry-title-wrap">
-              <span className="entry-title">{entry.title}</span>
-              <span className="entry-site">{entry.site}</span>
-            </div>
-            <StrengthBadge level={entry.strength} />
-          </div>
-          <div className="entry-user" title={entry.username}>{entry.username}</div>
-          <div className="entry-foot">
-            <span className="entry-time">{relTime(entry.updatedAt)}</span>
-            <span className="card-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title="编辑" aria-label={`编辑 ${entry.title}`} onClick={() => onEdit(entry)}>{Icon.edit()}</button>
-              <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm danger" title="删除" aria-label={`删除 ${entry.title}`} onClick={() => onDelete(entry)}>{Icon.trash()}</button>
-            </span>
-          </div>
-        </article>
+    <div className="pb-chips" role="tablist" aria-label="按标签筛选">
+      <button type="button" role="tab" aria-selected={active === null}
+        className={'pb-chip' + (active === null ? ' active' : '')} onClick={() => onPick(null)}>
+        全部 <span className="pb-chip-count">{total}</span>
+      </button>
+      {tags.map(tag => (
+        <button type="button" role="tab" key={tag.id} aria-selected={active === tag.name}
+          className={'pb-chip' + (active === tag.name ? ' active' : '')} onClick={() => onPick(tag.name)}>
+          {tag.name} <span className="pb-chip-count">{counts[tag.name] || 0}</span>
+        </button>
       ))}
+      {onCreate && (
+        <button type="button" className="pb-chip pb-chip-add" onClick={onCreate} title="新建标签">
+          {Icon.plus(12)} 标签
+        </button>
+      )}
     </div>
   )
 }

@@ -203,10 +203,6 @@ export async function logMessage(level: 'info' | 'warn', source: string, message
   }
 }
 
-export async function triggerPermission(permission: string, summary: string): Promise<boolean> {
-  return requestHost('permission.authorize', { permission, summary: summary.slice(0, 300) })
-}
-
 export function beginShutdown(): Promise<void> {
   if (shutdownPromise) return shutdownPromise
   closing = true
