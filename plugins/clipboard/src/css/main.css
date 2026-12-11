@@ -32,7 +32,10 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 /* kit 给 collection 家族的 .history 配了面板圆角；这里用更高优先级的选择器压平，
    让整块纸面和顶栏同材质，不留一块悬空的圆角面板。 */
 #root.pk-appearance[data-plugin="clipboard"] .history{border-radius:0}
-#list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 8px;outline-offset:-2px}
+/* 列表容器可聚焦（键盘上下键要能落到它上面），但选中态由 .entry.active 的描边表达，
+   不要再让浏览器给容器画一圈默认焦点框——那一圈会框住整个列表首行。 */
+#list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 8px;outline:none}
+#list:focus,#list:focus-visible{outline:none;box-shadow:none}
 .history[data-paged] #list{padding-block-end:36px;scroll-padding-block-end:36px}
 
 /* 记录行：类型标记 / 预览 / 行尾删除。来源、时间、规模不再展示。 */

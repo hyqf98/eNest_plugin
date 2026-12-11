@@ -116,6 +116,11 @@ export function createNativeSurfaces(host) {
     return { lines, truncated: false }
   }
   const pin = {
+    /**
+     * 打开贴图。图片立即上屏；文字层可以后补：
+     * `input.ocrPending` 为 true 时贴图页先显示图片与「正在识别文字…」，
+     * 之后调用 `pin.setText(pinId, lines)`（识别到）或 `pin.setTextFailed(pinId)`（没识别到）。
+     */
     async open(input) {
       check()
       const dataUrl = String(input?.dataUrl || '')
@@ -129,9 +134,20 @@ export function createNativeSurfaces(host) {
         : { x: input.x, y: input.y, width, height: Math.round(width * .75) }
       // 统一使用带工具条的贴图页：没有文字层时它同样提供复制图片、标注、保存与关闭。
       const windowId = await open({ entry: ASSETS + 'pin-text.html', title: input.title || '贴图', transparent: true, alwaysOnTop: true,
-        resizable: true, movable: true, bounds, displayId: input.displayId, data: { dataUrl, title: input.title || '贴图', ...(text ? { text } : {}) } },
+        resizable: true, movable: true, bounds, displayId: input.displayId,
+        data: { dataUrl, title: input.title || '贴图', ...(text ? { text } : {}), ...(input.ocrPending ? { ocrPending: true } : {}) } },
         event => input?.onMessage?.(event))
       return { pinId: windowId }
+    },
+    /** 识别完成后把文字层补进已打开的贴图；找不到窗口时静默忽略（用户可能已关闭）。 */
+    async setText(pinId, lines) {
+      const text = textLayer(lines)
+      if (!pinId || !text) return false
+      try { await host.auxiliary.send(pinId, { type: 'text', lines: text.lines }); return true } catch { return false }
+    },
+    async setTextFailed(pinId) {
+      if (!pinId) return false
+      try { await host.auxiliary.send(pinId, { type: 'text-failed' }); return true } catch { return false }
     },
     async list() { check(); return (await host.auxiliary.list()).filter(value => PIN_ENTRIES.includes(value.entry)).map(value => ({ pinId: value.windowId })) },
     async close(id) { const own = await pin.list(); return own.some(value => value.pinId === id) ? close(id) : false },

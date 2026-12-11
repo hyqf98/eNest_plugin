@@ -141,11 +141,6 @@ export function App() {
    *  贴图窗口起不来时退回复制：截图早已进媒体库，桌面至少要有一个可见结果。 */
   const pinImage = useCallback(async (dataUrl, title, { bounds, item } = {}) => {
     if (!dataUrl) throw new Error('图片数据为空')
-    // OCR 只决定贴图里有没有可选文字；识别失败不阻断贴图，按纯图片显示。
-    let text = null
-    if (settingsRef.current.pinOcr !== false) {
-      try { text = await recognize(dataUrl) } catch { text = null }
-    }
     const name = String(title || '贴图').slice(0, 80)
     const annotate = async () => {
       const display = displayRef.current
@@ -156,12 +151,15 @@ export function App() {
         source: 'edit', ...(item ? { originId: item.id } : {})
       }) }).catch(error => notify(error?.message || error, 'error'))
     }
+    // 贴图立即上屏，OCR 随后补文字层：首次识别要加载 20 MB 模型，压着图片等它
+    // 用户会以为贴图没反应；文字晚一点到不影响复制图片、标注和保存。
+    const wantOcr = settingsRef.current.pinOcr !== false
     let result
     try {
       result = await native.pin.open({
         dataUrl, title: name,
         ...(bounds ? { bounds, width: Math.round(bounds.width) } : { width: 420 }),
-        ...(text ? { text: text.lines } : {}),
+        ...(wantOcr ? { ocrPending: true } : {}),
         onMessage: async event => {
           if (event.type !== 'auxiliary.message') return
           const message = event.data
@@ -183,8 +181,19 @@ export function App() {
       }
       throw error
     }
-    if (!text && settingsRef.current.pinOcr !== false) notify('未识别到文字，已按图片贴图', 'info')
-    else notify('已贴到桌面，可直接选中文字复制', 'success')
+    notify('已贴到桌面，可直接复制图片', 'success')
+    if (wantOcr) {
+      // 识别结果补进已经打开的贴图；窗口已关或识别失败都只影响可选文字，不影响贴图本身。
+      void (async () => {
+        try {
+          const text = await recognize(dataUrl)
+          if (!text?.lines?.length) { void native.pin.setTextFailed(result.pinId); return }
+          const ok = await native.pin.setText(result.pinId, text.lines)
+          if (ok) notify('已识别图中文字，可直接拖选复制', 'info')
+          else void native.pin.setTextFailed(result.pinId)
+        } catch { void native.pin.setTextFailed(result.pinId) }
+      })()
+    }
     return result
   }, [native, notify])
 
@@ -435,30 +444,23 @@ export function App() {
       if (action === 'full') return takeStill(displayNow, undefined, options.after)
       if (action === 'record-full') return startCaptureSession('record', null, displayNow, modeRef.current === 'quick' ? 'visible' : null)
       let quickHidden = false
-      // 「钉在屏幕」打开时选区不关闭，每完成一张就按当前动作交付一次，直到用户点关闭或按 Esc。
+      // 选区页的工具栏决定后续动作，四个动作都会自己关窗，这里拿到结果后统一收尾。
       const result = await openRegion({
         display: displayNow,
         prefer: action,
         ...(action === 'record' ? { withAudio: settingsRef.current.recordAudio === true } : {}),
-        beforeShow: async () => { quickHidden = await host.ui.dismissQuick() },
-        ...(action === 'image' ? {
-          onShot: async shot => {
-            if (shot.shotAction === 'close') return
-            // 选区页已确认成功，回传的整屏坐标是设备像素，贴图仍需换算成桌面 DIP。
-            await takeStill(displayNow, shot.bounds, shot.shotAction, true, shot)
-          }
-        } : {})
+        beforeShow: async () => { quickHidden = await host.ui.dismissQuick() }
       })
       if (!result) return
       if (action === 'record' || action === 'longshot') {
-        // 选区页还留在屏幕上：先把采集窗口接好，再放行关闭，用户看不到选框闪一下又出现。
+        // 采集窗口要接上采集，先开好再放行关闭，用户看不到选框闪一下又出现。
         try {
           return await startCaptureSession(action, result, displayNow, quickHidden ? 'dismissed' : null)
         } finally {
           result.release?.()
         }
       }
-      // 区域截图：选区页停在选框上，由工具栏按钮决定复制、保存、贴图或关闭。
+      // 区域截图：选区页已按工具栏按钮关窗，这里只负责交付结果。
       if (result.shotAction === 'close') return
       return takeStill(displayNow, result.bounds, result.shotAction, quickHidden, result)
     })

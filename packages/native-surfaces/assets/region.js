@@ -48,6 +48,8 @@ const hint = document.getElementById('hint')
 /* 这些区域内的按下属于覆盖层自身，不能当成重新框选。 */
 const CONTROLS = '#tools, #tools-confirm, #text-input'
 const MIN_SIZE = 5
+/** 8 个手柄对应的缩放光标：让用户一眼看出这里可以拉。 */
+const HANDLE_CURSOR = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' }
 /** 画一笔至少要有这么大，避免误点留下看不见的标注。 */
 const MIN_MARK = 4
 const INK_COLOR = '#f2483f'
@@ -493,9 +495,18 @@ function begin(event) {
 
 function move(event) {
   if (!gesture) {
-    // 没有拖拽时只做悬停高亮：鼠标压在哪扇候选窗上，就把那扇窗描边点亮。
-    if (!candidateWindows.length || !imageSurface) return
-    const next = candidateAt(pointOf(event))
+    // 没有拖拽时按位置换光标：手柄上显示对应方向的缩放光标，框内显示移动光标，
+    // 框外仍是整页十字。光标全交给 CSS 的话，选框内永远是一根十字，看不出这里能拖、能拉。
+    if (!imageSurface) return
+    const pos = pointOf(event)
+    const handle = handleAt(pos)
+    // 文字工具整页是文本光标（由样式表的 data-tool 控制），这里不插手。
+    document.body.style.cursor = tool === 'text' ? ''
+      : handle ? HANDLE_CURSOR[handle]
+        : rect && insideRect(pos) ? (tool === 'select' ? 'move' : 'crosshair') : 'crosshair'
+    // 悬停高亮候选窗只在没有选区时做，避免和已选框抢视觉。
+    if (!candidateWindows.length) return
+    const next = candidateAt(pos)
     if (next !== hoveredCandidate) { hoveredCandidate = next; paintCandidates() }
     return
   }
@@ -541,6 +552,8 @@ function end(event) {
   try { document.body.releasePointerCapture?.(event.pointerId) } catch { /* 已释放 */ }
   const current = gesture
   gesture = null
+  // 手势结束交回 CSS 默认光标，下一次 move() 会按指针位置重新给。
+  document.body.style.cursor = ''
   if (current.kind === 'arrow') {
     if (draftArrow && Math.hypot(draftArrow.to.x - draftArrow.from.x, draftArrow.to.y - draftArrow.from.y) >= MIN_MARK) {
       marks.push({ type: 'arrow', ...draftArrow })
@@ -820,7 +833,7 @@ function setConfirmBusy(text) {
  * 区域截图工具栏的四个动作：
  * - confirm：保存文件 + 复制到剪贴板（由主页面一次点击里完成两件事），然后关窗；
  * - save：只保存到文件，然后关窗；
- * - pin：钉到桌面原位置，选区不关闭，可以接着框下一张；
+ * - pin：钉到桌面原位置，然后关窗（贴图就压在选区原位置，选区框再留着只会挡住它）；
  * - close：整张取消。
  */
 async function confirmImage(action) {
@@ -835,11 +848,18 @@ async function confirmImage(action) {
   if (action === 'pin') {
     working = true
     try {
-      await postConfirm(bounds, 'pin', true, await finalImage(bounds))
-      showHint('已钉在桌面，可继续框选')
+      // 不再带 sticky：贴图结果直接交给所有者页面处理，选区窗口随后自己关闭。
+      await postConfirm(bounds, 'pin', false, await finalImage(bounds))
     } catch (error) {
+      working = false
       showHint(error?.message || '钉图失败')
-    } finally { working = false }
+      return
+    }
+    // 钉图成功后关掉选区覆盖层：它是一整屏的置顶窗口、整页光标是十字，
+    // 留在屏幕上会压住刚钉好的贴图，用户既点不到贴图也选不了里面的文字。
+    handoff = true
+    document.body.dataset.finished = 'true'
+    await api.close().catch(() => {})
     return
   }
   working = true

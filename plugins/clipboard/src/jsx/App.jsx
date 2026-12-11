@@ -119,24 +119,29 @@ export function App() {
     if (stateRef.current.mode === 'quick' && typeof api?.ui?.dismissQuick === 'function') api.ui.dismissQuick().catch(() => {})
   }
 
-  /** 回贴到呼出前的应用：双击条目时触发，与回车走同一条路径。 */
+  /**
+   * 回贴到呼出前的应用：双击条目时触发，与回车走同一条路径。
+   *
+   * 两种情况都直接收窗，不弹任何提示：贴成功了自不必说；贴不进去时内容也已经
+   * 在剪贴板里，用户自己按一下粘贴就行，再弹一句「请手动粘贴」只是打扰。
+   * 目标窗口抓不到是常见情况（有些应用的输入框不是标准可访问元素），不算错误。
+   */
   const pasteCurrent = useCallback(async () => {
     const id = stateRef.current.current
     if (!id) return
-    const result = await api.clipboard.history.paste(id)
-    // 失败时不能收窗：toast 画在插件页面内，窗口一收提示就没了。
-    if (result.pasted) return dismissQuick()
-    kitRef.current?.toast(`已复制，请手动粘贴${result.reason ? ` · ${result.reason}` : ''}`, 'warn')
+    await api.clipboard.history.paste(id)
+    dismissQuick()
   }, [api])
   const pasteCurrentRef = useRef(pasteCurrent)
   pasteCurrentRef.current = pasteCurrent
   /**
-   * 回车 = 复制当前记录并直接贴回呼出前的窗口。
+   * 回车 = 复制当前记录并尽力贴回呼出前的窗口。
    *
    * 小窗场景下用户的目标就是「把这条贴到刚才那个窗口」，多一步双击没意义。
-   * 回贴成功时宿主已经把焦点交还给原应用，这里不能再调 dismissQuick：
+   * 贴成功时宿主已经把焦点交还给原应用，这里不能再调 dismissQuick：
    * 那会把焦点抢回小窗壳，原应用就收不到粘贴的按键。
-   * 回贴失败（没抓到目标窗口、辅助功能未授权）时退回「只复制」，不吞掉这次操作。
+   * 贴不进去（没抓到目标窗口、辅助功能未授权、输入框不是标准可访问元素）
+   * 时内容已经在剪贴板里，静默收窗，用户自己粘贴即可。
    * 独立窗口里没有「呼出前的窗口」这个概念，回车只复制。
    */
   const primary = useCallback(async () => {
@@ -147,8 +152,8 @@ export function App() {
       return dismissQuick()
     }
     const result = await api.clipboard.history.paste(id)
-    if (result.pasted) return
-    kitRef.current?.toast(`已复制，请手动粘贴${result.reason ? ` · ${result.reason}` : ''}`, 'warn')
+    // 贴成功交给宿主收窗；没贴上也收窗，内容已复制，不再弹提示。
+    if (!result.pasted) dismissQuick()
   }, [api, copy])
 
   const search = useCallback(

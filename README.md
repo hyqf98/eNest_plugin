@@ -62,7 +62,7 @@
 | [<img src="plugins/translate/public/assets/market/icon.svg" width="20" alt=""> **翻译**](plugins/translate) ✅ | 多引擎翻译、对照即时翻译、语言快捷切换、历史与双语导出 |
 | [<img src="plugins/unit-convert/public/assets/market/icon.svg" width="20" alt=""> **单位与汇率**](plugins/unit-convert) ✅ | 12 类单位 + 汇率同屏联动换算，公式展示与常用单位置顶 |
 
-### 🛠 开发（17）
+### 🛠 开发（18）
 
 | 插件 | 简介 |
 | --- | --- |
@@ -75,6 +75,7 @@
 | [<img src="plugins/diff/public/assets/market/icon.svg" width="20" alt=""> **文本对比**](plugins/diff) ✅ | 双栏 LCS 行级对比、行内字符细化、差异导航与 unified diff 导出 |
 | [<img src="plugins/dsh/public/assets/market/icon.svg" width="20" alt=""> **DSH 驾驶舱**](plugins/dsh) ✅ | DeepSeek Harness 会话驾驶舱：快速对话、内核按需安装、Profile 配置 |
 | [<img src="plugins/env-vars/public/assets/market/icon.svg" width="20" alt=""> **环境变量管理**](plugins/env-vars) ✅ | 跨平台用户/系统变量编辑，PATH 专用编辑器，写入前自动备份 |
+| [<img src="plugins/hosts-manager/public/assets/market/icon.svg" width="20" alt=""> **Hosts 管理**](plugins/hosts-manager) ✅ | 多套 hosts 环境一键切换、公共内容、直接编辑系统 hosts，macOS / Windows / Linux |
 | [<img src="plugins/hash/public/assets/market/icon.svg" width="20" alt=""> **哈希与加密**](plugins/hash) ✅ | 多算法同屏哈希、文件哈希、HMAC、AES-GCM / RSA 加解密签名 |
 | [<img src="plugins/json-tools/public/assets/market/icon.svg" width="20" alt=""> **JSON 工具**](plugins/json-tools) ✅ | 无损数字格式化、路径查询、TS 类型生成、树浏览与差异比较 |
 | [<img src="plugins/middleware/public/assets/market/icon.svg" width="20" alt=""> **中间件控制台**](plugins/middleware) ✅ | Kafka / RabbitMQ / MQTT / RocketMQ 统一控制台与消息溯源 |

@@ -5,15 +5,26 @@ const image = document.getElementById('image')
 const layer = document.getElementById('text')
 const menu = document.getElementById('menu')
 const status = document.getElementById('status')
+const statusText = document.getElementById('status-text')
 const body = document.body
 const context = await api.getContext()
 let objectUrl
 try { objectUrl = await surfaceImageUrl(context.data); image.src = objectUrl }
 catch (error) { await api.close(); throw error }
 document.title = context.data.title || '贴图'
-// 文字层由所有者页面识别后提供；坐标为原图像素，这里按图像实际显示尺寸等比换算。
-const lines = Array.isArray(context.data.text?.lines) ? context.data.text.lines : []
-const allText = lines.map(line => line.map(item => item.text).join('')).join('\n')
+
+/**
+ * 文字层由所有者页面识别后提供；坐标为原图像素，这里按图像实际显示尺寸等比换算。
+ * 贴图一打开就要显示图片，OCR 慢（首次要加载 20 MB 模型）时不能再把整张图压着等：
+ * 先按图片打开，文字层随后由所有者页面用 `text` 消息补进来。
+ */
+let lines = Array.isArray(context.data.text?.lines) ? context.data.text.lines : []
+let allText = textOf(lines)
+let ocrPending = context.data.ocrPending === true
+
+function textOf(value) {
+  return value.map(line => line.map(item => item.text).join('')).join('\n')
+}
 
 image.onload = () => { if (image.naturalWidth * image.naturalHeight > 40_000_000) void api.close() }
 image.onerror = () => { void api.close() }
@@ -36,21 +47,34 @@ function layout() {
     span.style.fontSize = `${Math.max(6, h * sy * 0.82)}px`; span.style.lineHeight = `${h * sy}px`
   }
 }
-for (const line of lines) {
-  const row = document.createElement('div')
-  row.className = 'pin-line'
-  for (const item of line) {
-    const span = document.createElement('span')
-    span.className = 'pin-word'
-    span.dataset.box = `${item.x},${item.y},${item.width},${item.height}`
-    // 词间补一个可选中空格，保证拖选跨词时复制出的文本可读。
-    span.textContent = item.text
-    row.appendChild(span)
+
+/** 用一组行数据重建文字层；换行层与进度提示都由它收口，初次与异步补入走同一条路径。 */
+function renderLines(next) {
+  lines = Array.isArray(next) ? next : []
+  allText = textOf(lines)
+  layer.replaceChildren()
+  for (const line of lines) {
+    const row = document.createElement('div')
+    row.className = 'pin-line'
+    for (const item of line) {
+      const span = document.createElement('span')
+      span.className = 'pin-word'
+      span.dataset.box = `${item.x},${item.y},${item.width},${item.height}`
+      span.textContent = item.text
+      row.appendChild(span)
+    }
+    layer.appendChild(row)
   }
-  layer.appendChild(row)
+  // 文字层补进来后保持用户当前模式；原本没文字（拖动中）且这次有了，切到取字。
+  if (lines.length > 0 && !selecting) selecting = true
+  ocrPending = false
+  status.hidden = true
+  layout()
+  render()
 }
+
 status.hidden = lines.length > 0
-if (!status.hidden) document.getElementById('status-text').textContent = allText ? '正在识别文字…' : '未识别到文字'
+if (!status.hidden) statusText.textContent = ocrPending ? '正在识别文字…' : '未识别到文字'
 addEventListener('load', layout, { once: true })
 new ResizeObserver(layout).observe(image)
 
@@ -83,10 +107,17 @@ let flashTimer = 0
 function flash(text) {
   if (status.hidden) status.hidden = false
   status.classList.add('is-note')
-  document.getElementById('status-text').textContent = text
+  statusText.textContent = text
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => { status.hidden = true; status.classList.remove('is-note') }, 1400)
 }
+
+// 所有者页面识别完文字后补发：`text` 消息带 lines；`text-failed` 表示没识别到，退回纯图片。
+api.onMessage(message => {
+  if (!message || typeof message !== 'object') return
+  if (message.type === 'text' && Array.isArray(message.lines)) renderLines(message.lines)
+  else if (message.type === 'text-failed') { ocrPending = false; if (!lines.length) status.hidden = true }
+})
 
 // 原生 copy 事件不会把文本送出这个窗口，这里改为自己回传，并保留默认行为以免影响可视反馈。
 addEventListener('copy', event => {

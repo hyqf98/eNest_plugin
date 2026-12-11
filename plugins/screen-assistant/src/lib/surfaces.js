@@ -106,12 +106,12 @@ export function barPosition(display, bounds) {
 
 /** 选区动作：区域截图的手势先落在选区内，由工具栏按钮决定后续；录制与长截图按确认即开始。
  *  选区页自己裁图并分块回传，因此截图不必再由宿主二次抓取。
- *  工具栏动作：confirm（保存文件 + 复制剪贴板）、save（只存文件）、pin（钉到桌面，选区不关闭）、
- *  close（取消）。选区页在 pin 时带 sticky，其余动作都会自己关窗。 */
+ *  工具栏动作：confirm（保存文件 + 复制剪贴板）、save（只存文件）、pin（钉到桌面）、
+ *  close（取消）。四个动作都会让选区页自己关窗：贴图压在选区原位置，选区再留着只会挡住它。 */
 const REGION_ACTIONS = ['image', 'longshot', 'record']
 const SHOT_ACTIONS = ['pin', 'save', 'confirm', 'close']
 
-export async function openRegion({ display, withAudio = false, prefer = 'image', beforeShow, onShot, holdUntil }) {
+export async function openRegion({ display, withAudio = false, prefer = 'image', beforeShow, holdUntil }) {
   if (!['image', 'longshot', 'record'].includes(prefer)) throw new Error('选区动作无效')
   ensureEvents()
   const recording = prefer === 'record'
@@ -139,7 +139,6 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
   })
   let readyTimer
   let frame = null
-  let tail = Promise.resolve()
   // 延迟关闭模式下，finally 不立刻关窗，等 release 或超时。
   let handed = false
   let releaseHold = null
@@ -163,19 +162,11 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
           action: REGION_ACTIONS.includes(prefer) ? prefer : 'image',
           // 只有区域截图才由工具栏按钮决定后续；录制与长截图确认即开始采集。
           shotAction: prefer === 'image' ? action : 'pin',
-          sticky: message.sticky === true,
           bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
           ...(Number.isSafeInteger(message.width) && message.width > 0 ? { width: message.width } : {}),
           ...(Number.isSafeInteger(message.height) && message.height > 0 ? { height: message.height } : {}),
           ...(recording ? { withAudio: message.withAudio === true } : {})
         }
-      }
-      // 钉屏选区可以连续取图：每次成图串行交付，选区继续等下一次操作。
-      // 串行是必须的——每次交付都会写媒体库并可能贴图，并发会互相覆盖索引。
-      // 只有 pin 会保持选区（选区页带 sticky）；确认与保存都被选区页自己关窗。
-      const deliver = shot => {
-        if (!shot.sticky || typeof onShot !== 'function') { resolve(shot); return }
-        tail = tail.then(() => onShot(shot)).catch(error => reject(error))
       }
       const takeFrame = message => {
         if (message.type === 'confirm-frame') {
@@ -205,7 +196,7 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
         }
         if (!ready) return
         if (message?.type === 'confirm-frame' || message?.type === 'confirm-frame-chunk') {
-          try { const shot = takeFrame(message); if (shot) deliver(shot) } catch (error) { reject(error) }
+          try { const shot = takeFrame(message); if (shot) resolve(shot) } catch (error) { reject(error) }
           return
         }
         if (message?.type !== 'confirm') return
@@ -225,7 +216,7 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
             })
             return
           }
-          deliver(shot)
+          resolve(shot)
         } catch (error) { reject(error) }
       })
       host.auxiliary.send(windowId, { type: 'attached' }).catch(reject)
