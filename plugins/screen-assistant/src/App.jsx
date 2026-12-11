@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
 const safeName = value => String(value || 'record').replace(/[\\/:*?"<>|]/g, '-').slice(0, 100)
 const usesEditorWindow = action => action === 'annotate' || action === 'preview'
 /** 这些 reason 说明用户在命令面板、Quick、快捷键或外部「打开方式」里显式选了动作。 */
-const COMMAND_REASONS = new Set(['quick', 'shortcut', 'open-with', 'mcp', 'resident-setting', 'resident-restore', 'widget'])
+const COMMAND_REASONS = new Set(['quick', 'workspace', 'shortcut', 'open-with', 'mcp', 'resident-setting', 'resident-restore', 'widget'])
 
 function matchesFilter(item, filter, text) {
   if (filter === 'image' && item.kind !== 'image') return false
