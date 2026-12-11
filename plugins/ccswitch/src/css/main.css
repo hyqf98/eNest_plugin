@@ -104,6 +104,10 @@ input, textarea, select { font: inherit; color: var(--text); }
 .nav-foot .pk-set-trigger { flex: none; }
 .nav.collapsed .nav-foot { flex-direction: column; }
 .nav-scroll .pk-empty-state { padding-inline: 4px; }
+/* 设置入口统一用右下角悬浮圆钮（SettingsGear 自带 .pk-set-fab）。
+   栏内那颗齿轮在桌面模式隐藏：宽窗在左侧栏底部，窄窗在顶部工具条，两处都要盖到。
+   Quick 小窗相反：共享库在 quick 模式隐藏悬浮钮，所以栏内那颗要留着。 */
+:root:not([data-mode="quick"]) :is(.nav-foot, .cc-compact-nav) .pk-set-trigger { display: none; }
 
 /* ================ 三区之二：内容区 ================ */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -124,10 +128,10 @@ input, textarea, select { font: inherit; color: var(--text); }
 .page-sub { color: var(--text-2); font-size: 12px; margin-top: 1px; }
 .spacer { flex: 1; }
 
-/* 顶部状态摘要条：横向一排关键数字 */
+/* 顶部状态摘要条：横向一排关键数字；上下留白，避免与页头的分割线贴在一起 */
 .summary-strip {
   display: flex; gap: 0;
-  margin: 0 16px;
+  margin: 12px 16px 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -538,6 +542,13 @@ canvas { width: 100%; display: block; }
 .toast.undoable { border-color: var(--border); }
 .toast .undo-btn { flex: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* 设置齿轮：桌面与 Quick 小窗都用右下角悬浮圆钮（复用共享样式，位置 18px 与其它插件一致）。
+   共享库用 :root:not([data-mode="quick"]) .pk-set-fab 在桌面隐藏它，这里多一层 body > 把优先级抬过去。 */
+:root:not([data-mode="quick"]) body > .pk-set-fab { display: flex; }
+/* 现有配置卡片：来自应用配置文件，不可拖拽排序，用细虚线边框和淡底与自建供应商区分 */
+.provider-card.is-live { border-style: dashed; border-width: 1px; background: color-mix(in srgb, var(--surface-2, var(--border)) 45%, var(--surface)); }
+.provider-card.is-live .drag-handle { cursor: default; opacity: .55; }
 
 /* ================ 响应式：窄窗内容侧导航 + 抽屉全宽 ================ */
 .cc-compact-nav {

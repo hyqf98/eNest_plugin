@@ -118,6 +118,10 @@ export async function runMarketScenario(page, id) {
       await page.locator('.cc-card').first().click()
       await wait(() => document.querySelectorAll('.cc-swatch').length >= 4)
       return '切到经典配色，选中一张卡，右栏显示四个色值、和谐色与对比度'
+    case 'com.github.eNest.hosts-manager':
+      await page.getByRole('option', { name: '测试环境' }).click()
+      await wait(() => document.querySelector('.hm-title')?.textContent === '测试环境')
+      return '左侧列出环境，打开测试环境查看它的 hosts 内容'
     default:
       return '真实初始界面；如有外部服务数据，仅使用隔离模拟数据'
   }

@@ -42,6 +42,10 @@ async function agentApps() {
 async function agentRead(app) {
   return backendCall('read', { app: String(app) })
 }
+/** 应用配置文件里现有的供应商（后端已清掉密钥，只回传名称、端点、模型） */
+async function agentLive(app) {
+  return backendCall('live', { app: String(app) })
+}
 async function agentWrite(input) {
   return backendCall('write', input)
 }
@@ -151,7 +155,7 @@ async function settingsGet(key, fallback) {
 export {
   api as rawApi,
   toast, notify, errMsg,
-  agentApps, agentRead, agentWrite, agentBackups, agentRestore,
+  agentApps, agentRead, agentLive, agentWrite, agentBackups, agentRestore,
   sessionsList, sessionsRead,
   netFetch, vaultSet, vaultHas, vaultRemove,
   storageGet, storageSet,

@@ -12,6 +12,8 @@ export interface AgentAdapter {
   formats: AgentConfigFormat[]
   /** 当前活跃检测：默认按主配置文件存在判定，可覆盖更精细语义 */
   isActive?(): boolean
+  /** 已安装/已初始化检测：默认按主配置文件存在判定；配置文件有多个候选时由适配器覆盖 */
+  isInstalled?(): boolean
   /** 会话日志根目录白名单（只读；存在才允许 sessions.list/read 进入） */
   sessionDirs?: string[]
   /**
@@ -37,6 +39,30 @@ export interface AgentAppStatus {
   installed: boolean
   /** 适配器活跃检测（如 codex auth 有登录材料） */
   active: boolean
+  /** 各配置文件是否存在（与 configPaths 对齐） */
+  present: boolean[]
+}
+
+/** 应用配置文件里现有的一个供应商：只含展示字段，不含密钥 */
+export interface AgentLiveProvider {
+  /** 配置文件里的标识（如 Codex 的 model_providers 键名、ZCode 的 providerId） */
+  id: string
+  name: string
+  baseUrl: string
+  model: string
+  /** 配置里带有密钥字段 */
+  hasKey: boolean
+  /** 该应用当前选中的供应商（config.toml 的 model_provider 等） */
+  current: boolean
+}
+
+export interface AgentLiveResult {
+  app: string
+  providers: AgentLiveProvider[]
+  /** 当前生效的模型（供应商之外单独设置的模型，如 Claude 的 settings.json model） */
+  model: string | null
+  /** 配置文件无法解析时的原因 */
+  error: string | null
 }
 
 export interface AgentFileSnapshot {
@@ -44,6 +70,8 @@ export interface AgentFileSnapshot {
   content: string
   parsed: unknown
   exists: boolean
+  /** 内容里的密钥字段已被清空（值为空字符串） */
+  redacted?: boolean
 }
 
 export interface AgentReadResult {

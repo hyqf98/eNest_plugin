@@ -341,6 +341,31 @@ async function applyProvider(app, provider) {
   return results
 }
 
+/** 把应用配置文件里现有的供应商整理成卡片数据；live 标记让它不进入插件的供应商库 */
+function liveToCards(app, live) {
+  const list = Array.isArray(live?.providers) ? live.providers : []
+  // 当前使用的排最前，其余保持配置文件里的顺序
+  const ordered = [...list].sort((a, b) => Number(Boolean(b.current)) - Number(Boolean(a.current)))
+  return ordered.map((item) => {
+    // 应用级的当前模型只属于选中的那个供应商；Codex 里没被选中的供应商没有单独的模型设置
+    const model = item.model || (item.current ? live?.model || '' : '')
+    return {
+      id: 'live:' + app + ':' + item.id,
+      live: true,
+      source: item.id,
+      name: item.name || item.id || '现有配置',
+      baseUrl: item.baseUrl || '',
+      model,
+      hasKey: Boolean(item.hasKey),
+      current: Boolean(item.current),
+      apps: [app],
+      tags: ['现有配置'],
+      // 多供应商应用（Codex、OpenCode）里没被选中的那些，没有单独的模型设置
+      modelUnknown: !model,
+    }
+  })
+}
+
 /* —— 导入导出（密钥默认脱敏）—— */
 function exportPayload(includeSecretRefs) {
   const list = sorted().map(p => {
@@ -388,4 +413,4 @@ async function importPayload(payload, { onConflict = 'skip' } = {}) {
   return { added, skipped }
 }
 
-export { APPS, APP_MAP, CHANGES_BUILDERS, tagsOf, loadProviders, sorted, upsertProvider, removeProvider, reorder, resetCache as resetProviderCache, extractCurrent, extractCurrentFromText, buildDiff, applyProvider, secretChangesFor, exportPayload, importPayload }
+export { APPS, APP_MAP, CHANGES_BUILDERS, tagsOf, loadProviders, sorted, upsertProvider, removeProvider, reorder, resetCache as resetProviderCache, extractCurrent, extractCurrentFromText, buildDiff, applyProvider, secretChangesFor, exportPayload, importPayload, liveToCards }

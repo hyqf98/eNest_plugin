@@ -9,7 +9,7 @@ import { CompactNavigation } from './CompactNavigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import {
   toast as AToast, notify as ANotify, errMsg as AErrMsg,
-  agentApps, agentRead, agentBackups, agentRestore,
+  agentApps, agentRead, agentLive, agentBackups, agentRestore,
   sessionsList, sessionsRead,
   vaultSet, vaultRemove,
   storageGet, storageSet,
@@ -21,7 +21,7 @@ import {
   APPS, APP_MAP, tagsOf, loadProviders, sorted as sortedProviders,
   upsertProvider, removeProvider, reorder, applyProvider,
   extractCurrent, extractCurrentFromText, buildDiff,
-  exportPayload, importPayload, resetProviderCache,
+  exportPayload, importPayload, resetProviderCache, liveToCards,
 } from '../js/providers.js'
 import {
   loadHistory, recordHistory, clearHistory, rollback, readCurrentState, HISTORY_LIMIT,
@@ -53,6 +53,10 @@ const COMPACT_NAV_QUERY = '(max-width: 740px)'
 function host(hostname) {
   try { return new URL(hostname).host } catch { return hostname || '—' }
 }
+/** 两个端点是否指向同一地址：忽略末尾斜杠，空值不算相同 */
+function sameEndpoint(a, b) {
+  return Boolean(a && b) && String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
+}
 function fmtBytes(n) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'
   if (n >= 1024) return (n / 1024).toFixed(1) + ' KB'
@@ -81,6 +85,7 @@ const state = {
   page: 'providers',
   snapshots: new Map(),
   currentProvider: new Map(),
+  live: new Map(),
   sessionsCache: null,
   sessionDetail: null,
   sessionListApp: null,
@@ -217,19 +222,21 @@ export function App() {
     renderNavApps()
   }
 
-  const renderSummary = useCallback((all, current) => {
+  const renderSummary = useCallback((all, current, liveCards = [], liveCurrent = null) => {
     const list = all || sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(state.currentApp))
     const cur = current !== undefined ? current : detectCurrentProviderSync(state.currentApp, list)
+    // 当前生效：自建供应商里和当前端点匹配的那个；配置是别处写的（如 magpie 网关）就显示配置里的名字
     const items = []
-    items.push({ label: '当前生效', value: cur ? cur.name : '官方默认', accent: true })
-    items.push({ label: '已配置', value: String(list.length) + ' 个供应商' })
+    items.push({ label: '当前生效', value: cur ? cur.name : liveCurrent?.name || '官方默认', accent: true })
+    items.push({ label: '已配置', value: String(list.length + liveCards.length) + ' 个供应商' })
     let shared = 0
     for (const p of list) {
       const n = (p.apps || []).filter((a) => state.installed.has(a)).length
       if (n > 1) shared++
     }
     items.push({ label: '多应用共用', value: shared ? String(shared) + ' 个供应商' : '无' })
-    const lat = cur?.baseUrl ? state.latencyCache.get(cur.baseUrl) : null
+    const probe = cur?.baseUrl || liveCurrent?.baseUrl || ''
+    const lat = probe ? state.latencyCache.get(probe) : null
     items.push({
       label: '连通性',
       value: lat ? (lat.ok ? lat.latency + ' ms' : '不可达') : '未测',
@@ -247,6 +254,24 @@ export function App() {
       }
     }
     return state.snapshots.get(app)
+  }
+
+  /** 读应用配置文件里现有的供应商；配置被改写后由 invalidateConfig 清掉，下次重新读盘 */
+  async function ensureLive(app) {
+    if (!state.live.has(app)) {
+      try {
+        state.live.set(app, await agentLive(app))
+      } catch (e) {
+        state.live.set(app, { app, providers: [], model: null, error: AErrMsg(e) })
+      }
+    }
+    return state.live.get(app)
+  }
+
+  /** 应用配置文件被改写后调用：丢掉该应用的快照和现有供应商缓存，下次读取时重新读盘 */
+  function invalidateConfig(app) {
+    state.snapshots.delete(app)
+    state.live.delete(app)
   }
 
   function detectCurrentProviderSync(app, providers) {
@@ -280,43 +305,61 @@ export function App() {
       renderSummary()
       return
     }
-    await Promise.all([loadProviders(), ensureSnapshot(app)])
+    await Promise.all([loadProviders(), ensureSnapshot(app), ensureLive(app)])
     const all = sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(app))
-    const current = detectCurrentProviderSync(app, all)
+    // 应用配置文件里已经配好的供应商（不属于插件供应商库，不能删改，只能查看、复制、测速）
+    const liveAll = liveToCards(app, state.live.get(app))
+    // 当前生效：配置文件里被选中的那个端点。自建供应商里端点与它相同的就是当前使用
+    const liveCurrent = liveAll.find((p) => p.current) || null
+    const current = (liveCurrent?.baseUrl
+      ? all.find((p) => sameEndpoint(p.baseUrl, liveCurrent.baseUrl)) || null
+      : detectCurrentProviderSync(app, all)) || null
     state.currentProvider.set(app, current?.id || null)
+    // 和某个自建供应商端点相同的不重复列：那张自建卡片已经代表它，且带完整操作
+    const liveCards = liveAll
+      .filter((liveCard) => !liveCard.baseUrl || !all.some((p) => sameEndpoint(p.baseUrl, liveCard.baseUrl)))
 
-    if (all.length === 0) {
+    if (all.length === 0 && liveCards.length === 0) {
       setTagChips([])
       setProviderCards({ kind: 'guide', text: '暂无供应商', hint: '从预设库添加，或新建自定义供应商。', actions: true })
       renderSummary()
       return
     }
-    // 标签过滤 chips
+    // 标签过滤 chips：自建供应商按自己的标签统计，现有配置统一归「现有配置」
     const counts = new Map()
     for (const p of all) {
       const tags = tagsOf(p)
       if (!tags.length) counts.set('未分组', (counts.get('未分组') || 0) + 1)
       for (const t of tags) counts.set(t, (counts.get(t) || 0) + 1)
     }
+    if (liveCards.length) counts.set('现有配置', liveCards.length)
     const activeTag = tagFilters.get(app) || ''
     const chips = [{ label: '全部', on: !activeTag && !state._kw, tag: '' }]
     for (const [tag, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
       chips.push({ label: tag + ' ' + n, on: activeTag === tag, tag })
     }
     setTagChips(chips)
-    let filtered = all
-    if (activeTag) filtered = filtered.filter((p) => tagsOf(p).includes(activeTag))
     const kw = (state._kw || '').trim().toLowerCase()
-    if (kw) filtered = filtered.filter((p) => (p.name + ' ' + p.baseUrl + ' ' + p.model + ' ' + tagsOf(p).join(' ')).toLowerCase().includes(kw))
-    if (filtered.length === 0) {
+    const matchesKw = (p) => !kw || (p.name + ' ' + p.baseUrl + ' ' + p.model + ' ' + tagsOf(p).join(' ')).toLowerCase().includes(kw)
+    const shownLive = liveCards.filter((p) => (!activeTag || activeTag === '现有配置') && matchesKw(p))
+    let filtered = all.filter((p) => (!activeTag || tagsOf(p).includes(activeTag)) && matchesKw(p))
+    if (filtered.length === 0 && shownLive.length === 0) {
       setProviderCards({ kind: 'empty', text: '没有匹配的供应商' })
-      renderSummary(all, current)
+      renderSummary(all, current, liveCards, liveCurrent)
       return
     }
     const mode = APP_MAP[app]?.mode
+    // 现有配置在前、自建在后；自建的里面当前使用的排最前
     const ordered = [...filtered].sort((a, b) => (current && current.id === b.id ? 1 : 0) - (current && current.id === a.id ? 1 : 0))
-    setProviderCards({ kind: 'grid', cards: ordered.map((p) => ({ p, isCurrent: current && current.id === p.id, mode })), app })
-    renderSummary(all, current)
+    setProviderCards({
+      kind: 'grid',
+      app,
+      cards: [
+        ...shownLive.map((p) => ({ p, isCurrent: p.current, mode })),
+        ...ordered.map((p) => ({ p, isCurrent: current && current.id === p.id, mode })),
+      ],
+    })
+    renderSummary(all, current, liveCards, liveCurrent)
   }, [renderSummary])
 
   const changeProviderSearch = (value) => {
@@ -353,6 +396,23 @@ export function App() {
     } catch (e) { showToast(AErrMsg(e), 'error') }
   }
 
+  /** 现有配置 → 插件供应商：带入名称、端点、模型并打开编辑抽屉；密钥读不到，由用户自己填 */
+  function adoptLiveProvider(p) {
+    openProviderModal({
+      name: p.name,
+      baseUrl: p.baseUrl,
+      model: p.modelUnknown ? '' : p.model,
+      apps: [state.currentApp],
+      tags: ['现有配置'],
+    })
+    setPf((f) => ({
+      ...f,
+      formHint: p.hasKey
+        ? '已带入「' + p.name + '」的端点和模型。密钥不回读，填入后才能用它切换。'
+        : '已带入「' + p.name + '」的端点和模型，确认无误后保存。',
+    }))
+  }
+
   async function duplicateProvider(p) {
     const copy = { ...p, id: '', name: p.name + ' 副本', isDefault: false }
     // 原来这里没有 try：持久化失败会变成未处理的 rejection，用户点了「复制」毫无反馈，也没存上。
@@ -366,6 +426,12 @@ export function App() {
   }
 
   function providerMenuItems(p, isCurrent, mode) {
+    if (p.live) {
+      return [
+        { key: 'copy', label: '复制为可切换供应商', onSelect: () => adoptLiveProvider(p) },
+        { key: 'test', label: '测速', onSelect: () => testProviderLatency(p) },
+      ]
+    }
     return [
       { key: 'switch', label: isCurrent ? '当前使用中' : mode === 'additive' ? '添加到应用' : '启用', disabled: isCurrent, onSelect: () => switchProvider(p) },
       { key: 'edit', label: '编辑', onSelect: () => openProviderModal(p) },
@@ -431,7 +497,7 @@ export function App() {
     for (const d of diffs) {
       try {
         await applyProvider(d.app, d.provider)
-        state.snapshots.delete(d.app)
+        invalidateConfig(d.app)
         written.push(d.app)
       } catch (e) { lastErr = e }
     }
@@ -1254,19 +1320,19 @@ export function App() {
         {providerCards.cards.map(({ p, isCurrent, mode }) => (
           <div
             key={p.id}
-            className={'card provider-card' + (isCurrent ? ' current' : '')}
-            draggable
+            className={'card provider-card' + (isCurrent ? ' current' : '') + (p.live ? ' is-live' : '')}
+            draggable={!p.live}
             data-id={p.id}
             tabIndex={0}
             role="group"
             aria-label={p.name + (isCurrent ? '（当前使用）' : '')}
             data-row-actions
             onContextMenu={(e) => providerCardMenu(e, p, isCurrent, mode)}
-            onDragStart={(e) => { e.currentTarget.classList.add('dragging'); e.dataTransfer.setData('text/plain', 'reorder:' + p.id) }}
-            onDragEnd={(e) => e.currentTarget.classList.remove('dragging')}
-            onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('drop-before') }}
-            onDragLeave={(e) => e.currentTarget.classList.remove('drop-before')}
-            onDrop={async (e) => {
+            onDragStart={p.live ? undefined : (e) => { e.currentTarget.classList.add('dragging'); e.dataTransfer.setData('text/plain', 'reorder:' + p.id) }}
+            onDragEnd={p.live ? undefined : (e) => e.currentTarget.classList.remove('dragging')}
+            onDragOver={p.live ? undefined : (e) => { e.preventDefault(); e.currentTarget.classList.add('drop-before') }}
+            onDragLeave={p.live ? undefined : (e) => e.currentTarget.classList.remove('drop-before')}
+            onDrop={p.live ? undefined : async (e) => {
               e.preventDefault()
               e.currentTarget.classList.remove('drop-before')
               const data = e.dataTransfer.getData('text/plain')
@@ -1275,10 +1341,10 @@ export function App() {
                 await renderProviders()
               }
             }}
-            onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); openProviderModal(p) } }}
+            onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (p.live) adoptLiveProvider(p); else openProviderModal(p) } }}
           >
             <div className="card-row">
-              <span className="drag-handle" title="拖拽排序">⠿</span>
+              {p.live ? <span className="drag-handle" title="来自应用配置文件" aria-hidden="true">◈</span> : <span className="drag-handle" title="拖拽排序">⠿</span>}
               <span className="name">{p.name}</span>
               {p.isDefault && <span className="tag">默认</span>}
               {p.universal && <span className="tag">通用</span>}
@@ -1290,7 +1356,7 @@ export function App() {
             </div>
             <div className="card-row">
               <span className="k">模型</span>
-              <span className="v" title={p.model || '默认'}>{p.model || '默认'}</span>
+              <span className="v" title={p.model || '默认'}>{p.model || (p.modelUnknown ? '未单独设置' : '默认')}</span>
             </div>
             {tagsOf(p).length > 0 && (
               <div className="card-row tag-row">
@@ -1298,14 +1364,26 @@ export function App() {
               </div>
             )}
             <div className="card-actions">
-              <button
-                className={'pk-btn pk-btn-sm' + (isCurrent ? '' : ' pk-btn-primary')}
-                disabled={isCurrent}
-                onClick={() => switchProvider(p)}
-              >{isCurrent ? '使用中' : mode === 'additive' ? '添加' : '启用'}</button>
-              <span className="pk-row-actions">
-                <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={providerMenuItems(p, isCurrent, mode)} />
-              </span>
+              {p.live ? (
+                <>
+                  <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => adoptLiveProvider(p)}>复制为可切换</button>
+                  <button className="pk-btn pk-btn-sm" onClick={() => testProviderLatency(p)}>测速</button>
+                  <span className="pk-row-actions">
+                    <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={providerMenuItems(p, isCurrent, mode)} />
+                  </span>
+                </>
+              ) : (
+                <>
+                  <button
+                    className={'pk-btn pk-btn-sm' + (isCurrent ? '' : ' pk-btn-primary')}
+                    disabled={isCurrent}
+                    onClick={() => switchProvider(p)}
+                  >{isCurrent ? '使用中' : mode === 'additive' ? '添加' : '启用'}</button>
+                  <span className="pk-row-actions">
+                    <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={providerMenuItems(p, isCurrent, mode)} />
+                  </span>
+                </>
+              )}
             </div>
           </div>
         ))}
@@ -1349,7 +1427,7 @@ export function App() {
                     if (!ok) return
                     try {
                       await rollback(entry)
-                      state.snapshots.delete(entry.app)
+                      invalidateConfig(entry.app)
                       showToast('已回退到 ' + (entry.prevName || '切换前状态'), 'success')
                       await Promise.all([loadHistoryPage(), renderProviders()])
                     } catch (e) { showToast('回退失败：' + AErrMsg(e), 'error') }
@@ -1558,7 +1636,7 @@ export function App() {
     if (!ok) return
     try {
       await agentRestore(state.currentApp, b.id)
-      state.snapshots.delete(state.currentApp)
+      invalidateConfig(state.currentApp)
       showToast('已恢复', 'success')
       await Promise.all([loadBackups(), renderProviders()])
     } catch (e) { showToast('恢复失败：' + AErrMsg(e), 'error') }
@@ -1611,7 +1689,7 @@ export function App() {
     try {
       if (proj.provider) {
         await applyProvider(state.currentApp, proj.provider)
-        state.snapshots.delete(state.currentApp)
+        invalidateConfig(state.currentApp)
       }
       if (Array.isArray(proj.mcpIds)) {
         const entries = await loadMcp()

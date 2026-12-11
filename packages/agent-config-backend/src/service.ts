@@ -4,12 +4,13 @@
 import { basename, dirname, join } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { createSafeFiles } from './safeFiles'
-import { createAgentAdapters, findAdapterIn } from './adapters'
+import { adapterExtraRoots, createAgentAdapters, findAdapterIn, resolveAdapterEnv } from './adapters'
 import { createBackupStore } from './backups'
 import { createSessionsService } from './sessions'
 import { createAssetsService } from './assets'
+import { createLiveService, redactJson, redactText } from './live'
 import { mergeJsonConfig, mergeTomlConfig, mergeYamlConfig } from './merge'
-import type { AgentAdapter, AgentAppStatus, AgentBackupEntry, AgentAssetInput, AgentConfigFormat, AgentDeleteAssetsResultPayload, AgentFileSnapshot, AgentListAssetsResult, AgentReadResult, AgentSessionsListResult, AgentSessionsReadResult, AgentWriteAssetsResultPayload, AgentWriteInputPayload, AgentWriteResultPayload } from './contracts'
+import type { AgentAdapter, AgentAppStatus, AgentBackupEntry, AgentAssetInput, AgentConfigFormat, AgentDeleteAssetsResultPayload, AgentFileSnapshot, AgentListAssetsResult, AgentLiveResult, AgentReadResult, AgentSessionsListResult, AgentSessionsReadResult, AgentWriteAssetsResultPayload, AgentWriteInputPayload, AgentWriteResultPayload } from './contracts'
 export type * from './contracts'
 export { mergeJsonConfig, mergeTomlConfig, mergeYamlConfig, tomlValue } from './merge'
 
@@ -19,24 +20,30 @@ export function createAgentConfigService(options: AgentConfigOptions) {
   const backupBase = join(dirname(options.appDataPath), 'agent-config-backups')
   const logWarn = (category: string, message: string) => console.warn(`[${category}] ${message}`)
   const HOME = realpathSync(options.homePath)
-  const desktopRoot = process.platform === 'win32'
-    ? process.env.APPDATA || join(HOME, 'AppData', 'Roaming')
-    : process.platform === 'darwin' ? join(HOME, 'Library', 'Application Support') : process.env.XDG_CONFIG_HOME || join(HOME, '.config')
-  const safe = createSafeFiles(options.homePath, backupBase, [desktopRoot])
+  const adapterEnv = resolveAdapterEnv({ home: HOME })
+  const desktopRoot = adapterEnv.desktopRoot
+  // 环境变量可以把某个应用的配置指到用户目录之外（如 D 盘、外接盘），这些根目录一并放行
+  const safe = createSafeFiles(options.homePath, backupBase, [desktopRoot, ...adapterExtraRoots(adapterEnv)])
   const { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } = safe
-  const AGENT_ADAPTERS = createAgentAdapters(HOME, desktopRoot, { existsSync, readFileSync })
+  const AGENT_ADAPTERS = createAgentAdapters(HOME, desktopRoot, { existsSync, readFileSync }, adapterEnv)
   const findAdapter = (app: string): AgentAdapter => findAdapterIn(AGENT_ADAPTERS, app)
   const backupStore = createBackupStore(dirname(options.appDataPath), { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync })
   const { backupDir, listBackupIds, pruneBackups, createBackup, newBackupId, backupIdPattern } = backupStore
   const sessions = createSessionsService({ existsSync, statSync, openSync })
   const assets = createAssetsService({ existsSync, readdirSync, statSync, mkdirSync, readFileSync, writeFileSync, checked: safe.checked, assertTree: safe.assertTree })
+  const live = createLiveService({ existsSync, readFileSync })
   const backupHooks = { newBackupId, backupDirOf: backupDir, pruneBackups }
 
   /** 按 changes 归属文件：写默认落 adapter 的主配置文件（configPaths[0]）；codex auth 用 "auth.json" 子键指定 */
   function resolveTarget(adapter: AgentAdapter, fileHint?: string): { path: string; format: AgentConfigFormat } {
-    if (!fileHint) return { path: adapter.configPaths[0], format: adapter.formats[0] }
-    const hit = adapter.configPaths.findIndex(p => basename(p) === fileHint)
-    if (hit >= 0) return { path: adapter.configPaths[hit], format: adapter.formats[hit] }
+    // 同名候选（如 opencode.json 与 opencode.jsonc）按已存在的那个落盘
+    const candidates = adapter.configPaths.map((path, index) => ({ path, format: adapter.formats[index] }))
+    if (!fileHint) {
+      return candidates.find(item => existsSync(item.path)) ?? candidates[0]
+    }
+    const hits = candidates.filter(item => basename(item.path) === fileHint)
+    const hit = hits.find(item => existsSync(item.path)) ?? hits[0]
+    if (hit) return { path: hit.path, format: hit.format }
     throw new Error(`file "${fileHint}" not in whitelist for ${adapter.app}`)
   }
 
@@ -45,8 +52,9 @@ export function createAgentConfigService(options: AgentConfigOptions) {
       app: adapter.app,
       name: adapter.name,
       configPaths: adapter.configPaths,
-      installed: existsSync(adapter.configPaths[0]),
-      active: adapter.isActive?.() ?? existsSync(adapter.configPaths[0])
+      installed: adapter.isInstalled ? adapter.isInstalled() : existsSync(adapter.configPaths[0]),
+      active: adapter.isActive?.() ?? existsSync(adapter.configPaths[0]),
+      present: adapter.configPaths.map(path => existsSync(path))
     }))
   }
 
@@ -54,17 +62,38 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     const adapter = findAdapter(app)
     const files: AgentFileSnapshot[] = adapter.configPaths.map((path, i) => {
       if (!existsSync(path)) return { path, content: '', parsed: null, exists: false }
-      const content = readFileSync(path, 'utf-8')
+      // 读到的内容先清掉密钥字段：auth.json、provider_config.json、settings.json 的 env 里都有明文密钥
+      const raw = readFileSync(path, 'utf-8')
+      const format = adapter.formats[i]
+      let content = raw
       let parsed: unknown = null
-      try {
-        if (adapter.formats[i] === 'json') parsed = JSON.parse(content)
-        // toml / yaml 只回传原文（解析器未引入依赖；插件侧自行处理）
-      } catch {
-        logWarn('agent-config', `Invalid JSON configuration: ${path}`)
+      let redacted = false
+      if (format === 'json') {
+        try {
+          const doc = JSON.parse(raw)
+          const clean = redactJson(doc)
+          parsed = clean.data
+          redacted = clean.redacted
+          if (redacted) content = JSON.stringify(parsed, null, 2)
+        } catch {
+          logWarn('agent-config', `Invalid JSON configuration: ${path}`)
+          // 解析不了的 JSON 不回传原文：无法确认里面有没有密钥
+          content = ''
+          redacted = true
+        }
+      } else {
+        const clean = redactText(raw, format)
+        content = clean.data
+        redacted = clean.redacted
       }
-      return { path, content, parsed, exists: true }
+      return { path, content, parsed, exists: true, redacted }
     })
     return { app: adapter.app, files, active: adapter.isActive?.() ?? false, readAt: Date.now() }
+  }
+
+  /** 应用配置里现有的供应商（脱敏字段），供界面回显 */
+  function agentLive(_pluginId: string, app: string): AgentLiveResult {
+    return live.agentLive(findAdapter(app))
   }
 
   function agentWrite(_pluginId: string, input: AgentWriteInputPayload): AgentWriteResultPayload {
@@ -146,6 +175,7 @@ export function createAgentConfigService(options: AgentConfigOptions) {
   return {
     agentApps,
     agentRead,
+    agentLive,
     agentWrite,
     agentBackups: (pluginId: string, app: string) => backupStore.agentBackups(AGENT_ADAPTERS, pluginId, app),
     agentRestore,
@@ -164,6 +194,7 @@ export function createAgentConfigService(options: AgentConfigOptions) {
   } as {
     agentApps(allowedApps?: string[]): AgentAppStatus[]
     agentRead(pluginId: string, app: string): AgentReadResult
+    agentLive(pluginId: string, app: string): AgentLiveResult
     agentWrite(pluginId: string, input: AgentWriteInputPayload): AgentWriteResultPayload
     agentBackups(pluginId: string, app: string): import('./contracts').AgentBackupEntry[]
     agentRestore(pluginId: string, input: { app: string; id: string; confirmed?: boolean }): boolean

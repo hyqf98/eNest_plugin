@@ -1,0 +1,257 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   main.css —— Hosts 管理：左栏环境列表 + 右栏文本框 + 右下角悬浮主按钮
+   颜色一律读壳注入的主题变量并带兜底值；独立预览用兜底色，壳内被主题覆盖。
+   强调色只用在一处：左栏当前查看的那一行。
+   ───────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --ui: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --line: var(--border, rgba(41, 44, 46, 0.09));
+  --ink: var(--text, #292c2e);
+  --muted: var(--text-2, #666c70);
+  --faint: var(--text-3, #82888b);
+  --wash: var(--surface, #ffffff);
+  --wash-2: var(--surface-2, #eeefed);
+  --page: var(--bg, #f6f6f4);
+  /* 自有别名不能和宿主变量同名：自定义属性不允许引用自己，同名会让整条声明失效、兜底色也不生效 */
+  --hm-accent: var(--accent, #bd542b);
+  --hm-accent-soft: var(--accent-soft, color-mix(in srgb, var(--hm-accent) 12%, transparent));
+  --hm-danger: var(--danger, #c54f46);
+  --hm-danger-soft: var(--danger-soft, color-mix(in srgb, var(--hm-danger) 12%, transparent));
+  --radius: var(--pk-radius, 8px);
+  --radius-panel: var(--appearance-panel-radius, var(--radius));
+  --inset: var(--appearance-inset, 0px);
+  --list-w: var(--editor-rail, 220px);
+  /* macOS 红绿灯按钮的宽度：左栏头部给它让位 */
+  --traffic-w: 50px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: 13px/1.5 var(--ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+h1, p { margin: 0; }
+
+/* ── 骨架：左栏 / 右栏，固定一屏各自滚动 ── */
+.hm-app {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--list-w) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--inset);
+  background: var(--page);
+}
+.hm-app.hm-loading { display: grid; place-items: center; color: var(--muted); }
+
+/* ── 左栏 ──
+   左栏是独立面板，底色比页面深一档，和右栏的编辑区分开。 */
+.hm-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  background: var(--wash);
+}
+.hm-list-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 44px;
+  /* 左上角是系统的红绿灯按钮，头部让出这段宽度；下面的列表从这一行之后才开始 */
+  padding: 0 12px 0 var(--traffic-w);
+}
+.hm-list-head .hm-new { color: var(--hm-accent); border-color: transparent; background: transparent; }
+.hm-list-head .hm-new:hover:not(:disabled) { background: var(--hm-accent-soft); }
+.hm-list-head .hm-new > span { display: inline-flex; }
+
+.hm-list-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 4px 8px 10px;
+  overflow-y: auto;
+}
+.hm-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.hm-row:hover { background: var(--wash-2); color: var(--ink); }
+/* 强调色只出现在这里：当前查看的那一行，左侧一条竖条 */
+.hm-row.is-selected { background: var(--wash-2); color: var(--ink); }
+.hm-row.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--hm-accent);
+}
+.hm-row:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: -2px; }
+.hm-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 生效标记：中性色圆点，紧跟名字，不用强调色 */
+.hm-live {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.hm-list-sep { height: 1px; flex: none; margin: 6px 4px; background: var(--line); }
+.hm-list-empty { padding: 10px; color: var(--faint); font-size: 12px; }
+
+/* ── 右栏 ── */
+/* 右栏：顶栏和编辑区左对齐到同一条线 */
+.hm-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 var(--inset) 0 0;
+}
+.hm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+}
+.hm-title { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.hm-path { color: var(--faint); font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 顶栏的生效标记 */
+.hm-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.hm-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.hm-dirty { color: var(--faint); font-size: 12px; white-space: nowrap; }
+
+.hm-text {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 18px 64px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 12.5px/1.7 var(--mono);
+  resize: none;
+  outline: none;
+  tab-size: 4;
+}
+.hm-text::placeholder { color: var(--faint); }
+
+/* ── 悬浮主按钮 ──
+   .pk-fab-main 的尺寸、配色、投影来自共享模板，这里只补定位和图标：
+   按钮是绝对定位，挂在右栏里，右栏就是它的定位容器。
+   按钮里放两个图标：原来的动作图标做主体，左上角叠一个绿底白勾的角标。 */
+.hm-fab {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 20;
+}
+.hm-fab-icon { display: inline-flex; }
+.hm-fab-badge {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  /* 角标固定绿底白勾：✅ 在任何主题下都是这个颜色，不跟随强调色 */
+  background: #34a853;
+  color: #ffffff;
+  border: 1.5px solid var(--page);
+}
+/* 小窗下按钮缩到 38px，角标跟着缩一档 */
+@media (max-height: 420px) {
+  .hm-fab { right: 12px; bottom: 12px; }
+  .hm-fab-badge { width: 13px; height: 13px; border-width: 1px; }
+}
+
+/* ── 失败提示 ──
+   贴底部水平居中。出现和消失都不做动画。 */
+.hm-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100% - 48px));
+  padding: 8px 8px 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid color-mix(in srgb, var(--hm-danger) 40%, transparent);
+  border-radius: var(--radius);
+  background: var(--hm-danger-soft);
+  color: var(--hm-danger);
+  font-size: 12.5px;
+}
+.hm-notice.is-error { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); }
+.hm-notice > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-notice-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.hm-notice-close:hover { background: color-mix(in srgb, var(--hm-danger) 16%, transparent); }
+
+/* ── 对话框 ──
+   外观来自共享模板的 .pk-dialog-content，这里只排表单和按钮行。 */
+.hm-dialog { min-width: min(360px, calc(100vw - 48px)); }
+.hm-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.hm-form-error { color: var(--hm-danger); font-size: 12px; }
+.hm-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ── 窄窗 ── */
+@media (max-width: 640px) {
+  :root { --list-w: 180px; }
+  .hm-text { font-size: 12px; }
+}

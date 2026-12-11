@@ -164,6 +164,7 @@ export function createAgentBackend(options: BackendOptions) {
       const app = text(input.app)
       switch (method) {
         case 'read': return api.agentRead(owner, app)
+        case 'live': return api.agentLive(owner, app)
         case 'write': return writeConfig(input, app)
         case 'backups': return api.agentBackups(owner, app)
         case 'restore': {

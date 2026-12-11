@@ -188,7 +188,12 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       { id: 'demo-note-1', title: '把常用工具放回工作流', text: '# 本周的三个重点\n\n让插件启动更快，让小窗操作更顺手，让每一次授权都清楚。\n\n- 检查布局与键盘体验\n- 补充文档中的完整示例\n- 为每个插件拍一张真实截图\n\n> 少一点切换，多一点专注。', color: '#7fa894', pinned: true, tags: ['工作', '灵感'], updatedAt: now },
       { id: 'demo-note-2', title: '发布前检查', text: '构建 · 校验 · 归档 · 核对资源', color: '#cfa467', tags: ['清单'], updatedAt: now - 1000 }
     ] },
-    'totp_v1': { entries: [{ id: 'demo-totp', issuer: 'eNest Demo', account: 'demo@example.test', secret: 'JBSWY3DPEHPK3PXP', digits: 6, period: 30, algorithm: 'SHA1' }] }
+    'totp_v1': { entries: [{ id: 'demo-totp', issuer: 'eNest Demo', account: 'demo@example.test', secret: 'JBSWY3DPEHPK3PXP', digits: 6, period: 30, algorithm: 'SHA1' }] },
+    'hosts-manager.v1': { version: 1, common: '# 公共\n10.0.0.1\tinner.example.com\n', switchedTo: 'demo-env-dev', switched: true, activeId: 'demo-env-dev', environments: [
+      { id: 'demo-env-dev', name: '开发环境', content: '# 开发环境\n127.0.0.1\tapi.example.com\n127.0.0.1\tstatic.example.com\n' },
+      { id: 'demo-env-test', name: '测试环境', content: '# 测试环境\n10.0.1.8\tapi.example.com\n10.0.1.9\tstatic.example.com\n' },
+      { id: 'demo-env-prod', name: '生产环境', content: '# 生产环境\n203.0.113.10\tapi.example.com\n203.0.113.11\tstatic.example.com\n' }
+    ] }
   }
   if (pluginId === 'drawboard') {
     seed['drawboard.data.v1'] = null  // 画板截图场景由 market-scenarios 的 __drawboardDemo 现画
