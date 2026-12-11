@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.sticky-notes",
   "name": "备忘录",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "快速记录、Markdown 预览、颜色筛选、标签整理、归档回收与本地备份。",
   "author": "eNest Labs",
   "main": "index.html",

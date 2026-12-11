@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.drawboard",
   "name": "画板",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "手绘画板与桌面标注：压感钢笔、荧光笔、图形、文字和贴图，多页草稿自动保存。开启桌面浮动工具后，无需打开主窗口也能画草稿；支持 PNG/JPG 导出与 MCP 绘图。",
   "author": "eNest Labs",
   "main": "index.html",

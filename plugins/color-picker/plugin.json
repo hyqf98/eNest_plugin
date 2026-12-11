@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.color-picker",
   "name": "取色器",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "屏幕任意位置吸管取色，当前颜色大色块，HEX/RGB/HSL 点击即复制。",
   "author": "eNest Labs",
   "main": "index.html",

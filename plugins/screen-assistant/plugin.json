@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.screen-assistant",
   "name": "屏幕助手",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、原位贴图和图片工具箱；贴图可识别文字并直接选中复制。",
   "author": "eNest Labs",
   "main": "index.html",

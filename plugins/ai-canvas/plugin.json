@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.ai-canvas",
   "name": "AI 画布",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "AI 视觉工作台：手绘风节点画布编排文生图、图生图与提示词工作流，端口点击即建节点，标准输出协议与变量引用，OpenAI Images 协议自定义接入，生成图自动入库画廊。",
   "author": "eNest Labs",
   "main": "index.html",

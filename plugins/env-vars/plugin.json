@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.env-vars",
   "name": "环境变量管理",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "跨平台环境变量管理：macOS 与 Windows 用户/系统变量分区查看、编辑、写入与删除，PATH 专用编辑器，写入前自动备份。",
   "author": "eNest Labs",
   "main": "index.html",

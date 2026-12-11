@@ -1,0 +1,47 @@
+{
+  "id": "com.github.eNest.hosts-manager",
+  "name": "Hosts 管理",
+  "version": "0.0.1",
+  "description": "跨平台 hosts 管理：创建多套环境，一键切换系统 hosts 文件，支持 macOS、Windows、Linux。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "default": "shell",
+    "layouts": ["shell"]
+  },
+  "category": "开发",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "window": {
+    "width": 960,
+    "height": 640,
+    "minWidth": 640,
+    "minHeight": 420
+  },
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "transparent",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": [
+      "hosts",
+      "开发",
+      "系统管理",
+      "跨平台"
+    ],
+    "readme": "assets/market/README.md",
+    "screenshots": [
+      "assets/market/screenshots/01-main.png"
+    ]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5276/"
+  },
+  "backend": {
+    "entry": "backend/index.cjs"
+  }
+}

@@ -134,6 +134,8 @@ export function App() {
    * 回车 = 复制当前记录并直接贴回呼出前的窗口。
    *
    * 小窗场景下用户的目标就是「把这条贴到刚才那个窗口」，多一步双击没意义。
+   * 回贴成功时宿主已经把焦点交还给原应用，这里不能再调 dismissQuick：
+   * 那会把焦点抢回小窗壳，原应用就收不到粘贴的按键。
    * 回贴失败（没抓到目标窗口、辅助功能未授权）时退回「只复制」，不吞掉这次操作。
    * 独立窗口里没有「呼出前的窗口」这个概念，回车只复制。
    */
@@ -145,7 +147,7 @@ export function App() {
       return dismissQuick()
     }
     const result = await api.clipboard.history.paste(id)
-    if (result.pasted) return dismissQuick()
+    if (result.pasted) return
     kitRef.current?.toast(`已复制，请手动粘贴${result.reason ? ` · ${result.reason}` : ''}`, 'warn')
   }, [api, copy])
 

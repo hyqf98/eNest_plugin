@@ -1,5 +1,5 @@
 {
-  "id": "com.github.eNest.free-desktop", "name": "自由桌面", "version": "0.1.1",
+  "id": "com.github.eNest.free-desktop", "name": "自由桌面", "version": "0.0.1",
   "description": "可退出的桌面工作区加浮动画布：文件收纳、便签、时钟、四边程序栏，以及在屏幕上框出区域摆放时钟、便签、待办、番茄钟、计算器与进程概览。",
   "author": "eNest Labs", "main": "index.html", "category": "效率",
   "icon": "assets/market/icon.svg", "engines": {"enest": ">=0.0.1"},

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.password-book",
   "name": "密码本",
-  "version": "0.1.1",
+  "version": "0.0.1",
   "description": "本地密码本：网站与开发环境的账号密码加密存储，支持标签、搜索与 Quick 快速复制，并可通过 MCP 工具让 AI 助手安全读写。密码用本机主密钥加密，可随宿主 GitHub 同步在其它电脑用同步密码解锁。",
   "author": "eNest Labs",
   "main": "index.html",

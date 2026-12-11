@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.memes",
   "name": "表情包",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "内置 ChineseBQB 与发表情多数据源：分类浏览、关键词搜索、点击即复制（动图保动画）、收藏与本地图片导入。",
   "author": "eNest Labs",
   "main": "index.html",

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.pic-bed",
   "name": "图床管理",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "多图床管理与上传：S3 兼容、GitHub、SM.MS、WebDAV、Imgur 与自定义接口，相册浏览、链接格式与可选的云端同步删除，并可开启兼容 PicList 的本机上传服务。",
   "author": "eNest Labs",
   "main": "index.html",

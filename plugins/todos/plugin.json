@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.todos",
   "name": "待办清单",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "任务清单、拖拽排序、截止日期、优先级、子任务进度与标签；快捷记录，桌面完整整理。",
   "author": "eNest Labs",
   "main": "index.html",

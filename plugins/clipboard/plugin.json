@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.clipboard",
   "name": "剪贴板",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "搜索与回贴剪贴板历史：文本、图片和文件，点选或回车即复制回贴。",
   "author": "eNest Labs",
   "main": "index.html",

@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.sysguard",
   "name": "任务管理器",
-  "version": "0.1.1",
+  "version": "0.0.1",
   "description": "本机任务管理器：进程、性能、服务、启动项、网络连接与历史记录。CPU、内存、磁盘、网络、显卡实时曲线，进程按应用分组，支持结束进程、启停服务、管理启动项。",
   "author": "eNest Labs",
   "main": "index.html",

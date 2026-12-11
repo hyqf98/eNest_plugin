@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.dev-env",
   "name": "开发环境管理",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "统一管理本机构建环境：Node/Python/UV/Conda/Java/Maven/Gradle/Go/Rust 自动探测、依赖管理、缓存清理、磁盘占用分析与路径迁移，并接管 Homebrew 与 winget/scoop/choco 包管理。",
   "author": "eNest Labs",
   "main": "index.html",

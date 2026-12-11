@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.sketchbook",
   "name": "素描本",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "纸品手绘主题：桌面、索引卡、便签与牛皮纸各有纸色与投影高度，手抖描边与胶带拼贴；首页按不规则长宽陈列，设置页自带纸品与墨色调整。",
   "author": "eNest Labs",
   "main": "index.html",

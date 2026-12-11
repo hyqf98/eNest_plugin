@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.game-box",
   "name": "游戏盒子",
-  "version": "0.0.2",
+  "version": "0.0.1",
   "description": "游戏库与下载器：多数据源浏览 PC 游戏、主机游戏与软件，天翼云盘扫码或账号登录后多线程下载，自动解压安装、启动与卸载，另含修改器、MOD 与网盘搜索。",
   "author": "eNest Labs",
   "main": "index.html",
