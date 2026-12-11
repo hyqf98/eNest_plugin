@@ -119,7 +119,7 @@ export function App() {
     if (stateRef.current.mode === 'quick' && typeof api?.ui?.dismissQuick === 'function') api.ui.dismissQuick().catch(() => {})
   }
 
-  /** 回贴到呼出前的应用。只由双击触发——回车固定为复制，避免同一键有两种行为。 */
+  /** 回贴到呼出前的应用：双击条目时触发，与回车走同一条路径。 */
   const pasteCurrent = useCallback(async () => {
     const id = stateRef.current.current
     if (!id) return
@@ -131,15 +131,23 @@ export function App() {
   const pasteCurrentRef = useRef(pasteCurrent)
   pasteCurrentRef.current = pasteCurrent
   /**
-   * 回车 = 复制当前记录。回贴（粘贴到呼出前的应用）保留为双击，不再由设置切换：
-   * 同一个键在不同设置下做两件事，用户记不住，误回贴还可能覆盖别处的内容。
+   * 回车 = 复制当前记录并直接贴回呼出前的窗口。
+   *
+   * 小窗场景下用户的目标就是「把这条贴到刚才那个窗口」，多一步双击没意义。
+   * 回贴失败（没抓到目标窗口、辅助功能未授权）时退回「只复制」，不吞掉这次操作。
+   * 独立窗口里没有「呼出前的窗口」这个概念，回车只复制。
    */
   const primary = useCallback(async () => {
     const id = stateRef.current.current
     if (!id) return
-    await copy()
-    return dismissQuick()
-  }, [copy])
+    if (stateRef.current.mode !== 'quick') {
+      await copy()
+      return dismissQuick()
+    }
+    const result = await api.clipboard.history.paste(id)
+    if (result.pasted) return dismissQuick()
+    kitRef.current?.toast(`已复制，请手动粘贴${result.reason ? ` · ${result.reason}` : ''}`, 'warn')
+  }, [api, copy])
 
   const search = useCallback(
     (value) => {
@@ -226,11 +234,11 @@ export function App() {
     const value = await api.clipboard.capabilities()
     const state = value.paste ? 'granted' : value.permissionState || null
     setCapPaste(value.paste)
-    // 已拒绝过时系统不会再弹提示，直接把「去系统设置 + 重启」说清楚，避免用户反复点按钮。
+    // 已拒绝过时系统不会再弹提示，直接把「去系统设置勾选」说清楚，避免用户反复点按钮。
     setCapReason(value.paste
       ? ''
       : state === 'denied'
-        ? '回贴需要在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 eNest，授权后重启 eNest。复制始终可用。'
+        ? '回贴需要在「系统设置 → 隐私与安全性 → 辅助功能」里勾选 eNest，勾完立即生效。复制始终可用。'
         : value.reason || '回贴需要系统辅助功能授权，复制始终可用')
     setCapPermissionRequired(!value.paste && !!value.permissionRequired)
     // 旧宿主不回传 permissionState；缺失时按「未询问」处理，保持首次请求弹系统提示的原有行为。
@@ -667,7 +675,7 @@ export function App() {
               // 宿主统一负责：缺权限时弹说明框并打开系统设置；授权完成后回贴即可用。
               const result = await api.clipboard.requestPermission()
               await capabilities()
-              if (!result?.paste) kitRef.current?.toast('回贴需要辅助功能权限，请在系统设置里为 eNest 打开后重启；复制和粘贴到本插件不受影响')
+              if (!result?.paste) kitRef.current?.toast('回贴需要辅助功能权限，请在系统设置 → 隐私与安全性 → 辅助功能里勾选 eNest，勾完立即生效；复制和粘贴到本插件不受影响')
             })}
           >
             {capPermissionState === 'denied' ? '打开系统设置授权' : '开启权限'}
