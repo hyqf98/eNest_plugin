@@ -309,22 +309,14 @@ export function App() {
   const afterCapture = useCallback(async ({ item, shotDataUrl, bounds }, display, action, options = {}) => {
     // 选区页可能已把裁好的图连同按钮动作一起回传；有现成图就不再走宿主二次截屏。
     const shot = options.dataUrl || shotDataUrl
-    /** 确认 = 保存到文件 + 复制到剪贴板，用户只点一次。
-     *  两步互不牵连：保存被用户取消（返回 null）算正常取消，复制失败只提示一次；
-     *  图片已经先落进媒体库，任何一步失败都不丢图。 */
-    const saveAndCopy = async () => {
-      let saved = false
-      try {
-        const result = await host.shell.saveFile({ defaultName: safeName(`${item.name}.png`), dataUrl: shot })
-        saved = result?.ok === true
-      } catch (error) {
-        notify(`已存入媒体库，另存为失败：${error?.message || error}`, 'error')
-      }
+    /** 确认 = 复制到剪贴板，不再弹另存为：图片已经先落进媒体库，要存文件用工具栏的「保存到文件」。
+     *  复制失败只提示一次，图不丢。 */
+    const copyOnly = async () => {
       try {
         await host.clipboard.writeImage(shot)
-        notify(saved ? '已保存并复制' : '已复制截图', 'success')
+        notify('已复制截图', 'success')
       } catch (error) {
-        notify(saved ? '已保存，复制到剪贴板失败' : `已存入媒体库：${error?.message || error}`, saved ? 'warn' : 'error')
+        notify(`已存入媒体库，复制到剪贴板失败：${error?.message || error}`, 'error')
       }
     }
     try {
@@ -352,11 +344,8 @@ export function App() {
           await host.clipboard.writeImage(await fileToDataUrl(saved.fileId, 'image/png'))
           notify('已复制截图', 'success')
         }
-      } else if (action === 'confirm') {
-        await saveAndCopy()
-      } else if (action === 'copy') {
-        await host.clipboard.writeImage(shot)
-        notify('已复制截图', 'success')
+      } else if (action === 'confirm' || action === 'copy') {
+        await copyOnly()
       } else if (action === 'save') {
         // 系统保存对话框要求当前有用户手势；选区页点击后手势有时效，过期就说明图已在媒体库。
         const result = await host.shell.saveFile({ defaultName: safeName(`${item.name}.png`), dataUrl: shot })
