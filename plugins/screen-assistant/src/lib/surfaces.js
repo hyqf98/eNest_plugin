@@ -106,7 +106,7 @@ export function barPosition(display, bounds) {
 
 /** 选区动作：区域截图的手势先落在选区内，由工具栏按钮决定后续；录制与长截图按确认即开始。
  *  选区页自己裁图并分块回传，因此截图不必再由宿主二次抓取。
- *  工具栏动作：confirm（保存文件 + 复制剪贴板）、save（只存文件）、pin（钉到桌面）、
+ *  工具栏动作：confirm（复制剪贴板，图已先存媒体库）、save（只存文件）、pin（钉到桌面）、
  *  close（取消）。四个动作都会让选区页自己关窗：贴图压在选区原位置，选区再留着只会挡住它。 */
 const REGION_ACTIONS = ['image', 'longshot', 'record']
 const SHOT_ACTIONS = ['pin', 'save', 'confirm', 'close']
@@ -287,6 +287,9 @@ export async function openBar({ mode, display, bounds, withAudio = false, quickO
       if (message?.__closed) onMessage?.({ type: 'closed' })
       else onMessage?.(message)
     })
+    // 控制条开录前先等这条 attached：宿主不缓存消息，窗口比这里先报 started/failed 的话，
+    // 处理器还没装上，消息会被静默丢掉，会话就永远停在准备中。
+    await host.auxiliary.send(windowId, { type: 'attached' }).catch(() => {})
     return {
       windowId,
       send: data => send(windowId, data),
@@ -298,7 +301,10 @@ export async function openBar({ mode, display, bounds, withAudio = false, quickO
   try {
     bar = await createBar()
   } catch (error) {
-    if (quickOrigin !== 'dismissed' || !String(error?.message || error).includes('Capture requires a visible plugin')
+    // 宿主只允许「当前挂载着的插件」开采集窗口；小窗已收起时按可见性判定会拒绝（旧宿主），
+    // 这时临时把插件搬进主窗再开，开完立刻让出桌面。新宿主认挂载关系，不会走到这里。
+    const message = String(error?.message || error)
+    if (quickOrigin !== 'dismissed' || !/Capture requires a (visible|foreground) plugin/.test(message)
       || host.getLaunchMode() !== 'quick') throw error
     let leftShell = false
     const stopWatching = host.onOut(() => { if (host.getLaunchMode() === 'shell') leftShell = true })

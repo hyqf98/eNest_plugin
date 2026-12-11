@@ -388,6 +388,15 @@ export function App() {
       ? await startRecorder({ ...options, withAudio: (selection ? selection.withAudio : settingsRef.current.recordAudio) === true })
       : await startLongshot(options)
     showSession({ kind, status, startedAt, elapsedMs, session })
+    // 看门狗：取流迟迟没有结果（窗口起来但没报 started，也没报 failed）时不能让界面
+    // 一直停在「待开始」。开录后由 onState 解除；到点仍未开录就结束会话并说明原因。
+    let settled = false
+    const preparingTimer = setTimeout(() => {
+      if (settled || status !== 'preparing') return
+      notify(`${kind === 'record' ? '录屏' : '长截图'}未能开始，请重新开始`, 'error')
+      void session.cancel().catch(() => {})
+    }, 20_000)
+    const clearPreparing = () => { settled = true; clearTimeout(preparingTimer) }
     session.done
       .then(item => {
         if (!item) return
@@ -398,7 +407,7 @@ export function App() {
         if (kind === 'longshot') setEditorId(item.id)
       })
       .catch(error => notify(error?.message || error, 'error'))
-      .finally(() => { if (activeRef.current?.session === session) showSession(null) })
+      .finally(() => { clearPreparing(); if (activeRef.current?.session === session) showSession(null) })
   }, [notify, showSession])
 
   const withCaptureDisplay = useCallback(async operation => {

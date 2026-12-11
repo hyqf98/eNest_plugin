@@ -140,11 +140,38 @@ function fail(error) {
   void api.post({ type: 'failed', message: text }).catch(() => {})
 }
 
+/** 宿主拒绝或取流时回传的原因；getDisplayMedia 自己只会给一个看不出所以然的错误名。 */
+let captureFailure = ''
+let captureFailureWaiter = null
+
+function waitCaptureFailure() {
+  if (captureFailure) return Promise.resolve(captureFailure)
+  return new Promise(resolve => {
+    captureFailureWaiter = resolve
+    setTimeout(() => { if (captureFailureWaiter === resolve) captureFailureWaiter = null; resolve('') }, 1500)
+  })
+}
+
+/**
+ * 等控制条真正拿到焦点再取流。宿主只在窗口可见且聚焦时放行采集，而本页是模块一加载就
+ * 开录，可能早于窗口显示与聚焦；抢先发出的请求会被拒。超时也照常往下走，由宿主裁决。
+ */
+function whenFocused() {
+  if (document.hasFocus()) return Promise.resolve()
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); removeEventListener('focus', done); resolve() }
+    const timer = setTimeout(done, 1000)
+    addEventListener('focus', done)
+  })
+}
+
 async function ensureStream() {
   if (!sameDisplay(data.display, context.display)) {
     throw new Error('显示器设置已变化，请重新选择录制范围')
   }
   if (withAudio && context.capture?.withAudio !== true) throw new Error('控制条未获系统声音采集授权，请重新发起录屏')
+  await whenFocused()
+  if (stopping) return false
   let acquired
   try {
     acquired = await navigator.mediaDevices.getDisplayMedia({
@@ -154,7 +181,11 @@ async function ensureStream() {
     })
   } catch (error) {
     if (stopping) return false
-    if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+    // 宿主拒绝取流时回 null（AbortError），真正的原因另行发消息：等它一下再用。
+    if (error?.name === 'AbortError' || error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+      const reason = await waitCaptureFailure()
+      if (stopping) return false
+      if (reason) throw new Error(reason)
       throw new Error(`未获${withAudio ? '屏幕或系统声音' : '屏幕'}采集授权，请检查 eNest 的屏幕录制权限后重试`)
     }
     if (withAudio) throw new Error(`无法开始带系统声音的录屏：${error?.message || '设备不可用'}。可关闭「录制系统声音」后重试`)
@@ -595,8 +626,26 @@ async function stopLongshot(auto = false, reason = '') {
 }
 
 /* ---------- 事件 ---------- */
+/**
+ * 等主页面装好消息处理器再开录。宿主不缓存消息，本页比主页面先报 started/failed 的话，
+ * 那条会被静默丢掉，会话永远停在准备中。等不到就照常开始，任何一侧漏发都不会卡死。
+ */
+const ownerAttached = new Promise(resolve => {
+  // 上限要给宿主的自动开录时间窗留余量：attached 正常几十毫秒就到，超时只是漏发时的兜底。
+  const timer = setTimeout(done, 1500)
+  function done () { clearTimeout(timer); detach(); resolve() }
+  const detach = api.onMessage(message => { if (message?.type === 'attached') done() })
+})
+
 api.onMessage(message => {
   if (!message || typeof message !== 'object') return
+  // 宿主拒绝取流或取流失败的原因。取流失败与这条消息走的是两条通道，先后不定，两边都兜。
+  if (message.type === 'enest:capture-failed') {
+    captureFailure = String(message.message || '')
+    captureFailureWaiter?.(captureFailure)
+    captureFailureWaiter = null
+    return
+  }
   if (message.type === 'ack' && acks.has(message.sequence)) {
     acks.get(message.sequence)()
     acks.delete(message.sequence)
@@ -651,5 +700,6 @@ if (mode !== 'record' && mode !== 'longshot') {
   // 取流必须发生在真实手势内，窗口创建本身由那次点击带动，自动开录仍是同一手势链。
   sub.textContent = mode === 'record' ? `正在开始 · ${withAudio ? '含系统声音' : '无声录制'}` : '滚动页面采集'
   controls(['cancel'])
-  void (mode === 'record' ? startRecording() : startLongshot())
+  // 先等主页面装好处理器，再开录；之后每一条 started/failed 都有人接。
+  void ownerAttached.then(() => { if (!stopping) return mode === 'record' ? startRecording() : startLongshot() })
 }
