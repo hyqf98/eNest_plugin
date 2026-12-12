@@ -50,7 +50,7 @@ h1, p { margin: 0; }
   padding: var(--inset);
   background: var(--page);
 }
-.hm-app.hm-loading { display: grid; place-items: center; color: var(--muted); }
+.hm-app.hm-loading { grid-template-columns: minmax(0, 1fr); place-items: center; color: var(--muted); }
 
 /* ── 左栏 ──
    左栏是独立面板，底色比页面深一档，和右栏的编辑区分开。 */
@@ -144,7 +144,7 @@ h1, p { margin: 0; }
   height: 44px;
   padding: 0 18px;
 }
-.hm-title { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.hm-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .hm-path { color: var(--faint); font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 顶栏的生效标记 */
@@ -217,7 +217,8 @@ h1, p { margin: 0; }
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(560px, calc(100% - 48px));
+  max-width: min(560px, calc(100% - 144px));
+  overflow-wrap: anywhere;
   padding: 8px 8px 8px 14px;
   transform: translateX(-50%);
   border: 1px solid color-mix(in srgb, var(--hm-danger) 40%, transparent);
@@ -245,7 +246,7 @@ h1, p { margin: 0; }
 
 /* ── 对话框 ──
    外观来自共享模板的 .pk-dialog-content，这里只排表单和按钮行。 */
-.hm-dialog { min-width: min(360px, calc(100vw - 48px)); }
+.hm-dialog { min-width: min(360px, calc(100vw - 48px)); overflow-wrap: anywhere; }
 .hm-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .hm-form-error { color: var(--hm-danger); font-size: 12px; }
 .hm-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

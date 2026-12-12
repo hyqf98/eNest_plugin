@@ -37,15 +37,22 @@ export function createStore(storage, hooks = {}) {
   const listeners = new Set()
   const notify = reason => { for (const listener of [...listeners]) { try { listener(reason) } catch { /* 订阅方的错误不影响数据层 */ } } }
 
-  /** 写入按顺序排队：两次变更紧挨着发生时，后一次不能先落盘。 */
+  /** 写入按顺序排队。存储确认后才替换界面所读的数据，失败时保留原值和编辑草稿。 */
   let saveChain = Promise.resolve()
-  const persist = () => {
+  const persist = (reason, update) => {
     const run = async () => {
+      guard()
+      const next = structuredClone(state.data)
+      const result = update(next)
       try {
-        await write(state.data)
+        await write(next)
       } catch (error) {
         hooks.onSaveError?.(error)
+        throw error
       }
+      state.data = next
+      notify(reason)
+      return result
     }
     saveChain = saveChain.catch(() => {}).then(run)
     return saveChain
@@ -55,8 +62,8 @@ export function createStore(storage, hooks = {}) {
     if (state.blocked) throw new Error('数据载入失败，已停止写入以免覆盖原有内容')
   }
 
-  const needEnvironment = id => {
-    const found = state.data.environments.find(item => item.id === id)
+  const needEnvironment = (id, data = state.data) => {
+    const found = data.environments.find(item => item.id === id)
     if (!found) throw new Error('环境不存在')
     return found
   }
@@ -92,56 +99,51 @@ export function createStore(storage, hooks = {}) {
     /* ---------- 环境 ---------- */
 
     /** 新建环境并设为当前查看项。返回新环境。 */
-    async createEnvironment(name) {
-      guard()
-      const error = validateName(name, state.data.environments)
-      if (error) throw new Error(error)
-      const environment = makeEnvironment(name, starterContent(normalize(name)))
-      state.data.environments.push(environment)
-      state.data.activeId = environment.id
-      notify('create')
-      await persist()
-      return structuredClone(environment)
+    createEnvironment(name) {
+      return persist('create', next => {
+        const error = validateName(name, next.environments)
+        if (error) throw new Error(error)
+        const environment = makeEnvironment(name, starterContent(normalize(name)))
+        next.environments.push(environment)
+        next.activeId = environment.id
+        return structuredClone(environment)
+      })
     },
 
     renameEnvironment(id, name) {
-      guard()
-      const environment = needEnvironment(id)
-      const error = validateName(name, state.data.environments, id)
-      if (error) throw new Error(error)
-      environment.name = normalize(name)
-      notify('rename')
-      return persist()
+      return persist('rename', next => {
+        const environment = needEnvironment(id, next)
+        const error = validateName(name, next.environments, id)
+        if (error) throw new Error(error)
+        environment.name = normalize(name)
+      })
     },
 
-    async deleteEnvironment(id) {
-      guard()
-      needEnvironment(id)
-      state.data.environments = state.data.environments.filter(item => item.id !== id)
-      if (state.data.activeId === id) state.data.activeId = state.data.environments[0]?.id ?? SYSTEM_ID
-      // 删掉的是生效中的环境时，系统 hosts 不动，但插件不再认它为生效环境
-      if (state.data.switchedTo === id) state.data.switchedTo = null
-      notify('delete')
-      await persist()
+    deleteEnvironment(id) {
+      return persist('delete', next => {
+        needEnvironment(id, next)
+        next.environments = next.environments.filter(item => item.id !== id)
+        if (next.activeId === id) next.activeId = next.environments[0]?.id ?? SYSTEM_ID
+        if (next.switchedTo === id) next.switchedTo = null
+      })
     },
 
     /** 保存某个环境或公共内容的文本。target 是环境 id 或 COMMON_ID。 */
-    async saveContent(target, content) {
-      guard()
-      const text = typeof content === 'string' ? content : ''
-      if (target === COMMON_ID) state.data.common = text
-      else needEnvironment(target).content = text
-      notify('save')
-      await persist()
+    saveContent(target, content) {
+      return persist('save', next => {
+        const text = typeof content === 'string' ? content : ''
+        if (target === COMMON_ID) next.common = text
+        else needEnvironment(target, next).content = text
+      })
     },
 
     /** 记录「哪个环境已写入系统」。系统文件写入成功后调用。 */
-    async markSwitched(id) {
-      guard()
-      state.data.switchedTo = id
-      state.data.switched = true
-      notify('switch')
-      await persist()
+    markSwitched(id) {
+      return persist('switch', next => {
+        needEnvironment(id, next)
+        next.switchedTo = id
+        next.switched = true
+      })
     },
 
     /* ---------- 查询 ---------- */

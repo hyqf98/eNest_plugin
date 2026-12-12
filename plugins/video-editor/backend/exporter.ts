@@ -14,6 +14,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { run, type ProgressListener } from './ffmpeg.ts'
 import type { ExportPlanSegment, ExportSettings } from '../src/shared/contracts.ts'
+import { exportTracks } from '../src/shared/exportTracks.ts'
 
 export interface ExportInput {
   /** 原视频的绝对路径 */
@@ -100,6 +101,25 @@ async function audioTimeBase(piece: string, signal: AbortSignal): Promise<number
   }
 }
 
+/** 无损切入只能从关键帧起步，否则会把切口前的画面和声音带回成片。 */
+async function startsOnKeyframes(input: ExportInput, signal: AbortSignal): Promise<boolean> {
+  for (const { sourceStart } of input.video) {
+    if (sourceStart === 0) continue
+    try {
+      const packet = await capture('ffprobe', [
+        '-v', 'error', '-select_streams', 'v:0', '-read_intervals', `${fmt(sourceStart)}%+#1`,
+        '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', input.source,
+      ], signal)
+      const [time, flags] = packet.trim().split(',')
+      if (!flags?.includes('K') || !(Math.abs(Number(time) - sourceStart) < 0.0001)) return false
+    } catch (error) {
+      if (signal.aborted) throw error
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * 快速复制：每段切出独立文件再拼接。只在两条轨区间完全一致时调用。
  * 返回写入的字节数。
@@ -108,6 +128,7 @@ async function streamCopy(input: ExportInput, context: ExportContext): Promise<n
   const { source, target, video, workDir, frameRate } = input
   const { signal, onProgress } = context
   const rate = frameRate ?? 30
+  const withAudio = input.audio.length > 0
   const pieces: string[] = []
 
   for (const [index, segment] of video.entries()) {
@@ -117,7 +138,7 @@ async function streamCopy(input: ExportInput, context: ExportContext): Promise<n
     await run('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-y',
       '-ss', fmt(segment.sourceStart), '-to', fmt(segment.sourceEnd), '-i', source,
-      '-map', '0', '-c', 'copy', '-frames:v', String(frames), piece,
+      '-map', '0:v:0', ...(withAudio ? ['-map', '0:a:0'] : ['-an']), '-c', 'copy', '-frames:v', String(frames), piece,
     ], { signal })
     pieces.push(piece)
   }
@@ -125,6 +146,7 @@ async function streamCopy(input: ExportInput, context: ExportContext): Promise<n
   // 每段音频开头有 AAC 预滚动包，时间戳为负；直接拼接会让它们挤在一起变成杂音。
   // 这里按音频流的时间基把偏移量换算成 tick 数，只平移音频，画面不动。
   for (const [index, piece] of pieces.entries()) {
+    if (!withAudio) break
     const lead = await audioPreroll(piece, signal)
     if (lead <= 0) continue
     const ticks = Math.round(lead * await audioTimeBase(piece, signal))
@@ -146,17 +168,12 @@ async function streamCopy(input: ExportInput, context: ExportContext): Promise<n
     await fs.writeFile(list, pieces.map(listArg).join('\n') + '\n')
     await run('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-y',
-      '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', target,
+      '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', target,
     ], { signal })
   }
   onProgress(0.98)
   return (await fs.stat(target)).size
 }
-
-/** 成片的总时长：两条轨里最后一个片段的结尾 */
-const totalOf = (video: ExportPlanSegment[], audio: ExportPlanSegment[]): number => Math.max(0,
-  ...video.map(segment => segment.timelineStart + segment.sourceEnd - segment.sourceStart),
-  ...audio.map(segment => segment.timelineStart + segment.sourceEnd - segment.sourceStart))
 
 /**
  * 重新编码：用滤镜把两条轨各自拼成一路，再合成成片。
@@ -169,11 +186,10 @@ const totalOf = (video: ExportPlanSegment[], audio: ExportPlanSegment[]): number
  * - 视频必须是 trim → tpad → setpts。tpad 放在 setpts 后面补不进帧；往前补会让真实内容带着原始时间戳。
  * - 音频的 apad 用来把声音补静音到成片结束，否则音轨比画面短。
  */
-async function reencode(input: ExportInput, context: ExportContext): Promise<number> {
+async function reencode(input: ExportInput, context: ExportContext, total: number): Promise<number> {
   const { source, target, settings, video, audio, frameRate } = input
   const { signal, onProgress, hasEncoder } = context
   const audioOnly = settings.format === 'mp3'
-  const total = totalOf(video, audio)
   const filters: string[] = []
   const maps: string[] = []
   const args: string[] = ['-hide_banner', '-loglevel', 'error', '-y', '-i', source]
@@ -208,7 +224,7 @@ async function reencode(input: ExportInput, context: ExportContext): Promise<num
     }
   }
 
-  if (audio.length && !settings.mute) {
+  if (audio.length) {
     // adelay 用 all=1 对所有声道生效，不必知道原视频有几个声道
     const parts = audio.map((segment, index) => {
       const delayMs = Math.max(0, Math.round(segment.timelineStart * 1000))
@@ -218,7 +234,7 @@ async function reencode(input: ExportInput, context: ExportContext): Promise<num
     // 多段时叠成一路（它们在时间轴上不重叠，叠加只是合到同一条流）；apad 把结尾补静音到成片结束
     const inputs = audio.map((_, index) => `[a${index}]`)
     const mixed = audio.length > 1 ? `${inputs.join('')}amix=inputs=${audio.length}:duration=longest:normalize=0,` : inputs[0]
-    filters.push(`${mixed}apad[aout]`)
+    filters.push(`${mixed}apad=whole_dur=${fmt(total)}[aout]`)
     maps.push('[aout]')
   }
 
@@ -231,10 +247,12 @@ async function reencode(input: ExportInput, context: ExportContext): Promise<num
   } else {
     if (!(await hasEncoder('libx264'))) throw new Error('本机 ffmpeg 不带 H.264 编码器，请换一个 ffmpeg 版本')
     args.push('-c:v', 'libx264', '-crf', String(VIDEO_CRF[settings.quality]), '-preset', PRESET, '-pix_fmt', 'yuv420p')
+    if (settings.frameRate || frameRate) args.push('-r', String(settings.frameRate || frameRate))
     if (maps.some(map => map.startsWith('[a'))) args.push('-c:a', 'aac', '-b:a', `${AUDIO_KBPS[settings.quality]}k`)
     else args.push('-an')
   }
-  args.push('-t', fmt(total), '-movflags', '+faststart')
+  if (!audioOnly) args.push('-movflags', '+faststart')
+  args.push('-t', fmt(total), '-f', settings.format)
 
   // 进度：ffmpeg 报告的是输出时间轴上已处理到的秒数
   const onOut: ProgressListener = out => onProgress(0.03 + 0.95 * Math.min(1, out / Math.max(total, 0.001)))
@@ -245,8 +263,11 @@ async function reencode(input: ExportInput, context: ExportContext): Promise<num
 /** 导出入口：决定走哪条路，返回写入的字节数 */
 export async function exportWithFfmpeg(input: ExportInput, context: ExportContext): Promise<number> {
   const { settings, canStreamCopy } = input
+  const { video, audio, duration } = exportTracks(input, settings)
+  if (!duration) throw new Error(settings.format === 'mp3' ? '没有可导出的声音' : '没有可导出的画面')
+  const selected = { ...input, video, audio }
   const copyable = canStreamCopy && input.frameRate !== null && settings.format === 'mp4'
     && settings.resolution === 'keep' && !settings.frameRate
-  if (copyable) return streamCopy(input, context)
-  return reencode(input, context)
+  if (copyable && await startsOnKeyframes(selected, context.signal)) return streamCopy(selected, context)
+  return reencode(selected, context, duration)
 }

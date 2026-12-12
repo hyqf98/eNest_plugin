@@ -36,10 +36,14 @@ export function App() {
   const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
   const toastTimer = useRef(null)
 
+  const syncFavorites = useCallback(entries => {
+    setFavIds(new Set(entries.map(entry => entry.id)))
+  }, [])
+
   useEffect(() => {
     let alive = true
     listFavorites().then(entries => {
-      if (alive) setFavIds(new Set(entries.map(entry => entry.id)))
+      if (alive) syncFavorites(entries)
     }).catch((error) => {
       // 读失败原本静默变空：存了一堆收藏的用户会以为「没有收藏」。留一条日志便于排查。
       try {
@@ -50,7 +54,7 @@ export function App() {
       } catch { /* 旧宿主没有 log 桥 */ }
     })
     return () => { alive = false }
-  }, [])
+  }, [syncFavorites])
 
   const showToast = useCallback((text, kind = 'ok') => {
     setToast({ text, kind, at: Date.now() })
@@ -70,7 +74,7 @@ export function App() {
   }, [])
 
   const body = view === 'favorites'
-    ? createElement(FavoritesPage, { showToast, onFavoriteChange })
+    ? createElement(FavoritesPage, { showToast, syncFavorites })
     : createElement(HomePage, { showToast, isFavorite, onFavoriteChange, tileSize: display.value.tileSize })
 
   return createElement('div', { className: 'mm-app', 'data-tile-size': display.value.tileSize },

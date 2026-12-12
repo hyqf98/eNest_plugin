@@ -120,8 +120,8 @@ export function App() {
       })
     }, 120)
   }, [])
-  const replacementRef = useRef(replacement)
-  replacementRef.current = replacement
+  const replacementRef = useRef(null)
+  const previewPending = pattern !== debounced.pattern || samples !== debounced.samples || replacement !== debounced.replacement
 
   /* ── 启动：PluginKit 一次初始化 + latest-ref 桥接 ── */
   useEffect(() => {
@@ -422,7 +422,7 @@ export function App() {
                 onChange={() => {}}
               />
               {/* 行内动作换图标：复制结果与输入框同一行，图标 28px 方块和输入框高度齐平。 */}
-              <button id="copy-result" type="button" className="pk-iconbtn" disabled={!matches.length} onClick={copyResult}
+              <button id="copy-result" type="button" className="pk-iconbtn" disabled={!matches.length || previewPending} onClick={copyResult}
                 aria-label="复制结果" title="复制结果" dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
             </div>
             <div

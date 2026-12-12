@@ -25,6 +25,7 @@ const normalizeDisplay = prefs => ({ showUnavailable: prefs.showUnavailable !== 
 
 const api = () => window.enest || window.zapi
 const CUSTOM_KEY = 'customEnvs'
+const EMPTY_ADD_FORM = { family: 'node', label: '', rootPath: '' }
 const FAMILY_OPTIONS = [
   { value: 'node', label: 'Node.js' }, { value: 'python', label: 'Python' }, { value: 'uv', label: 'uv' },
   { value: 'conda', label: 'Conda' }, { value: 'java', label: 'Java' }, { value: 'maven', label: 'Maven' },
@@ -46,7 +47,7 @@ export function App() {
   const [addOpen, setAddOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const display = usePreferences('display.v1', DISPLAY_DEFAULTS, normalizeDisplay)
-  const [addForm, setAddForm] = useState({ family: 'node', label: '', rootPath: '' })
+  const [addForm, setAddForm] = useState(EMPTY_ADD_FORM)
   const seqRef = useRef(0)
 
   const say = (text, kind = '') => setStatus({ text, kind })
@@ -86,6 +87,11 @@ export function App() {
   }, [customEnvs])
 
   /* —— 自定义环境路径 —— */
+  const changeAddOpen = useCallback(open => {
+    setAddOpen(open)
+    if (!open) setAddForm(EMPTY_ADD_FORM)
+  }, [])
+
   const addCustom = useCallback(async () => {
     const family = addForm.family
     const label = addForm.label.trim() || (FAMILY_OPTIONS.find(option => option.value === family)?.label ?? family)
@@ -93,11 +99,10 @@ export function App() {
     if (!rootPath.startsWith('/')) { say('路径必须是绝对路径（以 / 开头）', 'error'); return }
     const entry = { id: newId(), family, label, rootPath }
     await saveCustom([...customEnvs, entry])
-    setAddOpen(false)
-    setAddForm({ family: 'node', label: '', rootPath: '' })
+    changeAddOpen(false)
     say(`已添加自定义环境 ${label}`)
     void refresh(true)
-  }, [addForm, customEnvs, refresh, saveCustom])
+  }, [addForm, changeAddOpen, customEnvs, refresh, saveCustom])
 
   const removeCustom = useCallback(async (id) => {
     await saveCustom(customEnvs.filter(entry => entry.id !== id))
@@ -221,7 +226,7 @@ export function App() {
         <EnvList
           snapshot={snapshot} selected={selected} onSelect={setSelected} search={search}
           showUnavailable={display.value.showUnavailable}
-          customEnvs={customEnvs} onRemoveCustom={removeCustom} onAddCustom={() => setAddOpen(true)}
+          customEnvs={customEnvs} onRemoveCustom={removeCustom} onAddCustom={() => changeAddOpen(true)}
         />
         <section className="detail" role="main">
           {!selected || !snapshot ? (
@@ -271,7 +276,7 @@ export function App() {
         </SettingsGroup>
       </SettingsFrame>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+      <Dialog open={addOpen} onOpenChange={changeAddOpen}>
         <DialogContent className="dev-dialog">
           <DialogTitle>添加自定义环境路径</DialogTitle>
           <DialogDescription>把不在常规位置的开发环境登记进来（只读展示，不修改系统）。</DialogDescription>
@@ -284,7 +289,7 @@ export function App() {
             <Input className="pk-mono" value={addForm.rootPath} placeholder="/Library/Java/JavaVirtualMachines/jdk-21.jdk" onChange={(event) => setAddForm(prev => ({ ...prev, rootPath: event.target.value }))} />
           </div>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setAddOpen(false)}>取消</Button>
+            <Button variant="ghost" onClick={() => changeAddOpen(false)}>取消</Button>
             <Button variant="primary" onClick={() => void addCustom()}>保存</Button>
           </div>
         </DialogContent>

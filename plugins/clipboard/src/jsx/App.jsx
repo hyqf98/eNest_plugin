@@ -129,8 +129,8 @@ export function App() {
   const pasteCurrent = useCallback(async () => {
     const id = stateRef.current.current
     if (!id) return
-    await api.clipboard.history.paste(id)
-    dismissQuick()
+    const result = await api.clipboard.history.paste(id)
+    if (!result.pasted) dismissQuick()
   }, [api])
   const pasteCurrentRef = useRef(pasteCurrent)
   pasteCurrentRef.current = pasteCurrent
@@ -145,16 +145,9 @@ export function App() {
    * 独立窗口里没有「呼出前的窗口」这个概念，回车只复制。
    */
   const primary = useCallback(async () => {
-    const id = stateRef.current.current
-    if (!id) return
-    if (stateRef.current.mode !== 'quick') {
-      await copy()
-      return dismissQuick()
-    }
-    const result = await api.clipboard.history.paste(id)
-    // 贴成功交给宿主收窗；没贴上也收窗，内容已复制，不再弹提示。
-    if (!result.pasted) dismissQuick()
-  }, [api, copy])
+    if (stateRef.current.mode === 'quick') return pasteCurrent()
+    return copy()
+  }, [copy, pasteCurrent])
 
   const search = useCallback(
     (value) => {
@@ -221,7 +214,7 @@ export function App() {
     (id, scroll = false) => {
       setCurrent(id)
       if (scroll) requestAnimationFrame(() => document.getElementById(`entry-${CSS.escape(id)}`)?.scrollIntoView({ block: 'nearest' }))
-      void saveView()
+      void saveView({ current: id })
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -440,20 +433,17 @@ export function App() {
       if (!alive) return
       const view = await kit.load('clipboard.view.v2', {})
       if (!alive) return
-      let q = '', t = 'all', c = ''
-      if (!touched.current) {
-        q = view.query || ''
-        t = view.type || 'all'
-        c = view.current || ''
-        setQuery(q)
-        setType(t)
-        setCurrent(c)
+      const restored = touched.current ? null : { query: view.query || '', type: view.type || 'all' }
+      if (restored) {
+        setQuery(restored.query)
+        setType(restored.type)
+        setCurrent(view.current || '')
+        if (searchRef.current) searchRef.current.value = restored.query
+        kit.setQuery(restored.query)
       }
-      if (searchRef.current) searchRef.current.value = q
-      kit.setQuery(q)
       setSettings({ ...kit.settings })
       setMonitoring(kit.settings.monitoring !== false)
-      await refreshRef.current()
+      await refreshRef.current(false, restored ?? {})
       requestAnimationFrame(() => {
         if (listRef.current) listRef.current.scrollTop = view.scroll || 0
       })
@@ -485,7 +475,7 @@ export function App() {
    * 所以不能沿用「焦点在输入框就跳过」的判断——那会让 Tab 落到按钮上、上下键完全没反应。
    */
   const keyHandler = (event) => {
-    if (event.isComposing || event.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (event.isComposing || event.defaultPrevented || document.querySelector('dialog[open], [role="dialog"]')) return
     const inQuick = modeRef.current === 'quick'
     const inField = event.target instanceof Element && Boolean(event.target.closest('input,textarea,select,[contenteditable="true"]'))
     // 菜单与弹框打开时交给它们自己处理
@@ -511,6 +501,7 @@ export function App() {
       return
     }
     if (event.key === 'Enter') {
+      if (event.target instanceof Element && event.target.closest('button, [role="button"]')) return
       event.preventDefault()
       void run(primaryRef.current)
       return

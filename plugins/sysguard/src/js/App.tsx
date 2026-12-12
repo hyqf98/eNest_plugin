@@ -106,7 +106,7 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
     event.preventDefault()
     // 右键直接用系统自绘菜单
     const menu = (window as unknown as { PluginKit?: { openMenu?: (source: unknown, items: unknown[], onPick: (key: string) => void) => void } }).PluginKit?.openMenu
-    if (!menu) { void killProcess(process); return }
+    if (!menu) return
     menu(event, [['kill', '结束进程', { danger: true }]], key => { if (key === 'kill') void killProcess(process) })
   }, [killProcess])
 
@@ -164,7 +164,7 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
         </div>
       </header>
 
-      <main className="tm-body" style={{ gridTemplateRows: tab === 'processes' ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)' }}>
+      <main className="tm-body" data-tab={tab}>
         {notice ? <p className="tm-notice" role="status">{notice}</p> : null}
         {tab === 'processes' ? (
           <>
@@ -208,7 +208,7 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
         {status.cached != null ? <span className="tm-status-item">缓存 <span className="tm-status-value">{formatBytes(status.cached)}</span></span> : null}
         <span className="tm-status-item">已运行 <span className="tm-status-value">{formatUptime(status.uptime)}</span></span>
         <span className="tm-status-spacer" />
-        <span className="tm-status-item">每秒刷新</span>
+        <span className="tm-status-item">{paused ? '已暂停' : '每秒刷新'}</span>
         <span className={`tm-badge${platform?.elevated ? ' accent' : ''}`}>{platform?.elevated ? '管理员' : '标准权限'}</span>
       </footer>
     </div>

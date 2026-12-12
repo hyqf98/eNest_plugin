@@ -7,6 +7,11 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
+function resizeEditor(input) {
+  input.style.height = 'auto'
+  input.style.height = `${input.scrollHeight}px`
+}
+
 /**
  * @param node      场景节点（带 fontSize、lineHeight、padX、padY、lines），只有尺寸信息被用到
  * @param value     编辑前的文字
@@ -37,8 +42,7 @@ export function NodeEditor({ node, value, onSubmit, onCancel, selectAll = false 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    resizeEditor(el)
   }, [value])
 
   return (
@@ -49,6 +53,7 @@ export function NodeEditor({ node, value, onSubmit, onCancel, selectAll = false 
       rows={1}
       spellCheck={false}
       aria-label="编辑主题文字"
+      onInput={event => resizeEditor(event.currentTarget)}
       style={{
         fontSize: `${fontSize}px`,
         lineHeight: `${lineHeight}px`,

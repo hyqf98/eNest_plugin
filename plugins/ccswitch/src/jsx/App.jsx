@@ -7,6 +7,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { MoreMenu, PromptDialog, SettingsGear } from '../ui/index.jsx'
 import { CompactNavigation } from './CompactNavigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
+import { SwitchDialog } from './SwitchDialog.jsx'
 import {
   toast as AToast, notify as ANotify, errMsg as AErrMsg,
   agentApps, agentRead, agentLive, agentBackups, agentRestore,
@@ -57,6 +58,10 @@ function host(hostname) {
 function sameEndpoint(a, b) {
   return Boolean(a && b) && String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
 }
+function matchProvider(providers, current) {
+  const matches = providers.filter(provider => sameEndpoint(provider.baseUrl, current.baseUrl))
+  return matches.find(provider => current.model && provider.model === current.model) || matches[0] || null
+}
 function fmtBytes(n) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'
   if (n >= 1024) return (n / 1024).toFixed(1) + ' KB'
@@ -90,8 +95,6 @@ const state = {
   sessionDetail: null,
   sessionListApp: null,
   usageData: null,
-  diffPending: null,
-  _diffBefore: new Map(),
   editProviderId: null,
   editMcpId: null,
   latencyCache: new Map(),
@@ -145,7 +148,9 @@ export function App() {
   const [presetSearch, setPresetSearch] = useState('')
   const [presetTagFilter, setPresetTagFilter] = useState([])
   const [modalMcp, setModalMcp] = useState({ open: false, title: '新建 MCP', tab: 'form', type: 'stdio', appsSel: new Set() })
-  const [modalDiff, setModalDiff] = useState({ open: false, app: '', rows: [], multi: 0 })
+  const [modalDiff, setModalDiff] = useState(null)
+  const [switching, setSwitching] = useState(false)
+  const switchLock = useRef(false)
   const [modalMcpTpl, setModalMcpTpl] = useState(false)
   const [modalConfirm, setModalConfirm] = useState(null) // { title, text, hint, okText, danger, resolve }
   const drawerRef = useRef(null)
@@ -279,11 +284,8 @@ export function App() {
     if (!snap) return null
     const cur = extractCurrent(app, snap) || extractCurrentFromText(app, snap.files?.[0]?.content)
     if (!cur) return null
-    return providers.find((p) =>
-      p.baseUrl && cur.baseUrl && (
-        host(p.baseUrl) === host(cur.baseUrl) ||
-        String(p.baseUrl).replace(/\/+$/, '') === String(cur.baseUrl).replace(/\/+$/, '')
-      )
+    return matchProvider(providers, cur) || providers.find(provider =>
+      provider.baseUrl && cur.baseUrl && host(provider.baseUrl) === host(cur.baseUrl)
     ) || null
   }
 
@@ -312,7 +314,7 @@ export function App() {
     // 当前生效：配置文件里被选中的那个端点。自建供应商里端点与它相同的就是当前使用
     const liveCurrent = liveAll.find((p) => p.current) || null
     const current = (liveCurrent?.baseUrl
-      ? all.find((p) => sameEndpoint(p.baseUrl, liveCurrent.baseUrl)) || null
+      ? matchProvider(all, liveCurrent)
       : detectCurrentProviderSync(app, all)) || null
     state.currentProvider.set(app, current?.id || null)
     // 和某个自建供应商端点相同的不重复列：那张自建卡片已经代表它，且带完整操作
@@ -433,7 +435,7 @@ export function App() {
       ]
     }
     return [
-      { key: 'switch', label: isCurrent ? '当前使用中' : mode === 'additive' ? '添加到应用' : '启用', disabled: isCurrent, onSelect: () => switchProvider(p) },
+      { key: 'switch', label: isCurrent ? '当前使用中' : mode === 'additive' ? '添加到应用' : '启用', disabled: isCurrent || switching, onSelect: () => switchProvider(p) },
       { key: 'edit', label: '编辑', onSelect: () => openProviderModal(p) },
       { key: 'duplicate', label: '复制', onSelect: () => duplicateProvider(p) },
       { key: 'test', label: '测速', onSelect: () => testProviderLatency(p) },
@@ -453,7 +455,11 @@ export function App() {
   }
 
   /* —— 切换流程：diff 预览 → 确认 → write → 历史记录 —— */
-  async function switchProvider(p, { skipConfirm } = {}) {
+  async function switchProvider(p) {
+    if (switchLock.current) return
+    const trigger = document.activeElement
+    switchLock.current = true
+    setSwitching(true)
     const app = state.currentApp
     try {
       const targetApps = p.universal && Array.isArray(p.apps) && p.apps.length > 1 ? p.apps.filter((a) => state.installed.has(a)) : [app]
@@ -467,54 +473,48 @@ export function App() {
         diffs.push({ app: target, provider: p, diff })
       }
       if (diffs.length === 0) return
-      const diffConfirmOn = kitRef.current?.settings?.diffConfirm
-      if (!skipConfirm && diffConfirmOn !== false) {
-        showDiffModal(diffs, beforeStates)
-        return
+      if (kitRef.current?.settings?.diffConfirm !== false) {
+        const confirmed = await new Promise(resolve => setModalDiff({ diffs, trigger, resolve }))
+        if (!confirmed) return
       }
       await applyDiffs(diffs, beforeStates)
     } catch (e) {
       showToast('切换失败：' + AErrMsg(e), 'error')
+    } finally {
+      setModalDiff(null)
+      switchLock.current = false
+      setSwitching(false)
     }
-  }
-
-  function showDiffModal(diffs, beforeStates) {
-    state.diffPending = diffs
-    state._diffBefore = beforeStates || new Map()
-    const first = diffs[0]
-    setModalDiff({
-      open: true,
-      app: diffs.map((d) => `${APP_MAP[d.app]?.name || d.app} → ${d.provider.name}`).join('；'),
-      rows: first.diff.rows,
-      multi: diffs.length,
-    })
   }
 
   async function applyDiffs(diffs, beforeStates) {
-    const before = beforeStates || state._diffBefore || new Map()
-    let lastErr = null
+    const failures = []
     const written = []
-    for (const d of diffs) {
+    for (const { app, provider } of diffs) {
       try {
-        await applyProvider(d.app, d.provider)
-        invalidateConfig(d.app)
-        written.push(d.app)
-      } catch (e) { lastErr = e }
+        await applyProvider(app, provider)
+        invalidateConfig(app)
+        written.push(app)
+      } catch (error) {
+        failures.push(`${APP_MAP[app]?.name || app}：${AErrMsg(error)}`)
+      }
     }
-    if (lastErr) {
-      showToast('部分应用切换失败：' + AErrMsg(lastErr), 'error')
+    const provider = diffs[0].provider
+    if (written.length) {
+      try {
+        await recordHistory(provider, beforeStates.get(written[0]), written)
+      } catch (error) {
+        logWarn('history', `切换历史写入失败：${errorText(error)}（回退将缺少该条记录）`)
+        showToast('切换历史未保存，无法从历史记录回退本次切换。', 'error')
+      }
+    }
+    if (failures.length) {
+      const status = written.length ? `已切换 ${written.length} 个应用，其余切换失败` : '切换失败'
+      showToast(`${status}：${failures.join('；')}`, 'error')
     } else {
-      showToast(`已切换到 ${diffs[0].provider.name}（已自动备份）`, 'success')
-      ANotify('供应商切换', `已切换到 ${diffs[0].provider.name}`)
-      try {
-        await recordHistory(diffs[0].provider, {
-          ...(before.get(written[0]) || {}),
-          providerId: null,
-          name: null,
-        }, written)
-      } catch (e) { logWarn('history', `切换历史写入失败：${errorText(e)}（回退将缺少该条记录）`) }
+      showToast(`已切换到 ${provider.name}（已自动备份）`, 'success')
+      ANotify('供应商切换', `已切换到 ${provider.name}`)
     }
-    setModalDiff((m) => ({ ...m, open: false }))
     await renderProviders()
   }
 
@@ -1130,7 +1130,7 @@ export function App() {
   async function handleQuickSwitch(providerId) {
     const providers = await loadProviders()
     const p = providers.find((x) => x.id === providerId)
-    if (!p) return
+    if (!p || switchLock.current) return
     const defaultApp = kitRef.current?.settings?.defaultApp || state.currentApp
     state.currentApp = state.installed.has(defaultApp) ? defaultApp : state.currentApp
     await switchProvider(p)
@@ -1376,7 +1376,7 @@ export function App() {
                 <>
                   <button
                     className={'pk-btn pk-btn-sm' + (isCurrent ? '' : ' pk-btn-primary')}
-                    disabled={isCurrent}
+                    disabled={isCurrent || switching}
                     onClick={() => switchProvider(p)}
                   >{isCurrent ? '使用中' : mode === 'additive' ? '添加' : '启用'}</button>
                   <span className="pk-row-actions">
@@ -2136,33 +2136,7 @@ export function App() {
       </div>
 
       {/* 弹层：切换 diff 确认 */}
-      <div className="modal" id="modal-diff" hidden={!modalDiff.open} onClick={(e) => { if (e.target === e.currentTarget) setModalDiff((m) => ({ ...m, open: false })) }}>
-        <div className="modal-card">
-          <div className="modal-head">
-            <div className="modal-title">切换确认</div>
-            <button className="icon-btn modal-close" data-close="modal-diff" onClick={() => setModalDiff((m) => ({ ...m, open: false }))}>×</button>
-          </div>
-          <div className="modal-body">
-            <div className="diff-app" id="diff-app">{modalDiff.app}</div>
-            <div className="diff-table" id="diff-table">
-              <div className="diff-head"><span>字段</span><span>当前</span><span>切换后</span></div>
-              {modalDiff.rows.map((row, i) => (
-                <div className={'diff-row' + (row.changed ? ' changed' : '')} key={i}>
-                  <span className="k" title={row.k}>{row.k}</span>
-                  <span className="before" title={row.before}>{row.before}</span>
-                  <span className="after" title={row.after}>{row.after}</span>
-                </div>
-              ))}
-              {modalDiff.multi > 1 && <div className="field-hint">{`通用供应商：将同步写入 ${modalDiff.multi} 个应用`}</div>}
-            </div>
-          </div>
-          <div className="modal-foot">
-            <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" data-close="modal-diff" onClick={() => setModalDiff((m) => ({ ...m, open: false }))}>取消</button>
-            <button className="pk-btn pk-btn-primary" id="btn-diff-confirm" onClick={() => applyDiffs(state.diffPending || [], state._diffBefore)}>确认切换</button>
-          </div>
-        </div>
-      </div>
+      {modalDiff && <SwitchDialog diffs={modalDiff.diffs} trigger={modalDiff.trigger} onDecision={modalDiff.resolve} />}
 
       {/* 弹层：MCP 模板 */}
       <div className="modal" id="modal-mcp-templates" hidden={!modalMcpTpl} onClick={(e) => { if (e.target === e.currentTarget) setModalMcpTpl(false) }}>

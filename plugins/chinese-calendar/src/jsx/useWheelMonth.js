@@ -15,7 +15,9 @@ export function useWheelMonth(ref, onPrev, onNext, { enabled = true } = {}) {
   useEffect(() => {
     const el = ref.current
     if (!el || !enabled) return
+    const body = el.closest('.cal-body')
     const onWheel = event => {
+      if (body && body.scrollHeight > body.clientHeight + 1 && getComputedStyle(body).overflowY === 'auto') return
       // 横向滚动（触控板左右滑）不参与翻月
       if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
       event.preventDefault()

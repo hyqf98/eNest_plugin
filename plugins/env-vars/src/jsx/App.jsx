@@ -156,22 +156,22 @@ export function App() {
       const result = await backend.setVar({ name, value, scope: targetScope, settings, elevate: retryElevate === true })
       if (result?.needsElevation) {
         setConfirmState({
-          kind: 'elevate', target: { name },
+          kind: 'elevate', target: { name, value },
           text: `写入系统变量 ${name} 需要管理员权限，是否现在提权写入？（将弹出系统确认框）`
         })
-        return false
+        return { ok: false }
       }
       if (result?.ok) {
         report(`${name} 已写入${result.elevated ? '（提权）' : ''}${result.note ? ' · ' + result.note : ''}`)
         setDialog(null)
         await loadSnapshot()
-        return true
+        return { ok: true }
       }
-      report(`写入失败：${result?.note || '未知错误'}`, 'error')
-      return false
+      throw new Error(result?.note || '未知错误')
     } catch (error) {
-      report(`写入失败：${error.message}`, 'error')
-      return false
+      const message = `写入失败：${error.message}`
+      report(message, 'error')
+      return { ok: false, error: message }
     }
   }, [isPosix, scope, settings, loadSnapshot])
 
@@ -198,7 +198,8 @@ export function App() {
   }, [isPosix, settings, loadSnapshot])
 
   const savePath = useCallback(async (entries) => {
-    await saveVar({ name: 'PATH', value: entries.join(':') })
+    const result = await saveVar({ name: 'PATH', value: entries.join(':') })
+    return result.ok
   }, [saveVar])
 
   // —— 备份 ——
@@ -254,6 +255,12 @@ export function App() {
   const pathVar = snapshot?.vars.find(item => item.name === 'PATH' && item.scope === 'process')
   const expandedItem = expanded !== null ? filteredVars[expanded] : null
   const managedTargetPath = isLinux ? LINUX_TARGET_PATH : (MAC_TARGET_PATH[settings.macTarget] ?? '')
+  const pathEntries = useMemo(() => {
+    const managed = snapshot?.vars.find(item => item.name === 'PATH' && item.scope === 'persistent' &&
+      item.managed && item.origin?.endsWith(managedTargetPath.slice(1)))
+    if (managed) return managed.value.split(':').filter(Boolean)
+    return pathParts?.entries ?? (pathVar ? pathVar.value.split(':').filter(Boolean) : [])
+  }, [snapshot, managedTargetPath, pathParts, pathVar])
 
   const moreItems = [
     { key: 'refresh', label: '刷新变量', disabled: loading, onSelect: () => void loadSnapshot() },
@@ -320,7 +327,7 @@ export function App() {
           {scope === 'path' ? (
             <PathEditor
               mac={isMac}
-              entries={pathParts?.entries ?? (pathVar ? String(pathVar.value).split(':').filter(Boolean) : [])}
+              entries={pathEntries}
               sources={isMac ? pathParts?.sources : undefined}
               loading={!pathParts && !pathVar}
               onSave={savePath}
@@ -348,6 +355,7 @@ export function App() {
                   <div
                     key={`${item.scope}:${item.name}:${item.line ?? 0}:${index}`}
                     className={'row' + (expanded === index ? ' expanded' : '')}
+                    data-row-actions
                     style={{ '--i': Math.min(index, 16) }}
                     onClick={() => setExpanded(expanded === index ? null : index)}
                   >

@@ -13,7 +13,7 @@ import { driverUsesSqlCompletion } from '../../driverDirectory.js'
 import { driverLabel } from '../side-panel/treeModel.js'
 import { objectBarMarkup, objectStateMarkup, quickSessionMarkup, welcomeMarkup, libraryMarkup, libraryRowsMarkup, databaseLoadingMarkup, databaseOptionsMarkup, queryTemplatesMarkup } from './pages-markup.js'
 
-/** 对象 Tab 顶部一行：对象名 · 连接/库 | 数据 / 结构 分段 | 重新读取。
+/** 对象 Tab 顶部一行：桌面展示数据 / 结构分段，快捷窗只允许独立会话刷新数据。
     挂在 .ide-editor-area 顶部、独立于 query-surface 和 page-host，所以数据/结构两个子视图下都可见。
     事务控件已迁到状态栏。 */
 export function renderObjectBar(wb) {
@@ -26,12 +26,14 @@ export function renderObjectBar(wb) {
     const policy = objectPolicy(tab.objectType)
     const results = state.results.get(tab.editorId), hasData = !!results?.tabs?.[results.activeTab || 0]?.result
     bar.hidden = false
-    bar.innerHTML = objectBarMarkup({ tab, connectionName: conn?.name, loading: results?.loading })
+    const quick = wb.mode === 'quick'
+    const preview = quick && wb.ctx.session()?.origin !== 'quick'
+    bar.innerHTML = objectBarMarkup({ tab, connectionName: conn?.name, loading: results?.loading, browse: policy.browse && !preview, quick })
+    if (!policy.browse) return
     // 数据视图且尚无结果：对象条下方给一张空态卡（有结果时数据在底部工具窗口里）
     if (tab.view !== 'structure' && !hasData) { const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status'); const error = results?.error?.message || results?.error; empty.innerHTML = objectStateMarkup({ loading: results?.loading, error }); bar.after(empty) }
     bar.querySelectorAll('[data-object-view]').forEach((button) => button.onclick = () => { tab.view = button.dataset.objectView; void persistWorkspace(); wb.page = tab.view === 'structure' ? 'structure' : 'object'; wb.render() })
-    bar.querySelector('[data-object-refresh]').onclick = () => void wb.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', true)
-    if (!policy.browse) { tab.view = 'structure'; wb.page = 'structure'; wb.render(); return }
+    bar.querySelector('[data-object-refresh]')?.addEventListener('click', () => void wb.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', true))
     return
   }
   if (wb.mode === 'quick' && wb.ctx.session() && wb.ctx.session().origin !== 'quick') {

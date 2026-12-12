@@ -59,25 +59,36 @@ input:disabled { opacity: .45; }
 .eyebrow { font-size: 11px; color: var(--faint); }
 .grow { flex: 1; }
 
-/* 单位与汇率/RMB 共用内容行；矮窗滚动兜底，不为 hidden 节点预留轨道或间距。 */
-.uc { --uc-inset: clamp(9px, 2vw, 18px); height: 100%; min-width: 0; display: grid; grid-template-rows: auto minmax(100px, 1fr) auto; overflow: auto; }
-.uc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px var(--uc-inset); border-bottom: 1px solid var(--line); }
-.uc-head > .pk-set-trigger { flex: none; }
-.uc-content { min-width: 0; min-height: 0; overflow: auto; }
+.uc {
+  --uc-inset: clamp(9px, 1.5vw, 18px);
+  height: 100%; min-width: 0; display: grid;
+  grid-template-columns: clamp(106px, 13vw, 148px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.uc-head {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0;
+  padding: 10px 8px; border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 56%, transparent);
+}
+.uc-head .pk-float-tools { align-self: center; }
+.uc-content { min-width: 0; min-height: 0; overflow: auto; scroll-padding-top: 60px; }
 
 .tabs {
   display: flex;
-  gap: 6px;
-  min-width: 0;
-  padding: 2px 0;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0; min-height: 0;
+  padding: 3px;
+  overflow-y: auto;
   flex: 1;
   scrollbar-width: thin;
 }
 .chip {
-  border-radius: var(--radius-pill, 999px);
-  padding: 4px 13px;
-  height: 28px;
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+  padding: 4px 12px;
+  height: 32px;
   flex: none;
   font-size: 12.5px;
   color: var(--muted);
@@ -91,7 +102,7 @@ input:disabled { opacity: .45; }
   color: var(--mark);
   font-weight: 600;
 }
-.chip.has-fav::after { content: "★"; font-size: 9px; margin-left: 4px; color: var(--mark); opacity: 0.75; }
+.chip.has-fav::after { content: "★"; font-size: 9px; float: right; margin-top: 3px; color: var(--mark); opacity: 0.75; }
 .chip.active.has-fav::after { opacity: 1; }
 
 .pane {
@@ -142,10 +153,18 @@ input:disabled { opacity: .45; }
 .preset-list { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .preset { font-size: 11.5px; color: var(--muted); border-radius: var(--radius-pill, 999px); height: 24px; padding: 0 10px; min-height: 24px; }
 
-@media (max-width: 600px) {
-  .display-bar { position: static; padding: 2px 0; border: 0; background: none; backdrop-filter: none; box-shadow: none; }
-  .display-bar .ctl, #scientific, .display-bar:has(.formula[hidden]) { display: none; }
-  .formula { text-align: start; }
+@media (max-width: 620px) {
+  .uc { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .uc-head { flex-direction: row; padding: 3px 7px; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .uc-head .pk-float-tools { flex-direction: column; }
+  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  .tabs .chip { height: 26px; min-height: 26px; min-width: 0; text-align: center; padding: 2px 0; font-size: 12px; }
+  .chip.has-fav::after { float: none; margin-left: 1px; }
+  .display-bar { position: static; padding: 0; border: 0; background: none; backdrop-filter: none; box-shadow: none; }
+  .display-bar .pk-select .pk-select-trigger { min-width: 76px; }
+  .uc-content { scroll-padding-top: 6px; }
+  .pane { padding-block: 0 8px; gap: 5px; }
+  .row { min-height: 31px; }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -182,15 +201,6 @@ input:disabled { opacity: .45; }
 .rmb-row .mono { overflow-wrap: anywhere; }
 /* 复制已换成 .pk-iconbtn：24px 方块本身自带尺寸，不再套用按钮文字的内边距。 */
 
-footer {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px var(--uc-inset);
-  border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
-}
 .empty { padding: 24px 12px; text-align: center; color: var(--muted); }
 .empty.small { padding: 12px; font-size: 12px; }
 
@@ -201,7 +211,6 @@ footer {
 }
 :root[data-anim='low'] button:active:not(:disabled) { transform: none; }
 
-/* Quick 紧凑形态：横向 chips + 联动列表即输即算 */
 :root[data-mode='quick'] .shell-only { display: none; }
 :root[data-mode='quick'] .uc { --uc-inset: 9px; }
 :root[data-mode='quick'] .pane { padding-block: 5px 8px; }

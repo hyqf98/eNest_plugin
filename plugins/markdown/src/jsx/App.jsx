@@ -5,9 +5,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
-import { createEditor, resetEditorDocument, updateLiveOpts, toggleLive, extractOutline, computeStats, setTypewriter as setTypewriterCm } from '../cm/live.js'
+import { createEditor, resetEditorDocument, updateLiveOpts, extractOutline, computeStats, setTypewriter as setTypewriterCm } from '../cm/live.js'
 import { getImageSourceRange } from '../cm/inlineDecorations.js'
-import { wrapSelection, toggleLinePrefix, insertBlock, FENCE_TEXT, TABLE_TEXT, LINK_TEXT, IMAGE_TEXT } from '../cm/formatOps.js'
 import { call, onBackendEvent, resolveImageToDataUrl, dataUrlToParts } from '../js/rpc.js'
 import { applyTheme, builtinThemeCss, BUILTIN_THEMES } from '../render/theme.js'
 import { setMathDark, setMermaidLook } from '../render/render.js'
@@ -16,7 +15,8 @@ import { applyContentMetrics, applyMotionSettings, loadUserThemes, applyUserThem
 import { runLegacyMigration } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { Sidebar } from './Sidebar.jsx'
+import { SidebarFrame } from './SidebarFrame.jsx'
+import { EditorActions, openFormatMenu } from './EditorActions.jsx'
 import { SettingsPage } from './SettingsPage.jsx'
 import { UploadMenu } from './UploadMenu.jsx'
 import { ExportMenu } from './ExportMenu.jsx'
@@ -47,11 +47,6 @@ graph LR
 > 引用块，圆角左线。
 `
 
-const SIDEBAR_DEFAULT_WIDTH = 232
-const SIDEBAR_MIN_WIDTH = 180
-const SIDEBAR_MAX_WIDTH = 480
-const SIDEBAR_WIDTH_KEY = 'md.sidebarWidth'
-
 export function App() {
   const [kit, setKit] = useState(null)
   const [mode, setMode] = useState(() => api()?.getLaunchMode?.() || 'shell')
@@ -68,8 +63,6 @@ export function App() {
   const [recentFiles, setRecentFiles] = useState([])
   const [sidebarTab, setSidebarTab] = useState('outline')
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [sidebarPeek, setSidebarPeek] = useState(false)
-  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH)
   const [conflict, setConflict] = useState(null)
   const [themeList, setThemeList] = useState(BUILTIN_THEMES)
   const [activeTheme, setActiveTheme] = useState('enest-minimal')
@@ -78,15 +71,13 @@ export function App() {
   const [focusMode, setFocusMode] = useState(false)
   const [liveMode, setLiveMode] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [pendingImage, setPendingImage] = useState(null)
   const [docVersion, setDocVersion] = useState(0) // 内容变化计数（资源面板 400ms 防抖重提取）
-  const [moreOpen, setMoreOpen] = useState(false)
-  const [ctxMenu, setCtxMenu] = useState(null) // { x, y } 编辑区右键格式菜单
   const [imageDir, setImageDir] = useState(null) // { raw, path, exists, error }
   const [imageMenu, setImageMenu] = useState(null) // { x, y, src, width, height } 图片尺寸工具
 
   /* —— refs —— */
   const editorHostRef = useRef(null)
-  const moreRef = useRef(null)
   const exportRef = useRef(null) // ExportMenu 暴露 { html, pdf, png }
   const viewRef = useRef(null)
   const scratchViewRef = useRef(null)
@@ -107,17 +98,8 @@ export function App() {
   const textRef = useRef('')
   const kitRef = useRef(null)
   const settingsRef = useRef({})
-  const sidebarRef = useRef(null)
-  const sidebarHandleRef = useRef(null)
-  const sidebarBindingRef = useRef(null)
-  const sidebarPeekRef = useRef(null)
   const sidebarPeekHostRef = useRef(null)
-  const sidebarPeekBindingRef = useRef(null)
-  const sidebarWidthRef = useRef(SIDEBAR_DEFAULT_WIDTH)
   const imageDirRef = useRef(null)
-  const resizingRef = useRef(false)
-  const suppressHandleClickRef = useRef(false)
-  const handleClickTimerRef = useRef(0)
 
   const saveScratchDraft = useCallback(async () => {
     if (scratchPendingRef.current) return scratchPendingRef.current
@@ -136,89 +118,7 @@ export function App() {
     return pending
   }, [])
 
-  /* —— 侧栏宽度：持久化 + 应用到 CSS 变量 —— */
-  useEffect(() => {
-    sidebarWidthRef.current = sidebarWidth
-    document.documentElement.style.setProperty('--md-sidebar-width', `${sidebarWidth}px`)
-  }, [sidebarWidth])
-
-  useEffect(() => {
-    let alive = true
-    void (async () => {
-      try {
-        const stored = await api()?.storage?.get?.(SIDEBAR_WIDTH_KEY)
-        const n = Number(stored)
-        if (alive && Number.isFinite(n) && n >= SIDEBAR_MIN_WIDTH && n <= SIDEBAR_MAX_WIDTH) setSidebarWidth(Math.round(n))
-      } catch { /* 用默认宽度 */ }
-    })()
-    return () => { alive = false }
-  }, [])
-
-  const persistSidebarWidth = useCallback((width) => {
-    try { void api()?.storage?.set?.(SIDEBAR_WIDTH_KEY, Math.round(width)) } catch { /* 忽略 */ }
-  }, [])
-
-  /* 侧栏右边缘拖拽调宽：主进程不参与，纯 renderer 指针事件（跟手，不触发文字选中） */
-  const startSidebarResize = useCallback((e) => {
-    if (e.button !== 0 || !sidebarOpen) return
-    e.preventDefault()
-    e.stopPropagation()
-    const startX = e.clientX
-    const startWidth = sidebarWidthRef.current
-    resizingRef.current = true
-    document.body.classList.add('md-sidebar-resizing')
-    document.body.dataset.mdSidebarResizing = 'on'
-
-    const onMove = (ev) => {
-      const next = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(startWidth + ev.clientX - startX)))
-      sidebarWidthRef.current = next
-      document.documentElement.style.setProperty('--md-sidebar-width', `${next}px`)
-      setSidebarWidth(next)
-    }
-    const onUp = () => {
-      document.removeEventListener('pointermove', onMove)
-      document.removeEventListener('pointerup', onUp)
-      document.removeEventListener('pointercancel', onUp)
-      resizingRef.current = false
-      document.body.classList.remove('md-sidebar-resizing')
-      delete document.body.dataset.mdSidebarResizing
-      persistSidebarWidth(sidebarWidthRef.current)
-    }
-    document.addEventListener('pointermove', onMove)
-    document.addEventListener('pointerup', onUp)
-    document.addEventListener('pointercancel', onUp)
-  }, [sidebarOpen, persistSidebarWidth])
-
-  const resetSidebarWidth = useCallback(() => {
-    setSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
-    sidebarWidthRef.current = SIDEBAR_DEFAULT_WIDTH
-    document.documentElement.style.setProperty('--md-sidebar-width', `${SIDEBAR_DEFAULT_WIDTH}px`)
-    persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)
-  }, [persistSidebarWidth])
-
-  useEffect(() => {
-    if (mode !== 'shell' || page !== 'editor') return
-    // 收起态：左上角悬浮钮悬停 → 快捷 peek 面板（只读快览，移开自动隐藏）。
-    // 原左缘把手贴 x≈0 与壳 orb 圆轨（14px 宽原生视图）重叠会误触轨道，已移除。
-    const anchor = sidebarPeekHostRef.current
-    const panel = sidebarPeekRef.current
-    if (!anchor || !panel) return
-    const binding = PluginKit.bindHoverPanel(anchor, panel, {
-      enabled: () => !sidebarOpen,
-      onOpenChange: setSidebarPeek,
-      delay: 140,
-      hideDelay: 260,
-      handleClick: false,
-    })
-    sidebarPeekBindingRef.current = binding
-    return () => { binding.destroy(); sidebarPeekBindingRef.current = null }
-  }, [mode, page, sidebarOpen])
-
-  const toggleSidebar = () => {
-    sidebarPeekBindingRef.current?.hide()
-    sidebarBindingRef.current?.hide()
-    setSidebarOpen((open) => !open)
-  }
+  const toggleSidebar = () => setSidebarOpen(open => !open)
 
   darkModeRef.current = darkMode
   imageDirRef.current = imageDir
@@ -339,7 +239,8 @@ export function App() {
     dirtyRef.current = false
     editorStateRef.current = null
     setImageMenu(null)
-    setCtxMenu(null)
+    setPendingImage(null)
+    window.PluginKit.closeMenu({ restoreFocus: false })
     setConflict(null)
     setDocPath(path)
     setDocName(path.split(/[\\/]/).pop() || '未命名')
@@ -403,10 +304,19 @@ export function App() {
   }, [flushSave, saveAs])
 
   /* ---------------- 粘贴图片 ---------------- */
-  const insertAtCursor = useCallback((text) => {
+  const imageTarget = useCallback(() => {
     const view = viewRef.current
-    if (!view) return
-    view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' })
+    return { view, state: view.state, revision: docLoadRevisionRef.current, path: docPathRef.current }
+  }, [])
+
+  const insertAtCursor = useCallback((text, state = viewRef.current?.state) => {
+    const view = viewRef.current
+    if (!view || view.state.doc !== state.doc) return
+    const edit = state.replaceSelection(text)
+    const moved = !view.state.selection.eq(state.selection)
+    if (moved) edit.selection = view.state.selection.map(edit.changes, 1)
+    view.dispatch(edit, { scrollIntoView: !moved, userEvent: 'input.paste' })
+    return moved ? null : view.state
   }, [])
 
   /**
@@ -414,28 +324,34 @@ export function App() {
    * `local` 走 upload.local（与图床选择解耦），目录用设置里的手输路径经
    * `shell.resolvePath` 解析后的绝对路径；解析失败时回退插件私有 assets。
    */
-  const handleImage = useCallback(async (dataUrl, action) => {
-    const revision = docLoadRevisionRef.current
-    if (action === 'base64') {
-      insertAtCursor(`![](${dataUrl})`)
-      return
+  const handleImage = useCallback(async (image, action = settingsRef.current.imageDefaultAction || 'ask') => {
+    const { dataUrl, view, state, revision, path } = image
+    const current = () => {
+      if (view !== viewRef.current || revision !== docLoadRevisionRef.current) return false
+      if (path === docPathRef.current && view.state.doc === state.doc && !view.state.readOnly && !view.compositionStarted) return true
+      toast('文稿已变动，图片未插入。请确认内容后重新粘贴。')
+      return false
     }
+    if (!current()) return
+    if (action === 'ask') {
+      setPendingImage(image)
+      return state
+    }
+    if (action === 'base64') return insertAtCursor(`![](${dataUrl})`, state)
     setUploading(true)
     try {
       const { mime, bytesB64 } = dataUrlToParts(dataUrl)
-      if (action === 'local') {
-        const dir = imageDirRef.current?.path || undefined
-        const result = await call('upload.local', docPathRef.current || '', 'pasted.png', mime, bytesB64, dir)
-        if (revision !== docLoadRevisionRef.current) return
-        insertAtCursor(`\n${result.markdown}\n`)
-        toast('图片已存到本地', 'success')
-      } else {
-        const result = await call('upload.run', docPathRef.current, 'pasted.png', mime, bytesB64)
-        if (revision !== docLoadRevisionRef.current) return
-        insertAtCursor(`\n${result.markdown}\n`)
+      const local = action === 'local'
+      const result = local
+        ? await call('upload.local', path, 'pasted.png', mime, bytesB64, imageDirRef.current?.path || undefined)
+        : await call('upload.run', path, 'pasted.png', mime, bytesB64)
+      if (!current()) return
+      const next = insertAtCursor(`\n${result.markdown}\n`, state)
+      if (!local) {
         try { await api()?.clipboard?.writeText?.(result.url) } catch { /* 可选 */ }
-        toast('图片已插入', 'success')
       }
+      toast(local ? '图片已存到本地' : '图片已插入', 'success')
+      return next
     } catch (e) {
       toast(`图片处理失败：${e.message}`, 'error')
     } finally {
@@ -491,55 +407,14 @@ export function App() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [imageMenu])
 
-  /* ---------------- 格式操作（右键菜单复用，逻辑与 keymap 同源） ---------------- */
-  const applyFormatAction = useCallback((action) => {
-    const view = viewRef.current
-    if (!view) return
-    if (action.wrap) return void wrapSelection(view, action.wrap)
-    if (action.line) return void toggleLinePrefix(view, action.line)
-    if (action.fence) return void insertBlock(view, FENCE_TEXT, 4)
-    if (action.table) return void insertBlock(view, TABLE_TEXT, 2)
-    if (action.link) return void insertBlock(view, LINK_TEXT, 1)
-    if (action.image) return void insertBlock(view, IMAGE_TEXT, 2)
-  }, [])
-
-  /* 编辑区右键菜单：格式操作收纳处（对齐 Typora 右键习惯） */
   const onEditorContextMenu = useCallback((e) => {
     const view = viewRef.current
     if (e.defaultPrevented || !acceptsEditorInput(view, e.target) || e.target.closest('.md-atomic')) return
-    e.preventDefault()
-    const position = view.posAtCoords({ x: e.clientX, y: e.clientY })
-    const { from, to } = view.state.selection.main
-    if (position != null && (position < from || position > to)) view.dispatch({ selection: { anchor: position }, userEvent: 'select.pointer' })
-    setCtxMenu({ x: e.clientX, y: e.clientY })
+    openFormatMenu(e, view)
   }, [])
-
-  useEffect(() => {
-    if (!ctxMenu) return
-    const close = event => { if (!event.target.closest?.('.md-ctx-menu')) setCtxMenu(null) }
-    const esc = (e) => { if (e.key === 'Escape') setCtxMenu(null) }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
-  }, [ctxMenu])
-
-  /* 「⋯」菜单：点菜单项后关闭再执行 */
-  const closeMore = useCallback((fn) => {
-    setMoreOpen(false)
-    fn?.()
-  }, [])
-  useEffect(() => {
-    if (!moreOpen) return
-    const close = (e) => {
-      if (moreRef.current && !moreRef.current.contains(e.target)) setMoreOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [moreOpen])
 
   const onPaste = useCallback(async (e) => {
     if (!acceptsEditorInput(viewRef.current, e.target)) return
-    const revision = docLoadRevisionRef.current
     const items = e.clipboardData?.items
     if (!items) return
     for (const item of items) {
@@ -548,17 +423,9 @@ export function App() {
         e.stopPropagation()
         const file = item.getAsFile()
         if (!file) return
+        const target = imageTarget()
         const reader = new FileReader()
-        reader.onload = () => {
-          if (revision !== docLoadRevisionRef.current) return
-          const dataUrl = String(reader.result)
-          const defaultAction = settingsRef.current.imageDefaultAction || 'ask'
-          if (defaultAction === 'ask') {
-            window.dispatchEvent(new CustomEvent('md-ask-image', { detail: dataUrl }))
-          } else {
-            void handleImage(dataUrl, defaultAction)
-          }
-        }
+        reader.onload = () => { void handleImage({ ...target, dataUrl: String(reader.result) }) }
         reader.readAsDataURL(file)
         return
       }
@@ -573,7 +440,7 @@ export function App() {
       insertAtCursor(`![](${url})`)
       toast('已按本地图片插入', 'success')
     }
-  }, [handleImage, insertAtCursor, toast])
+  }, [handleImage, imageTarget, insertAtCursor, toast])
 
   /* ---------------- 拖入打开 / 拖入图片 ---------------- */
 
@@ -599,9 +466,9 @@ export function App() {
     }
     // 拖入图片：与粘贴同一套动作（默认动作 / 询问）
     if (images.length) {
-      const revision = docLoadRevisionRef.current
       const position = view.posAtCoords({ x: e.clientX, y: e.clientY })
       if (position != null) view.dispatch({ selection: { anchor: position }, userEvent: 'select.pointer' })
+      const target = imageTarget()
       for (const file of images) {
         const dataUrl = await new Promise((resolve) => {
           const reader = new FileReader()
@@ -609,14 +476,13 @@ export function App() {
           reader.onerror = () => resolve('')
           reader.readAsDataURL(file)
         })
-        if (revision !== docLoadRevisionRef.current) return
         if (!dataUrl) continue
-        const defaultAction = settingsRef.current.imageDefaultAction || 'ask'
-        if (defaultAction === 'ask') window.dispatchEvent(new CustomEvent('md-ask-image', { detail: dataUrl }))
-        else await handleImage(dataUrl, defaultAction)
+        const next = await handleImage({ ...target, dataUrl })
+        if (!next) return
+        target.state = next
       }
     }
-  }, [openFile, toast, handleImage])
+  }, [openFile, toast, handleImage, imageTarget])
 
   /* ---------------- 外部变更冲突 ---------------- */
   useEffect(() => {
@@ -734,6 +600,8 @@ export function App() {
     return () => {
       editorStateRef.current = view.state
       editorScrollRef.current = view.scrollDOM.scrollTop
+      setPendingImage(null)
+      window.PluginKit.closeMenu({ restoreFocus: false })
       view.destroy()
       viewRef.current = null
     }
@@ -836,11 +704,6 @@ export function App() {
       if (acceptsEditorInput(viewRef.current, event.target) && event.dataTransfer?.types?.includes('Files')) event.preventDefault()
     }
     document.addEventListener('dragover', onDragOver)
-    const onAskImage = (e) => {
-      const detail = e.detail
-      window.dispatchEvent(new CustomEvent('md-show-upload-menu', { detail }))
-    }
-    window.addEventListener('md-ask-image', onAskImage)
     // 快捷键
     const keys = (e) => {
       if (e.isComposing || e.defaultPrevented || !viewRef.current) return
@@ -880,7 +743,6 @@ export function App() {
       document.removeEventListener('paste', onPaste, true)
       document.removeEventListener('drop', onDrop, true)
       document.removeEventListener('dragover', onDragOver)
-      window.removeEventListener('md-ask-image', onAskImage)
       document.removeEventListener('keydown', keys)
       k.destroy?.()
     }
@@ -894,7 +756,7 @@ export function App() {
     void kitRef.current?.setPref('focusMode', !settingsRef.current.focusMode)
   }
 
-  const openSettings = () => { settingsReturnRef.current = page === 'scratch' ? 'scratch' : 'editor'; setMoreOpen(false); setPage('settings') }
+  const openSettings = () => { settingsReturnRef.current = page === 'scratch' ? 'scratch' : 'editor'; setPage('settings') }
 
   /* ---------------- 设置页 ---------------- */
   if (page === 'settings') {
@@ -923,30 +785,8 @@ export function App() {
   /* ---------------- shell 编辑器 ---------------- */
   return (
     <main className="md-app md-scope" data-sidebar={sidebarOpen ? 'open' : 'closed'} data-focus-mode={focusMode ? 'on' : 'off'}>
-      <UploadMenu onHandle={handleImage} uploading={uploading} />
+      {pendingImage && <UploadMenu image={pendingImage} onHandle={handleImage} uploading={uploading} onClose={() => setPendingImage(null)} />}
       <ExportMenu ref={exportRef} docPath={docPath} textRef={textRef} darkMode={darkMode} toast={toast} />
-      {ctxMenu && (
-        <div className="md-ctx-menu" onMouseDown={event => event.preventDefault()} style={{ left: Math.max(0, Math.min(ctxMenu.x, window.innerWidth - 230)), top: Math.max(0, Math.min(ctxMenu.y, window.innerHeight - 420)) }} role="menu">
-          <div className="md-menu-label">格式</div>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ wrap: '**' }) }}>加粗<kbd>{MOD}B</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ wrap: '*' }) }}>斜体<kbd>{MOD}I</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ wrap: '`' }) }}>行内代码<kbd>{MOD}E</kbd></button>
-          <div className="md-menu-sep" />
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '# ' }) }}>一级标题<kbd>{MOD}1</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '## ' }) }}>二级标题<kbd>{MOD}2</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '### ' }) }}>三级标题<kbd>{MOD}3</kbd></button>
-          <div className="md-menu-sep" />
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '- ' }) }}>无序列表<kbd>{MOD}⇧8</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '1. ' }) }}>有序列表<kbd>{MOD}⇧9</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '- [ ] ' }) }}>任务清单<kbd>{MOD}⇧7</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ line: '> ' }) }}>引用<kbd>{MOD}⇧U</kbd></button>
-          <div className="md-menu-sep" />
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ fence: true }) }}>代码块<kbd>{MOD}⇧L</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ table: true }) }}>表格<kbd>{MOD}⇧G</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ link: true }) }}>链接<kbd>{MOD}K</kbd></button>
-          <button role="menuitem" onClick={() => { setCtxMenu(null); applyFormatAction({ image: true }) }}>图片<kbd>⇧{MOD}K</kbd></button>
-        </div>
-      )}
       {imageMenu && (
         <div className="md-img-tool" style={{ left: imageMenu.x, top: imageMenu.y }} role="dialog" aria-label="图片尺寸">
           <div className="md-menu-label">本图尺寸（当前 {imageMenu.width}×{imageMenu.height}）</div>
@@ -980,34 +820,10 @@ export function App() {
         </div>
       )}
       <div className="md-body">
-        {/* 收起态快览面板：挂在 body 层，悬停左上角悬浮钮弹出；内容复用 Sidebar 的 compact 渲染 */}
-        {!sidebarOpen && (
-          <div ref={sidebarPeekRef} className="md-sidebar-peek" id="md-sidebar-peek">
-            <button type="button" className="md-sidebar-peek-expand" onClick={toggleSidebar} title="展开侧栏（常驻）" aria-label="展开侧栏">
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M3 9 9 3M9 3H4.8M9 3v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              </svg>
-            </button>
-            <Sidebar
-              panelRef={sidebarPeekHostRef}
-              tab={sidebarTab}
-              onTab={setSidebarTab}
-              outline={outline}
-              docPath={docPath}
-              textRef={textRef}
-              docVersion={docVersion}
-              recentFiles={recentFiles}
-              onOpenFile={(p) => { void openFile(p) }}
-              onJump={jumpTo}
-              toast={toast}
-              viewRef={viewRef}
-              imageDir={imageDir?.path || ''}
-              compact
-            />
-          </div>
-        )}
-        <Sidebar
-          panelRef={sidebarRef}
+        <SidebarFrame
+          open={sidebarOpen}
+          toggle={toggleSidebar}
+          triggerRef={sidebarPeekHostRef}
           tab={sidebarTab}
           onTab={setSidebarTab}
           outline={outline}
@@ -1021,121 +837,30 @@ export function App() {
           viewRef={viewRef}
           imageDir={imageDir?.path || ''}
         />
-        {/* 侧栏右边缘把手（仅展开态）：单击收起，横向拖动调宽，双击恢复默认宽度。
-            收起态不再渲染——左缘竖条与壳 orb 圆轨重叠会误触轨道，展开入口交给编辑区左上角悬浮钮。 */}
-        {sidebarOpen && (
-        <button
-          ref={sidebarHandleRef}
-          type="button"
-          className="md-sidebar-handle"
-          aria-controls="md-navigation"
-          aria-expanded={sidebarOpen || sidebarPeek}
-          aria-label={sidebarOpen ? '收起侧栏（拖动可调宽，双击恢复默认宽度）' : '展开侧栏'}
-          title={sidebarOpen ? '收起侧栏 · 拖动调宽 · 双击复位' : '展开侧栏'}
-          onPointerDown={(e) => {
-            if (e.button !== 0 || !sidebarOpen) return
-            const startX = e.clientX
-            let dragging = false
-            const onMove = (ev) => {
-              if (dragging) return
-              if (Math.abs(ev.clientX - startX) > 3) {
-                dragging = true
-                suppressHandleClickRef.current = true
-                document.removeEventListener('pointermove', onMove)
-                document.removeEventListener('pointerup', onUp)
-                startSidebarResize(ev)
-              }
-            }
-            const onUp = () => {
-              document.removeEventListener('pointermove', onMove)
-              document.removeEventListener('pointerup', onUp)
-            }
-            document.addEventListener('pointermove', onMove)
-            document.addEventListener('pointerup', onUp, { once: true })
-          }}
-          onClick={() => {
-            // 拖动调宽结束后的 click 不当作切换
-            if (suppressHandleClickRef.current) { suppressHandleClickRef.current = false; return }
-            // 延迟一拍：双击（复位宽度）时取消这次切换
-            clearTimeout(handleClickTimerRef.current)
-            handleClickTimerRef.current = setTimeout(() => toggleSidebar(), 240)
-          }}
-          onDoubleClick={(e) => {
-            e.preventDefault()
-            clearTimeout(handleClickTimerRef.current)
-            suppressHandleClickRef.current = false
-            resetSidebarWidth()
-          }}
-        />
-        )}
         <section className="md-editor-pane" onContextMenu={onEditorContextMenu} onClick={onEditorClick}>
           <div ref={editorHostRef} className="md-editor-host" />
-          {/* 收起态左上角悬浮钮：悬停弹出快捷 peek 面板，点击常驻展开侧栏；peek 打开时淡出让位 */}
-          {!sidebarOpen && (
-            <button
-              ref={sidebarPeekHostRef}
-              type="button"
-              className="md-sidebar-fab"
-              data-peek={sidebarPeek ? 'true' : undefined}
-              aria-controls="md-sidebar-peek"
-              aria-expanded={sidebarPeek}
-              aria-label="快速查看侧栏（悬停预览，点击展开）"
-              title="悬停快速查看大纲与文件 · 点击展开侧栏"
-              onClick={toggleSidebar}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <line x1="5.5" y1="2.5" x2="5.5" y2="13.5" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-              <span>侧栏</span>
-            </button>
-          )}
-          {/* 右上角浮动菜单：不占布局行高，悬停才完全显形 */}
-          <div className="md-float-menu md-more-wrap" ref={moreRef}>
-            <button type="button" className="md-more-btn" onClick={() => setMoreOpen((v) => !v)} aria-label="更多操作" aria-expanded={moreOpen} aria-haspopup="menu" title="更多操作"
-              dangerouslySetInnerHTML={{ __html: pkIcon('more') }} />
-            {moreOpen && (
-              <div className="md-more-menu" role="menu">
-                <div className="md-menu-label">文件</div>
-                <button className="pk-menu-item" role="menuitem" onClick={() => closeMore(newDoc)}>新建<kbd>{MOD}N</kbd></button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => closeMore(() => void openWithPicker())}>打开…</button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => closeMore(() => void doSave())}>保存<kbd>{MOD}S</kbd></button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => closeMore(() => void saveAs())}>另存为…</button>
-                <div className="md-menu-sep" />
-                <div className="md-menu-label">导出</div>
-                <button className="pk-menu-item" role="menuitem" onClick={() => { setMoreOpen(false); void exportRef.current?.html() }}>HTML 单文件</button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => { setMoreOpen(false); void exportRef.current?.pdf() }}>PDF（系统打印）</button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => { setMoreOpen(false); void exportRef.current?.png() }}>PNG 长图</button>
-                <div className="md-menu-sep" />
-                <div className="md-menu-label">视图</div>
-                <button className="pk-menu-item" role="menuitemcheckbox" aria-checked={!liveMode} onClick={() => closeMore(() => { const view = viewRef.current; if (view) { view.focus(); toggleLive(view) } })}>{!liveMode ? '✓ ' : ''}源码模式<kbd>{MOD}/</kbd></button>
-                <button className="pk-menu-item" role="menuitemcheckbox" onClick={() => closeMore(toggleTypewriter)} aria-checked={typewriter}>{typewriter ? '✓ ' : ''}打字机模式<kbd>F8</kbd></button>
-                <button className="pk-menu-item" role="menuitemcheckbox" onClick={() => closeMore(toggleFocus)} aria-checked={focusMode}>{focusMode ? '✓ ' : ''}专注模式<kbd>F9</kbd></button>
-                <button className="pk-menu-item" role="menuitem" onClick={() => closeMore(toggleSidebar)}>侧栏<kbd>{MOD}\</kbd></button>
-                <div className="md-menu-sep" />
-                <div className="md-menu-label">主题</div>
-                <div className="md-menu-themes">
-                  {themeList.map((t) => (
-                    <button key={t.id} role="menuitemradio" aria-checked={t.id === activeTheme}
-                      className={t.id === activeTheme ? 'is-active' : ''}
-                      onClick={() => { setMoreOpen(false); void applyThemeById(t.id, darkMode) }}>{t.name}</button>
-                  ))}
-                </div>
-                <div className="md-menu-sep" />
-                <button className="pk-menu-item" role="menuitem" onClick={openSettings}>设置…</button>
-              </div>
-            )}
-          </div>
         </section>
       </div>
       <footer className="md-statusbar">
+        {!sidebarOpen && (
+          <button ref={sidebarPeekHostRef} type="button" className="md-sidebar-fab" aria-controls="md-sidebar-panel" aria-expanded="false"
+            aria-label="快速查看侧栏（悬停预览，点击展开）" title="悬停快速查看大纲与文件 · 点击展开侧栏" onClick={toggleSidebar}>
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <line x1="5.5" y1="2.5" x2="5.5" y2="13.5" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
+        )}
         <button className={`md-status-save md-save-${saveState}`} onClick={() => void doSave()} title={`保存（${MOD}S）`}>
-          <span className={`md-doc-pill-dot md-dot-${saveState}`} />
-          {{ saved: '已保存', dirty: '未保存', saving: '保存中', error: '保存失败', conflict: '冲突' }[saveState]}
+          {(docPath || saveState !== 'saved') && <span className={`md-doc-pill-dot md-dot-${saveState}`} />}
+          {{ saved: docPath ? '已保存' : '保存', dirty: '未保存', saving: '保存中', error: '保存失败', conflict: '冲突' }[saveState]}
         </button>
-        <span className="md-docname" title={docPath}>{docPath ? docPath : `未落盘文档（${MOD}S 选择位置）`}</span>
-        <span className="md-grow" />
+        <span className="md-docname" title={docPath || `按 ${MOD}S 选择保存位置`}><bdi dir="ltr">{docPath || '未命名文档'}</bdi></span>
         <span className="md-stats">{stats.words} 词 · {stats.chars} 字符 · {stats.lines} 行 · 约 {stats.readMinutes} 分钟</span>
+        <EditorActions viewRef={viewRef} newDoc={newDoc} openWithPicker={openWithPicker} doSave={doSave} saveAs={saveAs}
+          exportRef={exportRef} liveMode={liveMode} typewriter={typewriter} toggleTypewriter={toggleTypewriter}
+          focusMode={focusMode} toggleFocus={toggleFocus} toggleSidebar={toggleSidebar} themeList={themeList}
+          activeTheme={activeTheme} onTheme={id => applyThemeById(id, darkMode)} openSettings={openSettings} />
       </footer>
     </main>
   )

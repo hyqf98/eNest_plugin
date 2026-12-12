@@ -18,7 +18,7 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
   width: 100%;
   height: 100%;
   min-height: 64px;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   color: var(--sk-ink);
   background: var(--sk-desk);
@@ -29,14 +29,19 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 /* 桌面层压到最底，面板浮在上面 */
 .sk-quick > .sk-desk { z-index: 0; }
 .skq-bar, .skq-panel { position: relative; z-index: 1; }
+.skq-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 
 /* ── 输入条：一条便签 ── */
 .skq-bar {
   display: flex;
-  flex: 0 0 66px;
+  flex: 0 0 64px;
   align-items: center;
   gap: 8px;
-  height: 66px;
   padding: 9px 12px 9px 18px;
   background: var(--sk-paper);
   border-bottom: 1.5px dashed var(--sk-edge-soft);
@@ -188,13 +193,13 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 .skq-results {
   min-height: 0;
   flex: 1;
-  padding: 0 12px 4px;
-  overflow: auto;
+  padding: 0 12px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--sk-edge-faint) transparent;
 }
-.skq-result-content { padding-top: 4px; }
+.skq-result-content { padding-block: 4px; }
 
 .skq-group { margin-bottom: 10px; }
 .skq-group h2 {
@@ -230,9 +235,11 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
   gap: 5px;
   min-width: 0;
   padding: 10px 10px 11px;
+  scroll-margin-block: 5px;
   text-align: left;
   color: var(--sk-ink);
-  background: var(--sk-paper);
+  background-color: var(--sk-paper);
+  background-image: var(--sk-fibres);
   border: 0;
   border-radius: 1px;
   box-shadow: var(--sk-shadow-slip);
@@ -258,7 +265,7 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 .skq-card:hover { translate: 0 -2px; rotate: 0deg; box-shadow: var(--sk-shadow-card); }
 .skq-card:hover::before { border-color: var(--sk-edge-soft); }
 .skq-card[aria-selected='true'] {
-  background: color-mix(in srgb, var(--sk-marker) 11%, var(--sk-paper));
+  background-color: color-mix(in srgb, var(--sk-marker) 11%, var(--sk-paper));
   box-shadow: var(--sk-shadow-card);
   rotate: 0deg;
 }
@@ -373,17 +380,17 @@ html, body, #quick-root { width: 100%; height: 100%; overflow: hidden; }
 .skq-market { color: var(--sk-ink-soft); }
 
 /* ── 动效档 ── */
-:root[data-anim='low'] :is(.skq-card, .skq-skeleton::after, .skq-filters button::after) { transition: none; animation: none; }
+:root[data-anim='low'] .skq-skeleton::after { animation: none; }
+:root[data-anim='low'] :is(.skq-card, .skq-tool, .skq-market, .skq-more, .skq-plugin-focus):hover { translate: none; }
 :root[data-anim='low'] .skq-card:nth-child(n) { rotate: 0deg; }
 :root[data-sk-visible='false'] .skq-skeleton::after { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   .skq-card, .skq-skeleton::after, .skq-filters button::after { transition: none; animation: none; }
   .skq-card:nth-child(n) { rotate: 0deg; }
-  .skq-card:hover { translate: none; }
+  :is(.skq-card, .skq-tool, .skq-market, .skq-more, .skq-plugin-focus):hover { translate: none; }
 }
 
 @media (max-width: 420px) {
-  .skq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .skq-bar { flex-basis: 60px; height: 60px; padding-left: 14px; }
+  .skq-bar { padding-left: 14px; }
 }

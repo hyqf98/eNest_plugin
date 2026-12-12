@@ -1,4 +1,4 @@
-/* 番茄钟样式：原 index.html 内联 <style> 原样迁移（仅追加 #root 高度链） */
+/* 番茄钟按可用高度安排任务、表盘与操作；专注记录独立滚动。 */
       :root {
         --line: var(--border, #e0e5e3);
         --paper: var(--surface, #fff);
@@ -98,16 +98,17 @@
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: safe center;
         overflow: auto;
         padding: clamp(12px, 2.2vw, 24px) clamp(10px, 2.2vw, 24px) 14px;
       }
       .task-input {
         width: min(400px, 100%);
         text-align: center;
-        border: 0;
-        border-bottom: 1px solid var(--line);
-        border-radius: 0;
-        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: var(--pk-radius, 8px);
+        background: var(--chrome-bg);
+        padding: 8px 12px;
         font-size: 15px;
         transition: border-color 120ms ease;
       }
@@ -119,8 +120,9 @@
         color: var(--muted);
       }
       .clock {
-        width: 236px;
-        height: 236px;
+        width: min(100%, clamp(166px, 44vh, 290px));
+        aspect-ratio: 1;
+        container-type: inline-size;
         flex: none;
         position: relative;
         margin: 16px 0 12px;
@@ -142,7 +144,9 @@
       }
       .clock-center {
         position: absolute;
-        inset: 0;
+        inset: 7%;
+        border-radius: 50%;
+        background: radial-gradient(circle, var(--paper), var(--focus-soft));
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -150,7 +154,7 @@
         gap: 7px;
       }
       #time {
-        font-size: 52px;
+        font-size: clamp(32px, 21cqi, 58px);
         font-weight: 600;
         line-height: 1.05;
         letter-spacing: -0.03em;
@@ -172,6 +176,13 @@
         justify-content: center;
         flex-wrap: wrap;
         gap: 10px;
+      }
+      .controls:has(#stop) {
+        padding: 4px;
+        border: 1px solid var(--line);
+        background: var(--chrome-bg);
+        border-radius: calc(var(--pk-radius, 8px) + 4px);
+        box-shadow: var(--shadow-1);
       }
       .primary {
         background: var(--focus);
@@ -397,7 +408,7 @@
         margin: 0 0 10px;
       }
       [data-mode='quick'] #time {
-        font-size: 40px;
+        font-size: min(21cqi, 40px);
       }
       [data-mode='quick'] .hint {
         margin-top: 8px;
@@ -409,7 +420,7 @@
       [data-mode='quick'] .progress {
         transition: none;
       }
-      @media (max-width: 850px) {
+      @media (max-width: 700px) {
         [data-mode='shell'] .workspace {
           grid-template-columns: minmax(0, 1fr);
           align-content: start;
@@ -424,4 +435,20 @@
           min-width: 0;
           overflow: visible;
         }
+      }
+      @media (max-height: 440px) {
+        [data-mode='shell'] .focus-panel { padding-block: 8px; }
+        [data-mode='shell'] .task-input { padding-block: 4px; font-size: 13px; }
+        [data-mode='shell'] .clock { width: clamp(136px, calc(100vh - 164px), 204px); margin: 4px 0; }
+        [data-mode='shell'] .clock-center { gap: 3px; }
+        [data-mode='shell'] .keys { display: none; }
+        [data-mode='shell'] :is(.hint, .duration-plan) { margin-top: 4px; }
+        .stats { padding: 10px 0; }
+        .stats b { font-size: 22px; }
+        .journal { padding: 12px; }
+        .week { margin-bottom: 8px; flex-shrink: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .progress, .bar, button { transition: none; }
+        button:active:not(:disabled) { transform: none; }
       }

@@ -205,6 +205,7 @@ button.ghost:hover:not(:disabled) {
 }
 .preset-list .preset-action {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   min-width: 0;
   padding: 5px 8px;
@@ -212,6 +213,12 @@ button.ghost:hover:not(:disabled) {
   background: transparent;
   border: 0;
 }
+.preset-list .preset-action[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  box-shadow: inset 2px 0 var(--brand);
+}
+.preset-list .preset-action[aria-pressed='true'] .name { color: var(--brand); font-weight: 600; }
+.preset-list .preset-action:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .preset-list .preset-action > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-list .name {
   font-size: 12px;
@@ -254,6 +261,7 @@ button.ghost:hover:not(:disabled) {
 
 /* ── 构建区 ─────────────────────────── */
 .builder {
+  container-type: inline-size;
   overflow: auto;
   padding: 12px clamp(12px, 2vw, 20px);
   display: flex;
@@ -263,6 +271,7 @@ button.ghost:hover:not(:disabled) {
 }
 .expr-row {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 #expression {
@@ -289,23 +298,29 @@ button.ghost:hover:not(:disabled) {
 
 /* 域构建器 */
 .fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  padding-block: 2px 6px;
 }
-/* 五个域在四列里会让「周」落单到第二行首列、右侧留一大片空：落单的域横跨整行。 */
-.fields > .field-box:last-child:nth-child(4n + 1) { grid-column: 1 / -1; }
 .field-box {
-  /* 域构建器是同一张表单的五/六段，不给每段再加一层描边卡片：
-     用一条细分隔线分栏，视觉噪音低，且与表格/表单保持同一层级。 */
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  padding: 0 0 0 12px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  flex: 1 0 calc((100% - 32px) / 3);
   min-width: 0;
 }
-.fields > .field-box:first-child { border-left: 0; padding-left: 0; }
+@container (width < 430px) {
+  .field-box { flex-basis: calc((100% - 16px) / 2); }
+}
+@container (width < 280px) {
+  .field-box { flex-basis: 100%; }
+}
+@container (width >= 710px) {
+  .fields[data-fields='5'] .field-box { flex-basis: 0; }
+}
+@container (width >= 840px) {
+  .fields[data-fields='6'] .field-box { flex-basis: 0; }
+}
 .field-box h3 {
   margin: 0 0 8px;
   font-size: 12px;
@@ -326,16 +341,17 @@ button.ghost:hover:not(:disabled) {
 .field-box .chips {
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
   gap: 5px;
 }
 .chips button {
   font-size: 11px;
-  padding: 3px 8px;
+  padding: 3px 6px;
   min-height: 0;
   border-radius: 999px;
   font-family: var(--mono);
 }
-.chips button.active {
+.field-box .chips button[aria-pressed='true'] {
   color: var(--brand);
   border-color: var(--brand);
   background: var(--accent-soft, color-mix(in srgb, var(--brand) 12%, transparent));
@@ -346,6 +362,7 @@ button.ghost:hover:not(:disabled) {
   font-family: var(--mono);
   font-size: 12px;
 }
+.field-box:focus-within h3, .field-box:focus-within h3 .mono { color: var(--brand); }
 
 /* 执行预览 */
 .panel {

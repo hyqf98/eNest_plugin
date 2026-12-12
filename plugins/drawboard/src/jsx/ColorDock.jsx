@@ -1,36 +1,56 @@
 /**
  * ColorDock —— 悬浮在画布右上角的墨色切换
- * 收起时只露一个墨点；鼠标移入（或键盘聚焦）向左展开色板，移出自动收起。
+ * 收起时只露一个墨点；鼠标移入或按下墨点向左展开色板，移出自动收起。
  * 色板取当前纸感主题的 palette；「自动」恢复跟随主题墨色。
  */
-export function ColorDock({ palette, color, themeInk, onChange }) {
-  const current = color || themeInk
+import { useRef, useState } from 'react'
+
+export function ColorDock({ palette, color, current, onChange }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef(null)
+  const pick = value => {
+    onChange(value)
+    trigger.current?.focus()
+    setOpen(false)
+  }
   return (
-    <div className="db-colordock">
-      <div className="db-colordock-panel" role="group" aria-label="墨色">
+    <div className="db-colordock"
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true) }}
+      onPointerLeave={event => { if (!event.currentTarget.querySelector(':focus-visible')) setOpen(false) }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !open) return
+        event.preventDefault()
+        trigger.current?.focus()
+        setOpen(false)
+      }}>
+      <button type="button" ref={trigger} className="db-colordock-trigger" title="墨色" aria-label="墨色"
+        aria-expanded={open} aria-controls="db-colors" onClick={() => setOpen(true)}>
+        <span className="db-colordock-dot" style={{ background: current }} />
+      </button>
+      <div id="db-colors" className="db-colordock-panel" role="group" aria-label="墨色" aria-hidden={!open}>
         <button
           type="button"
           className={`db-colordock-auto${color ? '' : ' active'}`}
           title="跟随主题墨色"
           aria-pressed={!color}
-          onClick={() => onChange(null)}
+          tabIndex={open ? 0 : -1}
+          onClick={() => pick(null)}
         >自动</button>
-        {palette.map((c) => (
+        {palette.map(swatch => (
           <button
-            key={c}
+            key={swatch}
             type="button"
-            className={`db-colordock-swatch${c === current ? ' active' : ''}`}
-            style={{ background: c }}
-            title={c}
-            aria-label={`墨色 ${c}`}
-            aria-pressed={c === current}
-            onClick={() => onChange(c === themeInk ? null : c)}
+            className={`db-colordock-swatch${swatch === color ? ' active' : ''}`}
+            style={{ background: swatch }}
+            title={swatch}
+            aria-label={`墨色 ${swatch}`}
+            aria-pressed={swatch === color}
+            tabIndex={open ? 0 : -1}
+            onClick={() => pick(swatch)}
           />
         ))}
       </div>
-      <button type="button" className="db-colordock-trigger" title="墨色（悬停展开）" aria-label="墨色（悬停展开）">
-        <span className="db-colordock-dot" style={{ background: current }} />
-      </button>
     </div>
   )
 }

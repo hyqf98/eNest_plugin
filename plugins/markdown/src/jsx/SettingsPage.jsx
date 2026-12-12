@@ -562,7 +562,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
 
           <section className="md-set-section">
             <h3>图片与 HTML 尺寸</h3>
-            <p className="md-set-hint">全局上限；单张图片可在编辑器里点击图片设置，或用 <code>![](url){'{'}width=300 height=180{'}'}</code>、HTML <code>&lt;img width&gt;</code> 覆盖。</p>
+            <p className="md-set-hint">按住 {MOD === '⌘' ? 'Option' : 'Alt'} 单击图片可单独设置尺寸。也可以用 <code>![](url){'{'}width=300 height=180{'}'}</code> 或 <code>&lt;img width&gt;</code> 指定尺寸。</p>
             <div className="md-set-grid">
               {settingNumber('imageMaxWidth', '图片最大宽度（%）', '0 = 不限', { min: 0, max: 100, step: 5 })}
               {settingNumber('imageMaxHeight', '图片最大高度（px）', '0 = 不限', { min: 0, max: 4000, step: 10 })}
@@ -601,7 +601,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
         <div className="md-settings-body">
           <section className="md-set-section">
             <h3>快捷键</h3>
-            <p className="md-set-hint">格式类快捷键在光标位于任意源码态块内时生效；Esc/{MOD}K 由壳子保留。</p>
+            <p className="md-set-hint">在正文中按快捷键或右键选择格式。清单和引用可按回车续写，在空项再按一次回车退出。</p>
             <table className="md-kbd-table">
               <tbody>
                 {SHORTCUT_GROUPS.map((group) => group.items.map(([label, keys], i) => (

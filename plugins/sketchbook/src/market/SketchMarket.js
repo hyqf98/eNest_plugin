@@ -257,13 +257,12 @@ export function createMarketView(controller) {
   scroll.addEventListener('animationcancel', finishEntry)
 
   // 视口变化会改变有效列数 → 铺法要跟着重算，所以让目录 key 也带上列数。
-  let columnsRevision = 0
-  const onResize = () => { columnsRevision += 1; if (!disposed) update(latestState) }
+  const onResize = () => { if (!disposed) update(latestState) }
   let resizeTimer
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(onResize, 140)
-  })
+  }, { signal: catalogEvents.signal })
 
   // 搜索节点只创建一次，异步结果、分类与外观变化都不能拆走输入节点/IME 会话。
   const searchInput = h('input', {
@@ -561,11 +560,18 @@ export function createMarketView(controller) {
   const dismiss = h('button', { type: 'button', class: 'sk-btn sk-btn--quiet' }, '关闭')
   dismiss.addEventListener('click', () => controller.dismissNotice(), { signal: catalogEvents.signal })
   const notice = h('div', { class: 'sk-notice', role: 'status' }, noticeText, dismiss)
-  const tabs = h('div', { class: 'sk-seg', role: 'tablist', 'aria-label': '目录视图' })
+  const tabs = h('div', { class: 'sk-tabs', role: 'tablist', 'aria-label': '目录视图' })
   const tabButtons = new Map()
   for (const [value, label] of [['catalog', '全部插件'], ['installed', '已安装']]) {
     const tab = h('button', { type: 'button', role: 'tab' }, label)
     tab.addEventListener('click', () => controller.setBasePage(value))
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      const next = event.key === 'Home' ? 'catalog' : event.key === 'End' ? 'installed' : value === 'catalog' ? 'installed' : 'catalog'
+      controller.setBasePage(next)
+      tabButtons.get(next).focus()
+    })
     tabButtons.set(value, tab)
     tabs.appendChild(tab)
   }
@@ -614,7 +620,10 @@ export function createMarketView(controller) {
     setText(installedCountNode, items.filter(item => item.installed).length)
     setText(emptyCount, items.length ? '' : ' · 目录为空')
     setText(noticeText, state.notice)
-    for (const [value, tab] of tabButtons) setAttribute(tab, 'aria-selected', seg === value)
+    for (const [value, tab] of tabButtons) {
+      setAttribute(tab, 'aria-selected', seg === value)
+      tab.tabIndex = seg === value ? 0 : -1
+    }
 
     pruneEntries(categoryChips, new Set(categories))
     reconcileChildren(chips, categories.map(name => {
@@ -906,6 +915,7 @@ export function createMarketView(controller) {
     if (disposed) return
     disposed = true
     closeDetail(false)
+    clearTimeout(resizeTimer)
     document.removeEventListener('visibilitychange', onVisibility)
     root.removeEventListener('keydown', findSearch)
     scroll.removeEventListener('animationend', finishEntry)

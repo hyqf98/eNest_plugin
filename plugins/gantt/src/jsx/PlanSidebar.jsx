@@ -67,7 +67,7 @@ export function PlanSidebar({ state, activePlan, api, onExport, askText }) {
   return (
     <aside ref={rootRef} className={`plan-sidebar${pinned || open ? ' is-open' : ''}`}>
       <button type="button" className="plan-side-handle"
-        aria-expanded={pinned || open} aria-label="展开计划列表"
+        aria-expanded={pinned || open} aria-label={pinned ? '收起计划列表' : '展开计划列表'}
         title={pinned ? '收起计划列表' : '展开计划列表（点击固定）'}
         onClick={() => setPinned(p => !p)}>
         <span className="plan-handle-glyph">▤</span>

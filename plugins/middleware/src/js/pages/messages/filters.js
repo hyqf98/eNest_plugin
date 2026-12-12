@@ -19,6 +19,22 @@ export function createFilters(s, { root, grid, viewer }) {
   const shortWindow = window.matchMedia('(max-height: 420px)')
   let optionsTouched = false
   const { filterBar, requestState, topicInput, seg, partsSel, offsetIn, timeIn, textIn, maxSel, queryButton, tailBtn, optionsButton, options } = createFilterElements(s, viewer.detailButton, shortWindow)
+  const loading = el('div', { class: 'loading-bar mw-hidden' })
+  const setPending = pending => {
+    s.queryPending = pending
+    loading.classList.toggle('mw-hidden', !pending)
+    queryButton.disabled = pending
+    tailBtn.disabled = pending || !!s.tail
+  }
+  topicInput.addEventListener('input', () => {
+    s.partitionGeneration++
+    if (s.partitioned && partsSel.options.length > 1) partsSel.replaceChildren(el('option', { value: 'all' }, '全部'))
+    if (!s.queryPending) return
+    s.queryGeneration++
+    setPending(false)
+    requestState.dataset.state = ''
+    requestState.textContent = '查询目标已修改，请重新查询。'
+  })
   topicInput.addEventListener('change', () => { if (s.partitioned) loadPartitions(topicInput.value.trim()) })
   s.modes.forEach((m, i) => seg.children[i].addEventListener('click', (e) => {
     s.locate = m
@@ -82,7 +98,7 @@ export function createFilters(s, { root, grid, viewer }) {
 
   /* —— 查询 —— */
   async function doQuery() {
-    if (s.destroyed || s.queryPending) return
+    if (s.destroyed || s.queryPending || s.tail) return
     const topic = topicInput.value.trim()
     if (!topic) { api.toast(`请先填写 ${s.label}`, 'warn'); return }
     const input = { topic, max: Number(maxSel.value), surface: s.ctx.mode }
@@ -100,9 +116,7 @@ export function createFilters(s, { root, grid, viewer }) {
       input.from = 'id'; input.messageId = textIn.value.trim()
     }
     const generation = ++s.queryGeneration
-    s.queryPending = true
-    loading.classList.remove('mw-hidden')
-    queryButton.disabled = true
+    setPending(true)
     requestState.hidden = false
     requestState.dataset.state = 'loading'
     requestState.textContent = `正在读取 ${topic}…`
@@ -110,10 +124,9 @@ export function createFilters(s, { root, grid, viewer }) {
       const res = await api.mw('messages.query', input)
       if (s.destroyed || generation !== s.queryGeneration) return
       const list = Array.isArray(res) ? res : (res?.messages ?? res?.items ?? [])
-      s.rows = list.slice(0, MAX_ROWS)
-      stampRids(s.rows)
+      s.rows = stampRids(list.slice(0, MAX_ROWS))
       grid.update(s.rows, '没有符合条件的消息')
-      requestState.textContent = s.rows.length ? `已读取 ${s.rows.length} 条` : ''
+      requestState.textContent = s.rows.length ? `${topic} · 已读取 ${s.rows.length} 条` : ''
       requestState.hidden = !s.rows.length
       requestState.dataset.state = 'complete'
       if (s.rows.length) { s.selected = s.rows[0]; grid.setSelected(s.rows[0].__rid); viewer.renderDetail(s.rows[0]) }
@@ -122,19 +135,17 @@ export function createFilters(s, { root, grid, viewer }) {
       if (s.destroyed || generation !== s.queryGeneration) return
       requestState.textContent = `读取失败：${e.message}。已有结果已保留，可重新查询。`
       requestState.dataset.state = 'error'
-    } finally { if (generation === s.queryGeneration) { s.queryPending = false; loading.classList.add('mw-hidden'); queryButton.disabled = false } }
+    } finally { if (generation === s.queryGeneration) setPending(false) }
   }
 
-  /** 查询加载条由入口挂载，查询控制器管理显隐。 */
-  let loading = el('div', { class: 'loading-bar mw-hidden' })
-  const removeQueryCommand = commands.register('mw.queryMessages', { element: root, isActive: () => !s.destroyed && !s.queryPending && s.ctx.isActive(), run: doQuery })
+  const removeQueryCommand = commands.register('mw.queryMessages', { element: root, isActive: () => !s.destroyed && !s.queryPending && !s.tail && s.ctx.isActive(), run: doQuery })
 
   s.locate = s.modes[0] ?? null
   syncLocate()
   loadTopicOptions()
 
   return {
-    filterBar, requestState, loading, topicInput, tailBtn, textIn,
+    filterBar, requestState, loading, topicInput, queryButton, tailBtn, textIn,
     topicAssist, removeQueryCommand, syncOptions, shortWindow, doQuery, loadPartitions
   }
 }

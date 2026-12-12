@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
-import { call, saveHistoryEntry, saveProgress, loadSettings, SETTINGS_DEFAULTS } from '../js/api.js'
+import { call, saveHistoryEntry, loadSettings, saveSettings, SETTINGS_DEFAULTS } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 
 const MIN_FONT = 12
@@ -34,10 +34,15 @@ export function ReaderPage({ params, onExit }) {
   const [chapterCached, setChapterCached] = useState(false)
   const [chapterCaching, setChapterCaching] = useState(false)
   const [settings, setSettings] = useState(SETTINGS_DEFAULTS)
+  const [settingsReady, setSettingsReady] = useState(false)
 
-  useEffect(() => { void loadSettings().then(s => setSettings(prev => ({ ...prev, ...s }))).catch(() => {}) }, [])
+  useEffect(() => { void loadSettings().then(setSettings).catch(() => {}).finally(() => setSettingsReady(true)) }, [])
 
   const scrollRef = useRef(null)
+  const requestRef = useRef(0)
+  const resume = useRef(Math.max(0, Math.min(100, Number(info?.resumeOffset) || 0)))
+  const position = useRef(null)
+  const exiting = useRef(false)
   const hideTimers = useRef({ outline: null, tools: null })
   const fontRef = useRef(settings.fontSize)
   fontRef.current = settings.fontSize
@@ -49,20 +54,26 @@ export function ReaderPage({ params, onExit }) {
 
   /* ---------------- 章节加载 ---------------- */
   const loadChapter = useCallback(async (targetCh, title) => {
+    const request = ++requestRef.current
+    position.current = null
     setLoading(true); setError(''); setParagraphs([])
     try {
       const result = await call('book.content', [sourceKey, bookId, targetCh, title ?? ''])
+      if (request !== requestRef.current) return
       setParagraphs(result.paragraphs)
       setLoading(false)
-      scrollRef.current?.scrollTo({ top: 0 })
     } catch (e) {
+      if (request !== requestRef.current) return
       notifyError(e)
       setError('章节加载失败，可点击重试')
       setLoading(false)
     }
   }, [sourceKey, bookId])
 
-  useEffect(() => { void loadChapter(chId, chTitle) }, [chId, loadChapter])
+  useEffect(() => {
+    void loadChapter(chId, chTitle)
+    return () => { requestRef.current++ }
+  }, [chId, chTitle, loadChapter])
 
   // 设置开启「自动缓存」时，阅读的章节后台静默离线
   useEffect(() => {
@@ -89,7 +100,6 @@ export function ReaderPage({ params, onExit }) {
         lastChTitle: currentChapterTitle,
         lastOffset: pct,
       })
-      await saveProgress(sourceKey, bookId, { chId, chTitle: currentChapterTitle, offset: pct })
     } catch (error) {
       // 进度写失败用户只会发现「重开退回上次位置」，留一条便于判断是存储还是源数据问题。
       logWarn('progress', `阅读进度保存失败 ${bookId}/${chId}: ${errorText(error)}`)
@@ -99,18 +109,39 @@ export function ReaderPage({ params, onExit }) {
   // 滚动位置 → 进度百分比；防抖写历史
   useEffect(() => {
     const el = scrollRef.current
-    if (!el || !paragraphs.length) return
+    if (!el || !paragraphs.length || !settingsReady) return
+    const request = requestRef.current
     let timer = null
     const onScroll = () => {
+      if (request !== requestRef.current || !el.clientHeight) return
       const max = el.scrollHeight - el.clientHeight
       const pct = max > 0 ? Math.min(100, Math.round(el.scrollTop / max * 100)) : 100
+      position.current = pct
       setProgressPct(pct)
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void recordProgress(pct), 1200)
+      timer = setTimeout(() => { if (request === requestRef.current) void recordProgress(pct) }, 1200)
     }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => { el.removeEventListener('scroll', onScroll); if (timer) clearTimeout(timer) }
-  }, [paragraphs, recordProgress])
+    const observer = new ResizeObserver(() => {
+      if (request !== requestRef.current || !el.clientHeight || !el.clientWidth) return
+      observer.disconnect()
+      const pct = resume.current
+      el.scrollTop = (el.scrollHeight - el.clientHeight) * pct / 100
+      position.current = pct
+      setProgressPct(pct)
+      el.addEventListener('scroll', onScroll, { passive: true })
+      void recordProgress(pct)
+    })
+    observer.observe(el)
+    return () => { observer.disconnect(); el.removeEventListener('scroll', onScroll); if (timer) clearTimeout(timer) }
+  }, [paragraphs, recordProgress, settingsReady])
+
+  const exit = async () => {
+    if (exiting.current) return
+    exiting.current = true
+    requestRef.current++
+    if (position.current !== null) await recordProgress(position.current)
+    onExit()
+  }
 
   /* ---------------- 字号：⌘/Ctrl+滚轮 ---------------- */
   useEffect(() => {
@@ -178,11 +209,17 @@ export function ReaderPage({ params, onExit }) {
 
   /* ---------------- 键盘 ---------------- */
   const goCh = useCallback((target) => {
-    if (target) { setChId(target.id); setChTitle(target.title); setProgressPct(0) }
-  }, [])
+    if (!target || target.id === chId || exiting.current) return
+    requestRef.current++
+    if (position.current !== null) void recordProgress(position.current)
+    position.current = null
+    resume.current = 0
+    setLoading(true); setParagraphs([])
+    setChId(target.id); setChTitle(target.title); setProgressPct(0)
+  }, [chId, recordProgress])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') { void recordProgress(progressPct); onExit() }
+      if (e.key === 'Escape') void exit()
       else if (e.key === 'ArrowLeft') goCh(prevCh)
       else if (e.key === 'ArrowRight') goCh(nextCh)
     }
@@ -327,7 +364,7 @@ export function ReaderPage({ params, onExit }) {
           </button>
         </div>
         <div className="nh-dock-tools">
-          <button className="pk-btn pk-btn-sm" onClick={() => { void recordProgress(progressPct); onExit() }}>退出阅读</button>
+          <button className="pk-btn pk-btn-sm" onClick={() => void exit()}>退出阅读</button>
           <button className="pk-iconbtn pk-iconbtn--sm" disabled={!prevCh} onClick={() => goCh(prevCh)} aria-label="上一章" title="上一章"
             dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
           <button className="pk-iconbtn pk-iconbtn--sm" disabled={!nextCh} onClick={() => goCh(nextCh)} aria-label="下一章" title="下一章"

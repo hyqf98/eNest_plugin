@@ -51,16 +51,19 @@ export function encodeDataUrl(bytes, mime = "application/octet-stream") {
 
 /** 解析 Data URL：返回 mime、是否 base64、字节大小；非 base64（URL 编码）时返回解码文本。 */
 export function parseDataUrl(text) {
-  const match = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/.exec(String(text ?? "").trim());
+  const match = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/i.exec(String(text ?? "").trim());
   if (!match) throw new Error("不是合法的 Data URL（data:类型;base64,内容）");
-  const mime = match[1] || "text/plain";
+  const mime = match[1].trim().toLowerCase() || "text/plain";
+  if (!/^[\w.+-]+\/[\w.+-]+$/.test(mime)) throw new Error("请检查 Data URL 的文件类型");
   const params = match[2].split(";").slice(1).map((p) => p.trim().toLowerCase());
   if (!params.includes("base64")) {
     const decoded = decodeURIComponent(match[3]);
     return { mime, base64: false, size: encoder.encode(decoded).length, text: decoded };
   }
   const clean = match[3].replace(/\s/g, "");
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) throw new Error("Data URL 的 base64 段不合法");
+  if (params.at(-1) !== "base64" || params.indexOf("base64") !== params.length - 1 ||
+      !/^[A-Za-z0-9+/]*={0,2}$/.test(clean) || clean.length % 4 === 1 ||
+      (clean.includes("=") && clean.length % 4 !== 0)) throw new Error("请检查 Data URL 的 Base64 内容和末尾填充");
   const binary = atob(clean);
   return { mime, base64: true, size: binary.length };
 }
@@ -74,7 +77,7 @@ const EXT_MIMES = Object.fromEntries(Object.entries(MIME_EXTS).map(([m, e]) => [
 
 /** Data URL 保存时的默认扩展名（未知类型回落 bin）。 */
 export function mimeToExt(mime) {
-  if (MIME_EXTS[mime]) return MIME_EXTS[mime];
+  if (Object.hasOwn(MIME_EXTS, mime)) return MIME_EXTS[mime];
   const short = String(mime ?? "").split("/")[1];
   return short && /^[a-z0-9]{1,8}$/i.test(short) ? short : "bin";
 }
@@ -96,6 +99,25 @@ export const MODES = {
   query: "URL 参数",
   dataurl: "Data URL",
 };
+
+function checkTextSize(text) {
+  if (encoder.encode(text).length > 2 * 1024 * 1024)
+    throw new Error("单次最多处理 2 MB 文本");
+}
+
+export function decodeDataUrl(text) {
+  checkTextSize(text);
+  const info = parseDataUrl(text);
+  const extension = mimeToExt(info.mime);
+  const output = info.base64
+    ? `${info.mime} · ${info.size} B（base64）\n\n可另存为 .${extension} 文件`
+    : `${info.mime} · ${info.size} B（URL 编码）\n\n${info.text}`;
+  const dataUrl = info.base64
+    ? `data:${info.mime};base64,${text.slice(text.indexOf(",") + 1).replace(/\s/g, "")}`
+    : `data:${info.mime},${encodeURIComponent(info.text)}`;
+  return { output, file: { name: `dataurl.${extension}`, dataUrl } };
+}
+
 export function convert(
   text,
   mode,
@@ -103,8 +125,8 @@ export function convert(
   { strictUtf8 = true } = {},
 ) {
   const decode = direction === "decode";
-  if (encoder.encode(text).length > 2 * 1024 * 1024)
-    throw new Error("单次最多处理 2 MB 文本");
+  if (mode === "dataurl" && decode) return decodeDataUrl(text).output;
+  checkTextSize(text);
   if (mode === "base64" || mode === "base64url")
     return decode
       ? decodeBase64(text, mode === "base64url", strictUtf8)
@@ -207,14 +229,7 @@ export function convert(
     return new URLSearchParams(pairs).toString();
   }
   if (mode === "dataurl") {
-    if (!decode) {
-      // 文本 → Data URL（URL 编码形态，体积小且可读）
-      return "data:text/plain;charset=utf-8," + encodeURIComponent(text);
-    }
-    const info = parseDataUrl(text);
-    if (!info.base64)
-      return `${info.mime} · ${info.size} B（URL 编码）\n\n${info.text}`;
-    return `${info.mime} · ${info.size} B（base64）\n\n头部可另存为 .${mimeToExt(info.mime)} 文件`;
+    return "data:text/plain;charset=utf-8," + encodeURIComponent(text);
   }
   throw new Error("未知编解码模式");
 }
@@ -234,11 +249,11 @@ function sniffInvalidIndex(text, mode, direction) {
   if (mode === "hex") {
     const body = text.replace(/^0x/i, "");
     const bad = body.search(/[^0-9a-f\s]/i);
-    if (bad !== -1) return bad;
+    if (bad !== -1) return bad + text.length - body.length;
     return 0;
   }
   if (mode === "base64" || mode === "base64url") {
-    const alphabet = mode === "base64url" ? /[^A-Za-z0-9_=-]/ : /[^A-Za-z0-9+/=]/;
+    const alphabet = mode === "base64url" ? /[^A-Za-z0-9_=\s-]/ : /[^A-Za-z0-9+/=\s]/;
     const bad = text.search(alphabet);
     return bad === -1 ? 0 : bad;
   }
@@ -265,18 +280,26 @@ export function convertLines(text, mode, direction, options) {
 /* ── 最近转换记录（storage 向后兼容：旧值或损坏值一律静默重置）── */
 export const HISTORY_KEY = "codec_history_v1";
 export const HISTORY_MAX = 24;
+export const HISTORY_TEXT_LIMIT = 4000;
 export function normalizeHistory(value) {
   const source = Array.isArray(value) ? value : [];
   const seen = new Set();
   const rows = [];
   for (const row of source) {
     if (!row || typeof row !== "object") continue;
-    if (!MODES[row.mode] || (row.direction !== "encode" && row.direction !== "decode")) continue;
+    if (!Object.hasOwn(MODES, row.mode) || (row.direction !== "encode" && row.direction !== "decode")) continue;
     if (typeof row.text !== "string" || !row.text) continue;
     if (typeof row.at !== "number" || !Number.isFinite(row.at)) continue;
-    if (seen.has(row.at + "|" + row.mode + "|" + row.direction + "|" + row.text)) continue;
-    seen.add(row.at + "|" + row.mode + "|" + row.direction + "|" + row.text);
-    rows.push({ text: row.text.slice(0, 4000), mode: row.mode, direction: row.direction, at: row.at });
+    const text = row.text.slice(0, HISTORY_TEXT_LIMIT);
+    const key = [row.at, row.mode, row.direction, row.source, row.batch, text].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entry = { text, mode: row.mode, direction: row.direction, at: row.at };
+    if (row.source === "input") {
+      entry.source = "input";
+      entry.batch = row.batch === true;
+    }
+    rows.push(entry);
   }
   return rows.sort((a, b) => b.at - a.at).slice(0, HISTORY_MAX);
 }

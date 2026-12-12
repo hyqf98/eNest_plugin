@@ -132,11 +132,13 @@
       const [rawProfiles, rawGroups, rawRecent, rawUi] = await Promise.all([
         get(KEYS.profiles, []), get(KEYS.groups, []), get(KEYS.recent, []), get(KEYS.ui, {})
       ])
+      const groups = (Array.isArray(rawGroups) ? rawGroups : []).map(normalizeGroup).filter(Boolean)
+      const selectedGroupId = groups.some(group => group.id === rawUi?.selectedGroupId) ? rawUi.selectedGroupId : ''
       state = {
         profiles: (Array.isArray(rawProfiles) ? rawProfiles : []).map(normalizeProfile).filter(Boolean),
-        groups: (Array.isArray(rawGroups) ? rawGroups : []).map(normalizeGroup).filter(Boolean),
+        groups,
         recent: (Array.isArray(rawRecent) ? rawRecent : []).map(normalizeRecent).filter(Boolean).sort((a, b) => b.when - a.when).slice(0, RECENT_MAX),
-        ui: { selectedGroupId: rawUi?.selectedGroupId || '', search: rawUi?.search || '' }
+        ui: { selectedGroupId, search: rawUi?.search || '' }
       }
       notify()
       return state
@@ -144,7 +146,18 @@
 
     const persist = (key, value) => api()?.storage?.set?.(key, value).catch?.(() => {}) ?? Promise.resolve()
 
-    async function saveProfiles() { await persist(KEYS.profiles, state.profiles.map(sanitizeProfile)) ; notify() }
+    async function saveProfiles(profiles = state.profiles) {
+      const storage = api()?.storage
+      const value = profiles.map(sanitizeProfile)
+      if (storage?.commit) {
+        await storage.commit([{ op: 'set', key: KEYS.profiles, value }])
+      } else {
+        if (!storage?.set || await storage.set(KEYS.profiles, value) === false) throw new Error('连接资料保存失败，请重试。')
+        await storage.flush?.()
+      }
+      state.profiles = profiles
+      notify()
+    }
     async function saveGroups() { await persist(KEYS.groups, state.groups) ; notify() }
     async function saveRecent() { await persist(KEYS.recent, state.recent) }
     async function saveUi() { await persist(KEYS.ui, state.ui) }
@@ -163,17 +176,17 @@
           throw new Error('密码保存失败：' + (err?.message || err))
         }
       }
-      const index = state.profiles.findIndex(p => p.id === next.id)
-      if (index >= 0) state.profiles[index] = next
-      else state.profiles.push(next)
-      await saveProfiles()
+      const profiles = [...state.profiles]
+      const index = profiles.findIndex(p => p.id === next.id)
+      if (index >= 0) profiles[index] = next
+      else profiles.push(next)
+      await saveProfiles(profiles)
       return next
     }
 
     async function removeProfile(id) {
-      state.profiles = state.profiles.filter(p => p.id !== id)
+      await saveProfiles(state.profiles.filter(profile => profile.id !== id))
       if (state.profiles.length === 0) state.recent = state.recent.filter(r => r.profileId !== id)
-      await saveProfiles()
       await saveRecent()
     }
 

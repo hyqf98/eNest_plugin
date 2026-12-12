@@ -26,7 +26,7 @@ export function localInputValue(ts) {
 
 /** 给每行打上稳定 rowKey（messageId|offset|timestamp|序号） */
 export function stampRids(list) {
-  list.forEach((m, i) => { m.__rid = `${m.messageId ?? ''}|${m.offset ?? ''}|${m.timestamp ?? ''}|${i}` })
+  return list.map((message, index) => ({ ...message, __rid: `${message.messageId ?? ''}|${message.offset ?? ''}|${message.timestamp ?? ''}|${index}` }))
 }
 
 /** 创建页面状态；partitioned / routesToQueue / modes 由驱动 ui 描述推导，整页只算一次 */

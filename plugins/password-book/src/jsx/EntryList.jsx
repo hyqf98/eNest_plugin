@@ -34,11 +34,11 @@ function initial(entry) {
  * 列表。selectedId 高亮；onActivate 是「主操作」（Shell=打开抽屉，Quick=复制密码）。
  * 行内不再放编辑/删除按钮：Shell 的操作在抽屉里，Quick 不编辑。
  */
-export function EntryList({ entries, selectedId, onActivate, onHover }) {
+export function EntryList({ entries, selectedId, onActivate, onHoverIndex }) {
   if (!entries.length) return null
   return (
     <div className="pb-list" role="listbox" aria-label="密码条目">
-      {entries.map((entry) => (
+      {entries.map((entry, index) => (
         <button
           type="button"
           key={entry.id}
@@ -46,7 +46,7 @@ export function EntryList({ entries, selectedId, onActivate, onHover }) {
           aria-selected={entry.id === selectedId}
           className={'pb-row' + (entry.id === selectedId ? ' active' : '')}
           onClick={() => onActivate(entry)}
-          onMouseEnter={onHover ? () => onHover(entry) : undefined}
+          onPointerMove={onHoverIndex && entry.id !== selectedId ? () => onHoverIndex(index) : undefined}
           title={`${entry.title}${entry.site ? ` · ${entry.site}` : ''}`}
         >
           <span className="pb-row-avatar" aria-hidden="true">{initial(entry)}</span>

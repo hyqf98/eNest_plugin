@@ -28,7 +28,7 @@ import { resetFontCache } from '../js/measure.mjs'
 import { logInfo, logWarn, logError, errorText } from '@enest/plugin-kit/log'
 
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
-const { Button, SettingsGear } = UI
+const { Button, PromptDialog, SettingsGear } = UI
 
 const LAYOUTS = [['mindmap', '导图', MindmapIcon], ['outline', '大纲', OutlineIcon]]
 const PREFS_KEY = 'mindmap.prefs.v1'

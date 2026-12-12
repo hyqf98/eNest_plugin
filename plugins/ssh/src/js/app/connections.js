@@ -147,6 +147,7 @@ export async function connectProfile(profile, opts) {
     if (!ownsConnection()) return null
     s.status = 'disconnected'
     s.error = api.friendlyConnectError(e)
+    window.dispatchEvent(new Event('ssh-workspace-change'))
     s.term && s.term.writeln('\x1b[31m[SSH]\x1b[0m ' + s.error + '\r\n')
     toast(s.error, 'error')
   }

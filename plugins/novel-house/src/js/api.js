@@ -15,41 +15,55 @@ export const call = (method, args = [], opts = {}) =>
 /* ---------------- 历史（前端直用 storage KV） ---------------- */
 const HISTORY_KEY = 'history'
 const HISTORY_MAX = 200
+let historyWrites = Promise.resolve()
 
 export async function loadHistory() {
+  await historyWrites
+  return readHistory().catch(() => [])
+}
+async function readHistory() {
   const enest = window.enest || window.zapi
   if (!enest?.storage?.get) return []
-  const value = await enest.storage.get(HISTORY_KEY).catch(() => null)
+  const value = await enest.storage.get(HISTORY_KEY)
   return Array.isArray(value) ? value : []
 }
-export async function saveHistoryEntry(entry) {
+function queueHistoryWrite(operation) {
+  const write = historyWrites.then(operation)
+  historyWrites = write.catch(() => {})
+  return write
+}
+export function saveHistoryEntry(entry) {
+  return queueHistoryWrite(() => persistHistoryEntry(entry))
+}
+async function persistHistoryEntry(entry) {
   const enest = window.enest || window.zapi
   if (!enest?.storage?.commit) return
   const id = `${entry.sourceKey}::${entry.bookId}`
-  const list = await loadHistory()
+  const list = await readHistory()
   const { historyLimit } = await loadSettings()
-  const next = [
-    { ...entry, at: Date.now() },
-    ...list.filter(h => `${h.sourceKey}::${h.bookId}` !== id),
-  ].slice(0, historyLimit || HISTORY_MAX)
+  const sameBook = item => item.sourceKey === entry.sourceKey && item.bookId === entry.bookId
+  const updated = { ...list.find(sameBook), ...entry, at: Date.now() }
+  const next = [updated, ...list.filter(item => !sameBook(item))].slice(0, historyLimit || HISTORY_MAX)
+  if (entry.lastChId == null) return enest.storage.commit([{ op: 'set', key: HISTORY_KEY, value: next }])
   // 历史 + 进度一次原子提交（标准 storage.commit，FULL WAL 回执）
   const all = await loadProgressAll()
-  all[id] = { chId: entry.lastChId ?? all[id]?.chId ?? '', chTitle: entry.lastChTitle ?? all[id]?.chTitle ?? '', offset: entry.lastOffset ?? all[id]?.offset ?? 0, at: Date.now() }
+  all[id] = { chId: entry.lastChId, chTitle: entry.lastChTitle, offset: entry.lastOffset, at: updated.at }
   await enest.storage.commit([
     { op: 'set', key: HISTORY_KEY, value: next },
-    { op: 'set', key: PROGRESS_KEY, value: all },
+    { op: 'set', key: PROGRESS_KEY, value: limitProgress(all) },
   ])
 }
-export async function removeHistoryEntry(sourceKey, bookId) {
-  const enest = window.enest || window.zapi
-  if (!enest?.storage?.commit) return
-  const list = await loadHistory()
-  await enest.storage.commit([
-    { op: 'set', key: HISTORY_KEY, value: list.filter(h => !(h.sourceKey === sourceKey && h.bookId === bookId)) },
-  ])
+export function removeHistoryEntry(sourceKey, bookId) {
+  return queueHistoryWrite(async () => {
+    const enest = window.enest || window.zapi
+    if (!enest?.storage?.commit) return
+    const list = await readHistory()
+    const remaining = list.filter(item => !(item.sourceKey === sourceKey && item.bookId === bookId))
+    await enest.storage.commit([{ op: 'set', key: HISTORY_KEY, value: remaining }])
+  })
 }
-export async function clearHistory() {
-  await call('history.clear')
+export function clearHistory() {
+  return queueHistoryWrite(() => call('history.clear'))
 }
 
 /* ---------------- 阅读进度（单独 KV，按书记录章节与滚动偏移） ---------------- */
@@ -57,24 +71,18 @@ const PROGRESS_KEY = 'reading.progress'
 async function loadProgressAll() {
   const enest = window.enest || window.zapi
   if (!enest?.storage?.get) return {}
-  const value = await enest.storage.get(PROGRESS_KEY).catch(() => null)
+  const value = await enest.storage.get(PROGRESS_KEY)
   return value && typeof value === 'object' ? value : {}
 }
 export async function loadProgress() {
-  return loadProgressAll()
+  await historyWrites
+  return loadProgressAll().catch(() => ({}))
 }
-export async function saveProgress(sourceKey, bookId, progress) {
-  const enest = window.enest || window.zapi
-  if (!enest?.storage?.set) return
-  const all = await loadProgressAll()
-  all[`${sourceKey}::${bookId}`] = { ...progress, at: Date.now() }
+function limitProgress(all) {
   const entries = Object.entries(all)
-  if (entries.length > 300) {
-    entries.sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))
-    await enest.storage.set(PROGRESS_KEY, Object.fromEntries(entries.slice(0, 300)))
-    return
-  }
-  await enest.storage.set(PROGRESS_KEY, all)
+  if (entries.length <= 300) return all
+  entries.sort((left, right) => (right[1].at ?? 0) - (left[1].at ?? 0))
+  return Object.fromEntries(entries.slice(0, 300))
 }
 
 /* ---------------- 搜索历史 ---------------- */

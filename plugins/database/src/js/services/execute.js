@@ -116,6 +116,7 @@ export async function execute({ mode = 'current', explain = false } = {}) {
     sessionKey = await ensureConsoleConnected(context)
     if (!contextValid(context)) throw new Error('查询上下文已失效')
     state.runtime.activeQuery.sessionKey = sessionKey
+    rt.ui.renderPrimaryAction()
     const req = {
       sessionKey,
       executionId,
@@ -189,15 +190,21 @@ export async function execute({ mode = 'current', explain = false } = {}) {
   } finally {
     state.runtime.executing = false
     state.runtime.activeQuery = null
+    rs.revealOnActivate = state.ui.bottomHidden && !!rs.tabs.length
     rt.ui.renderToolbar()
     if (currentEditor()?.id === ed.id) { rt.ui.renderResultTabs(); rt.ui.syncDockFromGrid(); rt.ui.renderRightPanel() }
     rt.ui.renderEditorTabs()
   }
 }
 
+export function canCancelQuery() {
+  const task = state.runtime.activeQuery
+  return task?.kind === 'query' && !!task.sessionKey && task.tabId === activeWorkspaceTab()?.id && !quickDesktopPreview()
+}
+
 export async function cancelQuery() {
   try {
-    if (!state.runtime.activeQuery?.sessionKey || state.runtime.activeQuery.kind !== 'query') return
+    if (!canCancelQuery()) return
     await DbHost.cancel(state.runtime.activeQuery)
     rt.ui.showLocalToast('已请求取消', 'info')
   } catch (e) {

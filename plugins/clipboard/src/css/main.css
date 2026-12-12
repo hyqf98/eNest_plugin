@@ -91,8 +91,10 @@ html[data-mode="quick"] .capability{flex:1;justify-content:space-between}
 
 @media(max-width:640px){
   .selection-bar{flex-wrap:wrap}
-  .filters{padding:0 6px}
-  .filters #types{gap:0}
+  .filters{padding:0 6px;gap:5px}
+  .filters .grow{display:none}
+  .filters .filter-search{flex:1;min-width:0}
+  .filters #types{gap:0;flex:none}
   .filters #types button{padding-left:9px;padding-right:9px}
 }
 

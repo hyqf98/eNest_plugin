@@ -215,15 +215,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 /* select 已由 kit 升级为 .pk-select/.pk-select-trigger（外观走 kit），此处只管布局与宽度 */
 .nk-select { max-width: 100%; min-width: 0; }
 .nk-row > .nk-select { flex: none; }
+.nk-request { container: request / inline-size; }
+.nk-address .pk-select-trigger { min-width: 0; width: 86px; }
+.nk-request > .nk-seg { margin-block: 8px; max-width: 100%; }
+.nk-request .nk-empty { padding-block: 8px; }
 .nk-assert .pk-select { min-width: 0; max-width: 100%; }
-.nk-assert .pk-select-trigger { width: 100%; }
+.nk-assert .pk-select-trigger { min-width: 0; width: 100%; }
 .nk-loop .pk-select { max-width: 200px; }
 .nk-check { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--text-2, #666c70); white-space: nowrap; }
 
 /* KV 编辑行 */
-.nk-kv { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto auto; gap: 4px; align-items: center; }
+.nk-kv { display: grid; grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) auto; gap: 6px; align-items: center; }
 .nk-kv + .nk-kv { margin-top: 4px; }
-.nk-kv input { padding: 4px 6px; font-size: 12px; }
+.nk-kv .nk-input { padding: 4px 6px; font-size: 12px; }
+.nk-kv input[type='checkbox'] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.nk-kv:has(input:not(:checked)[type='checkbox']) .nk-input { color: var(--text-3); }
 .nk-kv .del { border: 0; background: transparent; color: var(--text-3, #82888b); padding: 2px 6px; border-radius: 3px; min-width: 22px; min-height: 22px; transition: color var(--speed), background-color var(--speed); }
 .nk-kv .del:hover { color: var(--danger, #c54f46); background: var(--danger-soft); }
 .nk-kv-add { margin-top: 4px; }
@@ -323,8 +329,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 /* 断言表 */
 .nk-asserts { display: flex; flex-direction: column; gap: 4px; }
 .nk-assert {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
-  gap: 4px; align-items: center;
+  display: grid; grid-template-columns: 152px minmax(0, 1fr) auto auto;
+  gap: 6px; align-items: center;
+}
+@container request (max-width: 350px) {
+  .nk-assert { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .nk-assert .nk-input { grid-row: 2; grid-column: 1 / -1; }
+  .nk-request .nk-seg button { padding-inline: 6px; white-space: nowrap; }
+}
+@container request (max-width: 300px) {
+  .nk-address { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .nk-address .pk-select-trigger { width: 100%; }
+  .nk-address .nk-input { grid-row: 2; grid-column: 1 / -1; }
 }
 .nk-assert .res { width: 52px; text-align: center; font-size: 11px; padding: 1px 0; border-radius: 999px; }
 .nk-assert .del { border: 0; background: transparent; color: var(--text-3, #82888b); padding: 2px 6px; border-radius: 3px; min-width: 22px; min-height: 22px; transition: color var(--speed), background-color var(--speed); }
@@ -377,9 +393,11 @@ dialog#dlg::backdrop { background: rgba(16, 24, 36, 0.4); }
 .nk-top .nk-collections-toggle { display: none; }
 @container net-workbench (max-width: 820px) {
   .nk-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(180px, 1fr); overflow-y: auto; }
+  .nk-split:has(.nk-request) { grid-template-rows: minmax(236px, 1.3fr) minmax(146px, 1fr); }
   .nk-top .nk-collections-toggle { display: inline-flex; }
   .nk-split:not([data-collections-open]) .nk-col-tree { display: none; }
   .nk-split[data-collections-open] { grid-template-rows: minmax(120px, 155px); }
+  .nk-split[data-collections-open]:has(.nk-request) { grid-template-rows: minmax(120px, 155px) minmax(236px, 1.3fr) minmax(146px, 1fr); }
   .nk-split .nk-session { grid-column: auto; }
 }
 :root[data-mode='quick'] .pk-appearance[data-plugin='net-kit'] .nk { --workbench-gap: 8px; --workbench-row: 24px; }
@@ -392,8 +410,17 @@ dialog#dlg::backdrop { background: rgba(16, 24, 36, 0.4); }
 
 .nk { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); container: net-workbench / inline-size; }
 @media (max-width: 740px) {
-  .nk-top, .nk-foot { flex-wrap: wrap; }
+  .nk-top { flex-wrap: wrap; padding: 5px 8px; gap: 5px; }
+  .nk-env { flex: 1 1 72px; min-width: 0; }
+  .nk-env .pk-select, .nk-env .pk-select-trigger { width: 100%; min-width: 0; }
+  .nk-env .pk-select-trigger { padding-inline: 7px; gap: 4px; }
+  .nk-top .nk-collections-toggle { min-height: 28px; }
   .nk-modes { max-width: 100%; overflow-x: auto; }
-  .nk-modes button { white-space: nowrap; }
-  .nk-foot-hint { overflow-wrap: anywhere; }
+  .nk-modes button { white-space: nowrap; padding-inline: 8px; }
+  .nk-foot { flex-wrap: nowrap; }
+}
+@media (max-height: 360px) {
+  .pk-appearance[data-plugin='net-kit'] .nk { --workbench-row: 22px; --workbench-gap: 5px; }
+  .nk-foot, .nk-top, .nk-card-head { padding: 3px 8px; }
+  .nk-tab-select { padding-block: 3px; }
 }

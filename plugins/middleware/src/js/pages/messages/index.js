@@ -36,13 +36,17 @@ export default {
     const tablePane = el('div', { class: 'msg-table' }, [grid.root])
 
     const filters = createFilters(s, { root, grid, viewer })
-    const tail = createTail(s, { grid, requestState: filters.requestState, tailBtn: filters.tailBtn, topicInput: filters.topicInput, textIn: filters.textIn, locateRef: () => s.locate })
+    const tail = createTail(s, { grid, viewer, ...filters, locateRef: () => s.locate })
     // 筛选条「开始监听」按钮经 s.startTail 延迟绑定到 tail 控制器
     s.startTail = tail.startTail
 
     const { api } = s.ctx
     root.append(tail.liveBar, filters.filterBar, filters.requestState, filters.loading, el('div', { class: 'msg-split' }, [tablePane, viewer.viewer]))
-    api.session.get('messages.topic').then(topic => { if (topic && !s.destroyed) { filters.topicInput.value = topic; if (s.partitioned) filters.loadPartitions(topic) } })
+    api.session.get('messages.topic').then(topic => {
+      if (!topic || s.destroyed || s.partitionGeneration || filters.topicInput.value) return
+      filters.topicInput.value = topic
+      if (s.partitioned) filters.loadPartitions(topic)
+    }).catch(() => {})
     viewer.renderEmptyDetail()
 
     this.__stop = () => {

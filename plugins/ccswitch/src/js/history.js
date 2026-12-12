@@ -37,9 +37,9 @@ async function record(provider, before, targets) {
     prevModel: before?.model || '',
     changed: (before?.baseUrl || '') !== (provider.baseUrl || '') || (before?.model || '') !== (provider.model || '')
   }
-  cache.unshift(entry)
-  if (cache.length > LIMIT) cache.length = LIMIT
-  await storageSet(STORE_KEY, cache)
+  const next = [entry, ...cache].slice(0, LIMIT)
+  await storageSet(STORE_KEY, next)
+  cache = next
   return entry
 }
 

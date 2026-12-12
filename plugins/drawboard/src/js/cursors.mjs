@@ -3,6 +3,8 @@
  * 钢笔尖带热点；橡皮为空心圆随尺寸变化；canvas cursor 不能用外链，data-URI 合法。
  */
 
+import { resolveInkColor } from './theme.mjs'
+
 const svg = (w, h, body) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`
 
 /** 钢笔尖：笔尖朝左下，热点 (2, h-2) */
@@ -52,8 +54,8 @@ export function grabCursor() {
 
 export function toolCursor(tool, settings, theme) {
   switch (tool) {
-    case 'pen': return penCursor(settings.color || theme.ink).cursor
-    case 'highlighter': return highlighterCursor(theme.highlighter).cursor
+    case 'pen': return penCursor(resolveInkColor(settings, theme, tool)).cursor
+    case 'highlighter': return highlighterCursor(resolveInkColor(settings, theme, tool)).cursor
     case 'eraser': return eraserCursor(settings.eraserSize * (settings._zoom || 1)).cursor
     case 'rect': case 'ellipse': case 'line': case 'arrow': return crossCursor().cursor
     case 'text': return textCursor().cursor

@@ -21,7 +21,6 @@ let layoutFrame = 0
 let composing = false
 let pendingQuery = null
 let focusRequest = null
-let columns = 1
 let lastLayout = ''
 let lastAppearance = ''
 let lastItems = ''
@@ -67,7 +66,7 @@ const filters = h('nav', { class: 'skq-filters', 'aria-label': '搜索类型' })
 const filterButtons = FILTERS.map(([kind, label]) => {
   const control = h('button', {
     type: 'button', 'aria-pressed': String(kind === null),
-    onClick: () => { void act({ type: 'filter', kind }) },
+    onClick: () => actFromList({ type: 'filter', kind }),
   }, label)
   filters.appendChild(control)
   return control
@@ -78,7 +77,7 @@ const resultContent = h('div', { class: 'skq-result-content' })
 const results = h('main', { id: 'skq-results', class: 'skq-results', role: 'listbox', 'aria-label': '启动项', 'aria-busy': 'true' }, resultContent)
 const more = h('button', {
   type: 'button', class: 'skq-more', 'aria-controls': 'skq-results', hidden: true,
-  onClick: () => { if (snapshot) void act({ type: 'expand', expanded: !snapshot.expanded }) },
+  onClick: () => { if (snapshot) actFromList({ type: 'expand', expanded: !snapshot.expanded }) },
 })
 const market = button('去插件市场', 'layers', () => { void act({ type: 'open-market' }) }, 'skq-market')
 const keys = h('span', { class: 'skq-keys' }, '↑ ↓ / Tab 选择')
@@ -178,7 +177,8 @@ function createItemView(item) {
   const events = new AbortController()
   const view = { item, card, events, glyph: undefined }
   const current = () => !disposed && !snapshot?.plugin && currentItems.get(view.item.id)
-  card.addEventListener('mouseenter', () => {
+  card.addEventListener('pointermove', event => {
+    if (!event.movementX && !event.movementY) return
     const entry = current()
     if (entry && !snapshot.busy && snapshot.selectedId !== entry.id) void act({ type: 'select', id: entry.id })
   }, { signal: events.signal })
@@ -266,10 +266,15 @@ function renderItems(state) {
 }
 
 function focusSearch(request) {
-  if (!snapshot || composing) { focusRequest = request; return }
+  if (!snapshot || snapshot.plugin || composing) { focusRequest = request; return }
   focusRequest = null
   input.focus({ preventScroll: true })
   if (request.selectAll) input.select()
+}
+
+function actFromList(action) {
+  void act(action)
+  focusSearch({ selectAll: false })
 }
 
 function acceptState(state) {
@@ -343,7 +348,7 @@ function acceptState(state) {
     })
     if (active) {
       setAttribute(input, 'aria-activedescendant', active.id)
-      if (previousSelected !== state.selectedId) active.scrollIntoView({ block: 'nearest' })
+      if (previousSelected !== state.selectedId) queueLayout()
     } else setAttribute(input, 'aria-activedescendant', null)
     setProperty(more, 'hidden', !state.expanded && state.hiddenCount === 0)
     setProperty(more, 'disabled', state.busy)
@@ -373,10 +378,15 @@ function queueLayout() {
     layoutFrame = 0
     const width = surface.clientWidth
     if (!width || !snapshot) return
-    columns = Math.max(1, Math.min(8, Math.floor((width - 24 + 10) / 134)))
+    const columns = Math.max(1, Math.min(width <= 420 ? 2 : 8, Math.floor((width - 24 + 10) / 134)))
     setStyle(surface, '--skq-columns', columns)
+    if (!snapshot.plugin && snapshot.selectedId) {
+      itemViews.get(snapshot.selectedId)?.card.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
+    }
     // 测量内层自然高度，不能用已被宿主 clamp 的视口高度反推所需尺寸。
-    const height = snapshot.plugin ? 64 : Math.max(64, Math.min(545, Math.ceil(64 + filters.offsetHeight + status.offsetHeight + error.offsetHeight + resultContent.scrollHeight + footer.offsetHeight)))
+    const naturalHeight = snapshot.plugin ? 64 : [bar, filters, status, error, resultContent, footer]
+      .reduce((total, node) => total + node.getBoundingClientRect().height, 0)
+    const height = Math.max(64, Math.min(545, Math.ceil(naturalHeight)))
     const slot = !pluginGrip.hidden && pluginGrip.getBoundingClientRect()
     const position = slot && slot.width ? { x: Math.round(slot.left), y: Math.round(slot.top) } : undefined
     const key = `${columns}:${height}:${position?.x ?? ''}:${position?.y ?? ''}`

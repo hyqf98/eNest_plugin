@@ -12,7 +12,7 @@ import { Button } from './ui/index'
 import { backend, host, onBackendExit } from './js/api'
 import { buildExportPlan, canStreamCopy } from './js/export/plan'
 import { chooseDestination, probeWebEncoders, startExport, type ExportOutcome, type RunningExport, type WebEncoders } from './js/exportController'
-import { timelineLength } from './js/model/clips'
+import { exportTracks } from './shared/exportTracks'
 import { openMedia, readSaved, restoreSaved, serializeProject, writeSaved } from './js/mediaSession'
 import { useEditorState } from './js/useEditorState'
 import { ExportPanel } from './jsx/ExportPanel'
@@ -168,10 +168,11 @@ export function App() {
   /* ---------- 导出 ---------- */
 
   const plan = useMemo(() => buildExportPlan(project), [project])
+  const { duration } = useMemo(() => exportTracks(plan, settings), [plan, settings])
   const fastCopy = useMemo(() => canStreamCopy(project), [project])
 
   const startExportFlow = useCallback(() => {
-    if (!media || plan.video.length + plan.audio.length === 0) return
+    if (!media || duration <= 0) return
     void (async () => {
       const destination = await chooseDestination(settings, project.name).catch(error => { fail(error, '选择保存位置失败'); return null })
       if (!destination) return
@@ -204,7 +205,7 @@ export function App() {
         setNotice({ level: 'error', text: `导出失败：${outcome.message}` })
       }
     })()
-  }, [media, plan, settings, project.name, fastCopy, status.ffmpeg, fail])
+  }, [media, duration, plan, settings, project.name, fastCopy, status.ffmpeg, fail])
 
   const cancelExportFlow = useCallback(() => { runningExport.current?.cancel() }, [])
 
@@ -277,7 +278,7 @@ export function App() {
                 onSettings={setSettings}
                 status={status}
                 canEncodeVideo={encoders.video}
-                duration={Math.max(timelineLength(project.video), timelineLength(project.audio))}
+                duration={duration}
                 fastCopy={fastCopy}
                 busy={exporting}
                 progress={progress}

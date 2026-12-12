@@ -118,6 +118,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .tree { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
 .group-head {
   display: flex;
+  width: 100%;
+  text-align: left;
   align-items: center;
   gap: 6px;
   padding: 8px 4px 4px;
@@ -126,19 +128,21 @@ button:disabled { cursor: default; opacity: 0.45; }
   cursor: pointer;
   user-select: none;
 }
+.group-head .group-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-head .count { margin-left: auto; }
 .tree-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 8px;
+  gap: 2px 6px;
   padding: 6px 8px;
   border-radius: 6px;
   cursor: pointer;
   transition: background 120ms var(--ease);
 }
 .tree-item:hover { background: var(--surface-2, #eef0f3); }
-.tree-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-item .meta { color: var(--text-3, #9aa2ac); font-size: 11px; }
+.tree-item .name, .tree-item .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-item .meta { grid-column: 1 / 4; grid-row: 2; color: var(--text-3, #9aa2ac); font-size: 11px; }
 .tree-item .proto-badge {
   font-size: 10px;
   padding: 1px 6px;
@@ -147,7 +151,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   color: var(--text-3, #9aa2ac);
 }
 .tree-item .tunnel { color: var(--text-3, #9aa2ac); font-size: 11px; }
-.tree-item .pk-row-actions { flex: none; }
+.tree-item .pk-row-actions { grid-column: 4; grid-row: 1 / 3; }
+.pk-menu .pk-menu-hint { max-width: min(34vw, 200px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .side-foot { padding: 8px; border-top: 1px solid var(--border, #d9dfe6); }
 /* select 由 kit 升级为 .pk-select（类名留在 wrapper 上）：宽度约束迁到 wrapper 与 trigger */
@@ -155,6 +160,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .side-foot .pk-select-trigger { width: 100%; }
 /* 侧栏底部下拉菜单向上翻时不受侧栏裁切影响（kit 自适应上翻；侧栏 overflow 不裁绝对定位层） */
 .side-foot .pk-select-menu { z-index: 70; }
+.side-foot .pk-select-menu, .form-row .pk-select-menu { max-width: 100%; }
+.side-foot .pk-select-option, .form-row .pk-select-option { white-space: normal; overflow-wrap: anywhere; }
 
 /* ── 主区 ─────────────────────────────── */
 .main { flex: 1; display: flex; min-width: 0; min-height: 0; position: relative; }
@@ -267,7 +274,10 @@ button:disabled { cursor: default; opacity: 0.45; }
   padding: 16px;
 }
 .session-overlay[hidden] { display: none; }
-.session-overlay .reason { color: var(--danger, #b44c50); max-width: 420px; word-break: break-all; }
+.session-overlay > div:not(.skeleton, .session-actions) { min-height: 0; max-width: 100%; overflow: auto; overflow-wrap: anywhere; }
+.session-overlay > button, .session-actions { flex: none; }
+.session-actions { display: flex; align-items: center; gap: 8px; }
+.session-overlay .reason { color: var(--danger, #b44c50); width: min(420px, 100%); }
 .session-overlay .hint { color: var(--text-3, #9aa2ac); font-size: 12px; }
 .spinner {
   width: 20px;
@@ -326,8 +336,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border, #d9dfe6); }
 .dlg-head h3 { margin: 0; font-size: 14px; }
 .dlg-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto; }
-.dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border, #d9dfe6); }
+.dlg-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border, #d9dfe6); }
 .dlg-foot .f-delete { margin-right: auto; }
+.dlg-foot .form-error { flex: 1; font-size: 12px; color: var(--danger, #b44c50); }
 
 .form-row { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .form-row-full { grid-column: 1 / -1; }
@@ -363,6 +374,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 
 .notice {
   position: fixed;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  overflow-wrap: anywhere;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
@@ -401,7 +416,18 @@ dialog > form { container-type: inline-size; container-name: remote-dialog; }
 
 @media (max-width: 740px) {
   .workspace { flex-direction: column; }
-  .side { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid var(--border, #d9dfe6); }
+  .side {
+    --side-w: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32%;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border, #d9dfe6);
+  }
+  .side-foot { grid-column: 2; grid-row: 1; border-top: 0; padding-left: 0; }
+  .tree { grid-column: 1 / -1; grid-row: 2; }
+  .notice { inset: auto 12px 12px auto; transform: none; max-width: calc(50% - 64px); }
 }
 
 /* 动效低档：关闭非必要动效 */

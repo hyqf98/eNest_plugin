@@ -49,12 +49,8 @@
 
 /* ---------------- 高亮文字：呼吸灯 ---------------- */
 
-:root[data-md-motion='on'][data-md-motion-preset='breathe'] .md-scope mark,
-:root[data-md-motion='on'][data-md-motion-preset='both'] .md-scope mark {
+:root[data-md-motion='on']:is([data-md-motion-preset='breathe'], [data-md-motion-preset='both']) .md-scope :is(mark, .md-highlight) {
   animation: md-breathe-mark 3.4s ease-in-out infinite;
-}
-:root[data-md-motion='on'][data-md-motion-preset='flow'] .md-scope mark {
-  animation: md-breathe-mark 5.5s ease-in-out infinite;
 }
 @keyframes md-breathe-mark {
   0%, 100% { background-color: var(--md-mark-bg); }
@@ -107,9 +103,15 @@
   background: none;
   opacity: 0;
 }
-:root[data-md-motion='on'][data-md-motion-preset='subtle'] .md-scope mark {
+:root[data-md-motion='on'][data-md-motion-preset='subtle'] .md-scope :is(mark, .md-highlight) {
   animation: md-breathe-mark 7s ease-in-out infinite;
 }
+:root[data-md-motion='on'][data-md-motion-preset='breathe'] .md-scope .md-mermaid svg :is(.flowchart-link, .edgePath path, path.relation) {
+  animation: none;
+  stroke-dasharray: none;
+  filter: none;
+}
+:root[data-md-motion='on'][data-md-motion-preset='breathe'] .md-scope pre.md-fences::before { content: none; }
 
 /* ---------------- 分区开关（data-md-motion-scope 空白列表包含匹配） ---------------- */
 
@@ -123,7 +125,7 @@
 :root[data-md-motion='on']:not([data-md-motion-scope~='table']) .md-scope figure.md-table-figures table.md-table thead th {
   animation: none;
 }
-:root[data-md-motion='on']:not([data-md-motion-scope~='highlight']) .md-scope mark {
+:root[data-md-motion='on']:not([data-md-motion-scope~='highlight']) .md-scope :is(mark, .md-highlight) {
   animation: none;
 }
 :root[data-md-motion='on']:not([data-md-motion-scope~='code']) .md-scope pre.md-fences::before {
@@ -138,36 +140,31 @@
   :root[data-md-motion] .md-scope .md-mermaid svg .flowchart-link,
   :root[data-md-motion] .md-scope .md-mermaid svg .edgePath path,
   :root[data-md-motion] .md-scope .md-mermaid svg path.relation,
-  :root[data-md-motion] .md-scope mark,
+  :root[data-md-motion] .md-scope :is(mark, .md-highlight),
   :root[data-md-motion] .md-scope figure.md-table-figures table.md-table thead th,
   :root[data-md-motion] .md-scope pre.md-fences::before {
     animation: none !important;
     stroke-dasharray: none !important;
     filter: none !important;
-    background: none !important;
     opacity: 1 !important;
   }
   :root[data-md-motion] .md-scope pre.md-fences::before { opacity: 0 !important; }
 }
 /* 壳的动画档位为 low 时同样全关（与 :root[data-anim='low'] 约定一致） */
-:root[data-anim='low'] :root[data-md-motion] .md-scope .md-mermaid svg .flowchart-link,
-:root[data-anim='low'] :root[data-md-motion] .md-scope .md-mermaid svg .edgePath path,
-:root[data-anim='low'] :root[data-md-motion] .md-scope .md-mermaid svg path.relation,
-:root[data-anim='low'] :root[data-md-motion] .md-scope mark,
-:root[data-anim='low'] :root[data-md-motion] .md-scope figure.md-table-figures table.md-table thead th,
-:root[data-anim='low'] :root[data-md-motion] .md-scope pre.md-fences::before {
+:root[data-anim='low'][data-md-motion] .md-scope .md-mermaid svg :is(.flowchart-link, .edgePath path, path.relation),
+:root[data-anim='low'][data-md-motion] .md-scope :is(mark, .md-highlight, .md-table thead th),
+:root[data-anim='low'][data-md-motion] .md-scope pre.md-fences::before {
   animation: none !important;
   stroke-dasharray: none !important;
   filter: none !important;
-  background: none !important;
 }
-:root[data-anim='low'] :root[data-md-motion] .md-scope pre.md-fences::before { opacity: 0 !important; }
+:root[data-anim='low'][data-md-motion] .md-scope pre.md-fences::before { opacity: 0 !important; }
 
 /* 打印/导出：动效一律不参与 */
 @media print {
   :root[data-md-motion] .md-scope .md-mermaid svg .flowchart-link,
   :root[data-md-motion] .md-scope .md-mermaid svg .edgePath path,
-  :root[data-md-motion] .md-scope mark,
+  :root[data-md-motion] .md-scope :is(mark, .md-highlight),
   :root[data-md-motion] .md-scope pre.md-fences::before {
     animation: none !important;
     stroke-dasharray: none !important;

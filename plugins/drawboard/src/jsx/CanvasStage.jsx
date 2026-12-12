@@ -4,10 +4,11 @@
  * 通过 props 与 App 交换文档对象与视口。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { hitChain, hitShape, marqueeSelect, objectBBox, selectionBBox, translateObject, scaleObject, hitImage, isLinear, linearPoints, linearMidpoints, setLinearPoints, rectRoundness, RECT_ROUND_LIMIT } from '../js/objects.mjs'
+import { hitChain, eraseInkSplit, marqueeSelect, objectBBox, selectionBBox, translateObject, scaleObject, hitImage, isLinear, linearPoints, linearMidpoints, setLinearPoints, rectRoundness, RECT_ROUND_LIMIT, uid } from '../js/objects.mjs'
 import { applyWheel, screenToWorld, worldToScreen } from '../js/viewport.mjs'
 import { renderFrame, anyFading } from '../js/render.mjs'
 import { toolCursor, grabCursor } from '../js/cursors.mjs'
+import { resolveInkColor } from '../js/theme.mjs'
 
 const HANDLES = [
   { id: 'nw', fx: 0, fy: 0 }, { id: 'n', fx: 0.5, fy: 0 }, { id: 'ne', fx: 1, fy: 0 },
@@ -15,19 +16,28 @@ const HANDLES = [
   { id: 'sw', fx: 0, fy: 1 }, { id: 'w', fx: 0, fy: 0.5 },
 ]
 
+function shapeGeometry(shape) {
+  if (isLinear(shape)) return shape
+  const { x, y, x2, y2, ...attributes } = shape
+  return { ...attributes, x: Math.min(x, x2), y: Math.min(y, y2), w: Math.abs(x2 - x), h: Math.abs(y2 - y) }
+}
+
+const reducedMotion = () => document.documentElement.dataset.anim === 'low' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export function CanvasStage(props) {
   const {
     objectsRef, images, vp, setVp, tool, settings, theme,
     selection, setSelection,
     onCommitObjects, // (nextObjects | mutator(objects), {snapshot:boolean}) 文档变更入口
     objectsTick = 0, // 对象版本号：橡皮/移动拖动中每步变化，驱动实时重绘
-    onAddObject, onDeleteObjects, onCloneSelection,
-    onTextEdit, spaceDown, draftJustLoaded, transparent = false, onGestureStart, onGestureEnd,
+    onAddObject, onDocumentChange,
+    onTextEdit, spaceDown, transparent = false, onGestureStart, onGestureEnd,
   } = props
 
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
   const rafRef = useRef(0)
+  const renderRef = useRef(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [marquee, setMarquee] = useState(null)      // screen 坐标选框
   const draftInkRef = useRef(null)                  // 正在画的墨迹/擦除笔迹（ref 存点，避免 stale closure 丢点）
@@ -35,31 +45,8 @@ export function CanvasStage(props) {
   const dragRef = useRef(null)                      // 指针会话状态
   const cycleRef = useRef(null)                     // 层叠循环选中：同点连击位置（screen）
   const eraseGhostRef = useRef(null)                // 橡皮圆圈指示（屏幕空间 {x,y,r}；null 隐藏）
-  const [hoverText, setHoverText] = useState(null)
-  const hoverImageRef = useRef({ id: null, t0: 0, from: 1, to: 1 })  // 贴图悬停放大动画状态
-
-  /* 贴图悬停动画：easeOutBack 回弹（从小到大弹一下），移开时缩回 */
-  const startHoverAnim = (id) => {
-    const cur = hoverImageRef.current
-    const now = performance.now()
-    hoverImageRef.current = { id, t0: now, from: cur.id === id ? curScale(cur) : 1, to: id ? 1.12 : 1 }
-    let raf = 0
-    const tick = () => {
-      const h = hoverImageRef.current
-      const t = Math.min(1, (performance.now() - h.t0) / 220)
-      if (t >= 1 || h.id !== id) { if (h.id === id) scheduleRender(); return }
-      scheduleRender()
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }
-  const curScale = (h) => {
-    const t = Math.min(1, (performance.now() - h.t0) / 220)
-    const c1 = 1.70158, c3 = c1 + 1
-    const e = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) // easeOutBack
-    return h.from + (h.to - h.from) * e
-  }
+  const [hoverImage, setHoverImage] = useState(null)
+  const erasing = tool === 'eraser' || tool === 'eraser-partial'
 
   /* ---- 尺寸观测：RO 为主，resize + 低频轮询兜底（部分 webview 对 0 尺寸起始元素不触发 RO） ---- */
   const measure = useCallback(() => {
@@ -73,9 +60,14 @@ export function CanvasStage(props) {
     if (!el) return
     const ro = new ResizeObserver(measure)
     ro.observe(el)
+    measure()
     window.addEventListener('resize', measure)
     const poll = setInterval(measure, 500)
-    return () => { ro.disconnect(); window.removeEventListener('resize', measure); clearInterval(poll) }
+    return () => {
+      ro.disconnect(); window.removeEventListener('resize', measure); clearInterval(poll)
+      cancelAnimationFrame(rafRef.current)
+      if (dragRef.current?.panFrame) cancelAnimationFrame(dragRef.current.panFrame)
+    }
   }, [measure])
 
   /* ---- 渲染循环（视口/文档/主题变化时重绘） ---- */
@@ -85,6 +77,12 @@ export function CanvasStage(props) {
     if (rafRef.current) return
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = 0
+      renderRef.current?.()
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    renderRef.current = () => {
       const canvas = canvasRef.current
       if (!canvas) return
       const dpr = window.devicePixelRatio || 1
@@ -95,13 +93,11 @@ export function CanvasStage(props) {
       const ctx = canvas.getContext('2d')
       let objects = objectsRef.current
       if (draftInkRef.current) objects = [...objects, draftInkRef.current]
-      if (draftShapeRef.current) objects = [...objects, draftShapeRef.current]
-      const h = hoverImageRef.current
-      const hoverImage = h.id ? { id: h.id, scale: curScale(h) } : null
-      renderFrame(ctx, canvas, { vp, dpr, objects, images, theme, settings, hoverImage, transparent })
+      if (draftShapeRef.current) objects = [...objects, shapeGeometry(draftShapeRef.current)]
+      renderFrame(ctx, canvas, { vp, dpr, objects, images, theme, settings, hoverImage: tool === 'select' ? hoverImage : null, transparent, animate: !reducedMotion() })
       // 橡皮活动时的圆圈指示（屏幕空间）
       const eraseRef = eraseGhostRef.current
-      if (eraseRef) {
+      if (eraseRef && erasing) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.beginPath()
         ctx.arc(eraseRef.x, eraseRef.y, eraseRef.r, 0, Math.PI * 2)
@@ -111,14 +107,13 @@ export function CanvasStage(props) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
         ctx.fill()
       }
-    })
-  }, [size, vp, images, theme, settings, objectsRef, draftInkTick, objectsTick, shapeTick, transparent])
-
-  useEffect(() => { scheduleRender() }, [scheduleRender])
+    }
+    scheduleRender()
+  }, [size, vp, images, theme, settings, objectsRef, draftInkTick, objectsTick, shapeTick, transparent, tool, hoverImage, erasing, scheduleRender])
 
   /* ---- 淡入动画驱动：有 _born 未到期对象时连续补帧 ---- */
   useEffect(() => {
-    if (!anyFading(objectsRef.current)) return
+    if (reducedMotion() || !anyFading(objectsRef.current)) return
     let raf = 0
     const tick = () => {
       raf = requestAnimationFrame(tick)
@@ -127,10 +122,10 @@ export function CanvasStage(props) {
     }
     raf = requestAnimationFrame(tick)
     return () => { if (raf) cancelAnimationFrame(raf) }
-  })
+  }, [objectsTick, objectsRef, scheduleRender])
 
   /* ---- 光标 ---- */
-  const cursor = spaceDown ? grabCursor().cursor : toolCursor(tool, settings, theme)
+  const cursor = spaceDown ? grabCursor().cursor : toolCursor(erasing ? 'eraser' : tool, settings, theme)
 
   /* ---- 指针事件 ---- */
   const pointerPos = (e) => {
@@ -211,7 +206,7 @@ export function CanvasStage(props) {
           if (hh.kind === 'resize') {
             // 椭圆按住 Shift 拖边柄：保持宽高比（等比缩放）
             const keepRatio = obj.kind === 'shape' && obj.type === 'ellipse' && e.shiftKey
-            dragRef.current = { ...common, mode: 'resize', handle: hh.handle, startBBox: objectBBox(obj), keepRatio }
+            dragRef.current = { ...common, mode: 'resize', handle: hh.handle, startBBox: objectBBox(obj), original: structuredClone(obj), keepRatio }
           } else if (hh.kind === 'corner') {
             dragRef.current = { ...common, mode: 'roundness', startRadius: rectRoundness(obj) }
           } else if (hh.kind === 'circle') {
@@ -222,6 +217,8 @@ export function CanvasStage(props) {
               const target = objects.find((o) => o.id === obj.id)
               if (target) { target.w = side; target.h = side; target.x = cx - side / 2; target.y = cy - side / 2 }
             })
+            onDocumentChange?.()
+            onGestureEnd?.()
             return
           } else if (hh.kind === 'point') {
             dragRef.current = { ...common, mode: 'endpoint', index: hh.index, before: linearPoints(obj) }
@@ -246,10 +243,9 @@ export function CanvasStage(props) {
         const multi = e.shiftKey
         let nextSel
         if (multi) nextSel = selection.includes(hit.id) ? selection.filter((id) => id !== hit.id) : [...selection, hit.id]
-        else nextSel = [hit.id]
+        else nextSel = selection.includes(hit.id) ? selection : [hit.id]
         setSelection(nextSel)
-        if (hit.kind === 'text' && e.detail === 2) { onTextEdit(hit); return }
-        dragRef.current = { mode: 'move', ids: nextSel, last: pos, moved: false, from: world }
+        dragRef.current = { mode: 'move', ids: nextSel, hit: hit.id, multi, last: pos, moved: false, from: world }
         return
       }
       cycleRef.current = null
@@ -258,12 +254,8 @@ export function CanvasStage(props) {
       return
     }
 
-    // 橡皮：像素级擦除笔迹（墨迹按 destination-out 挖除）+ 图形/文字/贴图包围盒整删
-    if (tool === 'eraser') {
-      const eraseSizeWorld = settings.eraserSize / vp.zoom
-      draftInkRef.current = { id: 'draft-erase', kind: 'erase', points: [{ x: world.x, y: world.y }], size: eraseSizeWorld }
-      setDraftInkTick((n) => n + 1)
-      dragRef.current = { mode: 'erase' }
+    if (erasing) {
+      dragRef.current = { mode: 'erase', partial: tool === 'eraser-partial' || e.shiftKey }
       eraseGhostRef.current = { x: pos.x, y: pos.y, r: settings.eraserSize / 2 }
       runErase(world)
       return
@@ -277,9 +269,9 @@ export function CanvasStage(props) {
     // 墨迹
     if (tool === 'pen' || tool === 'highlighter') {
       const size2 = tool === 'highlighter' ? settings.highlightWidth : settings.strokeWidth
-      const color = tool === 'highlighter' ? theme.highlighter : (settings.color || theme.ink)
+      const color = resolveInkColor(settings, theme, tool)
       const first = { x: world.x, y: world.y, p: e.pressure > 0 ? e.pressure : 0.5 }
-      draftInkRef.current = { id: 'draft', kind: 'ink', points: [first], color, size: size2, highlighter: tool === 'highlighter' }
+      draftInkRef.current = { id: 'draft', kind: 'ink', points: [first], color, autoInk: !settings.color && tool === 'pen', stylus: e.pointerType === 'pen', size: size2, highlighter: tool === 'highlighter' }
       setDraftInkTick((n) => n + 1)
       dragRef.current = { mode: 'ink' }
       return
@@ -287,7 +279,7 @@ export function CanvasStage(props) {
 
     // 图形
     if (['rect', 'ellipse', 'line', 'arrow'].includes(tool)) {
-      draftShapeRef.current = { id: 'draft-shape', kind: 'shape', type: tool, x: world.x, y: world.y, x2: world.x, y2: world.y, color: settings.color || theme.ink, stroke: Math.max(settings.strokeWidth, 1.5), seed: (Math.random() * 2000) | 0, fill: 'none' }
+      draftShapeRef.current = { id: 'draft-shape', kind: 'shape', type: tool, x: world.x, y: world.y, x2: world.x, y2: world.y, color: settings.color || theme.ink, autoInk: !settings.color, stroke: Math.max(settings.strokeWidth, 1.5), seed: (Math.random() * 2000) | 0, fill: 'none' }
       setShapeTick((n) => n + 1)
       dragRef.current = { mode: 'shape' }
       return
@@ -295,20 +287,28 @@ export function CanvasStage(props) {
   }
 
   const runErase = (world) => {
-    // 像素擦除由 erase 笔迹在渲染层完成；这里处理图形/文字/贴图整删（可撤销）。
-    // 图形按笔画/边框命中（橡皮圆半径即命中容差），空心框内部划过不误删整框
-    const r = settings.eraserSize / 2 / vp.zoom
-    onCommitObjects((objects) => {
-      for (let i = objects.length - 1; i >= 0; i--) {
-        const obj = objects[i]
-        if (obj.kind === 'ink' || obj.kind === 'erase') continue
-        if (obj.kind === 'shape') { if (hitShape(obj, world.x, world.y, r)) objects.splice(i, 1); continue }
-        const b = objectBBox(obj)
-        if (world.x >= b.x - r && world.x <= b.x + b.w + r && world.y >= b.y - r && world.y <= b.y + b.h + r) {
-          objects.splice(i, 1)
-        }
-      }
-    }, { snapshot: false })
+    const drag = dragRef.current
+    const radius = settings.eraserSize / 2 / vp.zoom
+    const objects = objectsRef.current
+    let next
+    if (drag.partial) {
+      let changed = false
+      next = objects.flatMap(object => {
+        if (object.kind !== 'ink') return object
+        const split = eraseInkSplit(object, world.x, world.y, radius)
+        if (!split) return object
+        changed = true
+        return split.pieces.map((points, index) => ({ ...object, id: index ? uid() : object.id, points }))
+      })
+      if (!changed) return
+    } else {
+      const hit = new Set(hitChain(objects, world.x, world.y, radius).strict)
+      if (!hit.size) return
+      next = objects.filter(object => !hit.has(object))
+    }
+    onCommitObjects(() => next, { snapshot: !drag.didSnapshot })
+    if (selection.length) setSelection([])
+    drag.didSnapshot = true
   }
 
   const onPointerMove = (e) => {
@@ -317,19 +317,16 @@ export function CanvasStage(props) {
     const drag = dragRef.current
 
     // 橡皮圆圈跟随光标（无论是否按下）
-    if (tool === 'eraser' || drag?.mode === 'erase') {
+    if (erasing || drag?.mode === 'erase') {
       const was = eraseGhostRef.current
       eraseGhostRef.current = { x: pos.x, y: pos.y, r: settings.eraserSize / 2 }
       if (!drag || drag.mode !== 'erase' || was?.x !== pos.x || was?.y !== pos.y) scheduleRender()
     }
 
     if (!drag) {
-      // 图片悬停预览放大（选择工具空闲时）：命中贴图即以回弹动画放大 1.12x
       if (tool === 'select') {
-        const hit = objectsRef.current.find((o) => o.kind === 'image' && hitImage(o, world.x, world.y))
-        const prevHover = hoverImageRef.current.id
-        const nextHover = hit?.id || null
-        if (nextHover !== prevHover) startHoverAnim(nextHover)
+        const hit = objectsRef.current.findLast(object => object.kind === 'image' && hitImage(object, world.x, world.y))
+        setHoverImage(hit?.id ?? null)
       }
       return
     }
@@ -360,17 +357,6 @@ export function CanvasStage(props) {
         pts.push({ x: world.x, y: world.y, p: pressure })
         setDraftInkTick((n) => n + 1)
       }
-      return
-    }
-
-    if (drag.mode === 'erase' && draftInkRef.current?.kind === 'erase') {
-      const pts = draftInkRef.current.points
-      const last = pts[pts.length - 1]
-      if (Math.hypot(world.x - last.x, world.y - last.y) > 1 / vp.zoom) {
-        pts.push({ x: world.x, y: world.y })
-        setDraftInkTick((n) => n + 1)
-      }
-      runErase(world)
       return
     }
 
@@ -471,20 +457,11 @@ export function CanvasStage(props) {
         x: h.includes('e') ? b0.x : b0.x + b0.w,
         y: h.includes('s') ? b0.y : b0.y + b0.h,
       }
-      let nw = Math.max(8, maxX - minX), nh = Math.max(8, maxY - minY)
+      const nw = Math.max(8, maxX - minX), nh = Math.max(8, maxY - minY)
       // 文字：保持宽高比，取拖拽向量的对角线长度比例（角柄）或主轴比例（边柄）
       let sx = nw / Math.max(b0.w, 1), sy = nh / Math.max(b0.h, 1)
-      if (obj.kind === 'text') {
-        const diag = Math.hypot(maxX - anchor.x, maxY - anchor.y) / Math.max(Math.hypot(b0.w, b0.h), 1)
-        if (h.length === 2) { sx = diag; sy = diag }
-        else if (h === 'e' || h === 'w') { sy = sx }
-        else { sx = sy }
-        // 依据锚点重算目标尺寸由 scaleObject 的 map 完成，这里只需比例
-        nw = Math.max(8, b0.w * (h === 'e' || h === 'w' ? sx : sx))
-        nh = Math.max(8, b0.h * (h === 'n' || h === 's' ? sy : sy))
-      } else if (drag.keepRatio) {
-        // 椭圆按住 Shift：角柄按对角线、边柄按主轴，两向取同一比例 → 始终是正圆 / 正椭圆
-        const diag = Math.hypot(maxX - anchor.x, maxY - anchor.y) / Math.max(Math.hypot(b0.w, b0.h), 1)
+      if (obj.kind === 'text' || drag.keepRatio) {
+        const diag = Math.hypot(nw, nh) / Math.max(Math.hypot(b0.w, b0.h), 1)
         const ratio = h.length === 2 ? diag : (h === 'e' || h === 'w' ? sx : sy)
         // 比例夹在 8px 与原尺寸之间：拖到锚点另一侧不会翻成负的
         const safe = Math.max(8 / Math.max(b0.w, b0.h, 1), Math.abs(ratio))
@@ -494,15 +471,11 @@ export function CanvasStage(props) {
         const target = objects.find((o) => o.id === drag.id)
         if (!target) return
         // 恢复到起点再施加本次缩放（幂等）
-        const restored = drag.original ? JSON.parse(JSON.stringify(drag.original)) : null
-        if (restored) {
-          const idx = objects.indexOf(target)
-          objects[idx] = restored
-          scaleObject(restored, sx, sy, anchor)
-        }
+        const restored = structuredClone(drag.original)
+        objects[objects.indexOf(target)] = restored
+        scaleObject(restored, sx, sy, anchor)
       }, { snapshot: !drag.didSnapshot })
       drag.didSnapshot = true
-      drag.original = drag.original || JSON.parse(JSON.stringify(obj))
       return
     }
   }
@@ -510,10 +483,14 @@ export function CanvasStage(props) {
   const finishSession = () => {
     const drag = dragRef.current
     dragRef.current = null
-    if (drag?.mode === 'erase') eraseGhostRef.current = null
-    if (drag?.panFrame) cancelAnimationFrame(drag.panFrame)
+    if (drag?.mode === 'erase') { eraseGhostRef.current = null; scheduleRender() }
+    if (drag?.panFrame) {
+      cancelAnimationFrame(drag.panFrame)
+      const delta = drag.panAcc
+      setVp(previous => ({ ...previous, x: previous.x + delta.x, y: previous.y + delta.y }))
+    }
 
-    if ((drag?.mode === 'ink' || drag?.mode === 'erase') && draftInkRef.current) {
+    if (drag?.mode === 'ink' && draftInkRef.current) {
       const finalInk = { ...draftInkRef.current, id: undefined }
       draftInkRef.current = null
       onAddObject(finalInk)
@@ -525,13 +502,7 @@ export function CanvasStage(props) {
       if (w > 4 || h > 4) {
         // 草稿临时 id 必须剥离：否则所有图形共享 'draft-shape'，选中其一等于全选。
         // 画完不自动选中：当前工具保持不变，可以接着画下一个；要调整刚画的图形先切到选择工具（V）
-        if (ds.type === 'line' || ds.type === 'arrow') onAddObject({ ...ds, id: undefined })
-        else {
-          const box = { ...ds, id: undefined, x: Math.min(ds.x, ds.x2), y: Math.min(ds.y, ds.y2), w, h }
-          delete box.x2
-          delete box.y2
-          onAddObject(box)
-        }
+        onAddObject({ ...shapeGeometry(ds), id: undefined })
       }
       draftShapeRef.current = null
       setShapeTick((n) => n + 1)
@@ -544,12 +515,23 @@ export function CanvasStage(props) {
       setSelection([...new Set([...(drag.additive ? drag.base : []), ...ids])])
       setMarquee(null)
     }
-    if (drag?.mode === 'move' && drag.moved) setSelection([...selection])
+    if (drag?.mode === 'move' && !drag.moved && !drag.multi) setSelection([drag.hit])
+    if (drag?.didSnapshot) onDocumentChange?.()
     if (drag?.mode === 'placeText') onTextEdit(null, drag.world)
     if (drag) onGestureEnd?.()
   }
 
   const onPointerUp = () => finishSession()
+
+  const editTextUnderPointer = event => {
+    if (tool !== 'select' || spaceDown) return
+    const pos = pointerPos(event)
+    const world = screenToWorld(vp, pos.x, pos.y)
+    const text = hitChain(objectsRef.current, world.x, world.y, 6 / vp.zoom).strict.find(object => object.kind === 'text')
+    if (!text) return
+    setSelection([])
+    onTextEdit(text)
+  }
 
   /* ---- 滚轮 ---- */
   const onWheel = useCallback((e) => {
@@ -595,17 +577,17 @@ export function CanvasStage(props) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onDoubleClick={editTextUnderPointer}
         onPointerCancel={onPointerUp}
-        onPointerLeave={() => { if (!dragRef.current && eraseGhostRef.current) { eraseGhostRef.current = null; scheduleRender() } }}
+        onPointerLeave={() => { setHoverImage(null); if (!dragRef.current && eraseGhostRef.current) { eraseGhostRef.current = null; scheduleRender() } }}
         onContextMenu={(e) => props.onContextMenu(e)}
       />
       {marquee && <div className="db-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />}
       {selBox && !draftInkRef.current && !draftShapeRef.current && (() => {
         const handles = controlHandles()
-        if (!handles) return null
         return (
           <div className="db-selbox" style={{ left: selBox.x, top: selBox.y, width: selBox.w, height: selBox.h }}>
-            {handles.list.map((h) => (
+            {handles?.list.map((h) => (
               <span key={h.id} className={`db-handle db-handle-${h.kind}${h.kind === 'resize' ? ` db-handle-${h.handle}` : ''}`}
                 style={{ left: h.x - selBox.x, top: h.y - selBox.y }}
                 data-handle={h.id} />

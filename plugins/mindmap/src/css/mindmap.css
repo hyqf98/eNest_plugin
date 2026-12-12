@@ -255,3 +255,9 @@
   text-align: center;
 }
 .mm-empty-hint-title { color: var(--mm-text); font-size: 13px; font-weight: 550; letter-spacing: 0.01em; }
+@media (max-height: 545px) {
+  .mm-empty-hint > :last-child { display: none; }
+}
+@media (max-height: 505px) {
+  .mm-empty-hint { display: none; }
+}

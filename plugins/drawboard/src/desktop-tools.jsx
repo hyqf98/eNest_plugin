@@ -3,24 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { Slider } from './ui/index.jsx'
 import { createDesktopTransport } from './js/desktopTransport.mjs'
 import { DESKTOP_TOOLS, BLOOM_RADIUS } from './js/desktopController.mjs'
-import { THEMES } from './js/theme.mjs'
+import { THEMES, resolveInkColor } from './js/theme.mjs'
+import { TOOL_ICONS } from './js/toolset.mjs'
 import './css/main.css'
 import './css/desktop.css'
 import './js/desktopFont.mjs'
-
-/** 每个花瓣的图标（24×24 线性 path），与 DESKTOP_TOOLS 顺序一一对应。 */
-const PETAL_ICONS = {
-  select: 'M5 3l14 8-6 1.6L10.4 19 5 3z',
-  pen: 'M4 20l1-4L15.5 5.5a2.1 2.1 0 013 3L8 19l-4 1z',
-  highlighter: 'M7 14l6-6 4 4-6 6H7v-4zm10-8l3 3',
-  eraser: 'M8 20h11M5.5 16.5l7-7 5 5-4.5 4.5H7z',
-  rect: 'M4 6h16v12H4z',
-  ellipse: 'M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z',
-  line: 'M4 20L20 4',
-  arrow: 'M4 20L20 4M20 4h-7M20 4v7',
-  text: 'M5 5h14M12 5v14M9 19h6',
-  image: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5'
-}
 
 /** 判定「按下后算拖动」的最小位移（px）：小于它仍按单击处理。 */
 const DRAG_THRESHOLD = 4
@@ -181,7 +168,7 @@ function DesktopTools() {
     return () => { clearTimeout(timer); window.removeEventListener('blur', onBlur) }
   }, [expanded, pointerInside])
 
-  const color = state.settings.color || theme.ink
+  const color = resolveInkColor(state.settings, theme, state.tool)
 
   /* ---------- 拖动：球本身既是按钮也是把手 ---------- */
   const onBallPointerDown = event => {
@@ -253,7 +240,7 @@ function DesktopTools() {
       delay: index * 16
     }
   }
-  const petals = DESKTOP_TOOLS.map(([key, label], index) => ({ key, label, icon: PETAL_ICONS[key], ...slot(index) }))
+  const petals = DESKTOP_TOOLS.map(([key, label], index) => ({ key, label, icon: TOOL_ICONS[key], ...slot(index) }))
   const operate = slot(DESKTOP_TOOLS.length)
   const close = slot(DESKTOP_TOOLS.length + 1)
 
@@ -263,7 +250,7 @@ function DesktopTools() {
     title={expanded ? '单击收起 · 按住拖动位置' : '单击展开 · 按住拖动位置'}
     onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp}
     onPointerCancel={onBallPointerUp} onClick={onBallClick}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PETAL_ICONS.pen} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="M13.5 7.5l3 3" stroke="currentColor" strokeWidth="1.7"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TOOL_ICONS.pen} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/></svg>
     <span className="db-desktop-ball-dot" style={{ background: color }} />
   </button>
 

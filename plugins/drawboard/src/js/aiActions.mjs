@@ -335,7 +335,10 @@ export function createAiActions(deps) {
             if (obj.y2 != null) obj.y2 += dy
           }
         }
-        if (u.color !== undefined) obj.color = color(u.color, undefined, `updates[${u.id}].color`)
+        if (u.color !== undefined) {
+          obj.color = color(u.color, undefined, `updates[${u.id}].color`)
+          delete obj.autoInk
+        }
         if (obj.kind === 'ink' || obj.kind === 'erase') {
           if (u.size !== undefined) obj.size = num(u.size, undefined, 0.5, 160, `updates[${u.id}].size`)
           if (u.highlighter !== undefined) obj.highlighter = u.highlighter === true
@@ -539,31 +542,29 @@ export function createAiActions(deps) {
   /* ---------- 截图合成 ---------- */
 
   async function hydrateImages(objects) {
-    const map = new Map(imagesRef.current)
-    const missing = []
-    for (const o of objects) {
-      if (o.kind !== 'image') continue
-      const key = o.blobId || `inline:${o.id}`
-      if (map.has(key)) continue
-      missing.push({ o, key })
+    const missing = new Map()
+    for (const object of objects) {
+      if (object.kind !== 'image') continue
+      const key = object.blobId || `inline:${object.id}`
+      if (!imagesRef.current.has(key)) missing.set(key, object)
     }
-    if (missing.length) {
-      const kit = kitRef.current
-      await Promise.all(missing.map(async ({ o, key }) => {
-        const dataUrl = o.blobId ? await getImageBlob(kit, o.blobId) : o.dataUrl
-        if (!dataUrl) return
-        try {
-          map.set(key, await loadImage(dataUrl))
-        } catch { /* 坏图跳过：与可见渲染一致（缺图不画） */ }
-      }))
-      setImages((prev) => {
-        const merged = new Map(prev)
-        for (const [k, v] of map) if (!merged.has(k)) merged.set(k, v)
-        return merged
-      })
-      imagesRef.current = map
-    }
-    return map
+    if (!missing.size) return imagesRef.current
+    const kit = kitRef.current
+    const loaded = new Map()
+    await Promise.all(Array.from(missing, async ([key, object]) => {
+      const stored = object.blobId ? await getImageBlob(kit, object.blobId) : null
+      const dataUrl = stored || object.dataUrl
+      if (!dataUrl) return
+      try {
+        loaded.set(key, await loadImage(dataUrl))
+      } catch { /* 坏图跳过：与可见渲染一致（缺图不画） */ }
+    }))
+    if (kit !== kitRef.current || !loaded.size) return imagesRef.current
+    const merged = new Map(imagesRef.current)
+    for (const [key, image] of loaded) if (!merged.has(key)) merged.set(key, image)
+    imagesRef.current = merged
+    setImages(merged)
+    return merged
   }
 
   async function capture({ draftId, ids, format, padding, maxDim }) {
@@ -593,6 +594,7 @@ export function createAiActions(deps) {
       roughness: settingsRef.current.roughness,
       transparent: false,
       paper: theme.paper,
+      ink: theme.ink,
       padding: num(padding, 24, 0, 400, 'padding'),
     }
     const requested = format === 'jpeg' ? 'jpeg' : 'png'
@@ -625,6 +627,6 @@ export function createAiActions(deps) {
   return {
     addElements, updateElements, deleteElements, clearDraft,
     listDrafts, getDraft, createDraft, renameDraft, switchDraft,
-    undo, redo, capture,
+    undo, redo, capture, hydrateImages,
   }
 }

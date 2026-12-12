@@ -1,4 +1,4 @@
-/** Shared calculator state, evaluator, memory and history across Quick and the workbench. */
+/** 快捷窗口和工作区共用计算、记忆与历史；小窗从键盘直接跳到记录。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { calculate, formatNumber, parseAssignment, isVariableName } from '../js/core.mjs'
 import { TooltipProvider, MoreMenu, SettingsGear } from '../ui/index.jsx'
@@ -18,6 +18,7 @@ const api = window.enest || window.zapi
 export function App() {
   const kitRef = useRef(null)
   const exprRef = useRef(null)
+  const historySearchRef = useRef(null)
   const listRef = useRef(null)
 
   const [expr, setExpr] = useState('')
@@ -64,6 +65,13 @@ export function App() {
   /** 计算 + 更新结果区（等价原 compute()） */
   const recompute = useCallback((source) => {
     const { value, assign, error } = computeText(source)
+    const vars = varsRef.current
+    const memory = memoryRef.current
+    setMemoryText(
+      Object.keys(vars).length
+        ? `M = ${fmt(memory)} · ${Object.entries(vars).map(([key, number]) => `${key}=${fmt(number)}`).join(' ')}`
+        : `M = ${fmt(memory)}`
+    )
     if (error) {
       setResult({ text: error.message, error: true, value: null })
       return null
@@ -73,13 +81,6 @@ export function App() {
       error: false,
       value,
     })
-    const vars = varsRef.current
-    const memory = memoryRef.current
-    setMemoryText(
-      Object.keys(vars).length
-        ? `M = ${fmt(memory)} · ${Object.entries(vars).map(([k, v]) => `${k}=${fmt(v)}`).join(' ')}`
-        : `M = ${fmt(memory)}`
-    )
     return value
   }, [computeText, fmt])
 
@@ -156,8 +157,8 @@ export function App() {
 
   const applyKey = useCallback((key) => {
     const input = exprRef.current
-    if (key === '=') { confirmEntry(); return }
-    if (key === 'AC') { setExpr(''); setSelected(-1); return }
+    if (key === '=') { confirmEntry(); input?.focus(); return }
+    if (key === 'AC') { setExpr(''); setSelected(-1); input?.focus(); return }
     if (key === '⌫') {
       if (!input) return
       const start = input.selectionStart ?? input.value.length
@@ -165,19 +166,26 @@ export function App() {
       const from = start === end ? Math.max(0, start - 1) : start
       const next = input.value.slice(0, from) + input.value.slice(end)
       setExpr(next)
+      setSelected(-1)
       requestAnimationFrame(() => { input.focus(); input.setSelectionRange(from, from) })
       return
     }
     insert(key)
   }, [confirmEntry, insert])
 
+  const focusExpression = () => {
+    setSelected(-1)
+    exprRef.current?.closest('.workbench')?.scrollTo(0, 0)
+    exprRef.current?.focus()
+  }
+
   const onExprKeyDown = (event) => {
-    if (event.isComposing) return
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
       event.preventDefault()
       if (selectedClamped >= 0 && records[selectedClamped]) {
         setExpr(records[selectedClamped].expr)
-        setSelected(-1)
+        focusExpression()
       } else confirmEntry()
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -272,19 +280,23 @@ export function App() {
                   onClick={() => setGroup((g) => !g)}>{group ? '千分位' : '原始'}</button>
                 <button id="toggle-pad" type="button" aria-expanded={padOpen}
                   onClick={() => setPadOpen((p) => !p)}>键盘</button>
+                <button className="jump-history shell-only" type="button" title="查看计算记录" onClick={() => {
+                  historySearchRef.current?.closest('.history')?.scrollIntoView({ block: 'start' })
+                  historySearchRef.current?.focus()
+                }}>记录</button>
                 <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
               </div>
             </div>
             <input
               id="expr" ref={exprRef} spellCheck="false" autoComplete="off"
-              placeholder="输入表达式、x = 5 赋值或 200 × 10%"
+              placeholder="输入算式，如 200 × 10%" title="输入算式，或输入 x = 5 给变量赋值"
               aria-label="计算表达式"
               value={expr}
               onChange={(e) => { setExpr(e.target.value); setSelected(-1) }}
               onKeyDown={onExprKeyDown}
             />
             <div className="answer">
-              <output id="result" aria-live="polite" className={result.error ? 'error' : ''}>{result.text}</output>
+              <output id="result" aria-live="polite" title={result.text} className={result.error ? 'error' : ''}>{result.text}</output>
               <button id="copy" type="button" className="pk-iconbtn" disabled={result.value == null}
                 aria-label="复制结果" title="复制结果"
                 onClick={() => result.value != null && copy(fmt(result.value))}
@@ -294,21 +306,22 @@ export function App() {
               <button type="button" onClick={() => insert('Ans')}>Ans</button>
               <button type="button" onClick={() => insert('M')}>MR</button>
               <button id="memory-add" type="button" onClick={() => {
-                const value = recompute(exprRef.current?.value ?? expr)
+                const source = exprRef.current?.value ?? expr
+                const { value } = computeText(source)
                 if (value != null) {
                   memoryRef.current += value
-                  setMemoryText(`M = ${fmt(memoryRef.current)}`)
+                  recompute(source)
                 }
               }}>M+</button>
               <button id="memory-clear" type="button" onClick={() => {
                 memoryRef.current = 0
-                setMemoryText(`M = ${fmt(memoryRef.current)}`)
+                recompute(exprRef.current?.value ?? expr)
               }}>MC</button>
-              <span id="memory-value">{memoryText}</span>
+              <span id="memory-value" title={memoryText}>{memoryText}</span>
             </nav>
             <div id="keypad" className={'keypad' + (padOpen ? ' expanded' : '')}>
               {KEYS.map((key) => (
-                <button key={key} type="button" className={key === '=' ? 'equal' : undefined}
+                <button key={key} type="button" className={key === '=' ? 'equal' : /^[0-9.]$/.test(key) ? 'digit' : undefined}
                   title={key === 'π' ? '圆周率' : key === 'g' ? '重力加速度 9.80665' : undefined}
                   onClick={() => applyKey(key)}>{key}</button>
               ))}
@@ -318,6 +331,7 @@ export function App() {
             <div className="history-head">
               <h2 title="↑ ↓ 选择历史">计算记录</h2>
               <span id="history-count">{history.length ? String(history.length) : ''}</span>
+              <button className="jump-history shell-only" type="button" onClick={focusExpression}>返回计算</button>
               <button id="favorites" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-pressed={onlyFavorites}
                 aria-label="收藏" title="收藏"
                 onClick={() => { setOnlyFavorites((favorite) => !favorite); setSelected(-1) }}
@@ -336,7 +350,7 @@ export function App() {
               />
             </div>
             <div className="filters shell-only">
-              <input id="history-search" type="search" placeholder="搜索表达式或结果" aria-label="搜索记录"
+              <input id="history-search" ref={historySearchRef} type="search" placeholder="搜索表达式或结果" aria-label="搜索记录"
                 value={search} onChange={(e) => { setSearch(e.target.value); setSelected(-1) }} />
             </div>
             <div id="history-list" className="history-list" ref={listRef}>
@@ -353,7 +367,7 @@ export function App() {
                 records.map((r, i) => (
                   <article key={r.id} data-row-actions className={'record' + (i === selectedClamped ? ' selected' : '')}>
                     <button type="button" className="recall" title={`回填 ${r.expr}`}
-                      onClick={() => { setExpr(r.expr); exprRef.current?.focus() }}>
+                      onClick={() => { setExpr(r.expr); focusExpression() }}>
                       <span className="expression">{r.expr} =</span>
                       <span className="value" title={r.result}>{r.result}</span>
                     </button>

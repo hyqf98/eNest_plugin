@@ -44,3 +44,8 @@ export function normalizeRequest(action, input = {}, kind) {
 }
 
 export const normalizeQueryMode = mode => mode === 'time' ? 'timestamp' : mode
+
+export function checkDelivery(result) {
+  if (result?.ok === false || result === false) throw new Error(result?.detail || '驱动未确认发送')
+  if (result?.routed === false) throw new Error(result.detail || '消息未送达队列，请检查目标和路由设置')
+}

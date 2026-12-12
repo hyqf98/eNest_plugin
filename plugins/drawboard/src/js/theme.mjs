@@ -75,6 +75,6 @@ export function normalizeSettings(raw) {
   return s
 }
 
-export function resolveInkColor(settings, theme) {
-  return settings.color || theme.ink
+export function resolveInkColor(settings, theme, tool) {
+  return settings.color || (tool === 'highlighter' ? theme.highlighter : theme.ink)
 }

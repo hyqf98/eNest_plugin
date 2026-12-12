@@ -126,10 +126,13 @@ export function App() {
       applySpriteStyle(stageSprite, { url: sheetUrl, row: row.row, frames: row.frames, version: pet.spriteVersionNumber })
     }
     playRow(rows[0])
-    for (const tab of body.querySelectorAll('.cp-tab')) {
+    const tabs = body.querySelectorAll('.cp-tab')
+    for (const tab of tabs) {
       tab.addEventListener('click', () => {
-        for (const t of body.querySelectorAll('.cp-tab')) t.classList.remove('is-active')
-        tab.classList.add('is-active')
+        for (const item of tabs) {
+          item.classList.toggle('is-active', item === tab)
+          item.setAttribute('aria-selected', String(item === tab))
+        }
         playRow({ row: Number(tab.dataset.row), frames: Number(tab.dataset.frames) })
         body.querySelector('#d-dial').hidden = true
       })

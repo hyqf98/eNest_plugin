@@ -107,6 +107,7 @@ export class DatabaseWorkbench {
     const sequence = this.activationSequence = (this.activationSequence || 0) + 1
     this.ctx.beforeNavigate?.(); activateWorkspaceTab(id)
     if (await this.ctx.activateTab?.(tab) === false || sequence !== this.activationSequence) return
+    if (tab.kind === 'object' && !objectPolicy(tab.objectType).browse) tab.view = 'structure'
     this.page = tab.kind === 'object' ? tab.view === 'structure' ? 'structure' : 'object' : tab.kind
     this.render(); this.navigation.close(false)
     api?.ui?.setInputContext?.(this.page === 'query' ? 'editor' : 'workbench')

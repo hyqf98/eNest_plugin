@@ -11,9 +11,9 @@ import { state, getResultState, setUiPref } from '@db/store.js'
 import { driverLabel } from '@db/components/side-panel/treeModel.js'
 import { kindMeta } from '@db/completion.js'
 import { initAiLauncher } from '@db/ai/launcher.mjs'
-import { currentSession, currentEditor, currentConnection, currentConnected, currentDialect } from '@db/services/context.js'
+import { currentSession, currentEditor, currentConnection, currentConnected, currentDialect, quickDesktopPreview } from '@db/services/context.js'
 import { openTableData } from '@db/services/results.js'
-import { execute, cancelQuery, commitChanges } from '@db/services/execute.js'
+import { execute, canCancelQuery, cancelQuery, commitChanges } from '@db/services/execute.js'
 import { activeWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { DbHost } from '@db/api.js'
@@ -76,10 +76,12 @@ export function renderPrimaryAction() {
   const tab = activeWorkspaceTab()
   const kind = tab?.kind
   const busy = !!state.runtime.executing
-  if (!['query', 'object'].includes(kind) || rt.workbench?.mode === 'quick') { button.hidden = true; return }
+  const quick = rt.workbench?.mode === 'quick'
+  if (!['query', 'object'].includes(kind) || (quick && (kind !== 'query' || quickDesktopPreview()))) { button.hidden = true; return }
   button.hidden = false
   if (kind === 'query') {
-    const running = busy && state.runtime.activeQuery?.kind === 'query'
+    const running = canCancelQuery()
+    button.disabled = busy && !running
     button.innerHTML = `${running ? svgIcon('running') : svgIcon('play', { fill: true })}<span>${running ? '取消查询' : '执行'}</span>`
     button.className = `btn ide-primary-action${running ? ' running' : ''}`
     button.title = running ? '取消正在执行的查询 (Alt+Escape)' : '执行选区或当前语句 (⌘/Ctrl + Enter)'

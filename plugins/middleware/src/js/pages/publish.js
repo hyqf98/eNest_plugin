@@ -3,6 +3,7 @@ import { el, fieldRow, helpDisclosure, payloadHighlight } from '@mw/components.j
 import { attachJsonEditor, attachSuggestions } from '@mw/editorAssist.js'
 import { commands, displayShortcut } from '@mw/commands.js'
 import { namedSuggestions } from '@mw/completionRules.js'
+import { checkDelivery } from '@mw/protocol.js'
 import { descriptorOf, sendFieldsOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
 
 export default {
@@ -177,8 +178,8 @@ export default {
       hint.textContent = `正在发送到 ${topic}…`
       try {
         const res = await api.mw('messages.send', input)
-        if (res?.ok === false) throw new Error(res.detail || '驱动未确认发送')
-        api.toast(res?.detail || '发送成功', res?.routed === false ? 'warn' : 'success')
+        checkDelivery(res)
+        api.toast(res?.detail || '发送成功', 'success')
         hint.textContent = res?.detail || `已发送到 ${topic} · 内容已保留`
         // 连发测试场景：成功后不清空表单
       } catch (e) {

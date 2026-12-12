@@ -5,7 +5,7 @@
  * 父任务不能选自己或自己的后代、依赖不能成环。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Dialog, DialogContent, DialogTitle, Input, Switch, Slider, Select } from '../ui/index.jsx'
+import { Dialog, DialogContent, DialogOverlay, DialogTitle, Input, Switch, Slider, Select } from '../ui/index.jsx'
 import { PALETTE_SIZE, cmpDate, fmtDate, wouldCycle, addDays, diffDays, todayStr } from '../js/model.mjs'
 import { paletteVar } from './GanttChart.jsx'
 
@@ -122,16 +122,27 @@ export function TaskDialog({ open, onOpenChange, plan, editing, api }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogOverlay />
       <DialogContent className="gt-dialog" aria-describedby={undefined}>
         <DialogTitle>{isEdit ? '编辑任务' : '新建任务'}</DialogTitle>
         <div className="gt-form">
-          <label className="gt-field">
-            <span className="gt-field-label">名称</span>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：接口联调" maxLength={200}
-              onKeyDown={(e) => { if (e.key === 'Enter') submit() }} autoFocus />
-          </label>
+          <div className="gt-field-row gt-name-row">
+            <label className="gt-field">
+              <span className="gt-field-label">名称</span>
+              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：接口联调" maxLength={200}
+                onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit() }} autoFocus />
+            </label>
+            <label className="gt-field">
+              <span className="gt-field-label">父任务</span>
+              <Select value={parentId || '__none__'} onChange={value => setParentId(value === '__none__' ? null : value)}
+                ariaLabel="父任务"
+                options={[{ value: '__none__', label: '无（顶层任务）' }, ...parentCandidates.map(parent => ({
+                  value: parent.id, label: parent.name
+                }))]} />
+            </label>
+          </div>
 
-          <div className="gt-field-row">
+          <div className="gt-field-row gt-dates">
             <label className="gt-field">
               <span className="gt-field-label">{milestone ? '日期' : '开始'}</span>
               <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -167,7 +178,7 @@ export function TaskDialog({ open, onOpenChange, plan, editing, api }) {
             </label>
           )}
 
-          <div className="gt-field-row">
+          <div className="gt-field-row gt-appearance">
             <div className="gt-field">
               <span className="gt-field-label">颜色</span>
               <div className="gt-swatches">
@@ -180,25 +191,14 @@ export function TaskDialog({ open, onOpenChange, plan, editing, api }) {
             </div>
             <div className="gt-field gt-field-auto gt-field-milestone">
               <label className="gt-field-inline" title="开启后只需开始日期与时长，结束自动推算；依赖此任务的任务自动顺延">
-                <input type="checkbox" checked={autoDur} onChange={(e) => setAutoDur(e.target.checked)}
-                  disabled={milestone} />
                 <span className="gt-field-label">自动排期</span>
+                <Switch checked={autoDur} onCheckedChange={setAutoDur} disabled={milestone} />
               </label>
               <label className="gt-field-inline">
                 <span className="gt-field-label">里程碑</span>
                 <Switch checked={milestone} onCheckedChange={setMilestone} />
               </label>
             </div>
-          </div>
-
-          <div className="gt-field-row">
-            <label className="gt-field">
-              <span className="gt-field-label">父任务</span>
-              <Select value={parentId || '__none__'} onChange={(v) => setParentId(v === '__none__' ? null : v)}
-                options={[{ value: '__none__', label: '无（顶层任务）' }, ...parentCandidates.map(t => ({
-                  value: t.id, label: t.name
-                }))]} />
-            </label>
           </div>
 
           <div className="gt-field">
@@ -221,18 +221,16 @@ export function TaskDialog({ open, onOpenChange, plan, editing, api }) {
               rows={2} maxLength={2000} placeholder="补充说明（可选）" />
           </label>
 
-          {error && <div className="gt-form-error">{error}</div>}
-
-          <div className="gt-form-actions">
-            {isEdit && (
-              <button type="button" className="pk-btn pk-btn-danger" onClick={() => { api.deleteTask(plan.id, task.id); onOpenChange(false) }}>
-                删除
-              </button>
-            )}
-            <span style={{ flex: 1 }} />
-            <button type="button" className="pk-btn" onClick={() => onOpenChange(false)}>取消</button>
-            <button type="button" className="pk-btn pk-btn-primary" onClick={submit}>{isEdit ? '保存' : '创建'}</button>
-          </div>
+        </div>
+        {error && <div role="alert" className="gt-form-error">{error}</div>}
+        <div className="gt-form-actions">
+          {isEdit && (
+            <button type="button" className="pk-btn pk-btn-danger" onClick={() => { api.deleteTask(plan.id, task.id); onOpenChange(false) }}>
+              删除
+            </button>
+          )}
+          <button type="button" className="pk-btn" onClick={() => onOpenChange(false)}>取消</button>
+          <button type="button" className="pk-btn pk-btn-primary" onClick={submit}>{isEdit ? '保存' : '创建'}</button>
         </div>
       </DialogContent>
     </Dialog>

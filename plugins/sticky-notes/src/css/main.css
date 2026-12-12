@@ -149,7 +149,7 @@ h1 {
 .color-filter {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 11px;
   /* 上内距要容得下色点右上角的计数角标（向上伸 7px），否则角标顶进上方 tabs 的滚动裁剪区。 */
   padding: 10px 14px 4px;
 }
@@ -174,14 +174,14 @@ h1 {
 }
 .color-filter .dot .c-count {
   position: absolute;
-  right: -5px;
+  right: -8px;
   top: -7px;
-  font-size: 9px;
-  line-height: 1;
-  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--ink);
   background: var(--paper);
   border-radius: 6px;
-  padding: 1px 3px;
+  padding: 0 2px;
 }
 .color-filter .all-dot {
   width: 18px;
@@ -403,6 +403,7 @@ h1 {
   letter-spacing: -0.015em;
   margin: 18px 0 10px;
 }
+#preview > :first-child { margin-top: 0; }
 #preview pre {
   background: var(--paper-2);
   padding: 12px;
@@ -506,6 +507,10 @@ h1 {
   .editor-top { padding: 8px 10px; }
 }
 @media (max-width: 580px) {
+  .document { padding: 12px 16px; }
+  #title { font-size: 20px; padding-bottom: 8px; }
+  #tags { padding-bottom: 8px; margin-bottom: 8px; }
+  #body, #preview { min-height: 0; font-size: 14px; line-height: 1.65; }
   [data-mode='shell'] .app { grid-template-columns: 1fr; }
   [data-mode='shell'] .editor {
     position: absolute;

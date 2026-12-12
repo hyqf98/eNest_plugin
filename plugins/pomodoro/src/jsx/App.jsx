@@ -189,7 +189,7 @@ export function App() {
     const offChange = timer.onChange(setSnapshot, error => kit.toast(error.message, 'error'))
     const offKey = (() => {
       const onKeyDown = (e) => {
-        if (e.code === 'Space' && !e.isComposing && !e.defaultPrevented && !e.target.closest('input,textarea,select,button,dialog,[data-input-context="overlay"]')) {
+        if (e.code === 'Space' && !e.repeat && !e.isComposing && !e.defaultPrevented && !e.target.closest('input,textarea,select,button,dialog,[data-input-context="overlay"]')) {
           e.preventDefault()
           void toggleRef.current()
         }
@@ -324,14 +324,14 @@ export function App() {
                 style={{ strokeDashoffset: String(ringOffset) }}></circle>
             </svg>
             <div className="clock-center">
-              <span id="status">{statusText}</span><span id="time">{timeText}</span>
+              <span id="status" role="status">{statusText}</span><span id="time" role="timer">{timeText}</span>
               <span id="cycle">{s ? '第 ' + s.cycle + ' 轮' : '第 1 轮'}</span>
             </div>
           </div>
           <div className="controls">
             {status !== 'idle' && <button id="stop" className="pk-iconbtn" title="停止本次计时" aria-label="停止本次计时" disabled={busy}
               onClick={() => void call('stop')} dangerouslySetInnerHTML={{ __html: pkIcon('stop') }} />}
-            <button id="toggle" className="primary" disabled={busy || !ready} onClick={() => void toggle()}>{toggleText}</button>
+            <button id="toggle" className="primary" aria-keyshortcuts="Space" title="空格键开始或暂停" disabled={busy || !ready} onClick={() => void toggle()}>{toggleText}</button>
             {status !== 'idle' && <button id="skip" title="跳过阶段，不计入完成" disabled={busy} onClick={() => void call('skip')}>跳过</button>}
           </div>
           <button type="button" className="duration-plan" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}

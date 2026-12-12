@@ -29,9 +29,7 @@
 .wb-tab-close:hover { color: var(--text); background: var(--surface-3); }
 .wb-tab-close:focus-visible, .wb-tab > [role=tab]:focus-visible { outline-offset: -3px; }
 .app .query-surface { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; flex-direction: column; }
-.app .query-surface .editor-pane { flex: 1 1 0; min-height: 65px; }
-.app .query-surface .editor-host { min-height: 65px; }
-.app .query-surface .results { flex-shrink: 1; min-height: 80px; max-height: calc(100% - 100px); }
+.app .query-surface .editor-pane, .app .query-surface .editor-host { min-height: 0; }
 .app .wb-page-host { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
 .app .wb-page-host > .wb-page { flex: 1; min-width: 0; overflow: auto; }
 .app .wb-page-host > .wb-page:not(.wb-prefs-canvas) { padding: 20px 24px 30px; }
@@ -122,10 +120,7 @@ body:has(.app) dialog::backdrop { background: color-mix(in srgb, var(--db-scrim)
 .app[data-surface=quick] .wb-tab > [role=tab] { font-size: 11px; padding-left: 6px; gap: 4px; }
 .app[data-surface=quick] .wb-tab-close { width: 19px; height: 19px; margin: 0 1px; font-size: 12px; }
 .app[data-surface=quick] .wb-page-title { position: static; }
-.app[data-surface=quick] .query-surface .editor-pane, .app[data-surface=quick] .query-surface .editor-host { min-height: 33px; }
-.app[data-surface=quick] .query-surface .results { min-height: 0; max-height: none; }
-.app[data-surface=quick][data-quick-results=expanded] .query-surface .results { flex: 1; height: auto !important; max-height: none !important; }
-@media(max-height:400px) { .app[data-surface=quick] .query-surface .results { height: 88px !important; max-height: 88px; } .app[data-surface=quick] .wb-page-host > .wb-page:not(.wb-prefs-canvas) { padding: 8px; } }
+@media(max-height:400px) { .app[data-surface=quick] .wb-page-host > .wb-page:not(.wb-prefs-canvas) { padding: 8px; } }
 @media(prefers-reduced-motion:reduce) { body:has(.app) *, body:has(.app) *:before, body:has(.app) *:after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 :root[data-anim=low] body:has(.app) *, :root[data-anim=low] body:has(.app) *::before, :root[data-anim=low] body:has(.app) *::after { animation: none !important; transition-duration: .001ms !important; }
 @media(prefers-contrast:more) { .app { --wb-rule: color-mix(in srgb,var(--text) 48%,transparent); --wb-field-border: var(--text-2); } .app .wb-tab.active { outline: 1px solid var(--accent); outline-offset: -1px; } }

@@ -43,8 +43,8 @@ function AppSkeleton() {
                 <input id="search-input" type="search" placeholder="搜索" aria-label="搜索连接" />
                 <button type="button" className="icon-btn" id="btn-new-connection" aria-label="新建连接">＋<span className="side-new-label">新建连接</span></button>
               </div>
+              <div className="sel-bar" id="sel-bar" hidden></div>
             </div>
-            <div className="sel-bar" id="sel-bar" hidden></div>
             <div className="tree" id="tree">
               <div className="pk-empty-state" role="status">加载中…</div>
             </div>

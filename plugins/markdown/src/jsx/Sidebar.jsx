@@ -8,7 +8,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, resolveImageToDataUrl } from '../js/rpc.js'
 import { extractResources, KIND_ICON, KIND_LABEL, isImageExt, titleFor } from '../js/resources.js'
 
-export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVersion, recentFiles, onOpenFile, onJump, toast, viewRef, imageDir, compact = false }) {
+export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, recentFiles, onOpenFile, onJump, toast, viewRef, imageDir, compact = false }) {
   const [tree, setTree] = useState([])
   const [roots, setRoots] = useState([])
   const [activeRoot, setActiveRoot] = useState('')
@@ -86,25 +86,16 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
   }, [loadTree])
 
   /* —— 资源卡片点击行为 —— */
-  const jumpToAnchor = useCallback((url) => {
-    const view = viewRef?.current
-    if (!view) return
-    const text = textRef.current || ''
-    const target = url.slice(1)
-    const re = /^#{1,6}\s+(.*?)(?:\s*\{#[\w-]+\})?\s*$/
-    const lines = text.split('\n')
-    let pos = 0
-    for (const line of lines) {
-      const m = re.exec(line)
-      if (m && (m[1] === target || m[1].toLowerCase() === target.toLowerCase())) {
-        view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
-        view.focus()
-        return
-      }
-      pos += line.length + 1
-    }
-    toast('未找到该锚点标题', 'info')
-  }, [viewRef, textRef, toast])
+  const jumpToAnchor = useCallback(url => {
+    let target
+    try { target = decodeURIComponent(url.slice(1)).toLowerCase() } catch { target = url.slice(1).toLowerCase() }
+    const match = outline.find(heading => {
+      const title = heading.text.toLowerCase().replace(/\s*\{#[\w-]+\}$/, '')
+      return title === target || title.replace(/\s+/g, '-') === target
+    })
+    if (match) onJump(match.from)
+    else toast('未找到该锚点标题', 'info')
+  }, [outline, onJump, toast])
 
   const onItemClick = useCallback((r) => {
     if (r.kind === 'anchor') return jumpToAnchor(r.url)
@@ -167,7 +158,6 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
     <aside
       className={compact ? 'md-sidebar md-sidebar-compact' : 'md-sidebar'}
       id={compact ? undefined : 'md-navigation'}
-      ref={panelRef}
       data-tab={tab}
       data-compact={compact ? 'true' : undefined}
       aria-label="文档导航">
@@ -184,6 +174,7 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
             <input type="text" placeholder="检索标题定位" value={outlineQuery}
               onChange={(e) => setOutlineQuery(e.target.value)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
                 if (e.key === 'Enter') {
                   const first = visibleOutline.find((n) => !n.hidden)
                   if (first) { onJump(first.from); setOutlineQuery('') }
@@ -215,6 +206,7 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
                         return next
                       })}
                       aria-expanded={!collapsedOutline.has(idx)}
+                      aria-label={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}
                       title={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}>{collapsedOutline.has(idx) ? '▸' : '▾'}</button>
                   )
                 })()}
@@ -271,9 +263,9 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
                           <button className="md-asset-card md-asset-image"
                             onMouseEnter={(e) => showPreview(e, r.url)} onMouseLeave={hidePreview}
                             onClick={() => onItemClick(r)} title={title}>
-                            <span className="md-asset-thumb">
-                              {thumbs[r.url] ? <img src={thumbs[r.url]} alt="" /> : KIND_ICON.image}
-                            </span>
+                            {thumbs[r.url]
+                              ? <span className="md-asset-thumb"><img src={thumbs[r.url]} alt="" /></span>
+                              : <span className="md-asset-thumb" aria-hidden="true" dangerouslySetInnerHTML={{ __html: KIND_ICON.image }} />}
                             <span className="md-asset-name">{title}</span>
                           </button>
                           {remote && docPath && (
@@ -286,7 +278,7 @@ export function Sidebar({ panelRef, tab, onTab, outline, docPath, textRef, docVe
                     return (
                       <button key={i} className={`md-asset-card md-asset-${kind}`}
                         onClick={() => onItemClick(r)} title={r.url}>
-                        <span className="md-asset-icon">{KIND_ICON[kind]}</span>
+                        <span className="md-asset-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: KIND_ICON[kind] }} />
                         <span className="md-asset-name">{title}</span>
                         {(kind === 'web' || kind === 'anchor') && <span className="md-asset-badge">{kind === 'web' ? '↗' : '#'}</span>}
                       </button>

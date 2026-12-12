@@ -1180,13 +1180,27 @@
 
 /* ---------- 弹窗表单 ---------- */
 
-.gt-dialog-form { padding: 0; }
+.pk-dialog-content.gt-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 94vw);
+  max-width: none;
+  overflow: hidden;
+  padding: 16px 20px;
+  gap: 10px;
+}
+
+.gt-dialog .pk-dialog-title { margin: 0; }
 
 .gt-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -5px;
+  padding: 4px 5px;
 }
 
 .gt-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -1198,6 +1212,13 @@
 }
 
 .gt-field-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.gt-name-row .gt-field { flex: 2 1 190px; }
+.gt-name-row .gt-field + .gt-field { flex: 1 1 138px; }
+.gt-name-row .pk-select-trigger { width: 100%; min-width: 0; }
+.gt-dates, .gt-appearance { align-items: flex-end; }
+.gt-dates > .gt-field:not(.gt-field-auto) { flex: 1 1 130px; }
+.gt-dates .pk-input { width: 100%; min-width: 0; }
+.gt-field-shift { padding-bottom: 3px; }
 
 .gt-field-auto { flex: 0 0 auto; }
 
@@ -1220,8 +1241,6 @@
 }
 
 .gt-field-inline .gt-field-label { margin: 0; }
-
-.gt-field-inline input[type="checkbox"] { accent-color: var(--gt-accent); width: 14px; height: 14px; margin: 0; }
 
 /* 前后调整按钮组：纯图标按钮（−7/−1/+1/+7，天为单位），日期行一行放下 */
 .gt-field-shift .gt-inline-btns { flex-wrap: nowrap; gap: 4px; }
@@ -1259,6 +1278,8 @@
 
 .gt-dep-chip {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
@@ -1301,7 +1322,16 @@
   font-size: 12px;
 }
 
-.gt-form-actions { display: flex; gap: 8px; align-items: center; padding-top: 2px; }
+.gt-form-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--gt-border);
+}
+.gt-form-actions .pk-btn-danger { margin-right: auto; }
 
 /* ---------- 动效 ---------- */
 

@@ -1,3 +1,4 @@
+/* 窄窗把时钟缩成可展开的一行，转换或日期计算始终跟在当前时间后。 */
 :root {
   --line: var(--border, #dfe5e9);
   --muted: var(--text-3, #77838d);
@@ -62,7 +63,7 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-.time-studio { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--bg, #fafcfc); }
+.time-studio { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg, #fafcfc); }
 
 /* —— 顶栏：半透明材质，内容滚动穿过 —— */
 header {
@@ -79,20 +80,19 @@ header {
   html:not([data-anim="low"]) .live-dot[data-state="running"] { animation: pulse 2.4s ease-in-out infinite; }
 }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-.live-label { font-size: 11px; color: var(--muted); }
+.live-label, header time { font-size: 11px; color: var(--muted); }
 header nav { display: flex; gap: 2px; margin-left: 8px; padding: 2px; background: var(--wash); border: 1px solid var(--line); border-radius: var(--radius); }
 header nav button { border: 1px solid transparent; background: transparent; border-radius: calc(var(--radius) - 3px); min-height: 26px; padding: 3px 12px; font-size: 12px; color: var(--muted); }
 header nav button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; border-color: var(--line); box-shadow: var(--shadow-1); }
 header nav button:hover { color: var(--text); }
 #pause { margin-left: auto; font-size: 11px; min-height: 26px; padding: 3px 10px; }
 
-footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 18px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); }
-
 /* —— 双栏骨架 —— */
 .workspace { display: grid; grid-template-columns: clamp(194px, 30%, 320px) minmax(0, 1fr); min-height: 0; }
 
 /* —— 侧栏时钟 —— */
 .clock-panel { padding: 13px clamp(10px, 1.6vw, 17px); border-right: 1px solid var(--line); background: var(--wash); overflow: auto; }
+.clock-toggle { display: none; }
 .eyebrow { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 10px; display: block; }
 #clock { display: block; font: 600 30px/1.3 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 4px; overflow-wrap: anywhere; }
 .clock-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
@@ -143,7 +143,7 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 
 }
 .result-row:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .result-row.selected { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 2px 0 var(--accent); }
-.result-row .label { width: 126px; flex: none; font-size: 11px; color: var(--muted); }
+.result-row .label { width: 126px; flex: none; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .result-row .value { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .result-row .copy-hint { margin-left: auto; color: var(--muted); opacity: 0; transition: opacity var(--speed); display: inline-flex; align-items: center; }
 .result-row .copy-hint svg { display: block; }
@@ -183,7 +183,6 @@ html[data-mode="quick"] .clock-panel { display: none; }
 html[data-mode="quick"] .converter, html[data-mode="quick"] .batch, html[data-mode="quick"] .date-math { padding: 10px 14px 14px; }
 html[data-mode="quick"] .results { margin-top: 6px; }
 html[data-mode="quick"] .result-row { padding: 9px 6px; }
-html[data-mode="quick"] .result-row:nth-child(n + 6) { display: none; }
 html[data-mode="quick"] .templates, html[data-mode="quick"] .note { display: none; }
 html[data-mode="quick"] .options { margin: 8px 0; }
 
@@ -196,14 +195,49 @@ html[data-mode="quick"] .options { margin: 8px 0; }
   .live-dot { animation: none !important; }
   button:active:not(:disabled), .pk-select-trigger:active:not(:disabled) { transform: none; }
 }
-@media (max-width: 570px) {
-  html[data-mode="shell"] .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; overflow: auto; }
-  .clock-panel { padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-  #clock { font-size: 24px; }
+@media (max-width: 640px) {
+  html[data-mode="shell"] .time-studio .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: start;
+    overflow: auto;
+    gap: 0;
+  }
+  .time-studio header { gap: 6px; padding: 6px 10px; }
+  .time-studio header nav { margin-left: 0; }
+  .time-studio header nav button { padding-inline: 9px; }
+  html[data-mode="shell"] .clock-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow: visible;
+  }
+  .clock-panel > .eyebrow, .clock-panel[data-expanded="false"] :is(.clock-meta, .now-values, .world) { display: none; }
+  #clock { font-size: clamp(13px, 3.5vw, 18px); margin: 0; }
+  .clock-toggle, #use-now { display: inline-flex; grid-row: 1; padding: 4px 8px; font-size: 11px; }
+  .clock-toggle { grid-column: 3; }
+  #use-now { grid-column: 2; }
+  .clock-panel :is(.clock-meta, .now-values, .world) { grid-column: 1 / -1; margin: 0; }
   .now-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pane-scroll { overflow: visible; }
-  .converter { padding: 10px 12px; }
+  .converter, .batch, .date-math { padding: 10px 12px; }
+  .query > .eyebrow { margin-bottom: 6px; }
+  .query > input { font-size: 13px; }
+  .options { margin: 8px 0; gap: 10px; }
+  .results { margin-top: 8px; }
+  .result-row { gap: 10px; padding: 9px 8px; }
   .result-row .label { width: 96px; }
-  .result-row .copy-hint { display: none; }
+  .batch textarea { height: clamp(64px, 26vh, 150px); margin: 8px 0; }
+  .date-math .field-grid { margin: 8px 0; gap: 8px; }
+  .date-math label { min-width: 0; }
+  .date-math input { padding-inline: 6px; width: 100%; font-size: 12px; }
+}
+@media (max-width: 400px) {
+  .time-studio header :is(.live-label, time), .result-row .copy-hint { display: none; }
+  .clock-toggle, #use-now { padding-inline: 4px; }
   .date-math .field-grid { grid-template-columns: 1fr; }
 }

@@ -142,7 +142,7 @@ export function createWorkbenchLayout(deps) {
   function paintRight(s) {
     const shellMode=s.mode!=='quick',toolView=['files','resources'].includes(s.view),width=app.clientWidth
     const preferred=parseFloat(right.style.width)||320,reserve=Math.max(480,Math.ceil((Number(bridge.activeSession()?.term?.raw?.options.fontSize)||13)*.61*80)+32),chrome=84
-    const overlay=shellMode&&width<reserve+260+chrome,visible=!s.settingsOpen&&!s.focusOnly&&(shellMode?s.rightOpen&&(s.connected||s.local&&s.view==='files')&&(!overlay||toolView):toolView)
+    const overlay=shellMode&&(width<reserve+260+chrome||app.clientHeight<480),visible=!s.settingsOpen&&!s.focusOnly&&(shellMode?s.rightOpen&&(s.connected||s.local&&s.view==='files')&&(!overlay||toolView):toolView)
     const leftOverlay=s.local&&!store.state.profiles.length||width<reserve+s.navigationWidth+chrome+(visible&&!overlay?preferred:0)
     const roomLimited = s.focusOnly||leftOverlay
     right.dataset.local=String(s.local); app.dataset.settingsOpen=String(s.settingsOpen)

@@ -358,41 +358,51 @@ export function scaleObject(obj, sx, sy, anchor) {
 
 /* ---------- 墨迹橡皮（矢量切分） ---------- */
 
-/**
- * 局部橡皮：半径 r 的圆沿路径扫过，命中的点序被移除，剩余连续段切成多条新墨迹。
- * 返回 null 表示未命中；返回 {removed, pieces} 由调用方重建对象数组。
- */
-export function eraseInkSplit(obj, wx, wy, r) {
-  const pts = obj.points
-  const keep = new Array(pts.length).fill(true)
-  let hitAny = false
-  // 所见即所擦：命中半径就是橡皮圆半径 r（不叠加笔宽，圆圈多大擦多大）
-  const er = r
-  for (let i = 0; i < pts.length; i++) {
-    if (Math.hypot(pts[i].x - wx, pts[i].y - wy) <= er) { keep[i] = false; hitAny = true }
+function erasedInterval(start, end, wx, wy, radius) {
+  const dx = end.x - start.x, dy = end.y - start.y
+  const offsetX = wx - start.x, offsetY = wy - start.y
+  const lengthSquared = dx * dx + dy * dy
+  if (!lengthSquared) return Math.hypot(offsetX, offsetY) < radius ? [0, 1] : null
+  const cross = offsetX * dy - offsetY * dx
+  const discriminant = radius * radius * lengthSquared - cross * cross
+  if (discriminant <= 0) return null
+  const projection = offsetX * dx + offsetY * dy
+  const half = Math.sqrt(discriminant)
+  const enter = Math.max(0, (projection - half) / lengthSquared)
+  const leave = Math.min(1, (projection + half) / lengthSquared)
+  return enter < leave ? [enter, leave] : null
+}
+
+function inkPointAt(start, end, ratio) {
+  const pressure = start.p ?? 0.5
+  return {
+    x: start.x + (end.x - start.x) * ratio,
+    y: start.y + (end.y - start.y) * ratio,
+    p: pressure + ((end.p ?? 0.5) - pressure) * ratio,
   }
-  // 相邻连线中点穿过擦除区：只删两点中距圆更近者，避免一判双删导致断链过宽
-  for (let i = 1; i < pts.length; i++) {
-    const mx = (pts[i].x + pts[i - 1].x) / 2, my = (pts[i].y + pts[i - 1].y) / 2
-    if (Math.hypot(mx - wx, my - wy) <= er) {
-      hitAny = true
-      const di = Math.hypot(pts[i].x - wx, pts[i].y - wy)
-      const dp = Math.hypot(pts[i - 1].x - wx, pts[i - 1].y - wy)
-      if (di <= dp) keep[i] = false
-      else keep[i - 1] = false
-    }
-  }
-  if (!hitAny) return null
+}
+
+export function eraseInkSplit({ points }, wx, wy, radius) {
+  if (!points.length || radius <= 0) return null
+  if (points.length === 1) return Math.hypot(points[0].x - wx, points[0].y - wy) <= radius ? { removed: true, pieces: [] } : null
   const pieces = []
-  let current = []
-  for (let i = 0; i < pts.length; i++) {
-    if (keep[i]) current.push(pts[i])
-    else if (current.length) { pieces.push(current); current = [] }
+  let current = null
+  for (let index = 1; index < points.length; index++) {
+    const start = points[index - 1], end = points[index]
+    const interval = erasedInterval(start, end, wx, wy, radius)
+    if (!interval) {
+      current?.push(end)
+      continue
+    }
+    const [enter, leave] = interval
+    if (!current) current = points.slice(0, index)
+    if (enter > 0) current.push(inkPointAt(start, end, enter))
+    if (current.length > 1) pieces.push(current)
+    current = leave < 1 ? [inkPointAt(start, end, leave), end] : [end]
   }
-  if (current.length) pieces.push(current)
-  // 单点段丢弃（太短无意义）；两点以下保留（点一下）
-  const valid = pieces.filter((ps) => ps.length >= 2 || (ps.length === 1 && obj.points.length === 1))
-  return { removed: !valid.length, pieces: valid }
+  if (!current) return null
+  if (current.length > 1) pieces.push(current)
+  return { removed: !pieces.length, pieces }
 }
 
 /* ---------- 工厂 ---------- */

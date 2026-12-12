@@ -122,6 +122,13 @@
     document.addEventListener('keydown',event=>{ if(event.key==='Escape'){ closePicker(); if(drag) end({pointerId:drag.pointerId},true) } })
     function inStudio(action,fields={}) { if(native) dispatch('workspace',{hint:action,...fields}); else dispatch(action,fields) }
     function menu(node, options) { const bounds = node.getBoundingClientRect(); choose(bounds.left,bounds.bottom+3,options,node) }
+    const heading = element('strong')
+    const add = button('＋ 区域','选一种区域（也可在空白处拖动）',()=>menu(add,Object.entries(labels).map(([kind,label])=>[label,()=>dispatch('create',{kind,rect:defaultRegionRect(area,blocks,[tools,dock])})])))
+    add.className = 'add-region'
+    const take = button('', '', () => dispatch(state.running ? 'stop' : 'start'))
+    take.className = 'primary'
+    const options = button('桌面设置','桌面设置',()=>preferences.showModal())
+    options.className = 'settings-toggle'
     function geometryControl(mode, block, title) {
       const control = button(mode === 'move' ? '⠿' : '◢', `${title}（拖动或使用方向键）`)
       control.dataset.control = mode
@@ -198,14 +205,13 @@
       if (pickerControl) pickerReturn = cardControl(pickerControl)
       empty.hidden=!!blocks.length;empty.replaceChildren(element('strong','','在空白处拖出一个区域'),element('small','','放置文件、文件夹、时钟或便签'))
       const focusedSetting = prefsBody.contains(active) ? active.getAttribute('aria-label') : null
-      const previousAdd = tools.querySelector('.add-region')
-      tools.replaceChildren(element('strong','',native?'自由桌面':running?'自由桌面 · 接管中':'普通工作区'))
-      const add=button('＋ 区域','选一种区域（也可在空白处拖动）',()=>menu(add,Object.entries(labels).map(([kind,label])=>[label,()=>dispatch('create',{kind,rect:defaultRegionRect(area,blocks,[tools,dock])})])));add.className='add-region';tools.append(add)
-      if (active === previousAdd) add.focus({preventScroll:true})
-      if (previousAdd && pickerReturn === previousAdd) pickerReturn = add
-      if(!native){ const take=button(running?'退出接管':'接管系统桌面',running?'恢复系统桌面':'选择并确认桌面托管',()=>dispatch(running?'stop':'start'));take.className='primary';tools.append(take) }
-      if(native)tools.append(button('打开工作区','在 eNest 中打开本插件工作区',()=>inStudio('workspace')))
-      const options=button('桌面设置','桌面设置',()=>preferences.showModal());options.className='settings-toggle';tools.append(options)
+      if (!tools.hasChildNodes()) tools.append(heading, add, native ? button('打开工作区','在 eNest 中打开本插件工作区',()=>inStudio('workspace')) : take, options)
+      heading.textContent = native ? '自由桌面' : running ? '自由桌面 · 接管中' : '普通工作区'
+      if (!native) {
+        take.textContent = running ? '退出接管' : '接管系统桌面'
+        take.title = running ? '恢复系统桌面' : '选择并确认桌面托管'
+        take.setAttribute('aria-label', take.title)
+      }
       const dockSettings=element('section'), deskSettings=element('section')
       dockSettings.append(element('h3','','程序栏'),
         setting('停靠位置','程序栏在屏幕上的停靠边缘。',select([['bottom','底部'],['top','顶部'],['left','左侧'],['right','右侧']],layout.dock.side,side=>dispatch('dockSide',{side}),'程序栏边缘')),

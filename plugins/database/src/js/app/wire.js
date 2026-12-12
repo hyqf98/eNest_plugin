@@ -14,7 +14,7 @@ import * as connectionForm from './connection-form.js'
 /** 需要跨文件回调的 app 层函数名（与各模块中 rt.ui.xxx 的引用一一对应） */
 const UI_NAMES = [
   // render.js
-  'renderAll', 'renderEditorTabs', 'renderEditorValue', 'renderToolbar', 'renderRightPanel', 'renderRightRail', 'openRightTool', 'openDdlTool', 'toggleRightPanel', 'syncDockFromGrid', 'applySidebarCollapsed', 'setSidebarCollapsed', 'showLocalToast',
+  'renderAll', 'renderEditorTabs', 'renderEditorValue', 'renderToolbar', 'renderPrimaryAction', 'renderRightPanel', 'renderRightRail', 'openRightTool', 'openDdlTool', 'toggleRightPanel', 'syncDockFromGrid', 'applySidebarCollapsed', 'setSidebarCollapsed', 'showLocalToast',
   // render-bottom.js
   'renderResultTabs', 'renderBottomHead', 'applyBottomVisibility', 'renderQuickResultBar', 'renderServerPager',
   // handlers.js

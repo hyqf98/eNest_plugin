@@ -40,16 +40,20 @@ export function AskNameDialog({ request, onCancel, onSubmit }) {
   )
 }
 
-/** 删除确认。children 是说明文字。 */
+/** 删除和覆盖确认。初始焦点停在取消，避免按回车误写系统文件。 */
 export function ConfirmDialog({ open, title, children, confirmLabel = '删除', busy = false, onCancel, onConfirm }) {
   return (
     <Dialog open={open} onOpenChange={value => { if (!value && !busy) onCancel() }}>
       <DialogOverlay />
-      <DialogContent className="hm-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault() }}>
+      <DialogContent className="hm-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault() }}
+        onOpenAutoFocus={event => {
+          const cancel = event.target.querySelector('[data-hm-cancel]')
+          if (cancel) { event.preventDefault(); cancel.focus() }
+        }}>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{children}</DialogDescription>
         <div className="hm-dialog-actions">
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>取消</Button>
+          <Button variant="ghost" data-hm-cancel onClick={onCancel} disabled={busy}>取消</Button>
           <Button variant="danger" onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
         </div>
       </DialogContent>

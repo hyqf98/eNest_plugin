@@ -32,6 +32,8 @@ export function Vitals({ fast, curve }: VitalsProps) {
   const netSeries = sumPairs(curve.net)
   const diskCeiling = rateCeiling(peak(diskSeries), 'disk')
   const netCeiling = rateCeiling(peak(netSeries), 'network')
+  const [diskFigure, diskUnit = ''] = formatRate(diskTotal).split(' ')
+  const [netFigure, netUnit = ''] = formatRate(netTotal).split(' ')
   const shortCeiling = (bytes: number) => formatBytes(bytes, { digits: 0 })
 
   return (
@@ -64,8 +66,8 @@ export function Vitals({ fast, curve }: VitalsProps) {
         name="磁盘"
         color={colors.disk}
         ceiling={shortCeiling(diskCeiling)}
-        figure={diskTotal != null ? formatRate(diskTotal).split(' ')[0] : '—'}
-        unit={diskTotal != null ? ` ${formatRate(diskTotal).split(' ')[1]}` : ''}
+        figure={diskFigure}
+        unit={diskUnit}
         sub={diskSub(fast)}
         points={diskSeries}
         at={curve.at}
@@ -76,8 +78,8 @@ export function Vitals({ fast, curve }: VitalsProps) {
         name="网络"
         color={colors.net}
         ceiling={shortCeiling(netCeiling)}
-        figure={netTotal != null ? formatRate(netTotal).split(' ')[0] : '—'}
-        unit={netTotal != null ? ` ${formatRate(netTotal).split(' ')[1]}` : ''}
+        figure={netFigure}
+        unit={netUnit}
         sub={netSub(fast)}
         points={netSeries}
         at={curve.at}
@@ -143,7 +145,7 @@ function VitalCard({ name, color, ceiling, figure, unit, sub, points, at, max, d
         <span className="tm-vital-figure mono">{figure}</span>
         {unit ? <span className="tm-vital-unit">{unit.trim()}</span> : null}
       </div>
-      <div className="tm-vital-sub">{sub}</div>
+      <div className="tm-vital-sub" title={sub}>{sub.split(' · ').map(part => <span key={part}>{part}</span>)}</div>
       <div className="tm-vital-chart" ref={chartRef} />
     </article>
   )

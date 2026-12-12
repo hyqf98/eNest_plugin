@@ -35,6 +35,7 @@ export function calculate(
 ) {
   if (!source.trim()) return null;
   if (source.length > 4096) throw new Error("表达式过长（最多 4096 字符）");
+  source = source.replaceAll("×", "*").replaceAll("÷", "/").replaceAll("−", "-");
   const tokens = [];
   const re =
     /\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?|([a-zA-Zπ]+)|([+\-*/%^(),]))/gy;

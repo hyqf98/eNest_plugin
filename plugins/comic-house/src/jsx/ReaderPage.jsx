@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { call, loadImage, saveHistoryEntry, saveProgress, loadSettings } from '../js/api.js'
+import { call, loadImage, saveHistoryEntry, loadSettings } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { ReaderImage } from './widgets.jsx'
@@ -35,10 +35,15 @@ export function ReaderPage({ params, onExit, kit }) {
   const [chapterCaching, setChapterCaching] = useState(false)
   const [cachePct, setCachePct] = useState(0)
   const [settings, setSettings] = useState({ readerGap: 4, preloadCount: 3, autoCache: false })
+  const [settingsReady, setSettingsReady] = useState(false)
 
-  useEffect(() => { void loadSettings().then(s => setSettings(prev => ({ ...prev, ...s }))).catch(() => {}) }, [])
+  useEffect(() => { void loadSettings().then(setSettings).catch(() => {}).finally(() => setSettingsReady(true)) }, [])
 
   const scrollRef = useRef(null)
+  const requestRef = useRef(0)
+  const resume = useRef(Math.max(1, Math.floor(Number(info?.resumePage) || 1)))
+  const position = useRef(null)
+  const exiting = useRef(false)
   const hideTimers = useRef({ outline: null, tools: null })
   const scaleRef = useRef(1)
   scaleRef.current = scale
@@ -51,13 +56,16 @@ export function ReaderPage({ params, onExit, kit }) {
   /* ---------------- 章节加载 ---------------- */
   /* ---------------- 章节加载（初始 + 重试共用） ---------------- */
   const loadChapter = useCallback(async (targetEp) => {
+    const request = ++requestRef.current
+    position.current = null
     setLoading(true); setError(''); setImages([])
     try {
       const result = await call('comic.chapter', [sourceKey, comicId, targetEp])
+      if (request !== requestRef.current) return
       setImages(result.images)
       setLoading(false)
-      scrollRef.current?.scrollTo({ top: 0 })
     } catch (e) {
+      if (request !== requestRef.current) return
       const msg = e?.message || String(e)
       notifyError(e)
       // 保留原始错误：用户需要看到是代理、风控还是源不支持
@@ -66,7 +74,10 @@ export function ReaderPage({ params, onExit, kit }) {
     }
   }, [sourceKey, comicId])
 
-  useEffect(() => { void loadChapter(epId) }, [epId, loadChapter])
+  useEffect(() => {
+    void loadChapter(epId)
+    return () => { requestRef.current++ }
+  }, [epId, loadChapter])
 
   // 加载失败 → 立即收起两侧侧栏（错误提示不应被面板遮挡）
   useEffect(() => {
@@ -105,13 +116,10 @@ export function ReaderPage({ params, onExit, kit }) {
       await saveHistoryEntry({
         sourceKey, comicId,
         title: info?.title || comicId,
-        cover: '',
-        sourceName: '',
         lastEpId: epId,
         lastEpTitle: chapter?.title ?? epId,
         lastPage: page,
       })
-      await saveProgress(sourceKey, comicId, { epId, page })
     } catch (error) {
       // 阅读进度写失败时用户只会发现「重开退回上次位置」，没有任何提示；
       // 留一条日志，事后能判断是存储问题还是源数据问题。
@@ -122,20 +130,63 @@ export function ReaderPage({ params, onExit, kit }) {
   // 滚动位置 → 页码；防抖写历史
   useEffect(() => {
     const el = scrollRef.current
-    if (!el || !images.length) return
+    if (!el || !images.length || !settingsReady) return
+    const request = requestRef.current
+    const target = Math.min(images.length, resume.current)
+    const pages = Array.from(el.querySelectorAll('.ch-reader-page'))
+    if (pages.length !== images.length) return
     let timer = null
+    let pending = true
+    const stopRestoring = () => {
+      pending = false
+      viewportObserver.disconnect()
+      imageObserver.disconnect()
+    }
     const onScroll = () => {
-      const pages = el.querySelectorAll('.ch-reader-page')
+      if (request !== requestRef.current || !el.clientHeight) return
+      if (pending && el.scrollTop === 0) return
       let current = 1
-      const viewportMid = el.scrollTop + el.clientHeight * 0.4
-      pages.forEach(p => { if (p.offsetTop <= viewportMid) current = Number(p.dataset.index) + 1 })
+      const viewportMid = el.getBoundingClientRect().top + el.clientHeight * 0.4
+      for (const page of pages) {
+        if (page.getBoundingClientRect().top > viewportMid) break
+        current = Number(page.dataset.index) + 1
+      }
+      if (pages[current - 1].dataset.state !== 'ready' || current === position.current) return
+      if (pending) stopRestoring()
+      position.current = current
       setPageNo(current)
       if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void recordHistory(current), 1200)
+      timer = setTimeout(() => { if (request === requestRef.current) void recordHistory(current) }, 1200)
     }
+    const restore = () => {
+      if (!pending || request !== requestRef.current || !el.clientHeight || !el.clientWidth) return
+      const page = pages[target - 1]
+      if (page.dataset.state !== 'ready' || pages.slice(0, target - 1).some(item => item.dataset.state === 'loading')) return
+      stopRestoring()
+      el.scrollTop = target === 1 ? 0 : el.scrollTop + page.getBoundingClientRect().top - el.getBoundingClientRect().top
+      position.current = target
+      setPageNo(target)
+      void recordHistory(target)
+    }
+    const viewportObserver = new ResizeObserver(restore)
+    const imageObserver = new MutationObserver(restore)
+    viewportObserver.observe(el)
+    imageObserver.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-state'] })
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => { el.removeEventListener('scroll', onScroll); if (timer) clearTimeout(timer) }
-  }, [images, recordHistory])
+    return () => {
+      stopRestoring()
+      el.removeEventListener('scroll', onScroll)
+      if (timer) clearTimeout(timer)
+    }
+  }, [images, recordHistory, settingsReady])
+
+  const exit = async () => {
+    if (exiting.current) return
+    exiting.current = true
+    requestRef.current++
+    if (position.current !== null) await recordHistory(position.current)
+    onExit()
+  }
 
   /* ---------------- 缩放：Ctrl/⌘+滚轮以光标为锚 ---------------- */
   const zoomAt = useCallback((clientX, clientY, factor) => {
@@ -230,11 +281,17 @@ export function ReaderPage({ params, onExit, kit }) {
 
   /* ---------------- 键盘 ---------------- */
   const goEp = useCallback((target) => {
-    if (target) { setEpId(target.id); setPageNo(1) }
-  }, [])
+    if (!target || target.id === epId || exiting.current) return
+    requestRef.current++
+    if (position.current !== null) void recordHistory(position.current)
+    position.current = null
+    resume.current = 1
+    setLoading(true); setImages([])
+    setEpId(target.id); setPageNo(1)
+  }, [epId, recordHistory])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') { void recordHistory(pageNo); onExit() }
+      if (e.key === 'Escape') void exit()
       else if (e.key === 'ArrowLeft') goEp(prevEp)
       else if (e.key === 'ArrowRight') goEp(nextEp)
       else if (e.key === '+' || e.key === '=') setScaleTop(scaleRef.current * 1.15)
@@ -378,7 +435,7 @@ export function ReaderPage({ params, onExit, kit }) {
           </button>
         </div>
         <div className="ch-dock-tools">
-          <button className="pk-btn pk-btn-sm" onClick={() => void recordHistory(pageNo).then(onExit)}>退出阅读</button>
+          <button className="pk-btn pk-btn-sm" onClick={() => void exit()}>退出阅读</button>
           <button className="pk-iconbtn pk-iconbtn--sm" disabled={!prevEp} onClick={() => goEp(prevEp)} title="上一章" aria-label="上一章" dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
           <button className="pk-iconbtn pk-iconbtn--sm" disabled={!nextEp} onClick={() => goEp(nextEp)} title="下一章" aria-label="下一章" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown') }} />
           <button

@@ -433,7 +433,13 @@ textarea { width: 100%; resize: vertical; }
 .preset-card .url { font-size: 11px; color: var(--text-2); word-break: break-all; }
 
 /* ================ diff 表 ================ */
-.diff-app { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+#modal-diff {
+  display: flex; flex-direction: column;
+  width: min(560px, calc(100vw - 48px)); max-width: none;
+  max-height: min(660px, calc(100dvh - 48px)); padding: 0; overflow: hidden;
+}
+#modal-diff .pk-dialog-title { margin: 0 auto 0 0; }
+.diff-app { font-size: 13px; font-weight: 500; margin: 0 0 8px; overflow-wrap: anywhere; }
 .diff-table { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
 .diff-row {
   display: grid; grid-template-columns: 96px 1fr 1fr;

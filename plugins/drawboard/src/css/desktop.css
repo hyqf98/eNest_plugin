@@ -61,7 +61,7 @@ html, body, #root { background: transparent !important; }
 /* 收起态的关闭入口：只有它一个额外徽标，挂在球右上角。
    展开后关闭已经在外环上，这颗就淡出且不接事件，避免两个 × 重影。 */
 .db-desktop-ball-close {
-  position: absolute; left: calc(50% + 14px); top: calc(50% - 38px); z-index: 4;
+  position: absolute; left: calc(50% + 12px); top: calc(50% - 31px); z-index: 4;
   width: 18px; height: 18px; padding: 0; cursor: pointer;
   display: grid; place-items: center;
   border: 1px solid var(--tool-border); border-radius: 50%;
@@ -189,3 +189,9 @@ html, body, #root { background: transparent !important; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .db-settings-desktop-note { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 5px 0 0; }
+
+:root[data-anim='low'] .db-desktop-tools *,
+:root[data-anim='low'] .db-desktop-announce .db-bloom-core { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .db-desktop-tools * { transition: none !important; }
+}

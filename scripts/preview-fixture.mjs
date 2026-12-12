@@ -233,9 +233,6 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       if (history[method]) return handlers[history[method]](...args)
       return true
     },
-    'agent.apps': async () => [{ id: 'claude', name: 'Claude Code', installed: false }, { id: 'codex', name: 'Codex', installed: false }],
-    'agent.read': async () => ({ exists: false, data: {}, config: {} }),
-    'agent.backups': async () => [], 'agent.sessions.list': async () => [],
     'sys.processes': async () => [{ pid: 4201, name: 'eNest', command: 'eNest', user: 'demo', pcpu: 1.8, rss: 145600 }, { pid: 4210, name: 'Vite', command: 'vite', user: 'demo', pcpu: .6, rss: 68400 }],
     'sys.ports': async () => [{ pid: 4210, name: 'Vite', port: 5173, address: '127.0.0.1', protocol: 'TCP', state: 'LISTEN' }],
     'sys.cpuUsage': async () => 12.4,
@@ -267,16 +264,41 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
     'pin.list': async () => [], 'pin.getAll': async () => [],
     'focusTimer.get': async () => ({ state: { status: 'idle', phase: 'focus', cycle: 1, remainingMs: 1500000, options: { task: '', focusMin: 25, breakMin: 5, longBreakMin: 15 } }, records: [] }),
     'timers.list': async () => [], 'timer.list': async () => [],
-    'dsh.workbench': async ({ action }) => {
-      if (action === 'runtime.detect') return { available: true, version: '0.2.0-rc.2', dshHome: '(演示数据)' }
-      if (action === 'runtime.status') return { sdk: { running: true }, web: { running: false } }
-      if (action === 'sessions.list') return [{ sessionId: 'demo-session', title: '梳理下一版工作计划', updatedAt: now }]
-      if (action === 'sessions.read') return { events: [{ type: 'user/message', message: '帮我整理今天的开发任务。', timestamp: now }, { type: 'assistant/message', message: '先完成插件构建与验证，再检查小窗布局和发布资源。', timestamp: now + 1000 }] }
-      if (action.includes('list')) return []
-      return {}
-    },
     'net.fetch': async () => ({ status: 200, ok: true, data: {}, body: '{}' }),
     'backend.call': async (method, args = []) => {
+      if (pluginId === 'dsh' && method === 'workbench') {
+        const [request, jobId] = args
+        const runtime = { available: false, source: 'none', engine: 'node', dshHome: '(演示数据)' }
+        const results = {
+          'runtime.detect': runtime,
+          'runtime.status': { runtime, sdk: { running: false, initialized: false }, web: { running: false, profile: 'preview', portRetries: 0 } },
+          'settings.get': { webProfile: 'preview', sdkProfile: 'preview', webPortPolicy: 'auto', webPort: 3000 },
+          'profiles.list': [{ name: 'preview', exists: true, bundles: [], plugins: [], webCompatible: true, sdkCompatible: true }],
+          'runtime.versions.list': [], 'runtime.versions.available': [], 'backup.list': [], 'logs.tail': [],
+          'sessions.list': [{ sessionId: 'demo-session', title: '梳理下一版工作计划', updatedAt: now }],
+          'sessions.read': { events: [{ type: 'user/message', message: '帮我整理今天的开发任务。', timestamp: now }, { type: 'assistant/message', message: '先完成插件构建与验证，再检查小窗布局和发布资源。', timestamp: now + 1000 }] },
+        }
+        if (!jobId || !Object.hasOwn(results, request?.action)) throw new Error('隔离预览只支持查看演示数据')
+        const data = results[request.action]
+        setTimeout(() => emitFrame({ event: 'dsh.job', data: { jobId, ok: true, data } }), 0)
+        return { jobId }
+      }
+      if (pluginId === 'middleware' && method === 'workbench') {
+        if (['kinds.list', 'session.list'].includes(args[0]?.action)) return []
+        throw new Error('隔离预览不连接中间件服务')
+      }
+      if (pluginId === 'ccswitch') {
+        const app = args[0]?.app
+        if (method === 'apps') return [{ app: 'codex', installed: true, active: true, configPaths: [] }]
+        if (method === 'read') return { app, active: app === 'codex', files: [] }
+        if (method === 'live') return {
+          app, providers: app === 'codex'
+            ? [{ id: 'demo', name: '演示供应商', baseUrl: 'https://demo.invalid', model: 'demo', current: true, hasKey: false }]
+            : []
+        }
+        if (method === 'backups' || method === 'sessions.list') return []
+        throw new Error('隔离预览不支持读取真实会话或更改应用配置')
+      }
       if (method === 'providers') return {
         platform: 'darwin',
         providers: [

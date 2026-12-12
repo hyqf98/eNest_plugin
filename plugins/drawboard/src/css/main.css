@@ -13,17 +13,7 @@
   --accent: var(--primary, #4772bf);
 }
 
-/* 深色画板主题（黑板/深色）时，Tab 条与工具区跟随画纸色调 */
-.db-app[data-paper-theme='dark'] {
-  --line: #3a4048;
-  --muted: #9aa3ad;
-  --wash: #262a30;
-}
-.db-app[data-paper-theme='board'] {
-  --line: #3c554a;
-  --muted: #93a89c;
-  --wash: #2a3a31;
-}
+.db-app { --line: var(--dock-edge); --muted: var(--dock-muted); --wash: var(--dock-surface); }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -60,9 +50,11 @@ button, input, textarea { font: inherit; color: inherit; }
 /* ---------- 悬浮墨色切换（画布右上角，悬停向左展开） ---------- */
 .db-colordock {
   position: absolute; top: 10px; right: 12px; z-index: 12;
-  display: flex; align-items: center;
-  padding: 3px; border-radius: 999px;
-  border: 1px solid transparent;
+  display: flex; flex-direction: row-reverse; align-items: center; max-width: calc(100% - 24px);
+  padding: 4px; border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--dock-edge);
+  box-shadow: var(--dock-shadow);
   transition: background 0.18s ease, box-shadow 0.18s ease;
 }
 /* 手绘描边（SVG 位移滤镜）：悬停时给墨色浮标一圈轻微抖动的轮廓 */
@@ -87,9 +79,8 @@ button, input, textarea { font: inherit; color: inherit; }
   padding-left: 0; pointer-events: none;
   transition: max-width 0.24s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.16s ease, padding-left 0.24s ease;
 }
-.db-colordock:hover .db-colordock-panel,
-.db-colordock:has(:focus-visible) .db-colordock-panel {
-  max-width: 320px; opacity: 1; padding-left: 7px; pointer-events: auto;
+.db-colordock-panel[aria-hidden='false'] {
+  max-width: 320px; opacity: 1; padding: 5px 5px 5px 7px; pointer-events: auto; overflow-x: auto;
 }
 .db-colordock-swatch {
   flex: none; width: 20px; height: 20px; border-radius: 50%; padding: 0;
@@ -113,7 +104,7 @@ button, input, textarea { font: inherit; color: inherit; }
   background: color-mix(in srgb, var(--ink, #2c3442) 7%, transparent);
 }
 .db-colordock-trigger {
-  flex: none; width: 26px; height: 26px; padding: 0;
+  flex: none; width: 28px; height: 28px; padding: 0;
   border: 1px solid color-mix(in srgb, var(--ink, #2c3442) 13%, transparent);
   border-radius: 50%; background: transparent;
   display: grid; place-items: center; cursor: pointer;
@@ -161,54 +152,55 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-menu-slider-value { font-variant-numeric: tabular-nums; color: var(--accent, #4772bf); }
 .db-menu-slider input[type='range'] { width: 100%; accent-color: var(--accent, #4772bf); }
 
-/* ---------- 顶栏：草稿 Tab 条（草稿版只保留这一行 chrome） ---------- */
+/* ---------- 顶栏：草稿切换与编辑历史 ---------- */
 .db-tabs {
-  display: flex; align-items: center; gap: 4px;
-  padding: 7px 12px 6px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--line);
-  background: var(--wash, #f4f6f8);
-  min-height: 38px;
+  background: var(--wash);
+  color: var(--muted); flex: none;
 }
 .db-tab-strip {
   display: flex; align-items: center; gap: 5px;
   overflow-x: auto; overflow-y: hidden;
-  min-width: 0;
-  scrollbar-width: thin;
+  min-width: 0; padding: 2px;
+  scrollbar-width: thin; scroll-behavior: smooth;
 }
 .db-tab-strip::-webkit-scrollbar { height: 4px; display: block; }
 .db-tab-strip::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-2, #747c88) 30%, transparent); border-radius: 999px; }
 .db-tab {
   position: relative;
   display: inline-flex; align-items: center; gap: 5px;
-  height: 22px; padding: 0 9px;
+  height: 25px; padding: 0 10px;
   border: 1px solid transparent; border-radius: 999px;
-  color: var(--text-2, #747c88); font-size: 12px;
+  color: var(--muted); font-size: 13px;
   font-family: var(--hand);
   cursor: pointer; white-space: nowrap; flex: none;
   background: transparent;
   user-select: none;
   transition: color 0.12s ease, background 0.12s ease;
 }
-.db-tab:hover { color: var(--text, #2c3442); background: color-mix(in srgb, var(--text, #2c3442) 6%, transparent); }
+.db-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.db-tab:focus-visible { outline: 2px solid var(--selection); outline-offset: -1px; }
 .db-tab.active {
-  color: var(--text, #2c3442);
-  background: color-mix(in srgb, var(--text, #2c3442) 7%, transparent);
+  color: var(--ink);
+  background: var(--paper);
   font-weight: 500;
 }
 /* 当前草稿的手绘圈选：边框走 SVG 位移滤镜，比圆角贴皮更像手画的一圈 */
 .db-tab.active::before {
   content: ''; position: absolute; inset: -0.5px;
   border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--text, #2c3442) 34%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent);
   filter: url(#db-wobble);
   pointer-events: none;
 }
 .db-tab-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .db-tab-close {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 13px; height: 13px; padding: 0;
+  width: 17px; height: 17px; padding: 0;
   border: none; border-radius: 50%;
-  background: transparent; color: var(--text-3, #75808e);
+  background: transparent; color: var(--muted);
   font-size: 8.5px; line-height: 1; cursor: pointer;
   opacity: 0;
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
@@ -219,14 +211,14 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-tab-new {
   flex: none;
   width: 22px; height: 22px; justify-content: center; padding: 0;
-  border-radius: 50%; color: var(--text-2, #747c88); font-size: 13px; line-height: 1;
+  border-radius: 50%; color: var(--muted); font-size: 13px; line-height: 1;
   font-family: var(--ui);
   background: transparent;
 }
 .db-tab-new::before {
   content: ''; position: absolute; inset: -0.5px;
   border-radius: 50%;
-  border: 1.5px dashed color-mix(in srgb, var(--text, #2c3442) 30%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 30%, transparent);
   filter: url(#db-wobble);
   pointer-events: none;
 }
@@ -238,7 +230,7 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---------- 主体 ---------- */
 .db-body { display: flex; flex: 1; min-height: 0; position: relative; }
-.db-stage-wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.db-stage-wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--paper); }
 .db-stage { position: absolute; inset: 0; }
 .db-stage canvas { position: absolute; top: 0; left: 0; touch-action: none; }
 
@@ -253,7 +245,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* 选中框 + 手柄 */
 .db-selbox {
   position: absolute; pointer-events: none; z-index: 6;
-  border: 1.5px solid var(--selection, #3579dd);
+  outline: 1.5px solid var(--selection, #3579dd);
   border-radius: 3px;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--selection, #3579dd) 20%, transparent);
 }
@@ -285,16 +277,21 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 
 /* 文字编辑浮层 */
+.db-stage-wrap, .db-desktop-canvas { container-type: size; }
 .db-textedit {
-  position: absolute; z-index: 20;
-  min-width: 60px; min-height: 1.3em;
+  position: absolute; z-index: 20; left: 0; top: 0;
+  translate: clamp(4px, var(--edit-x), 100cqw - 100% - 4px) clamp(4px, var(--edit-y), 100cqh - 100% - 4px);
+  max-width: calc(100% - 8px); max-height: calc(100% - 8px);
+  min-width: min(60px, 100% - 8px); min-height: 1.3em;
+  font: min(var(--edit-size), (100cqh - 8px) / 1.3) / 1.3 var(--hand);
   padding: 0; margin: 0;
-  background: color-mix(in srgb, var(--bg, #fff) 65%, transparent);
-  border: 1.5px dashed var(--selection, #3579dd);
+  background: var(--paper, var(--bg, #fff));
+  border: 0;
+  outline: 1.5px dashed var(--selection, #3579dd);
   border-radius: 4px;
-  outline: none; resize: none;
+  resize: none; field-sizing: content;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--selection, #3579dd) 16%, transparent);
-  overflow: hidden; white-space: pre;
+  overflow: auto; white-space: pre;
 }
 
 /* 右键菜单工具项小图标（CascadeMenu 内联渲染） */
@@ -311,7 +308,8 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* CascadeMenu 多级子菜单 */
 .db-cascade-host { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
-.db-cascade-host .db-cascade { position: fixed; pointer-events: auto; }
+.db-cascade-host .db-cascade { position: fixed; pointer-events: auto; width: max-content; }
+.db-cascade-host .pk-menu-item[data-highlighted] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .db-cascade { z-index: 2147483000; }
 .db-cascade-arrow {
   flex: none; margin-left: 10px;
@@ -323,52 +321,55 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* ---------- 侧栏草稿 ---------- */
 .db-aside {
-  width: 208px; flex: none;
-  border-right: 1px solid var(--line);
-  background: var(--wash);
+  position: absolute; inset: 8px auto 8px 8px; z-index: 21;
+  width: min(256px, calc(100% - 16px)); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--paper); color: var(--ink);
+  box-shadow: var(--dock-shadow);
   display: flex; flex-direction: column;
-  animation: db-slide-in 0.18s ease;
+  animation: db-appear .18s var(--dock-ease);
 }
-@keyframes db-slide-in { from { margin-left: -208px; opacity: 0; } to { margin-left: 0; opacity: 1; } }
 .db-aside-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 10px; font-weight: 600; border-bottom: 1px solid var(--line);
 }
 .db-aside-actions { display: flex; gap: 6px; align-items: center; }
+.db-aside-actions .pk-btn { background: var(--wash); color: var(--ink); border-color: var(--line); }
+.db-aside-actions .pk-btn:hover:not(:disabled) { background: var(--line); color: var(--ink); }
 .db-aside-close { padding: 2px 8px; }
 .db-draft-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .db-draft {
   display: flex; align-items: center; gap: 6px;
-  padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  min-height: 38px; padding: 3px 6px; border-radius: 8px;
   border: 1px solid transparent;
 }
-.db-draft:hover { background: color-mix(in srgb, var(--text, #253044) 5%, transparent); }
-.db-draft.active { border-color: color-mix(in srgb, var(--accent, #4772bf) 40%, transparent); background: color-mix(in srgb, var(--accent, #4772bf) 9%, transparent); }
-.db-draft-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-draft:hover { background: var(--wash); }
+.db-draft.active { border-color: color-mix(in srgb, var(--selection) 40%, transparent); background: color-mix(in srgb, var(--selection) 9%, transparent); }
+.db-draft-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; text-align: left; cursor: pointer; padding: 6px 3px; }
 .db-draft-meta { color: var(--muted); font-size: 11px; flex: none; }
-.db-draft-ops { display: none; gap: 2px; flex: none; }
-.db-draft:hover .db-draft-ops { display: inline-flex; }
+.db-draft-ops { display: inline-flex; flex: none; gap: 1px; }
 .db-draft-ops button {
-  border: none; background: transparent; cursor: pointer; padding: 2px 4px;
+  border: none; background: transparent; cursor: pointer; padding: 5px; display: grid; place-items: center;
   border-radius: 5px; color: var(--muted); font-size: 12px; line-height: 1;
 }
-.db-draft-ops button:hover { background: color-mix(in srgb, var(--text, #253044) 8%, transparent); color: var(--text, #253044); }
-.db-draft-ops button.danger:hover { color: var(--danger, #b44c50); }
+.db-draft-ops button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.db-draft-ops button.danger:hover:not(:disabled) { color: var(--danger, #b44c50); }
+.db-draft-ops button:disabled { opacity: .38; cursor: default; }
 .db-rename { min-height: 24px; padding: 1px 6px; font-size: 12.5px; width: 100%; }
 
 /* ---------- 设置 FAB + 弹框 ---------- */
 .db-fab {
-  position: absolute; right: 16px; bottom: 16px; z-index: 10;
+  position: absolute; right: 12px; bottom: 10px; z-index: 10;
   width: 38px; height: 38px; border-radius: 50%;
   display: grid; place-items: center;
   border: 1px solid var(--line);
-  background: var(--wash);
-  color: var(--text-2, #747c88);
+  background: var(--paper);
+  color: var(--muted);
   cursor: pointer;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 12%);
+  box-shadow: var(--dock-shadow);
   transition: transform 0.12s ease, color 0.12s ease;
 }
-.db-fab:hover { transform: scale(1.06); color: var(--accent, #4772bf); }
+.db-fab:hover { transform: scale(1.04); color: var(--selection); }
 
 .db-app .pk-tool-settings { --wash: var(--surface-2, Canvas); --line: var(--border, #7f898933); }
 /* kit 的 .pk-set-row 把控制列压到 min(46%, 210px)：右侧标签列留出大片空白，
@@ -411,11 +412,11 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .db-status-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .db-zoom-btn {
-  border: 1px solid var(--line); background: transparent; color: var(--text-2, #747c88);
-  width: 20px; height: 18px; border-radius: 5px; cursor: pointer; line-height: 1; font-size: 12px;
+  border: 1px solid var(--line); background: var(--paper); color: var(--muted);
+  width: 24px; height: 22px; border-radius: 6px; cursor: pointer; line-height: 1; font-size: 12px;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
 }
-.db-zoom-btn:hover { color: var(--accent, #4772bf); border-color: color-mix(in srgb, var(--accent, #4772bf) 40%, var(--line)); }
+.db-zoom-btn:hover { color: var(--selection); border-color: color-mix(in srgb, var(--selection) 40%, var(--line)); }
 .db-zoom-value { width: auto; min-width: 44px; gap: 4px; padding-inline: 4px; font-variant-numeric: tabular-nums; }
 .db-zoom-fit-icon { font-size: 10px; }
 

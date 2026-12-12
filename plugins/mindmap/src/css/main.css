@@ -28,8 +28,8 @@
   /* 骨架尺寸 */
   --topbar-h: 52px;
   --statusbar-h: 28px;
-  --outline-w: 248px;
-  --inspector-w: 280px;
+  --outline-w: clamp(160px, 30vw - 96px, 248px);
+  --inspector-w: clamp(212px, 20vw + 44px, 280px);
   --gap: var(--flow-gap, var(--appearance-gap, 12px));
   --inset: var(--appearance-inset, 0px);
   --pad: 14px;
@@ -75,11 +75,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .mm-app.no-outline.no-inspector > .mm-body { grid-template-columns: minmax(0, 1fr); }
 .mm-outline, .mm-inspector { transition: width var(--pk-speed, 120ms) var(--ease), opacity var(--pk-speed, 120ms) var(--ease); }
 
-/* 窄窗：先收起详情，再收起大纲；由 JS 按宽度加类，这里只管排布。 */
-.mm-app.is-narrow > .mm-body { grid-template-columns: var(--outline-w) minmax(0, 1fr); }
-.mm-app.is-narrow.no-outline > .mm-body { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 720px) {
-  :root { --outline-w: 208px; }
+@media (max-width: 980px) {
+  .mm-app { --gap: 8px; --pad: 10px; }
+  .mm-app:not(.no-inspector) > .mm-body { grid-template-columns: minmax(0, 1fr) var(--inspector-w); }
+  .mm-app:not(.no-inspector) .mm-outline { display: none; }
 }
 
 /* ── 顶栏 ── */

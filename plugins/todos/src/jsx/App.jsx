@@ -3,7 +3,7 @@
  * 数据归一化 / 排序 / 拖拽排序管线与原版逐行等价。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, MoreMenu, Dialog, DialogContent, DialogTitle, Input } from '../ui/index.jsx'
+import { Button, MoreMenu, Dialog, DialogContent, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
 import { registerTodosMcp } from '../js/mcp.mjs'
 
@@ -44,7 +44,6 @@ const normalize = (t) => ({
   archived: !!t.archived,
   order: Number.isFinite(t.order) ? t.order : null,
 })
-const esc = PluginKit.escape
 
 export function App() {
   const kitRef = useRef(null)
@@ -173,6 +172,7 @@ export function App() {
   /** 立即保存当前状态（等价原 save：防抖由各编辑路径自带） */
   const saveNow = useCallback(
     (patchTasks, patchLists) => {
+      clearTimeout(saveTimer.current)
       const snapshot = {
         tasks: patchTasks ?? stateRef.current.tasks,
         lists: patchLists ?? stateRef.current.lists,
@@ -185,14 +185,10 @@ export function App() {
   /** 编辑任务字段 + 防抖保存（等价原 detail 250ms 防抖） */
   const patchTask = useCallback(
     (id, patch) => {
-      setTasks((prev) => {
-        const now = Date.now()
-        const next = prev.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: now } : t))
-        clearTimeout(saveTimer.current)
-        const snapshot = { tasks: next, lists: stateRef.current.lists }
-        saveTimer.current = setTimeout(() => void persist(snapshot), 250)
-        return next
-      })
+      const now = Date.now()
+      setTasks(previous => previous.map(task => task.id === id ? { ...task, ...patch, updatedAt: now } : task))
+      clearTimeout(saveTimer.current)
+      saveTimer.current = setTimeout(() => void persist(stateRef.current), 250)
     },
     [persist],
   )
@@ -329,19 +325,12 @@ export function App() {
       if (act === 'drag') return
       if (act === 'done') return toggle(id)
       if (act === 'delete') return removeTask(id)
-      if (act === 'select') {
-        const input = e.target
-        setChecked((prev) => {
-          const n = new Set(prev)
-          input.checked ? n.add(id) : n.delete(id)
-          return n
-        })
-        return
-      }
+      if (act === 'select') return
       const t = stateRef.current.tasks.find((t) => t.id === id)
       if (!t) return
       setSelectedId(id)
       setDraft({
+        id,
         text: t.text,
         due: t.due,
         priority: t.priority,
@@ -426,8 +415,12 @@ export function App() {
 
   const closeDetail = useCallback(() => {
     setDetailOpen(false)
-    if (kitRef.current?.mode === 'shell') setDraft(null)
+    setDraft(null)
   }, [])
+
+  useEffect(() => {
+    if (draft && (!selectedTask || draft.id !== selectedId)) closeDetail()
+  }, [draft, selectedId, selectedTask, closeDetail])
 
   // —— 派生视图数据 ——
   const day = today()
@@ -471,7 +464,7 @@ export function App() {
       setSelectedId(id)
       const t = stateRef.current.tasks.find((t) => t.id === id)
       if (t) {
-        setDraft({ text: t.text, due: t.due, priority: t.priority, list: t.list, tags: t.tags.join(', '), note: t.note })
+        setDraft({ id, text: t.text, due: t.due, priority: t.priority, list: t.list, tags: t.tags.join(', '), note: t.note })
         setDetailOpen(true)
       }
     },
@@ -555,6 +548,7 @@ export function App() {
     })
     return () => {
       alive = false
+      clearTimeout(saveTimer.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -823,6 +817,7 @@ export function App() {
   const subDone = selectedTask ? selectedTask.subtasks.filter((s) => s.done).length : 0
   const subAll = selectedTask ? selectedTask.subtasks.length : 0
   const subPct = subAll ? Math.round((subDone / subAll) * 100) : 0
+  const canArchiveDone = tasks.some(task => task.done && !task.archived)
   const hasQuery = Boolean(query.trim())
   const emptyTitle = hasQuery ? '没有匹配的任务' : EMPTY_VIEWS[view]
   const emptyHint = hasQuery ? '换个关键词或调整筛选。'
@@ -865,8 +860,8 @@ export function App() {
                       ? open.length
                       : tasks.filter((t) => t.list === name && !t.done && !t.archived).length
                   return (
-                    <button key={name} data-list={esc(name)} className={`pk-btn pk-btn-ghost nav-item${name === list ? ' active' : ''}`} onClick={() => setList(name)}>
-                      {esc(name)}
+                    <button key={name} data-list={name} className={`pk-btn pk-btn-ghost nav-item${name === list ? ' active' : ''}`} onClick={() => setList(name)}>
+                      {name}
                       {count ? <span className="nav-count">{count}</span> : ''}
                     </button>
                   )
@@ -915,7 +910,7 @@ export function App() {
                   onClick={() => { setComposerList(list === '全部清单' ? '收件箱' : list); setComposerText(''); setComposerOpen(true) }}
                   dangerouslySetInnerHTML={PLUS_HTML} />
                 {quick && <MoreMenu ariaLabel="待办操作" items={[
-                  { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
+                  { key: 'settings', label: '待办清单设置', onSelect: () => setSettingsOpen(true) },
                   { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
                   { key: 'import', label: '导入任务…', disabled: !ready, onSelect: importTasks },
                 ]} />}
@@ -951,9 +946,9 @@ export function App() {
                 return (
                   <div
                     key={t.id}
-                    className={`task ${t.done ? 'done' : ''} ${selectedId === t.id ? 'selected' : ''}`}
+                    className={`task ${t.done ? 'done' : ''} ${selectedId === t.id && (quick || detailOpen) ? 'selected' : ''}`}
                     role="listitem"
-                    data-id={esc(t.id)}
+                    data-id={t.id}
                     data-row-actions
                     tabIndex={0}
                     onContextMenu={(e) => rowMenu(t, e)}
@@ -964,17 +959,26 @@ export function App() {
                       type="checkbox"
                       data-act="select"
                       aria-label="选择任务"
-                      defaultChecked={checked.has(t.id)}
+                      checked={checked.has(t.id)}
+                      onChange={event => {
+                        const selected = event.target.checked
+                        setChecked(previous => {
+                          const next = new Set(previous)
+                          if (selected) next.add(t.id)
+                          else next.delete(t.id)
+                          return next
+                        })
+                      }}
                     />
                     <button className="check" data-act="done" aria-label={t.done ? '标记未完成' : '完成任务'}>
                       {t.done ? '✓' : ''}
                     </button>
                     <div className="task-body">
-                      <div className="task-title">{esc(t.text)}</div>
+                      <div className="task-title">{t.text}</div>
                       <div className="meta">
                         {compactNav && t.pinned && <span className="flag">已置顶</span>}
-                        {t.due ? <span className={ds}>{esc(dueLabel(t))}</span> : ''}
-                        <span>{esc(t.list)}</span>
+                        {t.due ? <span className={ds}>{dueLabel(t)}</span> : ''}
+                        <span>{t.list}</span>
                         {t.priority === 'high' ? <span className="flag">⚑ 高优先级</span> : ''}
                         {subAll2 ? (
                           <span className="subtask-progress">
@@ -987,7 +991,7 @@ export function App() {
                           ''
                         )}
                         {t.tags.map((tag) => (
-                          <span key={tag}>#{esc(tag)}</span>
+                          <span key={tag}>#{tag}</span>
                         ))}
                       </div>
                     </div>
@@ -1017,22 +1021,22 @@ export function App() {
               </div>
             )}
           </div>
-          <div className="batch shell-only" hidden={!ready || !tasks.length}>
-            <button id="batch-done" className="pk-btn pk-btn-sm" onClick={() => {
+          <div className="batch shell-only" hidden={!ready || (!checked.size && !canArchiveDone)}>
+            <button id="batch-done" className="pk-btn pk-btn-sm" hidden={!checked.size} onClick={() => {
               checkpoint()
               const next = stateRef.current.tasks.map((t) => (checked.has(t.id) ? { ...t, done: true } : t))
               setTasks(next)
               setChecked(new Set())
               saveNow(next)
             }}>完成已选</button>
-            <button id="batch-archive" className="pk-btn pk-btn-sm" onClick={() => {
+            <button id="batch-archive" className="pk-btn pk-btn-sm" hidden={!checked.size} onClick={() => {
               checkpoint()
               const next = stateRef.current.tasks.map((t) => (checked.has(t.id) ? { ...t, archived: true } : t))
               setTasks(next)
               setChecked(new Set())
               saveNow(next)
             }}>归档已选</button>
-            <button id="clear-done" className="pk-btn pk-btn-sm" onClick={() => {
+            <button id="clear-done" className="pk-btn pk-btn-sm" hidden={!canArchiveDone} onClick={() => {
               checkpoint()
               const next = stateRef.current.tasks.map((t) => (t.done ? { ...t, archived: true } : t))
               setTasks(next)
@@ -1099,8 +1103,8 @@ export function App() {
                 <label>
                   清单
                   <select data-field="list" value={detailValue('list')} onChange={(e) => onDetailField('list', e.target.value)}>
-                    {lists.map((l) => (
-                      <option key={l} value={l}>{esc(l)}</option>
+                    {lists.map((name) => (
+                      <option key={name} value={name}>{name}</option>
                     ))}
                   </select>
                 </label>
@@ -1127,8 +1131,8 @@ export function App() {
               <div>
                 {selectedTask.subtasks.map((s, i) => (
                   <div className="subtask" key={i}>
-                    <input type="checkbox" data-sub={i} defaultChecked={s.done} aria-label="完成子任务" onChange={(e) => toggleSub(i, e.target.checked)} />
-                    <span style={s.done ? { textDecoration: 'line-through', color: 'var(--muted)' } : undefined}>{esc(s.text)}</span>
+                    <input type="checkbox" data-sub={i} checked={s.done} aria-label="完成子任务" onChange={(e) => toggleSub(i, e.target.checked)} />
+                    <span className={s.done ? 'subtask-done' : undefined}>{s.text}</span>
                     <button data-remove-sub={i} className="pk-btn pk-btn-ghost pk-btn-sm" aria-label="删除子任务" onClick={() => removeSub(i)}>×</button>
                   </div>
                 ))}
@@ -1147,6 +1151,7 @@ export function App() {
       </div>
       {/* 新增任务弹框：替代原来常驻在列表上方的输入框。 */}
       <Dialog open={composerOpen} onOpenChange={(open) => { if (!open) setComposerOpen(false) }}>
+        <DialogOverlay />
         <DialogContent className="pk-prompt todo-composer" aria-label="新增任务">
           <DialogTitle>新增任务</DialogTitle>
           <form

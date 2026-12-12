@@ -68,6 +68,23 @@
   color: var(--text, #252a32);
 }
 .pk-btn-sm { min-height: 24px; padding: 2px 9px; font-size: 12px; }
+.pk-btn:is(.pk-set-trigger, .pk-more-trigger) {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 5px;
+}
+.pk-float-tools .pk-btn:is(.pk-set-trigger, .pk-more-trigger) {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 1px 3px;
+  background: transparent;
+}
+.pk-btn.pk-more-trigger[aria-expanded='true'] {
+  color: var(--accent, #3579dd);
+  background: color-mix(in srgb, var(--accent, #3579dd) 11%, transparent);
+}
 /* toggle 态（aria-pressed / Radix data-state） */
 .pk-btn[data-pressed='true'], .pk-btn[aria-pressed='true'] {
   color: var(--accent, #3579dd);
@@ -211,9 +228,10 @@ select.pk-select-native { display: none !important; }
 .pk-select-trigger[data-state='open'] .pk-select-caret { transform: rotate(180deg); }
 .pk-select-pop {
   box-sizing: border-box;
-  z-index: 60;
+  z-index: var(--pk-z-menu, 200);
   width: max(var(--radix-select-trigger-width, 180px), 180px);
-  max-height: 280px;
+  max-width: calc(100vw - 24px);
+  max-height: min(280px, var(--radix-select-content-available-height, calc(100dvh - 24px)));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
@@ -280,8 +298,11 @@ select.pk-select-native { display: none !important; }
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 71;
-  min-width: 280px;
+  min-width: min(280px, 92vw);
   max-width: min(480px, 92vw);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 20px 22px;
   border-radius: calc(var(--pk-radius, 8px) + 4px);
   border: 1px solid var(--line, var(--border, #dfe3e8));
@@ -333,10 +354,15 @@ select.pk-select-native { display: none !important; }
 
 /* —— 动画档位对齐 plugin-kit —— */
 :root[data-anim='low'] .pk-btn, :root[data-anim='low'] .pk-switch-thumb { transition-duration: 0ms; }
-:root[data-anim='low'] .pk-input, :root[data-anim='low'] .pk-select-trigger { transition: none; }
+:root[data-anim='low'] :is(.pk-input, .pk-select-trigger, .pk-select-caret, .pk-segmented-item) { transition: none; }
+:root[data-anim='low'] .pk-tooltip { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pk-btn, .pk-switch-thumb, .pk-segmented-item, .pk-select-trigger { transition-duration: 0.01ms !important; }
+  .pk-btn, .pk-switch-thumb, .pk-segmented-item, .pk-select-trigger, .pk-select-caret { transition-duration: 0.01ms !important; }
+  .pk-tooltip { animation: none; }
   .pk-input { transition-duration: 0.01ms !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pk-dialog-overlay { backdrop-filter: none; }
 }
 
 /* —— 高对比模式：柔光环不可见，退回系统高亮描边（贴合圆角不是这里的首要目标） —— */
@@ -404,8 +430,11 @@ select.pk-select-native { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .pk-fab-main, .pk-fab-extra { transition-duration: 0.01ms !important; }
+  .pk-fab-main:is(:hover, :active):not(:disabled), .pk-btn:active:not(:disabled) { transform: none; }
 }
 :root[data-anim='low'] .pk-fab-main, :root[data-anim='low'] .pk-fab-extra { transition: none; }
+:root[data-anim='low'] .pk-fab-main:is(:hover, :active):not(:disabled),
+:root[data-anim='low'] .pk-btn:active:not(:disabled) { transform: none; }
 
 /* 窗口矮时收紧边距，Quick 小窗再小一档 */
 @media (max-height: 420px) {

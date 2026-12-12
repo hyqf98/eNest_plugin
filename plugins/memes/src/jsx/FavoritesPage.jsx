@@ -9,7 +9,7 @@ import { Lightbox } from './Lightbox.jsx'
  * FavoritesPage — 收藏夹：网格浏览（离线可用）、点击复制、
  * 导入本地图片（文件选择 + 拖拽）、多选删除、清空。
  */
-export function FavoritesPage({ showToast, onFavoriteChange }) {
+export function FavoritesPage({ showToast, syncFavorites }) {
   const [entries, setEntries] = useState(null)
   const [images, setImages] = useState({}) // id -> dataUrl
   const [error, setError] = useState('')
@@ -27,11 +27,12 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
     try {
       const list = await listFavorites()
       setEntries(list)
+      syncFavorites(list)
       setImages({})
     } catch (err) {
       setError(err.message || String(err))
     }
-  }, [])
+  }, [syncFavorites])
 
   useEffect(() => { reload() }, [reload])
 
@@ -65,10 +66,7 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
 
   async function handleRemove(ids) {
     try {
-      for (const id of ids) {
-        await removeFavorite(id)
-        onFavoriteChange(id)
-      }
+      for (const id of ids) await removeFavorite(id)
       showToast(`已删除 ${ids.length} 项`)
       setSelected(new Set())
       setSelectMode(false)
@@ -82,7 +80,7 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
     let ok = 0
     for (const handle of handles) {
       try {
-        const dataUrl = await localFiles().read({ handleId: handle.handleId, encoding: 'dataUrl' })
+        const dataUrl = await localFiles().read({ handleId: handle.id, encoding: 'dataUrl' })
         await importLocal(dataUrl, handle.name || '')
         ok += 1
       } catch { /* 单个失败跳过 */ }
@@ -93,10 +91,7 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
 
   async function handlePick() {
     try {
-      const handles = await localFiles().pick({
-        multiple: true,
-        filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
-      })
+      const handles = await localFiles().pick({ kind: 'file', access: 'read', multiple: true })
       if (handles?.length) importFromHandles(handles)
     } catch { /* 用户取消 */ }
   }
@@ -130,7 +125,7 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
         }, `删除 ${selected.size} 项`),
         entries?.length > 0 && !selectMode && createElement('button', {
           type: 'button', className: 'mm-btn mm-btn-ghost',
-          onClick: async () => { await clearFavorites(); onFavoriteChange; reload(); showToast('已清空收藏') },
+          onClick: async () => { await clearFavorites(); reload(); showToast('已清空收藏') },
         }, '清空'),
       ),
       createElement('input', {
@@ -191,7 +186,8 @@ export function FavoritesPage({ showToast, onFavoriteChange }) {
       }, '加载更多'),
     ),
     zoom && createElement(Lightbox, {
-      item: { ...zoom.entry, imageUrl: '' }, isFavorite: true, onFavoriteChange: () => {},
+      item: { ...zoom.entry, imageUrl: '' }, isFavorite: true,
+      onFavoriteChange: () => { setZoom(null); reload() },
       onClose: () => setZoom(null), showToast, overrideDataUrl: zoom.dataUrl,
     }),
   )

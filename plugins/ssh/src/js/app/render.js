@@ -54,13 +54,12 @@ export function renderSelBar() {
     return
   }
   bar.hidden = false
+  const name = escapeHtml(profileTitle(p))
   bar.innerHTML =
-    '<span class="sel-name">' +
-    escapeHtml(profileTitle(p)) +
-    '</span>' +
-    '<button class="icon-btn" data-sel="connect" title="连接" aria-label="连接" data-tip="连接">↗</button>' +
-    `<button class="icon-btn" data-sel="edit" title="编辑" aria-label="编辑" data-tip="编辑">${icon('edit', { size: 15 })}</button>` +
-    `<button class="icon-btn" data-sel="more" title="更多操作" aria-label="更多操作" data-tip="更多操作">${icon('more', { size: 15 })}</button>`
+    `<span class="sel-name">${name}</span>` +
+    `<button class="icon-btn" data-sel="connect" title="连接：${name}" aria-label="连接" data-tip="连接：${name}">↗</button>` +
+    `<button class="icon-btn" data-sel="edit" title="编辑：${name}" aria-label="编辑" data-tip="编辑：${name}">${icon('edit', { size: 15 })}</button>` +
+    `<button class="icon-btn" data-sel="more" title="更多操作：${name}" aria-label="更多操作" data-tip="更多操作：${name}">${icon('more', { size: 15 })}</button>`
   bar.onclick = (ev) => {
     const b = ev.target.closest('[data-sel]')
     if (!b) return

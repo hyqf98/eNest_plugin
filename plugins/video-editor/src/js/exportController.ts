@@ -76,7 +76,7 @@ function runFfmpeg(request: ExportRequest, saveHandleId: string, hooks: ExportHo
   const offProgress = onExportProgress(ratio => hooks.onProgress(ratio))
   const done = (async (): Promise<ExportOutcome> => {
     try {
-      hooks.onStage(request.canStreamCopy ? '正在复制原始画面…' : '正在编码…')
+      hooks.onStage(request.canStreamCopy ? '正在导出…' : '正在编码…')
       const result = await backend.exportStart({
         mediaId: request.mediaId,
         saveHandleId,
@@ -108,82 +108,68 @@ function runWeb(request: ExportRequest, saveHandleId: string, hooks: ExportHooks
   }
 
   let cancelRequested = false
-  let opened = false
   let settled = false
+  let committing = false
   let settle: (outcome: ExportOutcome) => void = () => undefined
   const done = new Promise<ExportOutcome>(resolve => { settle = resolve })
-  // 只结算一次；之后的进度、分块、完成消息全部忽略
-  const finish = (outcome: ExportOutcome) => {
+  hooks.onStage('正在用内置引擎编码…')
+  // 打开、写入和取消串行执行。等待保存位置时点取消，也要等句柄打开后再放弃。
+  let opened = false
+  let chain = backend.exportOpen(saveHandleId).then(() => { opened = true })
+  const finish = async (outcome: ExportOutcome) => {
     if (settled) return
     settled = true
+    worker.terminate()
+    if (!outcome.ok && opened) await backend.exportAbort().catch(() => undefined)
     settle(outcome)
   }
-  const fail = async (outcome: ExportOutcome) => {
-    await cleanup()
-    finish(outcome)
-  }
-  const cleanup = async () => {
-    worker.terminate()
-    if (opened) await backend.exportAbort().catch(() => undefined)
+  const enqueue = (step: () => void | Promise<void>) => {
+    chain = chain.then(() => {
+      if (settled || cancelRequested) return
+      return step()
+    }).catch(error => finish(failureOf(error, cancelRequested)))
   }
 
-  worker.onerror = event => { void fail({ ok: false, cancelled: false, message: event.message || '导出线程异常退出' }) }
+  worker.onerror = event => enqueue(() => finish({ ok: false, cancelled: false, message: event.message || '导出线程异常退出' }))
 
   // 分块按到达顺序排队写盘并回 ack，保证偏移写入不乱序；一旦失败就不再接后续分块
-  let chain: Promise<void> = Promise.resolve()
   worker.onmessage = event => {
-    if (settled) return
+    if (settled || cancelRequested) return
     const message = event.data as { type: string; position?: number; bytes?: ArrayBuffer; ratio?: number; message?: string }
     if (message.type === 'chunk' && typeof message.position === 'number' && message.bytes) {
       const position = message.position
       const bytes = new Uint8Array(message.bytes)
-      chain = chain.then(async () => {
-        if (settled) return
+      enqueue(async () => {
         await backend.exportWrite(position, bytes)
-        worker.postMessage({ type: 'ack' })
-      }).catch(error => fail(failureOf(error, cancelRequested)))
+        if (!cancelRequested) worker.postMessage({ type: 'ack' })
+      })
       return
     }
     if (message.type === 'progress' && typeof message.ratio === 'number') { hooks.onProgress(message.ratio); return }
     if (message.type === 'done') {
-      void chain.then(async () => {
-        if (settled) return
-        try {
-          finish({ ok: true, bytes: await backend.exportFinish(), engine: 'web' })
-        } catch (error) {
-          await fail(failureOf(error, cancelRequested))
-        }
+      enqueue(async () => {
+        committing = true
+        await finish({ ok: true, bytes: await backend.exportFinish(), engine: 'web' })
       })
       return
     }
     if (message.type === 'error') {
-      void fail(cancelRequested
-        ? { ok: false, cancelled: true }
-        : { ok: false, cancelled: false, message: message.message || '导出失败' })
+      enqueue(() => finish({ ok: false, cancelled: false, message: message.message || '导出失败' }))
     }
   }
 
-  hooks.onStage('正在用内置引擎编码…')
-  void (async () => {
-    try {
-      await backend.exportOpen(saveHandleId)
-      opened = true
-      if (settled) { await cleanup(); return }
-      worker.postMessage({
-        type: 'start',
-        job: { url: request.videoUrl, settings: request.settings, video: request.video, audio: request.audio, width: request.width, height: request.height },
-      })
-    } catch (error) {
-      await fail(failureOf(error, cancelRequested))
-    }
-  })()
+  enqueue(() => worker.postMessage({
+    type: 'start',
+    job: { url: request.videoUrl, settings: request.settings, video: request.video, audio: request.audio, width: request.width, height: request.height },
+  }))
 
   return {
     done,
     cancel: () => {
-      if (settled) return
+      if (settled || committing || cancelRequested) return
       cancelRequested = true
       worker.postMessage({ type: 'cancel' })
+      chain = chain.then(() => finish({ ok: false, cancelled: true }))
     },
   }
 }

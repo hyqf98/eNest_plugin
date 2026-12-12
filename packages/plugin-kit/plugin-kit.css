@@ -682,7 +682,7 @@ select:not(.pk-select-native) {
 :root[data-mode="quick"] .pk-appearance[data-layout-family]::before,
 :root[data-appearance-effect="none"] .pk-appearance[data-layout-family]::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pk-appearance[data-layout-family]::before { animation: none !important; } }
-.pk-appearance :is(button, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, .pk-select-trigger) {
+.pk-appearance :is(button:not(:where(.pk-fab-main, .pk-fab-extra, .pk-set-fab)), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, .pk-select-trigger) {
   border-radius: var(--appearance-control-radius);
   border-width: var(--appearance-border-width);
 }

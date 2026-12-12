@@ -96,16 +96,13 @@ export function ProcessTable(props: ProcessTableProps) {
         <span className="tm-card-meta">{totals.count} 个进程</span>
       </div>
       <div className="tm-card-body tm-scroll" ref={scrollRef} style={{ position: 'relative' }}>
-        <table className="tm-table">
+        <table className="tm-table tm-process-table">
           <colgroup>
-            <col style={{ width: '26%' }} />
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '12%' }} />
+            <col />
+            <col className="tm-col-pid" />
+            <col className="tm-col-cpu" />
+            <col className="tm-col-amount" span={4} />
+            <col className="tm-col-action" />
           </colgroup>
           <thead>
             <tr>
@@ -131,7 +128,7 @@ export function ProcessTable(props: ProcessTableProps) {
               />
             ) : (
               <ProcessRowView
-                key={item.row.key}
+                key={aggregate ? item.row.key : item.row.lead.pid}
                 row={item.row}
                 selected={props.selected === item.row.lead.pid}
                 onSelect={() => props.onSelect(item.row.lead.pid)}
@@ -217,7 +214,7 @@ function ProcessRowView({ row, selected, onSelect, onKill, onContextMenu }: Proc
           <ProcessGlyph name={row.name} kind={row.lead.hasWindow ? 'app' : row.lead.isOsComponent ? 'system' : 'background'} />
           <span className="tm-proc-label" title={row.lead.path ?? row.name}>{row.name}</span>
           {row.isGroup ? <span className="tm-proc-exe">{row.members.length}</span> : null}
-          {row.exe ? <span className="tm-proc-exe">{row.exe}</span> : null}
+          {row.exe && row.exe !== row.name ? <span className="tm-proc-exe" title={row.exe}>{row.exe}</span> : null}
         </span>
       </td>
       <td className="num mono">{row.lead.pid}</td>

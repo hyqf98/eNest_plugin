@@ -495,6 +495,7 @@ nav #import {
   flex: 1;
   overflow-wrap: anywhere;
 }
+.subtask-done { text-decoration: line-through; color: var(--muted); }
 .detail-actions {
   display: flex;
   align-items: center;
@@ -586,7 +587,7 @@ footer #undo { flex: none; }
   position: absolute;
   inset: 0 0 0 30%;
   background: var(--paper);
-  z-index: 5;
+  z-index: 10;
   box-shadow: -8px 0 30px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 [data-mode='quick'] .detail:not(.open) {
@@ -613,15 +614,26 @@ footer #undo { flex: none; }
     bottom: 0;
     width: min(310px, 100%);
     background: var(--paper);
-    z-index: 5;
+    z-index: 10;
   }
   [data-mode='shell'] .detail:not(.open) {
     display: none;
   }
 }
 @media (max-width: 540px) {
-  [data-mode='quick'] .detail {
+  [data-mode='quick'] .detail, [data-mode='shell'] .detail {
     left: 0;
+    width: 100%;
+    padding: 0 14px 14px;
+    scroll-padding-top: 54px;
+  }
+  .detail-actions:not(.detail-actions-bottom) {
+    position: sticky;
+    top: 0;
+    background: var(--paper);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    z-index: 2;
   }
   .task .pk-row-actions {
     opacity: 1;

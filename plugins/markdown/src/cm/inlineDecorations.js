@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
-import { StateField } from '@codemirror/state'
+import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view'
 import { InlineImage, InlineMath, ListBullet, TaskCheckbox } from './inlineWidgets.js'
 
@@ -16,6 +16,7 @@ const hidden = Decoration.replace({})
 const syntaxMark = Decoration.mark({ class: 'md-syntax-marker' })
 const quietQuote = Decoration.mark({ class: 'md-quote-prefix' })
 const bullet = Decoration.replace({ widget: new ListBullet() })
+const revealSelection = StateEffect.define()
 const dimensionTail = /^\{\s*((?:(?:width|height|align)\s*=\s*[^}\s]+\s*)+)\}/i
 
 function rangeTouches(range, from, to, includeEnd) {
@@ -158,10 +159,10 @@ function makeMediaField(liveField) {
   })
 }
 
-export function inlineMarkDecorations(state, visibleRanges, { config, blocks }, references) {
+export function inlineMarkDecorations(state, visibleRanges, { config, blocks }, references, selections = editingRanges(state, config)) {
   if (!config.enabled) return Decoration.none
   const { doc } = state
-  const selections = editingRanges(state, config), ranges = [], seen = new Set()
+  const ranges = [], seen = new Set()
   const add = (decoration, from, to) => { if (from < to) ranges.push(decoration.range(from, to)) }
   const delimit = (from, to, reveal) => {
     if (reveal) { add(syntaxMark, from, to); return }
@@ -229,18 +230,41 @@ export function inlineMarkDecorations(state, visibleRanges, { config, blocks }, 
 
 export function createInlinePlugin(liveField) {
   const media = makeMediaField(liveField)
-  const forView = ({ state, visibleRanges }) => inlineMarkDecorations(state, visibleRanges, state.field(liveField), state.field(media).index.references)
+  const forView = ({ state, visibleRanges }, selections) => inlineMarkDecorations(state, visibleRanges, state.field(liveField), state.field(media).index.references, selections)
   const marks = ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = forView(view) }
+    destroy() { this.pointer?.controller.abort() }
+    holdLayout(event, view) {
+      const { config } = view.state.field(liveField)
+      if (!config.enabled || config.composing || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || !event.target.closest?.('.cm-line')) return
+      this.pointer?.controller.abort()
+      const controller = new AbortController()
+      const win = view.dom.ownerDocument.defaultView
+      this.pointer = { controller, selections: editingRanges(view.state, config) }
+      const reveal = () => {
+        controller.abort()
+        this.pointer = null
+        view.dispatch({ effects: revealSelection.of(true) })
+      }
+      for (const type of ['mouseup', 'pointercancel', 'dragend', 'blur']) win.addEventListener(type, reveal, { signal: controller.signal })
+      win.addEventListener('mousemove', move => { if (!move.buttons) reveal() }, { signal: controller.signal })
+    }
     update(update) {
       const current = update.state.field(liveField), previous = update.startState.field(liveField)
+      if (this.pointer && (update.docChanged || !current.config.enabled || current.config.composing || update.transactions.some(transaction => transaction.selection && !transaction.isUserEvent('select.pointer')))) {
+        this.pointer.controller.abort()
+        this.pointer = null
+      }
       if (current.config.composing && current.config.enabled) {
         this.decorations = this.decorations.map(update.changes)
-      } else if (update.docChanged || update.selectionSet || update.viewportChanged || current.config !== previous.config || update.state.readOnly !== update.startState.readOnly || syntaxTree(update.state) !== syntaxTree(update.startState)) {
-        this.decorations = forView(update.view)
+      } else if (update.docChanged || (!this.pointer && update.selectionSet) || update.viewportChanged || current.config !== previous.config || update.state.readOnly !== update.startState.readOnly || syntaxTree(update.state) !== syntaxTree(update.startState) || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(revealSelection)))) {
+        this.decorations = forView(update.view, this.pointer?.selections)
       }
     }
-  }, { decorations: value => value.decorations })
+  }, {
+    decorations: value => value.decorations,
+    eventHandlers: { mousedown(event, view) { this.holdLayout(event, view); return false } },
+  })
   return [media, marks, EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0 || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return false

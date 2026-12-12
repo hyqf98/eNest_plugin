@@ -72,7 +72,7 @@ function DesktopCanvas() {
     if (!session || pending.current) return
     latest.current.editing = null; setEditing(null)
     if (session.existing) mutate(items => items.flatMap(item => item.id === session.existing.id ? (value.trim() ? [{ ...item, text: value }] : []) : [item]))
-    else if (value.trim()) add(makeText(session.world.x, session.world.y, { text: value, color: settings.color || theme.ink, size: session.size || 24 }))
+    else if (value.trim()) add({ ...makeText(session.world.x, session.world.y, { text: value, color: settings.color || theme.ink, size: session.size || 24 }), autoInk: !settings.color })
     finish()
   }
   latest.current = { operate, cancelGesture, finish, selection, drawing, editing }

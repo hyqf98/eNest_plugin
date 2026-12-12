@@ -3,8 +3,10 @@
  * 多于 8 个时可横向滚动；与侧栏草稿列表共用同一套草稿操作。
  */
 import { useEffect, useRef, useState } from 'react'
+import { ToolButton } from './ToolDock.jsx'
+import { modLabel } from '@enest/plugin-kit/workbench'
 
-export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDelete }) {
+export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDelete, draftsOpen, onToggleDrafts, onUndo, onRedo, canUndo, canRedo }) {
   const [renaming, setRenaming] = useState(null)
   const [name, setName] = useState('')
   const inputRef = useRef(null)
@@ -18,7 +20,7 @@ export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDe
   useEffect(() => {
     const strip = stripRef.current
     const active = strip?.querySelector('.db-tab.active')
-    active?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeId, drafts.length])
 
   const closeTab = (e, id) => {
@@ -27,16 +29,28 @@ export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDe
   }
 
   return (
-    <div className="db-tabs" role="tablist" aria-label="草稿页">
-      <div className="db-tab-strip" ref={stripRef}>
+    <div className="db-tabs">
+      <ToolButton name="drafts" label="草稿列表" aria-expanded={draftsOpen} onClick={onToggleDrafts} />
+      <div className="db-tab-strip" role="tablist" aria-label="草稿页" ref={stripRef}>
         {drafts.map((d) => (
           <div
             key={d.id}
             role="tab"
+            tabIndex={d.id === activeId ? 0 : -1}
             aria-selected={d.id === activeId}
             className={`db-tab${d.id === activeId ? ' active' : ''}`}
             title={`${d.name}（双击重命名，中键关闭）`}
             onClick={() => onSelect(d.id)}
+            onKeyDown={event => {
+              if (event.target !== event.currentTarget) return
+              if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+              event.preventDefault()
+              const index = drafts.indexOf(d)
+              const offset = event.key === 'ArrowRight' ? 1 : -1
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? drafts.length - 1 : (index + offset + drafts.length) % drafts.length
+              onSelect(drafts[next].id)
+              stripRef.current?.children[next]?.focus()
+            }}
             onDoubleClick={() => { setRenaming(d.id); setName(d.name) }}
             onAuxClick={(e) => { if (e.button === 1) closeTab(e, d.id) }}
           >
@@ -49,6 +63,7 @@ export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDe
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
                   e.stopPropagation()
+                  if (e.nativeEvent.isComposing) return
                   if (e.key === 'Enter') { onRename(d.id, name.trim() || d.name); setRenaming(null) }
                   if (e.key === 'Escape') setRenaming(null)
                 }}
@@ -70,8 +85,11 @@ export function DraftTabs({ drafts, activeId, onSelect, onCreate, onRename, onDe
             )}
           </div>
         ))}
-        {/* ＋ 紧跟最后一个 Tab，同在滚动容器内；Tab 多时一起横向滚动 */}
-        <button type="button" className="db-tab db-tab-new" role="button" aria-label="新建草稿" title="新建草稿" onClick={onCreate}>＋</button>
+      </div>
+      <button type="button" className="db-tab db-tab-new" aria-label="新建草稿" title="新建草稿" onClick={onCreate}>＋</button>
+      <div className="db-history" role="group" aria-label="编辑历史">
+        <ToolButton name="undo" label="撤销" hint={`${modLabel()}Z`} onClick={onUndo} disabled={!canUndo} />
+        <ToolButton name="redo" label="重做" hint={`${modLabel()}⇧Z`} onClick={onRedo} disabled={!canRedo} />
       </div>
     </div>
   )

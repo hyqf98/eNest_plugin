@@ -281,7 +281,7 @@ label {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(220px, (100% - 16px) / 3)), 1fr));
   gap: 8px;
 }
 .hash-card {

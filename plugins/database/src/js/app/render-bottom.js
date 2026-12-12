@@ -79,9 +79,15 @@ export function applyBottomVisibility() {
   const ed = currentEditor(), rs = ed ? getResultState(ed.id) : null
   const hasData = !!(rs?.tabs?.length)
   const page = rt.workbench?.page
+  const tab = activeWorkspaceTab()
+  if (rs?.revealOnActivate && page === 'query' && tab?.editorId === ed.id) {
+    rs.revealOnActivate = false
+    if (hasData && state.ui.bottomHidden) setUiPref('bottomHidden', false)
+  }
   // 对象数据 Tab 没有编辑器，窗口必须显示（用户隐藏的是查询 Tab 下的结果窗口）；结构子视图下不显示数据窗口
-  const objectData = activeWorkspaceTab()?.kind === 'object' && page === 'object'
-  const show = hasData && page !== 'structure' && (!state.ui.bottomHidden || objectData)
+  const objectData = tab?.kind === 'object' && page === 'object'
+  const show = hasData && (objectData || (page === 'query' && !state.ui.bottomHidden))
+  if (!show || rt.workbench?.mode !== 'quick') document.querySelector('#app').dataset.quickResults = ''
   if (rt.dom.bottom) rt.dom.bottom.hidden = !show
   if (rt.dom.resizerBottom) rt.dom.resizerBottom.hidden = !show
   renderBottomHead()

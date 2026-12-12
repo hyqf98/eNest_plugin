@@ -4,7 +4,7 @@
  *   Quick（小窗）：只有搜索 + 列表，↑↓ 选择、Enter 复制密码并收窗，不提供编辑。
  * 数据层复用 js/store.js（KV 密文 + 主密钥）；MCP handler 复用同一 store。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
@@ -117,14 +117,21 @@ export function App() {
       : b.updatedAt - a.updatedAt)
   }, [entries, activeTag, debounced, prefs.value.sort])
 
-  const selected = useMemo(() => entries.find(entry => entry.id === selectedId) || null, [entries, selectedId])
+  const selected = useMemo(() => filtered.find(entry => entry.id === selectedId) || null, [filtered, selectedId])
+  useEffect(() => {
+    if (selectedId && !selected) setSelectedId('')
+  }, [selectedId, selected])
 
   // Quick：选中项跟随列表变化，保证 ↑↓ 始终有落点
   const [quickIndex, setQuickIndex] = useState(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!quick) return
-    setQuickIndex(index => Math.min(index, Math.max(0, filtered.length - 1)))
-  }, [filtered.length, quick])
+    if (quickIndex >= filtered.length) {
+      setQuickIndex(Math.max(0, filtered.length - 1))
+      return
+    }
+    listRef.current?.querySelector('.pb-row[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [filtered, quick, quickIndex])
 
   const copyPassword = useCallback(async (entry) => {
     try {
@@ -142,9 +149,9 @@ export function App() {
   useEffect(() => {
     if (!quick) return
     const onKey = (event) => {
-      if (event.isComposing) return
-      if (event.key === 'ArrowDown') { event.preventDefault(); setQuickIndex(i => Math.min(i + 1, filtered.length - 1)) }
-      else if (event.key === 'ArrowUp') { event.preventDefault(); setQuickIndex(i => Math.max(i - 1, 0)) }
+      if (event.isComposing || !filtered.length) return
+      if (event.key === 'ArrowDown') { event.preventDefault(); setQuickIndex(index => Math.min(index + 1, filtered.length - 1)) }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); setQuickIndex(index => Math.max(index - 1, 0)) }
       else if (event.key === 'Enter') {
         const target = filtered[quickIndex]
         if (target) { event.preventDefault(); void copyPassword(target) }
@@ -253,7 +260,7 @@ export function App() {
               <div className="pk-empty-state"><p className="pk-empty-title">没有匹配</p><p className="pk-empty-hint">换个关键词或标签。</p></div>
             ) : quick ? (
               <EntryList entries={filtered} selectedId={filtered[quickIndex]?.id}
-                onActivate={copyPassword} onHover={(entry) => setQuickIndex(filtered.findIndex(item => item.id === entry.id))} />
+                onActivate={copyPassword} onHoverIndex={setQuickIndex} />
             ) : (
               <EntryList entries={filtered} selectedId={selectedId} onActivate={openEntry} />
             )}

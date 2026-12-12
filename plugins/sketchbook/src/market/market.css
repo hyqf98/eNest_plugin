@@ -56,13 +56,14 @@
   margin-bottom: calc(10px * var(--appearance-density, 1));
 }
 
-.sk-head-main { position: relative; min-width: 0; }
+.sk-head-main { position: relative; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 24px; }
 
 .sk-head h1 {
+  position: relative;
   display: inline-block;
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(32px, 3.6vw, 48px);
+  font-size: clamp(28px, 3.1vw, 40px);
   font-weight: 600;
   line-height: 1.06;
   letter-spacing: .01em;
@@ -92,7 +93,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 17px 0 0;
+  margin: 0;
   font-size: calc(12.5px * var(--appearance-font-scale, 1));
   color: var(--sk-ink-soft);
   font-variant-numeric: tabular-nums;
@@ -190,7 +191,7 @@
   rotate: -2deg;
 }
 
-.sk-search-clear {
+.sk-search-clear:not([hidden]) {
   display: grid;
   place-items: center;
   flex: none;
@@ -270,7 +271,7 @@
   margin-bottom: calc(16px * var(--appearance-density, 1));
 }
 
-.sk-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.sk-chips { display: flex; flex-wrap: wrap; gap: 7px; max-width: 100%; }
 .sk-chip:nth-child(6n+1) { --sk-chip-ink: color-mix(in srgb, var(--sk-marker) 82%, var(--sk-ink)); }
 .sk-chip:nth-child(6n+2) { --sk-chip-ink: color-mix(in srgb, var(--ok) 82%, var(--sk-ink)); }
 .sk-chip:nth-child(6n+3) { --sk-chip-ink: color-mix(in srgb, var(--link) 78%, var(--sk-ink)); }
@@ -318,11 +319,13 @@
 /* 精选大纸：跨两行，牛皮纸/相纸交替，钉一枚图钉 */
 .sk-feature {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: calc(16px * var(--appearance-density, 1));
   color: var(--sk-ink);
   background-color: var(--sk-card-stock);
-  background-image: var(--sk-paper-light);
+  background-image: var(--sk-paper-light), var(--sk-fibres);
   border-radius: var(--appearance-card-radius, 3px);
   box-shadow: var(--sk-shadow-card);
   rotate: var(--sk-feature-tilt, -.5deg);
@@ -377,10 +380,6 @@
 
 /* 主推做成"剪报"：顶部横贯一条大标题，下面是通栏剪贴画，
  * 最后一行是简介与标签。这样纸面被填满，也不会出现孤零零的长条空白。 */
-.sk-feature.is-lead {
-  display: flex;
-  flex-direction: column;
-}
 .sk-feature.is-lead .sk-feature-link {
   flex: 1 1 auto;
   display: grid;
@@ -395,7 +394,6 @@
   grid-column: 1;
   grid-row: 3;
   min-height: 120px;
-  overflow: hidden;
 }
 /* 主推文案块只放简介/标签/入口，标题由 .sk-feature-headline 承担 */
 .sk-feature.is-lead .sk-feature-copy { grid-column: 1; grid-row: 4; }
@@ -413,10 +411,10 @@
 /* 右侧两张小精选：内容压紧，避免各自留白 */
 .sk-feature.is-index .sk-feature-visual.is-icon { min-height: 84px; }
 .sk-feature.is-index .sk-feature-link {
-  grid-template-rows: auto auto auto;
-  align-content: start;
+  flex: 1;
+  grid-template-rows: auto auto 1fr;
 }
-.sk-feature.is-index .sk-feature-title-slot { display: none; }
+.sk-feature-headline:empty { display: none; }
 
 .sk-feature-eyebrow {
   font-family: var(--font-heading);
@@ -520,7 +518,7 @@
 }
 .sk-feature-cue svg { rotate: 180deg; }
 
-.sk-feature-open { margin-top: 12px; }
+.sk-feature-open { margin-top: 12px; align-self: flex-start; }
 .sk-feature-link:focus-visible { outline: 2.5px dashed var(--sk-marker); outline-offset: 6px; }
 
 .sk-feature:is(:hover, :focus-within) { rotate: 0deg; translate: 0 -4px; box-shadow: var(--sk-shadow-paper); }
@@ -626,16 +624,15 @@
 /* 纸品轮换：索引卡 / 方格 / 牛皮 / 相纸 / 便签。视觉差异来自纸本身，不靠彩色描边。 */
 .sk-card {
   background-color: var(--sk-card-stock);
-  background-image: var(--sk-paper-light);
+  background-image: var(--sk-paper-light), var(--sk-fibres);
   box-shadow: var(--sk-shadow-card);
 }
 .sk-card[data-stock='grid'] {
   background-color: var(--sk-paper);
   background-image:
-    linear-gradient(var(--sk-paper), var(--sk-paper)),
-    repeating-linear-gradient(0deg, var(--sk-rule) 0 1px, transparent 1px 19px),
-    repeating-linear-gradient(90deg, var(--sk-rule) 0 1px, transparent 1px 19px);
-  background-blend-mode: normal, multiply, multiply;
+    var(--sk-paper-light),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--sk-rule) 45%, transparent) 0 1px, transparent 1px 21px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--sk-rule) 45%, transparent) 0 1px, transparent 1px 21px);
 }
 .sk-card[data-stock='kraft'] {
   background-color: var(--sk-kraft-stock);
@@ -712,7 +709,7 @@
   0%, 100% { translate: 0 0; rotate: var(--sk-feature-tilt, -.5deg); }
   50% { translate: 0 -3px; rotate: calc(var(--sk-feature-tilt, -.5deg) + .35deg); }
 }
-:is(.sk-feature) {
+:root[data-sk-continuous='true'] .sk-feature:not(.is-new, :hover, :focus-within) {
   animation: sk-feature-breathe 7.2s ease-in-out infinite;
   animation-delay: calc(var(--sk-i, 0) * -1.9s);
   will-change: translate, rotate;
@@ -723,7 +720,7 @@
   0%, 100% { scale: 1; }
   50% { scale: 1.012; }
 }
-:is(.sk-feature-visual.has-shot, .sk-feature.is-lead .sk-feature-clip) {
+:root[data-sk-continuous='true'][data-anim='high'] .sk-feature-visual.has-shot {
   animation: sk-clip-breathe 9.5s ease-in-out infinite;
   animation-delay: calc(var(--sk-i, 0) * -2.6s);
 }
@@ -733,7 +730,7 @@
   0%, 100% { translate: 0 0; }
   50% { translate: 0 -2px; }
 }
-:is(.sk-card) {
+:root[data-sk-continuous='true'][data-anim='high'] .sk-card:not(.is-new, :hover, :focus-within) {
   animation: sk-card-float calc(9s + var(--sk-i, 0) * .18s) ease-in-out infinite;
   animation-delay: calc(min(var(--sk-i, 0), 24) * -.7s);
 }
@@ -746,22 +743,22 @@
   0%, 100% { rotate: var(--sk-tape-tilt, -2.4deg); }
   50% { rotate: calc(var(--sk-tape-tilt, -2.4deg) + 1.4deg); }
 }
-.sk-card > .sk-tape,
-.sk-feature > .sk-tape { animation: sk-tape-lift 6.4s ease-in-out infinite; }
+:root[data-sk-continuous='true'][data-anim='high'] .sk-card:not(:hover) > .sk-tape,
+:root[data-sk-continuous='true'] .sk-feature:not(:hover) > .sk-tape { animation: sk-tape-lift 6.4s ease-in-out infinite; }
 
 /* ⑤ 墨条：每张纸左侧那道分类墨条缓慢呼吸，提示"这张卡还活着" */
 @keyframes sk-ink-breathe {
   0%, 100% { opacity: .72; }
   50% { opacity: .95; }
 }
-.sk-card::after { animation: sk-ink-breathe 5.6s ease-in-out infinite; }
+:root[data-sk-continuous='true'][data-anim='high'] .sk-card::after { animation: sk-ink-breathe 5.6s ease-in-out infinite; }
 
 /* ⑥ 精选的涂鸦记号缓慢摆动，像有人刚画上去 */
 @keyframes sk-doodle-sway {
   0%, 100% { rotate: 12deg; }
   50% { rotate: 6deg; }
 }
-.sk-feature-visual .sk-doodle { animation: sk-doodle-sway 5.2s ease-in-out infinite; transform-origin: 50% 50%; }
+:root[data-sk-continuous='true'] .sk-feature-visual .sk-doodle { animation: sk-doodle-sway 5.2s ease-in-out infinite; transform-origin: 50% 50%; }
 
 /* 低档 / 减少动态效果：全部静止，但保留静态纸面（不隐藏元素） */
 /* 低档：全部自动动效停止，但保留静态纸面（不隐藏元素） */
@@ -1475,17 +1472,19 @@
 :root[data-anim='high'] .sk-feature.is-new { animation-duration: .6s; animation-delay: calc(var(--sk-i, 0) * 100ms); }
 
 /* 低动效与隐藏预热：全部静止，但保留静态纸面（不用 visibility:hidden 抹掉外观） */
-:root[data-anim='low'] :is(.sk-card, .sk-feature, .sk-skeleton::after, .sk-market.is-entering .sk-scroll) { animation: none; }
-:root[data-anim='low'] :is(.sk-card, .sk-feature) { transition: none; }
-:root[data-home-visible='false'] .sk-market *,
-:root[data-sk-visible='false'] .sk-market * { animation-play-state: paused !important; }
-:root[data-sk-continuous='false'] :is(.sk-skeleton::after, .sk-round[aria-busy='true'] svg) { animation: none; }
+:root[data-anim='low'] .sk-skeleton::after,
+:root[data-anim='low'] .sk-market.is-entering .sk-scroll { animation: none; }
+:root[data-anim='low'] :is(.sk-card, .sk-feature, .sk-feature-visual, .sk-search) { translate: none; rotate: none; }
+:root:is([data-home-visible='false'], [data-sk-visible='false']) .sk-market *,
+:root:is([data-home-visible='false'], [data-sk-visible='false']) .sk-market *::before,
+:root:is([data-home-visible='false'], [data-sk-visible='false']) .sk-market *::after { animation-play-state: paused !important; }
+:root[data-sk-continuous='false'] .sk-skeleton::after,
+:root[data-sk-continuous='false'] .sk-round[aria-busy='true'] svg,
+:root[data-sk-continuous='false'] :is(.sk-card, .sk-feature, .sk-search, .sk-empty)::before { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-market.is-entering .sk-scroll, .sk-card, .sk-feature,
-  .sk-skeleton::after, .sk-round[aria-busy='true'] svg { animation: none !important; }
-  :is(.sk-card, .sk-feature, .sk-btn, .sk-round, .sk-chip, .sk-shot, .sk-feature-visual) { transition-duration: 0s; }
-  .sk-card:nth-child(n), .sk-feature:nth-child(n) { rotate: 0deg !important; }
+  .sk-market *, .sk-market *::before, .sk-market *::after { animation: none !important; }
+  :is(.sk-card, .sk-feature, .sk-feature-visual, .sk-search) { rotate: none !important; translate: none !important; }
   .sk-modal[open] :is(.sk-modal-bar, .sk-modal-body) { animation: none; }
 }
 
@@ -1499,6 +1498,7 @@
 @media (max-width: 860px) {
   .sk-grid, .sk-skeleton-grid { grid-auto-rows: minmax(var(--sk-row-unit, 88px), auto); }
   .sk-featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-feature.is-lead { grid-column: 1 / -1; }
   .sk-card:nth-child(n) { rotate: 0deg; }
 }
 
@@ -1507,8 +1507,13 @@
   .sk-grid, .sk-skeleton-grid { grid-auto-rows: auto; }
   .sk-card[data-size] { min-height: 148px; }
   .sk-card:nth-child(n) { rotate: 0deg; }
-  .sk-head h1 { font-size: clamp(26px, 8vw, 34px); }
+  .sk-head h1 { font-size: clamp(24px, 6vw, 30px); }
+  .sk-head-main { gap: 10px 16px; }
   .sk-toolbar { align-items: flex-start; flex-direction: column; }
+  .sk-chips { flex-wrap: nowrap; overflow: auto; padding: 4px; scrollbar-width: thin; }
+  .sk-chip { flex: none; padding-inline: 8px; }
+  .sk-featured-grid { grid-template-columns: minmax(0, 1fr); }
+  .sk-feature { --sk-feature-tilt: 0deg !important; }
   .sk-detail-hero { flex-direction: column; }
   .sk-detail-actions { max-width: 100%; justify-content: flex-start; }
   .sk-modal { padding-left: 10px; padding-right: 10px; }

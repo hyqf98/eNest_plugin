@@ -22,6 +22,7 @@
   flex: none;
 }
 .wb-object-bar .wb-object-identity { flex: 1; }
+.wb-object-identity > :is(strong, span) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-object-bar .wb-segmented { flex: none; }
 /* 结构子视图：顶部一行只放「设计新表」（右对齐），下面是定义区 */
 .wb-structure-toolbar { display: flex; justify-content: flex-end; flex: none; padding: 8px 0 4px; }
@@ -127,6 +128,48 @@
 }
 .ide-bottom .results[hidden] { display: none; }
 .ide-bottom .grid-bar { flex: none; }
+.ide-bottom .ide-tool-head { overflow-x: auto; scrollbar-width: none; }
+.ide-bottom .ide-tool-head > :is(.ide-tool-btn, [data-el=pager]) { flex: none; }
+.ide-bottom .ide-tool-tab { min-width: 42px; max-width: 12em; overflow: hidden; text-overflow: ellipsis; display: block; }
+.ide-bottom .ide-tool-btn { margin-inline-start: auto; }
+.ide-bottom .ide-tool-head .wb-server-pager { white-space: nowrap; }
+.ide-bottom .wb-server-pager :is(select, .pk-select-trigger) { min-width: 0; width: 60px; padding-inline: 6px; }
+.ide-bottom :is(.wb-server-pager, .wb-quick-filter, .rg-pager) .pk-select-trigger { min-width: 0; min-height: 22px; height: 23px; padding-block: 1px; font-size: 11px; }
+.ide-bottom .wb-quick-filter .pk-select { max-width: 30%; }
+.app[data-surface=quick][data-quick-results=expanded] .ide-bottom :is(.wb-server-pager, .rg-pager) .pk-select { display: none; }
+@container results (max-width: 459px) {
+  .ide-bottom .ide-tool-head { padding-inline: 3px; }
+  .ide-bottom .ide-tool-tab { padding-inline: 5px; }
+  .ide-bottom .ide-tool-head .wb-server-pager { gap: 1px; }
+  .ide-bottom .wb-server-pager > span:first-child { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+  .ide-bottom .ide-tool-head .wb-server-pager .btn.icon { width: 22px; min-width: 22px; padding: 0; }
+}
+@container results (max-height: 186px) {
+  .app .ide-bottom .results .head-row { min-height: 26px; }
+  .app .ide-bottom .results .head-row .th[data-c] { padding-block: 2px; }
+  .app .ide-bottom .results .rg-column-meta { display: none; }
+  .app .ide-bottom .results .grid-bar, .app .ide-bottom .results .rg-pager { min-height: 26px; padding: 1px 6px; gap: 4px; }
+  .app .ide-bottom .results :is(.grid-bar, .grid-selbar) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .app .ide-bottom .results .rg-pager .pk-select { display: none; }
+  .app .ide-bottom .results .rg-pager:has([data-pager=prev]:disabled):has([data-pager=next]:disabled) { display: none !important; }
+  .app[data-surface=shell] .ide-bottom .results:not([hidden], .ide-showing-messages) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .app .ide-bottom .results .rg-pager { grid-area: 1 / 2; border-top: 0; }
+  .app .ide-bottom .results .rg-pager [data-loaded-range] { display: none; }
+  .app .ide-bottom .results .grid-body { grid-area: 2 / 1 / 3 / -1; min-height: 60px; }
+  .app .ide-bottom .results .grid-body:has(.rg-filter-row) { min-height: 82px; }
+  .app .ide-bottom .results .rg-filter-row { min-height: 24px; }
+  .app .ide-bottom .results .rg-filter-row .th { padding-block: 1px; }
+}
+@container results (max-height: 146px) {
+  .app .ide-bottom .results .head-row { min-height: 22px; }
+  .app .ide-bottom .results .head-row .th { padding-block: 1px; }
+  .app .ide-bottom .results .grid-body:has(.rg-filter-row) { min-height: 78px; }
+}
 /* 分页器等横条收到窗口标题栏里，不再占网格高度 */
 .ide-tool-head .wb-server-pager {
   display: inline-flex;

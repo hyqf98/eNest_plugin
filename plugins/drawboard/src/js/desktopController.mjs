@@ -1,4 +1,5 @@
 import { createDesktopTransport } from './desktopTransport.mjs'
+import { TOOLS } from './toolset.mjs'
 
 export const DESKTOP_SETTING = 'desktopFloatingTools'
 const POSITION_KEY = 'drawboard.desktop.position'
@@ -11,10 +12,7 @@ const BALL_SIZE = { width: 64, height: 64 }
  */
 const BLOOM_SIZE = { width: 252, height: 252 }
 export const BLOOM_RADIUS = 82
-export const DESKTOP_TOOLS = [
-  ['select', '选择'], ['pen', '钢笔'], ['highlighter', '荧光笔'], ['eraser', '橡皮'],
-  ['rect', '矩形'], ['ellipse', '椭圆'], ['line', '直线'], ['arrow', '箭头'], ['text', '文字'], ['image', '贴图'],
-]
+export const DESKTOP_TOOLS = TOOLS
 
 export function createDesktopController(api, model) {
   const surfaces = new Map(), acknowledged = new Map()

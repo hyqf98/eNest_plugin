@@ -4,7 +4,6 @@
 import { runDatabaseTask } from './operationTask.js'
 import { saveTextFile, clipboardWrite, toast, DbHost } from './api.js'
 import { escape } from './components/result-grid/model.js'
-import { enhanceSelect } from './dropdown.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
 
 import { toCsv, toJson, toSql, toMarkdown, toTsv, buildExport } from './exportFormats.js'
@@ -111,7 +110,6 @@ export function createImportWizard(_root, ctx = {}) {
   const hint = $('hint'), run = root.querySelector('[data-act=run]')
   const close = () => modal.close()
   let previewSignature = '', busy = false
-  enhanceSelect($('delim'))
   const read = () => ({ table: $('table').value.trim(), csvText: $('csv').value, fileHandleId: $('fileHandleId').value.trim(), delimiter: $('delim').value === 'tab' ? '\t' : $('delim').value, hasHeader: $('hasHeader').checked, conflict: $('upsert').checked ? 'upsert' : 'insert' })
   const invalidate = () => {
     if (previewSignature) { hint.textContent = '来源或选项已修改，请重新预览'; $('preview').textContent = '' }

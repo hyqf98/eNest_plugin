@@ -109,12 +109,12 @@
 :root[data-launch-mode=quick] .app[data-workbench]:not([data-settings-open=true]):is([data-view=files],[data-view=resources]) .main { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench]:not([data-sidebar-open=true]):is([data-view=files],[data-view=resources]) .wb-right:not([hidden]) { display: flex; flex: 1 1 auto; width: auto !important; border-left: 0; }
 :root[data-launch-mode=quick] .wb-quick-terminal { display: block; align-self: flex-start; margin: 4px 8px; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-resource-strip,
-:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-resource-strip { display: none; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-files { flex: 1 1 auto; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=files] .wb-right > .wb-dock { display: none !important; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-files { display: none; }
-:root[data-launch-mode=quick] .app[data-workbench][data-view=resources] .wb-right > .wb-dock { display: flex; flex: 1 1 auto; }
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true]) .wb-right > .wb-resource-strip,
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true]) .wb-right .wb-dock-resize,
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=files] .wb-right > .wb-dock,
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=resources] .wb-right > .wb-files { display: none; }
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=resources] .wb-right > .wb-dock { display: flex; flex: 1; }
+.app[data-right-open=true] .wb-right > .wb-dock { max-height: max(120px, 100% - 328px); }
 /* 窄列里的文件行：隐藏修改时间，名称留足宽度。
    特异度必须压过下面 .app[data-workbench] .wb-files .wb-file-time 的同名规则。 */
 .app[data-workbench] .wb-right .wb-files .wb-file-time { display: none; }

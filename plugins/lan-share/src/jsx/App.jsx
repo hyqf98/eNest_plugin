@@ -1,19 +1,18 @@
 /**
- * 局域网传件主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
- * 分享协议运行在插件自己的后端；文件仍由宿主原生选择器授权。
- * 业务核心 util.mjs / history.mjs 未改动；vendor qrcode.min.js 仍在 index.html 加载。
+ * 局域网传件主界面管理收发视图、待发队列与分享生命周期。
+ * 分享协议运行在插件自己的后端，文件仍由宿主原生选择器授权。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import { logWarn } from '@enest/plugin-kit/log'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import '@enest/plugin-kit/tool-settings.css'
-import { fmtBytes, fmtTime, fmtRemain } from '../js/util.mjs'
+import { fmtBytes } from '../js/util.mjs'
 import { loadHistory, pushHistory, recordFromShare, historyLine, historyMeta } from '../js/history.mjs'
 import { createShareApi } from '../js/share-api.mjs'
+import { ShareDetails } from './ShareDetails.jsx'
 
 const api = window.enest || window.zapi
 const shareApi = createShareApi(api)
@@ -24,6 +23,7 @@ const { SettingsFrame, SettingsGroup, SettingsSelect, usePreferences } = createT
 
 export function App() {
   const kitRef = useRef(null)
+  const layoutRef = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const sharingPrefs = usePreferences('lan-share.preferences.v1', DEFAULT_PREFERENCES, (value) => ({
     minutes: DURATIONS.includes(value.minutes) ? value.minutes : DEFAULT_PREFERENCES.minutes,
@@ -34,6 +34,7 @@ export function App() {
   const [durationOverride, setDurationOverride] = useState(null)
   const minutes = durationOverride ?? sharingPrefs.value.minutes
   const [share, setShare] = useState(null)      // LanShareStatus
+  const [picking, setPicking] = useState(false)
   const [starting, setStarting] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [logs, setLogs] = useState([])
@@ -41,14 +42,12 @@ export function App() {
   const [deviceName, setDeviceName] = useState('')
   const [recvDir, setRecvDir] = useState('')
   const [statusText, setStatusText] = useState('')
-  const [now, setNow] = useState(() => Date.now())
+  const queueBusy = picking || starting
 
   const status = useCallback((text) => setStatusText(text || ''), [])
 
   const shareRef = useRef(share)
   shareRef.current = share
-  const pickedRef = useRef(picked)
-  pickedRef.current = picked
   const historyRef = useRef(history)
   historyRef.current = history
 
@@ -57,18 +56,10 @@ export function App() {
   const offStoppedRef = useRef(null)
   const offStatusRef = useRef(null)
   const nameTimerRef = useRef(null)
+  const pickingRef = useRef(false)
   const startingRef = useRef(false)
   const stoppingRef = useRef(false)
   const mountedRef = useRef(false)
-
-  /* —— 分享中：倒计时/计数渲染（等价原 tick） —— */
-  useEffect(() => {
-    if (!share) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [share])
-
-  /* —— 模式分段（setState 直驱 aria-selected / hidden，等价原 setMode） —— */
 
   /* —— 待发送队列（等价原 renderPicked） —— */
   const queueTotal = picked.length
@@ -76,86 +67,49 @@ export function App() {
     : ''
 
   const removePicked = useCallback((handleId) => {
-    setPicked((prev) => prev.filter((p) => p.handleId !== handleId))
-  }, [])
-
-  const addFiles = useCallback(async (handlesOrFiles, selected = false) => {
-    const list = Array.from(handlesOrFiles || [])
-    if (!list.length) return
-    const kit = kitRef.current
-    try {
-      const handles = selected ? list : await api.localFiles.fromDrop(list)
-      let added = 0
-      setPicked((prev) => {
-        const next = [...prev]
-        for (const h of handles) {
-          if (h.kind !== 'file') continue
-          if (next.some((p) => p.handleId === h.id)) continue
-          if (next.some((p) => p.name === h.name && p.size === h.size)) continue
-          next.push({ handleId: h.id, name: h.name, size: h.size })
-          added++
-        }
-        return next
-      })
-      status(added ? `已加入 ${added} 个文件` : '文件已在队列中')
-    } catch (err) {
-      kit?.toast(err?.message || '拖入失败', 'error')
-    }
+    setPicked(previous => previous.filter(item => item.handleId !== handleId))
+    status('')
   }, [status])
 
-  const pickFiles = useCallback(() => {
-    api.localFiles.pick({ kind: 'file', access: 'read', multiple: true })
-      .then((handles) => addFiles(handles, true))
-      .catch((error) => kitRef.current?.toast(error.message, 'error'))
-  }, [addFiles])
+  const pickFiles = useCallback(async (dropped) => {
+    if (pickingRef.current || startingRef.current || shareRef.current) return
+    pickingRef.current = true
+    setPicking(true)
+    try {
+      const handles = dropped ? await api.localFiles.fromDrop(dropped)
+        : await api.localFiles.pick({ kind: 'file', access: 'read', multiple: true })
+      if (!mountedRef.current || !handles?.length) return
+      const next = [...picked]
+      for (const handle of handles) {
+        if (handle.kind !== 'file') continue
+        if (next.some(item => item.handleId === handle.id || (item.name === handle.name && item.size === handle.size))) continue
+        next.push({ handleId: handle.id, name: handle.name, size: handle.size })
+      }
+      const added = next.length - picked.length
+      if (added) setPicked(next)
+      status(added ? `已加入 ${added} 个文件` : '文件已在队列中')
+    } catch (error) {
+      if (mountedRef.current) kitRef.current?.toast(error?.message || '添加文件失败，请重新选择', 'error')
+    } finally {
+      pickingRef.current = false
+      if (mountedRef.current) setPicking(false)
+    }
+  }, [picked, status])
 
   /* —— 投放区拖拽（等价原 bindDrop，depth 计数保留） —— */
   const [armed, setArmed] = useState(false)
   const dropDepth = useRef(0)
   const onDropZone = {
-    onDragOver: (e) => { e.preventDefault(); setArmed(true) },
-    onDragEnter: (e) => { e.preventDefault(); dropDepth.current++; setArmed(true) },
+    onDragOver: (event) => { event.preventDefault(); if (!queueBusy) setArmed(true) },
+    onDragEnter: (event) => { event.preventDefault(); if (!queueBusy) { dropDepth.current++; setArmed(true) } },
     onDragLeave: () => { dropDepth.current = Math.max(0, dropDepth.current - 1); if (!dropDepth.current) setArmed(false) },
-    onDrop: (e) => {
-      e.preventDefault(); dropDepth.current = 0; setArmed(false)
-      void addFiles(e.dataTransfer?.files)
+    onDrop: (event) => {
+      event.preventDefault(); dropDepth.current = 0; setArmed(false)
+      const files = Array.from(event.dataTransfer?.files || [])
+      if (files.length) void pickFiles(files)
     },
-    onClick: (e) => { if (e.target === e.currentTarget || e.target.closest('.dz-title,.dz-sub,.dz-glyph')) pickFiles() },
+    onClick: (event) => { if (!event.target.closest('button')) void pickFiles() },
   }
-
-  /* —— 二维码绘制（等价原 drawQr，canvas 逻辑原样） —— */
-  const qrCanvasRef = useRef(null)
-  const drawQr = useCallback((url) => {
-    const canvas = qrCanvasRef.current
-    if (!canvas) return
-    try {
-      const qr = window.qrcode(0, 'M')
-      qr.addData(url)
-      qr.make()
-      const count = qr.getModuleCount()
-      const scale = Math.max(2, Math.floor(124 / (count + 8)))
-      const size = (count + 8) * scale
-      const ctx = canvas.getContext('2d')
-      canvas.width = size
-      canvas.height = size
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(0, 0, size, size)
-      ctx.fillStyle = '#000000'
-      for (let r = 0; r < count; r++) {
-        for (let c = 0; c < count; c++) {
-          if (qr.isDark(r, c)) ctx.fillRect((c + 4) * scale, (r + 4) * scale, scale, scale)
-        }
-      }
-    } catch {
-      status('二维码生成失败（地址过长），可复制下方链接手动输入')
-    }
-  }, [status])
-
-  const shareUrls = useCallback((s) => {
-    if (!s) return []
-    const ips = s.ips.length ? s.ips : ['127.0.0.1']
-    return ips.map((ip) => `http://${ip}:${s.port}/d/${s.files[0].id}?code=${s.code}`)
-  }, [])
 
   /* —— 历史（storage v2，兼容 v1；等价原 loadAndRenderHistory/saveHistory） —— */
   const renderHistoryFrom = useCallback(async () => {
@@ -173,6 +127,24 @@ export function App() {
     await kit.save('history', { v: 2, entries: next }).catch((error) => { void logWarn('history', `分享历史保存失败：${error?.message ?? error}`) })
   }, [])
 
+  const clearHistory = useCallback(async () => {
+    const previous = historyRef.current
+    const empty = []
+    historyRef.current = empty
+    setHistory(empty)
+    try {
+      await kitRef.current.save('history', { v: 2, entries: empty })
+    } catch (error) {
+      void logWarn('history', `清空历史保存失败：${error?.message ?? error}`)
+      if (!mountedRef.current) return
+      if (historyRef.current === empty) {
+        historyRef.current = previous
+        setHistory(previous)
+      }
+      kitRef.current?.toast('清空分享历史失败，请重试', 'error')
+    }
+  }, [])
+
   /* —— 停止轮询与订阅（等价原 stopTick） —— */
   const stopTick = useCallback(() => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
@@ -184,19 +156,19 @@ export function App() {
   const finishShareRef = useRef(null)
 
   const startShare = useCallback(async () => {
-    const pickedNow = pickedRef.current
-    if (!pickedNow.length || startingRef.current) return
+    if (!picked.length || pickingRef.current || startingRef.current || shareRef.current) return
     startingRef.current = true
     setStarting(true)
     const kit = kitRef.current
     try {
       const started = await shareApi.start({
-        files: pickedNow.map((p) => ({ handleId: p.handleId })),
+        files: picked.map(item => ({ handleId: item.handleId })),
         minutes,
       })
       if (!mountedRef.current) { await shareApi.stop(started.shareId); return }
       shareRef.current = started
       setShare(started)
+      status('')
       setLogs([])
       offRequestRef.current = shareApi.onRequest((event) => {
         if (event.shareId !== started.shareId) return
@@ -238,7 +210,7 @@ export function App() {
       startingRef.current = false
       if (mountedRef.current) setStarting(false)
     }
-  }, [minutes, saveHistory, status])
+  }, [picked, minutes, saveHistory, status])
 
   const finishShare = useCallback((message, finalStatus) => {
     if (!shareRef.current) return
@@ -262,11 +234,17 @@ export function App() {
     stoppingRef.current = true
     setStopping(true)
     try {
-      await shareApi.stop(id)
+      const confirmed = await shareApi.stop(id)
+      if (!mountedRef.current || shareRef.current?.shareId !== id) return
       const done = await shareApi.status(id)
-      if (mountedRef.current && shareRef.current?.shareId === id) finishShare('分享已停止', done)
+      if (!mountedRef.current || shareRef.current?.shareId !== id) return
+      if (done ? !done.stopped : !confirmed) {
+        kitRef.current?.toast('未确认分享已停止，请重试或关闭插件', 'error')
+        return
+      }
+      finishShare('分享已停止', done)
     } catch (error) {
-      if (mountedRef.current) kitRef.current?.toast(error.message || '无法确认停止，请关闭插件', 'error')
+      if (mountedRef.current && shareRef.current?.shareId === id) kitRef.current?.toast(error.message || '无法确认停止，请关闭插件', 'error')
     } finally {
       stoppingRef.current = false
       if (mountedRef.current) setStopping(false)
@@ -283,41 +261,26 @@ export function App() {
     }, 400)
   }, [])
 
-  const pickDir = useCallback(() => {
-    api.localFiles.pick({ kind: 'directory', access: 'read' })
-      .then(async (handles) => {
-        const dir = handles?.find((h) => h.kind === 'directory')
-        if (!dir) return
-        const next = dir.displayPath || dir.name || '已选择的目录'
-        setRecvDir(next)
-        await kitRef.current?.save('recvDir', next).catch((error) => { void logWarn('prefs', `接收目录偏好保存失败：${error?.message ?? error}`) })
-        kitRef.current?.toast('已记住接收目录', 'success')
-      })
-      .catch((error) => kitRef.current?.toast(error.message, 'error'))
+  const pickDir = useCallback(async () => {
+    try {
+      const handles = await api.localFiles.pick({ kind: 'directory', access: 'read' })
+      const dir = handles?.find(handle => handle.kind === 'directory')
+      if (!mountedRef.current || !dir) return
+      const next = dir.displayPath || dir.name || '已选择的目录'
+      await kitRef.current.save('recvDir', next)
+      if (!mountedRef.current) return
+      setRecvDir(next)
+      kitRef.current.toast('已记住接收目录', 'success')
+    } catch (error) {
+      if (mountedRef.current) kitRef.current?.toast(error.message || '无法记住接收目录，请重新选择', 'error')
+    }
   }, [])
 
-  const onPickDirClick = useCallback(() => { void pickDir() }, [pickDir])
-
-  /* —— Quick / 桌面双形态（等价原 kit.onMode） —— */
-  const modeRef = useRef(null)
-  modeRef.current = (nextMode) => {
-    document.documentElement.dataset.mode = nextMode
-    if (nextMode === 'quick') {
-      const live = shareRef.current != null
-      void api.ui.setHeight(live ? 560 : 430).catch(() => {})
-    }
-  }
-
   /* —— 宿主适配器：PluginKit 一次初始化，回调用 latest-ref 桥接 —— */
-  const startRef = useRef(startShare)
-  startRef.current = startShare
-
   useEffect(() => {
     mountedRef.current = true
     const kit = window.PluginKit.create({ title: '局域网传件', height: 480 })
     kitRef.current = kit
-    modeRef.current(kit.mode)
-    kit.onMode((nextMode) => modeRef.current?.(nextMode))
     // The native backend shutdown also closes sockets if the page cannot acknowledge close.
     const offBeforeClose = api?.onBeforeClose?.(() => {
       const cur = shareRef.current
@@ -342,14 +305,10 @@ export function App() {
     }
   }, [renderHistoryFrom, stopTick])
 
-  /* —— 分享中实时渲染二维码（等价原 renderLive 中的 drawQr） —— */
-  const urls = useMemo(() => shareUrls(share), [share?.shareId, shareUrls])
-  useEffect(() => {
-    if (share && urls[0]) drawQr(urls[0])
-  }, [urls, drawQr, share])
-
   const send = mode === 'send'
-  const logRows = logs.slice(-50).reverse()
+  useEffect(() => {
+    layoutRef.current?.scrollTo(0, 0)
+  }, [mode, share?.shareId])
 
   return (
     <main className="lan-app">
@@ -357,28 +316,28 @@ export function App() {
         <h1 className="shell-only">局域网分享</h1>
         <div className="mode-seg" role="tablist" aria-label="发送或接收">
           <button id="mode-send" type="button" className="mode-btn" role="tab" aria-selected={send}
-            onClick={() => setModeState('send')}>发送</button>
+            onClick={() => setModeState('send')}>{share ? '发送中' : '发送'}</button>
           <button id="mode-receive" type="button" className="mode-btn" role="tab" aria-selected={!send}
             onClick={() => setModeState('receive')}>接收</button>
         </div>
         <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
 
-      <div className="layout">
+      <div className="layout" ref={layoutRef}>
         {/* 主舞台：发送（投放 / 分享中） */}
         <section className="stage panel" id="send-panel" role="tabpanel" aria-label="发送" hidden={!send}>
           {/* 待发送：大投放区 */}
           {!share ? (
-            <div id="idle-view" className="view">
-              <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} {...onDropZone}>
+            <div id="idle-view" className={'view' + (picked.length ? ' has-queue' : '')}>
+              <div id="drop-zone" className={'drop-zone' + (armed ? ' armed' : '')} aria-busy={queueBusy} {...onDropZone}>
                 <svg className="dz-glyph" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M24 30V10m0 0l-8 8m8-8l8 8" />
                   <path d="M10 32v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" />
                 </svg>
                 <p className="dz-title">把文件拖到这里</p>
                 <p className="dz-sub">仅限本机局域网 · 6 位取件码</p>
-                <button id="pick-btn" type="button" className="btn primary"
-                  onClick={(e) => { e.stopPropagation(); pickFiles() }}>选择文件</button>
+                <button id="pick-btn" type="button" className="btn primary" disabled={queueBusy}
+                  onClick={() => void pickFiles()}>选择文件</button>
               </div>
               <ul id="picked-list" className="picked-list" hidden={picked.length === 0}>
                 {picked.map((item) => (
@@ -387,7 +346,7 @@ export function App() {
                     <span className="f-size">{fmtBytes(item.size)}</span>
                     <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
                       aria-label={`移除 ${item.name}`} title={`移除 ${item.name}`}
-                      onClick={() => removePicked(item.handleId)}
+                      disabled={queueBusy} onClick={() => removePicked(item.handleId)}
                       dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                   </li>
                 ))}
@@ -398,76 +357,20 @@ export function App() {
                   <span className="field-label">有效时长</span>
                   <div className="segmented" id="duration" role="group" aria-label="分享时长">
                     {DURATIONS.map((min) => (
-                      <button key={min} type="button" data-min={min} aria-pressed={minutes === min}
+                      <button key={min} type="button" data-min={min} aria-pressed={minutes === min} disabled={queueBusy}
                         onClick={() => setDurationOverride(min)}>{min} 分</button>
                     ))}
                   </div>
-                  <button id="start-btn" type="button" className="btn primary" disabled={picked.length === 0 || starting}
+                  <button id="start-btn" type="button" className="btn primary" disabled={picked.length === 0 || queueBusy}
                     onClick={() => void startShare()}>{starting ? '正在开启…' : '开始分享'}</button>
                 </div>
               </div>
             </div>
           ) : (
-            /* 分享中：码 + 二维码 + 地址 + 状态 + 日志 */
-            <div id="live-view" className="view">
-              <div className="live-grid">
-                <div className="qr-block">
-                  <canvas id="qr-canvas" ref={qrCanvasRef} width="148" height="148" aria-label="下载二维码"></canvas>
-                  <span className="qr-caption">手机扫码即下</span>
-                </div>
-                <div className="live-info">
-                  <div className="code-block">
-                    <span className="field-label">取件码</span>
-                    <span id="share-code" className="code-value pk-mono">{share.code}</span>
-                    <button id="copy-code" type="button" className="pk-iconbtn pk-iconbtn--sm"
-                      aria-label="复制" title="复制"
-                      onClick={() => { void kitRef.current?.copy(share.code) }}
-                      dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-                  </div>
-                  <ul id="addr-list" className="addr-list pk-mono">
-                    {urls.map((url) => (
-                      <li key={url}>
-                        <a href="#" title={`${url}（点击复制）`}
-                          onClick={(e) => { e.preventDefault(); void kitRef.current?.copy(url) }}>{url.replace(/^http:\/\//, '')}</a>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="live-meter">
-                    <div className="meter-cell">
-                      <span className="meter-label">剩余</span>
-                      <span id="countdown" className="meter-value pk-mono">{fmtRemain(share.expiresAt - now)}</span>
-                    </div>
-                    <div className="meter-cell">
-                      <span className="meter-label">下载</span>
-                      <span id="dl-count" className="meter-value pk-mono">{`${share.downloads} 次`}</span>
-                    </div>
-                    <div className="meter-cell">
-                      <span className="meter-label">连接</span>
-                      <span id="conn-count" className="meter-value pk-mono">{String(share.activeConnections ?? 0)}</span>
-                    </div>
-                    <button id="stop-btn" type="button" className="btn danger" disabled={stopping} onClick={() => void stopShare()}>{stopping ? '停止中…' : '停止分享'}</button>
-                  </div>
-                </div>
-              </div>
-              <div className="log-block">
-                <p className="block-title">下载请求</p>
-                <ul id="req-log" className="req-log pk-mono">
-                  {logRows.length === 0 ? (
-                    <li className="pk-empty-state">
-                      <strong className="pk-empty-title">暂无下载请求</strong>
-                      <p className="pk-empty-hint">等待接收方扫码。</p>
-                    </li>
-                  ) : logRows.map((item, i) => (
-                    <li key={`${item.ts}-${i}`}>
-                      <span className="r-file" title={item.file}>{item.file}</span>
-                      <span className="r-ip">{item.ip}</span>
-                      <span className="r-ip">{fmtTime(item.ts)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <ShareDetails key={share.shareId} share={share} logs={logs} stopping={stopping}
+              onStop={stopShare} onCopy={value => kitRef.current.copy(value)} />
           )}
+          <p id="status" role="status" aria-live="polite" className="status-line">{statusText}</p>
         </section>
 
         {/* 接收面板（本机作为接收端说明 + 接收目录记忆） */}
@@ -483,9 +386,9 @@ export function App() {
             <div className="recv-dir">
               <span id="recv-dir" className={'recv-dir-value pk-mono' + (recvDir ? '' : ' empty')}
                 title={recvDir || ''}>{recvDir || '未设置（使用浏览器默认下载目录）'}</span>
-              <button id="pick-dir-btn" type="button" className="btn ghost" onClick={onPickDirClick}>选择目录</button>
+              <button id="pick-dir-btn" type="button" className="btn ghost" onClick={pickDir}>选择目录</button>
             </div>
-            <p className="hint">记忆常用接收目录，浏览器下载时可直接定位。</p>
+            <p className="hint">这里仅记录常用目录。下载位置由浏览器决定。</p>
           </div>
         </section>
 
@@ -503,12 +406,7 @@ export function App() {
             <div className="panel-head">
               <p className="block-title">分享历史</p>
               <button id="clear-history" type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={history.length === 0}
-                aria-label="清空" title="清空"
-                onClick={async () => {
-                  setHistory([])
-                  historyRef.current = []
-                  await kitRef.current?.save('history', { v: 2, entries: [] }).catch((error) => { void logWarn('history', `清空历史保存失败：${error?.message ?? error}`) })
-                }}
+                aria-label="清空分享历史" title="清空分享历史" onClick={clearHistory}
                 dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </div>
             <ul id="history-list" className="history-list">
@@ -526,7 +424,6 @@ export function App() {
         </aside>
       </div>
 
-      <p id="status" role="status" aria-live="polite" className="status-line">{statusText}</p>
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="局域网分享设置" status={sharingPrefs.status}>
         <SettingsGroup title="新建分享">
           <SettingsSelect label="默认有效期" note="仅影响新建的分享，不延长已发出的链接。" value={sharingPrefs.value.minutes}

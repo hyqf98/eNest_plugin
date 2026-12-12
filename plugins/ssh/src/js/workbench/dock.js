@@ -29,7 +29,7 @@ export function table(headers, rows) {
  *   bumpToolRevision, request, safe, toast, connected, changeView, files, fillCommand }
  */
 export function createDock(ctx) {
-  const { bridge, store, host, dock, request, safe, toast, connected, changeView, files } = ctx
+  const { bridge, store, host, dock, request, safe, toast, connected, changeView } = ctx
   const transferStatuses = new Map()
 
   function openTool(next) {
@@ -49,7 +49,7 @@ export function createDock(ctx) {
       else if (selectedTool === 'transfers') {
         data = await request('transfer.list')
         for (const task of data) {
-          if (task.status === 'completed' && transferStatuses.get(task.id) !== 'completed' && task.sessionId === sessionId) void files.refresh()
+          if (task.status === 'completed' && transferStatuses.get(task.id) !== 'completed' && task.sessionId === sessionId) void ctx.files.refresh()
           transferStatuses.set(task.id, task.status)
         }
       }

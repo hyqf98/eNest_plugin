@@ -18,14 +18,23 @@ export function openCascadeMenu(x, y, items, onPick) {
   const close = () => {
     if (closed) return
     closed = true
+    root.unmount()
     host.remove()
     document.removeEventListener('pointerdown', onDocDown, true)
+    document.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('resize', close)
   }
   const onDocDown = (e) => {
     if (!host.contains(e.target)) close()
   }
+  const onKeyDown = event => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    close()
+  }
   document.addEventListener('pointerdown', onDocDown, true)
+  document.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('resize', close)
 
   const root = createRootSafe(host)
@@ -35,7 +44,6 @@ export function openCascadeMenu(x, y, items, onPick) {
       x={x}
       y={y}
       onPick={(key) => { close(); onPick?.(key) }}
-      onCloseRequest={close}
     />,
   )
   return { close }
@@ -45,7 +53,7 @@ export function openCascadeMenu(x, y, items, onPick) {
 import { createRoot } from 'react-dom/client'
 function createRootSafe(host) { return createRoot(host) }
 
-function CascadeLevel({ items, x, y, onPick, onCloseRequest, depth = 0 }) {
+function CascadeLevel({ items, x, y, onPick, parentLeft }) {
   const ref = useRef(null)
   const [pos, setPos] = useState({ left: x, top: y })
   const [openSub, setOpenSub] = useState(null) // item.key
@@ -57,12 +65,14 @@ function CascadeLevel({ items, x, y, onPick, onCloseRequest, depth = 0 }) {
     const r = el.getBoundingClientRect()
     let left = x
     let top = y
-    if (left + r.width > innerWidth - 8) left = depth > 0 ? x - r.width - 6 : innerWidth - r.width - 8
-    if (left < 8) left = 8
+    if (left + r.width > innerWidth - 8) {
+      left = parentLeft !== undefined && parentLeft >= innerWidth - x ? parentLeft - r.width - 4 : innerWidth - r.width - 8
+    }
+    left = Math.max(8, left)
     if (top + r.height > innerHeight - 8) top = Math.max(8, innerHeight - r.height - 8)
     if (top < 8) top = 8
     setPos({ left, top })
-  }, [x, y, depth])
+  }, [x, y, parentLeft, items])
 
   const scheduleOpen = useCallback((key, hasChildren) => {
     clearTimeout(hoverTimer.current)
@@ -76,7 +86,8 @@ function CascadeLevel({ items, x, y, onPick, onCloseRequest, depth = 0 }) {
   const rowEl = ref.current?.querySelector(`button[data-k="${CSS.escape(String(openSub))}"]`)
 
   return (
-    <div ref={ref} className="pk-menu db-cascade" style={{ left: pos.left, top: pos.top }} role="menu">
+    <>
+    <div ref={ref} className="pk-menu db-cascade" style={{ left: pos.left, top: pos.top }} role="menu" onScroll={() => setOpenSub(null)}>
       {items.map((item, i) => {
         if (item === 'sep' || item.sep) return <div key={`sep${i}`} className="pk-menu-sep" role="separator" />
         // 内嵌控件项：widget 组件占一行；hover 不改变子菜单开合（保持父级展开，避免拖动中被重挂）
@@ -102,12 +113,14 @@ function CascadeLevel({ items, x, y, onPick, onCloseRequest, depth = 0 }) {
             data-highlighted={openSub === item.key ? '' : undefined}
             onClick={(e) => {
               e.stopPropagation()
+              clearTimeout(hoverTimer.current)
               if (hasChildren) { setOpenSub(openSub === item.key ? null : item.key); return }
+              item.onClick?.()
               onPick(String(item.key))
             }}
             onPointerEnter={() => scheduleOpen(item.key, hasChildren)}
           >
-            {item.icon ? <span className="db-menu-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: item.icon }} /> : null}
+            {item.icon ? <span className="db-menu-icon" aria-hidden="true">{item.icon}</span> : null}
             <span className="pk-menu-label">{item.label}</span>
             {item.hint && <span className="pk-menu-hint pk-mono">{item.hint}</span>}
             {hasChildren && (
@@ -118,16 +131,16 @@ function CascadeLevel({ items, x, y, onPick, onCloseRequest, depth = 0 }) {
           </button>
         )
       })}
+    </div>
       {subItem && rowEl && (
         <CascadeLevel
           items={subItem.children}
-          x={pos.left + ref.current.offsetWidth + 6}
+          parentLeft={pos.left}
+          x={pos.left + ref.current.offsetWidth + 4}
           y={rowEl.getBoundingClientRect().top}
           onPick={onPick}
-          onCloseRequest={onCloseRequest}
-          depth={depth + 1}
         />
       )}
-    </div>
+    </>
   )
 }

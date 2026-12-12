@@ -38,6 +38,7 @@
 /* 主区：Tab 条 / 编辑区 / 底部窗口 自上而下，整列是一张卡 */
 .mid-col.ide-main {
   display: flex;
+  isolation: isolate;
   flex-direction: column;
   overflow: hidden;
   background: var(--surface);
@@ -46,8 +47,17 @@
 }
 .mid-col.ide-main > .ide-tabbar { flex: none; }
 .mid-col.ide-main > .ide-editor-area { flex: 1; }
+.app[data-surface=quick] .ide-main { --ide-tabbar-h: 28px; }
+.app[data-surface=quick] .ide-rail.right { display: none; }
+.app[data-page=query] .ide-bottom {
+  --available: calc(100% - var(--ide-tabbar-h));
+  max-height: calc(var(--available) - clamp(44px, var(--available) - 168px, 112px));
+}
+.app[data-surface=quick][data-page=query][data-quick-results=expanded] :is(.ide-editor-area, #resizer-bottom) { display: none; }
+.app[data-surface=quick][data-page=query][data-quick-results=expanded] .ide-bottom { flex: 1; max-height: none; }
 
 .ide-bottom {
+  container: results / size;
   display: flex;
   flex-direction: column;
   flex: none;
@@ -58,6 +68,21 @@
   border-top: 1px solid var(--wb-rule, var(--border));
 }
 .ide-bottom[hidden] { display: none; }
+
+@media (max-width: 1023px) {
+  #app > .workspace > .right-panel {
+    grid-column: 4;
+    justify-self: end;
+    max-width: 100%;
+    margin: 0;
+    z-index: 8;
+    box-shadow: var(--shadow-float);
+  }
+  #app > .workspace > #resizer-right { display: none; }
+}
+@media (min-width: 1024px) {
+  #app > .workspace > .right-panel { max-width: min(600px, 100vw - 780px); }
+}
 
 /* 底部分隔条骑在主区与底部窗口的交界线上 */
 #resizer-bottom {

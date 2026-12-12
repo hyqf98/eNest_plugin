@@ -10,10 +10,11 @@ import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { AssertionEditor, PairEditor, SessionInput } from './SessionFields.jsx'
 import {
   DEFAULT_ENVS, EnvStore, envResolve, buildUrl,
   parseCurl, toCurl,
-  runAssertions, ASSERT_TYPES,
+  runAssertions,
   RingBuffer, formatHexDump,
   BUILTIN_DECODERS, applyDecoder,
   encodeSend, SEND_KINDS, base64Encode,
@@ -27,8 +28,16 @@ const fmtTime = (ts) => new Date(ts).toLocaleTimeString('zh-CN', { hour12: false
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']
 const MODES = [['http', 'HTTP'], ['tcp', 'TCP'], ['ws', 'WebSocket']]
 const RESP_PAGE = 512 * 1024
+const READY_STATUS = '就绪 · HTTP 流式 / TCP hexdump / WebSocket'
 const DEFAULT_VIEW = { wrapResponse: true }
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
+
+function httpStatus(response) {
+  if (!response) return READY_STATUS
+  if (response.pending) return '请求中…'
+  if (response.error) return '请求失败'
+  return `${response.method} ${response.status} · ${formatMs(response.elapsedMs)} · ${formatBytes(response.bytes)}`
+}
 
 function PanelEmpty({ title, hint, role }) {
   return (
@@ -208,7 +217,8 @@ export function App() {
   // —— HTTP：发送（流式，逻辑与原 sendHttp/consumeChunk/finalizeHttp 等价）——
   const sendHttp = useCallback((s) => {
     const vars = currentVars()
-    const urlRes = envResolve(buildUrl(s.url.trim(), s.paramsKv), vars)
+    const { method, url } = s
+    const urlRes = envResolve(buildUrl(url.trim(), s.paramsKv), vars)
     if (!urlRes.text) return
     if (urlRes.missing.length) {
       kitRef.current?.toast(`未定义环境变量：${urlRes.missing.join(', ')}`, 'error')
@@ -219,17 +229,17 @@ export function App() {
       if (h.enabled !== false && h.key) headers[h.key] = envResolve(h.value ?? '', vars).text
     }
     let body
-    if (s.method !== 'GET' && s.method !== 'HEAD' && s.bodyKind !== 'none') {
+    if (method !== 'GET' && method !== 'HEAD' && s.bodyKind !== 'none') {
       body = s.bodyText
       if (s.bodyKind === 'json') body = envResolve(body, vars).text
     }
     s.httpDispose?.()
     s.httpDispose = null
+    s.paused = false
     const started = performance.now()
-    s.resp = { pending: true, status: 0, headers: {}, chunks: [], sseEvents: [], bytes: 0, reqId: null, early: [] }
+    s.resp = { method, pending: true, status: 0, headers: {}, chunks: [], sseEvents: [], bytes: 0, reqId: null, early: [] }
     const response = s.resp
     s.asserts.forEach((a) => { a.result = null })
-    setStatus('请求中…')
     rerender()
 
     const kit = kitRef.current
@@ -255,9 +265,8 @@ export function App() {
           const results = runAssertions(s.asserts, { status: s.resp.status, elapsedMs, bodyText: text, json: s.resp.json })
           s.asserts.forEach((a, i) => { a.result = results[i] })
         }
-        historyRef.current.push({ kind: 'http', method: s.method, url: s.url, status: s.resp.status, ms: Math.round(elapsedMs) })
+        historyRef.current.push({ kind: 'http', method, url, status: s.resp.status, ms: Math.round(elapsedMs) })
         void persistAll()
-        setStatus(`${s.method} ${s.resp.status} · ${formatMs(elapsedMs)} · ${formatBytes(s.resp.bytes)}`)
         rerender()
         return
       }
@@ -273,7 +282,7 @@ export function App() {
         if (!consumeChunk._timer) {
           consumeChunk._timer = setTimeout(() => {
             consumeChunk._timer = 0
-            if (s.resp?.pending) rerender()
+            if (s.resp === response && response.pending && !s.paused) rerender()
           }, 200)
         }
       }
@@ -287,7 +296,7 @@ export function App() {
     s.httpDispose = off
     api.net.fetch({
       url: urlRes.text,
-      method: s.method,
+      method,
       headers,
       body,
       stream: true,
@@ -309,11 +318,10 @@ export function App() {
       if (s.resp !== response) return
       s.httpDispose = null
       s.resp = { pending: false, error: netError(err?.message), status: 0, headers: {}, chunks: [], sseEvents: [], bytes: 0, early: [] }
-      setStatus('请求失败')
       rerender()
     })
     void kit
-  }, [currentVars, persistAll, rerender, setStatus])
+  }, [currentVars, persistAll, rerender])
   const sendHttpRef = useRef(sendHttp)
   sendHttpRef.current = sendHttp
 
@@ -490,7 +498,8 @@ export function App() {
 
   const exportCurl = useCallback((s) => {
     const vars = currentVars()
-    const headers = s.headersKv.filter((h) => h.enabled !== false && h.key).map(([k, v] = []) => [k, envResolve(v ?? '', vars).text])
+    const headers = s.headersKv.filter(header => header.enabled !== false && header.key)
+      .map(({ key, value }) => [key, envResolve(value ?? '', vars).text])
     const curl = toCurl({ method: s.method, url: envResolve(buildUrl(s.url, s.paramsKv), vars).text, headers, body: s.bodyKind !== 'none' ? s.bodyText : '' })
     void kitRef.current?.copy(curl)
   }, [currentVars])
@@ -884,7 +893,7 @@ export function App() {
       sessionsMapRef.current.set(s.id, s)
       activeIdRef.current = s.id
       syncSessions()
-      setStatus('就绪 · HTTP 流式 / TCP hexdump / WebSocket')
+      setStatus(READY_STATUS)
     })()
     return () => { alive = false; kit.destroy?.() }
   }, [persistAll, rerender, setStatus, stopLoop])
@@ -893,38 +902,6 @@ export function App() {
   const active = getActive()
   const envStore = envStoreRef.current
   const collections = collectionsRef.current
-
-  /** KV 键值对编辑器（等价原 buildKvEditor） */
-  const renderKvEditor = (kv, onChange, emptyHint) => {
-    const rows = kv.map((pair, idx) => (
-      <div className="nk-kv" key={idx}>
-        <input
-          type="checkbox" checked={pair.enabled !== false}
-          title={pair.enabled !== false ? '启用' : '禁用'}
-          onChange={(e) => { pair.enabled = e.target.checked; onChange?.(); rerender() }}
-        />
-        <input
-          className="nk-input nk-mono" placeholder="Key" value={pair.key ?? ''}
-          data-input-context="editor"
-          onInput={(e) => { pair.key = e.target.value; onChange?.() }}
-        />
-        <input
-          className="nk-input nk-mono" placeholder="Value（支持 {{var}}）" value={pair.value ?? ''}
-          data-input-context="editor"
-          onInput={(e) => { pair.value = e.target.value; onChange?.() }}
-        />
-        <button className="del" type="button" title="删除" onClick={() => { kv.splice(idx, 1); rerender(); onChange?.() }}>✕</button>
-      </div>
-    ))
-    return (
-      <div>
-        {!kv.length && <div className="nk-empty">{emptyHint ? `暂无${emptyHint}，点击下方添加` : '空'}</div>}
-        {rows}
-        <button className="pk-btn pk-btn-ghost pk-btn-sm nk-kv-add" type="button"
-          onClick={() => { kv.push({ key: '', value: '', enabled: true }); rerender() }}>+ 添加</button>
-      </div>
-    )
-  }
 
   /** Body 面板（等价原 buildBodyPane） */
   const renderBodyPane = (s) => {
@@ -958,31 +935,6 @@ export function App() {
     )
   }
 
-  /** 断言面板（等价原 buildAssertPane） */
-  const renderAssertPane = (s) => (
-    <div className="nk-asserts">
-      {s.asserts.map((a, idx) => (
-        <div className="nk-assert" key={idx}>
-          <select className="nk-select" value={a.type} aria-label="断言类型"
-            onChange={(e) => { a.type = e.target.value; rerender() }}>
-            {Object.entries(ASSERT_TYPES).map(([t, meta]) => <option key={t} value={t}>{meta.label}</option>)}
-          </select>
-          <input className="nk-input nk-mono" placeholder="JSONPath（如 $.data.list[0].id）" value={a.target ?? ''}
-            data-input-context="editor" onInput={(e) => { a.target = e.target.value }} />
-          <input className="nk-input nk-mono" placeholder="期望值" value={a.expected ?? ''}
-            data-input-context="editor" onInput={(e) => { a.expected = e.target.value }} />
-          <span
-            className={'res ' + (a.result ? (a.result.pass ? 'pass' : 'fail') : 'idle')}
-            title={a.result ? `实际：${a.result.actual}` : '发送后自动执行'}
-          >{a.result ? (a.result.pass ? 'pass' : 'fail') : '—'}</span>
-          <button className="del" type="button" title="删除" onClick={() => { s.asserts.splice(idx, 1); rerender() }}>✕</button>
-        </div>
-      ))}
-      <button className="pk-btn pk-btn-ghost pk-btn-sm" type="button"
-        onClick={() => { s.asserts.push({ type: 'statusEq', target: '', expected: '200' }); rerender() }}>+ 添加断言</button>
-    </div>
-  )
-
   /** HTTP 构建卡（等价原 buildHttpBuilder；原版 preview 节点为游离 DOM 未挂载，不渲染） */
   const renderHttpBuilder = (s) => {
     const curTab = s.__subTab ?? 'params'
@@ -1002,16 +954,15 @@ export function App() {
               ]}
             />
           </div>
-          <div className="nk-card-body">
-            <div className="nk-row">
+          <div className="nk-card-body nk-request">
+            <div className="nk-row nk-address">
               <select className="nk-select" aria-label="请求方法" value={s.method}
                 onChange={(e) => { s.method = e.target.value; rerender() }}>
                 {METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              <input
+              <SessionInput
                 className="nk-input nk-mono grow" placeholder="https://api.example.com/path 或 {{host}}/path"
-                aria-label="请求 URL" value={s.url} data-input-context="editor"
-                onInput={(e) => { s.url = e.target.value }}
+                aria-label="请求 URL" model={s} field="url"
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendHttpRef.current(s) } }}
               />
               <button className="pk-btn pk-btn-primary" type="button" onClick={() => sendHttpRef.current(s)}>发送</button>
@@ -1023,10 +974,10 @@ export function App() {
               ))}
             </div>
             <div>
-              {curTab === 'params' && renderKvEditor(s.paramsKv, () => rerender(), '查询参数')}
-              {curTab === 'headers' && renderKvEditor(s.headersKv, null, '请求头')}
+              {curTab === 'params' && <PairEditor pairs={s.paramsKv} label="查询参数" />}
+              {curTab === 'headers' && <PairEditor pairs={s.headersKv} label="请求头" />}
               {curTab === 'body' && renderBodyPane(s)}
-              {curTab === 'asserts' && renderAssertPane(s)}
+              {curTab === 'asserts' && <AssertionEditor assertions={s.asserts} />}
             </div>
           </div>
         </div>
@@ -1287,15 +1238,12 @@ export function App() {
         <div className="nk-card">
           <div className="nk-card-head">
             <span>TCP</span>
-            <input className="nk-input nk-mono nk-input-narrow" placeholder="host" aria-label="TCP 主机" value={s.host}
-              data-input-context="editor" onInput={(e) => { s.host = e.target.value }} />
-            <input className="nk-input nk-mono nk-input-xs" type="number" placeholder="port" aria-label="TCP 端口" value={s.port}
-              data-input-context="editor" onInput={(e) => { s.port = Number(e.target.value) || 0 }} />
+            <SessionInput className="nk-input nk-mono nk-input-narrow" placeholder="host" aria-label="TCP 主机" model={s} field="host" />
+            <SessionInput className="nk-input nk-mono nk-input-xs" type="number" placeholder="port" aria-label="TCP 端口" model={s} field="port" fallback={0} />
             <label className="nk-check">
               <input type="checkbox" checked={s.tls} onChange={(e) => { s.tls = e.target.checked; rerender() }} />TLS
             </label>
-            <input className="nk-input nk-mono nk-input-xs" type="number" value={s.timeoutMs} title="连接超时（ms）"
-              data-input-context="editor" onInput={(e) => { s.timeoutMs = Number(e.target.value) || 10000 }} />
+            <SessionInput className="nk-input nk-mono nk-input-xs" type="number" model={s} field="timeoutMs" fallback={10000} title="连接超时（ms）" />
             <button className="pk-btn pk-btn-primary" type="button" disabled={!!s.socketId} onClick={() => void connectTcp(s)}>
               {s.socketId ? '已连接' : '连接'}
             </button>
@@ -1402,8 +1350,8 @@ export function App() {
         <div className="nk-card">
           <div className="nk-card-head">
             <span>WS</span>
-            <input className="nk-input nk-mono grow" placeholder="wss://host/path（ws:// 明文走宿主桥）" aria-label="WebSocket 地址"
-              value={s.wsUrl} data-input-context="editor" onInput={(e) => { s.wsUrl = e.target.value }} />
+            <SessionInput className="nk-input nk-mono grow" placeholder="wss://host/path（ws:// 明文走宿主桥）" aria-label="WebSocket 地址"
+              model={s} field="wsUrl" />
             <button className="pk-btn pk-btn-primary" type="button" onClick={() => void connectWs(s)}>{s.ws ? '已连接' : '连接'}</button>
             <button className="pk-btn pk-btn-danger" type="button" disabled={!s.ws}
               onClick={() => { try { s.ws?.close() } catch { /* 已关 */ } }}>断开</button>
@@ -1553,7 +1501,7 @@ export function App() {
       </section>
 
       <footer className="nk-foot">
-        <span id="foot-status">{foot}</span>
+        <span id="foot-status">{active?.kind === 'http' ? httpStatus(active.resp) : foot}</span>
         <span className="nk-foot-hint shell-only">出站连接由宿主代理</span>
       </footer>
 

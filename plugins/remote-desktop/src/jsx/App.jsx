@@ -52,7 +52,6 @@ export function App() {
   const sessionsElRef = useRef(null)
   const dialogRef = useRef(null)
   const searchRef = useRef(null)
-  const groupJumpRef = useRef(null)
   const profileMenuTriggerRef = useRef(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
@@ -237,8 +236,10 @@ export function App() {
       } else if (phase === 'error') {
         overlay.hidden = false
         overlay.innerHTML = `<div class="reason">${esc(reason || '连接失败')}</div>
-          <button class="pk-btn pk-btn-primary" data-retry>重试</button>
-          <button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>`
+          <div class="session-actions">
+            <button class="pk-btn pk-btn-primary" data-retry>重试</button>
+            <button class="pk-iconbtn pk-iconbtn--lg" data-back aria-label="返回" title="返回">${pkIcon('back', 18)}</button>
+          </div>`
         overlay.querySelector('[data-retry]').onclick = () => { overlay.hidden = true; session.reconnectNow() }
         overlay.querySelector('[data-back]').onclick = () => void closeSession(id)
       } else if (phase === 'reconnecting') {
@@ -347,10 +348,10 @@ export function App() {
     const groups = store.state.groups
     dialog.innerHTML = `
       <form method="dialog">
-        <div class="dlg-head"><h3>${isEdit ? '编辑连接' : '新建连接'}</h3><button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" data-close>✕</button></div>
+        <div class="dlg-head"><h3>${isEdit ? '编辑连接' : '新建连接'}</h3><button type="button" class="pk-btn pk-btn-ghost pk-btn-sm" data-close aria-label="关闭">✕</button></div>
         <div class="dlg-body">
           <div class="form-grid">
-            <div class="form-row"><label for="f-name">名称</label><input id="f-name" name="name" value="${esc(value.name)}" placeholder="如：办公机" required data-input-context="editor" /></div>
+            <div class="form-row"><label for="f-name">名称</label><input id="f-name" name="name" value="${esc(value.name)}" placeholder="如：办公机" required maxlength="80" pattern=".*\\S.*" title="请填写连接名称" data-input-context="editor" /></div>
             <div class="form-row"><label for="f-group">分组</label>
               <select id="f-group" name="groupId">
                 <option value="">未分组</option>
@@ -364,7 +365,7 @@ export function App() {
               </select>
             </div>
             <div class="form-row"><label for="f-port">端口</label><input id="f-port" name="port" type="number" min="1" max="65535" value="${value.port}" class="mono" required data-input-context="editor" /></div>
-            <div class="form-row"><label for="f-host">主机</label><input id="f-host" name="host" value="${esc(value.host)}" placeholder="host 或 IP" required data-input-context="editor" /></div>
+            <div class="form-row"><label for="f-host">主机</label><input id="f-host" name="host" value="${esc(value.host)}" placeholder="host 或 IP" required maxlength="200" pattern=".*\\S.*" title="请填写主机地址" data-input-context="editor" /></div>
             <div class="form-row"><label for="f-username">用户名</label><input id="f-username" name="username" value="${esc(value.username)}" autocomplete="off" data-input-context="editor" /></div>
             <div class="form-row form-row-full"><label for="f-password">密码 ${isEdit && value.hasPassword ? '（已保存，留空 = 不修改）' : ''}</label><input id="f-password" name="password" type="password" autocomplete="new-password" placeholder="${isEdit && value.hasPassword ? '••••••（不修改请留空）' : '无密码可留空'}" data-input-context="editor" /></div>
             <div class="form-row form-row-full"><label for="f-tags">标签（逗号分隔）</label><input id="f-tags" name="tags" value="${esc((value.tags || []).join(', '))}" placeholder="生产, 内网" data-input-context="editor" /></div>
@@ -375,6 +376,7 @@ export function App() {
         </div>
         <div class="dlg-foot">
           ${isEdit ? `<button type="button" class="pk-iconbtn f-delete" data-tone="danger" id="f-delete" aria-label="删除" title="删除">${pkIcon('trash')}</button>` : ''}
+          <span class="form-error" role="alert"></span>
           <button type="button" class="pk-btn pk-btn-ghost" data-close>取消</button>
           <button type="submit" class="pk-btn pk-btn-primary">保存</button>
         </div>
@@ -384,9 +386,30 @@ export function App() {
     const portInput = dialog.querySelector('#f-port')
     protocolSel.onchange = () => { portInput.value = protocolSel.value === 'rdp' ? 3389 : 5901 }
     dialog.querySelectorAll('[data-close]').forEach(button => { button.onclick = () => dialog.close() })
+    const errorText = dialog.querySelector('.form-error')
+    const buttons = dialog.querySelectorAll('.dlg-head button, .dlg-foot button')
+    let pending = false
+    dialog.oncancel = event => { if (pending) event.preventDefault() }
+    const commit = async (operation, success, failure) => {
+      if (pending) return
+      pending = true
+      errorText.textContent = ''
+      buttons.forEach(button => { button.disabled = true })
+      try {
+        await operation()
+        dialog.close()
+        bump()
+        toast(success, 'success')
+      } catch {
+        errorText.textContent = failure
+      } finally {
+        pending = false
+        buttons.forEach(button => { button.disabled = false })
+      }
+    }
     const deleteBtn = dialog.querySelector('#f-delete')
-    if (deleteBtn) deleteBtn.onclick = safely(async () => { await store.removeProfile(profile.id); dialog.close(); bump(); toast('已删除', 'success') })
-    dialog.querySelector('form').onsubmit = safely(async (event) => {
+    if (deleteBtn) deleteBtn.onclick = () => commit(() => store.removeProfile(profile.id), '已删除', '删除失败，请重试。')
+    dialog.querySelector('form').onsubmit = event => {
       event.preventDefault()
       const values = Object.fromEntries(new FormData(event.target))
       const next = {
@@ -403,12 +426,9 @@ export function App() {
         viewOnly: values.viewOnly === 'on'
       }
       const password = String(values.password || '')
-      await store.upsertProfile(next, password.length > 0 ? password : undefined)
-      dialog.close()
-      bump()
-      toast(isEdit ? '已保存' : '已创建', 'success')
-    })
-  }, [bump, safely, toast])
+      void commit(() => store.upsertProfile(next, password || undefined), isEdit ? '已保存' : '已创建', '保存失败，请重试。')
+    }
+  }, [bump, toast])
 
   const removeProfileFlow = useCallback(async (profile) => {
     await store.removeProfile(profile.id)
@@ -490,7 +510,6 @@ export function App() {
       await store.loadAll()
       if (!alive) return
       if (searchRef.current) searchRef.current.value = store.state.ui.search || ''
-      if (groupJumpRef.current) groupJumpRef.current.value = store.state.ui.selectedGroupId || ''
       applyMode(modeRef.current)
       setLoaded(true)
       host?.ui?.setTitle?.('远程桌面')?.catch?.(() => {})
@@ -590,28 +609,23 @@ export function App() {
                   !hasSessions && <p className="pk-empty-hint">点「新建」保存常用连接。</p>
                 )}
               </div>
-            ) : treeGroups.map((g) => {
-                  if (g.groupId != null && collapsedGroupsRef.current.has(g.groupId)) {
-                    return (
-                      <div key={g.groupId || '__ungrouped'} className="group-head" onClick={() => toggleGroup(g.groupId)}>
-                        <span>▸</span><span>{esc(g.label)}</span><span className="count mono">{g.items.length}</span>
-                      </div>
-                    )
-                  }
-                  return (
-                    <GroupBlock
-                      key={g.groupId || '__ungrouped'} label={g.label} items={g.items} groupId={g.groupId}
-                      onToggle={toggleGroup} onItemClick={onTreeItemClick} onItemKeyDown={onTreeItemKeyDown}
-                      onItemMenu={onTreeItemMenu} menuItems={profileMenuItems}
-                    />
-                  )
-            })}
+            ) : treeGroups.map(group => (
+              <GroupBlock
+                key={group.groupId || '__ungrouped'} label={group.label} items={group.items} groupId={group.groupId}
+                collapsed={collapsedGroupsRef.current.has(group.groupId)}
+                onToggle={toggleGroup} onItemClick={onTreeItemClick} onItemKeyDown={onTreeItemKeyDown}
+                onItemMenu={onTreeItemMenu} menuItems={profileMenuItems}
+              />
+            ))}
           </div>
           <div className="side-foot">
             <select
-              id="group-jump" ref={groupJumpRef} aria-label="分组筛选"
-              onChange={safely(async (event) => { await store.setUi({ selectedGroupId: event.target.value }); bump() })}
-            ><option value="">全部分组</option></select>
+              id="group-jump" aria-label="分组筛选" value={store.state.ui.selectedGroupId}
+              onChange={event => { void store.setUi({ selectedGroupId: event.target.value }); bump() }}
+            >
+              <option value="">全部分组</option>
+              {store.state.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
           </div>
         </aside>
 
@@ -656,7 +670,7 @@ export function App() {
                         event.preventDefault(); safely(() => reconnectRecent(r))()
                       }}>
                       <span className="proto-badge">{r.protocol.toUpperCase()}</span>
-                      <span className="name">{esc(r.name)} <span className="mono recent-addr">{esc(r.host)}:{r.port}</span></span>
+                      <span className="name" title={`${r.name} · ${r.host}:${r.port}`}>{r.name} <span className="mono recent-addr">{r.host}:{r.port}</span></span>
                       <span className="dur">{dur}</span>
                       <span className="when mono">{hhmm}</span>
                     </div>
@@ -689,13 +703,13 @@ export function App() {
 
 /* 资产树分组块：group-head + 展开的 tree-item 列表。
    行内更多菜单与右键共用连接 / 测试 / 编辑 / 复制地址 / 删除动作。 */
-function GroupBlock({ label, items, groupId, onToggle, onItemClick, onItemKeyDown, onItemMenu, menuItems }) {
+function GroupBlock({ label, items, groupId, collapsed, onToggle, onItemClick, onItemKeyDown, onItemMenu, menuItems }) {
   return (
     <>
-      <div className="group-head" onClick={() => onToggle(groupId)}>
-        <span>▾</span><span>{esc(label)}</span><span className="count mono">{items.length}</span>
-      </div>
-      {items.map((p) => (
+      <button type="button" className="group-head" aria-expanded={!collapsed} onClick={() => onToggle(groupId)}>
+        <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span><span className="group-label" title={label}>{label}</span><span className="count mono">{items.length}</span>
+      </button>
+      {!collapsed && items.map((p) => (
         <div
           key={p.id} className="tree-item" tabIndex={0} role="group" aria-label={p.name} data-row-actions
           onClick={(e) => onItemClick(e, p)}
@@ -703,9 +717,9 @@ function GroupBlock({ label, items, groupId, onToggle, onItemClick, onItemKeyDow
           onContextMenu={(e) => onItemMenu(e, p)}
         >
           <span className="proto-badge">{p.protocol.toUpperCase()}</span>
-          <span className="name" title={esc(p.name)}>{esc(p.name)}</span>
-          {p.tunnel.enabled ? <span className="tunnel" title="经 SSH 隧道"> tunnel</span> : null}
-          <span className="meta mono">{esc(p.host)}:{p.port}</span>
+          <span className="name" title={p.name}>{p.name}</span>
+          {p.tunnel.enabled ? <span className="tunnel" title="经 SSH 隧道">隧道</span> : null}
+          <span className="meta mono" title={`${p.host}:${p.port}`}>{p.host}:{p.port}</span>
           <span className="pk-row-actions">
             <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={menuItems(p)} />
           </span>

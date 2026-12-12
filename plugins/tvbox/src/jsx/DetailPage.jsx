@@ -42,7 +42,8 @@ export function DetailPage({ params, onBack, onPlay }) {
 
   const flag = detail?.flags?.[flagIndex]
   const episodes = flag?.episodes ?? []
-  const orderedEpisodes = reverse ? [...episodes].map((ep, i) => ({ ...ep, __i: episodes.length - 1 - i })) : episodes.map((ep, i) => ({ ...ep, __i: i }))
+  const orderedEpisodes = episodes.map((episode, index) => ({ ...episode, __i: index }))
+  if (reverse) orderedEpisodes.reverse()
   // 集数分组（>40 时按 20 一组）
   const groupSize = 20
   const showGroups = orderedEpisodes.length > 40

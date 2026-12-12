@@ -56,10 +56,11 @@ function backgroundProperties(background = {}) {
   const paint = background.media?.type === 'color' ? background.media.value : background.kind === 'color' ? background.color : null
   const safePaint = typeof paint === 'string' && paint.length <= 1024
     && !/[;{}<>\\\\]|url\s*\(/i.test(paint) && CSS.supports('background', paint)
+  const usePalette = background.kind !== 'none' && (background.kind === 'gradient' || !safePaint)
   return {
     // 桌面色洗：色板自带的一层不规则铺色，叠在 --bg 之上
     '--sk-desk-paint': background.kind === 'none' ? 'none' : safePaint ? paint : palette.css,
-    '--sk-desk-palette-wash': background.kind !== 'none' && !safePaint ? 'var(--sk-dark-palette-wash, none)' : 'none',
+    '--sk-desk-palette-wash': usePalette ? 'var(--sk-dark-palette-wash, none)' : 'none',
     '--sk-desk-opacity': String(bounded(background.opacity ?? background.media?.opacity, 0.9)),
     '--sk-desk-tooth': String(0.3 + bounded(background.grain, 0.14) * 1.6),
     '--sk-wash-strength': String(bounded(background.intensity, 0.42) * 0.34),

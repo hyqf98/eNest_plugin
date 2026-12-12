@@ -1,3 +1,4 @@
+/* 表达式、结果与键盘优先占据首屏；记录在宽窗靠右，窄窗移到键盘下方。 */
 :root {
   --ui: var(
     --font-family,
@@ -107,6 +108,7 @@ footer,
 }
 .expression-head { justify-content: space-between; }
 .expression-head .caption { white-space: nowrap; }
+.jump-history { display: none; }
 .expression-head .pk-float-tools button { min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .sub,
 .caption,
@@ -140,15 +142,12 @@ footer {
   font-weight: 600;
 }
 #expr {
-  font: 24px var(--mono);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 7px 0 11px;
+  font: clamp(18px, 2.4vw, 24px) var(--mono);
+  padding: 8px 10px;
   width: 100%;
   min-height: 0;
 }
-#expr:hover { border-color: var(--line); }
+#expr::placeholder { color: var(--muted); font: 14px var(--ui); }
 .answer {
   display: flex;
   align-items: center;
@@ -180,14 +179,15 @@ footer {
   width: 100%;
 }
 .keypad button {
-  height: clamp(32px, 5.2vh, 44px);
+  height: clamp(32px, 6.5vh, 60px);
   min-width: 0;
   padding-inline: 3px;
   font-family: var(--mono);
-  background: var(--wash);
-  border-color: transparent;
+  background: var(--surface-2, var(--wash));
+  border-color: var(--line);
 }
-.keypad button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.keypad .digit { background: var(--wash); font: 550 16px var(--mono); }
+.keypad button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .keypad .equal {
   background: var(--accent);
   color: var(--accent-contrast, white);
@@ -322,7 +322,7 @@ html[data-mode="quick"] .calculation {
 }
 html[data-mode="quick"] #expr {
   font-size: 19px;
-  padding: 5px 0 9px;
+  padding: 6px 10px;
 }
 html[data-mode="quick"] .answer {
   min-height: 42px;
@@ -361,6 +361,7 @@ html[data-mode="shell"] #toggle-pad {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
+  html[data-mode="shell"] .jump-history { display: inline-flex; }
   .calculation {
     padding: 12px;
     overflow: visible;
@@ -368,6 +369,36 @@ html[data-mode="shell"] #toggle-pad {
   .sub {
     display: none;
   }
+}
+@media (max-height: 480px) {
+  .calculator footer { display: none; }
+  html[data-mode] .calculator .calculation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: center;
+    padding: 6px 10px;
+    gap: 4px 8px;
+  }
+  .expression-head { display: contents; }
+  .expression-head .caption { display: none; }
+  .expression-head .toolbar { grid-column: 2; grid-row: 1; }
+  html[data-mode] .calculation #expr { grid-column: 1; grid-row: 1; height: 30px; font-size: 16px; padding: 4px 8px; }
+  .calculation #expr::placeholder { font-size: 12px; }
+  .calculation :is(.answer, .memory, .keypad) { grid-column: 1 / -1; }
+  html[data-mode] .calculation .answer { min-height: 28px; }
+  .calculation #result { min-width: 0; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  html[data-mode] .calculation #result:not(.error) { font-size: clamp(19px, 6vh, 26px); }
+  .memory { flex-wrap: nowrap; gap: 4px; }
+  .memory button { padding: 2px 10px; min-height: 24px; }
+  .memory span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .keypad { gap: 4px; }
+  .keypad button { height: clamp(24px, calc((100vh - 132px) / 6), 42px); min-height: 24px; padding-block: 1px; }
+  .keypad .digit { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, input { transition: none; }
+  button:active:not(:disabled), .record button:active:not(:disabled) { transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-anim="low"]) button {

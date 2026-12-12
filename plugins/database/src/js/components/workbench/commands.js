@@ -21,7 +21,7 @@ export function makeCommands(wb) {
   register('run', '执行选区或当前语句', 'Mod+Enter', () => wb.ctx.execute({ mode: 'selection' }), canRun, '查询', 'query')
   register('runF5', '执行当前语句或选区（F5）', 'F5', () => wb.ctx.execute({ mode: 'current' }), canRun, '查询', 'query')
   register('runAll', '执行整篇查询', 'Mod+Shift+Enter', () => wb.ctx.execute({ mode: 'all' }), () => canRun() && wb.mode === 'shell', '查询', 'query')
-  register('cancel', '取消正在执行的查询', 'Alt+Escape', () => wb.ctx.cancel(), () => state.runtime.executing && state.runtime.activeQuery?.kind === 'query', '查询')
+  register('cancel', '取消当前标签的查询', 'Alt+Escape', () => wb.ctx.cancel(), wb.ctx.canCancelQuery, '查询')
   register('save', '保存查询文档', 'Mod+S', () => wb.ctx.save(), query, '查询', 'query')
   register('templates', '查询模板与原生语法', 'Mod+Shift+Space', () => wb.openTemplates(), query, '查询', 'query')
   register('format', '格式化整篇查询', 'Mod+Shift+F', () => wb.ctx.editor().formatDocument(), query, '编辑器', 'editor')

@@ -1,4 +1,5 @@
 import { isolateHistory, redo, undo } from '@codemirror/commands'
+import { markdownLanguage } from '@codemirror/lang-markdown'
 import { Annotation, EditorState, Transaction, findClusterBreak } from '@codemirror/state'
 import { Direction } from '@codemirror/view'
 import { textPositionAtPoint } from './domPoint.js'
@@ -433,7 +434,7 @@ class CellEditor {
   }
 
   format(input, key, shift) {
-    const state = EditorState.create({ doc: input.value, selection: inputRange(input) })
+    const state = EditorState.create({ doc: input.value, selection: inputRange(input), extensions: [markdownLanguage] })
     const cellView = {
       state, focus() {}, dispatch: (...specs) => {
         const transaction = state.update(...specs)

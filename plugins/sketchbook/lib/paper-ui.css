@@ -457,9 +457,15 @@
 
 /* ── 动效档：低档取消所有位移，只留颜色 ── */
 @media (prefers-reduced-motion: reduce) {
-  :is(.sk-btn, .sk-chip, .sk-option, .sk-round, .sk-switch i::after, .sk-tabs button::after) { transition: none; }
-  :is(.sk-btn, .sk-chip, .sk-option):hover { translate: none; }
-  .sk-round:hover { rotate: none; }
+  :is(.sk-work, .sk-market, .sk-modal) *, :is(.sk-work, .sk-market, .sk-modal) *::before,
+  :is(.sk-work, .sk-market, .sk-modal) *::after { transition: none !important; }
+  :is(.sk-btn, .sk-chip, .sk-option):hover { translate: none !important; }
+  .sk-round:hover { rotate: none !important; }
   .sk-round[aria-busy='true'] svg { animation: none; }
 }
+:root[data-anim='low'] :is(.sk-work, .sk-market, .sk-modal) *,
+:root[data-anim='low'] :is(.sk-work, .sk-market, .sk-modal) *::before,
+:root[data-anim='low'] :is(.sk-work, .sk-market, .sk-modal) *::after { transition: none !important; }
+:root[data-anim='low'] :is(.sk-btn, .sk-chip, .sk-option, .sk-b):hover { translate: none !important; }
+:root[data-anim='low'] .sk-round:hover { rotate: none; }
 :root[data-anim='low'] :is(.sk-round[aria-busy='true'] svg) { animation: none; }

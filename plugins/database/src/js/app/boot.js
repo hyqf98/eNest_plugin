@@ -27,7 +27,7 @@ import { registerDatabaseMcp } from '@db/mcp.mjs'
 import { exportConnections, exportSessions, exportHistory, exportResult } from '@db/importExport.js'
 import { completionScopeFor, completionScopeFromSessionKey, contextForTab, contextValid, currentSession, currentEditor, currentConnection, currentSessionKey, currentConnected, currentDialect, currentResultState, gridAvailable, openCurrentQuery } from '@db/services/context.js'
 import { captureVisibleGrid, closeWorkspaceDocument, refreshResultSurface, fetchTablePage, openTableData } from '@db/services/results.js'
-import { transaction, execute, cancelQuery, commitChanges } from '@db/services/execute.js'
+import { transaction, execute, canCancelQuery, cancelQuery, commitChanges } from '@db/services/execute.js'
 import { loadDialects, refreshDriverDirectory, selectSession, newSession, onSessionAction, onConnectionAction, saveSessionNow, switchDatabase, historyAction, toggleConnect } from '@db/services/connections.js'
 import { ensureConsoleConnected } from '@db/services/console-session.js'
 import { invalidateConnectionCompletion } from '@db/services/completion-context.js'
@@ -205,9 +205,9 @@ export async function boot() {
       if (session && conn) rt.workbench?.openTransactionMenu(anchor, session, conn)
     },
     tasksMenu: (anchor) => {
-      const busy = !!state.runtime.executing
-      openCtxMenu(anchor, busy ? [['cancel', '取消当前任务']] : [['resources', '打开资源中心']], (k) => {
-        if (k === 'cancel') void cancelQuery()
+      const task = state.runtime.activeQuery
+      openCtxMenu(anchor, canCancelQuery() ? [['cancel', '取消当前查询']] : [['resources', '打开资源中心']], (k) => {
+        if (k === 'cancel' && task === state.runtime.activeQuery) void cancelQuery()
         else if (k === 'resources') rt.ui.openRightTool('resources')
       })
     }
@@ -233,10 +233,10 @@ export async function boot() {
   rt.workbench = new DatabaseWorkbench({
     editor: () => rt.editor, connection: currentConnection, session: currentSession, sessionKey: currentSessionKey,
     isConnected: currentConnected,
-    execute, cancel: cancelQuery, save: saveSessionNow, export: rt.ui.openExportMenu, message: rt.ui.showLocalToast,
+    execute, canCancelQuery, cancel: cancelQuery, save: saveSessionNow, export: rt.ui.openExportMenu, message: rt.ui.showLocalToast,
     newConnection: rt.ui.openConnectionForm, openDriverSettings: rt.ui.showDriverSettings, openDriverMarket: rt.ui.showDriverMarket,
     refreshDriverDirectory,
-    onPageChange: (page) => { rt.side?.setPage(page); rt.ui.applyBottomVisibility() },
+    onPageChange: (page) => { rt.side?.setPage(page); rt.ui.applyBottomVisibility(); rt.ui.renderPrimaryAction() },
     browse: (node, connection, view = 'data', forceRefresh = false) => openTableData(node, connection || currentConnection(), view, forceRefresh),
     surfaceChanged: refreshResultSurface,
     newQuery: rt.ui.newQueryDocument,

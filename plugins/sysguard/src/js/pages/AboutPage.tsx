@@ -2,6 +2,7 @@
  * 关于页：版本、平台、权限状态、开源声明。
  */
 import { CpuIcon } from '../icons'
+import { Specs } from '../Specs'
 import type { HardwareInfo } from '../../shared/contracts'
 
 interface AboutPageProps {
@@ -27,6 +28,7 @@ export function AboutPage({ platform, hardware }: AboutPageProps) {
             </div>
           </div>
         </div>
+        <Specs hardware={hardware} />
       </div>
     </div>
   )

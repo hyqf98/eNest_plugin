@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadCover, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
@@ -14,9 +14,11 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
   const [chapters, setChapters] = useState([])
   const [tocLoading, setTocLoading] = useState(false)
   const [tocError, setTocError] = useState('')
-  const [readingCh, setReadingCh] = useState('')
+  const [reading, setReading] = useState(null)
+  const readingCh = reading?.chId ?? ''
   const [cacheState, setCacheState] = useState({ cachedChapters: [], busy: false, progress: null })
   const [faved, setFaved] = useState(false)
+  const detailRequest = useRef(0)
 
   useEffect(() => {
     void isFavorited(sourceKey, bookId).then(setFaved).catch(() => {})
@@ -34,16 +36,20 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
   }
 
   const reloadInfo = useCallback(async () => {
+    const request = ++detailRequest.current
     setLoading(true); setError(''); setInfo(null); setCover(''); setDescOpen(false)
     try {
-      const details = await call('book.info', [sourceKey, bookId])
+      const [details, progress] = await Promise.all([call('book.info', [sourceKey, bookId]), loadProgress()])
+      if (request !== detailRequest.current) return
+      setReading(progress[`${sourceKey}::${bookId}`])
       setInfo(details)
       setLoading(false)
+      if (details?.title) void saveHistoryEntry({ sourceKey, bookId, title: details.title, author: details.author, cover: details.cover }).catch(() => {})
       // 封面三级回退：coverUrl → 站内固定路径 → 详情页 og:image（后端 cover.load 内部完成）
-      try {
-        setCover(await loadCover(sourceKey, details?.cover || '', bookId))
-      } catch { /* 封面失败不阻塞 */ }
+      const image = await loadCover(sourceKey, details?.cover || '', bookId).catch(() => '')
+      if (request === detailRequest.current) setCover(image)
     } catch (e) {
+      if (request !== detailRequest.current) return
       notifyError(e)
       setError('详情加载失败')
       setLoading(false)
@@ -53,28 +59,25 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
   useEffect(() => {
     let alive = true
     void reloadInfo()
-    // 历史留痕 + 进度恢复
-    void saveHistoryEntry({ sourceKey, bookId, title: hintTitle ?? '', cover: '', author: '' }).catch(() => {})
-    loadProgress().then(
-      all => { if (alive) setReadingCh(all[`${sourceKey}::${bookId}`]?.chId ?? '') },
-      () => { /* ignore */ }
-    )
     call('cache.status', [sourceKey, bookId]).then(
       s => { if (alive) setCacheState(prev => ({ ...prev, cachedChapters: s?.chapters ?? [] })) },
       () => { /* ignore */ }
     )
-    return () => { alive = false }
+    return () => { alive = false; detailRequest.current++ }
   }, [sourceKey, bookId, reloadInfo, hintTitle])
 
   // 目录加载（详情就绪后）
   const loadToc = useCallback(async () => {
     if (!info?.tocUrl && !bookId) return
+    const request = detailRequest.current
     setTocLoading(true); setTocError('')
     try {
       const r = await call('book.toc', [sourceKey, bookId, info?.tocUrl ?? bookId])
+      if (request !== detailRequest.current) return
       setChapters(r.chapters)
       setTocLoading(false)
     } catch (e) {
+      if (request !== detailRequest.current) return
       notifyError(e)
       setTocError('目录加载失败')
       setTocLoading(false)
@@ -103,17 +106,9 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
     return () => enest?.off?.('backend.event', onEvent)
   }, [sourceKey, bookId])
 
-  const read = async (chId, chTitle) => {
+  const read = (chId, chTitle, resumeOffset = 0) => {
     if (!info) return
-    await saveHistoryEntry({
-      sourceKey, bookId,
-      title: info.title,
-      cover: info.cover,
-      author: info.author,
-      lastChId: chId,
-      lastChTitle: chTitle,
-    })
-    onRead(chId, chTitle, { ...info, chapters })
+    onRead(chId, chTitle, { ...info, chapters, resumeOffset })
   }
 
   const cacheBook = async () => {
@@ -171,7 +166,7 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
                   {faved ? '♥ 已收藏' : '♡ 收藏'}
                 </button>
                 {chapters.length > 0 && (
-                  <button className="pk-btn pk-btn-sm" onClick={() => void read(readingCh || chapters[0].id, (chapters.find(c => c.id === readingCh) ?? chapters[0]).title)}>
+                  <button className="pk-btn pk-btn-sm" onClick={() => read(readingCh || chapters[0].id, (chapters.find(c => c.id === readingCh) ?? chapters[0]).title, reading?.offset)}>
                     {readingCh ? '继续阅读' : '开始阅读'}
                   </button>
                 )}

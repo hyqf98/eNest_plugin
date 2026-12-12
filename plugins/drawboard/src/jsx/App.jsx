@@ -6,6 +6,8 @@ import PluginKit from '@enest/plugin-kit'
 import { bindFileInput } from '@enest/plugin-kit/file-inputs'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { CanvasStage } from './CanvasStage.jsx'
+import { ToolDock, ToolIcon } from './ToolDock.jsx'
+import { TOOLS } from '../js/toolset.mjs'
 import { DraftTabs } from './DraftTabs.jsx'
 import { ColorDock } from './ColorDock.jsx'
 import { DraftPanel } from './DraftPanel.jsx'
@@ -13,50 +15,26 @@ import { openCascadeMenu } from './CascadeMenu.jsx'
 import { MenuColorPicker, MenuSlider } from './MenuWidgets.jsx'
 import { TextEditOverlay } from './TextEditOverlay.jsx'
 import { SettingsDialog, SettingsFab } from './SettingsDialog.jsx'
-import { contentBBox, cloneObjects, makeText, makeShape, uid } from '../js/objects.mjs'
-import { makeViewport, fitToContent, ZOOM_STEP } from '../js/viewport.mjs'
-import { THEMES, normalizeSettings } from '../js/theme.mjs'
+import { contentBBox, cloneObjects, makeText, translateObject, uid } from '../js/objects.mjs'
+import { makeViewport, fitToContent, panBy, screenToWorld, zoomAt, ZOOM_STEP } from '../js/viewport.mjs'
+import { THEMES, normalizeSettings, resolveInkColor } from '../js/theme.mjs'
 import { composeExport } from '../js/render.mjs'
-import { createPersistence, makeDraft, normalizeDraftObjects, putImageBlob, getImageBlob } from '../js/store.mjs'
+import { createPersistence, makeDraft, normalizeDraftObjects, putImageBlob } from '../js/store.mjs'
 import { createAiActions } from '../js/aiActions.mjs'
 import { registerDrawboardMcp } from '../js/mcp.mjs'
 import { createDesktopController, DESKTOP_SETTING } from '../js/desktopController.mjs'
 
 const UNDO_LIMIT = 50
-const TOOLS_FOR_MENU = [
-  ['select', '选择 (V)'],
-  ['pen', '钢笔 (P)'],
-  ['highlighter', '荧光笔 (H)'],
-  ['eraser', '橡皮 (E)'],
-  { sep: true },
-  ['rect', '矩形 (R)'],
-  ['ellipse', '椭圆 (O)'],
-  ['line', '直线 (L)'],
-  ['arrow', '箭头 (A)'],
-  ['text', '文字 (T)'],
-  ['image', '贴图 (I)'],
-]
-
-/** 菜单工具项小图标 path（CascadeMenu icon() 内联为 SVG） */
-const MENU_ICONS = {
-  select: 'M12 3.5l7 8-3.4.7-1.1 3.9-2.5-2.8-3.9 1.1 1.3-3.6-2.9-2.6 5.5-4.7z',
-  pen: 'M20.2 3.8l-.1-.1c.6.6.4 1.6-.4 2.4L9.8 16.2l-2.6.7.7-2.6L17.8 5.4c.8-.8 1.8-1.9 2.4-1.6zM4.5 20.3l2.7-2.7',
-  highlighter: 'M11 3.2l3.8 3.8-5.5 7.5H5.8v-3L11 3.2zM4 20.5h16',
-  eraser: 'M9 13.5l6.2-6.2a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3l-5.5 5.5H9.6L5 13.7l4-.2z',
-  rect: 'M4.5 7c3.5-1.3 11.5-1.3 15 0s-1 9.5-2.6 11.2-9.4 1.7-12.4.6S1.9 8 4.5 7z',
-  ellipse: 'M12 6c4.6 0 8.4 2.6 8.4 6s-3.8 6-8.4 6-8.4-2.6-8.4-6 3.8-6 8.4-6z',
-  line: 'M5 19L19 5',
-  arrow: 'M5 19L19 5M12.5 5H19v6.5',
-  text: 'M5 5.5h14M12 5.5V19M9 19h6',
-  image: 'M3.5 5.5h17v13h-17zM3.5 15.5l5-4.5 4 3.5 3-2.5 5 4',
-}
+const SHORTCUTS = new Map(TOOLS.map(([name, , hint]) => [hint.toLowerCase(), name]))
+const toolItems = TOOLS.map(([key, label, hint]) => ({ key, label, hint, icon: <ToolIcon name={key} size={15} /> }))
 
 export function App() {
   const kitRef = useRef(null)
   const persistRef = useRef(null)
   const fileInputRef = useRef(null)
   const binderRef = useRef(null)
-  const lastPointerRef = useRef({ x: 0, y: 0 })  // 最近指针位置（⌘V 贴图落点）
+  const stageRef = useRef(null)
+  const lastPointerRef = useRef(null)
 
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -78,7 +56,6 @@ export function App() {
   const [selection, setSelection] = useState([])
   selectionRef.current = selection
   const [tool, setTool] = useState('pen')
-  const toolRef = useRef(tool); toolRef.current = tool
   // 选中只在选择工具下存在：切到任何绘制工具就清空，避免画着图还留着上一个选中框，
   // 退格 / 方向键 / 右键菜单误作用到它。绘制工具本身不会产生选中。
   useEffect(() => { if (tool !== 'select') setSelection([]) }, [tool])
@@ -98,8 +75,7 @@ export function App() {
   const clipRef = useRef([])              // 内部剪贴板（对象深拷贝）
 
   const theme = useMemo(() => THEMES[settings.theme] || THEMES.paper, [settings.theme])
-
-  const activeDraft = drafts.find((d) => d.id === activeId)
+  const currentInk = resolveInkColor(settings, theme, tool)
 
   /* ---------- 文档变更 ---------- */
 
@@ -218,7 +194,13 @@ export function App() {
 
   /* ---------- 贴图 ---------- */
 
-  const importImageDataUrl = useCallback(async (dataUrl, atScreen) => {
+  const importImageDataUrl = useCallback(async (dataUrl, pointer, desktop = false) => {
+    const targetId = activeIdRef.current
+    const bounds = stageRef.current?.getBoundingClientRect()
+    if (!bounds && !desktop) return false
+    const inside = pointer && bounds && pointer.x >= bounds.left && pointer.y >= bounds.top && pointer.x <= bounds.right && pointer.y <= bounds.bottom
+    const center = desktop ? { x: 0, y: 0 } : screenToWorld(vpRef.current,
+      inside ? pointer.x - bounds.left : bounds.width / 2, inside ? pointer.y - bounds.top : bounds.height / 2)
     try {
       const img = await new Promise((resolve, reject) => {
         const el = new Image()
@@ -226,14 +208,12 @@ export function App() {
         el.onerror = () => reject(new Error('图片无法解析'))
         el.src = dataUrl
       })
+      if (targetId !== activeIdRef.current) return false
       const blobId = await putImageBlob(kitRef.current, dataUrl)
-      const maxW = 640
-      const scale = Math.min(1, maxW / img.naturalWidth)
+      if (targetId !== activeIdRef.current) return false
+      const scale = desktop ? Math.min(1, 640 / img.naturalWidth) : Math.min(1, 640 / img.naturalWidth,
+        bounds.width * .72 / (img.naturalWidth * vpRef.current.zoom), bounds.height * .8 / (img.naturalHeight * vpRef.current.zoom))
       const w = img.naturalWidth * scale, h = img.naturalHeight * scale
-      // 落点：传了屏幕坐标（⌘V 粘贴）就贴到鼠标处，否则画布中心
-      const center = atScreen
-        ? { x: (atScreen.x - vpRef.current.x) / vpRef.current.zoom, y: (atScreen.y - vpRef.current.y) / vpRef.current.zoom }
-        : { x: (0 - vpRef.current.x) / vpRef.current.zoom, y: (0 - vpRef.current.y) / vpRef.current.zoom }
       const obj = { id: uid(), kind: 'image', x: center.x - w / 2, y: center.y - h / 2, w, h, blobId }
       if (!blobId) obj.dataUrl = dataUrl
       const nextImages = new Map(imagesRef.current).set(blobId || `inline:${obj.id}`, img)
@@ -252,8 +232,7 @@ export function App() {
 
   useEffect(() => {
     const onPaste = (e) => {
-      const editingActive = !!editing
-      if (editingActive) return
+      if (editing || settingsOpen || e.target?.closest?.('input,textarea,[contenteditable=true]')) return
       const items = e.clipboardData?.items || []
       for (const item of items) {
         if (item.type.startsWith('image/')) {
@@ -262,7 +241,8 @@ export function App() {
           if (!file) return
           const reader = new FileReader()
           // 贴到当前鼠标位置（跟踪最近一次指针位置）
-          reader.onload = () => void importImageDataUrl(String(reader.result), { x: lastPointerRef.current.x, y: lastPointerRef.current.y })
+          const pointer = lastPointerRef.current
+          reader.onload = () => void importImageDataUrl(String(reader.result), pointer)
           reader.readAsDataURL(file)
           return
         }
@@ -276,7 +256,7 @@ export function App() {
     const trackPointer = (e) => { lastPointerRef.current = { x: e.clientX, y: e.clientY } }
     window.addEventListener('pointermove', trackPointer)
     return () => { document.removeEventListener('paste', onPaste); window.removeEventListener('pointermove', trackPointer) }
-  }, [editing, importImageDataUrl, pasteInternal])
+  }, [editing, settingsOpen, importImageDataUrl, pasteInternal])
 
   /* ---------- 拖入文件 ---------- */
 
@@ -291,7 +271,7 @@ export function App() {
           reader.onload = () => resolve(String(reader.result))
           reader.readAsDataURL(file)
         })
-        await importImageDataUrl(dataUrl)
+        await importImageDataUrl(dataUrl, { x: e.clientX, y: e.clientY })
       }
     }
     const onDragOver = (e) => {
@@ -310,55 +290,53 @@ export function App() {
       return el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable)
     }
     const onKeyDown = (e) => {
-      if (isTyping(e)) return
+      if (isTyping(e) || settingsOpen || e.defaultPrevented || e.isComposing) return
       const mod = e.metaKey || e.ctrlKey
+      if (e.code === 'Space' && e.target?.closest?.('button,[role=tab]')?.matches(':focus-visible')) return
       if (e.code === 'Space') { setSpaceDown(true); e.preventDefault(); return }
       if (mod && (e.key.toLowerCase() === 'z' || (e.ctrlKey && e.key.toLowerCase() === 'y'))) { e.preventDefault(); (e.shiftKey || e.key.toLowerCase() === 'y') ? redo() : undo(); return }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection(); return }
       if (mod && e.key.toLowerCase() === 'c') { if (selection.length) { e.preventDefault(); copySelection() } return }
       if (mod && e.key.toLowerCase() === 'v') { if (clipRef.current.length) { e.preventDefault(); pasteInternal() } return }
-      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(objectsRef.current.filter((o) => o.kind !== 'erase').map((o) => o.id)); return }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setTool('select'); setSelection(objectsRef.current.filter((o) => o.kind !== 'erase').map((o) => o.id)); return }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection(); return }
-      if (e.key === 'Escape') { setSelection([]); setEditing(null); return }
+      if (e.key === 'Escape') { setDraftsOpen(false); setSelection([]); setEditing(null); return }
       if (e.key.startsWith('Arrow') && selection.length) {
         e.preventDefault()
         const step = e.shiftKey ? 10 : 2
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
         commitObjects((objects) => {
-          for (const o of objects) if (selection.includes(o.id)) {
-            if (o.kind === 'ink') { for (const p of o.points) { p.x += dx; p.y += dy } }
-            else {
-              o.x += dx; o.y += dy
-              if (o.x2 != null) o.x2 += dx
-              if (o.y2 != null) o.y2 += dy
-            }
-          }
+          for (const object of objects) if (selection.includes(object.id)) translateObject(object, dx, dy)
         }, { snapshot: true })
         syncDraftDoc()
         return
       }
       if (!mod) {
-        const map = { v: 'select', p: 'pen', h: 'highlighter', e: 'eraser', r: 'rect', o: 'ellipse', l: 'line', a: 'arrow', t: 'text', i: 'image' }
-        const next = map[e.key]
+        const next = e.shiftKey && e.key.toLowerCase() === 'e' ? 'eraser-partial' : SHORTCUTS.get(e.key.toLowerCase())
         if (next === 'image') { pickImage(); return }
         if (next) { setTool(next); return }
       }
     }
     const onKeyUp = (e) => { if (e.code === 'Space') setSpaceDown(false) }
+    const onBlur = () => setSpaceDown(false)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
-    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
+    window.addEventListener('blur', onBlur)
+    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur) }
   })
 
   /* ---------- 右键菜单（多级 CascadeMenu） ---------- */
 
   const pickImage = useCallback(() => fileInputRef.current?.click(), [])
 
-  const onCanvasContextMenu = useCallback((e) => {
+  const onCanvasContextMenu = (e) => {
     e.preventDefault()
     if (!ready) return
-    const icon = (d, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
+    const menuTool = key => {
+      const item = toolItems.find(entry => entry.key === key)
+      return tool === key ? { ...item, label: `✓ ${item.label}` } : item
+    }
     const hasSelection = selection.length > 0
     const items = []
     if (hasSelection) {
@@ -370,47 +348,37 @@ export function App() {
       items.push({ sep: true }, { key: 'del', label: '删除', hint: 'Del', danger: true }, { sep: true })
     }
     // 选择是一级项：它是「调整已画内容」的入口，和绘制工具平级，不该藏在子菜单里
-    items.push({ key: 'select', label: '选择', hint: 'V', icon: icon(MENU_ICONS.select) })
+    items.push(menuTool('select'))
     // 叫「笔迹」而不是「画笔」：下面那个「画笔」子菜单是调粗细的，两个都叫画笔会分不清
-    items.push({ key: 'tools', label: '笔迹', icon: icon(MENU_ICONS.pen), children: [
-      { key: 'pen', label: '钢笔', hint: 'P', icon: icon(MENU_ICONS.pen) },
-      { key: 'highlighter', label: '荧光笔', hint: 'H', icon: icon(MENU_ICONS.highlighter) },
-      { key: 'eraser', label: '橡皮', hint: 'E', icon: icon(MENU_ICONS.eraser) },
+    items.push({ key: 'tools', label: '笔迹', icon: <ToolIcon name="pen" />, children: [
+      ...['pen', 'highlighter', 'eraser'].map(menuTool),
+      { key: 'eraser-partial', label: `${tool === 'eraser-partial' ? '✓ ' : ''}局部橡皮`, hint: '⇧E', icon: <ToolIcon name="eraser" /> },
     ] })
-    items.push({ key: 'shapes', label: '图形', icon: icon(MENU_ICONS.rect), children: [
-      { key: 'rect', label: '矩形', hint: 'R', icon: icon(MENU_ICONS.rect) },
-      { key: 'ellipse', label: '椭圆', hint: 'O', icon: icon(MENU_ICONS.ellipse) },
-      { key: 'line', label: '直线', hint: 'L', icon: icon(MENU_ICONS.line) },
-      { key: 'arrow', label: '箭头', hint: 'A', icon: icon(MENU_ICONS.arrow) },
-    ] })
+    items.push({ key: 'shapes', label: '图形', icon: <ToolIcon name="rect" />, children: ['rect', 'ellipse', 'line', 'arrow'].map(menuTool) })
     items.push(
-      { key: 'text', label: '文字', hint: 'T', icon: icon(MENU_ICONS.text) },
-      { key: 'insert', label: '插入', hint: 'I', icon: icon(MENU_ICONS.image), children: [
-        { key: 'pickImage', label: `图片…（${modLabel()}V 可直接粘贴到鼠标处）`, icon: icon(MENU_ICONS.image) },
+      menuTool('text'),
+      { key: 'insert', label: '插入', hint: 'I', icon: <ToolIcon name="image" />, children: [
+        { key: 'pickImage', label: '插入图片…', hint: `${modLabel()}V 粘贴`, icon: <ToolIcon name="image" /> },
       ] },
-      { key: 'colorMenu', label: '颜色', icon: `<span class="db-menu-color-dot" style="background:${settingsRef.current.color || theme.ink}"></span>`, children: [
-        { key: 'palette', label: '选择墨色', widget: () => <MenuColorPicker palette={theme.palette} current={settingsRef.current.color || theme.ink} onPick={(c) => setSettings((s) => ({ ...s, color: c === theme.ink ? null : c }))} /> },
+      { key: 'colorMenu', label: '颜色', icon: <span className="db-menu-color-dot" style={{ background: currentInk }} />, children: [
+        { key: 'palette', label: '选择墨色', widget: () => <MenuColorPicker palette={theme.palette} current={resolveInkColor(settingsRef.current, theme, tool)} onPick={color => setSettings(previous => ({ ...previous, color }))} /> },
         { key: 'paletteAuto', label: '跟随主题墨色', hint: '自动', onClick: () => setSettings((s) => ({ ...s, color: null })) },
       ] },
-      { key: 'brushMenu', label: '画笔', icon: icon(MENU_ICONS.pen), children: [
+      { key: 'brushMenu', label: '画笔', icon: <ToolIcon name="pen" />, children: [
         { key: 'penWidth', label: '钢笔粗细', widget: () => <MenuSlider label="钢笔粗细" value={settingsRef.current.strokeWidth} min={0.5} max={12} step={0.5} onChange={(v) => setSettings((s) => ({ ...s, strokeWidth: v }))} format={(v) => `${v}px`} /> },
         { key: 'hlWidth', label: '荧光笔粗细', widget: () => <MenuSlider label="荧光笔粗细" value={settingsRef.current.highlightWidth} min={8} max={36} step={2} onChange={(v) => setSettings((s) => ({ ...s, highlightWidth: v }))} format={(v) => `${v}px`} /> },
         { key: 'eraserWidth', label: '橡皮大小', widget: () => <MenuSlider label="橡皮大小" value={settingsRef.current.eraserSize} min={8} max={64} step={2} onChange={(v) => setSettings((s) => ({ ...s, eraserSize: v }))} format={(v) => `${v}px`} /> },
       ] },
       { sep: true },
-      { key: 'canvas', label: '画布', icon: icon(MENU_ICONS.image), children: [
-        { key: 'copyPng', label: '复制画布 PNG' },
-        { key: 'exportPng', label: '导出 PNG（白底）' },
-        { key: 'exportPngT', label: '导出 PNG（透明底）' },
-        { key: 'exportJpg', label: '导出 JPG' },
+      { key: 'canvas', label: '画布', icon: <ToolIcon name="image" />, children: [
+        { key: 'copyPng', label: '复制画布 PNG', disabled: busy },
+        { key: 'exportPng', label: '导出 PNG（纸色）', disabled: busy },
+        { key: 'exportPngT', label: '导出 PNG（透明底）', disabled: busy },
+        { key: 'exportJpg', label: '导出 JPG', disabled: busy },
       ] },
       { sep: true },
       { key: 'clear', label: '清空画布', danger: true },
     )
-    // 当前工具打勾
-    const markActive = (list) => { for (const it of list) { if (it.children) markActive(it.children); else if (TOOLS_FOR_MENU.some((t) => !t.sep && t[0] === it.key && toolRef.current === t[0])) it.label = `✓ ${it.label}` } }
-    markActive(items)
-
     openCascadeMenu(e.clientX, e.clientY, items, (key) => {
       if (key === 'copy') copySelection()
       else if (key === 'dup') duplicateSelection()
@@ -423,9 +391,9 @@ export function App() {
       else if (key === 'exportPngT') void exportImage('pngT')
       else if (key === 'exportJpg') void exportImage('jpg')
       else if (key === 'clear') clearDraft()
-      else if (TOOLS_FOR_MENU.some((entry) => !entry.sep && entry[0] === key)) setTool(key)
+      else if (key === 'eraser-partial' || toolItems.some(entry => entry.key === key)) setTool(key)
     })
-  }, [ready, selection, tool, copySelection, duplicateSelection, deleteSelection, zOrder, pickImage, clearDraft])
+  }
 
   /* ---------- 复制/导出 ---------- */
 
@@ -433,7 +401,7 @@ export function App() {
     if (!objectsRef.current.length) { kitRef.current?.toast('画布是空的', 'error'); return }
     setBusy(true)
     try {
-      const composed = composeExport(objectsRef.current, { images: imagesRef.current, roughness: settingsRef.current.roughness, transparent: false, paper: theme.paper })
+      const composed = composeExport(objectsRef.current, { images: imagesRef.current, roughness: settingsRef.current.roughness, transparent: false, paper: theme.paper, ink: theme.ink })
       if (!composed) return
       const dataUrl = composed.canvas.toDataURL('image/png')
       const api = window.enest
@@ -443,6 +411,8 @@ export function App() {
       } else {
         kitRef.current?.toast('当前宿主不支持写剪贴板图片', 'error')
       }
+    } catch (error) {
+      kitRef.current?.toast(error.message || '复制失败，请重试。', 'error')
     } finally { setBusy(false) }
   }, [theme])
 
@@ -451,7 +421,7 @@ export function App() {
     setBusy(true)
     try {
       const transparent = format === 'pngT'
-      const composed = composeExport(objectsRef.current, { images: imagesRef.current, roughness: settingsRef.current.roughness, transparent, paper: theme.paper })
+      const composed = composeExport(objectsRef.current, { images: imagesRef.current, roughness: settingsRef.current.roughness, transparent, paper: theme.paper, ink: theme.ink })
       if (!composed) return
       const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
       if (format === 'jpg') {
@@ -465,7 +435,6 @@ export function App() {
       } else {
         await kitRef.current?.saveFile(`drawboard-${stamp}.png`, composed.canvas.toDataURL('image/png'))
       }
-      kitRef.current?.toast('已导出')
     } catch (error) {
       kitRef.current?.toast(error?.message || '导出失败', 'error')
     } finally { setBusy(false) }
@@ -481,11 +450,15 @@ export function App() {
     }
   }, [])
 
-  const commitTextEdit = useCallback((value) => {
+  const commitTextEdit = useCallback((value, shift) => {
     const session = editing
     setEditing(null)
     if (!session) return
     const text = value.trim() === '' ? '' : value
+    if (text && (Math.abs(shift.x) > 0.5 || Math.abs(shift.y) > 0.5)) {
+      vpRef.current = panBy(vpRef.current, shift.x, shift.y)
+      setVp(vpRef.current)
+    }
     if (session.existing) {
       if (!text) {
         commitObjects((objects) => {
@@ -501,7 +474,7 @@ export function App() {
       syncDraftDoc()
     } else if (text) {
       const obj = makeText(session.world.x, session.world.y, { color: settingsRef.current.color || theme.ink, size: session.size || 24, text })
-      addObject(obj)
+      addObject({ ...obj, autoInk: !settingsRef.current.color })
     }
   }, [editing, commitObjects, syncDraftDoc, addObject, theme])
 
@@ -522,7 +495,7 @@ export function App() {
     undoRef.current = []; redoRef.current = []; setUndoTick((n) => n + 1)
     setSelection([])
     setActiveId(id)
-    setVp(target.viewport || vpRef.current)
+    setVp(target.viewport || makeViewport())
     notifyObjects()
   }, [drafts, activeId, notifyObjects])
 
@@ -536,6 +509,7 @@ export function App() {
     persistRef.current?.saveData({ version: 1, activeId: draft.id, drafts: next })
     objectsRef.current = []
     setActiveId(draft.id)
+    setVp(makeViewport())
     undoRef.current = []; redoRef.current = []; setUndoTick((n) => n + 1)
     setSelection([]); notifyObjects()
   }, [drafts, activeId, notifyObjects])
@@ -543,7 +517,7 @@ export function App() {
   const duplicateDraft = useCallback((id) => {
     const src = drafts.find((d) => d.id === id)
     if (!src) return
-    const copy = { ...JSON.parse(JSON.stringify(src)), id: `d${Date.now().toString(36)}`, name: `${src.name} 副本`, createdAt: Date.now(), updatedAt: Date.now() }
+    const copy = { ...makeDraft(`${src.name} 副本`), objects: structuredClone(id === activeId ? objectsRef.current : src.objects), viewport: id === activeId ? vpRef.current : src.viewport }
     const next = [...drafts, copy]
     draftsRef.current = next
     setDrafts(next)
@@ -570,6 +544,8 @@ export function App() {
         selectionRef.current = []
         setActiveId(nextActive)
         objectsRef.current = JSON.parse(JSON.stringify(next[0].objects || []))
+        undoRef.current = []; redoRef.current = []; setUndoTick(tick => tick + 1)
+        setVp(next[0].viewport || makeViewport())
         setSelection([]); notifyObjects()
       }
       persistRef.current?.saveData({ version: 1, activeId: nextActive, drafts: next })
@@ -605,24 +581,8 @@ export function App() {
       objectsRef.current = JSON.parse(JSON.stringify(active?.objects || []))
       setDrafts(nextDrafts)
       setActiveId(nextActive)
-      // 恢复贴图位图
-      const blobIds = [...new Set(objectsRef.current.filter((o) => o.kind === 'image' && o.blobId).map((o) => o.blobId))]
-      const map = new Map()
-      await Promise.all(blobIds.map(async (bid) => {
-        const dataUrl = await getImageBlob(kit, bid)
-        if (!dataUrl) return
-        const img = await new Promise((resolve) => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = dataUrl })
-        if (img) map.set(bid, img)
-      }))
-      // 内联 dataUrl 的贴图（无 blobs 退化）
-      for (const o of objectsRef.current) {
-        if (o.kind === 'image' && o.dataUrl && !map.get(o.blobId)) {
-          const img = await new Promise((resolve) => { const el = new Image(); el.onload = () => resolve(el); el.onerror = () => resolve(null); el.src = o.dataUrl })
-          if (img) map.set(o.blobId || `inline:${o.id}`, img)
-        }
-      }
+      await aiRef.current.hydrateImages(objectsRef.current)
       if (disposed) return
-      setImages(map)
       setVp(active?.viewport || makeViewport())
       setReady(true)
       notifyObjects()
@@ -662,6 +622,11 @@ export function App() {
     void registerDrawboardMcp(aiRef.current).catch(() => { /* 宿主不支持 MCP 或注册握手失败：静默降级为纯手绘 */ })
   }, [ready])
 
+  useEffect(() => {
+    if (!ready || !activeId) return
+    void aiRef.current.hydrateImages(objectsRef.current)
+  }, [ready, activeId])
+
   /* 桌面辅助页只提交已完成操作，文档、撤销和持久化仍由当前实例拥有。 */
   desktopModel.current = {
     status: setDesktopStatus,
@@ -683,7 +648,7 @@ export function App() {
       const data = await window.enest.localFiles.read({ handleId: file.id, encoding: 'dataUrl', maxBytes: 6 * 1024 * 1024 })
       if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(data)) throw new Error('请选择 PNG、JPEG、WebP 或 GIF 图片')
       // 桌面画布以屏幕中心为原点，不沿用主窗口上次平移的偏移。
-      if (!await importImageDataUrl(data, { x: vpRef.current.x, y: vpRef.current.y })) throw new Error('图片导入失败')
+      if (!await importImageDataUrl(data, null, true)) throw new Error('图片导入失败')
       return true
     },
   }
@@ -767,10 +732,14 @@ export function App() {
 
   /* ---------- 缩放按钮（状态栏） ---------- */
 
-  const zoomBy = (factor) => setVp((prev) => ({ ...prev, zoom: Math.min(4, Math.max(0.2, prev.zoom * factor)) }))
+  const zoomBy = (factor) => {
+    const bounds = stageRef.current?.getBoundingClientRect()
+    if (bounds) setVp(prev => zoomAt(prev, bounds.width / 2, bounds.height / 2, factor))
+  }
   const focusContent = () => {
-    const bbox = contentBBox(objectsRef.current, 24)
-    if (bbox) setVp((prev) => fitToContent(prev, bbox, window.innerWidth, window.innerHeight - 90))
+    const bounds = stageRef.current?.getBoundingClientRect()
+    const bbox = contentBBox(objectsRef.current.filter(object => object.kind !== 'erase'), 24)
+    if (bbox && bounds) setVp(prev => fitToContent(prev, bbox, bounds.width, bounds.height))
   }
 
   /* ---------- 演示内容（市场截图场景注入，日常不触发） ---------- */
@@ -820,7 +789,7 @@ export function App() {
   }
 
   return (
-    <div className="db-app" data-paper-theme={theme.id} style={{ '--paper': theme.paper, '--ink': theme.ink }}>
+    <div className="db-app" data-paper-theme={theme.id} data-grid={settings.grid} style={{ '--paper': theme.paper, '--ink': theme.ink, '--selection': theme.selection }}>
       <svg className="db-defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
           {/* 手绘描边：草稿版 Tab / 按钮的边框用它做轻微抖动，避免圆角贴皮的规整感 */}
@@ -831,6 +800,10 @@ export function App() {
         </defs>
       </svg>
       <DraftTabs
+        draftsOpen={draftsOpen}
+        onToggleDrafts={() => setDraftsOpen(open => !open)}
+        onUndo={undo} onRedo={redo}
+        canUndo={undoRef.current.length > 0} canRedo={redoRef.current.length > 0}
         drafts={drafts}
         activeId={activeId}
         onSelect={switchDraft}
@@ -850,8 +823,9 @@ export function App() {
           onDelete={deleteDraft}
           onClose={() => setDraftsOpen(false)}
         />
-        <div className="db-stage-wrap">
+        <div className="db-stage-wrap" ref={stageRef} onPointerDown={() => setDraftsOpen(false)}>
           <CanvasStage
+            key={activeId}
             objectsRef={objectsRef}
             objectsTick={objectsTick}
             images={images}
@@ -859,11 +833,13 @@ export function App() {
             tool={tool} settings={settings} theme={theme}
             selection={selection} setSelection={setSelection}
             onCommitObjects={commitObjects}
+            onDocumentChange={syncDraftDoc}
             onAddObject={addObject}
             onTextEdit={startTextEdit}
             onContextMenu={onCanvasContextMenu}
             spaceDown={spaceDown}
           />
+          <ToolDock tool={tool} onSelect={setTool} onImage={pickImage} />
           {editing && (
             <TextEditOverlay
               editing={editing}
@@ -877,14 +853,14 @@ export function App() {
           <ColorDock
             palette={theme.palette}
             color={settings.color}
-            themeInk={theme.ink}
+            current={currentInk}
             onChange={(color) => setSettings((s) => ({ ...s, color }))}
           />
           <SettingsFab onClick={() => setSettingsOpen(true)} />
         </div>
       </div>
       <div className="db-status">
-        <span>{objectsRef.current.filter((o) => o.kind !== 'erase').length} 项 · 已选 {selection.length}</span>
+        <span>{objectsRef.current.filter((o) => o.kind !== 'erase').length} 项 · 已选 {selection.length}{tool === 'eraser-partial' ? ' · 局部橡皮' : ''}</span>
         <span className="db-status-zoom">
           <button type="button" className="db-zoom-btn" aria-label="缩小" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
           <button type="button" className="db-zoom-btn db-zoom-value" title="适配全部内容"

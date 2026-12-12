@@ -909,6 +909,7 @@ interface SourceInstance {
 }
 
 let sourcesIndex: BookSourceMeta[] | null = null
+let sourceWrites = Promise.resolve()
 const instances = new Map<string, SourceInstance>()
 
 async function loadSourcesIndex(): Promise<BookSourceMeta[]> {
@@ -917,8 +918,9 @@ async function loadSourcesIndex(): Promise<BookSourceMeta[]> {
   sourcesIndex = Array.isArray(stored) ? stored as BookSourceMeta[] : []
   return sourcesIndex
 }
-async function saveSourcesIndex(): Promise<void> {
-  await storageSet('sources.index', sourcesIndex ?? [])
+async function saveSourcesIndex(next: BookSourceMeta[]): Promise<void> {
+  await storageSet('sources.index', next)
+  sourcesIndex = next
 }
 async function loadSourceJson(key: string): Promise<Record<string, unknown> | null> {
   const value = await storageGet(`source.${key}`)
@@ -1435,16 +1437,15 @@ async function installSourceJson(json: Record<string, unknown>, url: string, upd
   const existing = index.find(s => s.key === key)
   if (existing && !updateKey) return existing   // 批量导入时已装视为成功
   const meta: BookSourceMeta = existing
-    ? { ...existing, name: String(json.bookSourceName), url: url || existing.url, group: String(json.bookSourceGroup ?? ''), updatedAt: Date.now() }
-    : { key, name: String(json.bookSourceName), version: '1.0.0', enabled: json.enabled === false ? false : true, url: url || undefined, group: String(json.bookSourceGroup ?? ''), installedAt: Date.now(), updatedAt: Date.now() }
-  if (!existing) index.push(meta)
+    ? { ...existing, name: String(json.bookSourceName), ...(url && { url }), group: String(json.bookSourceGroup ?? ''), updatedAt: Date.now() }
+    : { key, name: String(json.bookSourceName), version: '1.0.0', enabled: json.enabled !== false, ...(url && { url }), group: String(json.bookSourceGroup ?? ''), installedAt: Date.now(), updatedAt: Date.now() }
   await storageSet(`source.${key}`, JSON.stringify(json))
-  await saveSourcesIndex()
+  await saveSourcesIndex(existing ? index.map(item => item.key === key ? meta : item) : [...index, meta])
   instances.delete(key)
   return meta
 }
 /** 解析导入文本：单个对象 / JSON 数组（批量） */
-async function installFromText(text: string, nameHint: string, url: string): Promise<{ installed: number; names: string[] }> {
+async function installFromText(text: string, url: string, updateKey?: string): Promise<{ installed: number; names: string[]; failed: number }> {
   const trimmed = text.trim()
   if (!trimmed) throw new Error('内容为空')
   let parsed: unknown
@@ -1452,13 +1453,18 @@ async function installFromText(text: string, nameHint: string, url: string): Pro
     throw new Error('不是合法的 Legado 书源 JSON（对象或数组）')
   }
   const list = Array.isArray(parsed) ? parsed : [parsed]
+  const candidates = updateKey ? list.filter(item => item?.bookSourceUrl === updateKey) : list
+  if (updateKey && candidates.length !== 1) throw new Error('更新内容中没有唯一匹配的书源，请检查更新地址')
   const metas: BookSourceMeta[] = []
   let failed = 0
-  for (const item of list) {
+  for (const item of candidates) {
     if (!item || typeof item !== 'object') { failed++; continue }
     try {
-      metas.push(await installSourceJson(item as Record<string, unknown>, url))
-    } catch { failed++ }
+      metas.push(await installSourceJson(item as Record<string, unknown>, url, updateKey))
+    } catch (error) {
+      if (candidates.length === 1) throw error
+      failed++
+    }
   }
   if (!metas.length) throw new Error('没有可安装的书源（格式校验未通过）')
   return { installed: metas.length, names: metas.slice(0, 5).map(m => m.name), failed }
@@ -1468,7 +1474,7 @@ async function installBuiltinFiles(dir: string, files: string[]): Promise<BookSo
   for (const f of files) {
     try {
       const text = await readFile(join(dir, f), 'utf-8')
-      const r = await installFromText(text, '', '')
+      const r = await installFromText(text, '')
       if (r.installed) installed.push(...(await loadSourcesIndex()).filter(s => r.names.includes(s.name)))
     } catch (e) {
       console.warn(`[novel-house] builtin source ${f} skipped: ${e instanceof Error ? e.message : String(e)}`)
@@ -1521,7 +1527,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const k = String(key)
     const text = await readFile(join(dir, `${k}.json`), 'utf-8').catch(() => null)
     if (!text) throw new Error(`没有这个内置书源：${k}`)
-    const r = await installFromText(text, '', '')
+    const r = await installFromText(text, '')
     return r
   },
   'sources.installBuiltin': async () => {
@@ -1535,24 +1541,22 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const target = normalizeUrl(url)
     const res = await rawFetch(target, { headers: { accept: 'application/json,text/plain,*/*' } }, 24 * 1024 * 1024)
     if (res.status >= 400) throw new Error(`下载失败 HTTP ${res.status}`)
-    return installFromText(res.body, '', target)
+    return installFromText(res.body, target)
   },
-  'sources.installFromText': async ([text]) => installFromText(String(text ?? ''), '', ''),
+  'sources.installFromText': async ([text]) => installFromText(String(text ?? ''), ''),
   'sources.setEnabled': async ([key, enabled]) => {
     const index = await loadSourcesIndex()
     const meta = index.find(s => s.key === String(key))
     if (!meta) throw new Error(`未安装书源：${String(key)}`)
-    meta.enabled = Boolean(enabled)
-    await saveSourcesIndex()
-    if (!meta.enabled) instances.delete(String(key))
+    await saveSourcesIndex(index.map(item => item === meta ? { ...item, enabled: Boolean(enabled) } : item))
+    if (!enabled) instances.delete(String(key))
     return { ok: true }
   },
   'sources.remove': async ([key]) => {
     const k = String(key)
     const index = await loadSourcesIndex()
     if (!index.some(s => s.key === k)) throw new Error(`未安装书源：${k}`)
-    sourcesIndex = index.filter(s => s.key !== k)
-    await saveSourcesIndex()
+    await saveSourcesIndex(index.filter(s => s.key !== k))
     instances.delete(k)
     await storageSet(`source.${k}`, null)
     return { ok: true }
@@ -1564,7 +1568,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     if (!meta.url) throw new Error(`源「${meta.name}」没有更新地址，请重新导入`)
     const res = await rawFetch(meta.url, { headers: { accept: 'application/json,text/plain,*/*' } }, 24 * 1024 * 1024)
     if (res.status >= 400) throw new Error(`更新失败 HTTP ${res.status}`)
-    return installFromText(res.body, meta.name, meta.url)
+    return installFromText(res.body, meta.url, k)
   },
   /** 仓库索引：JSON 数组书源 → 逐项给 name/version/url（url=仓库地址，安装走整仓导入） */
   'sources.repoIndex': async ([repoUrl]) => {
@@ -1903,6 +1907,11 @@ port.on('message', ({ data: request }) => {
     if (!owner || request.pluginId !== owner) throw new Error('Invalid backend owner')
     const handler = methods[request.method!]
     if (!handler) throw new Error(`Unknown backend method: ${request.method}`)
+    if (/^sources\.(list|install\w+|setEnabled|remove|update)$/.test(request.method!)) {
+      const operation = sourceWrites.then(() => handler(request.args ?? []))
+      sourceWrites = operation.then(() => undefined, () => undefined)
+      return operation
+    }
     return handler(request.args ?? [])
   })().then(
     data => port.postMessage({ id: request.id, ok: true, data }),

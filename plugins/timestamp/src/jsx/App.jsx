@@ -1,4 +1,4 @@
-/** Shared controller: layout changes retain conversion state and saved world zones. */
+/** 转换、批量与日期计算共用时区和单位，窗口收窄时保留当前输入与时钟。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, SettingsGear } from '../ui/index.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
@@ -13,9 +13,12 @@ export function App() {
   const kitRef = useRef(null)
   const inputRef = useRef(null)
   const zoneAddRef = useRef(null)
+  const workspaceRef = useRef(null)
+  const paneRef = useRef(null)
 
   const [mode, setMode] = useState(() => api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
   const [tab, setTab] = useState('convert')
+  const [clockOpen, setClockOpen] = useState(false)
   const [input, setInput] = useState('')
   const [unit, setUnit] = useState('auto')
   const [zone, setZone] = useState('Asia/Shanghai')
@@ -29,7 +32,6 @@ export function App() {
   const [clockOffset, setClockOffset] = useState('')
   const [nowSec, setNowSec] = useState('--')
   const [nowMs, setNowMs] = useState('--')
-  const [footerClock, setFooterClock] = useState('')
   const [worldZones, setWorldZones] = useState([])
   const [zoneAdd, setZoneAdd] = useState('')
   const [batchInput, setBatchInput] = useState('')
@@ -103,7 +105,6 @@ export function App() {
       setClockOffset(zoneOffsetText(nowRef.current, s.zone))
       setNowSec(String(Math.floor(nowRef.current / 1000)))
       setNowMs(String(nowRef.current))
-      setFooterClock(zoned)
       if (!s.input.trim() || /^(now|现在)$/i.test(s.input.trim())) render()
     } catch {
       /* 转换器已展示无效时区错误 */
@@ -199,6 +200,16 @@ export function App() {
   const move = useCallback((delta) => {
     setSelected((prev) => Math.max(0, Math.min(stateRef.current.rows.length - 1, prev + delta)))
   }, [])
+
+  useEffect(() => {
+    setClockOpen(false)
+    workspaceRef.current?.scrollTo(0, 0)
+    paneRef.current?.scrollTo(0, 0)
+  }, [mode, tab])
+
+  useEffect(() => {
+    paneRef.current?.querySelector('.result-row.selected')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
 
   /* —— 生命周期：PluginKit 一次初始化 + latest-ref 桥接 —— */
   const renderRef = useRef(render)
@@ -309,10 +320,10 @@ export function App() {
   /* —— 日期计算实时（等价原 input 监听） —— */
   useEffect(() => {
     dateDiff()
-  }, [dateStart, dateEnd, dateDiff])
+  }, [dateStart, dateEnd, unit, zone, dateDiff])
   useEffect(() => {
     dateAdd()
-  }, [dateAddStart, dateOffset, dateDiff])
+  }, [dateAddStart, dateStart, dateOffset, unit, zone, dateAdd])
 
   const pauseToggle = () => {
     setPaused((value) => !value)
@@ -323,6 +334,7 @@ export function App() {
       <header>
         <span className="live-dot" id="live-dot" aria-hidden="true" data-state={paused ? 'paused' : 'running'}></span>
         <span id="live-state" className="live-label">{paused ? '时钟已暂停' : '时钟运行中'}</span>
+        <time className="mono quick-only" title={clock}>{clock.slice(-8)}</time>
         <nav role="tablist" aria-label="功能区">
           <button type="button" data-tab="convert" role="tab" aria-selected={tab === 'convert'} onClick={() => setTab('convert')}>转换</button>
           <button type="button" data-tab="batch" role="tab" aria-selected={tab === 'batch'} onClick={() => setTab('batch')}>批量</button>
@@ -331,10 +343,13 @@ export function App() {
         <Button id="pause" variant="ghost" size="sm" pressed={paused} onClick={pauseToggle}>{paused ? '继续' : '暂停'}</Button>
         <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
-      <div className="workspace">
-        <aside className="clock-panel">
+      <div ref={workspaceRef} className="workspace">
+        <aside className="clock-panel" data-expanded={clockOpen}>
           <p className="eyebrow">当前时间</p>
           <time id="clock">{clock}</time>
+          <button className="clock-toggle" type="button" aria-expanded={clockOpen} onClick={() => setClockOpen(value => !value)}>
+            {clockOpen ? '收起时钟' : '时钟详情'}
+          </button>
           <div className="clock-meta">
             <span id="clock-zone">{clockZone}</span>
             <span id="clock-offset" className="pk-badge-mini">{clockOffset}</span>
@@ -353,14 +368,17 @@ export function App() {
             id="use-now"
             type="button"
             className="ghost-wide"
+            title="使用当前时间作为输入"
             onClick={() => {
               setInput('')
+              setClockOpen(false)
+              setSelected(0)
               nowRef.current = Date.now()
               setTab('convert')
-              render()
+              tick()
             }}
           >
-            使用现在作为输入
+            使用当前时间
           </button>
           <details className="world">
             <summary className="eyebrow">时区速览</summary>
@@ -422,7 +440,7 @@ export function App() {
             </div>
           </details>
         </aside>
-        <section className="pane-scroll">
+        <section ref={paneRef} className="pane-scroll">
           <section className="converter" data-page="convert" hidden={tab !== 'convert'}>
             <div className="query">
               <label className="eyebrow shell-only" htmlFor="input">时间戳 / 日期 / 相对时间</label>
@@ -434,9 +452,9 @@ export function App() {
                 autoComplete="off"
                 spellCheck="false"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(e) => {
-                  if (e.isComposing) return
+                  if (e.nativeEvent.isComposing) return
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                     e.preventDefault()
                     move(e.key === 'ArrowDown' ? 1 : -1)
@@ -576,9 +594,6 @@ export function App() {
           </section>
         </section>
       </div>
-      <footer>
-        <span className="mono" id="footer-clock">{footerClock}</span>
-      </footer>
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

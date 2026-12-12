@@ -39,7 +39,7 @@ export async function notify(title, body) {
 
 export async function copy(text) {
   try {
-    await host().clipboard.writeText(String(text ?? ''))
+    if (await host().clipboard.writeText(String(text ?? '')) === false) throw new Error('剪贴板未写入')
     return true
   } catch (error) {
     localToast(`复制失败：${error?.message || '剪贴板不可用'}`, 'error')

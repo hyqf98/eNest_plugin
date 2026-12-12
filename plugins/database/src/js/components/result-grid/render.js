@@ -3,7 +3,6 @@
  * HTML 由 ./templates.js 生成；本模块保留 ResultGrid 实例读取、事件绑定与虚拟行生命周期。
  */
 
-import { enhanceSelect } from '../../dropdown.js'
 import { selectionBarMarkup, gridHeadMarkup, gridRowMarkup, pagerMarkup } from './templates.js'
 
 export function renderSelbar(grid) {
@@ -171,7 +170,6 @@ export function renderPager(grid) {
   if (pager.dataset.sig === sig) return
   pager.dataset.sig = sig
   pager.innerHTML = pagerMarkup({ from, to, total, confirmedInserts, page, pages, sizes, pageSize: grid.pageSize })
-  enhanceSelect(pager.querySelector('[data-pager-select=size]'))
 }
 
 export function renderStatus(grid) {

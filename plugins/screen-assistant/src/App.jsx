@@ -14,7 +14,7 @@ import {
 import { thumbFromCanvas, thumbFromImage } from './lib/media.js'
 import { flushDrafts } from './lib/draft.js'
 import { Rail } from './components/Rail.jsx'
-import { CaptureCommand, CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
+import { CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
 import { LibraryView } from './views/LibraryView.jsx'
 import { Lightbox } from './views/Lightbox.jsx'
 import { EditorView } from './views/EditorView.jsx'
@@ -696,8 +696,7 @@ export function App() {
         ) : (
           <>
             <Rail view={view} onChange={go} onSettings={openSettings} libraryCount={library.items.length} />
-            {showingCapture && !active && <CaptureCommand busy={busy} onAction={handleQuickCapture} />}
-            {active && <SessionPill active={active} onAction={controlSession} />}
+            {!showingCapture && active && <SessionPill active={active} onAction={controlSession} />}
           </>
         )}
       </div>

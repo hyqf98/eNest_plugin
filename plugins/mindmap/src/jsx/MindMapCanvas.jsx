@@ -52,6 +52,8 @@ export function MindMapCanvas({
 
   /* 指针会话：一次按下到松开之间的事件都归同一次会话 */
   const gesture = useRef(null)
+  const firstClick = useRef(null)
+  const releasedNode = useRef(null)
   /* 正在中键拖动平移：只用来换光标。 */
   const [panning, setPanning] = useState(false)
   const [dropTarget, setDropTarget] = useState(null)
@@ -114,9 +116,9 @@ export function MindMapCanvas({
   useEffect(() => {
     if (!focusId || !size.w || !size.h) return
     if (lastFocus.current === focusId.nonce) return
-    lastFocus.current = focusId.nonce
     const node = scene.nodes.find(item => item.id === focusId.id)
     if (!node) return
+    lastFocus.current = focusId.nonce
     setVp(prev => {
       const onScreen = worldToScreen(prev, node.x + node.w / 2, node.y + node.h / 2)
       // 已经在视野里就不动，避免每输入一个字画布都跳。
@@ -158,6 +160,7 @@ export function MindMapCanvas({
   }
 
   const onPointerDown = event => {
+    releasedNode.current = null
     // 只处理主键与中键；右键交给 contextmenu。
     if (event.button !== 0 && event.button !== 1) return
     // 按在画布里的浮层控件上（缩放控件等）：整个手势让开。
@@ -228,7 +231,8 @@ export function MindMapCanvas({
       return
     }
     // 没拖动（点了一下）：这时才选中。点到节点选它，点到空白处取消选中。
-    onSelect?.(g.kind === 'node' ? g.id : null)
+    releasedNode.current = g.kind === 'node' ? g.id : null
+    onSelect?.(releasedNode.current)
   }
 
   /* 指针捕获失败时，松开事件可能落在 window 上，这里兜底结束会话。 */
@@ -240,10 +244,14 @@ export function MindMapCanvas({
   }, [])
 
   const onDoubleClick = event => {
-    // 折叠标记不在这里处理：它在按下时就响应了单击（见 onPointerDown）。
-    const hit = hitTest(event.target)
-    if (hit?.kind === 'node') onEdit?.(hit.id)
-    else {
+    if (event.target.closest('[data-mm-ui], .mm-editor-anchor, .mm-fold')) return
+    const target = hitTest(event.target) || hitAtPoint(event)
+    if (target?.kind === 'fold') return
+    const nodeId = firstClick.current || releasedNode.current || target?.id
+    if (nodeId) {
+      onSelect?.(nodeId)
+      onEdit?.(nodeId)
+    } else {
       // 双击空白处：在中心主题下新建一个分支
       onAddChild?.(scene.nodes[0]?.id)
     }
@@ -292,6 +300,7 @@ export function MindMapCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={endGesture}
       onPointerCancel={endGesture}
+      onClick={event => { if (event.detail === 1) firstClick.current = releasedNode.current }}
       onDoubleClick={onDoubleClick}
       onContextMenu={handleContextMenu}
     >

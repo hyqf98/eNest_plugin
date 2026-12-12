@@ -274,8 +274,7 @@ export function App() {
   const closeKernelGuide = () => {
     setKernelGuide(false)
     autoStartRef.current = false
-    void window.DshState.detect()
-    void window.DshState.refreshStatus()
+    void Promise.allSettled([window.DshState.detect(), window.DshState.refreshStatus()])
   }
   const overlay = kernelGuide && route !== 'settings' ? <KernelSetupDialog state={state} onClose={closeKernelGuide} /> : null
   if (route === 'settings') return <SettingsView state={state} onBack={() => setRoute('main')} />

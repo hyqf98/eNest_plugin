@@ -89,7 +89,7 @@ function markdown(text) {
         if (/^[-*] \[[ x]\] /.test(line))
           return '<p>' + (/^[-*] \[x\]/.test(line) ? '☑ ' : '☐ ') + esc(line.slice(6)) + '</p>'
         if (/^[-*] /.test(line)) return '<p>• ' + html.slice(2) + '</p>'
-        return '<p>' + (html || '<br>') + '</p>'
+        return html ? '<p>' + html + '</p>' : ''
       })
       .join('') + (inCode ? '</code></pre>' : '')
   )
@@ -254,7 +254,10 @@ export function App() {
     kitRef.current.setQuery('')
     save(true)
     open(n.id)
-    requestAnimationFrame(() => document.getElementById('body')?.focus())
+    requestAnimationFrame(() => {
+      if (selectedRef.current !== n.id || document.activeElement?.closest('#editor')) return
+      document.getElementById('body')?.focus()
+    })
   }, [open, save])
 
   const mutateNote = useCallback((id, mutator, { immediate = false } = {}) => {
@@ -573,7 +576,7 @@ export function App() {
 
   const noteMenu = current
     ? [
-        ...(compact ? [{ key: 'pin', label: current.pinned ? '取消收藏' : '收藏', onSelect: togglePin }, { sep: true }] : []),
+        ...(compact ? [{ key: 'pin', label: current.pinned ? '取消置顶' : '置顶', onSelect: togglePin }, { sep: true }] : []),
         { key: 'export-md', label: '导出 .md', onSelect: () => exportNote(current, 'md') },
         { key: 'export-txt', label: '导出 .txt', onSelect: () => exportNote(current, 'txt') },
         { sep: true },
@@ -744,7 +747,7 @@ export function App() {
                 </DropdownMenuContent>
               </DropdownMenu>
               <span className="spacer"></span>
-              {!compact && <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '已收藏' : '收藏'}</button>}
+              {!compact && <button id="pin" className="pk-btn pk-btn-ghost" aria-pressed={current.pinned} onClick={togglePin}>{current.pinned ? '取消置顶' : '置顶'}</button>}
               <button id="preview-toggle" className="pk-btn pk-btn-ghost" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>{preview ? '编辑' : '预览'}</button>
               <button id="copy" className="pk-iconbtn" aria-label="复制" title="复制"
                 onClick={() => copyNote(current.id)}

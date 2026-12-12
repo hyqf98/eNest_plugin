@@ -3,6 +3,7 @@
  * setDetailVisible 控制面板显隐并同步「详情」按钮的 aria-expanded；重发为写操作，只读连接 / quick 模式直接拒绝。
  */
 import { infoDialog, showContextMenu } from '@mw/components.js'
+import { checkDelivery } from '@mw/protocol.js'
 
 import { createResendElements, createViewerElements, renderMessageDetail } from './templates.js'
 
@@ -12,10 +13,10 @@ export function createViewer(s) {
   const elements = createViewerElements()
   const { viewer, detailButton, metaDiv, payloadPane, copyBtn, resendBtn, closeButton } = elements
   detailButton.addEventListener('click', () => setDetailVisible(viewer.hidden))
-  copyBtn.addEventListener('click', () => {
-    if (!s.selected) return
-    api.copy(JSON.stringify(s.selected, null, 2)).then(() => api.toast('已复制消息全文 JSON', 'success'), () => api.toast('复制失败', 'error'))
-  })
+  async function copyMessage({ __rid, ...message }) {
+    if (await api.copy(JSON.stringify(message, null, 2))) api.toast('已复制消息全文 JSON', 'success')
+  }
+  copyBtn.addEventListener('click', () => s.selected && copyMessage(s.selected))
   resendBtn.addEventListener('click', () => s.selected && openResend(s.selected))
   closeButton.addEventListener('click', () => { setDetailVisible(false); detailButton.focus() })
 
@@ -39,7 +40,7 @@ export function createViewer(s) {
   /* —— 右键菜单（复制 / 重发入口冗余）—— */
   function showMsgMenu(e, m) {
     showContextMenu(e.clientX, e.clientY, [
-      { label: '⧉ 复制全文 JSON', onClick: () => api.copy(JSON.stringify(m, null, 2)).then(() => api.toast('已复制', 'success'), () => {}) },
+      { label: '⧉ 复制全文 JSON', onClick: () => copyMessage(m) },
       { label: '↪ 重发…', onClick: () => openResend(m) }
     ])
   }
@@ -55,10 +56,12 @@ export function createViewer(s) {
         if (!target) { api.toast('请填写目标', 'warn'); return }
         ok.disabled = true
         try {
-          const input = { message: { ...m, payload: payloadIn.value }, targetTopic: target }
+          const { __rid, ...message } = m
+          const input = { message: { ...message, payload: payloadIn.value }, targetTopic: target }
           if (routingKey) input.routingKey = routingKey.value.trim()
-          await api.mw('messages.resend', input)
-          api.toast(`已重发到 ${target}`, 'success')
+          const result = await api.mw('messages.resend', input)
+          checkDelivery(result)
+          api.toast(result?.detail || `已重发到 ${input.routingKey || target}`, 'success')
           dlg.close()
         } catch (e) { api.toast(e.message, 'error'); ok.disabled = false }
     })

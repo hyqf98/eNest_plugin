@@ -44,6 +44,8 @@ const MonthGrid = forwardRef(function MonthGrid({ cells, head, today, selected, 
             data-outside={cell.outside || undefined}
             data-today={cell.key === toKey(today) || undefined}
             data-selected={cell.key === toKey(selected) || undefined}
+            aria-current={cell.key === toKey(today) ? 'date' : undefined}
+            aria-pressed={cell.key === toKey(selected)}
             data-date={cell.key}
             onClick={event => onPick({ y: cell.y, m: cell.m, d: cell.d }, event.currentTarget)}
           >
@@ -146,7 +148,7 @@ export function App() {
             onClick={event => { setPickerAnchor(event.currentTarget); setPicker(picker === 'month' ? null : 'month') }}>
             {cursor.m}<span className="cal-unit">月</span>
           </button>
-          <span className="cal-diff">{diff === 0 ? '今天' : diff > 0 ? `${diff} 天后` : `${-diff} 天前`}</span>
+          {diff !== 0 && selectedCell && <span className="cal-diff">{diff > 0 ? `${diff} 天后` : `${-diff} 天前`}</span>}
           <WeatherCard store={weatherStore} enabled={settings.showWeather} />
         </div>
         <div className="cal-nav pk-float-tools" role="group" aria-label="日历操作">

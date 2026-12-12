@@ -257,6 +257,7 @@ body,
         white-space: nowrap;
       }
       .translation-tools { margin-inline-start: auto; }
+      .pk-tool-settings .pk-set-slider .pk-slider { min-width: 0; }
       /* 粘贴仍是文字按钮；清空已换成图标钮，只对文字按钮套紧凑尺寸 */
       .pane-label :is(#paste, #clear):not(.pk-iconbtn) {
         padding: 4px 9px;
@@ -313,15 +314,18 @@ body,
       .pane-bottom .spacer {
         flex: 1;
       }
+      .pane-bottom :is(#counter, #translate) { flex: none; }
+      #detected {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
       .actions {
         display: flex;
         flex: none;
         gap: 8px;
         align-items: center;
-        padding: 14px 24px;
-      }
-      .actions .grow {
-        flex: 1;
+        padding: 9px clamp(10px, 1.6vw, 18px);
       }
       .hint {
         font-size: 11px;
@@ -519,9 +523,16 @@ body,
         .pane {
           padding: 10px 12px;
         }
-        .actions {
-          padding: 12px;
-        }
+        .actions { padding: 7px 12px; }
+      }
+      @media (max-width: 890px) and (max-height: 450px) {
+        [data-mode='shell'] .panes { flex-basis: 270px; }
+        .actions { display: none; }
+        .pane { padding-block: 7px; }
+        .pane-label { margin-bottom: 5px; }
+        .pane-bottom { padding-top: 6px; }
+        #input, #output { line-height: 1.55; }
+        #input { font-size: 16px; }
       }
 
       /* Radix pk-select 适配：宽度由内容决定（同旧 kit 包裹的 inline-flex 行为） */

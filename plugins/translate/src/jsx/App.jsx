@@ -2,7 +2,7 @@
  * 翻译主界面：翻译请求、历史记录与 Quick/桌面模式交互。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { Button, MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { pkIcon } from '@enest/plugin-kit/icons'
 
@@ -85,13 +85,13 @@ async function mymemory(q, src, tgt) {
   return { text, detected: src, engine: 'mymemory' }
 }
 
-async function translate(q, src, tgt, engine) {
+async function translate(q, src, tgt, engine, isCurrent) {
   if (engine === 'google') return google(q, src, tgt)
   if (engine === 'mymemory') return mymemory(q, src, tgt)
   try {
     return await google(q, src, tgt)
   } catch (e) {
-    if (String(e.message).includes('permission denied')) throw e
+    if (!isCurrent() || String(e.message).includes('permission denied')) throw e
     if (src === 'auto')
       throw Error('Google 暂时不可用。请选择源语言后，可使用 MyMemory 重试。')
     // 降级到 MyMemory 是用户看不到的决策：记一条便于判断 Google 是暂时抖动还是持续不可用。
@@ -133,7 +133,7 @@ export function App() {
   const [result, setResult] = useState(null)
   const [output, setOutput] = useState(IDLE)
   const [busy, setBusy] = useState(false)
-  const [hint, setHint] = useState('输入即翻译 · Enter 立即 · Shift+Enter 换行')
+  const [hint, setHint] = useState('')
   const [history, setHistory] = useState([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyFilter, setHistoryFilter] = useState('all')
@@ -155,12 +155,8 @@ export function App() {
 
   /* —— ref 桥接的命令式状态 —— */
   const stateRef = useRef({})
-  const inputRefValue = useRef('')
-  inputRefValue.current = input
-  /* queryValueRef：onQuery/本地输入同步维护的"当前待翻译文本"。
-     React 18 批处理下 setInput 后 inputRefValue.current 在下一帧才更新，
-     防抖触发时读它会拿到 IME 拼音中间态（nihao），导致空格确认后的
-     中文被旧值翻译并回写宿主输入框。所有取值一律走本 ref。 */
+  const initializedRef = useRef(Promise.resolve())
+  const composing = useRef(false)
   const queryValueRef = useRef(input)
   const srcRef = useRef(src); srcRef.current = src
   const tgtRef = useRef(tgt); tgtRef.current = tgt
@@ -173,13 +169,12 @@ export function App() {
   const timerRef = useRef(0)
   const preferenceQueueRef = useRef(Promise.resolve())
   const autoTranslateRef = useRef(false)
-  const engineTagRef = useRef('')
 
   const invalidate = useCallback(() => {
     requestRef.current++
     clearTimeout(timerRef.current)
     setBusy(false)
-    setHint('输入即翻译 · Enter 立即 · Shift+Enter 换行')
+    setHint('')
   }, [])
 
   const syncButtons = useCallback(() => {
@@ -201,6 +196,10 @@ export function App() {
     invalidate()
     detectedRef.current = ''
     setResult(null)
+    if (composing.current) {
+      setOutput(IDLE)
+      return
+    }
     const hasText = Boolean(queryValueRef.current.trim())
     const translateAutomatically = hasText && !autoTranslateRef.current
     setOutput(hasText ? { ...IDLE, text: translateAutomatically ? '正在准备翻译…' : '按 Enter 开始翻译' } : IDLE)
@@ -208,7 +207,7 @@ export function App() {
     if (updateHost) kitRef.current?.setQuery(queryValueRef.current)
     // 即时翻译：停 350ms 自动联网翻译（防抖；autoTranslate 设置为暂停开关）
     if (translateAutomatically)
-      timerRef.current = setTimeout(() => stateRef.current.run?.(), 350)
+      timerRef.current = setTimeout(() => stateRef.current.run?.(true), 350)
   }, [invalidate, syncButtons])
 
   const saveHistory = useCallback(async (rows) => {
@@ -221,9 +220,15 @@ export function App() {
   }, [])
 
   /* ── 翻译主流程（等价原 run） ── */
-  const run = useCallback(async () => {
-    await stateRef.current.initialized
+  const run = useCallback(async (automatic = false) => {
+    const id = ++requestRef.current
     clearTimeout(timerRef.current)
+    await initializedRef.current
+    if (id !== requestRef.current || composing.current) return
+    if (automatic && autoTranslateRef.current) {
+      setOutput({ ...IDLE, text: '按 Enter 开始翻译' })
+      return
+    }
     const source = queryValueRef.current.trim()
     if (!source) {
       stateRef.current.clear?.()
@@ -232,27 +237,28 @@ export function App() {
     const srcV = srcRef.current
     const tgtV = tgtRef.current
     const engineV = engineRef.current
-    const id = ++requestRef.current
+    const request = target => translate(source, srcV, target, engineV, () => id === requestRef.current)
     setResult(null)
+    setHint('')
     setBusy(true)
     setOutput({ text: '', cls: 'placeholder busy', engineTag: '', detected: '' })
-    const stateText = engineV === 'mymemory' ? 'MyMemory 正在翻译…' : '正在获取译文…'
     try {
       let translated =
         srcV === tgtV
           ? { text: source, detected: srcV, engine: 'local' }
-          : await translate(source, srcV, tgtV, engineV)
+          : await request(tgtV)
       /* auto 检测到源语言与目标相同（如目标默认中文、输入的也是中文）时，
          自动改译对向语言；手动选定源语言时尊重用户选择，原样返回。 */
       let effectiveTgt = tgtV
+      if (id !== requestRef.current) return
       if (srcV === 'auto' && translated.detected && translated.detected === tgtV) {
         effectiveTgt = pickTarget(translated.detected, tgtV)
-        translated = await translate(source, srcV, effectiveTgt, engineV)
+        translated = await request(effectiveTgt)
       }
       if (id !== requestRef.current) return
       detectedRef.current = translated.detected
       const prev = historyRef.current.find(
-        (h) => h.source === source && h.src === srcV && h.tgt === tgtV,
+        (h) => h.source === source && h.src === srcV && h.tgt === effectiveTgt,
       )
       const entry = {
         id: prev?.id || crypto.randomUUID(),
@@ -308,7 +314,9 @@ export function App() {
     setResult(null)
     syncButtons()
     savePrefs(next)
-    if (rerun && queryValueRef.current.trim()) void run()
+    if (!queryValueRef.current.trim()) return
+    if (rerun && !autoTranslateRef.current) void run()
+    else setOutput({ ...IDLE, text: '按 Enter 开始翻译' })
   }, [invalidate, savePrefs, run, syncButtons])
 
   /* —— 语言快捷 chips：当前目标语言高亮；原文即该语言时禁用 —— */
@@ -340,12 +348,21 @@ export function App() {
   }, [invalidate, syncButtons])
 
   /* ── 设置驱动的语言/引擎/字号（等价原 applyPrefs） ── */
-  const applyPrefs = useCallback(() => {
+  const applyPrefs = useCallback((key) => {
     const kit = kitRef.current
     if (!kit) return
-    if (LANGS[kit.settings.srcLang]) setSrc(kit.settings.srcLang)
-    if (kit.settings.tgtLang !== 'auto' && LANGS[kit.settings.tgtLang]) setTgt(kit.settings.tgtLang)
-    if (['auto', 'google', 'mymemory'].includes(kit.settings.engine)) setEngine(kit.settings.engine)
+    if ((!key || key === 'srcLang') && LANGS[kit.settings.srcLang]) {
+      srcRef.current = kit.settings.srcLang
+      setSrc(srcRef.current)
+    }
+    if ((!key || key === 'tgtLang') && kit.settings.tgtLang !== 'auto' && LANGS[kit.settings.tgtLang]) {
+      tgtRef.current = kit.settings.tgtLang
+      setTgt(tgtRef.current)
+    }
+    if ((!key || key === 'engine') && ['auto', 'google', 'mymemory'].includes(kit.settings.engine)) {
+      engineRef.current = kit.settings.engine
+      setEngine(engineRef.current)
+    }
     document.documentElement.style.setProperty(
       '--translation-font',
       Math.max(14, Math.min(24, Number(kit.settings.resultFontSize) || 18)) + 'px',
@@ -396,7 +413,7 @@ export function App() {
     autoTranslateRef.current = !!kit.settings.autoTranslate
 
     let alive = true
-    void (async () => {
+    initializedRef.current = (async () => {
       try {
         await kit.ready
         if (!alive) return
@@ -428,15 +445,11 @@ export function App() {
         if (!alive) return
         if (saved.version !== 2 || !Array.isArray(saved.history))
           throw Error('翻译历史格式异常，原数据已保留')
-        setHistory(
-          saved.history.filter(
-            (h) =>
-              h &&
-              typeof h.source === 'string' &&
-              typeof h.text === 'string' &&
-              typeof h.id === 'string',
-          ),
+        historyRef.current = saved.history.filter(
+          (row) => row && typeof row.source === 'string' && typeof row.text === 'string' && typeof row.id === 'string',
         )
+        loadedRef.current = true
+        setHistory(historyRef.current)
         setLoaded(true)
       } catch (e) {
         if (!alive) return
@@ -444,7 +457,12 @@ export function App() {
         kitRef.current?.toast(e.message, 'error')
       }
     })()
-    return () => { alive = false; kit.destroy() }
+    return () => {
+      alive = false
+      requestRef.current++
+      clearTimeout(timerRef.current)
+      kit.destroy()
+    }
   }, [applyPrefs])
 
   /* onSettings：设置变化即时生效（等价原 kit.onSettings） */
@@ -458,20 +476,24 @@ export function App() {
         (key === 'srcLang' && srcRef.current !== kit.settings.srcLang) ||
         (key === 'tgtLang' && tgtRef.current !== kit.settings.tgtLang) ||
         (key === 'engine' && engineRef.current !== kit.settings.engine)
-      applyPrefs()
+      applyPrefs(key)
+      if (key === 'autoTranslate' && autoTranslateRef.current && !resultRef.current) {
+        inputChanged(false)
+      }
       if (loadedRef.current && changed) {
         invalidate()
+        detectedRef.current = ''
         setResult(null)
+        setOutput(queryValueRef.current.trim() ? { ...IDLE, text: '按 Enter 开始翻译' } : IDLE)
         syncButtons()
       }
     })
     kit.onMode((next) => { setQuickMode(next === 'quick'); syncButtons() })
-  }, [applyPrefs, invalidate, syncButtons])
+  }, [applyPrefs, invalidate, syncButtons, inputChanged])
 
   /* api.onEnter：快捷面板带入文本（等价原逻辑） */
   useEffect(() => {
-    api?.onEnter?.(async ({ payload }) => {
-      await stateRef.current.initialized
+    const offEnter = api?.onEnter?.(({ payload }) => {
       const text =
         typeof payload === 'string'
           ? payload
@@ -482,22 +504,16 @@ export function App() {
         setInput(text.slice(0, 10000))
         queryValueRef.current = text.slice(0, 10000)
         stateRef.current.inputChanged?.()
-        void stateRef.current.run?.()
+        if (!autoTranslateRef.current) void stateRef.current.run?.(true)
       }
     })
-    api?.onBeforeClose?.(async () => {
-      await stateRef.current.initialized
+    const offClose = api?.onBeforeClose?.(async () => {
       invalidate()
+      await initializedRef.current
       return preferenceQueueRef.current
     })
+    return () => { offEnter?.(); offClose?.() }
   }, [invalidate])
-
-  /* initialized promise（首次 ready 后 resolve；与原版等价的时序护栏） */
-  const initializedRef = useRef(Promise.resolve())
-  useEffect(() => {
-    initializedRef.current = kitRef.current?.ready ?? Promise.resolve()
-    stateRef.current.initialized = initializedRef.current
-  })
 
   /* —— 派生：历史过滤与按钮可用态 —— */
   const historySearch = quickMode ? '' : historyQuery.trim().toLowerCase()
@@ -517,8 +533,10 @@ export function App() {
   const bilingual = () => (result ? result.source + '\n\n' + result.text : '')
 
   const paste = async () => {
+    const previous = queryValueRef.current
     try {
       const text = await api.clipboard.readText()
+      if (previous !== queryValueRef.current || composing.current) return
       const clipped = String(text || '').slice(0, 10000)
       setInput(clipped)
       queryValueRef.current = clipped
@@ -607,11 +625,25 @@ export function App() {
               <textarea
                 id="input" ref={inputRef}
                 spellCheck="false"
-                placeholder="输入或粘贴文本，点击翻译"
+                placeholder={settings.autoTranslate ? '输入或粘贴文本，按 Enter 翻译' : '输入或粘贴文本，停顿后自动翻译'}
                 aria-label="待翻译文本"
                 maxLength="10000"
                 value={input}
-                onChange={(e) => { setInput(e.target.value); queryValueRef.current = e.target.value; inputChanged() }}
+                onCompositionStart={() => {
+                  composing.current = true
+                  inputChanged(false)
+                }}
+                onCompositionEnd={event => {
+                  composing.current = false
+                  queryValueRef.current = event.currentTarget.value
+                  inputChanged()
+                }}
+                onChange={event => {
+                  setInput(event.target.value)
+                  if (composing.current || event.nativeEvent.isComposing) return
+                  queryValueRef.current = event.target.value
+                  inputChanged()
+                }}
                 onKeyDown={(e) => {
                   if (
                     e.key === 'Enter' &&
@@ -619,7 +651,7 @@ export function App() {
                     !e.metaKey &&
                     !e.ctrlKey &&
                     !e.altKey &&
-                    !e.isComposing
+                    !composing.current && !e.nativeEvent.isComposing
                   ) {
                     e.preventDefault()
                     void run()
@@ -630,6 +662,8 @@ export function App() {
                 <span className="counter" id="counter">{input.length} / 10000</span>
                 <span className="spacer"></span>
                 <span id="detected">{output.detected}</span>
+                <Button id="translate" variant="primary" size="sm" title="立即翻译（Enter）"
+                  disabled={busy || !input.trim()} onClick={() => void run()}>翻译</Button>
               </div>
             </section>
             <section className="pane">
@@ -673,8 +707,7 @@ export function App() {
             </section>
           </div>
           <div className="actions">
-            <span className="hint" id="hint">{hint}</span>
-            <span className="grow"></span>
+            <span className="hint" id="hint">{hint || `${settings.autoTranslate ? '仅手动翻译' : '输入即翻译'} · Enter 翻译 · Shift+Enter 换行`}</span>
           </div>
         </section>
         <aside className="history" id="history" aria-label="翻译历史">

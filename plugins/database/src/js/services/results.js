@@ -165,6 +165,7 @@ export async function openTableData(node, conn, view = 'data', forceRefresh = fa
   if (!policy.browse) view = 'structure'
   captureVisibleGrid()
   const table = node.name || node.label, origin = node.origin || rt.workbench?.mode || 'shell'
+  if (rt.workbench?.mode === 'quick' && origin !== 'quick') { rt.ui.showLocalToast('请在桌面继续读取此控制台', 'warn'); return }
   const tableRef = { database: node.database || conn.database || '', schema: node.schema || '', table }
   const id = objectTabId(conn.id, tableRef.database, tableRef.schema, node.type || 'table', table, origin)
   let tab = getWorkspace().tabs.find((item) => item.id === id)

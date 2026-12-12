@@ -88,15 +88,31 @@ function openCardMenu(anchor, board) {
     item.onclick = () => { closeMenus(); run() }
     menu.append(item)
   }
+  showMenu(menu, anchor)
+}
+
+let menuEvents
+function showMenu(menu, anchor) {
   root.append(menu)
   const rect = anchor.getBoundingClientRect(), host = root.getBoundingClientRect()
   menu.style.left = `${Math.max(4, Math.min(rect.left - host.left, host.width - menu.offsetWidth - 6))}px`
   menu.style.top = `${rect.bottom - host.top + 4}px`
   menu.querySelector('button')?.focus({ preventScroll: true })
-  menu.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenus() } })
+  menuEvents = new AbortController()
+  document.addEventListener('pointerdown', event => {
+    if (!menu.contains(event.target)) closeMenus()
+  }, { capture: true, signal: menuEvents.signal })
+  menu.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return
+    event.stopPropagation()
+    closeMenus()
+    anchor.focus({ preventScroll: true })
+  })
 }
-function closeMenus() { for (const menu of root.querySelectorAll('.board-menu')) menu.remove() }
-document.addEventListener('pointerdown', event => { if (!event.target.closest?.('.board-menu, .board-more')) closeMenus() }, true)
+function closeMenus() {
+  menuEvents?.abort()
+  for (const menu of root.querySelectorAll('.board-menu')) menu.remove()
+}
 
 function render() {
   if (!store || !grid) return
@@ -395,11 +411,7 @@ function openMoreMenu(anchor) {
     item.onclick = () => { closeMenus(); run() }
     menu.append(item)
   }
-  root.append(menu)
-  const rect = anchor.getBoundingClientRect(), host = root.getBoundingClientRect()
-  menu.style.left = `${Math.max(4, Math.min(rect.left - host.left, host.width - menu.offsetWidth - 6))}px`
-  menu.style.top = `${rect.bottom - host.top + 4}px`
-  menu.querySelector('button')?.focus({ preventScroll: true })
+  showMenu(menu, anchor)
 }
 
 function buildDialogs() {

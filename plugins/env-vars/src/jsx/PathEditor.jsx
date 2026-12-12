@@ -34,9 +34,9 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
   }
   const save = async () => {
     setSaving(true)
-    await onSave(rows.filter(Boolean))
+    const saved = await onSave(rows.filter(Boolean))
     setSaving(false)
-    setDirty(false)
+    if (saved) setDirty(false)
   }
 
   return (
@@ -47,21 +47,21 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
           <p className="path-note">每行一条，按顺序拼接；{mac ? '保存即写入受管块中的 PATH 变量' : '保存即写入当前范围的 PATH 变量'}。</p>
         </div>
         <div className="path-head-actions">
-          {dirty && <Button variant="ghost" size="sm" onClick={() => { setRows(entries); setDirty(false) }}>还原</Button>}
+          {dirty && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setRows(entries); setDirty(false) }}>还原</Button>}
           <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? '保存中…' : '保存'}</Button>
         </div>
       </div>
       <div className="path-rows">
         {rows.map((entry, index) => (
-          <div className="path-row" key={`${entry}#${index}`} style={{ '--i': Math.min(index, 16) }}>
+          <div className="path-row" data-row-actions key={`${entry}#${index}`} style={{ '--i': Math.min(index, 16) }}>
             <span className="path-index mono">{index + 1}</span>
             <span className="path-entry mono" title={entry}>{entry}</span>
             <span className="path-row-actions pk-row-actions">
               {/* 上移/下移原本就是箭头符号，保留；删除是行内动作，换成共享垃圾桶，
                   三颗按钮宽度一致，长路径不会被挤成两行。 */}
-              <Button variant="ghost" size="sm" aria-label="上移" disabled={index === 0} onClick={() => move(index, -1)}>↑</Button>
-              <Button variant="ghost" size="sm" aria-label="下移" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>↓</Button>
-              <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除第 ${index + 1} 条`}
+              <Button variant="ghost" size="sm" aria-label="上移" disabled={saving || index === 0} onClick={() => move(index, -1)}>↑</Button>
+              <Button variant="ghost" size="sm" aria-label="下移" disabled={saving || index === rows.length - 1} onClick={() => move(index, 1)}>↓</Button>
+              <button type="button" disabled={saving} className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除第 ${index + 1} 条`}
                 title={`删除第 ${index + 1} 条`} onClick={() => remove(index)}
                 dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
             </span>
@@ -71,12 +71,12 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
       </div>
       <div className="path-add">
         <input
-          className="mono" value={draft} placeholder="/usr/local/bin" aria-label="新增 PATH 条目"
+          className="mono" value={draft} disabled={saving} placeholder="/usr/local/bin" aria-label="新增 PATH 条目"
           data-input-context="editor"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add() } }}
         />
-        <Button size="sm" onClick={add}>添加</Button>
+        <Button size="sm" disabled={saving} onClick={add}>添加</Button>
       </div>
       {mac && sources?.length ? (
         <div className="path-sources">

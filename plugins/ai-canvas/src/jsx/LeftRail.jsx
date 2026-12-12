@@ -3,12 +3,14 @@
  * 窄条常驻：节点库（仅悬停该按钮浮出面板）/ 添加节点 / 图片素材 / 设置。
  * 每个按钮 hover 即时浮出功能名（零延迟 CSS 提示）；悬停其他按钮时节点库面板收起。
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { listNodeDefs, groupNodeDefs } from '../js/nodeRegistry.mjs'
 
 export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettings, view }) {
   const [peek, setPeek] = useState(false)
   const closeTimer = useRef(0)
+  const hovered = useRef(false)
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
   const groups = groupNodeDefs(listNodeDefs())
 
   // 移出轨道时留一点宽限：滑到浮层要跨过间隙，立即关闭会"够不着"
@@ -29,8 +31,14 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
     <div className={`ac-rail ${peek ? 'ac-rail-peek' : ''}`}
       onMouseLeave={scheduleClose}>
       <div className="ac-rail-strip" role="navigation" aria-label="画布工具轨道">
-        <button type="button" className="ac-rail-btn"
-          onMouseEnter={cancelClose} onClick={() => setPeek(p => !p)}>
+        <button type="button" className="ac-rail-btn" aria-expanded={peek}
+          onMouseEnter={() => { hovered.current = !peek; cancelClose() }}
+          onClick={() => {
+            if (!peek || hovered.current) cancelClose()
+            else closeNow()
+            hovered.current = false
+          }}
+          onKeyDown={event => { if (event.key === 'Escape' && peek) { event.stopPropagation(); closeNow() } }}>
           <span aria-hidden>✧</span>
           <span className="ac-rail-tip">节点库</span>
         </button>

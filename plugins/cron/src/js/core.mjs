@@ -41,43 +41,27 @@ export function parseField(source, domain) {
     const slash = chunk.indexOf("/");
     if (slash !== -1) {
       body = chunk.slice(0, slash);
-      step = Number(chunk.slice(slash + 1));
-      if (!Number.isInteger(step) || step < 1) throw new Error(`${domain.label}域步进非法：${chunk}`);
+      const stride = chunk.slice(slash + 1);
+      step = Number(stride);
+      if (!body || !/^\d+$/.test(stride) || !Number.isSafeInteger(step) || step < 1) throw new Error(`${domain.label}域步进非法：${chunk}`);
     }
-    const range = parseRange(body, domain);
-    if (slash === -1 && range.length === 2 && range[0] <= range[1]) {
-      // 单值（无步进无范围）
-      if (body !== "*" && !body.includes("-")) {
-        values.add(range[0]);
-        continue;
-      }
-    }
-    if (body === "*" && slash === -1) {
-      for (let v = domain.min; v <= domain.max; v++) values.add(v);
-      continue;
-    }
-    const [from, to] = range;
-    const upper = body === "*" ? domain.max : to;
-    for (let v = from; v <= upper; v += step) values.add(normalizeWeek(v, domain));
-    if (body !== "*") {
-      // 修正区间端点含 7（周日）折叠
-      if (domain.key === "week" && to === 7 && from <= 7) values.add(0);
-    }
+    const [from, to] = parseRange(body, domain);
+    for (let value = from; value <= to; value += step) values.add(normalizeWeek(value, domain));
   }
   if (!values.size) throw new Error(`${domain.label}域没有可用值：${text}`);
-  for (const v of values)
-    if (v < domain.min || v > domain.max) throw new Error(`${domain.label}域超出范围：${v}`);
   return values;
 }
 
 function parseRange(body, domain) {
   const resolveToken = (token) => {
     if (token === "*" || token === "") return null;
-    if (/^\d+$/.test(token)) return Number(token);
-    if (domain.names) {
-      const named = domain.names[token];
-      if (named !== undefined) return named;
+    if (/^\d+$/.test(token)) {
+      const value = Number(token);
+      const maximum = domain.key === 'week' ? 7 : domain.max;
+      if (value < domain.min || value > maximum) throw new Error(`${domain.label}域超出范围：${token}`);
+      return value;
     }
+    if (domain.names && Object.hasOwn(domain.names, token)) return domain.names[token];
     throw new Error(`${domain.label}域无法识别：${token}`);
   };
   if (body === "*") return [domain.min, domain.max];
@@ -89,7 +73,7 @@ function parseRange(body, domain) {
   const from = resolveToken(body.slice(0, dash));
   const to = resolveToken(body.slice(dash + 1));
   if (from == null || to == null) throw new Error(`${domain.label}域范围不完整：${body}`);
-  if (domain.key !== "week" && from > to) throw new Error(`${domain.label}域范围倒置：${body}`);
+  if (from > to) throw new Error(`${domain.label}域范围倒置：${body}`);
   return [from, to];
 }
 
@@ -98,11 +82,17 @@ function normalizeWeek(v, domain) {
   return v;
 }
 
+export function expandExpression(source, withSeconds = false) {
+  const text = String(source ?? "").trim();
+  const macro = MACROS[text.toLowerCase()];
+  if (typeof macro !== 'string') return text;
+  return withSeconds ? `0 ${macro}` : macro;
+}
+
 /** 解析完整表达式；withSeconds 时第一域为秒；出错时报出第几个域与问题 */
 export function parseExpression(source, { withSeconds = false } = {}) {
-  const text = String(source ?? "").trim();
+  const text = expandExpression(source, withSeconds);
   if (!text) throw new Error("表达式为空");
-  if (MACROS[text.toLowerCase()]) return parseExpression(MACROS[text.toLowerCase()], { withSeconds });
   const parts = text.split(/\s+/);
   const expected = withSeconds ? 6 : 5;
   if (parts.length !== expected)
@@ -263,9 +253,11 @@ export function describe(schedule) {
   let timeText;
   const hourStep = stepSpan(hour, 0, 23);
   const minuteStep = stepSpan(minute, 0, 59);
-  if (hourStep && minuteArr.length === 60) timeText = hourStep === "每小时" ? "每小时" : `每 ${hourStep} 小时`;
-  else if (minuteStep && hourArr.length === 24) timeText = minuteStep === "每分钟" ? "每分钟" : `每 ${minuteStep} 分钟`;
-  else if (hourArr.length === 24) timeText = "每小时";
+  const everyMinute = hourArr.length === 24 && minuteArr.length === 60;
+  if (everyMinute) timeText = "每分钟";
+  else if (hourStep && minuteArr.length === 60) timeText = `每 ${hourStep} 小时内的每分钟`;
+  else if (minuteStep && hourArr.length === 24) timeText = `每 ${minuteStep} 分钟`;
+  else if (hourArr.length === 24) timeText = minuteArr.length === 1 && minuteArr[0] === 0 ? "每小时" : `每小时第 ${minuteArr.join("、")} 分钟`;
   else {
     const hh = (h) => String(h).padStart(2, "0");
     const mm = (m) => String(m).padStart(2, "0");
@@ -282,8 +274,12 @@ export function describe(schedule) {
     if (!segs.length && !monthSeg) timeText = "每天 " + timeText;
   }
   const secArr = list(second);
-  if (s && !isWildcard(second, 0, 59) && !(secArr.length === 1 && secArr[0] === 0))
-    timeText += ` 第 ${secArr.slice(0, 4).join("、")} 秒`;
+  if (s && !(secArr.length === 1 && secArr[0] === 0)) {
+    const secondStep = stepSpan(second, 0, 59);
+    if (secArr.length === 60) timeText = everyMinute ? '每秒' : `${timeText} 内每秒`;
+    else if (secondStep) timeText = `${everyMinute ? '' : timeText + ' 内'}每 ${secondStep} 秒`;
+    else timeText += ` 第 ${secArr.join('、')} 秒`;
+  }
   segs.push(timeText);
   return segs.join(" · ") || schedule.raw;
 }
@@ -296,7 +292,7 @@ function stepSpan(set, min, max) {
   const diff = arr[1] - arr[0];
   if (diff <= 1) return null;
   for (let k = 2; k < arr.length; k++) if (arr[k] - arr[k - 1] !== diff) return null;
-  if (arr[0] !== min || arr[arr.length - 1] > max) return null;
+  if (arr[0] !== min || arr[arr.length - 1] + diff <= max) return null;
   return String(diff);
 }
 
@@ -359,16 +355,13 @@ export const FIELD_CHIPS = {
   ],
 };
 
-/** crontab 行解析：支持宏与注释、环境行 */
+/** crontab 行解析：保留域里的 # 供语法检查，只去掉空白分隔的行尾说明。 */
 export function parseCrontabLine(line) {
-  const text = line.trim();
+  const text = line.trim().split(/\s+#/, 1)[0];
   if (!text || text.startsWith("#")) return null;
-  if (text.startsWith("@")) {
-    const macro = MACROS[text.toLowerCase()];
-    if (!macro) throw new Error(`未知宏：${text}`);
-    return macro;
-  }
-  return text;
+  const expanded = expandExpression(text);
+  if (expanded.startsWith('@')) throw new Error(`未知宏：${text}`);
+  return expanded;
 }
 
 /** 把解析出的调度格式化回标准 5/6 域表达式 */

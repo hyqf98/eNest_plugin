@@ -107,7 +107,7 @@ export function ExportPanel(props: ExportPanelProps) {
       <div className="ve-export-note">
         {!status.ffmpeg && <p>没有检测到 ffmpeg，使用内置导出，速度较慢。</p>}
         {willFastCopy
-          ? <p>这次剪辑只是裁剪和删除，会直接复制原始画面：几秒完成，画质不变。切口处可能有零点几秒的偏差。</p>
+          ? <p>优先复制原始画面。切口不在关键帧时，会重新编码以保留准确的起点。</p>
           : <p>成片约 {formatDuration(duration)}。</p>}
       </div>
 

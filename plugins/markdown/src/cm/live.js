@@ -1,18 +1,42 @@
-import { EditorState, StateEffect, StateField } from '@codemirror/state'
+import { EditorSelection, EditorState, StateEffect, StateField, Transaction } from '@codemirror/state'
 import { EditorView, ViewPlugin, highlightActiveLine, keymap } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { defaultKeymap, history, historyKeymap, indentWithTab, invertedEffects } from '@codemirror/commands'
+import { deleteMarkupBackward, insertNewlineContinueMarkup, insertNewlineContinueMarkupCommand, markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
+import { getSearchQuery, highlightSelectionMatches, SearchQuery, searchKeymap, setSearchQuery } from '@codemirror/search'
 import { createInlinePlugin, inlineMarkdownSyntax } from './inlineDecorations.js'
 import { initialLiveState, liveField, setComposing, setEditorFocus, setLiveOpts, toggleLive } from './liveBlocks.js'
-import { parseBlocks } from './blocks.js'
+import { blockAt, parseBlocks } from './blocks.js'
+import { fenceOpening } from './clickMap.js'
 import { blockPointerSelection } from './blockWidgets.js'
-import { tableNavigationKeymap } from './tableUI.js'
+import { tableNavigationKeymap, tableSelection } from './tableUI.js'
 import { changedText } from '../js/textChange.js'
-import { wrapSelection, toggleLinePrefix, insertBlock, FENCE_TEXT, TABLE_TEXT, LINK_TEXT, IMAGE_TEXT } from './formatOps.js'
+import { formatGroups } from './formatOps.js'
 
 const listeners = new WeakMap()
+const historySelection = StateEffect.define({ map: (selection, changes) => changes.empty ? selection : undefined })
+const preserveEditSelection = invertedEffects.of(transaction => {
+  if (!transaction.docChanged || transaction.annotation(tableSelection)) return []
+  const saved = transaction.effects.find(effect => effect.is(historySelection))?.value
+  if (saved) {
+    const target = saved.reverse ?? EditorSelection.single(saved.target.map(transaction.changes.invertedDesc, 1).main.to)
+    return [historySelection.of({ target, reverse: saved.target })]
+  }
+  const target = transaction.startState.selection
+  if (transaction.isUserEvent('input.format')) return [historySelection.of({ target, reverse: transaction.newSelection })]
+  if (target.ranges.length === 1 && !target.main.empty && (transaction.isUserEvent('input.type') || transaction.isUserEvent('input.paste'))) {
+    return [historySelection.of({ target })]
+  }
+  return []
+})
+
+const restoreEditSelection = EditorView.updateListener.of(({ view, transactions }) => {
+  const last = transactions.at(-1)
+  const saved = last?.effects.find(effect => effect.is(historySelection))?.value
+  if (!saved || view.state !== last.state || saved.target.eq(view.state.selection, true)) return
+  view.dispatch({ selection: saved.target, annotations: Transaction.addToHistory.of(false), scrollIntoView: true })
+})
+
 const setTypewriterEffect = StateEffect.define()
 const typewriterField = StateField.define({
   create: () => false,
@@ -29,13 +53,13 @@ export function setTypewriter(view, enabled) {
 const typewriterScroll = ViewPlugin.fromClass(class {
   update(update) {
     const { view } = update
-    if (!update.selectionSet && !update.docChanged) return
-    if (!view.state.field(typewriterField) || !view.hasFocus || !view.state.selection.main.empty) return
+    if (!update.selectionSet && !update.docChanged && update.startState.field(typewriterField) === update.state.field(typewriterField)) return
+    if (!view.state.field(typewriterField) || !view.state.selection.main.empty) return
     if (update.transactions.some(transaction => transaction.isUserEvent('select.pointer'))) return
     view.requestMeasure({
       key: this,
       read(editor) {
-        if (!editor.hasFocus || editor.composing || !editor.state.field(typewriterField)) return 0
+        if (!editor.hasFocus || editor.composing || !editor.state.selection.main.empty || !editor.state.field(typewriterField)) return 0
         const caret = editor.coordsAtPos(editor.state.selection.main.head, editor.state.selection.main.assoc || 1)
         if (!caret) return 0
         const viewport = editor.scrollDOM.getBoundingClientRect()
@@ -64,37 +88,72 @@ const compositionGuard = ViewPlugin.fromClass(class {
   }
 } })
 
+const continueList = insertNewlineContinueMarkupCommand({ nonTightLists: false })
+
+function enterMarkdown(view) {
+  const { state } = view
+  const { config, blocks } = state.field(liveField)
+  if (state.readOnly || config.composing || view.compositionStarted) return false
+  if (!config.enabled) return insertNewlineContinueMarkup(view)
+  const { main, ranges } = state.selection
+  if (!main.empty || ranges.length !== 1) return continueList(view)
+  const line = state.doc.lineAt(main.head)
+  const block = blockAt(blocks, main.head)
+  if (line.to === main.head && block?.type === 'quote' && /^ {0,3}(?:>[ \t]*)+$/.test(line.text)) {
+    const start = line.text.lastIndexOf('>')
+    const from = line.from + (line.text.slice(0, start).trim() ? start : 0)
+    view.dispatch({ changes: { from, to: line.to }, selection: { anchor: from }, scrollIntoView: true, userEvent: 'input' })
+    return true
+  }
+  if (block?.incomplete && block.from === line.from && line.to === main.head) {
+    const marker = block.type === 'math' ? '$$' : block.type === 'fence' && fenceOpening(line.text)?.marker
+    if (marker) {
+      const indent = line.text.slice(0, line.text.indexOf(marker))
+      const insert = `\n${indent}\n${indent}${marker}`
+      view.dispatch({ changes: { from: line.to, insert }, selection: { anchor: line.to + 1 + indent.length }, scrollIntoView: true, userEvent: 'input' })
+      return true
+    }
+  }
+  return continueList(view)
+}
+
 const formatKeymap = [
-  { key: 'Mod-b', run: view => wrapSelection(view, '**') },
-  { key: 'Mod-i', run: view => wrapSelection(view, '*') },
-  { key: 'Mod-e', run: view => wrapSelection(view, '`') },
-  { key: 'Mod-k', run: view => insertBlock(view, LINK_TEXT, 1) },
-  { key: 'Mod-Shift-k', run: view => insertBlock(view, IMAGE_TEXT, 2) },
-  { key: 'Mod-Shift-l', run: view => insertBlock(view, FENCE_TEXT, 4) },
-  { key: 'Mod-Shift-g', run: view => insertBlock(view, TABLE_TEXT, 2) },
-  { key: 'Mod-Shift-7', run: view => toggleLinePrefix(view, '- [ ] ') },
-  { key: 'Mod-Shift-8', run: view => toggleLinePrefix(view, '- ') },
-  { key: 'Mod-Shift-9', run: view => toggleLinePrefix(view, '1. ') },
-  { key: 'Mod-Shift-u', run: view => toggleLinePrefix(view, '> ') },
-  ...[1, 2, 3, 4, 5, 6].map(level => ({ key: `Mod-${level}`, run: view => toggleLinePrefix(view, '#'.repeat(level) + ' ') })),
+  ...formatGroups.flat(),
+  { key: 'Enter', run: enterMarkdown },
+  { key: 'Backspace', run: deleteMarkupBackward },
   { key: 'Mod-/', run: view => toggleLive(view) }
 ]
 
-const searchPanelTheme = EditorView.baseTheme({
-  '.cm-panel.cm-search': { padding: '8px 10px', background: 'var(--surface, #fff)', borderTop: '1px solid var(--border, #ddd)', fontFamily: 'var(--font, inherit)', fontSize: '12.5px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 8px' },
-  '.cm-panel.cm-search input[type=text], .cm-panel.cm-search button': { padding: '4px 8px', border: '1px solid var(--border, #ddd)', borderRadius: '7px', background: 'var(--bg, #fafafa)', color: 'var(--text, #222)' },
-  '.cm-searchMatch': { background: 'color-mix(in srgb, var(--accent, #3b82f6) 25%, transparent)' },
-  '.cm-searchMatch-selected': { outline: '1px solid var(--accent, #3b82f6)' }
+const searchLabels = EditorState.phrases.of({
+  Find: '查找', Replace: '替换为', next: '下一个', previous: '上一个', all: '全选',
+  'match case': '区分大小写', regexp: '正则表达式', 'by word': '全词',
+  replace: '替换', 'replace all': '全部替换', close: '关闭',
+  'current match': '当前匹配', 'on line': '所在行',
+})
+
+const searchInput = ViewPlugin.define(view => {
+  const commit = event => {
+    const input = event.target
+    if (event.isComposing || !input.matches?.('.cm-panel.cm-search input:is([name=search], [name=replace])')) return
+    const previous = getSearchQuery(view.state)
+    if (previous[input.name] === input.value) return
+    const query = new SearchQuery({ ...previous, [input.name]: input.value })
+    view.dispatch({ effects: setSearchQuery.of(query) })
+  }
+  const controller = new AbortController()
+  view.dom.addEventListener('input', commit, { signal: controller.signal })
+  view.dom.addEventListener('compositionend', commit, { signal: controller.signal })
+  return { destroy: () => controller.abort() }
 })
 
 function createState(doc, { opts, live = true, typewriter = false, editing = false, selection } = {}) {
   return EditorState.create({
     doc, selection,
     extensions: [
-      history(), highlightSelectionMatches(), highlightActiveLine(),
-      markdown({ base: markdownLanguage, extensions: [inlineMarkdownSyntax], codeLanguages: languages }),
+      history(), preserveEditSelection, highlightSelectionMatches(), highlightActiveLine(),
+      markdown({ base: markdownLanguage, extensions: [inlineMarkdownSyntax], codeLanguages: languages, addKeymap: false }),
       keymap.of([...tableNavigationKeymap, ...formatKeymap, ...historyKeymap, ...searchKeymap, ...defaultKeymap, indentWithTab]),
-      EditorView.lineWrapping, searchPanelTheme, blockPointerSelection,
+      EditorView.lineWrapping, searchLabels, searchInput, blockPointerSelection,
       liveField.init(state => initialLiveState(state, opts, live, editing)),
       createInlinePlugin(liveField),
       typewriterField.init(() => typewriter), typewriterScroll, compositionGuard,
@@ -107,6 +166,7 @@ function createState(doc, { opts, live = true, typewriter = false, editing = fal
         const enabled = update.state.field(liveField).config.enabled
         if (enabled !== update.startState.field(liveField).config.enabled) setup.onLiveChange?.(enabled)
       }),
+      restoreEditSelection,
       EditorView.contentAttributes.of({ spellcheck: 'false', id: 'write', 'aria-label': 'Markdown 正文', 'aria-multiline': 'true' }),
       EditorView.editorAttributes.from(liveField, field => ({ 'data-md-source': field.config.enabled ? 'off' : 'on' })),
       EditorView.theme({ '&': { height: '100%' }, '.cm-scroller': { fontFamily: 'inherit' }, '.cm-activeLine': { backgroundColor: 'transparent' } })

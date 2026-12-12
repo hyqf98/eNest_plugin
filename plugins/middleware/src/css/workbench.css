@@ -116,6 +116,11 @@ body[data-mode='quick'] .msg-viewer { position: absolute; inset: 0; z-index: 5; 
 @media (max-height: 420px) {
   .msg-viewer { position: absolute; inset: 0; z-index: 5; border: 0; }
   .live-bar { max-block-size: 26%; }
+  .query-toolbar { max-block-size: 49%; overflow: auto; padding-block: 4px; }
+  .query-primary, .query-options { gap: 4px; }
+  .query-options { padding-block-start: 4px; }
+  .msg-split { min-block-size: 64px; }
+  .page > .request-status { padding-block: 2px; }
 }
 
 .publish-form { padding: 8px var(--mw-pad); }

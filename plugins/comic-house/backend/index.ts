@@ -788,6 +788,7 @@ interface SourceInstance {
 interface SourceMeta { key: string; name: string; version: string; enabled: boolean; url?: string; installedAt: number; updatedAt: number; adult?: boolean }
 
 let sourcesIndex: SourceMeta[] | null = null
+let sourceWrites = Promise.resolve()
 const instances = new Map<string, SourceInstance>()
 
 async function loadSourcesIndex(): Promise<SourceMeta[]> {
@@ -796,8 +797,9 @@ async function loadSourcesIndex(): Promise<SourceMeta[]> {
   sourcesIndex = Array.isArray(stored) ? stored as SourceMeta[] : []
   return sourcesIndex
 }
-async function saveSourcesIndex(): Promise<void> {
-  await storageSet('sources.index', sourcesIndex ?? [])
+async function saveSourcesIndex(next: SourceMeta[]): Promise<void> {
+  await storageSet('sources.index', next)
+  sourcesIndex = next
 }
 async function loadSourceScript(key: string): Promise<string | null> {
   const value = await storageGet(`source.${key}`)
@@ -1251,11 +1253,10 @@ async function installScript(script: string, nameHint: string, url: string, upda
   const existing = index.find(s => s.key === key)
   if (existing && !updateKey) throw new Error(`数据源「${name}」已安装（key: ${key}）`)
   const meta: SourceMeta = existing
-    ? { ...existing, name: name || existing.name, version, url: url || existing.url, updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
-    : { key, name: name || nameHint || key, version, url: url || undefined, enabled: true, installedAt: Date.now(), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
-  if (!existing) index.push(meta)
+    ? { ...existing, name: name || existing.name, version, ...(url && { url }), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
+    : { key, name: name || nameHint || key, version, ...(url && { url }), enabled: true, installedAt: Date.now(), updatedAt: Date.now(), adult: ADULT_KEYS.has(key) }
   await storageSet(`source.${key}`, script)
-  await saveSourcesIndex()
+  await saveSourcesIndex(existing ? index.map(item => item.key === key ? meta : item) : [...index, meta])
   instances.set(key, probe)
   return meta
 }
@@ -1326,9 +1327,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const index = await loadSourcesIndex()
     const meta = index.find(s => s.key === String(key))
     if (!meta) throw new Error(`未安装数据源：${String(key)}`)
-    meta.enabled = Boolean(enabled)
-    await saveSourcesIndex()
-    if (!meta.enabled) instances.delete(String(key))
+    await saveSourcesIndex(index.map(item => item === meta ? { ...item, enabled: Boolean(enabled) } : item))
+    if (!enabled) instances.delete(String(key))
     return { ok: true }
   },
   'sources.remove': async ([key]) => {
@@ -1336,8 +1336,7 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
     const index = await loadSourcesIndex()
     const meta = index.find(s => s.key === k)
     if (!meta) throw new Error(`未安装数据源：${k}`)
-    sourcesIndex = index.filter(s => s.key !== k)
-    await saveSourcesIndex()
+    await saveSourcesIndex(index.filter(s => s.key !== k))
     instances.delete(k)
     // 宿主后端通道只提供 storage.get/set（无 remove），且 serializeJson 拒绝 null；
     // 用空串占位表示已删除，loadSourceScript 会判定为空脚本。
@@ -1911,6 +1910,11 @@ port.on('message', ({ data: request }) => {
     if (!owner || request.pluginId !== owner) throw new Error('Invalid backend owner')
     const handler = methods[request.method!]
     if (!handler) throw new Error(`Unknown backend method: ${request.method}`)
+    if (/^sources\.(list|install\w+|setEnabled|remove|update)$/.test(request.method!)) {
+      const operation = sourceWrites.then(() => handler(request.args ?? []))
+      sourceWrites = operation.then(() => undefined, () => undefined)
+      return operation
+    }
     return handler(request.args ?? [])
   })().then(
     data => port.postMessage({ id: request.id, ok: true, data }),

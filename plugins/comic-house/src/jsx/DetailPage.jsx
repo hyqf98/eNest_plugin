@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
@@ -12,9 +12,11 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
   const [descOpen, setDescOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [readingEp, setReadingEp] = useState('')
+  const [reading, setReading] = useState(null)
+  const readingEp = reading?.epId ?? ''
   const [cacheState, setCacheState] = useState({ cachedChapters: [], busy: false, progress: null })
   const [faved, setFaved] = useState(false)
+  const detailRequest = useRef(0)
 
   useEffect(() => {
     void isFavorited(sourceKey, comicId).then(setFaved).catch(() => {})
@@ -32,15 +34,21 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
   }
 
   const reloadInfo = useCallback(async () => {
+    const request = ++detailRequest.current
     setLoading(true); setError(''); setInfo(null); setCover(''); setDescOpen(false)
     try {
-      const details = await call('comic.info', [sourceKey, comicId])
+      const [details, progress] = await Promise.all([call('comic.info', [sourceKey, comicId]), loadProgress()])
+      if (request !== detailRequest.current) return
+      setReading(progress[`${sourceKey}::${comicId}`])
       setInfo(details)
       setLoading(false)
+      if (details?.title) void saveHistoryEntry({ sourceKey, comicId, title: details.title }).catch(() => {})
       if (details?.cover) {
-        try { setCover(await loadImage(sourceKey, details.cover, comicId)) } catch { /* 封面失败不阻塞 */ }
+        const image = await loadImage(sourceKey, details.cover, comicId).catch(() => '')
+        if (request === detailRequest.current) setCover(image)
       }
     } catch (e) {
+      if (request !== detailRequest.current) return
       notifyError(e)
       setError('详情加载失败')
       setLoading(false)
@@ -50,23 +58,11 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
   useEffect(() => {
     let alive = true
     void reloadInfo()
-    // 历史留痕 + 进度恢复
-    void saveHistoryEntry({
-      sourceKey,
-      comicId,
-      title: '',
-      cover: '',
-      sourceName: '',
-    }).catch(() => {})
-    loadProgress().then(
-      all => { if (alive) setReadingEp(all[`${sourceKey}::${comicId}`]?.epId ?? '') },
-      () => { /* ignore */ }
-    )
     call('cache.status', [sourceKey, comicId]).then(
       s => { if (alive) setCacheState(prev => ({ ...prev, cachedChapters: s?.chapters ?? [] })) },
       () => { /* ignore */ }
     )
-    return () => { alive = false }
+    return () => { alive = false; detailRequest.current++ }
   }, [sourceKey, comicId, reloadInfo])
 
   // 缓存进度事件（cache.comic / cache.chapter 推送）
@@ -87,19 +83,9 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
     return () => enest?.off?.('backend.event', onEvent)
   }, [sourceKey, comicId])
 
-  const read = async (epId) => {
+  const read = (epId, resumePage = 1) => {
     if (!info) return
-    const chapter = info.chapters.find(c => c.id === epId)
-    await saveHistoryEntry({
-      sourceKey,
-      comicId,
-      title: info.title,
-      cover,
-      sourceName: '',
-      lastEpId: epId,
-      lastEpTitle: chapter?.title ?? epId,
-    })
-    onRead(epId, info)
+    onRead(epId, { ...info, resumePage })
   }
 
   const cacheComic = async () => {
@@ -166,7 +152,7 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
                   {faved ? '♥ 已收藏' : '♡ 收藏'}
                 </button>
                 {info.chapters.length > 0 && (
-                  <button className="pk-btn pk-btn-sm" onClick={() => void read(readingEp || info.chapters[0].id)}>
+                  <button className="pk-btn pk-btn-sm" onClick={() => read(readingEp || info.chapters[0].id, reading?.page)}>
                     {readingEp ? '继续阅读' : '开始阅读'}
                   </button>
                 )}
