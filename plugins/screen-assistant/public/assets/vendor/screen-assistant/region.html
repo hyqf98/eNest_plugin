@@ -8,9 +8,8 @@
   <script type="module" src="region.js"></script>
 </head>
 <body>
-  <img id="background" alt="当前屏幕">
+  <img id="background" alt="当前屏幕" hidden>
   <div id="selection">
-    <div id="selection-live"><video id="live" muted playsinline autoplay></video></div>
     <canvas id="ink"></canvas>
     <!-- 文字编辑：透明输入框只显示光标与正在输入的文字，底色完全透出底图，
          不再是一块黑框。输入框尺寸随文字自动收放，提交后由画布接管显示。 -->
@@ -83,6 +82,9 @@
       <span id="confirm-label">确定</span>
     </button>
   </div>
-  <div id="hint">拖动框选 · 松手后可标注 · Enter 确认</div>
+  <div id="hint">
+    <span id="hint-text">拖动框选 · 松手后可标注 · Enter 确认</span>
+    <button type="button" id="exit" aria-label="取消选区">取消</button>
+  </div>
 </body>
 </html>

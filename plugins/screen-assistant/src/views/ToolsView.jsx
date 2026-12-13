@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon.jsx'
 import { Empty } from '../components/Empty.jsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import { host } from '../lib/env.js'
-import { base64ToBytes, blobToDataUrl, canvasToBlob, fileToDataUrl, mimeForExtension, writeBlob } from '../lib/files.js'
+import { base64ToBytes, blobToDataUrl, canvasToBlob, copyImage, fileToDataUrl, mimeForExtension, writeBlob } from '../lib/files.js'
 import { getThumb } from '../lib/assets.js'
 import { thumbFromImage } from '../lib/media.js'
 import { formatBytes, stampName } from '../lib/format.js'
@@ -438,7 +438,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
   const copyResult = async () => {
     if (!result) return
-    try { await host.clipboard.writeImage(result.dataUrl); toast('已复制', 'success') } catch (error) { toast(error.message, 'error') }
+    try { await copyImage(result.dataUrl, result, '请导出图片或缩小后再复制'); toast('已复制', 'success') } catch (error) { toast(error.message, 'error') }
   }
 
   const pinResult = () => {
@@ -560,8 +560,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   const hasItems = queue.length > 0
 
   return (
-    <div className="sa-tools">
-      <aside className="sa-tools-queue" aria-label="图片队列">
+    <div className="sa-tools" data-empty={!hasItems}>
+      {hasItems && <aside className="sa-tools-queue" aria-label="图片队列">
         {queue.map(item => (
           <div
             key={item.id}
@@ -574,10 +574,10 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             onKeyDown={event => { if (event.key === 'Enter') setActiveId(item.id) }}
           >
             <img src={item.thumb} alt={item.name} />
-            <button type="button" className="remove" aria-label="移出队列" onClick={event => { event.stopPropagation(); removeItem(item.id) }}>×</button>
+            <button type="button" className="remove" aria-label="移出队列" title="移出队列" onClick={event => { event.stopPropagation(); removeItem(item.id) }}><Icon name="close" /></button>
           </div>
         ))}
-      </aside>
+      </aside>}
 
       <section
         className="sa-tools-board"
@@ -589,10 +589,11 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         {!hasItems ? (
           <div className="sa-tools-drop" data-dragging={dropActive}>
             <Icon name="image" />
-            <span>拖入图片，或选择文件</span>
+            <span>将图片拖到这里</span>
             <div className="sa-inline-actions">
-              <button type="button" className="pk-btn pk-btn-primary" onClick={pickFiles}>选择图片</button>
-              <button type="button" className="pk-btn" onClick={paste}>粘贴</button>
+              <button type="button" className="pk-btn pk-btn-primary" disabled={locked} onClick={pickFiles}><Icon name="folder" />选择图片</button>
+              <button type="button" className="pk-btn" disabled={locked} onClick={pickFromLibrary}><Icon name="library" />媒体库</button>
+              <button type="button" className="pk-btn" disabled={locked} onClick={paste}><Icon name="clipboard" />粘贴</button>
             </div>
           </div>
         ) : active ? (
@@ -623,8 +624,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         />
       </section>
 
-      <aside className="sa-tools-panel" aria-label="图片工具">
-        {!active ? <div className="pk-empty-state"><strong className="pk-empty-title">请先添加图片</strong></div> : (
+      {hasItems && <aside className="sa-tools-panel" aria-label="图片工具">
+        {!active ? <div className="pk-empty-state"><strong className="pk-empty-title">请从队列选择图片</strong></div> : (
           <>
             <div className="sa-tool-grid" role="tablist" aria-label="工具">
               {TOOLS.map(entry => (
@@ -820,10 +821,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             </div>
           </>
         )}
-      </aside>
-      {/* 右下角悬浮的添加入口：放在容器上而不是预览区里，避免被预览区的 overflow 裁掉。
-          点击展开两项来源：本地文件与媒体库历史。 */}
-      <DropdownMenu modal={false}>
+      </aside>}
+      {hasItems && <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" className="pk-iconbtn pk-iconbtn--floating" title="添加图片" aria-label="添加图片" disabled={locked}>
             <Icon name="plus" />
@@ -831,19 +830,19 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" aria-label="添加图片">
           <DropdownMenuItem onSelect={pickFiles}>
-            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-icon"><Icon name="folder" /></span>
             <span className="pk-menu-label">从文件选择</span>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={pickFromLibrary}>
-            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-icon"><Icon name="library" /></span>
             <span className="pk-menu-label">从媒体库选择</span>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={paste}>
-            <span className="pk-menu-check" aria-hidden="true" />
+            <span className="pk-menu-icon"><Icon name="clipboard" /></span>
             <span className="pk-menu-label">从剪贴板粘贴</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </div>
   )
 }

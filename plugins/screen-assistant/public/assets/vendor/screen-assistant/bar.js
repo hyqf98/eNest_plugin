@@ -2,6 +2,13 @@
 import { projectRect, rasterSize, sameDisplay } from './geometry.js'
 
 const api = window.enestAux
+const ownerAttached = new Promise(resolve => {
+  const detach = api.onMessage(message => {
+    if (message?.type !== 'attached') return
+    detach()
+    resolve()
+  })
+})
 const context = await api.getContext()
 const data = context.data || {}
 const mode = data.mode
@@ -24,6 +31,8 @@ const buttons = {
 }
 
 const CHUNK = 512 * 1024
+const CHUNK_INTERVAL_MS = 80
+const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 let frameWidth = 0, frameHeight = 0, frameCrop = null
 let cropW = 0, cropH = 0, maxHeight = 0
@@ -44,8 +53,10 @@ let sequence = 0
 let writtenBytes = 0
 let pendingBytes = 0
 let writeChain = Promise.resolve()
-const acks = new Map()
-let savedResolve = null
+const transfer = new AbortController()
+let nextChunkAt = 0
+let pendingReply = null
+let committing = false
 let recorderStopped = null
 let longshot = null
 let loopId = 0
@@ -101,18 +112,50 @@ function drawCropFrame() {
   } catch (error) { endCapture(error); return false }
 }
 
-function waitAck(sequenceId) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { acks.delete(sequenceId); reject(new Error('文件写入确认超时')) }, 12000)
-    acks.set(sequenceId, () => { clearTimeout(timer); resolve() })
-  })
+function cancelTransfer() {
+  transfer.abort()
+  pendingReply?.reject(transfer.signal.reason)
 }
 
-function waitSaved() {
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { savedResolve = null; resolve(null) }, 15000)
-    savedResolve = message => { clearTimeout(timer); savedResolve = null; resolve(message) }
-  })
+async function postTransfer(message) {
+  transfer.signal.throwIfAborted()
+  try { await api.post(message) } catch (error) {
+    if (!String(error?.message || error).includes('Auxiliary message rate limit reached')) throw error
+    await delay(1050)
+    transfer.signal.throwIfAborted()
+    await api.post(message)
+  }
+}
+
+async function postAndWait(message, sequenceId = null) {
+  transfer.signal.throwIfAborted()
+  const final = sequenceId === null
+  if (final) {
+    committing = true
+    controls([])
+    setState('saving', '正在存入媒体库…', '')
+  }
+  const reply = Promise.withResolvers()
+  pendingReply = { sequenceId, ...reply }
+  const timeout = setTimeout(() => reply.reject(new Error(final ? '保存确认超时，请查看媒体库' : '文件写入确认超时')), final ? 15_000 : 12_000)
+  try {
+    const [response] = await Promise.all([reply.promise, postTransfer(message)])
+    if (final && !response.ok) throw new Error(response.message || '无法写入媒体库，请检查可用空间')
+  } finally {
+    clearTimeout(timeout)
+    pendingReply = null
+  }
+}
+
+async function sendChunk(blob, offset, sequenceId) {
+  const wait = nextChunkAt - performance.now()
+  if (wait > 0) await delay(wait)
+  transfer.signal.throwIfAborted()
+  const bytes = await blob.slice(offset, offset + CHUNK).arrayBuffer()
+  const message = mode === 'record' ? { type: 'chunk', sequence: sequenceId, bytes } : { type: 'image-chunk', seq: sequenceId, bytes }
+  await postAndWait(message, sequenceId)
+  nextChunkAt = performance.now() + CHUNK_INTERVAL_MS
+  return bytes.byteLength
 }
 
 function releaseStream() {
@@ -133,11 +176,13 @@ function fail(error) {
   if (['saved', 'cancelled', 'error'].includes(bar.dataset.state)) return
   stopping = true
   savingRecording = false
+  cancelTransfer()
   releaseStream()
   const text = String(error?.message || error || '操作失败')
   setState('error', '操作失败', text)
   controls(['cancel'])
   void api.post({ type: 'failed', message: text }).catch(() => {})
+  setTimeout(() => { void api.close().catch(() => {}) }, 2000)
 }
 
 /** 宿主拒绝或取流时回传的原因；getDisplayMedia 自己只会给一个看不出所以然的错误名。 */
@@ -258,13 +303,9 @@ function thumbOfCrop() {
 }
 
 async function writeBlob(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
+  for (let offset = 0; offset < blob.size; offset += CHUNK) {
     if (stopping && !savingRecording) return
-    const slice = bytes.slice(offset, offset + CHUNK)
-    const id = sequence++
-    await Promise.all([waitAck(id), api.post({ type: 'chunk', sequence: id, bytes: slice.buffer })])
-    writtenBytes += slice.byteLength
+    writtenBytes += await sendChunk(blob, offset, sequence++)
   }
   pendingBytes = Math.max(0, pendingBytes - blob.size)
   if (!stopping && !manualPaused && pendingBytes < 1024 * 1024 && recorder?.state === 'paused') {
@@ -334,7 +375,7 @@ async function stopRecording(reason = '') {
   clearInterval(loopId)
   setState('saving', '正在保存…', reason)
   postTiming('saving', durationMs)
-  controls([])
+  controls(['cancel'])
   try {
     if (recorder.state === 'inactive') throw new Error('录屏编码已提前停止，未能生成完整文件')
     let timer
@@ -351,8 +392,7 @@ async function stopRecording(reason = '') {
     if (!writtenBytes) throw new Error('没有可保存的录制画面')
     let thumb = ''
     try { thumb = thumbOfCrop() } catch {}
-    const savedPromise = waitSaved()
-    await api.post({
+    await postAndWait({
       type: 'stopped',
       durationMs,
       width: cropW,
@@ -363,15 +403,8 @@ async function stopRecording(reason = '') {
       thumb,
       audio
     })
-    const saved = await savedPromise
-    if (saved?.ok) {
-      setState('saved', '已保存', formatClock(durationMs))
-      controls([])
-      setTimeout(() => { void api.close() }, 900)
-    } else {
-      setState('error', '保存失败', '文件未能写入')
-      controls(['cancel'])
-    }
+    setState('saved', '已保存', formatClock(durationMs))
+    setTimeout(() => { void api.close().catch(() => {}) }, 900)
   } catch (error) {
     fail(error)
   } finally {
@@ -576,7 +609,7 @@ async function stopLongshot(auto = false, reason = '') {
   releaseStream()
   setState('saving', '正在生成…', reason || (auto ? '已达到长度上限' : ''))
   postTiming('saving')
-  controls([])
+  controls(['cancel'])
   try {
     const height = Math.max(1, longshot.totalH)
     const final = document.createElement('canvas')
@@ -587,37 +620,28 @@ async function stopLongshot(auto = false, reason = '') {
     for (const strip of longshot.strips) {
       ctx.drawImage(strip, 0, y)
       y += strip.height
+      strip.width = 0
     }
+    longshot.strips.length = 0
     const blob = await new Promise(resolve => final.toBlob(resolve, 'image/png'))
+    transfer.signal.throwIfAborted()
     if (!blob) throw new Error('长图编码失败')
-    const bytes = new Uint8Array(await blob.arrayBuffer())
-    const thumbCanvas = document.createElement('canvas')
     const ratio = 16 / 9
     const topHeight = Math.min(height, Math.round(cropW / ratio))
-    thumbCanvas.width = Math.max(1, Math.round(cropW))
-    thumbCanvas.height = Math.max(1, topHeight)
-    thumbCanvas.getContext('2d').drawImage(final, 0, 0)
-    const thumbScale = Math.min(1, 320 / Math.max(thumbCanvas.width, thumbCanvas.height))
+    const thumbScale = Math.min(1, 320 / Math.max(cropW, topHeight))
     const thumb = document.createElement('canvas')
-    thumb.width = Math.max(1, Math.round(thumbCanvas.width * thumbScale))
-    thumb.height = Math.max(1, Math.round(thumbCanvas.height * thumbScale))
-    thumb.getContext('2d').drawImage(thumbCanvas, 0, 0, thumb.width, thumb.height)
-    await api.post({ type: 'image-start', bytes: bytes.byteLength, width: cropW, height, bounds, thumb: thumb.toDataURL('image/jpeg', 0.72) })
-    for (let offset = 0, seq = 0; offset < bytes.length; offset += CHUNK, seq += 1) {
-      const slice = bytes.slice(offset, offset + CHUNK)
-      await Promise.all([waitAck(seq), api.post({ type: 'image-chunk', seq, bytes: slice.buffer })])
+    thumb.width = Math.max(1, Math.round(cropW * thumbScale))
+    thumb.height = Math.max(1, Math.round(topHeight * thumbScale))
+    thumb.getContext('2d').drawImage(final, 0, 0, cropW, topHeight, 0, 0, thumb.width, thumb.height)
+    final.width = 0
+    await postTransfer({ type: 'image-start', bytes: blob.size, width: cropW, height, bounds, thumb: thumb.toDataURL('image/jpeg', 0.72) })
+    for (let offset = 0, seq = 0; offset < blob.size; offset += CHUNK, seq += 1) {
+      setState('saving', '正在保存长图…', `${Math.floor(offset * 100 / blob.size)}%`)
+      await sendChunk(blob, offset, seq)
     }
-    const savedPromise = waitSaved()
-    await api.post({ type: 'image-end', width: cropW, height, bounds, interruption: reason, limitReached: auto })
-    const saved = await savedPromise
-    if (saved?.ok) {
-      setState('saved', '已保存', `${cropW} × ${height}`)
-      controls([])
-      setTimeout(() => { void api.close() }, 900)
-    } else {
-      setState('error', '保存失败', '长图未能写入')
-      controls(['cancel'])
-    }
+    await postAndWait({ type: 'image-end', width: cropW, height, bounds, interruption: reason, limitReached: auto })
+    setState('saved', '已保存', `${cropW} × ${height}`)
+    setTimeout(() => { void api.close().catch(() => {}) }, 900)
   } catch (error) {
     fail(error)
   } finally {
@@ -626,17 +650,6 @@ async function stopLongshot(auto = false, reason = '') {
 }
 
 /* ---------- 事件 ---------- */
-/**
- * 等主页面装好消息处理器再开录。宿主不缓存消息，本页比主页面先报 started/failed 的话，
- * 那条会被静默丢掉，会话永远停在准备中。等不到就照常开始，任何一侧漏发都不会卡死。
- */
-const ownerAttached = new Promise(resolve => {
-  // 上限要给宿主的自动开录时间窗留余量：attached 正常几十毫秒就到，超时只是漏发时的兜底。
-  const timer = setTimeout(done, 1500)
-  function done () { clearTimeout(timer); detach(); resolve() }
-  const detach = api.onMessage(message => { if (message?.type === 'attached') done() })
-})
-
 api.onMessage(message => {
   if (!message || typeof message !== 'object') return
   // 宿主拒绝取流或取流失败的原因。取流失败与这条消息走的是两条通道，先后不定，两边都兜。
@@ -646,11 +659,8 @@ api.onMessage(message => {
     captureFailureWaiter = null
     return
   }
-  if (message.type === 'ack' && acks.has(message.sequence)) {
-    acks.get(message.sequence)()
-    acks.delete(message.sequence)
-  }
-  if (message.type === 'saved') savedResolve?.({ ok: message.ok !== false })
+  if (message.type === 'ack' && Number.isSafeInteger(message.sequence) && pendingReply?.sequenceId === message.sequence) pendingReply.resolve(message)
+  if (message.type === 'saved' && pendingReply?.sequenceId === null) pendingReply.resolve(message)
   if (message.type === 'stop') {
     if (mode === 'record') void stopRecording()
     else void stopLongshot(false)
@@ -662,15 +672,17 @@ api.onMessage(message => {
 })
 
 async function cancel() {
-  if (bar.dataset.state === 'error') { await api.close(); return }
-  if (stopping) return
+  if (bar.dataset.state === 'error') { await api.close().catch(() => {}); return }
+  if (committing || stopping && bar.dataset.state !== 'saving') return
   stopping = true
+  savingRecording = false
   setState('cancelled', '正在取消…', '')
   controls([])
+  cancelTransfer()
   try { if (recorder && recorder.state !== 'inactive') recorder.stop() } catch { /* ignore */ }
   releaseStream()
   await api.post({ type: 'cancel' }).catch(() => {})
-  await api.close()
+  await api.close().catch(() => {})
 }
 
 buttons.pause.addEventListener('click', () => togglePause(true))
@@ -689,6 +701,7 @@ addEventListener('keydown', event => {
 addEventListener('pagehide', () => {
   stopping = true
   savingRecording = false
+  cancelTransfer()
   releaseStream()
 }, { once: true })
 

@@ -2,13 +2,44 @@
 import { base64ToBytes, StreamSink } from './files.js'
 import { stampName } from './format.js'
 import { thumbFromDataUrl } from './media.js'
-import { captureDisplay, closeWindow, loadDisplays, openBar, openFrame, setFrameState } from './surfaces.js'
+import { closeWindow, loadDisplays, openBar, openFrame, physicalDisplayBounds, setFrameState } from './surfaces.js'
 
 function safeError(error) {
   return new Error(String(error?.message || error || '操作失败'))
 }
 
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0
+
+const shortcutActions = new Map([
+  ['capture', 'image'], ['full', 'full'], ['record', 'record'], ['longshot', 'longshot'], ['record-full', 'record-full']
+])
+
+export async function runCaptureCommand(request, runCapture, onError) {
+  const { reason, code, shortcutDisplayId, signal } = request
+  signal.throwIfAborted()
+  if (reason === 'quick') return { type: 'view', target: 'quick' }
+  if (['workspace', 'open-with', 'settings', 'launcher'].includes(reason)) return { type: 'view', target: 'shell' }
+  if (reason !== 'shortcut') return { type: 'done' }
+  const action = shortcutActions.get(code)
+  if (!action) return { type: 'view', target: 'shell' }
+  if (!Number.isSafeInteger(shortcutDisplayId)) throw new Error('无法确认快捷键所在屏幕，请重新按下快捷键')
+  const pending = Promise.withResolvers()
+  let presented = false
+  const onPresented = () => {
+    signal.throwIfAborted()
+    presented = true
+    pending.resolve()
+  }
+  void runCapture(action, { shortcutDisplayId, signal, onPresented }).then(() => {
+    if (!presented) pending.reject(new Error('拍摄窗口已关闭，请重新拍摄'))
+  }, error => {
+    if (presented) onError(error)
+    else pending.reject(error)
+  })
+  await pending.promise
+  signal.throwIfAborted()
+  return { type: 'done' }
+}
 
 function reportTiming(message, onState) {
   if (Number.isSafeInteger(message.elapsedMs) && message.elapsedMs >= 0) onState?.(message.type, { elapsedMs: message.elapsedMs })
@@ -28,10 +59,24 @@ function sessionControls(bar, done, settling, finish) {
   }
 }
 
-async function writeDataUrl(dataUrl, extension) {
-  const sink = new StreamSink(extension)
+async function releaseCapture(bar, frameId, sink, keepFile) {
+  await Promise.allSettled([
+    bar?.windowId && closeWindow(bar.windowId),
+    frameId && closeWindow(frameId),
+    !keepFile && sink.abort()
+  ])
+}
+
+async function writeScreenshot(dataUrl, width, height) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,iVBORw0KGgo')
+    || ![width, height].every(positiveInteger) || width * height > 40_000_000) throw new Error('未收到完整截图，请重新截图')
+  const bytes = base64ToBytes(dataUrl)
+  const header = new DataView(bytes.buffer)
+  if (bytes.length < 45 || header.getUint32(12) !== 0x49484452 || header.getUint32(16) !== width || header.getUint32(20) !== height
+    || header.getUint32(bytes.length - 8) !== 0x49454e44) throw new Error('截图内容不完整，请重新截图')
+  const sink = new StreamSink('png')
   try {
-    await sink.write(base64ToBytes(dataUrl))
+    await sink.write(bytes)
     return await sink.finish()
   } catch (error) {
     await sink.abort()
@@ -39,35 +84,32 @@ async function writeDataUrl(dataUrl, extension) {
   }
 }
 
-/** 截图落库。选区页已裁好图时传 dataUrl，省掉宿主二次截屏；只有 bounds 时由宿主按该区域重截。 */
-export async function captureStill({ display, bounds, library, dataUrl, width, height }) {
-  if (bounds) {
-    const current = (await loadDisplays()).find(entry => entry.id === display.id)
-    if (!current || current.scaleFactor !== display.scaleFactor ||
-      ['x', 'y', 'width', 'height'].some(axis => current.bounds[axis] !== display.bounds[axis])) {
-      throw new Error('显示器已变化，请重新框选')
-    }
+export async function captureStill({ display, bounds, library, dataUrl, width, height, name }) {
+  const current = (await loadDisplays()).find(entry => entry.id === display.id)
+  if (!current || current.scaleFactor !== display.scaleFactor ||
+    ['x', 'y', 'width', 'height'].some(axis => current.bounds[axis] !== display.bounds[axis])) {
+    throw new Error('显示器已变化，请重新框选')
   }
-  const shot = dataUrl ? { dataUrl, width: width || 0, height: height || 0 } : await captureDisplay({ displayId: display.id, bounds })
-  const file = await writeDataUrl(shot.dataUrl, 'png')
-  const thumb = await thumbFromDataUrl(shot.dataUrl).catch(() => '')
+  const pixels = physicalDisplayBounds(display)
+  const full = bounds?.x === 0 && bounds.y === 0 && bounds.width === pixels.width && bounds.height === pixels.height
+  const file = await writeScreenshot(dataUrl, width, height)
+  const thumb = await thumbFromDataUrl(dataUrl).catch(() => '')
   const item = await library.addSaved({
     kind: 'image',
     fileId: file.id,
     ext: 'png',
     thumb,
-    name: stampName(bounds ? '截图' : '全屏截图'),
-    width: shot.width,
-    height: shot.height,
+    name: name || stampName(full ? '全屏截图' : '截图'),
+    width,
+    height,
     bytes: file.size,
-    source: bounds ? 'capture' : 'fullscreen'
+    source: full ? 'fullscreen' : 'capture'
   })
-  return { item, shotDataUrl: shot.dataUrl }
+  return { item, shotDataUrl: dataUrl, bounds }
 }
 
 /** 长截图：frame 显示范围，bar 取流拼接并回传 PNG 分片。 */
-export async function startLongshot({ display, bounds, library, onProgress, onState, quickOrigin }) {
-  let frameId = ''
+export async function startLongshot({ display, bounds, library, onProgress, onState, frameId = '' }) {
   let finished = false
   let resolveDone
   let rejectDone
@@ -81,16 +123,10 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
   let nextSequence = 0
   let finalizing = false
 
-  const cleanup = async (keepFile = false) => {
-    if (!keepFile) await sink.abort().catch(() => {})
-    if (bar?.windowId) await closeWindow(bar.windowId).catch(() => {})
-    if (frameId) await closeWindow(frameId).catch(() => {})
-  }
-
   const fail = async error => {
     if (finished) return
     finished = true
-    await cleanup(false)
+    await releaseCapture(bar, frameId, sink, false)
     onState?.('error', error)
     rejectDone(safeError(error))
   }
@@ -98,20 +134,26 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
   const finish = async item => {
     if (finished) return
     finished = true
-    await cleanup(Boolean(item))
+    await releaseCapture(bar, frameId, sink, Boolean(item))
     onState?.('done', item)
     resolveDone(item)
   }
 
   try {
-    frameId = await openFrame({ display, bounds, recording: false })
+    if (!frameId) frameId = await openFrame({ display, bounds })
     const opening = openBar({
       mode: 'longshot',
-      quickOrigin,
+      frameId,
       display,
       bounds,
       onMessage: message => {
-        if (finished || finalizing || !message || typeof message !== 'object') return
+        if (finished || !message || typeof message !== 'object') return
+        if (message.type === 'frame-closed') {
+          frameId = ''
+          if (!finalizing) void fail(new Error('长截图范围框已关闭，已停止采集，请重新框选'))
+          return
+        }
+        if (finalizing) return
         // 宿主在系统权限或交互资格不足时会单独发一条原因：getDisplayMedia 只会折叠成 NotAllowedError。
         if (message.type === 'enest:capture-failed') { void fail(new Error(message.message || '采集失败')); return }
         if (message.type === 'image-start') {
@@ -129,6 +171,7 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
           chain = chain.then(async () => {
             if (finished) return
             await sink.write(message.bytes)
+            if (finished) return
             if (!await (await opening).send({ type: 'ack', sequence: message.seq })) throw new Error('长截图传输中断，文件未保存')
           }).catch(error => { void fail(error) })
           return
@@ -174,7 +217,7 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
     if (finished) await closeWindow(bar.windowId)
     else onState?.('preparing')
   } catch (error) {
-    await cleanup(false)
+    if (!finished) await fail(error)
     throw safeError(error)
   }
 
@@ -182,8 +225,7 @@ export async function startLongshot({ display, bounds, library, onProgress, onSt
 }
 
 /** 录屏：frame 显示范围，bar 取流/编码并回传 WebM 分片。 */
-export async function startRecorder({ display, bounds, withAudio = false, library, onState, quickOrigin }) {
-  let frameId = ''
+export async function startRecorder({ display, bounds, withAudio = false, library, onState, frameId = '', signal, onPresented }) {
   let finished = false
   let resolveDone
   let rejectDone
@@ -194,17 +236,12 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
   let bar = null
   let nextSequence = 0
   let finalizing = false
-
-  const cleanup = async (keepFile = false) => {
-    if (!keepFile) await sink.abort().catch(() => {})
-    if (bar?.windowId) await closeWindow(bar.windowId).catch(() => {})
-    if (frameId) await closeWindow(frameId).catch(() => {})
-  }
+  const started = onPresented ? Promise.withResolvers() : null
 
   const fail = async error => {
     if (finished) return
     finished = true
-    await cleanup(false)
+    await releaseCapture(bar, frameId, sink, false)
     onState?.('error', error)
     rejectDone(safeError(error))
   }
@@ -212,26 +249,35 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
   const finish = async item => {
     if (finished) return
     finished = true
-    await cleanup(Boolean(item))
+    await releaseCapture(bar, frameId, sink, Boolean(item))
     onState?.('done', item)
     resolveDone(item)
   }
 
   try {
-    frameId = await openFrame({ display, bounds, recording: false })
+    signal?.throwIfAborted()
+    if (!frameId) frameId = await openFrame({ display, bounds })
     const opening = openBar({
       mode: 'record',
-      quickOrigin,
+      frameId,
+      signal,
       display,
       bounds,
       withAudio: withAudio === true,
       onMessage: message => {
-        if (finished || finalizing || !message || typeof message !== 'object') return
+        if (finished || !message || typeof message !== 'object') return
+        if (message.type === 'frame-closed') {
+          frameId = ''
+          if (!finalizing) void fail(new Error('录屏范围框已关闭，已停止录制，请重新选择范围'))
+          return
+        }
+        if (finalizing) return
         // 宿主在系统权限或交互资格不足时会单独发一条原因：getDisplayMedia 只会折叠成 NotAllowedError。
         if (message.type === 'enest:capture-failed') { void fail(new Error(message.message || '采集失败')); return }
         if (message.type === 'started') {
           if (frameId) setFrameState(frameId, true)
           onState?.('recording')
+          started?.resolve()
           return
         }
         if (['paused', 'recording', 'saving'].includes(message.type)) { reportTiming(message, onState); return }
@@ -243,6 +289,7 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
           chain = chain.then(async () => {
             if (finished) return
             await sink.write(message.bytes)
+            if (finished) return
             if (!await (await opening).send({ type: 'ack', sequence: message.sequence })) throw new Error('录屏分片传输中断，文件未保存')
           }).catch(error => { void fail(error) })
           return
@@ -285,8 +332,21 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
     bar = await opening
     if (finished) await closeWindow(bar.windowId)
     else onState?.('preparing')
+    if (started) {
+      const timer = setTimeout(() => started.reject(new Error('未能取得屏幕画面，请重新录屏')), 20_000)
+      const offCancel = signal?.onAbort(() => started.reject(new Error('已取消录屏')))
+      try {
+        await Promise.race([started.promise, done.then(() => { throw new Error('录屏已取消') })])
+        if (finished) { await done; throw new Error('录屏已结束') }
+        signal?.throwIfAborted()
+        onPresented()
+      } finally {
+        clearTimeout(timer)
+        offCancel?.()
+      }
+    }
   } catch (error) {
-    await cleanup(false)
+    if (!finished) await fail(error)
     throw safeError(error)
   }
 

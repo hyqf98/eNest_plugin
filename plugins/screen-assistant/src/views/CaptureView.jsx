@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
 import { LazyThumb } from '../components/Thumb.jsx'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MoreMenu } from '../ui/index.jsx'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MoreMenu } from '../ui/index.jsx'
 import { formatBytes, formatClock, formatTime } from '../lib/format.js'
 
 /** 五种拍摄方式共用一颗按钮：主按钮直接区域截图，其余从这个下拉选。 */
@@ -57,12 +57,15 @@ export function CaptureCommand({ busy, disabled, onAction, className = '' }) {
             <Icon name="chevronDown" size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" aria-label="拍摄方式">
+        <DropdownMenuContent align="end" aria-label="拍摄方式">
           {CAPTURE_ACTIONS.map(action => (
-            <DropdownMenuItem key={action.id} onSelect={() => { void onAction(action.id) }}>
-              <span className="pk-menu-check" aria-hidden="true" />
-              <span className="pk-menu-label">{action.label}</span>
-            </DropdownMenuItem>
+            <Fragment key={action.id}>
+              {action.id === 'record' && <DropdownMenuSeparator />}
+              <DropdownMenuItem onSelect={() => { void onAction(action.id) }}>
+                <span className="pk-menu-icon"><Icon name={action.icon} /></span>
+                <span className="pk-menu-label">{action.label}</span>
+              </DropdownMenuItem>
+            </Fragment>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -95,13 +98,19 @@ function StageArt() {
     <div className="sa-stage-art" aria-hidden="true">
       <div className="sa-mock">
         <span className="sa-mock-bar"><i /><i /><i /></span>
-        <span className="sa-mock-body">
-          <span className="sa-mock-side" />
-          <span className="sa-mock-main"><span /><span /><span /><span /></span>
-        </span>
+        <svg viewBox="0 0 480 276" className="sa-mock-coast" preserveAspectRatio="xMidYMid slice">
+          <circle className="sa-mock-sun" cx="282" cy="112" r="36" />
+          <path opacity=".12" d="M0 66 90 113Q137 101 184 130L236 149 313 129Q345 110 359 119L480 55V161H0Z" />
+          <path opacity=".22" d="M0 91 72 109 105 133Q127 137 170 160H0ZM315 160 369 139 405 132 480 94V160Z" />
+          <path opacity=".1" d="M0 160H480V276H0Z" />
+          <path className="sa-mock-light" d="M260 166H303M268 173H297M272 180H289M275 188H284" />
+          <path className="sa-mock-birds" d="M180 92q9-2 14 6 1-8 12-11m-1-12q6 0 9 5 2-6 8-7m-60 5q5-1 8 3 1-5 8-6" />
+          <path opacity=".36" d="M0 137 58 164 94 170 156 198 221 213 119 218 0 214ZM480 149 437 176 386 184 338 202H480Z" />
+          <path opacity=".48" d="M480 202 410 211 327 239 249 255 153 276H480Z" />
+        </svg>
         <span className="sa-mock-sel">
           <b className="nw" /><b className="ne" /><b className="sw" /><b className="se" />
-          <em>1280 × 720</em>
+          <svg className="sa-mock-pointer" viewBox="0 0 24 24"><path d="M3 3 21 11 13 13 11 21Z" /></svg>
         </span>
       </div>
     </div>

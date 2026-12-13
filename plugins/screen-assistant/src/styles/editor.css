@@ -2,7 +2,7 @@
   position: absolute; inset: 0; z-index: 40;
   display: flex; flex-direction: column; background: var(--bg);
 }
-.sa-ed-head { min-height: 42px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px; border-bottom: 1px solid var(--sa-line); background: var(--sa-card); }
+.sa-ed-head { min-height: 40px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-2); padding: var(--pk-space-1) var(--pk-space-3); border-bottom: 1px solid var(--sa-line); background: var(--sa-card); }
 .sa-ed-name { min-width: 0; flex: 1; font-size: 12px; color: var(--sa-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sa-ed-state { font-size: 10px; color: var(--sa-text-3); white-space: nowrap; }
 .sa-ed-stage {
@@ -20,38 +20,52 @@
 }
 .sa-canvas-overlay[data-tool="text"] { cursor: text; }
 .sa-ed-toolbar {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px;
-  max-height: 36%; overflow: auto; padding: 5px 8px;
+  --sa-control: var(--pk-control-size);
+  --sa-glyph: var(--pk-icon-size);
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--pk-space-1);
+  max-height: 36%; overflow: auto; padding: var(--pk-space-2);
   background: var(--sa-card); border-top: 1px solid var(--sa-line);
 }
 .sa-tool {
-  width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  width: var(--sa-control); height: var(--sa-control); display: grid; place-items: center; border: 0; border-radius: var(--pk-control-radius); padding: 0;
   background: transparent; color: var(--sa-text-2); cursor: pointer;
 }
 .sa-tool:hover { background: var(--sa-soft); color: var(--text); }
 .sa-tool[data-active="true"] { background: var(--sa-accent-soft); color: var(--sa-accent); }
 .sa-tool:disabled { opacity: .4; cursor: default; }
-.sa-tool .sa-icon { width: 17px; height: 17px; }
-.sa-swatches { display: flex; align-items: center; gap: 4px; padding: 0 3px; }
+.sa-tool .sa-icon { width: var(--sa-glyph); height: var(--sa-glyph); }
+.sa-swatches { display: flex; align-items: center; gap: var(--pk-space-1); padding: 0 var(--pk-space-1); }
 .sa-swatch {
-  width: 17px; height: 17px; border-radius: 50%; border: 2px solid transparent;
+  --appearance-control-radius: 50%;
+  --appearance-border-width: 2px;
+  width: var(--pk-icon-size-lg); height: var(--pk-icon-size-lg); border-radius: 50%; border: 2px solid transparent;
   padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14);
 }
 .sa-swatch[data-active="true"] { border-color: var(--text); }
 .sa-swatch.custom { position: relative; overflow: hidden; background: conic-gradient(#f87171, #fbbf24, #34d399, #60a5fa, #a78bfa, #f87171); }
 .sa-swatch.custom input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
-.sa-widths { display: flex; align-items: center; gap: 2px; }
+.sa-widths { display: flex; align-items: center; gap: var(--pk-space-1); }
 .sa-width {
-  width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent;
+  width: var(--sa-control); height: var(--sa-control); padding: 0; border: 0; border-radius: var(--pk-control-radius); background: transparent;
   display: grid; place-items: center; cursor: pointer; color: var(--sa-text-2);
 }
 .sa-width[data-active="true"] { background: var(--sa-soft); color: var(--text); }
-.sa-width i { display: block; width: 16px; border-radius: 999px; background: currentColor; }
+.sa-width i { display: block; width: var(--sa-glyph); border-radius: 999px; background: currentColor; }
 .sa-ed-primary {
-  height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
-  background: var(--sa-accent); color: var(--accent-contrast, #fff); font-size: 11px; cursor: pointer;
+  height: var(--sa-control); padding: 0 var(--pk-space-3); border: 0; border-radius: var(--pk-control-radius);
+  background: var(--sa-accent); color: var(--accent-contrast, #fff); font-size: 12px; cursor: pointer;
 }
 .sa-ed-primary:disabled { opacity: .5; cursor: default; }
+@media (max-width: 700px) {
+  .sa-ed-toolbar { padding-block: var(--pk-space-1); }
+  .sa-ed-toolbar .sa-sep { display: none; }
+}
+@media (440px < width <= 700px) {
+  .sa-ed-toolbar .sa-widths + .sa-sep { display: block; flex: 0 0 100%; height: 0; margin: 0; }
+}
+@media (max-width: 440px) {
+  .sa-ed-toolbar { --sa-control: var(--pk-control-size-sm); --sa-glyph: var(--pk-icon-size-sm); }
+}
 .sa-text-editor {
   position: absolute; z-index: 8; min-width: 130px; max-width: 70%;
   padding: 4px 7px; border-radius: 5px;

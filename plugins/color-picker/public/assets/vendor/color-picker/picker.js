@@ -10,6 +10,7 @@ const loupe = document.getElementById('loupe')
 const magnifier = document.getElementById('magnifier')
 const loupeHex = document.getElementById('loupe-hex')
 const loupeRgb = document.getElementById('loupe-rgb')
+const cancelButton = document.getElementById('cancel')
 
 /** 放大镜采样边长（设备像素），放大到 110×110 显示。 */
 const SAMPLE = 11
@@ -20,6 +21,12 @@ let imageReady = false
 let objectUrl = ''
 let lastPoint = null
 let context = null
+const ownerAttached = new Promise(resolve => {
+  api.onMessage(message => {
+    if (message?.type === 'attached') resolve()
+    if (message?.type === 'enest:surface-changed' && message.state?.interaction === 'passthrough') cancel()
+  })
+})
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const toHex = (r, g, b) => '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase()
@@ -108,27 +115,31 @@ function move(clientX, clientY) {
 function confirmPick() {
   if (finished || !lastPoint) return
   finished = true
-  void api.post({ type: 'picked', hex: lastPoint.hex }).finally(() => api.close())
+  void api.post({ type: 'picked', hex: lastPoint.hex }).finally(() => api.close()).catch(() => {})
 }
 
 function cancel() {
   if (finished) return
   finished = true
-  void api.close()
+  void api.close().catch(() => {})
 }
 
+cancelButton.addEventListener('click', cancel)
+addEventListener('contextmenu', event => { event.preventDefault(); cancel() })
 addEventListener('pointermove', (event) => move(event.clientX, event.clientY))
 addEventListener('pointerdown', (event) => {
-  if (event.button !== 0) return
+  if (event.button === 2) { event.preventDefault(); cancel(); return }
+  if (event.button !== 0 || event.target === cancelButton) return
   // 按下位置可能还没触发过 pointermove（快速点击），先按当前位置采样再确认。
   move(event.clientX, event.clientY)
   confirmPick()
 })
 addEventListener('keydown', (event) => {
   if (event.key === 'Escape') { event.preventDefault(); cancel() }
-  else if (event.key === 'Enter') { event.preventDefault(); confirmPick() }
+  else if (event.key === 'Enter' && event.target !== cancelButton) { event.preventDefault(); confirmPick() }
 })
 addEventListener('pagehide', () => {
   if (objectUrl) URL.revokeObjectURL(objectUrl)
   shot.removeAttribute('src')
 }, { once: true })
+void ownerAttached.then(() => { if (!finished) return api.post({ type: 'ready' }) }).catch(cancel)

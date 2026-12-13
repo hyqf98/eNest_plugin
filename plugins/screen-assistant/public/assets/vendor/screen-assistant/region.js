@@ -1,39 +1,22 @@
-/* 选区覆盖层：框选、标注与截图回传。
- * 同一份文件有两处拷贝：@enest/native-surfaces 的 assets/ 是共享包源，屏幕助手插件的
- * public/assets/vendor/screen-assistant/ 由壳构建时复制。两边必须逐字一致，
- * 所以这里不导入同目录的其它模块，几何换算与底图转换都内联在本文件。 */
+import { displayRectInViewport, projectRect, rasterSize, sameDisplay, toolbarPosition, viewportRectOnDisplay, visibleWorkArea } from './geometry.js'
+
 const api = window.enestAux
-const context = await api.getContext()
-const data = context.data || {}
-/**
- * 屏幕助手先 open 再发 attached，用它确认主页面已装好处理器后再报 ready；
- * 共享包的 selectRegion 不发这条消息、也不需要 ready 握手，所以只在带 action 时等，
- * 并留一个超时兜底，避免任何一侧漏发时选区停在空白页。
- */
 const ownerAttached = new Promise(resolve => {
-  if (!data.action) { resolve(); return }
-  const timer = setTimeout(done, 3000)
-  function done () {
-    clearTimeout(timer)
+  const detach = api.onMessage(message => {
+    if (message?.type !== 'attached') return
     detach()
     resolve()
-  }
-  const detach = api.onMessage(message => { if (message?.type === 'attached') done() })
+  })
 })
-// 目标屏与内容区都以宿主返回的为准；data.display 只是调用方透传的副本，不能当坐标来源。
-const display = context.display
+const context = await api.getContext()
+const data = context.data || {}
+const display = { ...context.display, workArea: data.display?.workArea }
 let content = context.viewportBounds
-const mode = data.action === 'longshot' || data.action === 'record' ? data.action : 'image'
-// 只有调用方显式声明了动作才用「微信式」工具栏；共享包的 selectRegion 只要一块矩形，
-// 保持原来「确认 / 取消」两步，不多给保存、钉图、标注这些它不处理的动作。
-const explicitAction = data.action === 'image' || data.action === 'longshot' || data.action === 'record'
-const imageSurface = explicitAction && mode === 'image'
-const withAudio = mode === 'record' && data.withAudio === true
+const mode = data.action
+const imageSurface = mode === 'image'
 
 const background = document.getElementById('background')
 const selection = document.getElementById('selection')
-const liveBox = document.getElementById('selection-live')
-const live = document.getElementById('live')
 const ink = document.getElementById('ink')
 const textInput = document.getElementById('text-input')
 const badge = document.getElementById('badge')
@@ -44,9 +27,11 @@ const undoButton = tools.querySelector('[data-act="undo"]')
 const textColors = document.getElementById('text-colors')
 const toolTip = document.getElementById('tool-tip')
 const hint = document.getElementById('hint')
+const hintText = document.getElementById('hint-text')
+const exitButton = document.getElementById('exit')
 
 /* 这些区域内的按下属于覆盖层自身，不能当成重新框选。 */
-const CONTROLS = '#tools, #tools-confirm, #text-input'
+const CONTROLS = '#tools, #tools-confirm, #text-input, #hint'
 const MIN_SIZE = 5
 /** 画一笔至少要有这么大，避免误点留下看不见的标注。 */
 const MIN_MARK = 4
@@ -57,26 +42,37 @@ const MOSAIC_BLOCK = 12
 const CHUNK = 768 * 1024
 const CHUNK_WINDOW_BYTES = 7 * 1024 * 1024
 
-/** 底图 dataURL 转本地 Blob URL：不在 DOM 里长期留一份长 base64。 */
-async function surfaceUrl(value) {
-  const source = String(value || '')
-  if (source.length > 32 * 1024 * 1024 || !/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(source)) throw new Error('选区底图不可用')
-  return URL.createObjectURL(await (await fetch(source)).blob())
-}
-
-/** 底图既是最初的画面，也是没有实时流时的裁剪来源。
- *  插件侧不开实时流时压根不传底图，此时隐藏元素，避免空 img 出现在覆盖层里。 */
 let objectUrl = ''
-let stillReady = false
-if (data.dataUrl) {
-  try {
-    objectUrl = await surfaceUrl(data.dataUrl)
-    background.src = objectUrl
-    await background.decode()
-    stillReady = true
-  } catch { stillReady = false }
+async function loadStill() {
+  if (!Number.isSafeInteger(data.bytes) || data.bytes > 224 * 1024 * 1024 || !data.dataUrl?.startsWith('data:image/png;base64,')) {
+    throw new Error('未收到完整的截图，请重新截图')
+  }
+  const parts = [data.dataUrl]
+  let received = data.dataUrl.length
+  if (received < data.bytes) {
+    await new Promise((resolve, reject) => {
+      const detach = api.onMessage(message => {
+        if (message?.type === 'frame-end') { detach(); resolve(); return }
+        if (message?.type !== 'frame-chunk') return
+        if (message.offset !== received || typeof message.data !== 'string' || message.data.length !== Math.min(CHUNK, data.bytes - received)) {
+          detach()
+          reject(new Error('截图底图传输中断，请重新截图'))
+          return
+        }
+        received += message.data.length
+        parts.push(message.data)
+      })
+      api.post({ type: 'request-frame' }).catch(error => { detach(); reject(error) })
+    })
+  }
+  if (received !== data.bytes) throw new Error('截图底图不完整，请重新截图')
+  const image = await (await fetch(parts.join(''))).blob()
+  objectUrl = URL.createObjectURL(image)
+  background.src = objectUrl
+  await background.decode()
+  if (background.naturalWidth !== data.width || background.naturalHeight !== data.height) throw new Error('截图尺寸已变化，请重新截图')
+  background.hidden = false
 }
-background.hidden = !stillReady
 
 let rect = null
 let gesture = null
@@ -88,9 +84,8 @@ let draftText = null
 let ready = false
 let handoff = false
 let working = false
-let stream = null
-let frames = false
-let settling = 0
+let frameBounds = null
+let frameTimer = 0
 let hintTimer = 0
 /** 画布后备像素与选区 CSS 像素的比值：2 倍屏上标注要按设备像素画才不发虚。 */
 let inkScale = 1
@@ -120,32 +115,18 @@ const spanOf = (from, to) => ({
   width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y)
 })
 
-/** 选区坐标的参考系：优先用调用方给的实际画面像素（共享包会传 data.width/height），
- *  没有时按目标屏 DIP × 缩放换算。两者都是「整屏设备像素」。 */
-const screenPixels = Number(data.width) > 0 && Number(data.height) > 0
-  ? { width: Math.round(Number(data.width)), height: Math.round(Number(data.height)) }
-  : display
-    ? { width: Math.max(1, Math.round(display.width * display.scaleFactor)), height: Math.max(1, Math.round(display.height * display.scaleFactor)) }
-    : { width: innerWidth, height: innerHeight }
+const screenPixels = rasterSize(display)
+const fullBounds = { x: 0, y: 0, ...screenPixels }
+const viewport = () => ({ width: innerWidth, height: innerHeight })
+const onScreen = bounds => displayRectInViewport(bounds, display, content, viewport())
+const setBox = (element, box) => Object.assign(element.style, {
+  left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px`
+})
 
 /** 选区在页面 CSS 像素里的矩形换算成整屏设备像素（宿主校验与裁剪共用这套坐标）。 */
 function pixelBounds() {
   if (!rect || !rect.width || !rect.height) return null
-  // viewportBounds 是实际内容区在桌面上的 DIP 矩形；缺省时内容区就是整屏。
-  const area = content || display
-  if (!area || !display) return null
-  // 先换到显示器内的 DIP，再按「画面像素 / 显示器 DIP」换算：系统给的画面可能比整屏小。
-  const scaleX = screenPixels.width / Math.max(1, display.width)
-  const scaleY = screenPixels.height / Math.max(1, display.height)
-  const dipX = area.x + rect.x * (area.width / innerWidth) - display.x
-  const dipY = area.y + rect.y * (area.height / innerHeight) - display.y
-  const x = clamp(Math.round(dipX * scaleX), 0, screenPixels.width - 1)
-  const y = clamp(Math.round(dipY * scaleY), 0, screenPixels.height - 1)
-  return {
-    x, y,
-    width: clamp(Math.round(rect.width * (area.width / innerWidth) * scaleX), 1, screenPixels.width - x),
-    height: clamp(Math.round(rect.height * (area.height / innerHeight) * scaleY), 1, screenPixels.height - y)
-  }
+  return viewportRectOnDisplay(rect, display, content, viewport())
 }
 
 /** 8 个缩放手柄按坐标命中；手柄元素只做视觉提示，不单独接收指针。 */
@@ -164,17 +145,7 @@ function handleAt(pos) {
  *  宿主给的是「相对目标屏左上角的 DIP」，内容区可能只占屏幕一部分（顶部栏、悬浮条），
  *  所以要先减去内容区在屏内的偏移，再按内容区尺寸等比放大。 */
 function candidateRect(item) {
-  const screen = display || { x: 0, y: 0, width: innerWidth, height: innerHeight, scaleFactor: 1 }
-  const area = content || screen
-  // DIP → 屏内 DIP 偏移 → 内容区 CSS 像素。
-  const left = item.x + screen.x - area.x
-  const top = item.y + screen.y - area.y
-  return {
-    x: clamp(left * innerWidth / Math.max(1, area.width), 0, innerWidth),
-    y: clamp(top * innerHeight / Math.max(1, area.height), 0, innerHeight),
-    width: clamp(item.width * innerWidth / Math.max(1, area.width), 1, innerWidth),
-    height: clamp(item.height * innerHeight / Math.max(1, area.height), 1, innerHeight)
-  }
+  return onScreen(projectRect(item, display, screenPixels, true))
 }
 
 /** 候选框只画描边：虚线浅色 + 悬停变绿加粗，中间不填色，底图一点不受影响。
@@ -199,9 +170,7 @@ function paintCandidates(visible = true) {
     const box = candidateRect(item)
     const node = candidateBoxes[index]
     if (!node) return
-    Object.assign(node.style, {
-      left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px`
-    })
+    setBox(node, box)
     node.classList.toggle('is-hot', index === hoveredCandidate)
   })
 }
@@ -229,35 +198,9 @@ function adoptCandidate(index) {
   draw()
 }
 
-/* ---------- 实时取帧 ---------- */
-/** 真实手势里拉起整屏实时流：getDisplayMedia 只认 genuine gesture，宿主已限定本屏 source。 */
-async function startLive() {
-  if (stream || frames || !context.capture) return
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 4096 }, height: { max: 4096 }, frameRate: { max: 30 } }, audio: false })
-    for (const track of stream.getTracks()) track.addEventListener('ended', stopLive, { once: true })
-    live.srcObject = stream
-    await live.play()
-    await new Promise(resolve => { if (live.readyState >= 2 && live.videoWidth) return resolve(); live.addEventListener('loadeddata', resolve, { once: true }); setTimeout(resolve, 800) })
-    if (!live.videoWidth || handoff) { stopLive(); return }
-    frames = true
-    draw()
-  } catch { stopLive() }
-}
-
-function stopLive() {
-  frames = false
-  liveBox.hidden = true
-  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null }
-  live.srcObject = null
-}
-
 /* ---------- 绘制 ---------- */
-/** 画标注时的底图来源：有实时帧用视频，没有就用静态底图；两者都没有时马赛克只能画半透明块。 */
 function currentView() {
-  if (frames && live.videoWidth > 0) return { source: live, width: live.videoWidth, height: live.videoHeight }
-  if (stillReady && background.naturalWidth > 0) return { source: background, width: background.naturalWidth, height: background.naturalHeight }
-  return null
+  return { source: background, width: background.naturalWidth, height: background.naturalHeight }
 }
 
 function layoutInk() {
@@ -330,24 +273,19 @@ function paintMosaic(ctx, item, view) {
   if (item.width < 1 || item.height < 1) return
   const block = Math.max(4, Math.round(item.block || MOSAIC_BLOCK))
   const bounds = rect ? pixelBounds() : null
-  if (!view || !rect || !bounds || !bounds.width || !bounds.height) {
-    // 没有底图（宿主未传静态画面）时只留半透明底，至少让用户看见框选区域。
-    ctx.fillStyle = 'rgb(0 0 0 / .18)'
-    ctx.fillRect(item.x, item.y, item.width, item.height)
-    return
-  }
-  // 选区内的 CSS 像素 → 整屏设备像素 → 底图像素。
-  const sx = (bounds.x + item.x * bounds.width / rect.width) * view.width / screenPixels.width
-  const sy = (bounds.y + item.y * bounds.height / rect.height) * view.height / screenPixels.height
-  const sw = item.width * bounds.width / rect.width * view.width / screenPixels.width
-  const sh = item.height * bounds.height / rect.height * view.height / screenPixels.height
+  if (!bounds || !bounds.width || !bounds.height) return
+  const crop = projectRect(bounds, screenPixels, view, true)
+  const sx = crop.x + item.x * crop.width / rect.width
+  const sy = crop.y + item.y * crop.height / rect.height
+  const sw = item.width * crop.width / rect.width
+  const sh = item.height * crop.height / rect.height
   const bw = Math.max(1, Math.round(item.width / block))
   const bh = Math.max(1, Math.round(item.height / block))
   scratch.width = bw
   scratch.height = bh
   const small = scratch.getContext('2d')
-  if (!small) return
-  try { small.drawImage(view.source, sx, sy, sw, sh, 0, 0, bw, bh) } catch { return }
+  if (!small) throw new Error('马赛克未能绘制，请重新标注')
+  small.drawImage(view.source, sx, sy, sw, sh, 0, 0, bw, bh)
   ctx.save()
   // 关掉插值再放大，块才是硬边；save/restore 会把开关还原，不影响后面的文字抗锯齿。
   ctx.imageSmoothingEnabled = false
@@ -383,64 +321,56 @@ function paintInk() {
   ctx.clearRect(0, 0, ink.width, ink.height)
   ctx.setTransform(inkScale, 0, 0, inkScale, 0, 0)
   const view = currentView()
-  for (const item of marks) paintMark(ctx, item, view)
+  for (const item of marks) if (item !== editingText) paintMark(ctx, item, view)
   if (draftShape) paintMark(ctx, { ...draftShape, ...spanOf(draftShape.from, draftShape.to) }, view)
   if (draftArrow) strokeArrow(ctx, draftArrow.from, draftArrow.to, draftArrow.width)
   undoButton.disabled = marks.length === 0
 }
 
 function draw() {
+  if (frameBounds) { setBox(selection, onScreen(frameBounds)); return }
   const active = !!rect && rect.width >= 1 && rect.height >= 1
   selection.style.display = active ? 'block' : 'none'
   badge.hidden = !active
-  tools.hidden = !active || !imageSurface
-  confirmTools.hidden = !active || imageSurface
+  tools.hidden = !active || !imageSurface || !!gesture
+  confirmTools.hidden = !active || imageSurface || !!gesture
   hint.classList.toggle('is-hidden', active)
+  exitButton.hidden = active
   // 一开始拖拽就收起候选框，避免虚线框和选框叠在一起看不清边界。
   paintCandidates(!gesture)
-  if (!active) {
-    liveBox.hidden = true
-    return
-  }
-  Object.assign(selection.style, {
-    left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`
-  })
-  layoutInk()
+  if (!active) return
+  setBox(selection, rect)
+  if (imageSurface && !gesture) layoutInk()
   const bounds = pixelBounds()
   if (bounds) badge.textContent = `${bounds.width} × ${bounds.height}`
   placeBadge()
-  placeBar()
-  // 松手后选框里露出实时画面，确认取帧即所见；拖拽中不露，避免逐帧叠加本窗口自身的绘制。
-  if (!frames || gesture) { liveBox.hidden = true; return }
-  liveBox.hidden = false
-  liveBox.style.transform = `translate(${-rect.x}px, ${-rect.y}px)`
+  if (!gesture) placeBar()
 }
 
 /** 尺寸胶囊贴在选区左上角外侧；上方没空间时落到选区内侧，始终留在视口里。 */
 function placeBadge() {
+  const area = visibleWorkArea(display, content, viewport())
   const width = badge.offsetWidth, height = badge.offsetHeight
-  badge.style.left = `${clamp(rect.x, 6, Math.max(6, innerWidth - width - 6))}px`
+  badge.style.left = `${clamp(rect.x, area.x + 6, area.x + area.width - width - 6)}px`
   const above = rect.y - height - 6
-  badge.style.top = `${above >= 6 ? above : clamp(rect.y + 6, 6, Math.max(6, innerHeight - height - 6))}px`
+  badge.style.top = `${clamp(above >= area.y + 6 ? above : rect.y + 6, area.y + 6, area.y + area.height - height - 6)}px`
 }
 
 /** 工具栏优先放选区下沿，放不下再放上沿，最后钳进视口。 */
 function placeBar() {
-  const edge = 8
   const element = imageSurface ? tools : confirmTools
-  const width = element.offsetWidth, height = element.offsetHeight
-  const below = rect.y + rect.height + edge, above = rect.y - height - edge
-  const top = below + height <= innerHeight - edge ? below : above >= edge ? above : clamp(rect.y + rect.height - height - edge, edge, innerHeight - height - edge)
-  element.style.left = `${clamp(rect.x + rect.width - width, edge, innerWidth - width - edge)}px`
-  element.style.top = `${top}px`
+  if (!rect || element.hidden) return
+  const area = visibleWorkArea(display, content, viewport())
+  element.style.maxWidth = `${Math.max(0, area.width - 16)}px`
+  const position = toolbarPosition(rect, { width: element.offsetWidth, height: element.offsetHeight }, area)
+  element.style.left = `${position.x}px`
+  element.style.top = `${position.y}px`
 }
 
 /* ---------- 指针交互 ---------- */
 function begin(event) {
   if (!ready || handoff || working || event.button !== 0) return
   if (event.target.closest?.(CONTROLS)) return
-  // 第一次按下就申请整屏流：宿主只认真实手势，晚一步就被拒。
-  void startLive()
   const pos = pointOf(event)
   if (draftText) commitText()
   if (tool !== 'select' && insideRect(pos)) {
@@ -475,15 +405,17 @@ function begin(event) {
       return
     }
   }
+  if (marks.length) {
+    if (handle || !insideRect(pos)) showHint('要重新框选，请先撤销标注')
+    return
+  }
   if (rect && insideRect(pos) && !handle) gesture = { kind: 'move', origin: { ...rect }, start: pos }
   else {
     // 还没有选区时，点在候选窗里先记下来：松手没拖动才吸附，拖动则当普通框选。
     const candidate = !rect ? candidateAt(pos) : -1
     gesture = { kind: 'new', handle, origin: rect ? { ...rect } : null, start: pos, candidate }
     if (!handle) {
-      // 重新框选等于换一张图，旧标注还按上一块区域记坐标，留着只会错位。
       rect = { x: pos.x, y: pos.y, width: 0, height: 0 }
-      if (marks.length) { marks = []; ink.width = 1; ink.height = 1; paintInk() }
     }
   }
   document.body.setPointerCapture?.(event.pointerId)
@@ -492,6 +424,7 @@ function begin(event) {
 }
 
 function move(event) {
+  if (!ready || handoff || working) return
   if (!gesture) {
     // 没有拖拽时只做悬停高亮：鼠标压在哪扇候选窗上，就把那扇窗描边点亮。
     if (!candidateWindows.length || !imageSurface) return
@@ -521,8 +454,8 @@ function move(event) {
   } else if (gesture.kind === 'move') {
     rect = {
       ...gesture.origin,
-      x: clamp(gesture.origin.x + pos.x - gesture.start.x, 0, innerWidth - gesture.origin.width),
-      y: clamp(gesture.origin.y + pos.y - gesture.start.y, 0, innerHeight - gesture.origin.height)
+      x: gesture.origin.width >= innerWidth ? gesture.origin.x : clamp(gesture.origin.x + pos.x - gesture.start.x, 0, innerWidth - gesture.origin.width),
+      y: gesture.origin.height >= innerHeight ? gesture.origin.y : clamp(gesture.origin.y + pos.y - gesture.start.y, 0, innerHeight - gesture.origin.height)
     }
   } else if (gesture.origin) {
     let left = gesture.origin.x, top = gesture.origin.y
@@ -599,6 +532,8 @@ function openTextInput(local, existing = null) {
   textInput.style.left = `${clamp(local.x, 0, Math.max(0, rect.width - 8))}px`
   textInput.style.top = `${clamp(local.y, 0, Math.max(0, rect.height - 8))}px`
   if (existing) { textSize = existing.size; textColor = existing.color || INK_COLOR }
+  syncSwatch()
+  paintInk()
   applyTextStyle()
   growTextInput()
   textInput.focus()
@@ -677,22 +612,6 @@ function undoMark() {
 }
 
 /* ---------- 裁剪与回传 ---------- */
-/** 等流稳定几帧再取：首帧常是启动前的残影（光标位置、动画相位都会旧）。
- *  不可见的 video 可能不再产出帧回调，因此每一步都带超时，等不到就直接用当前帧。 */
-async function settleFrames() {
-  settling++
-  const token = settling
-  for (let i = 0; i < 5; i++) {
-    await new Promise(resolve => {
-      const timer = setTimeout(resolve, 120)
-      if (!live.requestVideoFrameCallback) return
-      live.requestVideoFrameCallback(() => { clearTimeout(timer); resolve() })
-    })
-    if (handoff || token !== settling) return false
-  }
-  return true
-}
-
 /** 把选区内的标注按裁剪比例画进结果画布；标注坐标是选区内的 CSS 像素。 */
 function paintMarks(ctx, bounds, view) {
   if (!marks.length || !rect || !rect.width) return
@@ -702,170 +621,116 @@ function paintMarks(ctx, bounds, view) {
   ctx.restore()
 }
 
-/** WYSIWYG 裁剪：从当前视频帧裁出选区，并盖上标注。 */
-function cropFromLive(bounds) {
+function cropFromStill(bounds, layer) {
+  const view = currentView()
+  const crop = projectRect(bounds, screenPixels, view, true)
+  if (!crop.width || !crop.height) throw new Error('选区过小，请扩大范围')
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bounds.width))
-  canvas.height = Math.max(1, Math.round(bounds.height))
+  canvas.width = crop.width
+  canvas.height = crop.height
   const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  const sx = bounds.x * live.videoWidth / screenPixels.width
-  const sy = bounds.y * live.videoHeight / screenPixels.height
-  const sw = bounds.width * live.videoWidth / screenPixels.width
-  const sh = bounds.height * live.videoHeight / screenPixels.height
-  ctx.drawImage(live, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
-  paintMarks(ctx, bounds, { source: live, width: live.videoWidth, height: live.videoHeight })
-  return canvas
-}
-
-/** 底图裁剪：没有实时流时用宿主事先截好的画面。 */
-function cropFromStill(bounds) {
-  if (!stillReady) return null
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bounds.width))
-  canvas.height = Math.max(1, Math.round(bounds.height))
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  ctx.drawImage(background, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, canvas.width, canvas.height)
-  paintMarks(ctx, bounds, { source: background, width: background.naturalWidth, height: background.naturalHeight })
-  return canvas
-}
-
-async function finalImage(bounds) {
-  if (frames && await settleFrames()) {
-    try { const canvas = cropFromLive(bounds); if (canvas) return canvas.toDataURL('image/png') } catch { /* 退回底图 */ }
+  if (!ctx) throw new Error('无法合成标注，请重试')
+  try {
+    if (!layer) ctx.drawImage(background, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+    paintMarks(ctx, crop, view)
+    const dataUrl = canvas.toDataURL('image/png')
+    if (!dataUrl.startsWith('data:image/png;base64,')) throw new Error('图片编码失败，请重试')
+    return { dataUrl, width: crop.width, height: crop.height }
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
   }
-  try { const canvas = cropFromStill(bounds); if (canvas) return canvas.toDataURL('image/png') } catch { return null }
-  return null
 }
 
 /** 单条消息上限 1 MB、秒级流量 8 MB：dataUrl 分块并按墙钟限速发送，宿主端拼接。 */
-async function postConfirm(bounds, action, sticky, dataUrl) {
-  const header = {
-    type: 'confirm', bounds, width: bounds.width, height: bounds.height,
-    ...(action ? { action } : {}),
-    ...(sticky ? { sticky: true } : {})
-  }
-  if (!dataUrl) { await api.post(header); return }
-  const pieces = []
-  for (let offset = 0; offset < dataUrl.length; offset += CHUNK) pieces.push(dataUrl.slice(offset, offset + CHUNK))
-  try {
-    await api.post({ ...header, type: 'confirm-frame', pieces: pieces.length, bytes: dataUrl.length })
-    let windowStart = Date.now(), windowBytes = 0
-    for (let index = 0; index < pieces.length; index++) {
-      if (windowBytes + pieces[index].length > CHUNK_WINDOW_BYTES) {
-        const wait = 1050 - (Date.now() - windowStart)
-        if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
-        windowStart = Date.now(); windowBytes = 0
-      }
-      windowBytes += pieces[index].length
-      await api.post({ type: 'confirm-frame-chunk', index, data: pieces[index] })
-    }
-  } catch {
-    // 分块传输被打断（取消/关闭/限速拒绝）：退回普通确认，宿主按 bounds 二次截屏兜底。
-    try { await api.post(header) } catch { /* 窗口已不可用 */ }
-  }
-}
-
-/** 确认选区。区域截图由工具栏按钮走 confirmImage；其余情况在这里按确认收尾：
- *  带 action 的（屏幕助手的录屏/长截图）只回选区范围，采集由主页面开始；
- *  不带 action 的（共享包 selectRegion 的纯矩形选择）连同裁好的画面一起回传。
- *
- *  录屏与长截图不立刻关窗：控制条要接手采集，主页面会在这边收到 handed 后关窗。
- *  先关再开会让选区框消失一下又出现，用户以为要重新框选。 */
-async function confirmMode() {
-  if (!ready || handoff || !rect || working) return
-  const bounds = pixelBounds()
-  if (!bounds || bounds.width < MIN_SIZE || bounds.height < MIN_SIZE) return
-  if (!explicitAction) {
-    working = true
-    try {
-      await postConfirm(bounds, '', false, await finalImage(bounds))
-    } catch { await postConfirm(bounds, '', false, null) }
-    working = false
-    handoff = true
-    document.body.dataset.finished = 'true'
-    await api.close().catch(() => {})
+async function postConfirm(bounds, action) {
+  if (!marks.length && bounds.width === screenPixels.width && bounds.height === screenPixels.height) {
+    await api.post({ type: 'confirm-original', bounds, action })
     return
   }
-  // 声音是否录制完全由设置决定（插件侧已按设置声明 withAudio），选区页不再传这个字段。
-  await api.post({
-    type: 'confirm', action: mode, bounds,
-    width: bounds.width, height: bounds.height
-  }).catch(() => {})
-  if (mode === 'record' || mode === 'longshot') {
-    // 等主页面把采集窗口接上来；期间保持选框与画面，避免闪空。
-    // 主页面无论成功还是失败都会发 handed 或 cancel，这里兜一个超时防止永远停住。
-    setConfirmBusy('正在开始…')
-    await new Promise(resolve => {
-      const timer = setTimeout(done, 6000)
-      function done () { clearTimeout(timer); detach(); resolve() }
-      const detach = api.onMessage(message => { if (message?.type === 'handed' || message?.type === 'cancel') done() })
-    })
+  const crop = projectRect(bounds, screenPixels, currentView(), true)
+  const layer = crop.width * crop.height > 1_200_000
+  if (layer && !marks.length) {
+    await api.post({ type: 'confirm-crop', bounds, action })
+    return
   }
+  const { dataUrl, width, height } = cropFromStill(bounds, layer)
+  const pieces = Math.ceil(dataUrl.length / CHUNK)
+  await api.post({ type: 'confirm-frame', bounds, width, height, layer, action, pieces, bytes: dataUrl.length })
+  let sent = 0
+  for (let index = 0; index < pieces; index++) {
+    const part = dataUrl.slice(index * CHUNK, (index + 1) * CHUNK)
+    if (sent + part.length > CHUNK_WINDOW_BYTES) {
+      showHint(`正在保存 ${Math.floor(index * 100 / pieces)}%`)
+      await new Promise(resolve => setTimeout(resolve, 1050))
+      sent = 0
+    }
+    if (handoff) return
+    await api.post({ type: 'confirm-frame-chunk', index, data: part })
+    sent += part.length
+  }
+}
+
+function showFrame(bounds) {
+  frameBounds = bounds
+  document.body.dataset.frame = 'true'
+  hint.classList.add('is-hidden')
+  confirmTools.hidden = true
+  badge.hidden = true
+  setBox(selection, onScreen(bounds))
+}
+
+async function confirmMode() {
+  if (!ready || imageSurface || handoff || !rect || gesture || working) return
+  const bounds = pixelBounds()
+  if (!bounds || bounds.width < MIN_SIZE || bounds.height < MIN_SIZE) return
   handoff = true
-  document.body.dataset.finished = 'true'
-  await api.close().catch(() => {})
+  showFrame(bounds)
+  frameTimer = setTimeout(() => { void api.close().catch(() => {}) }, 4000)
+  try {
+    await api.post({ type: 'confirm', action: mode, bounds })
+  } catch {
+    clearTimeout(frameTimer)
+    handoff = false
+    frameBounds = null
+    delete document.body.dataset.frame
+    draw()
+    showHint('未能开始采集，请重新确认')
+  }
 }
 
-/** 确认按钮进入等待态：文字换成提示，避免用户以为没反应又点一次。 */
-function setConfirmBusy(text) {
-  if (!confirmTools) return
-  for (const element of confirmTools.querySelectorAll('button')) element.disabled = true
-  if (confirmLabel) confirmLabel.textContent = text
-  showHint(text)
-}
-
-/**
- * 区域截图工具栏的四个动作：
- * - confirm：复制到剪贴板，然后关窗；图片已由主页面存进媒体库，要另存文件用旁边的「保存到文件」；
- * - save：只保存到文件，然后关窗；
- * - pin：钉到桌面原位置，选区不关闭，可以接着框下一张；
- * - close：整张取消。
- */
 async function confirmImage(action) {
-  if (!ready || handoff || working) return
+  if (!ready || !imageSurface || handoff || gesture) return
   if (action === 'close') { await leave(); return }
+  if (working) return
   if (action === 'undo') { undoMark(); return }
   if (!rect) return
   if (draftText) commitText()
   if (draftArrow || draftShape) { draftArrow = null; draftShape = null; paintInk() }
   const bounds = pixelBounds()
   if (!bounds || bounds.width < MIN_SIZE || bounds.height < MIN_SIZE) return
-  if (action === 'pin') {
-    working = true
-    try {
-      await postConfirm(bounds, 'pin', true, await finalImage(bounds))
-      showHint('已钉在桌面，可继续框选')
-    } catch (error) {
-      showHint(error?.message || '钉图失败')
-    } finally { working = false }
-    return
-  }
   working = true
   try {
-    await postConfirm(bounds, action, false, await finalImage(bounds))
+    await postConfirm(bounds, action)
     handoff = true
-    document.body.dataset.finished = 'true'
-    await api.close().catch(() => {})
   } catch (error) {
     working = false
-    showHint(error?.message || '操作失败')
+    showHint(`未保存，请重试：${error?.message || '截图传输中断'}`)
   }
 }
 
 function showHint(text) {
   clearTimeout(hintTimer)
-  hint.textContent = text
+  hintText.textContent = text
   hint.classList.remove('is-hidden')
   hintTimer = setTimeout(() => hint.classList.toggle('is-hidden', !!rect), 1800)
 }
 
 async function leave() {
-  if (handoff) { await api.close().catch(() => {}); return }
+  if (handoff) return
   handoff = true
   document.body.dataset.finished = 'true'
-  try { await api.post({ type: 'cancel' }) } finally { await api.close().catch(() => {}) }
+  try { await api.post({ type: 'cancel' }) } catch {} finally { await api.close().catch(() => {}) }
 }
 
 /* ---------- 工具栏 ---------- */
@@ -874,9 +739,11 @@ function syncTool() {
   document.body.dataset.tool = tool
   // 色板只在文字工具下出现，其他工具时不占工具栏宽度。
   if (textColors) textColors.hidden = tool !== 'text'
+  placeBar()
 }
 
 function chooseTool(next) {
+  if (working || handoff) return
   if (draftText) commitText()
   tool = tool === next ? 'select' : next
   if (draftArrow || draftShape) { draftArrow = null; draftShape = null; paintInk() }
@@ -886,24 +753,24 @@ function chooseTool(next) {
 function configure() {
   syncTool()
   if (imageSurface) {
-    tools.hidden = false
-    confirmTools.hidden = true
+    if (data.full === true) rect = onScreen(fullBounds)
     undoButton.disabled = marks.length === 0
-    hint.textContent = '拖动框选 · 可拖动或拉伸调整 · Enter 确认 · Esc 取消'
+    hintText.textContent = '拖动框选，松手后可标注'
     return
   }
-  tools.hidden = true
-  confirmTools.hidden = false
-  const label = mode === 'record' ? '录屏' : mode === 'longshot' ? '长截图' : '截图'
-  confirmLabel.textContent = label
-  // 声音是否录制由设置决定，这里不再提供临时开关：少一个按钮，少一次选择。
-  hint.textContent = `拖动选择区域 · Enter 开始${label} · Esc 取消`
+  const label = mode === 'record' ? '录屏' : '长截图'
+  confirmLabel.textContent = `开始${label}`
+  hintText.textContent = mode === 'record' ? `拖动选择录屏范围 · ${data.withAudio ? '含系统声音' : '无声录制'}` : '拖动选择长截图范围'
 }
 
 /* ---------- 启动 ---------- */
 void ownerAttached.then(async () => {
   try {
-    if (!display) throw new Error('显示器信息不可用')
+    if (!data.display || !sameDisplay(data.display, display)) throw new Error('显示器已变化，请重新选择')
+    if (imageSurface) {
+      await loadStill()
+      setBox(background, onScreen(fullBounds))
+    }
     if (handoff) return
     configure()
     draw()
@@ -922,20 +789,27 @@ addEventListener('pointerdown', begin)
 addEventListener('pointermove', move)
 addEventListener('pointerup', end)
 addEventListener('pointercancel', end)
-addEventListener('resize', () => { if (!handoff) draw() })
+function layoutSurface() {
+  if (!ready || handoff && !frameBounds) return
+  if (imageSurface) setBox(background, onScreen(fullBounds))
+  draw()
+}
+addEventListener('resize', layoutSurface)
 addEventListener('dblclick', event => {
-  if (event.target.closest?.(CONTROLS) || !insideRect({ x: event.clientX, y: event.clientY })) return
+  if (handoff || working || event.target.closest?.(CONTROLS) || !insideRect({ x: event.clientX, y: event.clientY })) return
   // 双击落在文字上：进入改字，而不是确认整张图。
   if (tool === 'select') {
     const hit = textAt(localOf(pointOf(event)))
     if (hit) { openTextInput({ x: hit.x, y: hit.y }, hit); event.preventDefault(); return }
   }
+  if (tool !== 'select') return
   if (imageSurface) void confirmImage('confirm')
   else void confirmMode()
 })
 addEventListener('keydown', event => {
-  if (draftText) return
+  if (!ready || handoff || draftText || event.isComposing) return
   if (event.key === 'Escape') { event.preventDefault(); void leave() }
+  else if (working || gesture) return
   else if (event.key === 'Enter') {
     event.preventDefault()
     if (imageSurface) void confirmImage('confirm')
@@ -955,6 +829,7 @@ for (const button of tools.querySelectorAll('[data-act]')) button.addEventListen
 for (const button of tools.querySelectorAll('[data-tool]')) button.addEventListener('click', () => chooseTool(button.dataset.tool))
 document.getElementById('confirm').addEventListener('click', () => { void confirmMode() })
 document.getElementById('cancel').addEventListener('click', event => { event.stopPropagation(); void leave() })
+exitButton.addEventListener('click', () => { void leave() })
 
 /* ---------- 文字颜色 ---------- */
 function syncSwatch() {
@@ -962,8 +837,9 @@ function syncSwatch() {
     button.setAttribute('aria-pressed', String(button.dataset.color.toLowerCase() === textColor.toLowerCase()))
   }
 }
-textColors.addEventListener('pointerdown', event => event.stopPropagation())
+textColors.addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation() })
 textColors.addEventListener('click', event => {
+  if (working || handoff) return
   const button = event.target.closest?.('[data-color]')
   if (!button) return
   event.stopPropagation()
@@ -1005,6 +881,7 @@ textInput.addEventListener('pointerdown', event => event.stopPropagation())
 textInput.addEventListener('input', growTextInput)
 textInput.addEventListener('keydown', event => {
   event.stopPropagation()
+  if (event.isComposing) return
   if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); commitText() }
   else if (event.key === 'Escape') {
     event.preventDefault()
@@ -1019,22 +896,40 @@ textInput.addEventListener('blur', commitText)
 for (const element of [tools, confirmTools]) element.addEventListener('pointerdown', event => event.stopPropagation())
 
 api.onMessage(message => {
-  if (!message || typeof message !== 'object' || handoff) return
+  if (!message || typeof message !== 'object') return
+  if (message.type === 'pinning' && imageSurface && rect) {
+    const box = onScreen(fullBounds)
+    const top = rect.y - box.y, left = rect.x - box.x
+    background.style.clipPath = `inset(${top}px ${box.width - left - rect.width}px ${box.height - top - rect.height}px ${left}px)`
+    document.body.dataset.pinning = 'true'
+    return
+  }
+  if (message.type === 'frame' && frameBounds) {
+    clearTimeout(frameTimer)
+    showFrame(message.bounds)
+    return
+  }
+  if (message.type === 'state' && frameBounds) {
+    document.body.dataset.recording = String(message.recording === true)
+    return
+  }
   if (message.type === 'enest:surface-changed') {
     const next = message.state?.display
-    if (next && display && (next.id !== display.id || next.scaleFactor !== display.scaleFactor)) { void leave(); return }
-    if (message.state?.interaction === 'passthrough') { void leave(); return }
+    if (next && !sameDisplay(display, next)) {
+      if (handoff) void api.close().catch(() => {})
+      else void leave()
+      return
+    }
+    if (!frameBounds && message.state?.interaction === 'passthrough') { void leave(); return }
     content = message.state?.viewportBounds ?? content
-    draw()
-  } else if (message.type === 'enest:capture-failed') {
-    showHint(message.message || '实时预览不可用，将直接截取所选区域')
+    layoutSurface()
   }
 })
 
 addEventListener('pagehide', () => {
   handoff = true
   clearTimeout(hintTimer)
-  stopLive()
+  clearTimeout(frameTimer)
   background.removeAttribute('src')
   if (objectUrl) URL.revokeObjectURL(objectUrl)
 }, { once: true })

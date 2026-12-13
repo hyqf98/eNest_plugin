@@ -34,6 +34,8 @@
         "label": "屏幕取色",
         "accelerator": "Alt+Shift+C",
         "mode": "quick",
+        "activation": "command",
+        "screen": "snapshot",
         "code": "main"
       }
     ]

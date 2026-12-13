@@ -73,7 +73,11 @@
   ],
   "contributes": {
     "shortcuts": [
-      { "id": "capture-region", "label": "区域截图", "accelerator": "Alt+Shift+A", "mode": "quick", "code": "capture" }
+      { "id": "capture-region", "label": "区域截图", "accelerator": "Alt+Shift+A", "mode": "quick", "code": "capture", "activation": "command", "screen": "snapshot" },
+      { "id": "capture-full", "label": "全屏截图", "accelerator": "Alt+Shift+F", "mode": "quick", "code": "full", "activation": "command", "screen": "snapshot", "enabled": false },
+      { "id": "capture-long", "label": "长截图", "accelerator": "Alt+Shift+L", "mode": "quick", "code": "longshot", "activation": "command", "screen": "select-stream", "enabled": false },
+      { "id": "record-region", "label": "区域录屏", "accelerator": "Alt+Shift+R", "mode": "quick", "code": "record", "activation": "command", "screen": "select-stream", "enabled": false },
+      { "id": "record-full", "label": "全屏录屏", "accelerator": "Alt+Shift+V", "mode": "quick", "code": "record-full", "activation": "command", "screen": "stream", "enabled": false }
     ],
     "openWith": [
       {

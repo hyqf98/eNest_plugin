@@ -1,6 +1,6 @@
 /** 插件自有辅助窗口：选区、范围框、录制/长截图控制条。 */
-import { logWarn } from '@enest/plugin-kit/log'
 import { host } from './env.js'
+import { loadImageElement } from './blobs.js'
 import { StreamSink } from './files.js'
 
 const handlers = new Map()
@@ -29,7 +29,7 @@ function attach(windowId, handler) {
 
 export async function send(windowId, data) {
   if (!windowId) return false
-  try { await host.auxiliary.send(windowId, data); return true } catch { return false }
+  try { return await host.auxiliary.send(windowId, data) !== false } catch { return false }
 }
 
 export async function closeWindow(windowId) {
@@ -104,27 +104,74 @@ export function barPosition(display, bounds) {
   return { ...position, width, height }
 }
 
-/** 选区动作：区域截图的手势先落在选区内，由工具栏按钮决定后续；录制与长截图按确认即开始。
- *  选区页自己裁图并分块回传，因此截图不必再由宿主二次抓取。
- *  工具栏动作：confirm（复制剪贴板，图已先存媒体库）、save（只存文件）、pin（钉到桌面）、
- *  close（取消）。四个动作都会让选区页自己关窗：贴图压在选区原位置，选区再留着只会挡住它。 */
 const REGION_ACTIONS = ['image', 'longshot', 'record']
-const SHOT_ACTIONS = ['pin', 'save', 'confirm', 'close']
+const SHOT_ACTIONS = ['pin', 'save', 'confirm']
+const FRAME_INITIAL = 30 * 1024 * 1024
+const FRAME_LIMIT = 224 * 1024 * 1024
+const FRAME_CHUNK = 768 * 1024
+const FRAME_BATCH = 8 * FRAME_CHUNK
 
-export async function openRegion({ display, withAudio = false, prefer = 'image', beforeShow, holdUntil }) {
-  if (!['image', 'longshot', 'record'].includes(prefer)) throw new Error('选区动作无效')
+function selectionBounds(message, pixels) {
+  const { x, y, width, height } = message.bounds || {}
+  if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width < 1 || height < 1
+    || x + width > pixels.width || y + height > pixels.height) throw new Error('选区已失效，请重新框选')
+  return { x, y, width, height }
+}
+
+async function sendFrameTail(windowId, dataUrl) {
+  for (let offset = FRAME_INITIAL; offset < dataUrl.length; offset += FRAME_CHUNK) {
+    if (!handlers.has(windowId)) return
+    await host.auxiliary.send(windowId, { type: 'frame-chunk', offset, data: dataUrl.slice(offset, offset + FRAME_CHUNK) })
+    if ((offset + FRAME_CHUNK - FRAME_INITIAL) % FRAME_BATCH === 0 || offset + FRAME_CHUNK >= dataUrl.length) {
+      await new Promise(resolve => setTimeout(resolve, 1050))
+    }
+  }
+  if (handlers.has(windowId)) await host.auxiliary.send(windowId, { type: 'frame-end' })
+}
+
+async function cropOriginal(still, pixels, bounds, layerUrl) {
+  const left = Math.round(bounds.x * still.width / pixels.width)
+  const top = Math.round(bounds.y * still.height / pixels.height)
+  const width = Math.round((bounds.x + bounds.width) * still.width / pixels.width) - left
+  const height = Math.round((bounds.y + bounds.height) * still.height / pixels.height) - top
+  if (!width || !height) throw new Error('选区过小，请扩大范围')
+  const [image, layer] = await Promise.all([loadImageElement(still.dataUrl), layerUrl && loadImageElement(layerUrl)])
+  if (image.naturalWidth !== still.width || image.naturalHeight !== still.height
+    || layer && (layer.naturalWidth !== width || layer.naturalHeight !== height)) throw new Error('标注与截图尺寸不匹配，请重新截图')
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  try {
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('无法合成截图，请重试')
+    context.drawImage(image, left, top, width, height, 0, 0, width, height)
+    if (layer) context.drawImage(layer, 0, 0)
+    const dataUrl = canvas.toDataURL('image/png')
+    if (!dataUrl.startsWith('data:image/png;base64,')) throw new Error('图片编码失败，请重试')
+    return { width, height, dataUrl }
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
+}
+
+export async function openRegion({ display, withAudio = false, prefer = 'image', full = false, signal, onPresented, onPin }) {
+  if (!REGION_ACTIONS.includes(prefer)) throw new Error('选区动作无效')
+  signal?.throwIfAborted()
   ensureEvents()
+  const image = prefer === 'image'
   const recording = prefer === 'record'
-  /**
-   * 录屏与长截图要在选区关闭后由控制条接手采集。如果先关选区再开控制条，
-   * 用户会看到选框消失一下又出来。所以这两类先不关窗：把这边的 resolve 交给
-   * holdUntil，由调用方在采集窗口就绪后调它的 release，选区页才收到 handed 并关闭。
-   */
-  const handoffUntil = prefer === 'record' || prefer === 'longshot'
-  // 区域截图顺带取一次窗口候选，让用户点一下就能吸附到某个窗口；取不到就当没有候选。
-  // 录屏与长截图不走吸附，省掉这次枚举。
-  const windows = prefer === 'image' ? await loadWindowCandidates(display.id) : []
-  // 置顶选区页只认用户亲手操作；后台或 MCP 调用会被宿主拒绝，原样抛出它写的中文原因。
+  const pixels = physicalDisplayBounds(display)
+  const [still, windows] = image ? await Promise.all([
+    captureDisplay({ displayId: display.id }),
+    full ? [] : loadWindowCandidates(display.id)
+  ]) : [null, []]
+  signal?.throwIfAborted()
+  if (image && (!still || still.displayId !== display.id || ![still.width, still.height].every(size => Number.isSafeInteger(size) && size > 0)
+    || still.width * still.height > 40_000_000 || !still.dataUrl?.startsWith('data:image/png;base64,') || still.dataUrl.length > FRAME_LIMIT)) {
+    throw new Error('未取得目标屏幕的完整画面，请重新截图')
+  }
+  const remaining = image ? Math.max(0, still.dataUrl.length - FRAME_INITIAL) : 0
   const { windowId } = await host.auxiliary.open({
     entry: 'assets/vendor/screen-assistant/region.html',
     title: '选择区域',
@@ -132,108 +179,119 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
     displayId: display.id,
     transparent: true,
     visible: false,
+    focus: false,
     alwaysOnTop: true,
     interaction: 'capture',
     contentProtection: true,
-    data: { action: prefer, ...(windows.length ? { windows } : {}), ...(recording ? { withAudio: withAudio === true } : {}) }
+    data: {
+      action: prefer, display,
+      ...(image ? { full, width: still.width, height: still.height, bytes: still.dataUrl.length, dataUrl: still.dataUrl.slice(0, FRAME_INITIAL) } : {}),
+      ...(windows.length ? { windows } : {}), ...(recording ? { withAudio: withAudio === true } : {})
+    }
   })
   let readyTimer
-  let frame = null
-  // 延迟关闭模式下，finally 不立刻关窗，等 release 或超时。
-  let handed = false
-  let releaseHold = null
-  const holdDone = handoffUntil ? new Promise(resolve => { releaseHold = resolve }) : null
+  let keepFrame = false
+  let offCancel
   try {
-    return await new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
+    const result = await new Promise((resolve, reject) => {
       let ready = false
-      readyTimer = setTimeout(() => reject(new Error('选区窗口未就绪，请重试')), 8000)
-      // 选区页自己裁好图再回传：头信息带按钮动作与钉屏开关，分片按 index 拼回 dataUrl。
-      // 分块大小和限速由选区页控制，这边只校验结构与范围。
-      const accept = message => {
-        const action = SHOT_ACTIONS.includes(message.action) ? message.action : 'pin'
-        const { bounds } = message
-        const full = physicalDisplayBounds(display)
-        if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger)
-          || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1
-          || bounds.x + bounds.width > full.width || bounds.y + bounds.height > full.height) {
-          throw new Error('选区已失效，请重新框选')
-        }
-        return {
-          action: REGION_ACTIONS.includes(prefer) ? prefer : 'image',
-          // 只有区域截图才由工具栏按钮决定后续；录制与长截图确认即开始采集。
-          shotAction: prefer === 'image' ? action : 'pin',
-          bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
-          ...(Number.isSafeInteger(message.width) && message.width > 0 ? { width: message.width } : {}),
-          ...(Number.isSafeInteger(message.height) && message.height > 0 ? { height: message.height } : {}),
-          ...(recording ? { withAudio: message.withAudio === true } : {})
-        }
-      }
-      const takeFrame = message => {
-        if (message.type === 'confirm-frame') {
-          if (!Number.isInteger(message.pieces) || message.pieces < 1 || message.pieces > 64) return null
-          frame = { head: accept(message), parts: new Array(message.pieces).fill('') }
-          return null
-        }
-        if (message.type !== 'confirm-frame-chunk' || !frame) return null
-        if (!Number.isInteger(message.index) || message.index < 0 || message.index >= frame.parts.length) return null
-        frame.parts[message.index] = String(message.data ?? '')
-        if (!frame.parts.every(part => part.length > 0)) return null
-        const dataUrl = frame.parts.join('')
-        const head = frame.head
-        frame = null
-        // 帧数据异常时按普通确认走：不给 dataUrl，宿主按 bounds 二次截屏兜底。
-        return { ...head, ...(/^data:image\/png;base64,/.test(dataUrl) ? { dataUrl } : {}) }
-      }
+      let presenting = false
+      let sending = false
+      let frame = null
+      offCancel = signal?.onAbort(() => reject(new Error('已取消拍摄')))
+      readyTimer = setTimeout(() => reject(new Error('选区窗口未就绪，请重试')), 12000 + Math.ceil(remaining / FRAME_BATCH) * 1200)
       attach(windowId, message => {
-        if (message?.__closed || message?.type === 'cancel') { frame = null; resolve(null); return }
+        if (message?.__closed || message?.type === 'cancel') { resolve(null); return }
         if (message?.type === 'failed') { reject(new Error(message.message || '选区不可用')); return }
-        if (message?.type === 'ready' && !ready) {
-          ready = true
-          Promise.resolve().then(beforeShow).then(() => {
-            if (handlers.has(windowId)) return host.auxiliary.send(windowId, { type: 'present' }, { visible: true, focus: true })
-          }).then(() => clearTimeout(readyTimer)).catch(reject)
+        if (message?.type === 'request-frame' && remaining && !ready && !sending) {
+          sending = true
+          void sendFrameTail(windowId, still.dataUrl).catch(reject)
           return
         }
-        if (!ready) return
-        if (message?.type === 'confirm-frame' || message?.type === 'confirm-frame-chunk') {
-          try { const shot = takeFrame(message); if (shot) resolve(shot) } catch (error) { reject(error) }
+        if (message?.type === 'ready' && !presenting) {
+          presenting = true
+          void host.auxiliary.send(windowId, { type: 'present' }, { visible: true, focus: false }).then(() => {
+            if (!handlers.has(windowId)) return
+            signal?.throwIfAborted()
+            clearTimeout(readyTimer)
+            ready = true
+            onPresented?.()
+            offCancel?.()
+            offCancel = null
+          }).catch(reject)
           return
         }
-        if (message?.type !== 'confirm') return
+        if (!ready || typeof message?.type !== 'string' || !message.type.startsWith('confirm')) return
         try {
-          const shot = accept(message)
-          // 录屏/长截图把关闭权交给调用方：先交付结果，等它开好采集窗口再放行，避免选框闪一下。
-          // release 先通知选区页「已交接」，再放开 finally 里的关窗等待，两边顺序一致。
-          if (handoffUntil && holdDone) {
-            resolve({
-              ...shot,
-              release: () => {
-                if (handed) return
-                handed = true
-                void host.auxiliary.send(windowId, { type: 'handed' }).catch(() => {})
-                releaseHold?.()
-              }
-            })
+          if (message.type === 'confirm-frame-chunk') {
+            if (!frame || message.index !== frame.parts.length || typeof message.data !== 'string'
+              || message.data.length !== Math.min(FRAME_CHUNK, frame.bytes - message.index * FRAME_CHUNK)) {
+              throw new Error('截图分片不完整，请重新截图')
+            }
+            frame.parts.push(message.data)
+            if (frame.parts.length !== frame.pieces) return
+            const dataUrl = frame.parts.join('')
+            if (!dataUrl.startsWith('data:image/png;base64,')) throw new Error('截图格式无效，请重新截图')
+            resolve({ ...frame.head, dataUrl })
             return
           }
-          resolve(shot)
+          const bounds = selectionBounds(message, pixels)
+          if (!image) {
+            if (message.type !== 'confirm' || message.action !== prefer) throw new Error('选区动作不匹配，请重新选择')
+            resolve({ action: prefer, bounds, ...(recording ? { withAudio: withAudio === true } : {}) })
+            return
+          }
+          if (!SHOT_ACTIONS.includes(message.action)) throw new Error('选区操作无效，请重新截图')
+          const head = { action: prefer, shotAction: message.action, bounds }
+          if (message.type === 'confirm-original' && bounds.width === pixels.width && bounds.height === pixels.height) {
+            resolve({ ...head, width: still.width, height: still.height, dataUrl: still.dataUrl })
+            return
+          }
+          if (message.type === 'confirm-crop') {
+            resolve({ ...head, crop: true })
+            return
+          }
+          const { width, height, bytes, pieces } = message
+          if (message.type !== 'confirm-frame' || ![width, height, bytes].every(size => Number.isSafeInteger(size) && size > 0)
+            || width > still.width || height > still.height || bytes > FRAME_LIMIT || pieces !== Math.ceil(bytes / FRAME_CHUNK)) {
+            throw new Error('未收到完整的标注截图，请重新截图')
+          }
+          frame = { head: { ...head, width, height, ...(message.layer === true ? { crop: true } : {}) }, bytes, pieces, parts: [] }
         } catch (error) { reject(error) }
       })
       host.auxiliary.send(windowId, { type: 'attached' }).catch(reject)
     })
+    if (!result) return null
+    if (image) {
+      if (result.crop) {
+        const shot = await cropOriginal(still, pixels, result.bounds, result.dataUrl)
+        Object.assign(result, shot)
+        delete result.crop
+      }
+      if (result.shotAction === 'pin' && onPin) {
+        try {
+          await host.auxiliary.send(windowId, { type: 'pinning' }, { interaction: 'passthrough' })
+          await onPin(result)
+        } catch (error) { result.pinError = error?.message || '贴图未能显示，请从媒体库重试' }
+      }
+      return result
+    }
+    await host.auxiliary.send(windowId, { type: 'frame', bounds: result.bounds }, { interaction: 'passthrough' })
+    if (!handlers.has(windowId)) throw new Error('采集范围框已关闭，请重新框选')
+    keepFrame = true
+    return { ...result, frameId: windowId }
   } finally {
+    offCancel?.()
     clearTimeout(readyTimer)
-    // 延迟关闭：等调用方把采集窗口接上再放行，同时兜一个超时，避免异常时选区页一直挂着。
-    if (holdDone && !handed) await Promise.race([holdDone, new Promise(resolve => setTimeout(resolve, 6000))])
     handlers.delete(windowId)
-    await host.auxiliary.close(windowId)
+    if (!keepFrame) await closeWindow(windowId)
   }
 }
 
-/** 纯视觉范围框；失败时返回空串（录制仍可继续）。 */
 export async function openFrame({ display, bounds, recording = false }) {
-  const full = physicalDisplayBounds(display)
-  if (bounds.x === 0 && bounds.y === 0 && bounds.width === full.width && bounds.height === full.height) return ''
+  const area = selectionBounds({ bounds }, physicalDisplayBounds(display))
+  ensureEvents()
   try {
     const result = await host.auxiliary.open({
       entry: 'assets/vendor/screen-assistant/frame.html',
@@ -245,16 +303,12 @@ export async function openFrame({ display, bounds, recording = false }) {
       interaction: 'passthrough',
       focus: false,
       contentProtection: true,
-      data: { bounds, recording }
+      data: { bounds: area, recording }
     })
-    ensureEvents()
-    handlers.set(result.windowId, message => {
-      if (message?.__closed) handlers.delete(result.windowId)
-    })
+    if (!result?.windowId) throw new Error('未收到窗口标识')
     return result.windowId
   } catch (error) {
-    void logWarn('capture', `范围框窗口打开失败（${recording ? '录制' : '长截图'}将在无范围框下继续）：${error instanceof Error ? error.message : String(error)}`)
-    return ''
+    throw new Error(`采集范围框未能打开，未开始采集：${error?.message || error}`)
   }
 }
 
@@ -263,15 +317,34 @@ export function setFrameState(windowId, recording) {
 }
 
 /** 录制 / 长截图控制条（capture 窗口，必须由真实点击启动取流）。 */
-export async function openBar({ mode, display, bounds, withAudio = false, quickOrigin = null, onMessage }) {
+export async function openBar({ mode, display, bounds, frameId, withAudio = false, onMessage, signal }) {
   if (mode !== 'record' && mode !== 'longshot') throw new Error('控制条模式无效')
-  ensureEvents()
+  if (!frameId) throw new Error('采集范围框不可用，请重新选择范围')
+  signal?.throwIfAborted()
   const position = barPosition(display, bounds)
   const audio = mode === 'record' ? { withAudio: withAudio === true } : {}
-  const options = {
+  let pendingBarId = ''
+  const monitorFrame = message => {
+    if (!message?.__closed) return
+    if (pendingBarId) void closeWindow(pendingBarId)
+    onMessage?.({ type: 'frame-closed' })
+  }
+  const requireFrame = () => {
+    if (handlers.get(frameId) !== monitorFrame) throw new Error('采集范围框已关闭，请重新选择范围')
+    signal?.throwIfAborted()
+  }
+  const verifyFrame = async () => {
+    requireFrame()
+    if (!await send(frameId, { type: 'state', recording: false })) throw new Error('采集范围框不可用，请重新选择范围')
+  }
+  attach(frameId, monitorFrame)
+  await verifyFrame()
+  requireFrame()
+  const { windowId } = await host.auxiliary.open({
     entry: 'assets/vendor/screen-assistant/bar.html',
     title: mode === 'record' ? '录屏控制' : '长截图控制',
     bounds: position,
+    displayId: display.id,
     transparent: true,
     alwaysOnTop: true,
     contentProtection: true,
@@ -280,55 +353,29 @@ export async function openBar({ mode, display, bounds, withAudio = false, quickO
     // 用户已经在选区页亲手确认了范围，这里直接开录，不再要求窗口内点第二个「开始」。
     capture: { displayId: display.id, autoStart: true, ...audio },
     data: { mode, bounds, display, ...audio }
-  }
-  const createBar = async () => {
-    const { windowId } = await host.auxiliary.open(options)
-    attach(windowId, message => {
-      if (message?.__closed) onMessage?.({ type: 'closed' })
-      else onMessage?.(message)
-    })
-    // 控制条开录前先等这条 attached：宿主不缓存消息，窗口比这里先报 started/failed 的话，
-    // 处理器还没装上，消息会被静默丢掉，会话就永远停在准备中。
-    await host.auxiliary.send(windowId, { type: 'attached' }).catch(() => {})
-    return {
-      windowId,
-      send: data => send(windowId, data),
-      close: () => closeWindow(windowId),
-      position
-    }
-  }
-  let bar
+  })
+  attach(windowId, message => {
+    if (message?.__closed) onMessage?.({ type: 'closed' })
+    else onMessage?.(message)
+  })
+  pendingBarId = windowId
   try {
-    bar = await createBar()
+    await verifyFrame()
+    requireFrame()
+    await host.auxiliary.send(windowId, { type: 'attached' })
+    requireFrame()
   } catch (error) {
-    // 宿主只允许「当前挂载着的插件」开采集窗口；小窗已收起时按可见性判定会拒绝（旧宿主），
-    // 这时临时把插件搬进主窗再开，开完立刻让出桌面。新宿主认挂载关系，不会走到这里。
-    const message = String(error?.message || error)
-    if (quickOrigin !== 'dismissed' || !/Capture requires a (visible|foreground) plugin/.test(message)
-      || host.getLaunchMode() !== 'quick') throw error
-    let leftShell = false
-    const stopWatching = host.onOut(() => { if (host.getLaunchMode() === 'shell') leftShell = true })
-    const hideTemporaryShell = () => !leftShell && host.getLaunchMode() === 'shell' ? host.ui.hide() : Promise.resolve(false)
-    try {
-      if (!await host.ui.openInShell()) throw error
-      try {
-        bar = await createBar()
-      } catch (openingError) {
-        await hideTemporaryShell().catch(() => false)
-        throw openingError
-      }
-      if (!await hideTemporaryShell()) throw new Error('窗口已切换，请重新开始采集')
-      return bar
-    } catch (handoffError) {
-      if (bar) await bar.close()
-      throw handoffError
-    } finally { stopWatching() }
+    if (handlers.has(windowId)) await closeWindow(windowId)
+    throw error
+  } finally {
+    pendingBarId = ''
   }
-  if (quickOrigin === 'visible' || quickOrigin === 'dismissed') {
-    try { await host.ui.dismissQuick() }
-    catch (error) { await bar.close(); throw error }
+  return {
+    windowId,
+    send: data => send(windowId, data),
+    close: () => closeWindow(windowId),
+    position
   }
-  return bar
 }
 
 export async function openAnnotate({ display, shotDataUrl, preview = false, onSaved }) {

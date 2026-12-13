@@ -88,11 +88,28 @@ html, body {
 
 #hint {
   position: fixed;
-  left: 12px;
-  bottom: 12px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, .55);
+  left: 50%;
+  top: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 10px;
+  background: rgba(18, 24, 28, .88);
+  box-shadow: 0 3px 18px rgba(0, 0, 0, .2);
   color: #fff;
   pointer-events: none;
 }
+#cancel {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 5px 12px;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .14);
+}
+#cancel:hover { background: rgba(255, 255, 255, .24); }
+#cancel:focus-visible { outline: 2px solid #fff; }

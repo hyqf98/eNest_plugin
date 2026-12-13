@@ -7,19 +7,19 @@
 }
 
 .sa-chrome {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
-  min-width: 0; padding: 8px var(--sa-gutter) 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-2) var(--pk-space-3);
+  min-width: 0; padding: var(--pk-space-2) var(--sa-gutter) 0;
 }
-.sa-chrome .sa-rail { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
+.sa-chrome .sa-rail { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; gap: var(--pk-space-1); }
 .sa-rail-btn {
-  position: relative; min-height: 30px; padding: 4px 9px; border: 0; border-radius: var(--sa-radius-sm);
-  display: inline-flex; align-items: center; gap: 6px; background: transparent;
+  position: relative; min-height: var(--pk-control-size); padding: 0 var(--pk-space-2); border: 0; border-radius: var(--pk-control-radius);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--pk-space-1); background: transparent;
   color: var(--sa-text-2); cursor: pointer;
   transition: background .16s ease, color .16s ease, transform .16s ease;
 }
 .sa-rail-btn:hover { background: var(--sa-soft); color: var(--text); }
 .sa-rail-btn[data-active="true"] { background: var(--sa-accent-soft); color: var(--sa-accent); font-weight: 600; }
-.sa-rail-btn .sa-icon { width: 16px; height: 16px; }
+.sa-rail-btn .sa-icon { width: var(--pk-icon-size); height: var(--pk-icon-size); }
 .sa-rail-badge {
   min-width: 15px; padding: 0 4px; border-radius: 999px; background: var(--sa-soft); color: var(--sa-text-2);
   font-size: 10px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
@@ -34,71 +34,75 @@
 .sa-status { position: absolute; right: 16px; bottom: 14px; z-index: 20; }
 
 .sa-session-pill {
-  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px;
-  min-height: 30px; max-width: 100%; padding: 3px 5px 3px 9px; border-radius: 10px;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-1);
+  min-height: var(--pk-control-size-lg); max-width: 100%; padding: 3px 3px 3px var(--pk-space-2); border-radius: calc(var(--pk-control-radius) + 4px);
   background: color-mix(in oklab, var(--sa-card) 92%, transparent);
   border: 1px solid var(--sa-line); box-shadow: var(--sa-shadow);
-  font-size: 11px; color: var(--sa-text-2); backdrop-filter: blur(8px);
+  font-size: 11px; color: var(--sa-text-2); font-variant-numeric: tabular-nums; backdrop-filter: blur(8px);
 }
+.sa-session-pill > span { margin-inline: var(--pk-space-1); }
 .sa-session-pill i {
-  flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sa-danger);
+  flex: none; width: var(--pk-space-2); height: var(--pk-space-2); border-radius: 50%; background: var(--sa-danger);
   animation: sa-pulse 1.15s ease-in-out infinite;
 }
 @keyframes sa-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .sa-session-pill button {
-  min-height: 24px; padding: 0 8px; border-radius: 7px; border: 0;
-  background: var(--sa-soft); color: var(--text); font-size: 11px; cursor: pointer;
+  min-height: var(--pk-control-size-sm); padding: 0 var(--pk-space-2); border-radius: var(--pk-control-radius); border: 0;
+  background: var(--sa-soft); color: var(--text); font-size: 12px; cursor: pointer;
 }
+.sa-session-pill button:hover { filter: brightness(.93); }
 .sa-session-pill .sa-session-stop { background: var(--sa-danger); color: #fff; }
 
-:root[data-mode="quick"] .sa-chrome { padding: 6px 16px 0; }
+:root[data-mode="quick"] .sa-chrome { padding: var(--pk-space-2) var(--sa-quick-gutter) 0; }
 /* 小窗顶部只有主按钮、它的 caret 与「更多」：主按钮和 caret 拼成一组，更多与它们视觉分开。 */
-.sa-quick-command { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.sa-quick-command { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-2); min-width: 0; }
 /* 主操作与它的下拉拼成一颗按钮：共用外框、圆角和底色，中间一条细分隔线。 */
-.sa-quick-command .pk-more-trigger { min-height: 34px; }
+.sa-quick-command .pk-more-trigger { min-height: var(--pk-control-size-lg); }
 .sa-quick-merge {
-  display: inline-flex; align-items: stretch; max-width: 100%; min-height: 34px;
-  border-radius: 9px; overflow: hidden;
+  display: inline-flex; align-items: stretch; max-width: 100%; min-height: var(--pk-control-size-lg);
+  border-radius: var(--pk-control-radius); overflow: hidden;
   background: var(--sa-accent); color: var(--accent-contrast, #fff);
   box-shadow: 0 1px 2px rgba(15, 23, 42, .14);
 }
 .sa-quick-merge:has(:disabled) { opacity: .55; }
 .sa-quick-merge :is(.sa-quick-merge-main, .sa-quick-merge-caret) {
+  --appearance-control-radius: 0px;
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: 34px; margin: 0; border: 0; background: transparent; color: inherit; cursor: pointer;
+  min-height: var(--pk-control-size-lg); margin: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer;
 }
-.sa-quick-merge-main { gap: 6px; padding: 0 13px 0 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.sa-quick-merge-caret { position: relative; padding: 0 8px; }
+.sa-quick-merge button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.sa-quick-merge-main { gap: var(--pk-space-2); padding: 0 var(--pk-space-3); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.sa-quick-merge-caret { position: relative; flex: none; width: var(--pk-control-size-lg); padding: 0; }
 .sa-quick-merge-caret::before {
-  content: ''; position: absolute; inset-block: 9px; inset-inline-start: 0; inline-size: 1px;
+  content: ''; position: absolute; inset-block: var(--pk-space-2); inset-inline-start: 0; inline-size: 1px;
   background: color-mix(in oklab, currentColor 32%, transparent);
 }
 .sa-quick-merge :is(.sa-quick-merge-main, .sa-quick-merge-caret):hover:not(:disabled) {
   background: color-mix(in oklab, #fff 14%, transparent);
 }
 .sa-quick-merge :disabled { cursor: default; }
-.sa-quick-command .pk-more-trigger { margin-inline-start: 6px; }
-.sa-quick-command .sa-icon { width: 16px; height: 16px; }
+.sa-quick-merge .sa-icon { width: var(--pk-icon-size); height: var(--pk-icon-size); }
 .sa-quick-command :is(.sa-quick-target, .sa-quick-preparing) { font-size: 11px; color: var(--sa-text-2); }
 /* 录屏的系统声音只留一个图标加开/关，文字说明在 title 与 aria-label 里。 */
 .sa-quick-target { display: inline-flex; align-items: center; gap: 3px; }
 .sa-quick-preparing { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 560px) {
-  .sa-chrome:has(> .sa-stage-status) .sa-rail-btn:not([data-active="true"]) {
-    min-width: 32px; justify-content: center;
+  .sa-chrome:has(> .sa-session-pill) .sa-rail-btn:not([data-active="true"]) {
+    width: var(--pk-control-size); padding: 0;
   }
-  .sa-chrome:has(> .sa-stage-status) :is(.sa-rail-btn:not([data-active="true"]) > .sa-rail-label, .sa-rail-badge) {
+  .sa-chrome:has(> .sa-session-pill) :is(.sa-rail-btn:not([data-active="true"]) > .sa-rail-label, .sa-rail-badge) {
     display: none;
   }
 }
 
 @media (max-width: 430px) {
-  .sa-rail-btn { padding-inline: 7px; }
+  .sa-rail-btn:last-child { width: var(--pk-control-size); padding: 0; }
   .sa-rail-badge { display: none; }
   .sa-rail-btn:last-child .sa-rail-label { display: none; }
 }
 
 @media (max-width: 350px) {
+  .sa-rail-btn { width: var(--pk-control-size); padding: 0; }
   .sa-rail-btn > .sa-rail-label { display: none; }
 }

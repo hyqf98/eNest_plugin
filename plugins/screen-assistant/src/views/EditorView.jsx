@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon.jsx'
 import { host } from '../lib/env.js'
 import { objectUrlFor, loadImageElement } from '../lib/blobs.js'
-import { canvasToBlob, writeBlob } from '../lib/files.js'
+import { canvasToBlob, copyImage, writeBlob } from '../lib/files.js'
 import { thumbFromCanvas } from '../lib/media.js'
 import { draftFor, loadDrafts, saveDraft } from '../lib/draft.js'
 import { EditHistory, clamp, selection } from '../editor/core.js'
@@ -240,7 +240,7 @@ export function EditorView({ item, library, onClose, onSaved, onPinImage, toast 
 
   const copy = async () => {
     try {
-      await host.clipboard.writeImage(currentDataUrl())
+      await copyImage(currentDataUrl(), imageCanvasRef.current, '请导出图片或裁剪后再复制')
       toast('已复制图片', 'success')
     } catch (reason) { toast(String(reason?.message || reason), 'error') }
   }

@@ -2,6 +2,20 @@
 import { host } from './env.js'
 
 export const CHUNK = 512 * 1024
+const CLIPBOARD_MAX_URL = 12 * 1024 * 1024
+const CLIPBOARD_MAX_PIXELS = 16 * 1024 * 1024
+
+export async function copyImage(dataUrl, { width, height } = {}, alternative = '请从媒体库导出原图') {
+  const oversized = `图片超出剪贴板限制，${alternative}`
+  if (dataUrl.length > CLIPBOARD_MAX_URL || width * height > CLIPBOARD_MAX_PIXELS) throw new Error(oversized)
+  try {
+    if (!await host.clipboard.writeImage(dataUrl)) throw new Error(`复制失败，${alternative}`)
+    return true
+  } catch (error) {
+    if (/Clipboard image (?:dimensions )?exceed/i.test(String(error?.message || error))) throw new Error(oversized)
+    throw error
+  }
+}
 
 const MIME_BY_EXT = {
   png: 'image/png',
@@ -63,6 +77,7 @@ export class StreamSink {
       // The host accepts at most 512 KiB per write; split larger buffers so
       // fullscreen PNGs, extracted frames and GIF outputs all go through one path.
       for (let offset = 0; offset < buffer.byteLength; offset += CHUNK) {
+        if (this.aborted) throw new Error('写入已取消')
         const slice = buffer.slice(offset, Math.min(buffer.byteLength, offset + CHUNK))
         await host.files.stream.write(streamId, this.sequence++, slice)
         this.bytes += slice.byteLength

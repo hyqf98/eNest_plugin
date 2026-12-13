@@ -7,17 +7,19 @@
   --bar-accent: var(--accent, #356bcf);
   --bar-danger: var(--danger, #bc4246);
   --bar-ok: var(--ok, #318469);
+  --bar-control: 28px;
+  --bar-radius: var(--appearance-control-radius, 6px);
   font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif);
   color-scheme: light dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
-body { padding: 5px; }
+body { padding: 6px; }
 #bar {
-  display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 7px 0 11px;
-  border-radius: 11px; background: var(--bar-surface);
+  display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 8px 0 12px;
+  border-radius: 12px; background: var(--bar-surface);
   border: 1px solid var(--bar-line);
-  box-shadow: var(--shadow-soft, 0 6px 16px #0003);
+  box-shadow: 0 2px 5px rgb(0 0 0 / .18);
   -webkit-app-region: drag;
 }
 #dot {
@@ -33,27 +35,31 @@ body { padding: 5px; }
 #bar[data-state="error"] #dot, #bar[data-state="cancelled"] #dot { --dot: var(--bar-danger); }
 @keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
 @media (prefers-reduced-motion: reduce) { #bar #dot { animation: none !important; } }
-#text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; flex: 1; }
-#label { font-size: 12px; font-weight: 600; color: var(--bar-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#sub { font-size: 10px; line-height: 1.2; color: var(--bar-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#preview { flex: none; border-radius: 5px; border: 1px solid var(--bar-line); background: var(--bar-soft); }
-#actions { display: flex; align-items: center; gap: 5px; flex: none; -webkit-app-region: no-drag; }
+#text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 1; }
+#label { font-size: 12px; line-height: 1.25; font-weight: 600; color: var(--bar-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sub { font-size: 11px; line-height: 1.25; color: var(--bar-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#preview { flex: none; width: clamp(48px, 100vw - 268px, 76px); height: auto; border-radius: var(--bar-radius); border: 1px solid var(--bar-line); background: var(--bar-soft); }
+#actions { display: flex; align-items: center; gap: 4px; flex: none; -webkit-app-region: no-drag; }
 #actions button {
-  height: 30px; min-width: 44px; padding: 0 10px; border-radius: 7px;
+  height: var(--bar-control); min-width: 44px; padding: 0 8px; border-radius: var(--bar-radius);
   border: 1px solid var(--bar-line); background: var(--bar-surface);
-  color: var(--bar-text); font: inherit; font-size: 12px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--bar-text); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
 }
 #actions button:hover { background: var(--bar-soft); }
 #actions button:focus-visible { outline: 2px solid var(--bar-accent); outline-offset: 1px; }
 #actions button:disabled { opacity: .55; cursor: wait; }
 #actions button.primary { background: var(--bar-accent); border-color: var(--bar-accent); color: var(--accent-contrast, #fff); }
 #actions button.primary:hover { background: color-mix(in srgb, var(--bar-accent) 88%, var(--bar-surface)); }
-/* 停止是危险动作：危险底色 + 前置红点，录制中一眼能找到。 */
 #actions button.danger { background: color-mix(in srgb, var(--bar-danger) 12%, var(--bar-surface)); border-color: var(--bar-danger); color: var(--bar-danger); }
-#actions button.danger::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--bar-danger); margin-inline-end: 5px; }
+#actions button.danger::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
 #actions button.danger:hover { background: color-mix(in srgb, var(--bar-danger) 20%, var(--bar-surface)); }
-#actions button.icon { min-width: 30px; width: 30px; padding: 0; font-size: 16px; color: var(--bar-muted); }
+#actions button.icon { min-width: var(--bar-control); width: var(--bar-control); padding: 0; font-size: 18px; color: var(--bar-muted); border-color: transparent; }
 #actions button.icon:hover { color: var(--bar-text); }
 #actions button[hidden] { display: none; }
 #video { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; }
+@media (max-width: 280px) {
+  #bar { gap: 4px; padding-inline: 8px 4px; }
+  #preview { display: none; }
+  #actions button { padding-inline: 4px; min-width: 36px; }
+}

@@ -15,9 +15,10 @@ const PICKER_ENTRY = 'assets/vendor/color-picker/picker.html'
 
 export function App() {
   const kitRef = useRef(null)
-  /** 取色会话：覆盖层窗口 id 与「已结束」标记；open() 返回前就可能收到确认消息。 */
-  const pickRef = useRef({ windowId: null, done: false })
+  const pickRef = useRef(null)
   const [currentColor, setCurrentColor] = useState(() => math.parse('#447766'))
+  const colorRef = useRef(currentColor)
+  colorRef.current = currentColor
   const [colorInput, setColorInput] = useState('#447766')
   const [inputError, setInputError] = useState(false)
   const [statusText, setStatusText] = useState('输入色值，或点「吸管取色」')
@@ -45,79 +46,132 @@ export function App() {
     status(`已复制 ${label}`)
   }, [status])
 
-  const copyHex = useCallback(() => void run(() => copyText(math.hex(currentColor), math.hex(currentColor))), [copyText, currentColor, run])
+  const copyHex = useCallback(() => void run(() => {
+    const value = math.hex(colorRef.current)
+    return copyText(value, value)
+  }), [copyText, run])
   const copyRgb = useCallback(() => void run(() => copyText(math.rgb(currentColor), math.rgb(currentColor))), [copyText, currentColor, run])
   const copyHsl = useCallback(() => void run(() => copyText(math.hsl(currentColor), math.hsl(currentColor))), [copyText, currentColor, run])
 
   // ---------- 吸管取色 ----------
-  const startPick = useCallback(() => void run(async () => {
-    if (!host?.screen?.capture || !host?.auxiliary?.open) throw new Error('吸管取色需在 eNest 中使用')
-    if (pickRef.current.windowId) return
-    pickRef.current = { windowId: null, done: false }
+  const finishPick = useCallback(async (session, closeWindow = true) => {
+    if (!session) return
+    if (pickRef.current === session) {
+      pickRef.current = null
+      setPicking(false)
+    }
+    session.ready?.(false)
+    const windowId = session.windowId
+    session.windowId = null
+    if (closeWindow && windowId) await host.auxiliary.close(windowId).catch(() => {})
+  }, [])
+
+  const startPick = useCallback(async (request) => {
+    if (!host?.screen?.capture || !host?.auxiliary?.open || !host.auxiliary.send) throw new Error('吸管取色需在 eNest 中使用')
+    request?.signal.throwIfAborted()
+    if (pickRef.current) return
+    const session = { windowId: null, ready: null }
+    const check = () => {
+      request?.signal.throwIfAborted()
+      if (pickRef.current !== session) throw new Error('已退出取色')
+    }
+    pickRef.current = session
     setPicking(true)
     status('正在取屏幕…')
+    const offCancel = request?.onCancel(() => {
+      if (pickRef.current === session) status('已退出取色')
+      void finishPick(session)
+    })
     try {
-      const shot = await host.screen.capture()
+      const displayId = request?.shortcutDisplayId
+      if (request && !Number.isSafeInteger(displayId)) throw new Error('无法确认快捷键所在屏幕，请重新取色')
+      if (!request) await host.ui.dismissQuick()
+      check()
+      const shot = displayId === undefined ? await host.screen.capture() : await host.screen.capture({ displayId })
+      check()
       const dataUrl = String(shot?.dataUrl || '')
       if (!dataUrl) throw new Error('屏幕截图不可用')
+      if (displayId !== undefined && shot.displayId !== undefined && shot.displayId !== displayId) throw new Error('显示器已变化，请重新取色')
       // 原分辨率直接传：实测 2560×1440 约 4 MB，5K 满屏噪点约 26 MB，均在 32 MB 初始上限内。
       if (dataUrl.length > MAX_TRANSFER) throw new Error('当前显示器分辨率过高，截图超出覆盖层传输上限')
       const { windowId } = await host.auxiliary.open({
         entry: PICKER_ENTRY,
         placement: 'display',
-        displayId: shot.displayId,
+        displayId: shot.displayId ?? displayId,
+        visible: false,
+        focus: false,
         transparent: true,
         alwaysOnTop: true,
         interaction: 'capture',
-        data: { dataUrl, width: shot.width, height: shot.height, displayId: shot.displayId }
+        data: { dataUrl, width: shot.width, height: shot.height, displayId: shot.displayId ?? displayId }
       })
-      pickRef.current.windowId = windowId
-      // 用户在窗口创建期间就已确认取色：这里补一次关闭，避免留下已无用的覆盖层。
-      if (pickRef.current.done) void host.auxiliary.close(windowId).catch(() => {})
-      else status('移动鼠标取色，点击确认，Esc 取消')
+      session.windowId = windowId
+      check()
+      const ready = new Promise(resolve => { session.ready = resolve })
+      const timer = setTimeout(() => session.ready(false), 8000)
+      try {
+        await host.auxiliary.send(windowId, { type: 'attached' })
+        if (!await ready) throw new Error('取色底图未能加载，请重新取色')
+      } finally {
+        clearTimeout(timer)
+        session.ready = null
+      }
+      check()
+      await host.auxiliary.send(windowId, { type: 'present' }, { visible: true, focus: false })
+      request?.signal.throwIfAborted()
+      if (pickRef.current === session) status('移动鼠标取色，点击确认，右键取消')
     } catch (error) {
-      pickRef.current = { windowId: null, done: true }
-      setPicking(false)
+      if (pickRef.current === session) status('未能启动取色，请重试')
+      await finishPick(session)
       throw error
+    } finally {
+      offCancel?.()
     }
-  }), [run, status])
+  }, [finishPick, status])
 
   // 覆盖层消息：确认取色后写回当前色并自动复制；关闭（含 Esc）复位状态。
-  // auxiliary 事件只发给本插件的页面，取色期间收到的 auxiliary 消息都来自我们自己的覆盖层，
-  // 所以不比对 windowId——覆盖层可能在 open() 的 await 返回前就 post 了确认消息。
   useEffect(() => {
     if (!host?.on) return undefined
     const onMessage = (event) => {
-      if (pickRef.current.done) return
+      const session = pickRef.current
+      if (!session?.windowId || event?.windowId !== session.windowId) return
       const message = event?.data
+      if (message?.type === 'ready') { session.ready?.(true); return }
       if (message?.type !== 'picked') return
       const color = math.parse(message.hex)
       if (!color) return
-      pickRef.current.done = true
-      const windowId = pickRef.current.windowId
-      pickRef.current.windowId = null
-      setPicking(false)
-      if (windowId) void host.auxiliary?.close?.(windowId).catch(() => {})
+      void finishPick(session)
       setCurrent(color)
       status(`已取色 ${math.hex(color)}`)
       void run(() => copyText(math.hex(color), math.hex(color)))
     }
-    const onClosed = () => {
-      if (!pickRef.current.windowId) return
-      pickRef.current = { windowId: null, done: true }
-      setPicking(false)
+    const onClosed = (event) => {
+      const session = pickRef.current
+      if (!session?.windowId || event?.windowId !== session.windowId) return
+      void finishPick(session, false)
       status('已退出取色')
     }
     host.on('auxiliary.message', onMessage)
     host.on('auxiliary.closed', onClosed)
+    const offClose = host.onBeforeClose?.(() => finishPick(pickRef.current))
     return () => {
       host.off?.('auxiliary.message', onMessage)
       host.off?.('auxiliary.closed', onClosed)
-      const windowId = pickRef.current.windowId
-      pickRef.current = { windowId: null, done: true }
-      if (windowId) void host.auxiliary?.close?.(windowId).catch(() => {})
+      offClose?.()
+      void finishPick(pickRef.current)
     }
-  }, [copyText, run, setCurrent, status])
+  }, [copyText, finishPick, run, setCurrent, status])
+
+  useEffect(() => {
+    if (!host?.launch?.registerHandlers) return
+    void host.launch.registerHandlers({
+      async command(request) {
+        if (request.reason !== 'shortcut' || request.code !== 'main') throw new Error('请通过取色快捷键启动吸管')
+        await startPick(request)
+        return { type: 'done' }
+      }
+    }).catch(fail)
+  }, [fail, startPick])
 
   // ---------- 手动输入 ----------
   const onInputChange = (event) => {
@@ -149,10 +203,10 @@ export function App() {
     })
     kitRef.current = kit
     // 切换主窗 / Quick 时不保留取色中的状态：覆盖层属于上一种挂载，退出即关。
-    kit.onMode(() => { setPicking(false) })
+    kit.onMode(() => { void finishPick(pickRef.current) })
     void kit.ready
     return () => kit.destroy?.()
-  }, [copyHex, setCurrent])
+  }, [copyHex, finishPick, setCurrent])
 
   return (
     <main className="color-app">
@@ -162,7 +216,7 @@ export function App() {
         <span className="swatch-chip pk-mono">{math.hex(currentColor)}</span>
       </button>
 
-      <button id="capture" className="eyedropper pk-btn primary" onClick={startPick} disabled={picking}>
+      <button id="capture" className="eyedropper pk-btn primary" onClick={() => void run(() => startPick())} disabled={picking}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
           <path d="M4 20l3.2-.7 9.4-9.4-2.5-2.5-9.4 9.4L4 20z" strokeLinejoin="round" />
           <path d="M14.1 5.6l1.7-1.7a2 2 0 0 1 2.8 0l1.5 1.5a2 2 0 0 1 0 2.8l-1.7 1.7" strokeLinecap="round" />
