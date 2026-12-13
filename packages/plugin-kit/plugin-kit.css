@@ -34,6 +34,20 @@
 .pk-clipboard-fallback { position: fixed; top: 0; left: -9999px; opacity: 0; }
 
 :root { color-scheme: light dark; --pk-radius: 8px; --pk-speed: 120ms; --pk-z-menu: 200; --pk-z-flyout: 210; --pk-z-palette: 300; }
+/* 同一排控件共用高度和圆角；图标档位随点击区域一起切换。 */
+:root {
+  --pk-control-size-sm: 24px;
+  --pk-control-size: 28px;
+  --pk-control-size-lg: 32px;
+  --pk-icon-size-sm: 14px;
+  --pk-icon-size: 16px;
+  --pk-icon-size-lg: 18px;
+  --pk-control-radius: max(0px, var(--pk-radius) - 2px);
+  --pk-space-1: 4px;
+  --pk-space-2: 8px;
+  --pk-space-3: 12px;
+  --pk-space-4: 16px;
+}
 /* Appearance bridge. The host injects these names; fallbacks keep direct/browser use readable. */
 :root {
   --font-heading: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
@@ -196,12 +210,11 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-set-slider .pk-slider { flex: 1; }
 .pk-set-slider .pk-set-value { min-width: 48px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2, #747c88); }
 .pk-set-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-/* 齿轮设置入口（桌面端是工具栏里的 24px 档 ghost 钮；小窗口里是右下 34px 悬浮圆钮） */
-.pk-set-trigger { padding: 3px 6px; }
+/* 设置入口：工具栏走标准图标按钮，独立悬浮入口保持圆形。 */
 .pk-set-trigger svg { display: block; }
 .pk-set-fab { position: fixed; right: 18px; bottom: 18px; z-index: 20; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 1px solid var(--border, #d9dfe6); background: var(--surface, #fff); color: var(--text-2, #747c88); box-shadow: 0 3px 10px color-mix(in srgb, var(--text, #252a32) 12%, transparent); cursor: pointer; }
 .pk-set-fab:hover { color: var(--text, #252a32); border-color: color-mix(in srgb, var(--accent, #3579dd) 40%, var(--border, #d9dfe6)); }
-.pk-set-fab svg { display: block; }
+.pk-set-fab svg { display: block; width: var(--pk-icon-size-lg); height: var(--pk-icon-size-lg); }
 :root:not([data-mode="quick"]) .pk-set-fab { display: none; }
 :root[data-mode="quick"] .pk-set-bar:not(.pk-set-inline),
 :root[data-mode="quick"]:has(.pk-set-bar.pk-set-inline) .pk-set-fab { display: none; }
@@ -235,13 +248,13 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pk-space-2);
   width: 100%;
-  min-height: 30px;
-  padding: 5px 10px;
+  min-height: var(--pk-control-size);
+  padding: var(--pk-space-1) var(--pk-space-2);
   appearance: none;
   border: 0;
-  border-radius: calc(var(--pk-radius) - 3px);
+  border-radius: var(--pk-control-radius);
   background: transparent;
   color: var(--text, #252a32);
   text-align: left;
@@ -253,7 +266,9 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-menu-item.danger { color: var(--danger, #b44c50); }
 .pk-menu-item.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent); }
 .pk-menu-item.disabled, .pk-menu-item:disabled { color: var(--text-2, #747c88); opacity: 0.55; cursor: not-allowed; }
-.pk-menu-check { flex: 0 0 12px; width: 12px; text-align: center; color: var(--accent, #3579dd); }
+.pk-menu-check, .pk-menu-icon { display: grid; place-items: center; flex: none; width: var(--pk-icon-size); color: var(--text-2); }
+.pk-menu-check { color: var(--accent, #3579dd); }
+.pk-menu-icon svg { width: var(--pk-icon-size); height: var(--pk-icon-size); }
 .pk-menu-label { flex: 1; min-width: 0; }
 .pk-menu-hint { color: var(--text-2, #747c88); font-size: 11.5px; margin-left: 12px; }
 .pk-menu-sep { height: 1px; background: var(--border, #d9dfe6); margin: 4px 8px; }
@@ -459,18 +474,18 @@ select.pk-select-native { display: none !important; }
 select:not(.pk-select-native) {
   padding: 4px 8px;
   border: 1px solid var(--border, #d9dfe6);
-  border-radius: calc(var(--pk-radius, 8px) - 2px);
+  border-radius: var(--pk-control-radius);
   background: var(--surface, #fff);
   color: var(--text, #252a32);
 }
 .pk-select { position: relative; display: inline-flex; min-width: 0; }
-/* 参数以壳设置页 .ui-select-* 为标准：surface-2 底、32px 高（与插件表单 input 齐平）、同款弹层 */
+/* 自动增强的原生下拉与声明式下拉同高，窄容器允许文本省略。 */
 .pk-select-trigger {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 32px; max-width: 100%;
-  padding: 4px 12px;
+  display: inline-flex; align-items: center; gap: var(--pk-space-2);
+  min-height: var(--pk-control-size); min-width: 0; max-width: 100%;
+  padding: 3px 10px;
   border: 1px solid var(--border, #d9dfe6);
-  border-radius: var(--pk-radius, 8px);
+  border-radius: var(--pk-control-radius);
   background: var(--surface-2, #f0f2f5);
   color: var(--text, #252a32);
   font-size: 12.5px; line-height: 1.4;
@@ -522,9 +537,9 @@ select:not(.pk-select-native) {
 /* —— 统一按钮层级：默认带边框；ghost 也有可见底色，不再裸文本 —— */
 .pk-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 28px; padding: 4px 12px;
+  min-height: var(--pk-control-size); padding: var(--pk-space-1) var(--pk-space-3);
   border: 1px solid var(--border, #d9dfe6);
-  border-radius: calc(var(--pk-radius, 8px) - 2px);
+  border-radius: var(--pk-control-radius);
   background: var(--surface, #fff);
   color: var(--text, #252a32);
   font-size: 12.5px; line-height: 1.4;
@@ -532,16 +547,16 @@ select:not(.pk-select-native) {
 }
 /* 次要小按钮：全插件统一到 24px 档。此前只有 pk-ui.css 定义，未引入该文件的插件
  * 会各自写高度（20~31px 混杂），同一排按钮对不齐。 */
-.pk-btn-sm, .btn.sm { min-height: 24px; padding: 2px 9px; font-size: 12px; border-radius: calc(var(--pk-radius, 8px) - 3px); }
+.pk-btn-sm, .btn.sm { min-height: var(--pk-control-size-sm); padding: 2px var(--pk-space-2); font-size: 12px; border-radius: var(--pk-control-radius); }
 /* `.btn` 是 pk-ui / 各插件业务 CSS 共用的旧类名；这里只补尺寸档位，视觉参数仍由
  * 各插件或 pk-ui 的 `.btn` 基础规则提供（无法层叠时业务 CSS 优先级更高，不会被压掉）。 */
-.btn { min-height: 28px; }
+.btn { min-height: var(--pk-control-size); }
 .pk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent, #3579dd) 45%, var(--border, #d9dfe6)); }
 .pk-btn:active:not(:disabled) { transform: scale(0.97); }
 .pk-btn.primary {
   background: var(--accent, #3579dd);
   border-color: var(--accent, #3579dd);
-  color: var(--surface, #fff);
+  color: var(--accent-contrast, #fff);
 }
 .pk-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, #3579dd) 86%, #fff); border-color: color-mix(in srgb, var(--accent, #3579dd) 86%, #fff); }
 .pk-btn.danger {
@@ -564,51 +579,46 @@ select:not(.pk-select-native) {
    尺寸用 inline/block-size 精确给定，并同时写死 min/max：插件业务 CSS 常给裸
    `button` 设 `min-height` 与横向 padding，那些规则在本文件之后加载，会把 24px 的
    `--sm` 档硬顶到 28px 并撑宽。写死下限插件就不必各自补 `button.pk-iconbtn` 覆盖。 */
-.pk-iconbtn{
+.pk-iconbtn, .pk-btn.pk-iconbtn {
+  --pk-button-size: var(--pk-control-size);
+  --pk-glyph-size: var(--pk-icon-size);
   display:inline-flex;align-items:center;justify-content:center;
   flex:0 0 auto;box-sizing:border-box;
-  inline-size:28px;block-size:28px;
-  min-inline-size:28px;max-inline-size:28px;
-  min-block-size:28px;max-block-size:28px;
+  inline-size:var(--pk-button-size);block-size:var(--pk-button-size);
+  min-inline-size:var(--pk-button-size);max-inline-size:var(--pk-button-size);
+  min-block-size:var(--pk-button-size);max-block-size:var(--pk-button-size);
   padding:0;margin:0;
-  border:1px solid transparent;border-radius:calc(var(--pk-radius,8px) - 1px);
+  border:1px solid transparent;border-radius:var(--pk-control-radius);
   background:transparent;color:var(--text-2,#747c88);
   font:inherit;line-height:1;cursor:pointer;
   transition:background-color var(--pk-speed,.15s) ease,color var(--pk-speed,.15s) ease,border-color var(--pk-speed,.15s) ease;
 }
-.pk-iconbtn svg{width:16px;height:16px;display:block;pointer-events:none}
+.pk-iconbtn svg{width:var(--pk-glyph-size);height:var(--pk-glyph-size);display:block;flex:none;pointer-events:none}
 .pk-iconbtn:hover:not(:disabled){background:color-mix(in srgb,var(--text,#252a32) 8%,transparent);color:var(--text,#252a32);border-color:transparent}
 .pk-iconbtn:active:not(:disabled){background:color-mix(in srgb,var(--text,#252a32) 14%,transparent)}
 .pk-iconbtn:focus-visible{outline:2px solid var(--accent,#3579dd);outline-offset:1px}
 .pk-iconbtn:disabled{opacity:.4;cursor:default}
 .pk-iconbtn[data-tone='danger']{color:var(--danger,#b44c50)}
 .pk-iconbtn[data-tone='danger']:hover:not(:disabled){background:color-mix(in srgb,var(--danger,#b44c50) 12%,transparent);color:var(--danger,#b44c50)}
-.pk-iconbtn[aria-pressed='true']{background:color-mix(in srgb,var(--accent,#3579dd) 12%,transparent);color:var(--accent,#3579dd)}
-/* 尺寸档必须改全部四个方向：只写 width/height 时，插件的 min-block-size 仍会生效。 */
-.pk-iconbtn--sm{
-  inline-size:24px;block-size:24px;
-  min-inline-size:24px;max-inline-size:24px;
-  min-block-size:24px;max-block-size:24px;
+.pk-iconbtn:is([aria-pressed='true'],[aria-haspopup][aria-expanded='true']){background:color-mix(in srgb,var(--accent,#3579dd) 12%,transparent);color:var(--accent,#3579dd)}
+.pk-iconbtn.pk-iconbtn--sm, .pk-iconbtn.pk-btn-sm, .pk-float-tools .pk-iconbtn {
+  --pk-button-size: var(--pk-control-size-sm);
+  --pk-glyph-size: var(--pk-icon-size-sm);
 }
-.pk-iconbtn--sm svg{width:14px;height:14px}
-.pk-iconbtn--lg{
-  inline-size:32px;block-size:32px;
-  min-inline-size:32px;max-inline-size:32px;
-  min-block-size:32px;max-block-size:32px;
+.pk-iconbtn.pk-iconbtn--lg {
+  --pk-button-size: var(--pk-control-size-lg);
+  --pk-glyph-size: var(--pk-icon-size-lg);
 }
-.pk-iconbtn--lg svg{width:18px;height:18px}
 /* 右下悬浮：替代常驻操作条/左上角添加按钮 */
-.pk-iconbtn--floating{
-  position:absolute;right:16px;bottom:16px;
-  inline-size:40px;block-size:40px;
-  min-inline-size:40px;max-inline-size:40px;
-  min-block-size:40px;max-block-size:40px;
+.pk-iconbtn.pk-iconbtn--floating{
+  position:absolute;right:var(--pk-space-4);bottom:var(--pk-space-4);
+  --pk-button-size:40px;
+  --pk-glyph-size:var(--pk-icon-size-lg);
   border-radius:50%;
   border-color:var(--border,#d9dfe6);background:var(--surface,#fff);
   color:var(--text,#252a32);box-shadow:0 4px 14px color-mix(in srgb,var(--text,#252a32) 14%,transparent);
   z-index:20;
 }
-.pk-iconbtn--floating svg{width:18px;height:18px}
 .pk-iconbtn--floating:hover:not(:disabled){background:var(--surface,#fff);color:var(--accent,#3579dd);border-color:color-mix(in srgb,var(--accent,#3579dd) 40%,var(--border,#d9dfe6))}
 @media (prefers-reduced-motion:reduce){.pk-iconbtn{transition:none}}
 @media (forced-colors:active){.pk-iconbtn:focus-visible{outline:2px solid Highlight}}
@@ -636,6 +646,7 @@ select:not(.pk-select-native) {
 /* Shared geometry operates on stable containers, never editor/terminal children. */
 :root[data-appearance-layout] {
   --pk-radius: var(--appearance-control-radius);
+  --pk-control-radius: var(--appearance-control-radius);
   --font-family: var(--font);
   --font-sans: var(--font);
   --mono: var(--font-mono);

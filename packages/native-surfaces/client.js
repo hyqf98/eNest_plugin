@@ -6,6 +6,14 @@ const defer = () => {
   void promise.catch(() => {})
   return { promise, resolve, reject }
 }
+const overlayBounds = ({ x: left, y: top, width, height }) => {
+  const originX = Math.round(left), originY = Math.round(top)
+  return {
+    x: originX, y: originY,
+    width: Math.max(1, Math.round(left + width) - originX),
+    height: Math.max(1, Math.round(top + height) - originY)
+  }
+}
 
 /** Plugin-owned presentation and recording policy; the host transports only opaque messages. */
 export function createNativeSurfaces(host) {
@@ -15,12 +23,16 @@ export function createNativeSurfaces(host) {
   let opening = 0, selection = null
   const check = () => { if (!host.auxiliary?.open) throw new Error('此功能需要 eNest 0.0.1 或更新版本的辅助窗口能力') }
   const receive = event => {
-    const handler = handlers.get(event?.windowId)
-    if (handler) handler(event)
-    else if (opening && early.size < 24) {
-      const queued = early.get(event?.windowId) || []
-      if (queued.length < 4) queued.push(event)
-      early.set(event?.windowId, queued)
+    const { windowId, type } = event
+    const handler = handlers.get(windowId)
+    if (handler) {
+      if (type === 'auxiliary.closed') handlers.delete(windowId)
+      handler(event)
+    } else if (opening && (early.has(windowId) || early.size < 24)) {
+      const queued = early.get(windowId) || []
+      if (queued.at(-1)?.type === 'auxiliary.closed') return
+      if (queued.length < 4 || type === 'auxiliary.closed') queued.push(event)
+      early.set(windowId, queued)
     }
   }
   host.on?.('auxiliary.message', event => receive({ ...event, type: 'auxiliary.message' }))
@@ -30,8 +42,9 @@ export function createNativeSurfaces(host) {
     try {
       const result = await host.auxiliary.open(options)
       if (handler) handlers.set(result.windowId, handler)
-      for (const event of early.get(result.windowId) || []) handler?.(event)
+      const queued = early.get(result.windowId) || []
       early.delete(result.windowId)
+      for (const event of queued) receive(event)
       return result.windowId
     } finally { if (!--opening) early.clear() }
   }
@@ -126,16 +139,16 @@ export function createNativeSurfaces(host) {
       const dataUrl = String(input?.dataUrl || '')
       if (dataUrl.length > 32 * 1024 * 1024 || !/^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(dataUrl)) throw new Error('贴图仅支持不超过 32 MB 的图片')
       const width = Math.max(80, Math.min(2048, Number(input.width) || 360))
-      // 原位贴图：bounds 为桌面全局 DIP；尺寸小于宿主下限时由宿主抬到 80×60，图像仍按比例完整显示。
       const placed = ['x', 'y', 'width', 'height'].every(key => Number.isFinite(input?.bounds?.[key])) && input.bounds.width > 0 && input.bounds.height > 0
       const text = textLayer(input?.text)
       const bounds = placed
-        ? { x: input.bounds.x, y: input.bounds.y, width: Math.max(80, Math.round(input.bounds.width)), height: Math.max(60, Math.round(input.bounds.height)) }
+        ? overlayBounds(input.bounds)
         : { x: input.x, y: input.y, width, height: Math.round(width * .75) }
       // 统一使用带工具条的贴图页：没有文字层时它同样提供复制图片、标注、保存与关闭。
       const windowId = await open({ entry: ASSETS + 'pin-text.html', title: input.title || '贴图', transparent: true, alwaysOnTop: true,
-        resizable: true, movable: true, bounds, displayId: input.displayId,
-        data: { dataUrl, title: input.title || '贴图', ...(text ? { text } : {}), ...(input.ocrPending ? { ocrPending: true } : {}) } },
+        resizable: true, movable: true, bounds, displayId: input.displayId, ...(placed || input.focus === false ? { focus: false } : {}),
+        ...(placed ? { placement: 'overlay' } : {}),
+        data: { dataUrl, title: input.title || '贴图', ...(placed ? { placed: true } : {}), ...(text ? { text } : {}), ...(input.ocrPending ? { ocrPending: true } : {}) } },
         event => input?.onMessage?.(event))
       return { pinId: windowId }
     },

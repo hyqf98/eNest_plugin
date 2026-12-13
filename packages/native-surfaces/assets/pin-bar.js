@@ -50,5 +50,7 @@ export function openPinMenu(menu, x, y, items) {
   }
   if (!menu.children.length) return
   menu.hidden = false
-  menu.style.left = `${x}px`; menu.style.top = `${y}px`
+  menu.scrollTop = 0
+  menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth))}px`
+  menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight))}px`
 }

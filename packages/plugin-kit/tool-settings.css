@@ -3,10 +3,10 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 3px;
+  gap: var(--pk-space-1, 4px);
   padding: 2px;
   border: 1px solid var(--border, color-mix(in srgb, CanvasText 14%, Canvas));
-  border-radius: var(--radius-md, 8px);
+  border-radius: calc(var(--pk-control-radius, 6px) + 2px);
   background: var(--surface, Canvas);
   box-shadow: var(--shadow-soft, 0 2px 8px color-mix(in srgb, CanvasText 10%, transparent));
   white-space: nowrap;
