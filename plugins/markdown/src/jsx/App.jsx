@@ -7,7 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { createEditor, resetEditorDocument, updateLiveOpts, extractOutline, computeStats, setTypewriter as setTypewriterCm } from '../cm/live.js'
 import { getImageSourceRange } from '../cm/inlineDecorations.js'
-import { call, onBackendEvent, resolveImageToDataUrl, dataUrlToParts } from '../js/rpc.js'
+import { call, resolveImageToDataUrl, dataUrlToParts } from '../js/rpc.js'
+import { createDocumentSession } from '../js/documentSession.js'
+import { createDraft } from '../js/privateText.js'
 import { applyTheme, builtinThemeCss, BUILTIN_THEMES } from '../render/theme.js'
 import { setMathDark, setMermaidLook } from '../render/render.js'
 import { resolveImageDir } from '../js/imageDir.js'
@@ -15,6 +17,7 @@ import { applyContentMetrics, applyMotionSettings, loadUserThemes, applyUserThem
 import { runLegacyMigration } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { Button } from '../ui/index.jsx'
 import { SidebarFrame } from './SidebarFrame.jsx'
 import { EditorActions, openFormatMenu } from './EditorActions.jsx'
 import { SettingsPage } from './SettingsPage.jsx'
@@ -22,30 +25,8 @@ import { UploadMenu } from './UploadMenu.jsx'
 import { ExportMenu } from './ExportMenu.jsx'
 
 const MOD = modLabel()
-const WELCOME = `# 未命名文档
 
-开始书写。粘贴图片试试（${MOD}V），或把 .md 文件拖进来。
-
-## 语法速览
-
-- **加粗** 与 *斜体*，\`行内代码\`，==高亮==，~~删除线~~
-- [ ] 未完成
-- [x] 已完成
-- 数学：$e^{i\\pi} + 1 = 0$
-
-| 表格 | 支持 | 拖拽列宽 |
-| --- | --- | --- |
-| 圆角 | 简约 | 留白 |
-
-\`\`\`mermaid
-graph LR
-  A[想法] --> B{写下来?}
-  B -->|是| C[结构化]
-  B -->|否| D[先记一笔]
-\`\`\`
-
-> 引用块，圆角左线。
-`
+const saveLabels = { saved: '已保存', dirty: '未保存', draft: '草稿', saving: '保存中', error: '保存失败', conflict: '冲突' }
 
 export function App() {
   const [kit, setKit] = useState(null)
@@ -57,16 +38,21 @@ export function App() {
   /* —— 文档状态 —— */
   const [docPath, setDocPath] = useState('')
   const [docName, setDocName] = useState('未命名')
+  const [readOnlyFile, setReadOnlyFile] = useState(false)
+  const [draftsReady, setDraftsReady] = useState(false)
   const [saveState, setSaveState] = useState('saved')
   const [stats, setStats] = useState(() => computeStats(''))
   const [outline, setOutline] = useState([])
+  const [activeHeading, setActiveHeading] = useState(null)
+  const outlineRef = useRef([])
   const [recentFiles, setRecentFiles] = useState([])
   const [sidebarTab, setSidebarTab] = useState('outline')
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [conflict, setConflict] = useState(null)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 620)
+  const [docDialog, setDocDialog] = useState(null)
   const [themeList, setThemeList] = useState(BUILTIN_THEMES)
-  const [activeTheme, setActiveTheme] = useState('enest-minimal')
+  const [activeTheme, setActiveTheme] = useState(() => document.documentElement.dataset.mdTheme || 'enest-minimal')
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const contentDark = activeTheme === 'enest-minimal-dark' || (activeTheme !== 'enest-minimal' && darkMode)
   const [typewriter, setTypewriter] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [liveMode, setLiveMode] = useState(true)
@@ -83,6 +69,8 @@ export function App() {
   const scratchViewRef = useRef(null)
   const scratchSnapshotRef = useRef(null)
   const darkModeRef = useRef(false)
+  const themeRevisionRef = useRef(0)
+  const themeWritesRef = useRef(Promise.resolve())
   const optionsRef = useRef(new Map())
   const editorStateRef = useRef(null)
   const editorScrollRef = useRef(0)
@@ -90,10 +78,12 @@ export function App() {
   const scratchPendingRef = useRef(null)
   const scratchActionRef = useRef(null)
   const scratchSyncRef = useRef(null)
+  const [scratchStore] = useState(() => createDraft(api(), 'md.scratch.draft'))
+  const scratchTimerRef = useRef(0)
   const docPathRef = useRef('')
   const docLoadRevisionRef = useRef(0)
   const dirtyRef = useRef(false)
-  const saveTimerRef = useRef(0)
+  const reportedDirtyRef = useRef(false)
   const resTimerRef = useRef(0)
   const textRef = useRef('')
   const kitRef = useRef(null)
@@ -101,26 +91,61 @@ export function App() {
   const sidebarPeekHostRef = useRef(null)
   const imageDirRef = useRef(null)
 
+  const syncDirty = useCallback(() => {
+    const dirty = dirtyRef.current || !!scratchDraftRef.current.trim()
+    if (reportedDirtyRef.current === dirty) return
+    reportedDirtyRef.current = dirty
+    void Promise.resolve(api()?.setDirty?.(dirty)).catch(() => { reportedDirtyRef.current = null })
+  }, [])
+
+  const storeScratch = useCallback(async () => {
+    clearTimeout(scratchTimerRef.current)
+    const text = scratchDraftRef.current
+    await scratchStore.write(text ? { name: '速记', text } : null)
+    if (text !== scratchDraftRef.current) throw new Error('速记仍在编辑')
+  }, [scratchStore])
+
+  const scratchChanged = useCallback(() => {
+    syncDirty()
+    clearTimeout(scratchTimerRef.current)
+    scratchTimerRef.current = setTimeout(() => {
+      void storeScratch().catch(() => kitRef.current?.toast?.('速记草稿未保存，请重试', 'error'))
+    }, 500)
+  }, [syncDirty, storeScratch])
+
   const saveScratchDraft = useCallback(async () => {
     if (scratchPendingRef.current) return scratchPendingRef.current
     const draft = scratchDraftRef.current
     if (!draft.trim()) return false
     // Submission belongs to the shared model, not a layout that may unmount mid-save.
-    const pending = call('scratch.append', draft.trim()).then(() => {
+    const pending = call('scratch.append', draft.trim()).then(async () => {
+      await api().storage.flush()
       if (scratchDraftRef.current === draft) { scratchDraftRef.current = ''; scratchSnapshotRef.current = null }
       scratchSyncRef.current?.()
-      api()?.setDirty?.(scratchDraftRef.current.trim().length > 0)
+      syncDirty()
+      await storeScratch()
       return true
     }).finally(() => {
       if (scratchPendingRef.current === pending) scratchPendingRef.current = null
     })
     scratchPendingRef.current = pending
     return pending
-  }, [])
+  }, [storeScratch, syncDirty])
 
   const toggleSidebar = () => setSidebarOpen(open => !open)
 
-  darkModeRef.current = darkMode
+  const syncHeading = useCallback(position => {
+    const current = outlineRef.current.findLast(heading => heading.from <= position)
+    setActiveHeading(current?.from ?? null)
+  }, [])
+
+  const refreshOutline = useCallback((text, blocks, position) => {
+    outlineRef.current = extractOutline(text, blocks)
+    setOutline(outlineRef.current)
+    syncHeading(position)
+  }, [syncHeading])
+
+  darkModeRef.current = contentDark
   imageDirRef.current = imageDir
   // 供 Sidebar 直接替换文内链接（避免把 EditorView 穿透 props）
   useEffect(() => { (window).__mdViewRef = viewRef })
@@ -171,7 +196,7 @@ export function App() {
     }
   }, [optionsFor])
 
-  useEffect(() => { setMathDark(darkMode); refreshEditorOptions() }, [darkMode, refreshEditorOptions])
+  useEffect(() => { setMathDark(contentDark); refreshEditorOptions() }, [contentDark, refreshEditorOptions])
 
   /* ---------------- 设置应用 ---------------- */
 
@@ -201,107 +226,38 @@ export function App() {
     if (resolved?.error) toast(`图片目录解析失败：${resolved.error}，已回退到插件私有 assets`, 'error')
   }, [toast])
 
-  /* ---------------- 保存 ---------------- */
-  const flushSave = useCallback(async () => {
-    if (!dirtyRef.current) return
-    const text = textRef.current
-    const path = docPathRef.current
-    if (!path) return
-    setSaveState('saving')
-    try {
-      await call('doc.save', path, text)
-      if (docPathRef.current !== path || textRef.current !== text) return
-      dirtyRef.current = false
-      setSaveState('saved')
-    } catch (e) {
-      if (docPathRef.current !== path || textRef.current !== text) return
-      setSaveState('error')
-      toast(`保存失败：${e.message}`, 'error')
-    }
-  }, [toast])
-
-  const scheduleSave = useCallback(() => {
-    dirtyRef.current = true
-    setSaveState('dirty')
-    clearTimeout(saveTimerRef.current)
-    if (settingsRef.current.autoSave === false) return
-    saveTimerRef.current = setTimeout(() => void flushSave(), 500)
-  }, [flushSave])
-
   /* ---------------- 打开/新建/另存 ---------------- */
   const loadDocument = useCallback((text, path, preserveSelection = false) => {
-    clearTimeout(saveTimerRef.current)
     clearTimeout(resTimerRef.current)
     const view = viewRef.current
     if (view) resetEditorDocument(view, text, { opts: optionsFor(path), preserveSelection })
     textRef.current = view ? view.state.doc.toString() : text.replace(/\r\n?/g, '\n')
-    docPathRef.current = path
-    dirtyRef.current = false
     editorStateRef.current = null
     setImageMenu(null)
     setPendingImage(null)
     window.PluginKit.closeMenu({ restoreFocus: false })
-    setConflict(null)
-    setDocPath(path)
-    setDocName(path.split(/[\\/]/).pop() || '未命名')
-    setSaveState('saved')
     setStats(computeStats(textRef.current))
-    setOutline(extractOutline(textRef.current))
+    refreshOutline(textRef.current, undefined, view?.state.selection.main.head ?? 0)
     setDocVersion(version => version + 1)
-  }, [optionsFor])
+  }, [optionsFor, refreshOutline])
 
-  const openFile = useCallback(async (path) => {
-    const revision = ++docLoadRevisionRef.current
-    try {
-      await call('doc.grant', path)
-      if (revision !== docLoadRevisionRef.current) return
-      const { text } = await call('doc.open', path)
-      if (revision !== docLoadRevisionRef.current) return
-      loadDocument(text, path, path === docPathRef.current)
-      api()?.ui?.setTitle?.(`${path.split('/').pop()} — Markdown`)
-    } catch (e) {
-      if (revision !== docLoadRevisionRef.current) return
-      toast(`打开失败：${e.message}`, 'error')
-    }
-  }, [toast, loadDocument])
-
-  const openWithPicker = useCallback(async () => {
-    const handles = await api()?.localFiles?.pick?.({ kind: 'file', multiple: false, access: 'read' })
-    const path = handles?.[0]?.displayPath
-    if (path) await openFile(path)
-  }, [openFile])
-
-  const newDoc = useCallback(() => {
-    docLoadRevisionRef.current++
-    loadDocument('', '')
-    viewRef.current?.focus()
-  }, [loadDocument])
-
-  const saveAs = useCallback(async () => {
-    const handle = await api()?.localFiles?.pickSave?.({ defaultName: `${docName}.md` })
-    const path = handle?.displayPath
-    if (!path) return
-    try {
-      const revision = docLoadRevisionRef.current
-      const text = textRef.current
-      const { path: saved } = await call('doc.saveAs', path, text)
-      if (revision !== docLoadRevisionRef.current) return
-      docPathRef.current = saved
-      setDocPath(saved)
-      setDocName(saved.split('/').pop() || '文档')
+  const [documents] = useState(() => createDocumentSession({
+    host: api(), textRef, settingsRef, dirtyRef, revisionRef: docLoadRevisionRef, syncDirty, toast,
+    load: loadDocument, setStatus: setSaveState, setDialog: setDocDialog,
+    setFile(path, name, editable) {
+      docPathRef.current = path
+      setDocPath(path)
+      setDocName(name)
+      setReadOnlyFile(!!path && !editable)
+      if (path) setRecentFiles(previous => [{ path, name }, ...previous.filter(item => item.path !== path)].slice(0, 30))
+      void api()?.ui?.setTitle?.(`${name} — Markdown`).catch(() => {})
       refreshEditorOptions()
-      if (textRef.current === text) { dirtyRef.current = false; setSaveState('saved') }
-      else scheduleSave()
-      toast('已保存', 'success')
-    } catch (e) {
-      toast(`保存失败：${e.message}`, 'error')
-    }
-  }, [docName, toast, refreshEditorOptions, scheduleSave])
+    },
+  }))
 
-  const doSave = useCallback(async () => {
-    if (docPathRef.current) await flushSave()
-    else await saveAs()
-  }, [flushSave, saveAs])
+  const newDoc = useCallback(async () => {
+    if (await documents.newDoc()) viewRef.current?.focus()
+  }, [documents])
 
   /* ---------------- 粘贴图片 ---------------- */
   const imageTarget = useCallback(() => {
@@ -446,22 +402,16 @@ export function App() {
 
   const onDrop = useCallback(async (e) => {
     const view = viewRef.current
-    if (!acceptsEditorInput(view, e.target)) return
+    if (documents.blocked() || !acceptsEditorInput(view, e.target)) return
     const files = Array.from(e.dataTransfer?.files ?? [])
     if (!files.length) return
     const images = files.filter((f) => /^image\//.test(f.type))
-    const md = files.find((f) => /\.(?:md|markdown)$/i.test(f.name))
+    const md = files.find((f) => /\.(?:md|markdown|mdown|mkd)$/i.test(f.name))
     if (!md && !images.length) return
     e.preventDefault()
     e.stopPropagation()
     if (md) {
-      try {
-        const handles = await api()?.localFiles?.fromDrop?.(files.map((f) => (f).path || f.name))
-        const handle = handles?.find?.((h) => /\.(?:md|markdown)$/i.test(h.name))
-        if (handle?.displayPath) await openFile(handle.displayPath)
-      } catch {
-        toast('拖入被取消', 'info')
-      }
+      await documents.drop(md)
       return
     }
     // 拖入图片：与粘贴同一套动作（默认动作 / 询问）
@@ -482,57 +432,21 @@ export function App() {
         target.state = next
       }
     }
-  }, [openFile, toast, handleImage, imageTarget])
-
-  /* ---------------- 外部变更冲突 ---------------- */
-  useEffect(() => {
-    const off = onBackendEvent(({ event, data }) => {
-      if (event !== 'doc.changed') return
-      if (data.path !== docPathRef.current) return
-      if (dirtyRef.current) {
-        setConflict({ path: data.path, deleted: !!data.deleted })
-      } else if (!data.deleted) {
-        // 干净文档：静默重载
-        const revision = docLoadRevisionRef.current
-        void call('doc.read', data.path).then(({ text }) => {
-          if (docPathRef.current !== data.path || revision !== docLoadRevisionRef.current || dirtyRef.current || textRef.current === text) return
-          loadDocument(text, data.path, true)
-        }).catch(() => {})
-      } else {
-        toast('文件已被外部删除', 'error')
-      }
-    })
-    return off
-  }, [toast, loadDocument])
-
-  const resolveConflict = useCallback(async (choice) => {
-    const c = conflict
-    setConflict(null)
-    if (!c) return
-    if (choice === 'mine') {
-      // 以我为准：直接覆盖
-      dirtyRef.current = true
-      await flushSave()
-    } else if (choice === 'disk') {
-      const revision = docLoadRevisionRef.current
-      try {
-        const { text } = await call('doc.read', c.path)
-        if (c.path === docPathRef.current && revision === docLoadRevisionRef.current) loadDocument(text, c.path, true)
-      } catch (error) { toast(`读取失败：${error.message}`, 'error') }
-    } else {
-      await saveAs()
-    }
-  }, [conflict, flushSave, saveAs, loadDocument, toast])
+  }, [documents, handleImage, imageTarget])
 
   /* ---------------- 主题 ---------------- */
-  const applyThemeById = useCallback(async (themeId, dark) => {
+  const applyThemeById = useCallback(async (themeId, dark, initialRevision) => {
+    const revision = initialRevision ?? ++themeRevisionRef.current
+    const current = () => themeRevisionRef.current === revision
+    if (!current()) return
     const builtin = BUILTIN_THEMES.find((t) => t.id === themeId)
     if (builtin) {
       applyTheme(themeId, builtinThemeCss(themeId))
     } else {
       // 用户主题（Typora CSS / 上传的 CSS 主题）：优先读宿主私有文件区
       const fallback = dark ? 'enest-minimal-dark' : 'enest-minimal'
-      const applied = await applyUserTheme(themeId, builtinThemeCss(fallback))
+      const applied = await applyUserTheme(themeId, builtinThemeCss(fallback), current)
+      if (!current()) return
       if (!applied) {
         applyTheme(fallback, builtinThemeCss(fallback))
         themeId = fallback
@@ -541,9 +455,12 @@ export function App() {
     setActiveTheme(themeId)
     viewRef.current?.requestMeasure()
     scratchViewRef.current?.requestMeasure()
-    // 持久化（浅/深各自记忆）
-    void call('theme.setPrefs', dark ? themeId : undefined, dark ? undefined : themeId).catch(() => {})
-  }, [])
+    if (initialRevision !== undefined) return
+    themeWritesRef.current = themeWritesRef.current.then(async () => {
+      await call('theme.setPrefs', dark ? null : themeId, dark ? themeId : null)
+      await api().storage.flush()
+    }).catch(() => toast('主题未保存，请重新选择', 'error'))
+  }, [toast])
 
   const refreshThemeList = useCallback(async () => {
     const userThemes = await loadUserThemes()
@@ -552,42 +469,39 @@ export function App() {
   }, [])
 
   const initTheme = useCallback(async (dark) => {
-    await refreshThemeList().catch(() => { /* backend 未授权时保留内置 */ })
+    const revision = ++themeRevisionRef.current
+    await Promise.all([refreshThemeList().catch(() => {}), themeWritesRef.current])
+    if (themeRevisionRef.current !== revision) return
     const prefs = await call('theme.prefs').catch(() => ({ lightTheme: 'enest-minimal', darkTheme: 'enest-minimal-dark' }))
     const want = dark ? (prefs.darkTheme || 'enest-minimal-dark') : (prefs.lightTheme || 'enest-minimal')
-    await applyThemeById(want, dark)
+    await applyThemeById(want, dark, revision)
   }, [applyThemeById, refreshThemeList])
 
   /* ---------------- 编辑器创建 ---------------- */
   useEffect(() => {
-    if (mode !== 'shell' || page !== 'editor') return
+    if (!draftsReady || mode !== 'shell' || page !== 'editor') return
     const host = editorHostRef.current
     if (!host || viewRef.current) return
 
     const liveOpts = optionsFor(docPathRef.current)
-    if (!textRef.current && !editorStateRef.current && !docPathRef.current && docLoadRevisionRef.current === 0) {
-      textRef.current = WELCOME
-      setStats(computeStats(WELCOME))
-      setOutline(extractOutline(WELCOME))
-    }
-
     const view = createEditor({
       parent: host,
       initialText: textRef.current,
       opts: liveOpts,
       onChange: (text, blocks) => {
         textRef.current = text
-        scheduleSave()
+        documents.changed()
         setStats(computeStats(text))
-        setOutline(extractOutline(text, blocks))
+        refreshOutline(text, blocks, view.state.selection.main.head)
         // 资源面板防抖重提取（400ms 静默后才 +1，避免每键全量正则）
         clearTimeout(resTimerRef.current)
         resTimerRef.current = setTimeout(() => setDocVersion((v) => v + 1), 400)
       },
       live: liveMode,
+      onSelection: syncHeading,
       onLiveChange: setLiveMode,
       typewriter,
-      focus: false,
+      focus: !textRef.current && !editorStateRef.current,
     })
     viewRef.current = view
     if (editorStateRef.current?.doc.toString() === textRef.current) {
@@ -606,7 +520,7 @@ export function App() {
       viewRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, page])
+  }, [mode, page, draftsReady])
 
   /* ---------------- 生命周期 ---------------- */
   useEffect(() => {
@@ -643,6 +557,16 @@ export function App() {
     setKit(k)
     setMode(k.mode)
 
+    const offDocuments = documents.listen()
+    const restored = Promise.all([
+      documents.restore(),
+      scratchStore.read().then(stored => {
+        if (!alive || !stored) return
+        scratchDraftRef.current = stored.text
+        syncDirty()
+      }).catch(() => toast('速记草稿未读出，请稍后重试', 'error')),
+    ]).then(() => { if (alive) setDraftsReady(true) })
+
     k.onMode?.(setMode)
     k.onSettings?.((settings, changedKey) => {
       settingsRef.current = settings
@@ -654,6 +578,13 @@ export function App() {
       // 手输图片目录：解析为绝对路径（宿主统一 API，跨平台）
       if (changedKey === undefined || changedKey === 'localImageDir') void refreshImageDir(settings)
       refreshEditorOptions()
+    })
+
+    const startupRevision = themeRevisionRef.current
+    const offTheme = api()?.ui?.onThemeChange?.(({ mode }) => {
+      if (!alive) return
+      setDarkMode(mode === 'dark')
+      void initTheme(mode === 'dark')
     })
 
     const booted = (async () => {
@@ -673,27 +604,16 @@ export function App() {
       try {
         const { list } = await call('recent.list')
         if (alive && list.length) {
-          setRecentFiles(list)
+          setRecentFiles(current => [...current, ...list.filter(item => !current.some(file => file.path === item.path))].slice(0, 30))
         }
       } catch (error) {
         if (alive) toast(`读取文稿失败：${error.message}`, 'error')
       }
-      // 外观跟随
-      try {
-        const appearance = await api()?.ui?.getThemeTokens?.()
-        const dark = appearance?.mode ? appearance.mode === 'dark' : document.documentElement.dataset.theme === 'dark'
-        if (alive) { setDarkMode(dark); await initTheme(dark) }
-      } catch { await initTheme(false) }
-      api()?.ui?.onThemeChange?.((tokens) => {
-        const dark = tokens?.mode ? tokens.mode === 'dark' : document.documentElement.dataset.theme === 'dark'
-        setDarkMode(dark)
-        void initTheme(dark)
-      })
-      api()?.ui?.onAppearanceChange?.((snap) => {
-        const dark = snap?.scheme === 'dark' || snap?.colorScheme === 'dark'
-        setDarkMode(dark)
-        void initTheme(dark)
-      })
+      const appearance = await api()?.ui?.getThemeTokens?.().catch(() => null)
+      if (!alive || startupRevision !== themeRevisionRef.current) return
+      const dark = (appearance?.mode || document.documentElement.dataset.theme) === 'dark'
+      setDarkMode(dark)
+      await initTheme(dark)
     })()
     void booted
 
@@ -708,38 +628,68 @@ export function App() {
     const keys = (e) => {
       if (e.isComposing || e.defaultPrevented || !viewRef.current) return
       const mod = e.metaKey || e.ctrlKey
-      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void doSave() }
-      if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); newDoc() }
+      if (documents.blocked()) {
+        if (mod && ['s', 'n', 'o'].includes(e.key.toLowerCase())) e.preventDefault()
+        return
+      }
+      if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); void (e.shiftKey ? documents.saveAs() : documents.save()) }
+      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); void newDoc() }
+      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); void documents.pick() }
       if (mod && e.key === '\\') { e.preventDefault(); setSidebarOpen((v) => !v) }
       if (e.key === 'F8' && !mod) { e.preventDefault(); toggleTypewriter() }
       if (e.key === 'F9' && !mod) { e.preventDefault(); toggleFocus() }
     }
     document.addEventListener('keydown', keys)
 
-    api()?.onEnter?.((event) => {
+    const offEnter = api()?.onEnter?.((event) => {
       setMode(k.mode)
       if (event?.code === 'settings') { setPage('settings'); return }
-      // 打开方式：双击 .md / enest-md:// 链接进入，读首个文件切主窗打开
+      // 打开方式只接受宿主签发的只读句柄，路径和链接均不授予读写权。
       if (event?.code === 'open-file' || event?.code === 'open-url') {
         setPage('editor')
-        const target = event?.code === 'open-file'
-          ? event?.payload?.paths?.[0]
-          : undefined
-        if (target) void openFile(target)
+        const handles = event.code === 'open-file' ? event.payload?.handles : null
+        if (handles?.[0]?.id) {
+          void documents.openHandle(handles[0])
+          if (handles.length > 1) void api().localFiles.release(handles.slice(1).map(file => file.id)).catch(() => {})
+        } else toast('请从编辑器选择要打开的文件')
         return
       }
       if (event?.code === 'inbox') setPage('scratch')
       else if (event?.code === 'main') setPage('editor')
     })
-    api()?.onBeforeClose?.(async () => {
-      clearTimeout(saveTimerRef.current)
-      await flushSave().catch(() => {})
-    })
-    const offScratchSave = api()?.onSaveRequested?.(saveScratchDraft)
+    const checkpoint = async ({ submitScratch = false, closing = false } = {}) => {
+      await restored
+      const original = textRef.current
+      const preserveScratch = async () => {
+        if (closing) return storeScratch()
+        try {
+          if (scratchPendingRef.current) await scratchPendingRef.current
+          else if (submitScratch) await saveScratchDraft()
+        } finally { await storeScratch() }
+      }
+      const results = await Promise.allSettled([documents.checkpoint(closing), preserveScratch(), closing ? null : themeWritesRef.current])
+      const failure = results.find(result => result.status === 'rejected')
+      if (failure) throw failure.reason
+      if (submitScratch) {
+        if (original !== textRef.current || scratchDraftRef.current.trim()) throw new Error('仍有新修改')
+        reportedDirtyRef.current = false
+      }
+    }
+    const offClose = api()?.onBeforeClose?.(() => checkpoint({ closing: true }))
+    const offSuspend = api()?.onBeforeSuspend?.(() => checkpoint())
+    const offSave = api()?.onSaveRequested?.(() => checkpoint({ submitScratch: true }))
 
     return () => {
       alive = false
-      offScratchSave?.()
+      themeRevisionRef.current++
+      offTheme?.()
+      offEnter?.()
+      offClose?.()
+      offSuspend?.()
+      offSave?.()
+      offDocuments()
+      clearTimeout(scratchTimerRef.current)
+      clearTimeout(resTimerRef.current)
       document.removeEventListener('paste', onPaste, true)
       document.removeEventListener('drop', onDrop, true)
       document.removeEventListener('dragover', onDragOver)
@@ -758,6 +708,8 @@ export function App() {
 
   const openSettings = () => { settingsReturnRef.current = page === 'scratch' ? 'scratch' : 'editor'; setPage('settings') }
 
+  if (!draftsReady) return null
+
   /* ---------------- 设置页 ---------------- */
   if (page === 'settings') {
     return (
@@ -766,8 +718,8 @@ export function App() {
         backLabel={mode === 'quick' || settingsReturnRef.current === 'scratch' ? '返回速记' : '返回编辑器'}
         themeList={themeList}
         activeTheme={activeTheme}
-        onThemeChange={(id) => void applyThemeById(id, darkMode)}
-        onThemesChanged={() => void refreshThemeList()}
+        onThemeChange={(id) => void applyThemeById(id || (darkMode ? 'enest-minimal-dark' : 'enest-minimal'), darkMode)}
+        onThemesChanged={refreshThemeList}
         imageDir={imageDir}
         onRefreshImageDir={() => void refreshImageDir()}
         settings={settingsSnapshot}
@@ -779,16 +731,18 @@ export function App() {
   /* ---------------- quick 速记 ---------------- */
   if (mode === 'quick' || page === 'scratch') {
     return <QuickScratch kit={kit} draftRef={scratchDraftRef} actionRef={scratchActionRef} viewRef={scratchViewRef} snapshotRef={scratchSnapshotRef} optionsFor={optionsFor} typewriter={typewriter}
-      syncRef={scratchSyncRef} onSave={saveScratchDraft} onOpenSettings={openSettings} />
+      syncRef={scratchSyncRef} onSave={saveScratchDraft} onChange={scratchChanged} onOpenSettings={openSettings} />
   }
 
   /* ---------------- shell 编辑器 ---------------- */
+  const saveLabel = saveState === 'saved' && (!docPath || readOnlyFile) ? (readOnlyFile ? '另存为' : '保存') : saveLabels[saveState]
+  const counts = `${stats.words} 字 · ${stats.chars} 字符 · ${stats.lines} 行${stats.words ? ` · 约 ${stats.readMinutes} 分钟` : ''}`
   return (
     <main className="md-app md-scope" data-sidebar={sidebarOpen ? 'open' : 'closed'} data-focus-mode={focusMode ? 'on' : 'off'}>
       {pendingImage && <UploadMenu image={pendingImage} onHandle={handleImage} uploading={uploading} onClose={() => setPendingImage(null)} />}
-      <ExportMenu ref={exportRef} docPath={docPath} textRef={textRef} darkMode={darkMode} toast={toast} />
+      <ExportMenu ref={exportRef} docPath={docPath} textRef={textRef} darkMode={contentDark} toast={toast} />
       {imageMenu && (
-        <div className="md-img-tool" style={{ left: imageMenu.x, top: imageMenu.y }} role="dialog" aria-label="图片尺寸">
+        <div className="md-img-tool" style={{ '--md-popup-x': `${imageMenu.x}px`, '--md-popup-y': `${imageMenu.y}px` }} role="dialog" aria-label="图片尺寸">
           <div className="md-menu-label">本图尺寸（当前 {imageMenu.width}×{imageMenu.height}）</div>
           <div className="md-img-tool-row">
             {[25, 50, 75, 100].map((pct) => (
@@ -805,21 +759,8 @@ export function App() {
           </div>
         </div>
       )}
-      {conflict && (
-        <div className="md-conflict-overlay" role="alertdialog" aria-label="文件在外部被修改">
-          <div className="md-conflict-card">
-            <h3>文件在外部被修改</h3>
-            <p className="md-conflict-path">{conflict.path}</p>
-            {conflict.deleted ? <p>文件已被删除，但编辑器中仍有未保存的修改。</p> : <p>磁盘版本与你的未保存修改冲突。</p>}
-            <div className="md-conflict-actions">
-              <button className="pk-btn" onClick={() => void resolveConflict('mine')}>保留我的版本</button>
-              <button className="pk-btn" onClick={() => void resolveConflict('disk')}>加载磁盘版本</button>
-              <button className="pk-btn" onClick={() => void resolveConflict('copy')}>另存一份…</button>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="md-body">
+      {docDialog && <DocumentDialog dialog={docDialog} choose={documents.resolveDialog} viewRef={viewRef} />}
+      <div className="md-body" inert={docDialog ? '' : undefined}>
         <SidebarFrame
           open={sidebarOpen}
           toggle={toggleSidebar}
@@ -827,11 +768,13 @@ export function App() {
           tab={sidebarTab}
           onTab={setSidebarTab}
           outline={outline}
+          activeHeading={activeHeading}
           docPath={docPath}
           textRef={textRef}
           docVersion={docVersion}
           recentFiles={recentFiles}
-          onOpenFile={(p) => void openFile(p)}
+          openWithPicker={documents.pick}
+          onOpenFile={documents.open}
           onJump={jumpTo}
           toast={toast}
           viewRef={viewRef}
@@ -841,34 +784,58 @@ export function App() {
           <div ref={editorHostRef} className="md-editor-host" />
         </section>
       </div>
-      <footer className="md-statusbar">
-        {!sidebarOpen && (
-          <button ref={sidebarPeekHostRef} type="button" className="md-sidebar-fab" aria-controls="md-sidebar-panel" aria-expanded="false"
-            aria-label="快速查看侧栏（悬停预览，点击展开）" title="悬停快速查看大纲与文件 · 点击展开侧栏" onClick={toggleSidebar}>
-            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <line x1="5.5" y1="2.5" x2="5.5" y2="13.5" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
-        )}
-        <button className={`md-status-save md-save-${saveState}`} onClick={() => void doSave()} title={`保存（${MOD}S）`}>
-          {(docPath || saveState !== 'saved') && <span className={`md-doc-pill-dot md-dot-${saveState}`} />}
-          {{ saved: docPath ? '已保存' : '保存', dirty: '未保存', saving: '保存中', error: '保存失败', conflict: '冲突' }[saveState]}
+      <footer className="md-statusbar" inert={docDialog ? '' : undefined}>
+        <button key={sidebarOpen ? 'dock' : 'peek'} ref={sidebarPeekHostRef} type="button" className="pk-iconbtn md-sidebar-fab"
+          aria-controls="md-sidebar-panel" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}
+          title={sidebarOpen ? `收起侧栏（${MOD}\\）` : '悬停预览，点击展开侧栏'} onClick={toggleSidebar}
+          dangerouslySetInnerHTML={{ __html: pkIcon('sidebar') }} />
+        <span className="md-docname" title={docPath || `按 ${MOD}S 选择保存位置`}>{docName === '未命名' ? '未命名文档' : docName}{readOnlyFile && ' · 只读'}</span>
+        <button type="button" className={`md-status-save md-save-${saveState}`} onClick={documents.save} title={`${readOnlyFile ? '另存为' : '保存'}（${MOD}S）`}>
+          <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(docPath && saveState === 'saved' ? 'check' : saveState === 'error' ? 'warn' : 'save') }} />
+          {saveLabel}
         </button>
-        <span className="md-docname" title={docPath || `按 ${MOD}S 选择保存位置`}><bdi dir="ltr">{docPath || '未命名文档'}</bdi></span>
-        <span className="md-stats">{stats.words} 词 · {stats.chars} 字符 · {stats.lines} 行 · 约 {stats.readMinutes} 分钟</span>
-        <EditorActions viewRef={viewRef} newDoc={newDoc} openWithPicker={openWithPicker} doSave={doSave} saveAs={saveAs}
+        <span className="md-grow" />
+        <span className="md-stats" title={counts} aria-label={counts}>{stats.words} 字<span> · {stats.lines} 行</span></span>
+        <EditorActions viewRef={viewRef} newDoc={newDoc} openWithPicker={documents.pick} doSave={documents.save} saveAs={documents.saveAs}
           exportRef={exportRef} liveMode={liveMode} typewriter={typewriter} toggleTypewriter={toggleTypewriter}
-          focusMode={focusMode} toggleFocus={toggleFocus} toggleSidebar={toggleSidebar} themeList={themeList}
+          focusMode={focusMode} toggleFocus={toggleFocus} sidebarOpen={sidebarOpen} toggleSidebar={toggleSidebar} themeList={themeList}
           activeTheme={activeTheme} onTheme={id => applyThemeById(id, darkMode)} openSettings={openSettings} />
       </footer>
     </main>
   )
 }
 
+function DocumentDialog({ dialog, choose, viewRef }) {
+  const switching = dialog.kind === 'switch'
+  useEffect(() => () => {
+    if (document.hasFocus() && document.activeElement === document.body) viewRef.current?.focus()
+  }, [viewRef])
+  return (
+    <div className="md-conflict-overlay" role="alertdialog" aria-modal="true" aria-labelledby="md-doc-alert" aria-describedby="md-doc-detail"
+      onKeyDown={event => { if (switching && event.key === 'Escape') void choose('cancel') }}>
+      <div className="md-conflict-card">
+        <h3 id="md-doc-alert">{switching ? '切换前保存当前文稿？' : dialog.version ? '文件在外部被修改' : '原文件已删除或无法读取'}</h3>
+        {dialog.path && <p className="md-conflict-path">{dialog.path}</p>}
+        <p id="md-doc-detail">{switching ? `「${dialog.name}」有未保存的修改。取消后可继续编辑。` : '自动保存已暂停。你可以另存一份或保留草稿。'}</p>
+        <div className="md-conflict-actions">
+          {switching ? <>
+            <Button autoFocus onClick={() => void choose('cancel')}>取消</Button>
+            <Button variant="primary" onClick={() => void choose('save')}>{dialog.writable ? '保存并继续' : '另存并继续…'}</Button>
+          </> : <>
+            {dialog.version && dialog.writable && <Button variant="danger" onClick={() => void choose('mine')}>覆盖原文件</Button>}
+            {dialog.version && <Button variant="danger" onClick={() => void choose('disk')}>舍弃修改，重新加载</Button>}
+            <Button onClick={() => void choose('draft')}>转为草稿</Button>
+            <Button autoFocus variant="primary" onClick={() => void choose('copy')}>另存一份…</Button>
+          </>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ---------------- Quick 速记 ---------------- */
 
-function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snapshotRef, optionsFor, typewriter, onOpenSettings }) {
+function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, onChange, viewRef, snapshotRef, optionsFor, typewriter, onOpenSettings }) {
   const hostRef = useRef(null)
   const submittingRef = useRef(false)
   const [saved, setSaved] = useState(() => !draftRef.current)
@@ -882,7 +849,7 @@ function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snap
       onChange: (text) => {
         draftRef.current = text
         setSaved(!text.trim())
-        api()?.setDirty?.(text.trim().length > 0)
+        onChange()
       },
       focus: true,
     })
@@ -923,7 +890,6 @@ function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snap
     }
     actionRef.current = handleAction
     syncRef.current = syncDraft
-    api()?.setDirty?.(draftRef.current.trim().length > 0)
     return () => {
       if (actionRef.current === handleAction) actionRef.current = null
       if (syncRef.current === syncDraft) syncRef.current = null
@@ -934,10 +900,10 @@ function QuickScratch({ kit, draftRef, actionRef, syncRef, onSave, viewRef, snap
     <main className="md-app md-quick md-scope">
       <div ref={hostRef} className="md-editor-host" />
       <footer className="md-quick-status">
-        <span>速记 · Esc 收起</span>
+        <span>速记</span>
         <span className="md-grow" />
-        <span>{saved ? '已同步' : '草稿…'}</span>
-        <button type="button" className="pk-iconbtn pk-iconbtn--sm" onClick={onOpenSettings} aria-label="设置" title="设置"
+        <span>{saved ? 'Esc 收起' : '草稿'}</span>
+        <button type="button" className="pk-iconbtn" onClick={onOpenSettings} aria-label="设置" title="设置"
           dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
       </footer>
     </main>

@@ -18,10 +18,10 @@
  *  - 凭证只经宿主密钥库（vault），脚本明文与错误消息不带 token。
  */
 import { createHash, webcrypto } from 'node:crypto'
-import { watch } from 'node:fs'
-import { readFile, writeFile, mkdir, readdir, stat, rename, rm, copyFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, readdir, stat, rm, copyFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, basename, extname, isAbsolute, sep } from 'node:path'
 import vm from 'node:vm'
+import { documentMethods } from './documents'
 
 type Request = {
   type?: string
@@ -100,7 +100,14 @@ async function ensureDir(dir: string): Promise<void> {
 }
 
 /* ---------------- 路径授权 ---------------- */
-/** 已授权的文件/目录路径集合（选择器 pick/fromDrop → 前端透传 path 登记；或打开的工作根） */
+async function resolveFile(handleId: unknown, access: 'read' | 'write'): Promise<string> {
+  if (typeof handleId !== 'string' || !handleId) throw new Error('请重新选择文件')
+  const path = await hostRequest('files.resolve', { handleId, access })
+  if (typeof path !== 'string' || !isAbsolute(path)) throw new Error('请重新选择文件')
+  return path
+}
+
+/** 仅供图片资产使用，不能给文稿授予读写权限。 */
 const grantedPaths = new Set<string>()
 function normalize(p: string): string {
   return resolve(p)
@@ -222,99 +229,6 @@ async function githubRuntimeConfig(): Promise<{ repo: string; branch: string; to
   const cfg = await loadConfig()
   const token = await resolveSecret(cfg.uploaders.github.tokenRef)
   return { ...cfg.uploaders.github, token }
-}
-
-/* ---------------- 文档 watch ---------------- */
-interface WatchEntry {
-  path: string
-  watcher: ReturnType<typeof watch>
-  lastText: string
-}
-const watches = new Map<string, WatchEntry>()
-let currentDocPath = ''
-let lastSavedText = ''
-
-/** 自写触发的 watch 事件抑制（保存后 400ms 内的同类变更视为自己） */
-let suppressUntil = 0
-let suppressPath = ''
-
-async function watchDoc(path: string): Promise<void> {
-  const abs = assertAccess(path)
-  unwatchDoc(abs)
-  const text = await readFile(abs, 'utf8')
-  const watcher = watch(abs, { persistent: false }, (event) => {
-    if (event !== 'change') {
-      // rename/delete：文件可能被替换（保存器原子写或外部重写）
-      void recheck(abs)
-      return
-    }
-    if (Date.now() < suppressUntil && suppressPath === abs) {
-      suppressUntil = 0
-      return
-    }
-    void emitChange(abs)
-  })
-  watches.set(abs, { path: abs, watcher, lastText: text })
-  currentDocPath = abs
-  lastSavedText = text
-}
-function unwatchDoc(path: string): void {
-  const abs = normalize(path)
-  const entry = watches.get(abs)
-  if (entry) {
-    entry.watcher.close()
-    watches.delete(abs)
-  }
-  if (currentDocPath === abs) currentDocPath = ''
-}
-async function recheck(abs: string): Promise<void> {
-  try {
-    const text = await readFile(abs, 'utf8')
-    const entry = watches.get(abs)
-    if (!entry) {
-      await watchDoc(abs)
-      return
-    }
-    if (text !== entry.lastText) {
-      entry.lastText = text
-      port.postMessage({ event: 'doc.changed', data: { path: abs, external: true, deleted: false } })
-    }
-  } catch {
-    port.postMessage({ event: 'doc.changed', data: { path: abs, external: true, deleted: true } })
-  }
-}
-async function emitChange(abs: string): Promise<void> {
-  try {
-    const text = await readFile(abs, 'utf8')
-    const entry = watches.get(abs)
-    if (entry) entry.lastText = text
-    if (text !== lastSavedText || abs !== currentDocPath) {
-      port.postMessage({ event: 'doc.changed', data: { path: abs, external: true, deleted: false } })
-    }
-  } catch {
-    port.postMessage({ event: 'doc.changed', data: { path: abs, external: true, deleted: true } })
-  }
-}
-/** 把 watch 重新指向新文件（文件被删除重建时 macOS fs.watch 句柄会失效） */
-async function rewatch(abs: string): Promise<void> {
-  const entry = watches.get(abs)
-  if (!entry) return
-  entry.watcher.close()
-  watches.delete(abs)
-  try {
-    await watchDoc(abs)
-  } catch {
-    /* 文件暂时不存在，保持 unwatdocumented；recheck 会再试 */
-  }
-}
-
-/* ---------------- 原子写 ---------------- */
-async function atomicWrite(path: string, text: string): Promise<void> {
-  const abs = isPluginManaged(path) ? normalize(path) : assertAccess(path)
-  await ensureDir(dirname(abs))
-  const tmp = `${abs}.${Date.now()}.tmp`
-  await writeFile(tmp, text, 'utf8')
-  await rename(tmp, abs)
 }
 
 /* ---------------- 图片资产 ---------------- */
@@ -476,7 +390,7 @@ async function runUploadScript(code: string, ctxBase: { fileName: string; mime: 
 
 /* ---------------- 目录树 ---------------- */
 async function listTree(root: string, maxDepth = 6): Promise<unknown> {
-  const abs = assertAccess(root)
+  const abs = root
   async function walk(dir: string, depth: number): Promise<unknown> {
     if (depth > maxDepth) return []
     let entries
@@ -491,7 +405,7 @@ async function listTree(root: string, maxDepth = 6): Promise<unknown> {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
         nodes.push({ type: 'dir', name: entry.name, path: full, children: await walk(full, depth + 1) })
-      } else if (/\.(md|markdown)$/i.test(entry.name)) {
+      } else if (entry.isFile() && /\.(md|markdown)$/i.test(entry.name)) {
         let size = 0, mtime = 0
         try { const s = await stat(full); size = s.size; mtime = s.mtimeMs } catch { /* 忽略 */ }
         nodes.push({ type: 'file', name: entry.name, path: full, size, mtime })
@@ -642,71 +556,19 @@ async function legacyExport(): Promise<LegacyData> {
 /* ---------------- 方法表 ---------------- */
 const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   /* —— 文档 —— */
-  'doc.grant': async ([path]) => {
-    grant(String(path))
-    return { ok: true }
-  },
-  'doc.open': async ([path]) => {
-    const abs = assertAccess(String(path))
-    const text = await readFile(abs, 'utf8')
-    await watchDoc(abs)
-    await pushRecent(abs)
-    return { path: abs, text }
-  },
-  'doc.save': async ([path, text]) => {
-    const abs = String(path)
-    suppressUntil = Date.now() + 400
-    suppressPath = normalize(abs)
-    await atomicWrite(abs, String(text))
-    lastSavedText = String(text)
-    const entry = watches.get(normalize(abs))
-    if (entry) entry.lastText = String(text)
-    // rename 原子写会使 macOS fs.watch 句柄失效，重建 watch
-    void rewatch(normalize(abs))
-    await pushRecent(abs)
-    return { ok: true }
-  },
-  'doc.saveAs': async ([path, text]) => {
-    // pickSave 选定的新路径：登记授权后原子写
-    const abs = normalize(String(path))
-    grant(abs)
-    suppressUntil = Date.now() + 400
-    suppressPath = abs
-    await atomicWrite(abs, String(text))
-    lastSavedText = String(text)
-    await watchDoc(abs)
-    await pushRecent(abs)
-    return { path: abs }
-  },
-  'doc.watch': async ([path]) => {
-    await watchDoc(String(path))
-    return { ok: true }
-  },
-  'doc.unwatch': async ([path]) => {
-    unwatchDoc(String(path))
-    return { ok: true }
-  },
-  'doc.read': async ([path]) => {
-    return { text: await readFile(assertAccess(String(path)), 'utf8') }
-  },
-  'doc.mtime': async ([path]) => {
-    const s = await stat(assertAccess(String(path)))
-    return { mtime: s.mtimeMs }
-  },
+  ...documentMethods(resolveFile, handleId => port.postMessage({ event: 'doc.changed', data: { handleId } }), pushRecent),
 
   /* —— 目录 —— */
-  'dir.grant': async ([path]) => {
-    grant(String(path))
+  'dir.list': async ([handleId]) => {
+    const path = await resolveFile(handleId, 'read')
+    if (!(await stat(path)).isDirectory()) throw new Error('请选择目录')
     const cfg = await loadConfig()
-    if (!cfg.recentRoots.includes(String(path))) {
-      cfg.recentRoots.unshift(String(path))
+    if (!cfg.recentRoots.includes(path)) {
+      cfg.recentRoots.unshift(path)
       cfg.recentRoots = cfg.recentRoots.slice(0, 8)
       await saveConfig(cfg)
     }
-    return { ok: true }
-  },
-  'dir.list': async ([path]) => {
-    return listTree(String(path))
+    return listTree(path)
   },
   'dir.recentRoots': async () => {
     const cfg = await loadConfig()
@@ -805,9 +667,9 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
 
   /* —— 图片资产 —— */
   'assets.resolveRelative': async ([docPath, url]) => {
-    const abs = assertAccess(String(docPath))
+    const abs = String(docPath)
     const decoded = decodeURIComponent(String(url).split(/[?#]/)[0])
-    return resolve(dirname(abs), decoded)
+    return assertAccess(resolve(dirname(abs), decoded))
   },
   'assets.readDataUrl': async ([path]) => {
     let target: string
@@ -886,8 +748,8 @@ const methods: Record<string, (args: unknown[]) => Promise<unknown>> = {
   },
   'theme.setPrefs': async ([light, dark]) => {
     const cfg = await loadConfig()
-    if (light !== undefined) cfg.lightTheme = String(light)
-    if (dark !== undefined) cfg.darkTheme = String(dark)
+    if (typeof light === 'string' && light) cfg.lightTheme = light
+    if (typeof dark === 'string' && dark) cfg.darkTheme = dark
     await saveConfig(cfg)
     return { ok: true }
   },

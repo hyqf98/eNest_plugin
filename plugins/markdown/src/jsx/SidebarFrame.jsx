@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Sidebar } from './Sidebar.jsx'
 
 const widthKey = 'md.sidebarWidth'
@@ -80,11 +81,8 @@ export function SidebarFrame({ open, toggle, triggerRef, ...props }) {
     <>
       <div className={open ? 'md-sidebar-docked' : 'md-sidebar-peek'} ref={panelRef} id="md-sidebar-panel">
         {!open && (
-          <button type="button" className="md-sidebar-peek-expand" onClick={toggle} title="展开侧栏（常驻）" aria-label="展开侧栏">
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M3 9 9 3M9 3H4.8M9 3v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <button type="button" className="pk-iconbtn pk-iconbtn--sm md-sidebar-peek-expand" onClick={toggle} title="固定侧栏" aria-label="固定侧栏"
+            dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
         )}
         <Sidebar {...props} compact={!open} />
       </div>

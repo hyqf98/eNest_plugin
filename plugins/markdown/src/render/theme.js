@@ -22,12 +22,12 @@ function getActiveTheme() {
 }
 const MINIMAL_LIGHT_CSS = `
 /* eNest Minimal \u2014\u2014 \u6696\u767D\u7EB8\u9762 \xB7 1px \u8FB9\u7EBF \xB7 \u5706\u89D2\u5757 \xB7 \u886C\u7EBF\u6807\u9898\uFF08taste-skills \u6781\u7B80\u9884\u8BBE\uFF09 */
-.md-scope {
-  --md-canvas: #f7f6f3;
+:root[data-md-theme='enest-minimal'], .md-scope {
+  --md-canvas: #fefefd;
   --md-surface: #ffffff;
   --md-text: #2f3437;
-  --md-text-2: #787774;
-  --md-border: #eaeaea;
+  --md-text-2: #68717c;
+  --md-border: #e4e7ea;
   --md-accent-ink: #1f6c9f;
   --md-code-bg: #e1f3fe;
   --md-code-ink: #1f6c9f;
@@ -44,7 +44,7 @@ const MINIMAL_LIGHT_CSS = `
 `;
 const MINIMAL_DARK_CSS = `
 /* eNest Minimal Dark \u2014\u2014 \u70AD\u7EB8\u9762 */
-.md-scope {
+:root[data-md-theme='enest-minimal-dark'], .md-scope {
   --md-canvas: #1e2126;
   --md-surface: #262b31;
   --md-text: #e6e3dc;

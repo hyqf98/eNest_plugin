@@ -24,12 +24,12 @@ export function UploadMenu({ image, onHandle, onClose, uploading }) {
   const act = (action) => { onClose(); void onHandle(image, action) }
 
   return (
-    <div className="md-upload-menu" ref={ref} style={{ left: Math.max(24, (window.innerWidth - 300) / 2), top: 88 }} role="menu">
+    <div className="md-upload-menu" ref={ref} role="dialog" aria-label="插入图片">
       <div className="md-upload-preview"><img src={image.dataUrl} alt="" /></div>
       <div className="md-upload-actions" role="group">
         <button className="pk-btn pk-btn-sm" disabled={uploading} onClick={() => act('upload')}>{uploading ? '上传中…' : '上传到图床'}</button>
-        <button className="pk-btn pk-btn-sm" disabled={uploading} onClick={() => act('local')}>存本地 assets</button>
-        <button className="pk-btn pk-btn-sm" disabled={uploading} onClick={() => act('base64')}>转 base64 内联</button>
+        <button className="pk-btn pk-btn-sm" disabled={uploading} onClick={() => act('local')}>存到本地</button>
+        <button className="pk-btn pk-btn-sm" disabled={uploading} onClick={() => act('base64')}>内嵌到文稿</button>
         <button className="pk-btn pk-btn-sm" onClick={onClose}>取消</button>
       </div>
     </div>

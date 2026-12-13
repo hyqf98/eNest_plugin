@@ -1,7 +1,7 @@
 :root[data-md-theme^='enest-minimal'] .md-editor-pane #write.cm-content {
-  max-width: 888px;
-  padding-inline: clamp(18px, 5cqw, 48px);
-  padding-block-start: clamp(16px, 4cqh, 36px);
+  max-width: 840px;
+  padding-inline: clamp(var(--pk-space-4), 6cqw, 48px);
+  padding-block-start: clamp(var(--pk-space-4), 6cqh, 48px);
 }
 :root[data-md-theme^='enest-minimal'] .md-editor-pane #write.cm-content > .cm-line:is(.md-h1, .md-h2, .md-h3) {
   padding-block: .35em .15em;
@@ -16,8 +16,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 9px 38px 9px 10px;
+  gap: var(--pk-space-2);
+  padding: var(--pk-space-2) 44px var(--pk-space-2) var(--pk-space-2);
   max-height: 45cqh;
   overflow-y: auto;
   background: var(--md-surface);
@@ -27,9 +27,10 @@
 .md-scope .cm-panel.cm-search br { display: none; }
 .md-scope .cm-panel.cm-search :is(.cm-textfield, .cm-button) {
   margin: 0;
-  padding: 5px 8px;
+  min-height: var(--pk-control-size);
+  padding: var(--pk-space-1) var(--pk-space-2);
   border: 1px solid var(--md-border);
-  border-radius: 6px;
+  border-radius: var(--pk-control-radius);
   color: inherit;
   font: inherit;
   background: var(--md-canvas);
@@ -38,12 +39,12 @@
 .md-scope .cm-panel.cm-search .cm-textfield:focus { border-color: var(--md-link); }
 .md-scope .cm-panel.cm-search .cm-button:hover { color: var(--md-link); }
 .md-scope .cm-panel.cm-search button[name='close'] {
-  top: 8px;
-  right: 6px;
-  width: 24px;
-  height: 28px;
+  top: var(--pk-space-2);
+  right: var(--pk-space-2);
+  width: var(--pk-control-size);
+  height: var(--pk-control-size);
   margin: 0;
-  border-radius: 6px;
+  border-radius: var(--pk-control-radius);
   color: inherit;
   font-size: 18px;
 }

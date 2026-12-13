@@ -1,5 +1,5 @@
 import { EditorSelection, EditorState, StateEffect, StateField, Transaction } from '@codemirror/state'
-import { EditorView, ViewPlugin, highlightActiveLine, keymap } from '@codemirror/view'
+import { EditorView, ViewPlugin, highlightActiveLine, keymap, placeholder } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab, invertedEffects } from '@codemirror/commands'
 import { deleteMarkupBackward, insertNewlineContinueMarkup, insertNewlineContinueMarkupCommand, markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
@@ -153,7 +153,7 @@ function createState(doc, { opts, live = true, typewriter = false, editing = fal
       history(), preserveEditSelection, highlightSelectionMatches(), highlightActiveLine(),
       markdown({ base: markdownLanguage, extensions: [inlineMarkdownSyntax], codeLanguages: languages, addKeymap: false }),
       keymap.of([...tableNavigationKeymap, ...formatKeymap, ...historyKeymap, ...searchKeymap, ...defaultKeymap, indentWithTab]),
-      EditorView.lineWrapping, searchLabels, searchInput, blockPointerSelection,
+      EditorView.lineWrapping, placeholder('开始书写…'), searchLabels, searchInput, blockPointerSelection,
       liveField.init(state => initialLiveState(state, opts, live, editing)),
       createInlinePlugin(liveField),
       typewriterField.init(() => typewriter), typewriterScroll, compositionGuard,

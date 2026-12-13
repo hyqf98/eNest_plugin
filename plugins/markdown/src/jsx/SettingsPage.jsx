@@ -6,19 +6,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '../js/rpc.js'
 import { describeImageDir } from '../js/imageDir.js'
-import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme, loadUserThemes } from '../js/preferences.js'
+import { importUserThemeFromPicker, saveUserTheme, deleteUserTheme } from '../js/preferences.js'
 import { TOKEN_VAULT_KEY } from '../js/migration.js'
 import { modLabel } from '@enest/plugin-kit/workbench'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { Button, Input, Select, Switch } from '../ui/index.jsx'
+import '../css/settings.css'
 
 const MOD = modLabel()
 
 function api() { return (window).enest || (window).zapi }
 function reportSaveFailure(error) { alert(`保存失败：${error.message}`) }
 
+const SECTIONS = [
+  { id: 'uploaders', label: '图床', icon: 'image' },
+  { id: 'themes', label: '主题', icon: 'palette' },
+  { id: 'appearance', label: '外观与动效', icon: 'tools' },
+  { id: 'editor', label: '编辑器行为', icon: 'edit' },
+  { id: 'shortcuts', label: '快捷键', icon: 'list' },
+  { id: 'data', label: '数据', icon: 'folder' },
+]
+
+function SettingsIcon({ name }) {
+  return <span className="md-set-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name) }} />
+}
+
 const UPLOADERS = [
-  { id: 'local', label: '本地 assets（零配置）' },
-  { id: 'piclist', label: 'PicList（本机 API）' },
+  { id: 'local', label: '本地目录' },
+  { id: 'piclist', label: 'PicList（本机）' },
   { id: 'github', label: 'GitHub 仓库' },
   { id: 'script', label: '自定义脚本' },
 ]
@@ -119,16 +134,18 @@ const SHORTCUT_GROUPS = [
     title: '文件',
     items: [
       ['新建', [MOD, 'N']],
+      ['打开', [MOD, 'O']],
       ['保存', [MOD, 'S']],
-      ['打开 / 另存为', ['菜单 ⋯']],
+      ['另存为', [MOD, '⇧', 'S']],
     ],
   },
   {
     title: '搜索与替换',
     items: [
       ['查找', [MOD, 'F']],
-      ['替换', ['查找面板展开后自动显示']],
-      ['查找下一个 / 上一个', [`${MOD}G / ⇧${MOD}G`]],
+      ['替换', '打开查找面板后显示'],
+      ['查找下一个', ['F3']],
+      ['查找上一个', ['⇧', 'F3']],
       ['选中下一个匹配（多光标）', [MOD, 'D']],
       ['关闭查找', ['Esc']],
     ],
@@ -140,8 +157,8 @@ const SHORTCUT_GROUPS = [
       ['专注模式', ['F9']],
       ['切换侧栏', [MOD, '\\']],
       ['撤销 / 重做', [`${MOD}Z / ⇧${MOD}Z`]],
-      ['表格右键', ['增删行列 / 重置列宽']],
-      ['表格悬停', ['拖动列边界调列宽']],
+      ['表格右键', '增删行列 / 重置列宽'],
+      ['表格悬停', '拖动列边界调列宽'],
       ['粘贴图片', [MOD, 'V']],
     ],
   },
@@ -193,7 +210,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
   }, [configAttempt])
 
   useEffect(() => {
-    void call('info.paths').then(setPaths).catch(() => {})
+    void call('info.paths').then(result => setPaths(result || {})).catch(() => setPaths({}))
   }, [])
 
   const save = useCallback((patch) => {
@@ -222,7 +239,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       await save({ github: { tokenRef: ref } })
       setTokenConfigured(true)
       setTokenInput(current => current === tokenInput ? '' : current)
-      setTokenMsg({ ok: true, message: 'Token 已存入密钥库' })
+      setTokenMsg({ ok: true, message: '令牌已存入密钥库' })
     } catch (e) {
       setTokenMsg({ ok: false, message: `保存失败：${e.message}` })
     }
@@ -230,7 +247,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
 
   /** token 清除：vault.remove + 清 config 里的 ref */
   const clearToken = useCallback(async () => {
-    if (!confirm('清除已保存的 Token？')) return
+    if (!confirm('清除已保存的个人访问令牌？')) return
     setTokenMsg(null)
     try {
       try { await api()?.vault?.remove?.(TOKEN_VAULT_KEY) } catch { /* 已不存在 */ }
@@ -282,7 +299,7 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
       const saved = await saveUserTheme(name, newThemeCss)
       setNewThemeName('')
       setNewThemeCss('')
-      setThemeMsg({ ok: true, message: `已保存到${saved.storage === 'files' ? '宿主插件文件区' : '插件 KV'}并应用` })
+      setThemeMsg({ ok: true, message: `已保存并应用「${saved.name}」` })
       await onThemesChanged?.()
       onThemeChange(saved.id)
     } catch (e) {
@@ -309,13 +326,13 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
     }
   }
 
-  const deleteTheme = async (id) => {
-    if (!confirm(`删除主题「${id}」？`)) return
+  const deleteTheme = async (theme) => {
+    if (!confirm(`删除主题「${theme.name}」？`)) return
     setThemeBusy(true)
     try {
-      await deleteUserTheme(id)
+      await deleteUserTheme(theme.id)
       await onThemesChanged?.()
-      onThemeChange('enest-minimal')
+      if (theme.id === activeTheme) onThemeChange(null)
       setThemeMsg({ ok: true, message: '已删除' })
     } catch (e) {
       setThemeMsg({ ok: false, message: `删除失败：${e.message}` })
@@ -324,10 +341,11 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
     }
   }
 
-  const field = (label, node, hint) => (
+  const settingSelect = (key, label, options, fallback, hint) => (
     <label className="md-set-field">
       <span><span className="md-set-label">{label}</span>{hint && <span className="md-set-hint">{hint}</span>}</span>
-      <span className="md-set-control">{node}</span>
+      <Select ariaLabel={label} className="md-set-select" options={options} value={settings[key] || fallback}
+        onChange={value => onSettingChange?.(key, value)} />
     </label>
   )
 
@@ -337,16 +355,25 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
         <span className="md-set-label">{label}</span>
         {hint && <span className="md-set-hint">{hint}</span>}
       </span>
-      <input type="checkbox" checked={settings[key] === true} onChange={(e) => onSettingChange?.(key, e.target.checked)} />
+      <Switch aria-label={label} checked={settings[key] === true} onCheckedChange={checked => onSettingChange?.(key, checked)} />
     </label>
   )
 
   const settingNumber = (key, label, hint, { min = 0, max = 4000, step = 10 } = {}) => (
-    <label className="md-set-field">
+    <label className="md-set-field md-set-inline">
       <span><span className="md-set-label">{label}</span>{hint && <span className="md-set-hint">{hint}</span>}</span>
-      <input className="pk-input md-set-num" type="number" min={min} max={max} step={step}
+      <Input className="md-set-num" type="number" min={min} max={max} step={step}
         value={Number(settings[key] ?? 0)}
         onChange={(e) => onSettingChange?.(key, Number(e.target.value))} />
+    </label>
+  )
+
+  const githubField = (key, label, placeholder, fallback = '', hint) => (
+    <label className="md-set-field">
+      <span><span className="md-set-label">{label}</span>{hint && <span className="md-set-hint">{hint}</span>}</span>
+      <Input value={cfg.github?.[key] ?? fallback} placeholder={placeholder}
+        onChange={event => changeField('github', key, event.target.value)}
+        onBlur={event => void save({ github: { [key]: event.target.value } }).catch(reportSaveFailure)} />
     </label>
   )
 
@@ -358,36 +385,19 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
     <main className="md-app md-settings md-scope">
       <header className="md-settings-head">
         <h2>Markdown 设置</h2>
-        <button className="pk-btn pk-btn-sm" onClick={onBack}>{backLabel || '返回编辑器'}</button>
+        <Button variant="ghost" onClick={onBack}><SettingsIcon name="back" />{backLabel || '返回编辑器'}</Button>
       </header>
-      <nav className="md-settings-nav">
-        <button className={section === 'uploaders' ? 'is-active' : ''} onClick={() => setSection('uploaders')}>图床</button>
-        <button className={section === 'themes' ? 'is-active' : ''} onClick={() => setSection('themes')}>主题</button>
-        <button className={section === 'appearance' ? 'is-active' : ''} onClick={() => setSection('appearance')}>外观与动效</button>
-        <button className={section === 'editor' ? 'is-active' : ''} onClick={() => setSection('editor')}>编辑器行为</button>
-        <button className={section === 'shortcuts' ? 'is-active' : ''} onClick={() => setSection('shortcuts')}>快捷键</button>
-        <button className={section === 'data' ? 'is-active' : ''} onClick={() => setSection('data')}>数据</button>
+      <nav className="md-settings-nav" aria-label="设置分类">
+        {SECTIONS.map(item => (
+          <button type="button" key={item.id} aria-current={section === item.id ? 'page' : undefined}
+            className={section === item.id ? 'is-active' : ''} onClick={() => setSection(item.id)}>
+            <SettingsIcon name={item.icon} />{item.label}
+          </button>
+        ))}
       </nav>
 
       {section === 'uploaders' && (
         <div className="md-settings-body">
-          <section className="md-set-section">
-            <h3>本地图片目录</h3>
-            <p className="md-set-hint">粘贴图片时选择「存本地」，或使用本地图床时，图片保存到此目录。</p>
-            {field('目录', (
-              <div className="md-set-row">
-                <input className="pk-input" type="text" value={localImageDir}
-                  placeholder="留空 = 插件私有 assets，例如 ~/图片 或 ./assets"
-                  onChange={(e) => setLocalImageDir(e.target.value)}
-                  onBlur={(e) => onSettingChange?.('localImageDir', e.target.value.trim())} />
-                <button className="pk-btn pk-btn-sm" onClick={() => onRefreshImageDir?.()}>重新解析</button>
-              </div>
-            ), '支持 ~（用户目录）、~/图片、./assets（相对插件数据目录）、裸相对路径与绝对路径；跨平台由 eNest 统一解析。留空使用插件私有 assets 目录。')}
-            <p className="md-set-hint">
-              当前生效：<code>{describeImageDir(imageDir) || '解析中…'}</code>
-            </p>
-            {imageDir?.error && <p className="md-set-hint md-test-fail">目录不可用，已回退默认：{imageDir.error}</p>}
-          </section>
           <section className="md-set-section">
             <h3 id="md-uploader-title">当前图床</h3>
             <div className="md-uploader-choice" role="radiogroup" aria-labelledby="md-uploader-title">
@@ -401,24 +411,26 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
             </div>
             {uploaderNotice && <p className={`md-set-hint${configFailed || switchFailed ? ' md-test-fail' : ''}`} role="status">{uploaderNotice}</p>}
             {!cfg && configFailed && (
-              <button className="pk-btn pk-btn-sm" onClick={() => {
+              <Button onClick={() => {
                 setConfigFailed(false)
                 setConfigAttempt(attempt => attempt + 1)
-              }}>重试</button>
+              }}><SettingsIcon name="refresh" />重试</Button>
             )}
           </section>
 
           {cfg?.active === 'piclist' && (
             <section className="md-set-section">
               <h3>PicList</h3>
-              {field('服务地址', (
-                <input className="pk-input" type="text" value={cfg.piclist?.server ?? ''} placeholder="http://127.0.0.1:36677"
+              <label className="md-set-field">
+                <span className="md-set-label">服务地址</span>
+                <Input value={cfg.piclist?.server ?? ''} placeholder="http://127.0.0.1:36677"
                   onChange={(e) => changeField('piclist', 'server', e.target.value)}
                   onBlur={(e) => void save({ piclist: { server: e.target.value } }).catch(reportSaveFailure)} />
-              ), 'PicList 桌面端默认监听 36677；保持 PicList 开启并允许 API')}
+              </label>
+              <p className="md-set-hint">请打开 PicList 并启用本机接口。默认端口为 36677。</p>
               <div className="md-set-actions">
-                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('piclist')}>{testing === 'piclist' ? '测试中…' : '测试连通'}</button>
-                {testResult?.which === 'piclist' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('piclist')}>{testing === 'piclist' ? '测试中…' : '测试连通'}</Button>
+                {testResult?.which === 'piclist' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
           )}
@@ -426,39 +438,27 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
           {cfg?.active === 'github' && (
             <section className="md-set-section">
               <h3>GitHub 仓库图床</h3>
-              {field('仓库（owner/repo）', (
-                <input className="pk-input" type="text" value={cfg.github?.repo ?? ''} placeholder="username/images"
-                  onChange={(e) => changeField('github', 'repo', e.target.value)}
-                  onBlur={(e) => void save({ github: { repo: e.target.value } }).catch(reportSaveFailure)} />
-              ))}
-              {field('分支', (
-                <input className="pk-input" type="text" value={cfg.github?.branch ?? 'main'}
-                  onChange={(e) => changeField('github', 'branch', e.target.value)}
-                  onBlur={(e) => void save({ github: { branch: e.target.value } }).catch(reportSaveFailure)} />
-              ))}
-              {field('Token（PAT）', (
+              {githubField('repo', '仓库（owner/repo）', 'username/images')}
+              {githubField('branch', '分支', 'main', 'main')}
+              <div className="md-set-field">
+                <label htmlFor="md-github-token">
+                  <span className="md-set-label">个人访问令牌</span>
+                  <span className="md-set-hint">需有 contents:write 权限。令牌只存入 eNest 密钥库。</span>
+                </label>
                 <div className="md-set-row">
-                  <input className="pk-input" type="password" value={tokenInput} placeholder={tokenConfigured ? '已存入密钥库（留空保留）' : 'ghp_… 或 github_pat_…'}
+                  <Input id="md-github-token" type="password" value={tokenInput} placeholder={tokenConfigured ? '已保存，留空保留' : 'ghp_… 或 github_pat_…'}
                     onChange={(e) => setTokenInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') void saveToken() }} />
-                  <button className="pk-btn pk-btn-sm" disabled={!tokenInput.trim()} onClick={() => void saveToken()}>保存</button>
-                  {tokenConfigured && <button className="pk-btn pk-btn-sm" onClick={() => void clearToken()}>清除</button>}
+                  <Button disabled={!tokenInput.trim()} onClick={() => void saveToken()}>保存</Button>
+                  {tokenConfigured && <Button variant="ghost" onClick={() => void clearToken()}>清除</Button>}
                 </div>
-              ), '需要 contents:write 权限；经 eNest 密钥库（vault）加密保存，不进配置文件。')}
-              {tokenMsg && <p className={`md-set-hint ${tokenMsg.ok ? 'md-test-ok' : 'md-test-fail'}`}>{tokenMsg.message}</p>}
-              {field('路径模板', (
-                <input className="pk-input" type="text" value={cfg.github?.pathTemplate ?? 'images/{date}/{name}'}
-                  onChange={(e) => changeField('github', 'pathTemplate', e.target.value)}
-                  onBlur={(e) => void save({ github: { pathTemplate: e.target.value } }).catch(reportSaveFailure)} />
-              ), '可用 {date} 与 {name}')}
-              {field('CDN 域名（可选）', (
-                <input className="pk-input" type="text" value={cfg.github?.cdn ?? ''} placeholder="https://cdn.jsdelivr.net/gh/user/repo@main"
-                  onChange={(e) => changeField('github', 'cdn', e.target.value)}
-                  onBlur={(e) => void save({ github: { cdn: e.target.value } }).catch(reportSaveFailure)} />
-              ))}
+              </div>
+              {tokenMsg && <p role="status" className={tokenMsg.ok ? 'md-test-ok' : 'md-test-fail'}>{tokenMsg.message}</p>}
+              {githubField('pathTemplate', '路径模板', 'images/{date}/{name}', 'images/{date}/{name}', '可用 {date} 与 {name}')}
+              {githubField('cdn', '加速域名（可选）', 'https://cdn.jsdelivr.net/gh/user/repo@main')}
               <div className="md-set-actions">
-                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('github')}>{testing === 'github' ? '测试中…' : '测试上传'}</button>
-                {testResult?.which === 'github' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('github')}>{testing === 'github' ? '测试中…' : '测试上传'}</Button>
+                {testResult?.which === 'github' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
           )}
@@ -466,14 +466,20 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
           {cfg?.active === 'script' && (
             <section className="md-set-section">
               <h3>自定义上传脚本</h3>
-              <p className="md-set-hint">契约：<code>module.exports = async (ctx) =&gt; url 或 {'{ url, markdown }'}</code>。可用全局：fetch/FormData/Blob/Buffer/crypto/URL；无 require/process/fs；15s 超时。Token 等配置写在脚本里自己读取。</p>
+              <p className="md-set-hint">脚本能读取 GitHub 令牌并联网。只运行可信脚本，不要把令牌写进代码。</p>
+              <details className="md-set-help">
+                <summary>脚本格式与运行限制</summary>
+                <p className="md-set-hint"><code>module.exports = async (ctx) =&gt; …</code> 返回图片地址或 <code>{'{ url, markdown }'}</code>。<code>ctx.config.token</code> 读取已保存的 GitHub 令牌。</p>
+                <p className="md-set-hint">可用 fetch、FormData、Blob、Buffer、crypto、URL，不提供 require、process、fs。上传限时 15 秒。</p>
+              </details>
               <div className="md-script-templates">
-                {Object.keys(SAMPLE_SCRIPTS).map((k) => (
-                  <button key={k} className="pk-btn pk-btn-sm" onClick={() => setScript(SAMPLE_SCRIPTS[k])}>{k} 模板</button>
+                {Object.keys(SAMPLE_SCRIPTS).map(name => (
+                  <Button key={name} size="sm" onClick={() => setScript(SAMPLE_SCRIPTS[name])}>{name} 模板</Button>
                 ))}
               </div>
               <textarea
                 className="pk-input md-script-editor"
+                aria-label="自定义上传脚本"
                 value={script}
                 onChange={(e) => setScript(e.target.value)}
                 spellCheck={false}
@@ -481,12 +487,25 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
                 placeholder="// module.exports = async (ctx) => url"
               />
               <div className="md-set-actions">
-                <button className="pk-btn pk-btn-sm" onClick={() => void save({ script: { code: script } }).then(() => alert('脚本已保存')).catch(reportSaveFailure)}>保存脚本</button>
-                <button className="pk-btn pk-btn-sm" disabled={switching || Boolean(testing)} onClick={() => void test('script')}>{testing === 'script' ? '测试中…' : '测试脚本'}</button>
-                {testResult?.which === 'script' && <span className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
+                <Button variant="primary" onClick={() => void save({ script: { code: script } }).then(() => alert('脚本已保存')).catch(reportSaveFailure)}><SettingsIcon name="save" />保存脚本</Button>
+                <Button disabled={switching || Boolean(testing)} onClick={() => void test('script')}>{testing === 'script' ? '测试中…' : '测试脚本'}</Button>
+                {testResult?.which === 'script' && <span role="status" className={testResult.ok ? 'md-test-ok' : 'md-test-fail'}>{testResult.message}</span>}
               </div>
             </section>
           )}
+          <section className="md-set-section">
+            <h3><label htmlFor="md-image-dir">本地图片目录</label></h3>
+            <div className="md-set-row">
+              <Input id="md-image-dir" value={localImageDir} placeholder="留空使用默认目录，例如 ~/图片 或 ./assets"
+                onChange={event => setLocalImageDir(event.target.value)}
+                onBlur={event => onSettingChange?.('localImageDir', event.target.value.trim())} />
+              <Button onClick={() => onRefreshImageDir?.()}><SettingsIcon name="refresh" />重新解析</Button>
+            </div>
+            <p className={`md-set-hint${imageDir?.error ? ' md-test-fail' : ''}`} role="status">
+              当前生效：<code>{describeImageDir(imageDir) || '解析中…'}</code>
+            </p>
+            <p className="md-set-hint">粘贴图片选「存本地」时使用此目录。支持绝对路径和用户目录（~），相对路径从插件数据目录算起。</p>
+          </section>
         </div>
       )}
 
@@ -495,36 +514,37 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
           <section className="md-set-section">
             <h3>可用主题</h3>
             <div className="md-theme-list">
-              {themeList.map((t) => (
-                <div key={t.id} className={`md-theme-item ${t.id === activeTheme ? 'is-active' : ''}`}>
-                  <button className="md-theme-name" onClick={() => onThemeChange(t.id)}>{t.name}</button>
-                  {t.source === 'user' && <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" disabled={themeBusy} onClick={() => void deleteTheme(t.id)} aria-label="删除" title="删除"
+              {themeList.map(theme => (
+                <div key={theme.id} className={`md-theme-item ${theme.id === activeTheme ? 'is-active' : ''}`}>
+                  <button type="button" className="md-theme-name" aria-pressed={theme.id === activeTheme} onClick={() => onThemeChange(theme.id)}>
+                    <span>{theme.name}</span>
+                    {theme.id === activeTheme && <SettingsIcon name="check" />}
+                  </button>
+                  {theme.source === 'user' && <button type="button" className="pk-iconbtn" data-tone="danger" disabled={themeBusy}
+                    onClick={() => void deleteTheme(theme)} aria-label={`删除主题「${theme.name}」`} title={`删除主题「${theme.name}」`}
                     dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />}
                 </div>
               ))}
             </div>
-            <p className="md-set-hint">内置主题随插件走；用户主题存在 eNest 插件私有文件区（storage.files），删除时同步回收。</p>
+            <p className="md-set-hint">点击主题即可应用。删除导入的主题时，也会移除插件保存的副本。</p>
           </section>
           <section className="md-set-section">
             <h3>代码块配色</h3>
-            {field('配色主题', (
-              <select className="pk-input md-set-select" value={settings.codeTheme || 'default'}
-                onChange={(e) => onSettingChange?.('codeTheme', e.target.value)}>
-                {CODE_THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            ), '只影响围栏代码块的 token 配色，与文档主题独立。')}
+            {settingSelect('codeTheme', '配色主题', CODE_THEMES, 'default', '只影响代码块的语法高亮，不改变文档主题。')}
           </section>
           <section className="md-set-section">
-            <h3>导入 CSS 主题</h3>
-            <p className="md-set-hint">支持 Typora 主题 CSS。选择器面向 #write 的规则直接生效；html/body/:root 级规则自动改写为本页作用域。出于安全，@import 与远程 url() 会被移除。</p>
-            <div className="md-set-actions">
-              <button className="pk-btn pk-btn-sm" disabled={themeBusy} onClick={() => void importThemeFile()}>选择本地 .css 文件…</button>
+            <div className="md-set-row">
+              <h3>导入 CSS 主题</h3>
+              <Button disabled={themeBusy} onClick={() => void importThemeFile()}><SettingsIcon name="folderOpen" />选择本地 .css 文件…</Button>
             </div>
-            {field('主题名', (
-              <input className="pk-input" type="text" value={newThemeName} placeholder="github" onChange={(e) => setNewThemeName(e.target.value)} />
-            ))}
+            <p className="md-set-hint">支持 Typora 主题。可选择文件，或填写主题名并粘贴样式。导入会移除 @import 和远程图片地址。</p>
+            <label className="md-set-field">
+              <span className="md-set-label">主题名</span>
+              <Input value={newThemeName} placeholder="github" onChange={event => setNewThemeName(event.target.value)} />
+            </label>
             <textarea
               className="pk-input md-script-editor"
+              aria-label="主题样式"
               value={newThemeCss}
               onChange={(e) => setNewThemeCss(e.target.value)}
               spellCheck={false}
@@ -532,10 +552,10 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
               placeholder="/* 粘贴 CSS 主题 */"
             />
             <div className="md-set-actions">
-              <button className="pk-btn pk-btn-sm" onClick={() => void importTheme()} disabled={themeBusy || !newThemeName.trim() || !newThemeCss.trim()}>
+              <Button variant="primary" onClick={() => void importTheme()} disabled={themeBusy || !newThemeName.trim() || !newThemeCss.trim()}>
                 {themeBusy ? '处理中…' : '导入并应用'}
-              </button>
-              {themeMsg && <span className={themeMsg.ok ? 'md-test-ok' : 'md-test-fail'}>{themeMsg.message}</span>}
+              </Button>
+              {themeMsg && <span role="status" className={themeMsg.ok ? 'md-test-ok' : 'md-test-fail'}>{themeMsg.message}</span>}
             </div>
           </section>
         </div>
@@ -545,30 +565,22 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
         <div className="md-settings-body">
           <section className="md-set-section">
             <h3>动效</h3>
-            {settingSwitch('motionEnabled', '开启动效', '关闭时文档完全静态。系统「减少动态效果」与壳动画档位为低时也会自动关闭。')}
-            {field('动效预设', (
-              <select className="pk-input md-set-select" value={settings.motionPreset || 'both'}
-                onChange={(e) => onSettingChange?.('motionPreset', e.target.value)}>
-                {MOTION_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            ))}
-            <div className="md-set-checks">
-              {settingSwitch('motionMermaid', 'Mermaid 箭头流光', '连线虚线沿箭头方向流动')}
-              {settingSwitch('motionTable', '表格动效', '表头呼吸 + 行悬停高亮')}
-              {settingSwitch('motionHighlight', '高亮文字呼吸灯', '==高亮== 与 <mark> 柔和脉动')}
-              {settingSwitch('motionCode', '代码块边框流光', '围栏代码块描边扫光')}
-            </div>
+            {settingSwitch('motionEnabled', '开启动效', '系统开启「减少动态效果」或 eNest 动画设为低时，文档动效自动关闭。')}
+            {settingSelect('motionPreset', '动效预设', MOTION_PRESETS, 'both')}
+            {settingSwitch('motionMermaid', 'Mermaid 箭头流光', '虚线沿箭头方向流动。')}
+            {settingSwitch('motionTable', '表格动效', '表头缓慢明暗交替，悬停时高亮整行。')}
+            {settingSwitch('motionHighlight', '高亮文字呼吸灯', '作用于 ==高亮== 和 <mark> 标记的文字。')}
+            {settingSwitch('motionCode', '代码块边框流光')}
           </section>
 
           <section className="md-set-section">
             <h3>图片与 HTML 尺寸</h3>
             <p className="md-set-hint">按住 {MOD === '⌘' ? 'Option' : 'Alt'} 单击图片可单独设置尺寸。也可以用 <code>![](url){'{'}width=300 height=180{'}'}</code> 或 <code>&lt;img width&gt;</code> 指定尺寸。</p>
-            <div className="md-set-grid">
-              {settingNumber('imageMaxWidth', '图片最大宽度（%）', '0 = 不限', { min: 0, max: 100, step: 5 })}
-              {settingNumber('imageMaxHeight', '图片最大高度（px）', '0 = 不限', { min: 0, max: 4000, step: 10 })}
-              {settingNumber('htmlBlockMaxWidth', 'HTML 块最大宽度（%）', '0 = 不限', { min: 0, max: 100, step: 5 })}
-              {settingNumber('htmlBlockMaxHeight', 'HTML 块最大高度（px）', '0 = 不限；超出滚动', { min: 0, max: 4000, step: 10 })}
-            </div>
+            <p className="md-set-hint">填 0 表示不限制尺寸。</p>
+            {settingNumber('imageMaxWidth', '图片最大宽度（%）', null, { max: 100, step: 5 })}
+            {settingNumber('imageMaxHeight', '图片最大高度（像素）')}
+            {settingNumber('htmlBlockMaxWidth', 'HTML 块最大宽度（%）', null, { max: 100, step: 5 })}
+            {settingNumber('htmlBlockMaxHeight', 'HTML 块最大高度（像素）', '超出高度时可滚动查看。')}
           </section>
         </div>
       )}
@@ -577,22 +589,12 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
         <div className="md-settings-body">
           <section className="md-set-section">
             <h3>编辑</h3>
-            {settingSwitch('typewriterMode', '打字机模式（当前行居中）', '输入行保持在视口中部。')}
-            {settingSwitch('focusMode', '专注模式（淡出非当前段落）', '淡化未编辑段落，突出当前内容。')}
-            {settingSwitch('renderHtml', '渲染内嵌 HTML（消毒后生效）', '内联 HTML 经消毒后直接渲染。')}
-            {settingSwitch('autoSave', '自动保存（500ms 防抖）', '停止输入 500ms 后落盘。')}
-            {field('Mermaid 图形风格', (
-              <select className="pk-input md-set-select" value={settings.mermaidLook || 'handDrawn'}
-                onChange={(e) => onSettingChange?.('mermaidLook', e.target.value)}>
-                {MERMAID_LOOKS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            ))}
-            {field('粘贴图片默认动作', (
-              <select className="pk-input md-set-select" value={settings.imageDefaultAction || 'ask'}
-                onChange={(e) => onSettingChange?.('imageDefaultAction', e.target.value)}>
-                {IMAGE_ACTIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            ))}
+            {settingSwitch('typewriterMode', '打字机模式', '让当前输入行保持在编辑区中间。')}
+            {settingSwitch('focusMode', '专注模式', '淡化当前段落以外的内容。')}
+            {settingSwitch('renderHtml', '显示内嵌 HTML', '过滤不安全的内容后显示。')}
+            {settingSwitch('autoSave', '自动保存', '停笔半秒后写入可编辑文件。关闭时只保留草稿。')}
+            {settingSelect('mermaidLook', 'Mermaid 图形风格', MERMAID_LOOKS, 'handDrawn')}
+            {settingSelect('imageDefaultAction', '粘贴图片默认动作', IMAGE_ACTIONS, 'ask')}
           </section>
         </div>
       )}
@@ -602,35 +604,44 @@ export function SettingsPage({ onBack, backLabel, themeList, activeTheme, onThem
           <section className="md-set-section">
             <h3>快捷键</h3>
             <p className="md-set-hint">在正文中按快捷键或右键选择格式。清单和引用可按回车续写，在空项再按一次回车退出。</p>
-            <table className="md-kbd-table">
-              <tbody>
-                {SHORTCUT_GROUPS.map((group) => group.items.map(([label, keys], i) => (
-                  <tr key={group.title + label}>
-                    {i === 0 && <td className="md-kbd-group" rowSpan={group.items.length}>{group.title}</td>}
-                    <td>{label}</td>
-                    <td className="md-kbd-keys">{keys.map((k) => <kbd key={k}>{k}</kbd>)}</td>
-                  </tr>
-                )))}
-              </tbody>
+            <table className="md-kbd-table" aria-label="快捷键与编辑操作">
+              {SHORTCUT_GROUPS.map(group => (
+                <tbody key={group.title}>
+                  <tr><th colSpan={2} scope="rowgroup" className="md-kbd-group">{group.title}</th></tr>
+                  {group.items.map(([label, keys]) => (
+                    <tr key={label}>
+                      <td>{label}</td>
+                      <td className="md-kbd-keys">{Array.isArray(keys) ? keys.map(key => <kbd key={key}>{key}</kbd>) : keys}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </section>
         </div>
       )}
 
-      {section === 'data' && paths && (
+      {section === 'data' && (
         <div className="md-settings-body">
           <section className="md-set-section">
             <h3>数据位置</h3>
-            <p className="md-set-hint">配置、最近文件、速记收件箱与主题索引存于 eNest 统一插件存储（宿主 KV）；图片缓存（cache/）与默认图片目录（assets/）位于下面的插件数据目录。</p>
-            <ul className="md-paths">
-              <li><code>{paths.dataRoot}</code></li>
-              <li><code>{imageDir?.path || paths.assetsDir}</code></li>
-            </ul>
-            <p className="md-set-hint">Token 经 eNest 密钥库（vault）加密保存。用户主题正文存于 eNest 插件私有文件区（宿主管理配额与回收）。</p>
+            {paths?.dataRoot ? (
+              <dl className="md-paths">
+                <dt>插件数据目录</dt><dd><code>{paths.dataRoot}</code></dd>
+                <dt>本地图片目录</dt><dd><code>{imageDir?.path || paths.assetsDir}</code></dd>
+              </dl>
+            ) : <p role="status" className={paths ? 'md-test-fail' : 'md-set-hint'}>{paths ? '无法读取数据目录，请重新打开设置。' : '正在读取数据目录…'}</p>}
+            <p className="md-set-hint">图片缓存在插件数据目录的 cache 文件夹，默认图片目录是 assets 文件夹。</p>
+            <p className="md-set-hint">eNest 单独保存此插件的设置、最近文件、速记和导入的主题。个人访问令牌由 eNest 密钥库加密保存。</p>
           </section>
           <section className="md-set-section">
-            <h3>其它设置入口</h3>
-            <p className="md-set-hint">HTML 渲染开关、Mermaid 风格、粘贴图片默认动作在「编辑器行为」区；动效与尺寸上限在「外观与动效」区；代码块配色在「主题」区。本地图片目录的完整配置在「图床」区。</p>
+            <h3>相关设置</h3>
+            <div className="md-set-actions">
+              <Button onClick={() => setSection('uploaders')}>本地图片目录</Button>
+              <Button onClick={() => setSection('themes')}>代码块配色</Button>
+              <Button onClick={() => setSection('appearance')}>动效与尺寸</Button>
+              <Button onClick={() => setSection('editor')}>编辑器行为</Button>
+            </div>
           </section>
         </div>
       )}

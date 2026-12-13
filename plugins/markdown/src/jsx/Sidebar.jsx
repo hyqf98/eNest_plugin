@@ -6,12 +6,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, resolveImageToDataUrl } from '../js/rpc.js'
-import { extractResources, KIND_ICON, KIND_LABEL, isImageExt, titleFor } from '../js/resources.js'
+import { extractResources, KIND_ICON, KIND_LABEL, titleFor } from '../js/resources.js'
+import { Select } from '../ui/index.jsx'
+import '../css/sidebar.css'
 
-export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, recentFiles, onOpenFile, onJump, toast, viewRef, imageDir, compact = false }) {
+const tabs = [['outline', '大纲'], ['files', '文件'], ['assets', '资源']]
+
+function SidebarIcon({ name }) {
+  return <span className="md-sidebar-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name) }} />
+}
+
+export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, docVersion, recentFiles, openWithPicker, onOpenFile, onJump, toast, viewRef, imageDir, compact = false }) {
   const [tree, setTree] = useState([])
   const [roots, setRoots] = useState([])
   const [activeRoot, setActiveRoot] = useState('')
+  const directoryRevision = useRef(0)
+  const directories = useRef(new Map())
   const [expanded, setExpanded] = useState(new Set())
   const [outlineQuery, setOutlineQuery] = useState('')
   const [collapsedOutline, setCollapsedOutline] = useState(new Set())
@@ -57,33 +67,52 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
   const hidePreview = useCallback(() => setHoverPreview(null), [])
 
   /* —— 文件树 —— */
-  const loadTree = useCallback(async (root) => {
+  const loadTree = useCallback(async (root, selected) => {
+    const revision = ++directoryRevision.current
+    const files = (window.enest || window.zapi).localFiles
+    let handle = selected || directories.current.get(root)
     try {
-      await call('dir.grant', root)
-      const nodes = await call('dir.list', root)
+      if (!handle) handle = (await files.confirmPaths([root]))[0]
+      if (!handle?.id || handle.kind !== 'directory' || directoryRevision.current !== revision) return
+      const nodes = await call('dir.list', handle.id)
+      if (directoryRevision.current !== revision) return
+      const previous = directories.current.get(root)
+      if (previous && previous.id !== handle.id) void files.release([previous.id]).catch(() => {})
+      directories.current.set(root, handle)
       setTree(nodes)
       setActiveRoot(root)
-    } catch (e) {
-      toast(`目录读取失败：${e.message}`, 'error')
+      setRoots(previous => previous.includes(root) ? previous : [root, ...previous])
+    } catch {
+      if (directoryRevision.current === revision) toast('目录读取失败，请重新选择', 'error')
+    } finally {
+      if (handle?.id && directories.current.get(root)?.id !== handle.id) void files.release([handle.id]).catch(() => {})
     }
   }, [toast])
 
   useEffect(() => {
+    const revision = directoryRevision.current
     void call('dir.recentRoots').then(({ roots: r }) => {
+      if (directoryRevision.current !== revision || !Array.isArray(r)) return
       setRoots(r)
-      if (r[0]) void loadTree(r[0])
     }).catch(() => {})
-  }, [loadTree])
+    return () => {
+      directoryRevision.current++
+      const ids = Array.from(directories.current.values(), file => file.id)
+      directories.current.clear()
+      if (ids.length) void (window.enest || window.zapi).localFiles.release(ids).catch(() => {})
+    }
+  }, [])
 
   const pickRoot = useCallback(async () => {
-    const handles = await window.enest?.localFiles?.pick?.({ kind: 'directory', multiple: false, access: 'read' })
-    const path = handles?.[0]?.displayPath
-    if (path) {
-      const { roots: r } = await call('dir.recentRoots')
-      setRoots(r)
-      void loadTree(path)
-    }
-  }, [loadTree])
+    const files = (window.enest || window.zapi).localFiles
+    const revision = directoryRevision.current
+    try {
+      const [handle] = await files.pick({ kind: 'directory', multiple: false, access: 'read' })
+      if (!handle) return
+      if (revision !== directoryRevision.current) { await files.release([handle.id]); return }
+      await loadTree(handle.displayPath, handle)
+    } catch { toast('请选择可读取的目录', 'error') }
+  }, [loadTree, toast])
 
   /* —— 资源卡片点击行为 —— */
   const jumpToAnchor = useCallback(url => {
@@ -107,9 +136,10 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
     if (r.kind === 'doc' || r.kind === 'file') {
       // 相对路径：拼当前文档目录后尝试打开
       if (docPath && !/^https?:|^data:/i.test(r.url)) {
-        const dir = docPath.slice(0, docPath.lastIndexOf('/'))
-        const clean = decodeURIComponent(r.url.split(/[?#]/)[0])
-        void onOpenFile(clean.startsWith('/') ? clean : `${dir}/${clean}`)
+        const dir = docPath.slice(0, Math.max(docPath.lastIndexOf('/'), docPath.lastIndexOf('\\')) + 1)
+        let clean
+        try { clean = decodeURIComponent(r.url.split(/[?#]/)[0]) } catch { toast('文件链接无效', 'error'); return }
+        void onOpenFile(/^(?:[\\/]|[A-Za-z]:[\\/])/.test(clean) ? clean : `${dir}${clean}`)
       }
       return
     }
@@ -118,7 +148,7 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
     if (!view) return
     const idx = (textRef.current || '').indexOf(r.url)
     if (idx >= 0) { view.dispatch({ selection: { anchor: idx }, scrollIntoView: true }); view.focus() }
-  }, [jumpToAnchor, docPath, onOpenFile, viewRef, textRef])
+  }, [jumpToAnchor, docPath, onOpenFile, viewRef, textRef, toast])
 
   /* —— 外链转本地 —— */
   const externalize = useCallback(async (r) => {
@@ -161,17 +191,27 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
       data-tab={tab}
       data-compact={compact ? 'true' : undefined}
       aria-label="文档导航">
-      <div className="md-sidebar-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'outline'} onClick={() => onTab('outline')}>大纲</button>
-        <button role="tab" aria-selected={tab === 'files'} onClick={() => onTab('files')}>文件</button>
-        <button role="tab" aria-selected={tab === 'assets'} onClick={() => onTab('assets')}>资源{resources.length ? ` ${resources.length}` : ''}</button>
+      <div className="md-sidebar-tabs" role="tablist" aria-label="文档导航" onKeyDown={event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const index = tabs.findIndex(([key]) => key === tab)
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+          : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+        onTab(tabs[next][0])
+        event.currentTarget.children[next].focus()
+      }}>
+        {tabs.map(([key, label]) => (
+          <button key={key} id={`md-tab-${key}`} role="tab" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
+            aria-controls={tab === key ? 'md-tab-panel' : undefined} onClick={() => onTab(key)}
+            title={key === 'assets' ? `资源 · ${resources.length}` : undefined}>{label}</button>
+        ))}
       </div>
 
       {tab === 'outline' && (
-        <div className="md-sidebar-panel md-outline">
+        <div id="md-tab-panel" role="tabpanel" aria-labelledby="md-tab-outline" className="md-sidebar-panel md-outline">
           {outline.length > 0 && <div className="md-outline-search">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3 3"/></svg>
-            <input type="text" placeholder="检索标题定位" value={outlineQuery}
+            <SidebarIcon name="search" />
+            <input type="search" placeholder="查找标题" value={outlineQuery}
               onChange={(e) => setOutlineQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return
@@ -182,35 +222,32 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
                 if (e.key === 'Escape') setOutlineQuery('')
               }} aria-label="大纲检索" />
           </div>}
-          {!visibleOutline.length ? (
-            <p className="pk-empty-state">{outline.length ? '没有匹配的标题' : '暂无标题'}</p>
+          {!outline.length ? (
+            <div className="md-outline-empty">
+              <SidebarIcon name="list" />
+              <p>输入 # 和空格创建标题</p>
+              <button type="button" className="md-open-file" onClick={openWithPicker}><SidebarIcon name="folderOpen" />打开文件</button>
+            </div>
+          ) : !visibleOutline.length ? (
+            <p className="md-sidebar-empty">没有匹配的标题</p>
           ) : <div role="tree">
             {visibleOutline.map(({ level, text, from, idx, hidden }) => hidden ? null : (
               <div key={idx} className={`md-outline-item md-outline-l${Math.min(level, 6)}`}
-                role="treeitem">
-                {/* 折叠按钮放在标题**前面**（与文件树/常见大纲一致：箭头在最左），
-                    没有直接子级时不渲染按钮，但保留等宽占位让同级标题对齐。 */}
-                {!outlineQuery && (() => {
-                  // 只认"当前项之后、下一个同级或更浅标题之前"这一段里是否还有更深层级。
-                  // 原判断扫到文档末尾任意更深的标题，会让 4.1/4.2 这类后面紧跟同级、
-                  // 更远处才出现三级标题的项误显示折叠箭头（点开什么都没有）。
-                  const nextSame = outline.findIndex((node, i2) => i2 > idx && node.level <= level)
-                  const segmentEnd = nextSame < 0 ? outline.length : nextSame
-                  const hasChild = outline.slice(idx + 1, segmentEnd).some((node) => node.level > level)
-                  if (!hasChild) return <span className="md-outline-fold-space" aria-hidden="true" />
-                  return (
-                    <button className={`md-outline-fold ${collapsedOutline.has(idx) ? 'is-collapsed' : ''}`}
-                      onClick={() => setCollapsedOutline((prev) => {
-                        const next = new Set(prev)
-                        if (next.has(idx)) next.delete(idx); else next.add(idx)
-                        return next
-                      })}
-                      aria-expanded={!collapsedOutline.has(idx)}
-                      aria-label={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}
-                      title={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}>{collapsedOutline.has(idx) ? '▸' : '▾'}</button>
-                  )
-                })()}
-                <button className="md-outline-text" onClick={() => onJump(from)} title={text}>{text}</button>
+                role="treeitem" aria-level={level} aria-current={activeHeading === from ? 'location' : undefined}
+                style={{ '--depth': outlineQuery.trim() ? 0 : level - 1 }}>
+                {!outlineQuery.trim() && outline[idx + 1]?.level > level ? (
+                  <button className="pk-iconbtn pk-iconbtn--sm md-outline-fold"
+                    onClick={() => setCollapsedOutline(previous => {
+                      const next = new Set(previous)
+                      if (next.has(idx)) next.delete(idx); else next.add(idx)
+                      return next
+                    })}
+                    aria-expanded={!collapsedOutline.has(idx)}
+                    aria-label={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}
+                    title={collapsedOutline.has(idx) ? '展开子级' : '折叠子级'}
+                    dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} />
+                ) : <span className="md-outline-fold-space" aria-hidden="true" />}
+                <button className="md-outline-text" onClick={() => onJump(from)} title={text}>{text || '未命名标题'}</button>
               </div>
             ))}
           </div>}
@@ -218,21 +255,22 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
       )}
 
       {tab === 'files' && (
-        <div className="md-sidebar-panel md-files">
+        <div id="md-tab-panel" role="tabpanel" aria-labelledby="md-tab-files" className="md-sidebar-panel md-files">
           <div className="md-files-head">
-            <select className="pk-input md-root-select" value={activeRoot} onChange={(e) => void loadTree(e.target.value)} aria-label="工作目录">
-              {roots.length === 0 && <option value="">选择目录…</option>}
-              {roots.map((r) => <option key={r} value={r}>{r.split('/').pop()}</option>)}
-            </select>
-            {!compact && <button className="pk-btn pk-btn-sm" onClick={() => void pickRoot()} title="打开目录">＋</button>}
-            <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => void loadTree(activeRoot)} aria-label="刷新" title="刷新"
-              dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+            {roots.length > 0 && <Select className="md-root-select" value={activeRoot || '选择目录'} ariaLabel="工作目录" onChange={root => void loadTree(root)}
+              options={roots.map(root => ({ value: root, label: root.split(/[\\/]/).pop() || root }))} />}
+            <button className={roots.length ? 'pk-iconbtn' : 'md-open-file'} onClick={pickRoot} title="打开目录" aria-label="打开目录">
+              <SidebarIcon name="folderOpen" />{!roots.length && '打开目录'}
+            </button>
+            {activeRoot && <button className="pk-iconbtn" onClick={() => void loadTree(activeRoot)} aria-label="刷新" title="刷新"
+              dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />}
           </div>
           {tree.length > 0 ? (
             <div className="md-file-tree" role="tree">
               <TreeNodes nodes={tree} expanded={expanded} setExpanded={setExpanded} onOpenFile={onOpenFile} activePath={docPath} />
             </div>
-          ) : <p className="pk-empty-state">{activeRoot ? '目录为空' : '尚未选择目录'}</p>}
+          ) : activeRoot && <p className="md-sidebar-empty">目录为空</p>}
+          <button type="button" className="md-open-file" onClick={openWithPicker}><SidebarIcon name="file" />打开文件</button>
           {recentFiles.length > 0 && (
             <div className="md-recent">
               <div className="md-sidebar-label">最近</div>
@@ -245,8 +283,8 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
       )}
 
       {tab === 'assets' && (
-        <div className="md-sidebar-panel md-assets">
-          {resources.length === 0 && <p className="pk-empty-state">{docPath ? '本文档没有链接或图片' : '尚未打开文档'}</p>}
+        <div id="md-tab-panel" role="tabpanel" aria-labelledby="md-tab-assets" className="md-sidebar-panel md-assets">
+          {resources.length === 0 && <p className="md-sidebar-empty">本文档没有链接或图片</p>}
           {KIND_ORDER.map((kind) => {
             const items = grouped[kind]
             if (!items || !items.length) return null
@@ -269,8 +307,8 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
                             <span className="md-asset-name">{title}</span>
                           </button>
                           {remote && docPath && (
-                            <button className="md-asset-act" title="下载并转存为本地图片"
-                              onClick={() => void externalize(r)}>⇩</button>
+                            <button className="pk-iconbtn pk-iconbtn--sm" title="下载并转存为本地图片" aria-label="下载并转存为本地图片"
+                              onClick={() => void externalize(r)} dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />
                           )}
                         </div>
                       )
@@ -280,7 +318,7 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
                         onClick={() => onItemClick(r)} title={r.url}>
                         <span className="md-asset-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: KIND_ICON[kind] }} />
                         <span className="md-asset-name">{title}</span>
-                        {(kind === 'web' || kind === 'anchor') && <span className="md-asset-badge">{kind === 'web' ? '↗' : '#'}</span>}
+                        {kind === 'web' && <SidebarIcon name="external" />}
                       </button>
                     )
                   })}
@@ -292,7 +330,7 @@ export function Sidebar({ tab, onTab, outline, docPath, textRef, docVersion, rec
       )}
 
       {hoverPreview && (
-        <div className="md-img-hoverpop" style={{ left: Math.min(hoverPreview.x, window.innerWidth - 310), top: Math.min(hoverPreview.y, window.innerHeight - 250) }}>
+        <div className="md-img-hoverpop" style={{ left: Math.max(8, Math.min(hoverPreview.x, window.innerWidth - 308)), top: Math.max(8, Math.min(hoverPreview.y, window.innerHeight - 248)) }}>
           <img src={hoverPreview.dataUrl} alt="" />
         </div>
       )}
@@ -309,18 +347,18 @@ function TreeNodes({ nodes, expanded, setExpanded, onOpenFile, activePath, depth
         return (
           <div key={node.path}>
             {node.type === 'dir' ? (
-              <button className="md-tree-dir" style={{ '--depth': depth }}
+              <button className="md-tree-dir" style={{ '--depth': depth }} aria-expanded={isOpen} title={node.name}
                 onClick={() => setExpanded((prev) => {
                   const next = new Set(prev)
                   if (next.has(node.path)) next.delete(node.path); else next.add(node.path)
                   return next
                 })}>
-                <span className="md-tree-caret">{isOpen ? '▾' : '▸'}</span>{node.name}
+                <SidebarIcon name={isOpen ? 'chevronDown' : 'chevronRight'} /><span>{node.name}</span>
               </button>
             ) : (
               <button className={`md-tree-file${node.path === activePath ? ' is-active' : ''}`} style={{ '--depth': depth }}
                 onClick={() => onOpenFile(node.path)} title={node.path}>
-                {node.name}
+                <SidebarIcon name="file" /><span>{node.name}</span>
               </button>
             )}
             {node.type === 'dir' && isOpen && node.children && (
