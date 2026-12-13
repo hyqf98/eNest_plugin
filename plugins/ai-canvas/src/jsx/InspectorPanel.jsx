@@ -44,7 +44,7 @@ export function InspectorPanel({ nodes, getOutputs, onOverride, onCollapse }) {
       <div className="ac-inspector">
         <div className="ac-insp-head">
           <span className="ac-insp-title">变量检视</span>
-          <button type="button" className="ac-insp-close" onClick={onCollapse} aria-label="收起" title="收起"
+          <button type="button" className="ac-insp-close pk-iconbtn pk-iconbtn--sm" onClick={onCollapse} aria-label="收起" title="收起"
             dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
         </div>
         <div className="ac-insp-rows">
@@ -60,7 +60,7 @@ export function InspectorPanel({ nodes, getOutputs, onOverride, onCollapse }) {
     <div className="ac-inspector">
       <div className="ac-insp-head">
         <span className="ac-insp-title">变量检视</span>
-        <button type="button" className="ac-insp-close" onClick={onCollapse} aria-label="收起" title="收起"
+        <button type="button" className="ac-insp-close pk-iconbtn pk-iconbtn--sm" onClick={onCollapse} aria-label="收起" title="收起"
           dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </div>
       <div className="ac-insp-rows">

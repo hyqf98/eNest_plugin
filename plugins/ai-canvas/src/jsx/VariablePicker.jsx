@@ -12,8 +12,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PORT_KINDS } from '../js/nodeSchema.mjs'
 
-const WIDTH = 252
-
 export function VariablePicker({ anchor, groups, emptyHint = '没有可引用的上游变量', onInsert, onClose }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -61,13 +59,12 @@ export function VariablePicker({ anchor, groups, emptyHint = '没有可引用的
     } else if (e.key === 'Escape') { e.stopPropagation(); onClose() }
   }
 
-  const left = Math.max(8, Math.min(anchor.x, window.innerWidth - WIDTH - 8))
-  const top = Math.min(anchor.y, window.innerHeight - 330)
+  const style = { '--ac-anchor-x': `${anchor.x}px`, '--ac-anchor-y': `${anchor.y}px` }
   let renderedIndex = -1
   return createPortal(
-    <div ref={rootRef} className="ac-varpicker" style={{ position: 'fixed', left, top, zIndex: 500 }}
+    <div ref={rootRef} className="ac-varpicker" style={style}
       role="dialog" aria-label="引用上游变量">
-      <input ref={searchRef} className="ac-picker-search" placeholder="搜索变量…（↑↓ 选择）" value={query}
+      <input ref={searchRef} className="ac-picker-search" aria-label="搜索变量" placeholder="搜索变量…（↑↓ 选择）" value={query}
         onChange={e => setQuery(e.target.value)} onKeyDown={onKeyDown} />
       <div ref={listRef} className="ac-varpicker-list" onKeyDown={onKeyDown}>
         {filtered.length === 0 && <div className="ac-picker-empty">{emptyHint}</div>}

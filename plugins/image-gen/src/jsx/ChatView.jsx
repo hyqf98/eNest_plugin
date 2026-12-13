@@ -271,6 +271,7 @@ export function ChatView({
   const streamRef = useRef(null)
   const [showJump, setShowJump] = useState(false)
   const stickRef = useRef(true)
+  const empty = messages.length === 0
 
   const scrollToBottom = useCallback((smooth = true) => {
     const el = streamRef.current
@@ -279,25 +280,32 @@ export function ChatView({
   }, [])
 
   useEffect(() => {
+    if (empty) {
+      stickRef.current = true
+      setShowJump(false)
+      return
+    }
     if (stickRef.current) scrollToBottom(false)
-  }, [messages, scrollToBottom])
+  }, [empty, messages, scrollToBottom])
 
   /* 图片解码后高度突变：messages 变化那一刻图还是占位块，effect 滚的是占位的高度；
      等图真正加载出来长到几百像素，messages 没再变，没人补滚——图的下沿和元信息就被输入框盖住。
      这里观察内容区的实际尺寸，只要用户还在贴底就跟着滚。 */
   useEffect(() => {
+    if (empty) return
     const el = streamRef.current
     const inner = el?.firstElementChild
     if (!inner || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => { if (stickRef.current) scrollToBottom(false) })
     ro.observe(inner)
     return () => ro.disconnect()
-  }, [scrollToBottom])
+  }, [empty, scrollToBottom])
 
   /* scroll 事件分不清是用户滚的还是程序滚的。在 scroll 里更新贴底状态会和 ResizeObserver 抢跑：
      多图陆续解码时内容一次次长高，程序刚滚到底、内容又长了一截，距离 >120 就被误判成
      「用户上滚了」→ 之后不再跟随，图留在输入框后面。所以贴底状态只在用户的真实输入上判定。 */
   useEffect(() => {
+    if (empty) return
     const el = streamRef.current
     if (!el) return
     const settle = () => {
@@ -320,7 +328,7 @@ export function ChatView({
       el.removeEventListener('keydown', onKey)
       el.removeEventListener('pointerdown', onPointer)
     }
-  }, [])
+  }, [empty])
 
   /* 「回到最新」只管按钮显隐，用 scroll 实时算即可（它不参与贴底判定） */
   const onScroll = () => {
@@ -348,13 +356,14 @@ export function ChatView({
   return (
     <div className="ig-stage">
       {topbar}
-      <div className="ig-stream-wrap">
-        <div className="ig-stream" ref={streamRef} onScroll={onScroll}>
-          <div className="ig-stream-inner">
-            {messages.length === 0
-              ? <Welcome onUsePrompt={composerProps.onUsePrompt} onOpenSettings={composerProps.onOpenSettings}
-                  hasProvider={composerProps.hasProvider} hasContextTools={Boolean(composerProps.contextTools)} />
-              : messages.map((m, i) => m.role === 'user'
+      <div className="ig-stream-wrap" data-empty={empty ? '' : undefined}>
+        {empty ? (
+          <Welcome onUsePrompt={composerProps.onUsePrompt} onOpenSettings={composerProps.onOpenSettings}
+            hasProvider={composerProps.hasProvider} hasContextTools={Boolean(composerProps.contextTools)} />
+        ) : (
+          <div className="ig-stream" ref={streamRef} onScroll={onScroll}>
+            <div className="ig-stream-inner">
+              {messages.map((m, i) => m.role === 'user'
                 ? <UserMessage key={m.id} message={m} onCopy={onCopyPrompt} onRecall={msg => composerProps.onRecall?.(msg)} />
                 : <AssistantMessage key={m.id} message={m} prompt={promptFor(i)}
                   onOpenImage={onOpenImage}
@@ -364,9 +373,10 @@ export function ChatView({
                   onDownloadAll={() => onDownloadAll(m)}
                   onStop={() => composerProps.onStop?.()}
                   onCopyPrompt={onCopyPrompt} />)}
+            </div>
           </div>
-        </div>
-        {showJump && (
+        )}
+        {!empty && showJump && (
           <button type="button" className="ig-jump-latest" onClick={() => { stickRef.current = true; scrollToBottom() }}>
             <ChevronDownIcon size={13} />回到最新
           </button>

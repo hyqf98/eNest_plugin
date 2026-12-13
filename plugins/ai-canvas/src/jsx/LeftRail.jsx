@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { listNodeDefs, groupNodeDefs } from '../js/nodeRegistry.mjs'
+import { ToolButton } from './Toolbar.jsx'
 
 export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettings, view }) {
   const [peek, setPeek] = useState(false)
@@ -31,31 +32,19 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
     <div className={`ac-rail ${peek ? 'ac-rail-peek' : ''}`}
       onMouseLeave={scheduleClose}>
       <div className="ac-rail-strip" role="navigation" aria-label="画布工具轨道">
-        <button type="button" className="ac-rail-btn" aria-expanded={peek}
+        <ToolButton className="ac-rail-btn" icon="library" label="节点库" aria-expanded={peek}
           onMouseEnter={() => { hovered.current = !peek; cancelClose() }}
           onClick={() => {
             if (!peek || hovered.current) cancelClose()
             else closeNow()
             hovered.current = false
           }}
-          onKeyDown={event => { if (event.key === 'Escape' && peek) { event.stopPropagation(); closeNow() } }}>
-          <span aria-hidden>✧</span>
-          <span className="ac-rail-tip">节点库</span>
-        </button>
-        <button type="button" className="ac-rail-btn" onMouseEnter={closeNow} onClick={onOpenAddMenu}>
-          <span aria-hidden>＋</span>
-          <span className="ac-rail-tip">添加节点</span>
-        </button>
-        <button type="button" className={`ac-rail-btn ${view === 'gallery' ? 'ac-rail-active' : ''}`}
-          onMouseEnter={closeNow} onClick={onOpenGallery}>
-          <span aria-hidden>▦</span>
-          <span className="ac-rail-tip">图片素材</span>
-        </button>
+          onKeyDown={event => { if (event.key === 'Escape' && peek) { event.stopPropagation(); closeNow() } }} />
+        <ToolButton className="ac-rail-btn" icon="plus" label="添加节点" onMouseEnter={closeNow} onClick={onOpenAddMenu} />
+        <ToolButton className="ac-rail-btn" icon="image" label="图片素材" aria-pressed={view === 'gallery'}
+          onMouseEnter={closeNow} onClick={onOpenGallery} />
         <div className="ac-rail-spacer" />
-        <button type="button" className="ac-rail-btn" onMouseEnter={closeNow} onClick={onOpenSettings}>
-          <span aria-hidden>⚙</span>
-          <span className="ac-rail-tip">设置</span>
-        </button>
+        <ToolButton className="ac-rail-btn" icon="settings" label="设置" onMouseEnter={closeNow} onClick={onOpenSettings} />
       </div>
       {peek && (
         <aside className="ac-rail-panel" onMouseEnter={cancelClose}>

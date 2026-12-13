@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import {
@@ -24,7 +25,7 @@ const esc = PluginKit.escape
 
 const HEX_KEY = 'diff_hex_mode_v1'
 const PREF_KEY = 'diff_prefs_v2'
-const { Button, MoreMenu, SettingsGear } = UI
+const { MoreMenu, SettingsGear } = UI
 const { SettingsFrame, SettingsGroup, SettingsSwitch } = createToolSettings(React, UI)
 
 export function App() {
@@ -570,7 +571,7 @@ export function App() {
         <header className="pane-head result-head">
           <div className="result-context">
             <h2 id="result-heading">差异结果</h2>
-            <span id="result-mode" className="hint" onDoubleClick={() => void toggleHex()}>{hexMode ? 'HEX 字节' : '行级'}</span>
+            <span id="result-mode" className="hint" title="双击切换行级和字节对比 (Ctrl/⌘+Shift+H)" onDoubleClick={() => void toggleHex()}>{hexMode ? 'HEX 字节' : '行级'}</span>
             <div className="seg" role="group" aria-label="视图切换" hidden={hexMode}>
               <button id="view-split" type="button" aria-pressed={view === 'split'} onClick={() => setViewMode('split')}>并排</button>
               <button id="view-unified" type="button" aria-pressed={view === 'unified'} onClick={() => setViewMode('unified')}>统一</button>
@@ -579,20 +580,22 @@ export function App() {
           </div>
           <div className="result-tools" role="group" aria-label="差异操作">
             <div className="change-tools" role="group" aria-label="差异导航" hidden={!navPos}>
-              <Button id="nav-prev" variant="ghost" size="sm" aria-label="上一处差异" title="上一处差异 (Ctrl/⌘+↑)" onClick={() => jump(-1)}>↑</Button>
+              <button id="nav-prev" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="上一处差异" title="上一处差异 (Ctrl/⌘+↑)"
+                onClick={() => jump(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp', 14) }} />
               <span id="nav-pos" className="nav-pos mono" role="status">{navPos}</span>
-              <Button id="nav-next" variant="ghost" size="sm" aria-label="下一处差异" title="下一处差异 (Ctrl/⌘+↓)" onClick={() => jump(1)}>↓</Button>
+              <button id="nav-next" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="下一处差异" title="下一处差异 (Ctrl/⌘+↓)"
+                onClick={() => jump(1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />
             </div>
             <MoreMenu ariaLabel="更多差异操作" buttonClassName="pk-btn-sm" items={[
               { key: 'swap', label: '交换两栏', onSelect: swap },
               { key: 'copy', label: '复制 diff', disabled: exportDisabled, onSelect: copyDiff },
               { key: 'export', label: '导出 patch', disabled: exportDisabled, onSelect: exportPatch },
             ]} />
-            <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+            <SettingsGear className="pk-set-inline pk-btn-sm" onClick={() => setSettingsOpen(true)} />
           </div>
         </header>
         {noticeText ? <div className="diff-notice" id="diff-notice">{noticeText}</div> : null}
-        <div id="diff-view" ref={diffViewRef} className="diff-view mono" tabIndex={0}
+        <div id="diff-view" ref={diffViewRef} className="diff-view mono" tabIndex={0} role="region" aria-labelledby="result-heading"
           dangerouslySetInnerHTML={{ __html: diffHtml }}></div>
       </section>
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="文本对比设置">

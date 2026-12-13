@@ -660,38 +660,39 @@ export function App() {
     <div className="ig-composer-tools" role="group" aria-label="生成渠道与设置">
       {providerStatus}
       {quickMode && (
-        <button type="button" className="ig-icon-btn" title={currentProvider ? '在主窗口设置' : '配置渠道'}
+        <button type="button" className="ig-icon-btn pk-iconbtn pk-iconbtn--sm" title={currentProvider ? '在主窗口设置' : '配置渠道'}
           aria-label={currentProvider ? '在主窗口打开设置' : '配置渠道'}
           onClick={() => openSettingsAt('providers')}>
-          <SettingsIcon size={15} />
+          <SettingsIcon size={14} />
         </button>
       )}
     </div>
   )
   const topbar = !quickMode && (
     <header className="ig-topbar">
-      <button type="button" className="ig-icon-btn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
+      <button type="button" className="ig-icon-btn pk-iconbtn" title={railCollapsed ? '展开会话列表' : '收起会话列表'}
         aria-label={railCollapsed ? '展开会话列表' : '收起会话列表'} data-on={railCollapsed ? '' : undefined}
+        aria-expanded={!railCollapsed} aria-controls="ig-session-rail"
         onClick={toggleRail}>
         <MenuIcon size={16} />
       </button>
       <span className="ig-topbar-spacer" />
       <span className="ig-view-switch" role="group" aria-label="视图">
-        <button type="button" className="ig-icon-btn" data-on={view === 'chat' ? '' : undefined}
+        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'chat' ? '' : undefined}
           title="会话" aria-label="会话" aria-pressed={view === 'chat'} onClick={() => setView('chat')}>
           <MessageIcon size={16} />
         </button>
-        <button type="button" className="ig-icon-btn" data-on={view === 'inspiration' ? '' : undefined}
+        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'inspiration' ? '' : undefined}
           title="灵感" aria-label="灵感" aria-pressed={view === 'inspiration'} onClick={() => setView('inspiration')}>
           <LightbulbIcon size={16} />
         </button>
-        <button type="button" className="ig-icon-btn" data-on={view === 'library' ? '' : undefined}
+        <button type="button" className="ig-icon-btn pk-iconbtn" data-on={view === 'library' ? '' : undefined}
           title="预览库" aria-label="预览库" aria-pressed={view === 'library'} onClick={() => setView('library')}>
           <GalleryIcon size={16} />
         </button>
       </span>
       <span className="ig-topbar-divider" aria-hidden="true" />
-      <button type="button" className="ig-icon-btn" title="设置" aria-label="打开设置"
+      <button type="button" className="ig-icon-btn pk-iconbtn" title="设置" aria-label="打开设置"
         onClick={() => setSettingsOpen(true)}>
         <SettingsIcon size={16} />
       </button>

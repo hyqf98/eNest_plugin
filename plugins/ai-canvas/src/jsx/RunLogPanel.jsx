@@ -31,7 +31,7 @@ export function RunLogPanel({ nodes, onClose }) {
       <header className="ac-log-head">
         <span className="ac-log-title">执行日志</span>
         <span className="ac-log-count">{rows.length} 个节点</span>
-        <button type="button" className="ac-insp-close" onClick={onClose} aria-label="收起" title="收起"
+        <button type="button" className="ac-insp-close pk-iconbtn pk-iconbtn--sm" onClick={onClose} aria-label="收起" title="收起"
           dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </header>
       <div className="ac-log-rows">

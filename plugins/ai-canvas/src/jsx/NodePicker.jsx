@@ -26,28 +26,26 @@ export function NodePicker({ anchor, groups, title = '添加节点', onPick, onC
   useEffect(() => { setActive(0) }, [query])
   useEffect(() => { searchRef.current?.focus() }, [])
   useEffect(() => {
+    rootRef.current?.querySelector('.ac-picker-active')?.scrollIntoView({ block: 'nearest' })
+  }, [active])
+  useEffect(() => {
     const onDocPointer = e => { if (!rootRef.current?.contains(e.target)) onClose() }
     window.addEventListener('pointerdown', onDocPointer, true)
     return () => window.removeEventListener('pointerdown', onDocPointer, true)
   }, [onClose])
 
   const onKeyDown = e => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, flat.length - 1)) }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(index => flat.length ? Math.min(index + 1, flat.length - 1) : 0) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)) }
     else if (e.key === 'Enter') { e.preventDefault(); if (flat[active]) onPick(flat[active].def) }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
   }
 
-  const style = {
-    position: 'fixed',
-    left: Math.min(anchor.x, window.innerWidth - 264),
-    top: Math.min(anchor.y, window.innerHeight - 322),
-    zIndex: 220
-  }
+  const style = { '--ac-anchor-x': `${anchor.x}px`, '--ac-anchor-y': `${anchor.y}px` }
   let renderedIndex = -1
   return (
     <div ref={rootRef} className="ac-picker" style={style} onKeyDown={onKeyDown} role="dialog" aria-label={title}>
-      <input ref={searchRef} className="ac-picker-search" placeholder="搜索节点…" value={query}
+      <input ref={searchRef} className="ac-picker-search" aria-label="搜索节点" placeholder="搜索节点…" value={query}
         onChange={e => setQuery(e.target.value)} />
       <div className="ac-picker-list">
         {flat.length === 0 && <div className="ac-picker-empty">没有匹配的节点</div>}

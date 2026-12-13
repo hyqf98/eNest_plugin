@@ -124,7 +124,7 @@ export function GalleryPanel({ onOpenImage, onClose, onChanged, askText }) {
         <span className="ac-gallerypanel-count">{items.length} 张</span>
         <span className="ac-gallerypanel-flex" />
         {selected.size > 0 && <Button size="sm" variant="danger" onClick={removeSelected}>删除选中 {selected.size}</Button>}
-        <button type="button" className="ac-insp-close" onClick={onClose} aria-label="收起" title="收起"
+        <button type="button" className="ac-insp-close pk-iconbtn pk-iconbtn--sm" onClick={onClose} aria-label="收起" title="收起"
           dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </header>
       <div className="ac-gallerypanel-body">

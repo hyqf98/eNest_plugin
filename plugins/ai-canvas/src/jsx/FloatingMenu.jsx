@@ -16,10 +16,9 @@ export function FloatingMenu({ anchor, items, onClose }) {
   }, [onClose])
 
   const style = {
-    position: 'fixed',
-    left: Math.min(anchor.x, window.innerWidth - 216),
-    top: Math.min(anchor.y, window.innerHeight - items.length * 34 - 24),
-    zIndex: 240
+    '--ac-anchor-x': `${anchor.x}px`,
+    '--ac-anchor-y': `${anchor.y}px`,
+    '--ac-menu-rows': items.length
   }
   return (
     <div ref={rootRef} className="ac-fmenu" style={style} role="menu">

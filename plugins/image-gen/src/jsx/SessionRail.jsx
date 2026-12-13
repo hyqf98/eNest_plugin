@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { MoreMenu } from '../ui/index.jsx'
-import { PencilIcon, PlusIcon, TrashIcon, MoreIcon } from '../ui/icons.jsx'
+import { PlusIcon } from '../ui/icons.jsx'
 
 function timeLabel(at) {
   if (!at) return ''
@@ -62,10 +62,10 @@ export function SessionRail({ sessions, activeId, onSelect, onNew, onDelete, onR
   const [renamingId, setRenamingId] = useState('')
 
   return (
-    <aside className="ig-rail" aria-label="会话列表">
+    <aside id="ig-session-rail" className="ig-rail" aria-label="会话列表">
       <div className="ig-rail-head">
         <span className="ig-rail-title">会话</span>
-        <button type="button" className="ig-icon-btn" title="新建会话" aria-label="新建会话" onClick={onNew}>
+        <button type="button" className="ig-icon-btn pk-iconbtn" title="新建会话" aria-label="新建会话" onClick={onNew}>
           <PlusIcon size={16} />
         </button>
       </div>
@@ -89,8 +89,7 @@ export function SessionRail({ sessions, activeId, onSelect, onNew, onDelete, onR
                 <span className="ig-rail-more">
                   <MoreMenu
                     ariaLabel="会话操作"
-                    buttonClassName="ig-act-btn ig-act-icon"
-                    label={<MoreIcon size={14} />}
+                    buttonClassName="ig-act-btn ig-act-icon pk-btn-sm"
                     items={[
                       { key: 'rename', label: '重命名', onSelect: () => setRenamingId(s.id) },
                       { key: 'delete', label: '删除会话', danger: true, onSelect: () => onDelete(s.id) }

@@ -10,6 +10,8 @@
  * 交互回调经 CanvasActionsContext 注入，避免 React Flow 闭包陈旧。
  */
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Handle, Position } from '@xyflow/react'
 import { getNodeDef } from '../../js/nodeRegistry.mjs'
 import { PORT_KIND, PARAM_TYPE, summarizeParam } from '../../js/nodeSchema.mjs'
@@ -61,9 +63,10 @@ function handleTopStyle(index, count) {
 
 /** 放大按钮：编辑弹窗 / markdown 预览 */
 function ExpandButton({ onOpen, label = '放大编辑' }) {
-  return <button type="button" className="ac-varbtn" title={label}
+  return <button type="button" className="ac-varbtn pk-iconbtn pk-iconbtn--sm" title={label} aria-label={label}
     onPointerDown={e => e.stopPropagation()}
-    onClick={e => { e.preventDefault(); e.stopPropagation(); onOpen() }}>⛶</button>
+    onClick={event => { event.preventDefault(); event.stopPropagation(); onOpen() }}
+    dangerouslySetInnerHTML={{ __html: pkIcon('expand') }} />
 }
 
 /**
@@ -209,15 +212,16 @@ function ExpandDialog({ state, onClose, onChange, nodeId, ctx }) {
   const isEdit = state.mode === 'edit'
   const save = () => { onChange(state.paramKey, draft); onClose() }
 
-  return (
-    <div className="ac-expand-scrim" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
+  return createPortal(
+    <div className="ac-expand-scrim" onPointerDown={event => { event.stopPropagation(); if (event.target === event.currentTarget) onClose() }}>
       <div className="ac-expand" role="dialog" aria-modal="true" aria-label={state.title}>
         <header className="ac-expand-head">
           <span className="ac-node-title">{state.title}</span>
           <span className="ac-expand-actions">
-            <button type="button" className={`ac-run ac-expand-toggle ${showMd ? 'ac-expand-on' : ''}`}
-              title="Markdown 预览" onClick={() => setShowMd(s => !s)}>M↓</button>
-            <button type="button" className="ac-del" title="关闭" onClick={onClose}>×</button>
+            <button type="button" className="ac-expand-toggle pk-iconbtn" aria-pressed={showMd} aria-label="Markdown 预览"
+              title="Markdown 预览" onClick={() => setShowMd(current => !current)} dangerouslySetInnerHTML={{ __html: pkIcon('eye') }} />
+            <button type="button" className="ac-del pk-iconbtn" title="关闭" aria-label="关闭" onClick={onClose}
+              dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
           </span>
         </header>
         <div className="ac-expand-body">
@@ -239,7 +243,8 @@ function ExpandDialog({ state, onClose, onChange, nodeId, ctx }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -367,10 +372,12 @@ export function RegistryNode({ id, data, selected }) {
           : <span className="ac-node-title" title={`${def.description || def.title}（双击改名）`}
               onDoubleClick={e => { e.stopPropagation(); setTitleDraft(title); setEditingTitle(true) }}>{title}</span>}
         <span className="ac-node-tools">
-          {canRun && <button type="button" className={`ac-run ${running ? 'ac-run-busy' : ''}`}
+          {canRun && <button type="button" className={`ac-run pk-iconbtn pk-iconbtn--sm ${running ? 'ac-run-busy' : ''}`}
+            aria-label={running ? '运行中' : '运行此节点'}
             title={running ? '运行中…' : '运行此节点'} disabled={running || actions?.workflowRunning}
-            onClick={() => actions?.onRunNode(id)}>▶</button>}
-          <button type="button" className="ac-del" title="删除节点" onClick={() => actions?.onDeleteNodes([id])}>×</button>
+            onClick={() => actions?.onRunNode(id)} dangerouslySetInnerHTML={{ __html: pkIcon(running ? 'spinner' : 'play') }} />}
+          <button type="button" className="ac-del pk-iconbtn pk-iconbtn--sm" title="删除节点" aria-label="删除节点"
+            onClick={() => actions?.onDeleteNodes([id])} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
         </span>
       </header>
 

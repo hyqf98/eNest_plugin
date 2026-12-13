@@ -22,7 +22,7 @@ html, body, #root { height: 100%; }
   --ig-accent: var(--accent, #3579dd);
   --ig-accent-soft: var(--accent-soft, color-mix(in srgb, var(--accent, #3579dd) 12%, transparent));
 
-  --ig-r-control: var(--appearance-control-radius, var(--pk-radius, 8px));
+  --ig-r-control: var(--appearance-control-radius, var(--pk-control-radius));
   --ig-r-card: var(--appearance-card-radius, calc(var(--pk-radius, 8px) + 4px));
   --ig-r-panel: var(--appearance-panel-radius, var(--pk-radius, 8px));
 
@@ -51,9 +51,7 @@ body {
 /* —— 应用骨架 —— */
 .ig-app {
   display: grid;
-  /* 第一列就是会话栏宽度：收起时设为 0，展开时回到 --ig-rail-w。
-     用列宽而不是只给 rail 负 margin——负 margin 会让 auto 列算成 0，展开后列宽长不回来。 */
-  grid-template-columns: var(--ig-rail-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   min-width: 0;
   background: var(--ig-paper);
@@ -61,10 +59,17 @@ body {
   font-size: 13px;
   font-family: var(--ig-font);
 }
-/* 不给 grid-template-columns 做过渡：Chrome 不支持它的动画，
-   写上反而会让列宽取值卡在旧状态（实测展开后一直停在 0px）。
-   收起/展开是瞬时的，视觉上由 rail 自身的细微淡出足够。 */
-.ig-app[data-rail-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
+
+@media (width > 760px) {
+  .ig-app:has(> .ig-rail) { grid-template-columns: var(--ig-rail-w) minmax(0, 1fr); }
+  .ig-app[data-rail-collapsed] { grid-template-columns: 0 minmax(0, 1fr); }
+  .ig-app[data-rail-collapsed] .ig-rail {
+    width: 0;
+    min-width: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
 
 /* ============================================================
    左侧会话栏
@@ -77,27 +82,15 @@ body {
   border-right: 1px solid var(--ig-line);
   background: var(--ig-sunken);
   min-height: 0;
-  transition: margin-left var(--ig-speed) var(--ig-ease);
-}
-/* 收起的两处约束缺一不可：
-   1. .ig-app 第一列设 0；
-   2. rail 自己的 width / min-width 也设 0——grid 子项默认 min-width:auto，
-      236px 的内容宽会把 0 宽列重新撑开（这就是之前「展开后列宽长不回来」的根因）。
-   动画交给 grid 列宽过渡，rail 不做位移，避免收起瞬间内容闪一下。 */
-.ig-app[data-rail-collapsed] .ig-rail {
-  width: 0;
-  min-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  visibility: hidden;
 }
 .ig-app { overflow-x: clip; }
 
 .ig-rail-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 12px 10px 8px 14px;
+  gap: var(--pk-space-1);
+  min-height: 44px;
+  padding-inline: var(--pk-space-4) var(--pk-space-3);
 }
 .ig-rail-title {
   flex: 1;
@@ -124,8 +117,8 @@ body {
 .ig-rail-item {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 6px 6px 10px;
+  gap: var(--pk-space-1);
+  padding: var(--pk-space-1) var(--pk-space-1) var(--pk-space-1) var(--pk-space-2);
   border: 1px solid transparent;
   border-radius: var(--ig-r-control);
   background: transparent;
@@ -134,7 +127,7 @@ body {
   text-align: left;
   width: 100%;
   min-width: 0;
-  min-height: 30px;
+  min-height: var(--pk-control-size-lg);
   transition: background-color var(--ig-speed) var(--ig-ease), color var(--ig-speed) var(--ig-ease);
 }
 .ig-rail-item:hover:not(.active) {
@@ -200,9 +193,9 @@ body {
 .ig-topbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  min-height: 46px;
+  gap: var(--pk-space-2);
+  padding: 0 var(--pk-space-3);
+  min-height: 44px;
   border-bottom: 1px solid var(--ig-line);
   flex: none;
 }
@@ -211,7 +204,6 @@ body {
   width: 1px;
   height: 18px;
   flex: none;
-  margin: 0 2px;
   background: var(--ig-line);
 }
 
@@ -273,58 +265,20 @@ body {
   text-transform: uppercase;
 }
 
-/* 图标按钮 */
-.ig-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  min-height: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ig-r-control);
-  background: transparent;
-  color: var(--ig-muted);
-  cursor: pointer;
-  transition: color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease),
-              border-color var(--ig-speed) var(--ig-ease);
-}
-.ig-icon-btn:hover:not(:disabled) {
-  color: var(--ig-text);
-  background: color-mix(in srgb, var(--ig-text) 6%, transparent);
-}
-.ig-icon-btn:active:not(:disabled) { transform: scale(.94); }
-.ig-icon-btn:disabled { opacity: .4; cursor: default; }
 /* 工具态（会话栏已收起 / 模板菜单已开）：只用中性底，不与强调色抢注意力 */
 .ig-icon-btn[data-on] {
   color: var(--ig-text);
   background: color-mix(in srgb, var(--ig-text) 8%, transparent);
 }
 
-/* 视图切换：轨道 + 抬起项，比两个实心图标按钮更清楚自己在哪一屏 */
-/* 视图切换：容器只做分隔，不做灰底。原先 6% 灰底会让未选中的三个按钮看起来像
-   「一个个灰色方块」，而选中项白底下的小圆角又和内层圆角对不上，显得胶囊是方的。
-   现在容器透明，选中项自己出白底 + 描边，未选中项只留图标。 */
 .ig-view-switch {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: calc(var(--ig-r-control) + 4px);
-  background: transparent;
+  gap: var(--pk-space-1);
 }
-.ig-view-switch .ig-icon-btn {
-  width: 28px; height: 26px;
-  border-radius: calc(var(--ig-r-control) + 2px);
-  color: var(--ig-muted);
-}
-.ig-view-switch .ig-icon-btn:hover:not([data-on]) { color: var(--ig-text); }
 .ig-view-switch .ig-icon-btn[data-on] {
-  color: var(--ig-text);
-  background: var(--ig-paper);
-  box-shadow: inset 0 0 0 1px var(--ig-line), var(--ig-shadow-1);
+  color: var(--ig-accent);
+  background: var(--ig-accent-soft);
 }
 
 /* ============================================================
@@ -426,15 +380,15 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--pk-space-1);
   border: none;
-  border-radius: calc(var(--ig-r-control) - 3px);
+  border-radius: var(--ig-r-control);
   background: transparent;
   color: var(--ig-muted);
   font: inherit;
   font-size: 11.5px;
-  padding: 3px 7px;
-  min-height: 0;
+  padding: 0 var(--pk-space-2);
+  min-height: var(--pk-control-size-sm);
   cursor: pointer;
   transition: color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
@@ -446,8 +400,8 @@ body {
    只改盒模型与图标块级化，颜色和悬停沿用上面的规则。 */
 .ig-act-btn.ig-act-icon {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: var(--pk-control-size-sm);
+  height: var(--pk-control-size-sm);
   padding: 0;
   gap: 0;
 }
@@ -509,9 +463,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  gap: var(--pk-space-1);
+  height: var(--pk-control-size);
+  padding: 0 var(--pk-space-2);
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-control);
   background: var(--ig-paper);
@@ -528,7 +482,7 @@ body {
 }
 .ig-stop-btn:active:not(:disabled) { transform: scale(.96); }
 /* 只放图标时收成方钮：高度与文字态一致，宽度按方形给，避免右侧留一条空内边距 */
-.ig-stop-btn.ig-stop-btn--icon { width: 30px; padding: 0; gap: 0; }
+.ig-stop-btn.ig-stop-btn--icon { width: var(--pk-control-size); padding: 0; gap: 0; }
 
 /* —— 取消 / 失败 —— */
 .ig-cancelled {
@@ -755,14 +709,19 @@ body {
 .ig-jump-latest:active { transform: scale(.97); }
 
 /* —— 空态：给出可执行的起点，而不是一句提示 —— */
+.ig-stream-wrap[data-empty] {
+  container: ig-welcome / size;
+  overflow: auto;
+  overflow-anchor: none;
+}
 .ig-welcome {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 100%;
-  padding: 48px 0 56px;
+  flex: 1 0 auto;
+  padding: var(--pk-space-4);
   text-align: center;
 }
 .ig-welcome-mark {
@@ -867,6 +826,16 @@ body {
   transition: opacity var(--ig-speed) var(--ig-ease), transform var(--ig-speed) var(--ig-ease);
 }
 .ig-welcome-item:hover .ig-welcome-item-arrow { opacity: 1; transform: translateX(0); }
+@container ig-welcome (max-height: 480px) {
+  .ig-welcome-list { display: none; }
+}
+@container ig-welcome (max-height: 180px) {
+  .ig-welcome-mark, .ig-welcome-desc { display: none; }
+  .ig-welcome-title { font-size: 17px; }
+}
+@container ig-welcome (max-height: 72px) {
+  .ig-welcome { display: none; }
+}
 
 /* ============================================================
    输入卡：附件 / 文本 / 参数与发送都在同一张卡里
@@ -986,20 +955,19 @@ body {
 .ig-composer-foot {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px 8px;
+  gap: var(--pk-space-2);
+  padding: var(--pk-space-1) var(--pk-space-2) var(--pk-space-2);
   flex-wrap: wrap;
 }
-.ig-composer-actions { display: flex; align-items: center; gap: 6px; flex: none; margin-inline-start: auto; }
+.ig-composer-actions { display: flex; align-items: center; gap: var(--pk-space-1); flex: none; margin-inline-start: auto; }
 /* 渠道条常驻输入卡顶部：与卡片同底、无浮层边框和阴影，视觉上是输入框的一部分。
    左对齐并占满一行，右端操作按钮靠右。 */
 .ig-composer-context {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 12px 0; min-width: 0;
 }
-.ig-composer-tools { display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; }
+.ig-composer-tools { display: flex; align-items: center; gap: var(--pk-space-1); min-width: 0; width: 100%; }
 .ig-composer-tools .ig-provider-status { height: auto; max-width: none; flex: 1; min-width: 0; }
-.ig-composer-tools .ig-icon-btn { flex: none; width: 24px; height: 24px; }
 
 .ig-gif-options {
   margin: 3px 8px 4px;
@@ -1026,54 +994,36 @@ body {
 .ig-gif-fields .pk-input { box-sizing: border-box; width: 70px; font-variant-numeric: tabular-nums; }
 .ig-gif-fields .pk-input:invalid { border-color: var(--danger, #cf4747); }
 
-/* 底行下拉：输出类型与尺寸。比按钮组窄得多，档位再加也不会把这一行挤满。
-   高度对齐 26px 的图标按钮与 stepper，触发器本身改成紧凑样式。 */
-.ig-composer-foot .ig-foot-select { flex: none; }
-.ig-foot-select .pk-select-trigger {
-  height: 26px;
-  min-height: 0;
-  padding: 0 6px 0 8px;
-  gap: 4px;
-  border-radius: calc(var(--ig-r-control) - 1px);
+.ig-foot-select.pk-select-trigger {
+  flex: none;
+  height: var(--pk-control-size);
+  min-width: 80px;
+  padding: 0 var(--pk-space-2);
+  gap: var(--pk-space-1);
+  border-radius: var(--ig-r-control);
   background: color-mix(in srgb, var(--ig-text) 6%, transparent);
   border-color: transparent;
   color: var(--ig-text);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
-.ig-foot-select .pk-select-trigger:hover { background: color-mix(in srgb, var(--ig-text) 10%, transparent); }
+.ig-foot-select.pk-select-trigger:hover { background: color-mix(in srgb, var(--ig-text) 10%, transparent); }
 .ig-foot-select .pk-select-value { white-space: nowrap; }
 .ig-foot-select .pk-select-caret { color: var(--ig-muted); }
 /* 尺寸档位带说明文字，触发器给一个最小宽度，免得标签长短变化时整行跳动。 */
-.ig-size-select .pk-select-trigger { min-width: 84px; }
+.ig-size-select.pk-select-trigger { min-width: 88px; }
 
 .ig-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
   padding: 2px;
-  border-radius: calc(var(--ig-r-control) - 1px);
+  border-radius: var(--ig-r-control);
   background: color-mix(in srgb, var(--ig-text) 6%, transparent);
-}
-.ig-stepper button {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 24px;
-  padding: 0;
-  min-height: 0;
-  border: none;
-  border-radius: calc(var(--ig-r-control) - 3px);
-  background: transparent;
-  color: var(--ig-muted);
-  cursor: pointer;
-  transition: color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
 .ig-stepper button:hover:not(:disabled) {
   color: var(--ig-text);
   background: var(--ig-paper);
 }
-.ig-stepper button:disabled { opacity: .35; cursor: default; }
 .ig-stepper-value {
   min-width: 16px;
   text-align: center;
@@ -1088,8 +1038,8 @@ body {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--pk-control-size-lg);
+  height: var(--pk-control-size-lg);
   padding: 0;
   min-height: 0;
   border: 1px solid transparent;
@@ -1138,8 +1088,8 @@ body {
   position: absolute;
   bottom: calc(100% + 8px);
   right: 0;
-  width: 280px;
-  max-height: 320px;
+  width: min(280px, calc(100vw - 76px));
+  max-height: min(320px, calc(100dvh - 120px));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
@@ -2033,8 +1983,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
 .ig-rail-scrim { display: none; }
 
 @media (max-width: 760px) {
-  .ig-app { grid-template-columns: minmax(0, 1fr); }
-
   /* 默认隐藏在窗口外，不再用负 margin：既不占位也不拦截点击 */
   .ig-rail {
     position: fixed;
@@ -2046,7 +1994,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
     visibility: hidden;
     transition: transform var(--ig-speed) var(--ig-ease), visibility var(--ig-speed);
   }
-  .ig-app[data-rail-collapsed] .ig-rail { margin-left: 0; }
   .ig-app:not([data-rail-collapsed]) .ig-rail {
     transform: translateX(0);
     visibility: visible;
@@ -2078,6 +2025,13 @@ html[data-mode='quick'] .ig-welcome {
 html[data-mode='quick'] .ig-welcome-mark { display: none; }
 html[data-mode='quick'] .ig-welcome-title { font-size: 17px; }
 html[data-mode='quick'] .ig-welcome-list { display: none; }
+
+@media (max-width: 420px) {
+  .ig-composer, html[data-mode='quick'] .ig-composer { padding: var(--pk-space-2); }
+  .ig-composer-foot { gap: var(--pk-space-1); }
+  .ig-foot-select.pk-select-trigger { min-width: 68px; padding-inline: var(--pk-space-1); }
+  .ig-size-select.pk-select-trigger { min-width: 76px; }
+}
 
 /* ============================================================
    灵感页（InspirationView）：示例图瀑布流 + 筛选 + 一键带入

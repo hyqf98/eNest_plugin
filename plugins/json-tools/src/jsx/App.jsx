@@ -1,6 +1,5 @@
 /**
  * JSON 工具主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
  * 业务核心 parseJson/stringifyJson/highlightJsonHtml/computeJsonFolds 复用 core.mjs，
  * queryJson/jsonStats/toTypeScript 复用 extra.mjs（均未改动）。
  * 生成型 DOM（高亮代码行/树/查询/统计/差异）沿用批 1 约定：原版等价 HTML 字符串 +
@@ -21,7 +20,7 @@ import {
 } from '../js/core.mjs'
 import { queryJson, jsonStats, toTypeScript } from '../js/extra.mjs'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { MoreMenu, SettingsGear } from '../ui/index.jsx'
+import { Button, Input, MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
@@ -333,7 +332,7 @@ export function App() {
           attachLazyLoad(details)
           if (at < children.length) {
             const more = document.createElement('button')
-            more.className = 'continue-btn'
+            more.className = 'continue-btn pk-btn pk-btn-sm'
             more.textContent = '继续加载 100 项'
             more.addEventListener('click', () => add())
             details.append(more)
@@ -795,7 +794,7 @@ export function App() {
     <main className="json-workspace">
       <header className="app-head">
         <h1 className="shell-only">JSON 工具</h1>
-        <div className="quick-switch">
+        <div className="segmented quick-switch" role="group" aria-label="编辑区域">
           <button id="show-source" aria-pressed={editor === 'source'} onClick={() => setEditor('source')}>原文</button>
           <button id="show-result" aria-pressed={editor === 'result'} onClick={() => setEditor('result')}>结果</button>
         </div>
@@ -825,16 +824,18 @@ export function App() {
             <label htmlFor="input">输入</label><span id="input-size">{inputSize}</span>
             <label className="indent-pick" htmlFor="indent">
               缩进
-              <select id="indent" value={indent} onChange={(e) => setIndent(e.target.value)}>
+              <select id="indent" aria-label="缩进" value={indent} onChange={(e) => setIndent(e.target.value)}>
                 <option value="2">2 空格</option>
                 <option value="4">4 空格</option>
                 <option value="tab">Tab</option>
               </select>
             </label>
-            <button id="paste" className="ghost" onClick={() => void paste()}>粘贴</button>
-            {/* 清空只留这一处：贴着输入区，比藏进「更多」菜单更好找 */}
-            <button id="clear" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空"
-              onClick={clearAll} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+            <div className="pane-actions" role="group" aria-label="输入操作">
+              <button id="paste" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="粘贴" title="粘贴"
+                onClick={() => void paste()} dangerouslySetInnerHTML={{ __html: pkIcon('clipboard', 14) }} />
+              <button id="clear" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空" data-tone="danger"
+                onClick={clearAll} dangerouslySetInnerHTML={{ __html: pkIcon('trash', 14) }} />
+            </div>
           </div>
           <textarea
             id="input"
@@ -864,35 +865,37 @@ export function App() {
                   onClick={() => switchView(name)}>{label}</button>
               ))}
             </nav>
-            <button id="copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制" title="复制"
-              onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}
-              dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-            <MoreMenu
-              ariaLabel="结果操作"
-              items={[
-                { key: 'refill', label: '回填', onSelect: refill },
-                { key: 'save', label: '导出', onSelect: () => resultRef.current && saveText('formatted.json', resultRef.current) },
-              ]}
-            />
+            <div className="pane-actions" role="group" aria-label="文本结果操作">
+              <button id="copy" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制" title="复制文本结果"
+                onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
+              <MoreMenu
+                ariaLabel="结果操作" buttonClassName="pk-btn-sm"
+                items={[
+                  { key: 'refill', label: '回填', onSelect: refill },
+                  { key: 'save', label: '导出', onSelect: () => resultRef.current && saveText('formatted.json', resultRef.current) },
+                ]}
+              />
+            </div>
           </div>
           <div className="view text-view" data-content="text" hidden={view !== 'text'}>
-            <div className="code-tools" id="code-tools" hidden={!codeToolsVisible}>
-              <button id="hl-toggle" className={'chip' + (hlOn ? ' active' : '')} aria-pressed={hlOn}
-                onClick={() => setHlOn((v) => !v)}>高亮</button>
-              <button id="fold-none" className="chip" onClick={() => {
+            <div className="code-tools" id="code-tools" role="group" aria-label="高亮与折叠" hidden={!codeToolsVisible}>
+              <Button id="hl-toggle" variant="ghost" size="sm" pressed={hlOn}
+                onClick={() => setHlOn((v) => !v)}>高亮</Button>
+              <Button id="fold-none" variant="ghost" size="sm" onClick={() => {
                 foldStateRef.current.clear()
                 applyFoldState()
                 setFoldHint('全展开')
-              }}>全部展开</button>
+              }}>全部展开</Button>
               {[1, 2, 3].map((depth) => (
-                <button key={depth} data-fold-depth={depth} className="chip" onClick={() => {
+                <Button key={depth} data-fold-depth={depth} variant="ghost" size="sm" title={`保留前 ${depth} 层`} onClick={() => {
                   const foldState = foldStateRef.current
                   foldState.clear()
                   for (const [, folds] of codeFoldsByStartRef.current)
                     for (const f of folds) if (f.depth >= depth) foldState.set(f.start, true)
                   applyFoldState()
                   setFoldHint(`已折叠 ${foldState.size} 处`)
-                }}>{depth} 层</button>
+                }}>{depth} 层</Button>
               ))}
               <span id="fold-hint" className="count-hint">{foldHint}</span>
             </div>
@@ -912,23 +915,22 @@ export function App() {
               spellCheck="false"
               wrap={wrapOff ? 'off' : 'soft'}
               aria-label="JSON 结果"
-              placeholder="结果将显示在这里"
-              hidden={outputHidden}
+              hidden={outputHidden || emptyVisible}
               value={output}
             ></textarea>
           </div>
           <div className="view tree-view" data-content="tree" hidden={view !== 'tree'}>
             <div className="tree-toolbar">
-              <input
+              <Input
                 id="search"
                 placeholder="搜索键、值或路径"
                 aria-label="搜索 JSON 树"
                 value={searchText}
                 onChange={(e) => onSearchInput(e.target.value)}
               /><span id="search-count" className="count-hint">{searchCount}</span>
-              <button id="tree-expand" className="pk-iconbtn pk-iconbtn--sm" onClick={expandAllTree} aria-label="全部展开" title="全部展开"
+              <button id="tree-expand" type="button" className="pk-iconbtn" onClick={expandAllTree} aria-label="全部展开" title="全部展开"
                 dangerouslySetInnerHTML={{ __html: pkIcon('expand') }} />
-              <button id="tree-collapse" className="pk-iconbtn pk-iconbtn--sm" onClick={collapseTree} aria-label="全部收起" title="全部收起"
+              <button id="tree-collapse" type="button" className="pk-iconbtn" onClick={collapseTree} aria-label="全部收起" title="全部收起"
                 dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
             </div>
             <div id="tree" className="tree-body" ref={treeBodyRef} onClick={onTreeClick}
@@ -938,7 +940,7 @@ export function App() {
           <div className="view query-view" data-content="query" hidden={view !== 'query'}>
             <div className="query-bar">
               <code className="query-sign">$</code>
-              <input
+              <Input
                 id="query"
                 spellCheck="false"
                 placeholder=".users[*].name · ..id · .items[0]"
@@ -952,7 +954,7 @@ export function App() {
                   }
                 }}
               />
-              <button id="query-run" onClick={runQuery}>查询</button>
+              <Button id="query-run" variant="primary" onClick={runQuery}>查询</Button>
             </div>
             <p className="view-hint">点路径写法：<code>.a.b</code> 子键 · <code>[*]</code> 全部元素 · <code>[0]</code> / <code>[-1]</code> 索引 · <code>..name</code> 任意层级</p>
             <div id="query-results" className="query-body" onClick={onQueryResultsClick}
@@ -962,10 +964,9 @@ export function App() {
           <div className="view ts-view" data-content="ts" hidden={view !== 'ts'}>
             <div className="view-actions">
               <label className="ts-root" htmlFor="ts-root-name">根类型名
-                <input id="ts-root-name" value={tsRootName} spellCheck="false" onChange={(e) => onTsRootInput(e.target.value)} />
+                <Input id="ts-root-name" value={tsRootName} spellCheck="false" onChange={(e) => onTsRootInput(e.target.value)} />
               </label>
-              <span className="tool-gap"></span>
-              <button id="ts-copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制类型" title="复制类型" onClick={() => {
+              <button id="ts-copy" type="button" className="pk-iconbtn" aria-label="复制类型" title="复制类型" onClick={() => {
                 if (tsText) copy(tsText)
                 else kitRef.current.toast('先在输入中提供 JSON', 'info')
               }}
@@ -992,19 +993,19 @@ export function App() {
               id="compare"
               spellCheck="false"
               aria-label="比较 JSON"
-              placeholder="粘贴另一份 JSON，与左侧输入比较"
+              placeholder="粘贴另一份 JSON，与原文比较"
               value={compareText}
               onChange={(e) => setCompareText(e.target.value)}
             ></textarea>
             <div className="diff-actions">
-              <button id="compare-run" onClick={compare}>比较</button>
-              <button id="diff-copy" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制差异" title="复制差异" onClick={() => copy(JSON.stringify(differencesRef.current, null, 2))}
+              <Button id="compare-run" variant="primary" onClick={compare}>比较</Button>
+              <button id="diff-copy" type="button" className="pk-iconbtn" aria-label="复制差异" title="复制差异" onClick={() => copy(JSON.stringify(differencesRef.current, null, 2))}
                 dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
-              <span className="view-hint-inline">按路径比较，数字按原始 token 比较</span>
+              <span className="view-hint-inline">按路径比较，保留数字原始写法</span>
             </div>
             <div id="diff-results" dangerouslySetInnerHTML={{ __html: diffHtml }}></div>
           </div>
-          <div className="result-empty pk-empty-state" id="result-empty" hidden={!emptyVisible}>
+          <div className="result-empty pk-empty-state" id="result-empty" hidden={!emptyVisible || view !== 'text'}>
             <p className="pk-empty-title">暂无结果</p>
             <p className="pk-empty-hint">输入 JSON 后，选择需要的处理方式。</p>
           </div>

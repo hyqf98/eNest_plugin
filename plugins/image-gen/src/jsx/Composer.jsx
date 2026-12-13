@@ -214,7 +214,7 @@ export function Composer({
           )}
 
           <div className="ig-composer-foot">
-            <button type="button" className="ig-icon-btn" title="添加图片" aria-label="添加图片" onClick={onPickFiles}>
+            <button type="button" className="ig-icon-btn pk-iconbtn" title="添加图片" aria-label="添加图片" onClick={onPickFiles}>
               <PaperclipIcon size={16} />
             </button>
 
@@ -228,18 +228,18 @@ export function Composer({
               value={size} options={SIZE_OPTIONS} onChange={onSizeChange} />
 
             <span className="ig-stepper" role="group" aria-label="生成数量">
-              <button type="button" aria-label="减少数量" disabled={n <= 1} onClick={() => onNChange(n - 1)}>
-                <MinusIcon size={12} strokeWidth={2} />
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="减少数量" disabled={n <= 1} onClick={() => onNChange(n - 1)}>
+                <MinusIcon size={14} strokeWidth={2} />
               </button>
               <span className="ig-stepper-value" aria-live="polite">{n}</span>
-              <button type="button" aria-label="增加数量" disabled={n >= 4} onClick={() => onNChange(n + 1)}>
-                <PlusIcon size={12} strokeWidth={2} />
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="增加数量" disabled={n >= 4} onClick={() => onNChange(n + 1)}>
+                <PlusIcon size={14} strokeWidth={2} />
               </button>
             </span>
 
             <div className="ig-composer-actions">
               <span className="ig-tpl-anchor" ref={tplRef}>
-                <button type="button" className="ig-icon-btn" title="提示词模板" aria-label="提示词模板"
+                <button type="button" className="ig-icon-btn pk-iconbtn" title="提示词模板" aria-label="提示词模板"
                   data-on={tplOpen ? '' : undefined} aria-expanded={tplOpen}
                   onClick={() => setTplOpen(v => !v)}>
                   <SparklesIcon size={16} />
@@ -265,7 +265,7 @@ export function Composer({
 
               {busy ? (
                 <button type="button" className="ig-send-btn" data-busy="" aria-label="停止生成" title="停止生成" onClick={onStop}>
-                  <SquareIcon size={12} strokeWidth={2.4} />
+                  <SquareIcon size={14} strokeWidth={2.4} />
                 </button>
               ) : (
                 <button type="button" className="ig-send-btn"
@@ -274,7 +274,7 @@ export function Composer({
                   title={gifBlocked ? '当前渠道不支持生成 GIF 动图' : hasProvider ? '发送' : '先配置渠道'}
                   disabled={!canSend || gifBlocked}
                   onClick={send}>
-                  <ArrowUpIcon size={16} strokeWidth={2.2} />
+                  <ArrowUpIcon size={18} strokeWidth={2.2} />
                 </button>
               )}
             </div>
