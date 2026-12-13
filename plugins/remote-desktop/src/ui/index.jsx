@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Slot } from '@radix-ui/react-slot'
 import * as SelectPrimitive from '@radix-ui/react-select'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
@@ -230,7 +231,7 @@ export function DropdownMenuItem({ className = '', danger = false, ...props }) {
 export function DropdownMenuCheckboxItem({ className = '', checked, children, ...props }) {
   return (
     <DropdownMenuPrimitive.CheckboxItem checked={checked} className={`pk-menu-item${className ? ` ${className}` : ''}`} {...props}>
-      <span className="pk-menu-check" aria-hidden="true">{checked ? '✓' : ''}</span>
+      <span className="pk-menu-check" aria-hidden="true" dangerouslySetInnerHTML={{ __html: checked ? pkIcon('check', 14) : '' }} />
       <span className="pk-menu-label">{children}</span>
     </DropdownMenuPrimitive.CheckboxItem>
   )
@@ -244,12 +245,13 @@ export function DropdownMenuSeparator({ className = '', ...props }) {
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
 export function MoreMenu({ label = '⋯', ariaLabel = '更多操作', items = [], buttonClassName = '', disabled = false, triggerProps = {}, ...rootProps }) {
+  const iconOnly = label === '⋯'
   return (
     <DropdownMenu modal={false} {...rootProps}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={`pk-btn pk-btn-ghost pk-more-trigger${buttonClassName ? ` ${buttonClassName}` : ''}`}
+          className={`pk-btn pk-btn-ghost pk-more-trigger${iconOnly ? ' pk-iconbtn' : ''}${buttonClassName ? ` ${buttonClassName}` : ''}`}
           aria-label={ariaLabel}
           title={ariaLabel}
           disabled={disabled}
@@ -257,7 +259,7 @@ export function MoreMenu({ label = '⋯', ariaLabel = '更多操作', items = []
           onClick={(event) => { event.stopPropagation(); triggerProps.onClick?.(event) }}
           onPointerDown={(event) => { event.stopPropagation(); triggerProps.onPointerDown?.(event) }}
           onKeyDown={(event) => { event.stopPropagation(); triggerProps.onKeyDown?.(event) }}
-        >{label}</button>
+        >{iconOnly ? <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('more') }} /> : label}</button>
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label={ariaLabel}>
         {items.filter(Boolean).filter(item => !item.hidden).map((item, index) => item === 'sep' || item.sep || item.key === 'sep'
@@ -314,23 +316,15 @@ export function FloatingAction({
    插件不需要订阅模式变化，shell ↔ quick 切换时也没有状态延迟。
    portal 而不是 position: fixed：不少插件的顶栏带 backdrop-filter，
    那会让 fixed 退化成相对顶栏定位，圆钮就落回顶部。 */
-const PK_GEAR = (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51-1Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+export function SettingsGear({ onClick, className = '' }) {
+  const gear = { __html: pkIcon('settings') }
+  return (
+    <>
+      <button type="button" className={`pk-btn pk-btn-ghost pk-iconbtn pk-set-trigger pk-set-bar ${className}`} title="设置" aria-label="打开设置" onClick={onClick} dangerouslySetInnerHTML={gear} />
+      {createPortal(
+        <button type="button" className="pk-set-fab" title="设置" aria-label="打开设置" onClick={onClick} dangerouslySetInnerHTML={gear} />,
+        document.body
+      )}
+    </>
   )
-  export function SettingsGear({ onClick, className = '' }) {
-    const extra = className ? ` ${className}` : ''
-    return (
-      <>
-        <button type="button" className={`pk-btn pk-btn-ghost pk-set-trigger pk-set-bar${extra}`} title="设置" aria-label="打开设置" onClick={onClick}>
-          {PK_GEAR}
-        </button>
-        {createPortal(
-          <button type="button" className="pk-set-fab" title="设置" aria-label="打开设置" onClick={onClick}>{PK_GEAR}</button>,
-          document.body
-        )}
-      </>
-    )
-  }
+}
