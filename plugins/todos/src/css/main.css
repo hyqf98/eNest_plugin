@@ -621,9 +621,11 @@ footer #undo { flex: none; }
   }
 }
 @media (max-width: 540px) {
+  /* 窄屏下面板铺满：宽度交给左右撑开。写 width:100% 时，切到小窗的首帧会与
+     quick 模式的 left:30% 短暂并存，右边缘被顶出视口。 */
   [data-mode='quick'] .detail, [data-mode='shell'] .detail {
     left: 0;
-    width: 100%;
+    width: auto;
     padding: 0 14px 14px;
     scroll-padding-top: 54px;
   }
