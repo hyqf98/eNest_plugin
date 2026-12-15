@@ -1,7 +1,7 @@
-import { sessionsList, sessionsRead, saveTextFile } from './api.js'
+import { sessionsList, sessionsRead, sessionsDelete, saveTextFile } from './api.js'
 /**
  * com.github.eNest.ccswitch — 会话浏览器
- * 数据源：插件后端 sessions.list / sessions.read（只读白名单通道）。
+ * 数据源：插件后端 sessions.list / sessions.read / sessions.delete（白名单通道；删除需宿主确认）。
  * 解析（语义移植自 cc-switch session_manager providers/claude.rs、session_usage.rs）：
  * - 列表：读文件头尾行提取 sessionId / cwd / 首条用户消息（标题）/ 首尾时间戳
  * - 详情：逐行 → 轮次（user / assistant / tool），usage 提取 token 供用量页复用
@@ -198,6 +198,12 @@ async function readSession(app, file) {
   }
 }
 
+/** 批量删除会话文件（后端校验白名单并由宿主二次确认） */
+async function removeSessions(app, files) {
+  if (!Array.isArray(files) || files.length === 0) return { deleted: [] }
+  return sessionsDelete(app, files)
+}
+
 function resumeCommand(app, sessionId) {
   const builder = RESUME_CMD[app]
   return builder ? builder(sessionId) : sessionId
@@ -238,4 +244,4 @@ async function exportMarkdown(session, detail) {
   })
 }
 
-export { RESUME_CMD, listSessions, readSession, resumeCommand, parseSessionMeta, parseTurns, toMarkdown, exportMarkdown }
+export { RESUME_CMD, listSessions, readSession, removeSessions, resumeCommand, parseSessionMeta, parseTurns, toMarkdown, exportMarkdown }

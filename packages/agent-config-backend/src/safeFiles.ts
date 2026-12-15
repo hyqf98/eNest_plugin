@@ -78,6 +78,13 @@ export function createSafeFiles(homePath: string, backupPath: string, extraRoots
       return fs.readFileSync(fd, options as BufferEncoding)
     } finally { fs.closeSync(fd) }
   }) as typeof fs.readFileSync
+  const unlinkSync = ((path: fs.PathLike) => {
+    if (typeof path !== 'string') throw new Error('Expected an application file path')
+    const target = checked(path)
+    const info = fs.lstatSync(target)
+    if (info.isSymbolicLink() || !info.isFile()) throw new Error('Expected a regular application file')
+    fs.unlinkSync(target)
+  }) as typeof fs.unlinkSync
   const writeFileSync = ((path: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView, options?: fs.WriteFileOptions) => {
     const target = checked(path), directory = checked(dirname(target))
     if (fs.existsSync(target) && !fs.lstatSync(target).isFile()) throw new Error('Expected a regular application file')
@@ -102,5 +109,5 @@ export function createSafeFiles(homePath: string, backupPath: string, extraRoots
     assertTree(target)
     fs.rmSync(target, options)
   }) as typeof fs.rmSync
-  return { checked, assertTree, existsSync, statSync, readdirSync, mkdirSync, openSync, readFileSync, writeFileSync, rmSync }
+  return { checked, assertTree, existsSync, statSync, readdirSync, mkdirSync, openSync, readFileSync, writeFileSync, unlinkSync, rmSync }
 }

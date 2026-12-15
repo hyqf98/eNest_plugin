@@ -1,6 +1,6 @@
 /**
  * com.enest.ccswitch — React 版主控（原 src/js/main.js 命令式逻辑等价迁移）
- * 业务核心复用 src/js/*（api/providers/history/mcp/sessions/usage/snapshot/presets，语义未改动）。
+ * 业务核心复用 src/js/*（api/providers/mcp/sessions/usage/presets，语义未改动）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
@@ -10,10 +10,9 @@ import { SettingsDialog } from './SettingsDialog.jsx'
 import { SwitchDialog } from './SwitchDialog.jsx'
 import {
   toast as AToast, notify as ANotify, errMsg as AErrMsg,
-  agentApps, agentRead, agentLive, agentBackups, agentRestore,
+  agentApps, agentRead, agentLive, agentLiveKey,
   sessionsList, sessionsRead,
   vaultSet, vaultRemove,
-  storageGet, storageSet,
   saveTextFile, copyText,
   registerQuickProvider, onQuickQuery, respondQuickQuery,
   getThemeTokens, onThemeChange, onEnter, onHotkey,
@@ -22,33 +21,27 @@ import {
   APPS, APP_MAP, tagsOf, loadProviders, sorted as sortedProviders,
   upsertProvider, removeProvider, reorder, applyProvider,
   extractCurrent, extractCurrentFromText, buildDiff,
-  exportPayload, importPayload, resetProviderCache, liveToCards,
+  exportPayload, importPayload, liveToCards,
 } from '../js/providers.js'
 import {
-  loadHistory, recordHistory, clearHistory, rollback, readCurrentState, HISTORY_LIMIT,
-} from '../js/history.js'
-import {
-  TEMPLATES as MCP_TEMPLATES, loadMcp, upsertMcp, removeMcp,
-  toggleMcpApp, resetMcpCache, syncToApp, importFromApp,
+  TEMPLATES as MCP_TEMPLATES, readAppMcp, writeAppMcp,
 } from '../js/mcp.js'
-import { listSessions, readSession, resumeCommand, exportMarkdown } from '../js/sessions.js'
-import { logWarn, logError, logDebug, errorText } from '@enest/plugin-kit/log'
-import { exportAll as exportSnapshotAll, importAll as importSnapshotAll } from '../js/snapshot.js'
+import { listSessions, readSession, removeSessions, resumeCommand, exportMarkdown } from '../js/sessions.js'
 import { aggregate as aggregateUsage, drawDaily, drawHeatmap, fmtTokens, testEndpoint } from '../js/usage.js'
+import { fetchModels, normalizeModelMeta, normalizeModelFetch, compactModelFetch, normalizeCustomKv, metaFromFetchedEntry, tokenInputValue, parseTokenCount, formatTokenCount, stripOneMMarker } from '../js/models.js'
 import { PRESETS, instantiate } from '../js/presets.js'
+import { ProviderFormExtras, ProviderFetchFields } from './ProviderFormExtras.jsx'
 
-const PROJECTS_KEY = 'ccswitch.projects.v1'
 const PREFS_KEY = 'ccswitch.prefs.v1'
-const PREFS_DEFAULTS = { defaultApp: 'claude-code', diffConfirm: true, backupKeep: '插件后端自动快照，每应用保留最近 20 份' }
-const NAV_ITEMS = [
-  ['history', '◷', '切换历史'],
+const PREFS_DEFAULTS = { defaultApp: 'claude-code', diffConfirm: true }
+/* 每个应用下面拆分的功能页；预设入口并入新增抽屉 */
+const APP_PAGES = [
+  ['providers', '▣', '供应商'],
   ['mcp', '⌗', 'MCP'],
   ['sessions', '❯', '会话'],
   ['usage', '▤', '用量'],
-  ['backups', '⏱', '备份'],
-  ['projects', '❖', '项目预设'],
 ]
-const COMPACT_PAGES = [{ id: 'providers', label: '供应商' }, ...NAV_ITEMS.map(([id, , label]) => ({ id, label }))]
+const COMPACT_PAGES = APP_PAGES.map(([id, , label]) => ({ id, label }))
 const COMPACT_NAV_QUERY = '(max-width: 740px)'
 
 function host(hostname) {
@@ -58,9 +51,23 @@ function host(hostname) {
 function sameEndpoint(a, b) {
   return Boolean(a && b) && String(a).replace(/\/+$/, '') === String(b).replace(/\/+$/, '')
 }
+const EMPTY_MODEL_META = { inputModalities: ['text'], contextWindow: 0, maxOutputTokens: 0 }
+const MODALITY_LABELS = { text: '文本', image: '图像', audio: '音频', video: '视频', pdf: 'PDF' }
+function metaCardText(p) {
+  if (!p?.modelMeta) return ''
+  const meta = normalizeModelMeta(p.modelMeta)
+  const parts = []
+  if (meta.contextWindow > 0) parts.push('上下文 ' + formatTokenCount(meta.contextWindow))
+  if (meta.maxOutputTokens > 0) parts.push('输出 ' + formatTokenCount(meta.maxOutputTokens))
+  const modalities = meta.inputModalities.filter((item) => item !== 'text').map((item) => MODALITY_LABELS[item] || item)
+  if (modalities.length) parts.push('支持 ' + modalities.join('/'))
+  if (Array.isArray(p.customKv) && p.customKv.length) parts.push('KV ' + p.customKv.length + ' 项')
+  return parts.join(' · ')
+}
 function matchProvider(providers, current) {
   const matches = providers.filter(provider => sameEndpoint(provider.baseUrl, current.baseUrl))
-  return matches.find(provider => current.model && provider.model === current.model) || matches[0] || null
+  const target = stripOneMMarker(current.model || '')
+  return matches.find(provider => target && stripOneMMarker(provider.model || '') === target) || matches[0] || null
 }
 function fmtBytes(n) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'
@@ -72,15 +79,6 @@ function fmtDate(ms) {
   const d = new Date(ms)
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-function fmtAgo(ms) {
-  if (!ms) return '—'
-  const diff = Date.now() - ms
-  if (diff < 60_000) return '刚刚'
-  if (diff < 3_600_000) return Math.floor(diff / 60_000) + ' 分钟前'
-  if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + ' 小时前'
-  return Math.floor(diff / 86_400_000) + ' 天前'
-}
-
 /* —— 全局可变状态（latest-ref；渲染状态单独走 useState） —— */
 const state = {
   apps: [],
@@ -97,7 +95,6 @@ const state = {
   usageData: null,
   editProviderId: null,
   editMcpId: null,
-  latencyCache: new Map(),
   presetTag: '',
 }
 const tagFilters = new Map() // app → tag
@@ -125,32 +122,32 @@ export function App() {
   const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_NAV_QUERY).matches)
   const [providersTitle, setProvidersTitle] = useState('供应商')
   const [providersSub, setProvidersSub] = useState('')
-  const [summaryItems, setSummaryItems] = useState(null) // null = strip hidden
   const [tagChips, setTagChips] = useState([])
   const [providerCards, setProviderCards] = useState(null) // null = 加载中
   const [searchKw, setSearchKw] = useState('')
-  const [historyRows, setHistoryRows] = useState(null)
-  const [historySub, setHistorySub] = useState('最近 50 次切换记录，可一键回退')
   const [mcpRows, setMcpRows] = useState(null)
   const [sessionsView, setSessionsView] = useState({ mode: 'list', list: [], sub: '', error: null, detail: null })
   const [sessionSearch, setSessionSearch] = useState('')
+  const [sessionSelection, setSessionSelection] = useState(() => new Set())
+  const [deletingSessions, setDeletingSessions] = useState(false)
   const [usageView, setUsageView] = useState({ loading: false, sub: 'token / 请求 / 按日趋势 / 热力图', data: null, error: null })
-  const [backupsView, setBackupsView] = useState({ rows: null, sub: '切换前自动备份，保留最近 20 份' })
-  const [projectsRows, setProjectsRows] = useState(null)
   const [settings, setSettings] = useState({ ...PREFS_DEFAULTS })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toasts, setToasts] = useState([])
+  const plainSecretsRef = useRef(new Map())
   // 抽屉/弹层
   const [drawer, setDrawer] = useState({ open: false, title: '新建供应商' })
-  const [pf, setPf] = useState({ name: '', tags: '', baseurl: '', apikey: '', keyType: 'password', model: '', appsSel: new Set(['claude-code']), env: '', toml: '', universal: false, json: '', keyHint: '', testResult: '', formHint: '', presetChips: [] })
-  const [pfTab, setPfTab] = useState('form')
+  const [modelDropdownOpen, setModelDropdownOpen] = useState(false)
+  const modelComboRef = useRef(null)
+  const [pf, setPf] = useState({ name: '', tags: '', baseurl: '', apikey: '', keyType: 'password', model: '', modelDisplayName: '', modelMeta: { ...EMPTY_MODEL_META, inputModalities: ['text'] }, modelFetch: normalizeModelFetch(null), customKv: [], contextText: '', outputText: '', reasoningEffort: '', modelOptions: [], modelEntries: [], modelFetching: false, modelFetchMsg: '', appsSel: new Set(['claude-code']), keyHint: '', testResult: '', formHint: '', presetChips: [] })
   const [modalPresets, setModalPresets] = useState({ open: false, grid: [], source: '' })
   const [presetSearch, setPresetSearch] = useState('')
   const [presetTagFilter, setPresetTagFilter] = useState([])
-  const [modalMcp, setModalMcp] = useState({ open: false, title: '新建 MCP', tab: 'form', type: 'stdio', appsSel: new Set() })
+  const [modalMcp, setModalMcp] = useState({ open: false, title: '新建 MCP', tab: 'form', type: 'stdio' })
   const [modalDiff, setModalDiff] = useState(null)
   const [switching, setSwitching] = useState(false)
   const switchLock = useRef(false)
+  const dragActiveRef = useRef(false)
   const [modalMcpTpl, setModalMcpTpl] = useState(false)
   const [modalConfirm, setModalConfirm] = useState(null) // { title, text, hint, okText, danger, resolve }
   const drawerRef = useRef(null)
@@ -216,39 +213,15 @@ export function App() {
       showToast(meta.name + ' 未安装或未初始化，灰显不可操作', 'info')
       return
     }
+    if (state.currentApp === meta.id) return
     state.currentApp = meta.id
-    if (['providers', 'backups'].includes(state.page)) {
-      void refreshCurrentApp()
-    } else {
-      renderNavApps()
-      if (state.page === 'sessions') { state.sessionsCache = null; state.sessionDetail = null; void loadSessionsPage() }
-      if (state.page === 'usage') { state.usageData = null; void loadUsagePage() }
-    }
     renderNavApps()
+    // 每个应用都有自己的一套子页：切换应用时刷新当前子页的数据
+    if (state.page === 'providers') void refreshCurrentApp()
+    else if (state.page === 'mcp') void renderMcp()
+    else if (state.page === 'sessions') { state.sessionsCache = null; state.sessionDetail = null; setSessionSelection(new Set()); void loadSessionsPage() }
+    else if (state.page === 'usage') { state.usageData = null; void loadUsagePage() }
   }
-
-  const renderSummary = useCallback((all, current, liveCards = [], liveCurrent = null) => {
-    const list = all || sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(state.currentApp))
-    const cur = current !== undefined ? current : detectCurrentProviderSync(state.currentApp, list)
-    // 当前生效：自建供应商里和当前端点匹配的那个；配置是别处写的（如 magpie 网关）就显示配置里的名字
-    const items = []
-    items.push({ label: '当前生效', value: cur ? cur.name : liveCurrent?.name || '官方默认', accent: true })
-    items.push({ label: '已配置', value: String(list.length + liveCards.length) + ' 个供应商' })
-    let shared = 0
-    for (const p of list) {
-      const n = (p.apps || []).filter((a) => state.installed.has(a)).length
-      if (n > 1) shared++
-    }
-    items.push({ label: '多应用共用', value: shared ? String(shared) + ' 个供应商' : '无' })
-    const probe = cur?.baseUrl || liveCurrent?.baseUrl || ''
-    const lat = probe ? state.latencyCache.get(probe) : null
-    items.push({
-      label: '连通性',
-      value: lat ? (lat.ok ? lat.latency + ' ms' : '不可达') : '未测',
-      tone: lat ? (lat.ok ? 'ok' : 'danger') : '',
-    })
-    setSummaryItems(items)
-  }, [])
 
   async function ensureSnapshot(app) {
     if (!state.snapshots.has(app)) {
@@ -295,8 +268,8 @@ export function App() {
     const appName = APP_MAP[state.currentApp]?.name || state.currentApp
     setProvidersTitle(appName + ' · 供应商')
     const mode = APP_MAP[state.currentApp]?.mode
-    setProvidersSub(mode === 'additive' ? '共存式：多选添加 / 移除' : '切换式：单选启用')
-    await Promise.all([renderProviders(), loadBackups()])
+    setProvidersSub(mode === 'additive' ? '共存式：点击卡片添加 / 切换' : '切换式：点击卡片启用')
+    await renderProviders()
   }, [renderNavApps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderProviders = useCallback(async () => {
@@ -304,12 +277,11 @@ export function App() {
     if (!state.installed.has(app)) {
       setTagChips([])
       setProviderCards({ kind: 'guide', text: APP_MAP[app]?.name + ' 尚未安装或未初始化', hint: '首次运行该 CLI 后即可管理供应商。' })
-      renderSummary()
       return
     }
     await Promise.all([loadProviders(), ensureSnapshot(app), ensureLive(app)])
     const all = sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(app))
-    // 应用配置文件里已经配好的供应商（不属于插件供应商库，不能删改，只能查看、复制、测速）
+    // 应用配置文件里已经配好的供应商（不属于插件供应商库）
     const liveAll = liveToCards(app, state.live.get(app))
     // 当前生效：配置文件里被选中的那个端点。自建供应商里端点与它相同的就是当前使用
     const liveCurrent = liveAll.find((p) => p.current) || null
@@ -324,17 +296,15 @@ export function App() {
     if (all.length === 0 && liveCards.length === 0) {
       setTagChips([])
       setProviderCards({ kind: 'guide', text: '暂无供应商', hint: '从预设库添加，或新建自定义供应商。', actions: true })
-      renderSummary()
       return
     }
-    // 标签过滤 chips：自建供应商按自己的标签统计，现有配置统一归「现有配置」
+    // 标签过滤 chips：自建供应商按自己的标签统计；现有配置卡片不带标签
     const counts = new Map()
     for (const p of all) {
       const tags = tagsOf(p)
       if (!tags.length) counts.set('未分组', (counts.get('未分组') || 0) + 1)
       for (const t of tags) counts.set(t, (counts.get(t) || 0) + 1)
     }
-    if (liveCards.length) counts.set('现有配置', liveCards.length)
     const activeTag = tagFilters.get(app) || ''
     const chips = [{ label: '全部', on: !activeTag && !state._kw, tag: '' }]
     for (const [tag, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
@@ -343,11 +313,10 @@ export function App() {
     setTagChips(chips)
     const kw = (state._kw || '').trim().toLowerCase()
     const matchesKw = (p) => !kw || (p.name + ' ' + p.baseUrl + ' ' + p.model + ' ' + tagsOf(p).join(' ')).toLowerCase().includes(kw)
-    const shownLive = liveCards.filter((p) => (!activeTag || activeTag === '现有配置') && matchesKw(p))
-    let filtered = all.filter((p) => (!activeTag || tagsOf(p).includes(activeTag)) && matchesKw(p))
+    const shownLive = liveCards.filter((p) => !activeTag && matchesKw(p))
+    const filtered = all.filter((p) => (!activeTag || tagsOf(p).includes(activeTag)) && matchesKw(p))
     if (filtered.length === 0 && shownLive.length === 0) {
       setProviderCards({ kind: 'empty', text: '没有匹配的供应商' })
-      renderSummary(all, current, liveCards, liveCurrent)
       return
     }
     const mode = APP_MAP[app]?.mode
@@ -361,8 +330,7 @@ export function App() {
         ...ordered.map((p) => ({ p, isCurrent: current && current.id === p.id, mode })),
       ],
     })
-    renderSummary(all, current, liveCards, liveCurrent)
-  }, [renderSummary])
+  }, [])
 
   const changeProviderSearch = (value) => {
     state._kw = value
@@ -398,73 +366,74 @@ export function App() {
     } catch (e) { showToast(AErrMsg(e), 'error') }
   }
 
-  /** 现有配置 → 插件供应商：带入名称、端点、模型并打开编辑抽屉；密钥读不到，由用户自己填 */
-  function adoptLiveProvider(p) {
-    openProviderModal({
+  /** 编辑应用配置文件里的现有配置：带入名称、端点、模型，并按应用类型回读当前密钥 */
+  async function editLiveProvider(p) {
+    const app = state.currentApp
+    let apiKey = ''
+    let readFailed = false
+    try {
+      const res = await agentLiveKey(app, p.source || '')
+      apiKey = String(res?.apiKey || '')
+    } catch (e) {
+      readFailed = true
+    }
+    if (state.currentApp !== app) return
+    openProviderModal(null, {
       name: p.name,
       baseUrl: p.baseUrl,
       model: p.modelUnknown ? '' : p.model,
-      apps: [state.currentApp],
-      tags: ['现有配置'],
-    })
-    setPf((f) => ({
-      ...f,
-      formHint: p.hasKey
-        ? '已带入「' + p.name + '」的端点和模型。密钥不回读，填入后才能用它切换。'
-        : '已带入「' + p.name + '」的端点和模型，确认无误后保存。',
-    }))
+      apps: [app],
+      apiKey,
+    }, { title: '编辑供应商' })
+    const keyHint = apiKey
+      ? '已回显应用配置里的当前密钥；保存后转存到保险库'
+      : readFailed
+        ? '读取应用配置里的密钥失败，请手动填写'
+        : p.hasKey
+          ? '应用配置里的密钥是引用或来自环境变量，未能回读；请手动填写'
+          : '已带入「' + p.name + '」的端点和模型，配置里没有密钥'
+    const formHint = apiKey
+      ? '已带入「' + p.name + '」的端点、模型和密钥，确认无误后保存。'
+      : p.hasKey
+        ? '已带入「' + p.name + '」的端点和模型；密钥未回读，填入后才能保存。'
+        : '已带入「' + p.name + '」的端点和模型，确认无误后保存。'
+    setPf((f) => ({ ...f, apikey: apiKey, keyHint, formHint }))
   }
 
-  async function duplicateProvider(p) {
-    const copy = { ...p, id: '', name: p.name + ' 副本', isDefault: false }
-    // 原来这里没有 try：持久化失败会变成未处理的 rejection，用户点了「复制」毫无反馈，也没存上。
-    try {
-      await upsertProvider(copy)
-      showToast('已复制 ' + p.name, 'success')
-      await renderProviders()
-    } catch (e) {
-      showToast('复制失败：' + AErrMsg(e), 'error')
-    }
-  }
-
-  function providerMenuItems(p, isCurrent, mode) {
+  function providerMenuItems(p, isCurrent) {
     if (p.live) {
       return [
-        { key: 'copy', label: '复制为可切换供应商', onSelect: () => adoptLiveProvider(p) },
-        { key: 'test', label: '测速', onSelect: () => testProviderLatency(p) },
+        { key: 'edit', label: '编辑', onSelect: () => void editLiveProvider(p) },
+        { key: 'test', label: '测试', onSelect: () => testProviderLatency(p) },
       ]
     }
     return [
-      { key: 'switch', label: isCurrent ? '当前使用中' : mode === 'additive' ? '添加到应用' : '启用', disabled: isCurrent || switching, onSelect: () => switchProvider(p) },
       { key: 'edit', label: '编辑', onSelect: () => openProviderModal(p) },
-      { key: 'duplicate', label: '复制', onSelect: () => duplicateProvider(p) },
-      { key: 'test', label: '测速', onSelect: () => testProviderLatency(p) },
+      { key: 'test', label: '测试', onSelect: () => testProviderLatency(p) },
       { sep: true },
       { key: 'delete', label: '删除', danger: true, disabled: p.isDefault || isCurrent, onSelect: () => confirmDeleteProvider(p) },
     ]
   }
 
-  // 右键与可点击菜单共用逐项闭包，菜单打开后不会跟随另一张卡片。
-  function providerCardMenu(event, p, isCurrent, mode) {
+  // 右键菜单与卡片按钮共用闭包，菜单打开后不会跟随另一张卡片。
+  function providerCardMenu(event, p, isCurrent) {
     event.preventDefault()
-    const items = providerMenuItems(p, isCurrent, mode)
+    const items = providerMenuItems(p, isCurrent)
     window.PluginKit.openMenu(event, items, (key) => {
       const action = items.find((item) => item.key === key)
       if (action && !action.disabled) void action.onSelect?.()
     }, { align: 'end' })
   }
 
-  /* —— 切换流程：diff 预览 → 确认 → write → 历史记录 —— */
+  /* —— 切换流程：diff 预览 → 确认 → write —— */
   async function switchProvider(p) {
-    if (switchLock.current) return
+    if (switchLock.current || p?.live) return
     const trigger = document.activeElement
     switchLock.current = true
     setSwitching(true)
     const app = state.currentApp
     try {
       const targetApps = p.universal && Array.isArray(p.apps) && p.apps.length > 1 ? p.apps.filter((a) => state.installed.has(a)) : [app]
-      const beforeStates = new Map()
-      for (const target of targetApps) beforeStates.set(target, await readCurrentState(target))
       const diffs = []
       for (const target of targetApps) {
         const snap = await ensureSnapshot(target)
@@ -477,7 +446,7 @@ export function App() {
         const confirmed = await new Promise(resolve => setModalDiff({ diffs, trigger, resolve }))
         if (!confirmed) return
       }
-      await applyDiffs(diffs, beforeStates)
+      await applyDiffs(diffs)
     } catch (e) {
       showToast('切换失败：' + AErrMsg(e), 'error')
     } finally {
@@ -487,7 +456,7 @@ export function App() {
     }
   }
 
-  async function applyDiffs(diffs, beforeStates) {
+  async function applyDiffs(diffs) {
     const failures = []
     const written = []
     for (const { app, provider } of diffs) {
@@ -500,19 +469,11 @@ export function App() {
       }
     }
     const provider = diffs[0].provider
-    if (written.length) {
-      try {
-        await recordHistory(provider, beforeStates.get(written[0]), written)
-      } catch (error) {
-        logWarn('history', `切换历史写入失败：${errorText(error)}（回退将缺少该条记录）`)
-        showToast('切换历史未保存，无法从历史记录回退本次切换。', 'error')
-      }
-    }
     if (failures.length) {
       const status = written.length ? `已切换 ${written.length} 个应用，其余切换失败` : '切换失败'
       showToast(`${status}：${failures.join('；')}`, 'error')
     } else {
-      showToast(`已切换到 ${provider.name}（已自动备份）`, 'success')
+      showToast(`已切换到 ${provider.name}`, 'success')
       ANotify('供应商切换', `已切换到 ${provider.name}`)
     }
     await renderProviders()
@@ -520,11 +481,13 @@ export function App() {
 
   /* ================ 编辑抽屉 ================ */
   function openDrawer() {
+    setModelDropdownOpen(false)
     setDrawer((d) => ({ ...d, open: true }))
     requestAnimationFrame(() => drawerRef.current?.classList.add('open'))
     setTimeout(() => document.getElementById('pf-name')?.focus(), 120)
   }
   function closeDrawer() {
+    setModelDropdownOpen(false)
     const d = drawerRef.current
     if (!d || !drawer.open) return
     d.classList.remove('open')
@@ -535,21 +498,27 @@ export function App() {
 
   function fillProviderForm(p) {
     const selected = new Set(p.apps && p.apps.length ? p.apps : [state.currentApp])
+    const hasMeta = Boolean(p.modelMeta)
+    const meta = hasMeta ? normalizeModelMeta(p.modelMeta) : { ...EMPTY_MODEL_META, inputModalities: ['text'] }
     setPf({
       name: p.name || '',
       tags: tagsOf(p).join(', '),
       baseurl: p.baseUrl || '',
-      apikey: '',
+      apikey: p.apiKey || '',
       keyType: 'password',
       model: p.model || '',
+      modelDisplayName: p.modelDisplayName || '',
+      modelMeta: meta,
+      modelFetch: normalizeModelFetch(p.modelFetch),
+      customKv: normalizeCustomKv(p.customKv),
+      contextText: hasMeta ? tokenInputValue(meta.contextWindow) : '',
+      outputText: hasMeta ? tokenInputValue(meta.maxOutputTokens) : '',
+      reasoningEffort: p.reasoningEffort || '',
+      modelOptions: [],
+      modelEntries: [],
+      modelFetching: false,
+      modelFetchMsg: '',
       appsSel: selected,
-      env: p.extraEnv ? JSON.stringify(p.extraEnv, null, 2) : '',
-      toml: p.tomlExtra ? JSON.stringify(p.tomlExtra, null, 2) : '',
-      universal: Boolean(p.universal),
-      json: JSON.stringify({
-        name: p.name || '', tag: tagsOf(p)[0] || '', tags: tagsOf(p), baseUrl: p.baseUrl || '',
-        model: p.model || '', apps: [...selected], universal: Boolean(p.universal),
-      }, null, 2),
       keyHint: p.secretRef ? '已存密钥（保险库引用），留空则保持不变' : '密钥将存入保险库（vault），配置导出默认脱敏',
       testResult: '',
       formHint: '',
@@ -557,10 +526,10 @@ export function App() {
     })
   }
 
-  function openProviderModal(existing, presetInit) {
+  function openProviderModal(existing, presetInit, options = {}) {
     state.editProviderId = existing?.id || null
     const p = existing || presetInit || {}
-    setDrawer({ open: false, title: existing ? '编辑供应商' : '新建供应商' })
+    setDrawer({ open: false, title: options.title || (existing ? '编辑供应商' : '新建供应商') })
     fillProviderForm(p)
     // 抽屉顶部「从模板开始」chips
     const app = state.currentApp
@@ -576,50 +545,108 @@ export function App() {
       },
     }))
     setPf((f) => ({ ...f, presetChips: chips, formHint: presetInit && !existing ? '已从预设库带入「' + presetInit.name + '」' : f.formHint }))
-    setPfTab('form')
     openDrawer()
   }
 
-  async function saveProviderModal() {
-    const isJsonTab = pfTab === 'json'
-    let base
-    if (isJsonTab) {
-      try {
-        base = JSON.parse(pf.json)
-      } catch (e) {
-        showToast('JSON 源码解析失败：' + AErrMsg(e), 'error')
-        return
-      }
-    } else {
-      base = {
-        name: pf.name.trim(),
-        tags: pf.tags.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
-        baseUrl: pf.baseurl.trim(),
-        model: pf.model.trim(),
-      }
-      if (!base.name) { showToast('名称必填', 'error'); return }
+  function applyFetchedModel(entry) {
+    if (!entry) return
+    const picked = metaFromFetchedEntry(entry, entry.id)
+    setPf((f) => ({
+      ...f,
+      model: entry.id,
+      modelDisplayName: picked.displayName || f.modelDisplayName,
+      modelMeta: picked.modelMeta,
+      contextText: tokenInputValue(picked.modelMeta.contextWindow),
+      outputText: tokenInputValue(picked.modelMeta.maxOutputTokens),
+    }))
+  }
+
+  async function fetchProviderModels() {
+    const url = pf.baseurl.trim()
+    const customUrl = String(pf.modelFetch?.modelsUrl || '').trim()
+    if (!url && !customUrl) { showToast('先填写 Base URL 或模型列表 URL', 'info'); return }
+    if (pf.modelFetching) return
+    const key = pf.apikey.trim() || (state.editProviderId ? plainSecretsRef.current.get(state.editProviderId) || '' : '')
+    setPf((f) => ({ ...f, modelFetching: true, modelFetchMsg: '正在拉取模型列表…' }))
+    let res
+    try {
+      res = await fetchModels(url, key, pf.modelFetch)
+    } catch (error) {
+      res = { models: [], entries: [], url: '', error: AErrMsg(error) }
     }
-    const apps = isJsonTab ? (Array.isArray(base.apps) ? base.apps : [state.currentApp]) : [...pf.appsSel]
-    const tags = Array.isArray(base.tags) && base.tags.length ? base.tags.map((s) => String(s).trim()).filter(Boolean) : []
+    if (res.error) {
+      setPf((f) => ({ ...f, modelFetching: false, modelOptions: [], modelEntries: [], modelFetchMsg: '拉取失败：' + res.error }))
+      return
+    }
+    const entries = Array.isArray(res.entries) && res.entries.length
+      ? res.entries
+      : (Array.isArray(res.models) ? res.models : []).map((id) => ({ id }))
+    setPf((f) => {
+      const next = {
+        ...f,
+        modelFetching: false,
+        modelEntries: entries,
+        modelOptions: entries.map((entry) => entry.id),
+        modelFetchMsg: entries.length
+          ? `从 ${host(res.url || url)} 获取 ${entries.length} 个模型${key ? '' : '（未填 API Key）'}`
+          : '接口返回了空模型列表',
+      }
+      if (!f.model && entries[0]) {
+        const picked = metaFromFetchedEntry(entries[0], entries[0].id)
+        return {
+          ...next,
+          model: entries[0].id,
+          modelDisplayName: picked.displayName || f.modelDisplayName,
+          modelMeta: picked.modelMeta,
+          contextText: tokenInputValue(picked.modelMeta.contextWindow),
+          outputText: tokenInputValue(picked.modelMeta.maxOutputTokens),
+        }
+      }
+      return next
+    })
+  }
+
+  async function saveProviderModal() {
+    const base = {
+      name: pf.name.trim(),
+      tags: pf.tags.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      baseUrl: pf.baseurl.trim(),
+      model: pf.model.trim(),
+      reasoningEffort: pf.reasoningEffort || '',
+    }
+    if (!base.name) { showToast('名称必填', 'error'); return }
+    const contextParsed = parseTokenCount(pf.contextText ?? '')
+    const outputParsed = parseTokenCount(pf.outputText ?? '')
+    if (contextParsed === null) { showToast('上下文窗口格式无效：支持 1M / 256K / 原始数字', 'error'); return }
+    if (outputParsed === null) { showToast('最大输出格式无效：支持 128K / 356K / 原始数字', 'error'); return }
+    const meta = normalizeModelMeta({
+      ...(pf.modelMeta || EMPTY_MODEL_META),
+      contextWindow: contextParsed,
+      maxOutputTokens: outputParsed,
+    })
+    const apps = [...pf.appsSel]
+    if (!apps.length) apps.push(state.currentApp)
+    const old = state.editProviderId ? (await loadProviders()).find((x) => x.id === state.editProviderId) : null
     const item = {
       id: state.editProviderId || '',
-      name: String(base.name || '').trim(),
-      tag: tags[0] || '',
-      tags,
-      baseUrl: String(base.baseUrl || '').trim(),
-      model: String(base.model || '').trim(),
+      name: base.name,
+      tag: base.tags[0] || '',
+      tags: base.tags,
+      baseUrl: base.baseUrl,
+      model: base.model,
+      modelDisplayName: String(pf.modelDisplayName || '').trim(),
+      modelMeta: meta,
+      reasoningEffort: base.reasoningEffort,
       apps,
-      universal: isJsonTab ? Boolean(base.universal) : pf.universal,
+      universal: Boolean(old?.universal),
     }
-    if (!isJsonTab) {
-      try {
-        if (pf.env.trim()) item.extraEnv = JSON.parse(pf.env)
-        if (pf.toml.trim()) item.tomlExtra = JSON.parse(pf.toml)
-      } catch (e) {
-        showToast('高级片段 JSON 解析失败：' + AErrMsg(e), 'error')
-        return
-      }
-    }
+    const fetchCfg = compactModelFetch(pf.modelFetch)
+    if (fetchCfg) item.modelFetch = fetchCfg
+    const customKv = normalizeCustomKv(pf.customKv)
+    if (customKv.length) item.customKv = customKv
+    if (old?.extraEnv) item.extraEnv = old.extraEnv
+    if (old?.tomlExtra) item.tomlExtra = old.tomlExtra
+    if (old?.quotaEndpoint) item.quotaEndpoint = old.quotaEndpoint
     const keyInput = pf.apikey.trim()
     if (keyInput) {
       try {
@@ -630,55 +657,47 @@ export function App() {
         showToast('密钥保存失败：' + AErrMsg(e), 'error')
       }
     }
-    if (state.editProviderId) {
-      const providers = await loadProviders()
-      const old = providers.find((x) => x.id === state.editProviderId)
-      if (old) {
-        if (!item.secretRef) item.secretRef = old.secretRef
-        item.isDefault = old.isDefault
-        item.plainSecret = item.plainSecret || old.plainSecret
-      }
+    if (old) {
+      if (!item.secretRef) item.secretRef = old.secretRef
+      item.isDefault = old.isDefault
+      item.plainSecret = item.plainSecret || old.plainSecret
     }
     const plain = item.plainSecret
     delete item.plainSecret
     await upsertProvider(item)
     item.plainSecret = plain
+    if (plain) plainSecretsRef.current.set(item.id, plain)
     closeDrawer()
     showToast('已保存 ' + item.name, 'success')
     await renderProviders()
   }
 
-  /* ================ 测速 ================ */
+  /* ================ 测试 ================ */
   async function testFromDrawer() {
     const url = pf.baseurl.trim()
     if (!url) { showToast('先填写 Base URL', 'info'); return }
-    setPf((f) => ({ ...f, testResult: '测速中…' }))
+    setPf((f) => ({ ...f, testResult: '测试中…' }))
     const r = await testEndpoint(url)
     if (r.ok) {
       setPf((f) => ({ ...f, testResult: `可达 · ${r.latency}ms · HTTP ${r.status}` }))
-      state.latencyCache.set(url, { ok: true, latency: r.latency, status: r.status, ts: Date.now() })
       showToast(`可达 · ${r.latency}ms · HTTP ${r.status}`, 'success')
     } else {
       setPf((f) => ({ ...f, testResult: '不可达：' + r.error }))
       showToast('不可达：' + r.error, 'error')
     }
-    if (state.page === 'providers') renderSummary()
   }
 
-  /** 卡片右键「测速」：对供应商 Base URL 探测一次并回写摘要条 */
+  /** 卡片「测试」：对供应商 Base URL 探测一次 */
   async function testProviderLatency(p) {
     const url = (p.baseUrl || '').trim()
-    if (!url) { showToast('该供应商使用官方默认端点，无需测速', 'info'); return }
-    showToast('测速中…', 'info')
+    if (!url) { showToast('该供应商使用官方默认端点，无需测试', 'info'); return }
+    showToast('测试中…', 'info')
     const r = await testEndpoint(url)
     if (r.ok) {
-      state.latencyCache.set(url, { ok: true, latency: r.latency, status: r.status, ts: Date.now() })
       showToast(`${p.name} 可达 · ${r.latency}ms · HTTP ${r.status}`, 'success')
     } else {
-      state.latencyCache.set(url, { ok: false, ts: Date.now() })
       showToast(`${p.name} 不可达：${r.error}`, 'error')
     }
-    renderSummary()
   }
 
   /* ================ 预设库 ================ */
@@ -742,88 +761,43 @@ export function App() {
     })
   }
 
-  /* ================ 全量快照（备份页） ================ */
-  async function exportSnapshot() {
-    try {
-      const payload = await exportSnapshotAll()
-      const r = await saveTextFile({
-        defaultName: 'ccswitch-full-backup.json',
-        filename: 'ccswitch-full-backup.json',
-        content: JSON.stringify(payload, null, 2),
-      })
-      if (r) showToast('全量导出成功（不含密钥明文）', 'success')
-    } catch (e) { showToast('导出失败：' + AErrMsg(e), 'error') }
-  }
-
-  function importSnapshotModal() {
-    openTextPromptModal({
-      title: '从 JSON 恢复',
-      placeholder: '粘贴「导出全量 JSON」的内容（也兼容旧的供应商导出格式）',
-      okText: '恢复',
-      mergeCheck: true,
-      onSubmit: async (data, close, merge) => {
-        try {
-          const parsed = JSON.parse(data)
-          if (!merge) {
-            const ok = await confirmDialog({
-              title: '覆盖恢复',
-              text: '覆盖模式将清空当前的供应商 / MCP / 项目预设再写入快照内容。',
-              hint: '建议先「导出全量 JSON」留一份当前状态。',
-              okText: '覆盖恢复',
-              danger: true,
-            })
-            if (!ok) return
-          }
-          const res = await importSnapshotAll(parsed, { merge })
-          resetMcpCache()
-          resetProviderCache()
-          close()
-          showToast(`恢复完成（${res.mode}）：供应商 +${res.providers.added ?? 0}，MCP ${res.mcp}，项目 ${res.projects}`, 'success')
-          await renderProviders()
-        } catch (e) { showToast('恢复失败：' + AErrMsg(e), 'error') }
-      },
-    })
-  }
-
   // 动态文本导入弹层（原 h() 动态构建的 modal，等价 React 态）
   const [promptModal, setPromptModal] = useState(null)
   function openTextPromptModal({ title, placeholder, okText, onSubmit, mergeCheck }) {
     setPromptModal({ title, placeholder, okText, onSubmit, mergeCheck, value: '', merge: false })
   }
 
-  /* ================ 切换历史页 ================ */
-  const loadHistoryPage = useCallback(async () => {
-    const list = await loadHistory()
-    setHistorySub(`最近 ${HISTORY_LIMIT} 次切换记录，可一键回退 · 当前共 ${list.length} 条`)
-    if (list.length === 0) {
-      setHistoryRows({ kind: 'guide', text: '暂无切换记录', hint: '切换供应商后会保留可回退的记录。' })
-      return
-    }
-    setHistoryRows({ kind: 'list', list })
-  }, [])
-
-  /* ================ MCP 页 ================ */
+  /* ================ MCP 页（读取当前应用自己的 MCP 配置） ================ */
   const renderMcp = useCallback(async () => {
-    const entries = await loadMcp()
-    if (entries.length === 0) {
-      setMcpRows({ kind: 'guide', text: '暂无 MCP 服务器', hint: '从模板添加、导入已有配置，或新建服务器。' })
+    const app = state.currentApp
+    const appName = APP_MAP[app]?.name || app
+    if (!state.installed.has(app)) {
+      setMcpRows({ kind: 'guide', text: `${appName} 尚未安装或未初始化`, hint: '首次运行该应用后即可读取其 MCP 配置。' })
       return
     }
-    setMcpRows({ kind: 'list', entries })
+    setMcpRows(null)
+    try {
+      const entries = await readAppMcp(app)
+      if (state.currentApp !== app || state.page !== 'mcp') return
+      if (entries.length === 0) {
+        setMcpRows({ kind: 'guide', text: '暂无 MCP 服务器', hint: `从模板添加，或新建服务器；将写入 ${appName} 自己的配置文件。` })
+        return
+      }
+      setMcpRows({ kind: 'list', app, entries })
+    } catch (e) {
+      if (state.currentApp !== app) return
+      setMcpRows({ kind: 'error', text: '无法读取 MCP 配置', hint: AErrMsg(e) })
+    }
   }, [])
 
   function openMcpModal(existing, tplInit) {
     state.editMcpId = existing?.id || null
     const spec = existing?.spec || tplInit?.spec || { type: 'stdio' }
-    const selected = new Set(Object.keys(existing?.apps || {}).filter((k) => existing.apps[k]))
-    if (!existing && !tplInit) selected.add(state.currentApp)
-    if (tplInit) selected.add(state.currentApp)
     setModalMcp({
       open: true,
       title: existing ? '编辑 MCP' : tplInit ? `添加模板：${tplInit.name}` : '新建 MCP',
       tab: 'form',
-      type: spec.type === 'http' ? 'http' : 'stdio',
-      appsSel: selected,
+      type: spec.type === 'http' || spec.type === 'sse' ? 'http' : 'stdio',
       id: existing?.id || tplInit?.id || '',
       command: spec.command || '',
       args: Array.isArray(spec.args) ? spec.args.join(' ') : '',
@@ -831,29 +805,27 @@ export function App() {
       headers: spec.headers ? JSON.stringify(spec.headers) : '',
       env: spec.env ? JSON.stringify(spec.env) : '',
       json: JSON.stringify(spec, null, 2),
+      hasSecret: Boolean(existing?.hasSecret),
     })
   }
 
   async function deleteMcpEntry(entry) {
+    const app = state.currentApp
+    const appName = APP_MAP[app]?.name || app
     const ok = await confirmDialog({
       title: '删除 MCP',
-      text: `删除 MCP「${entry.id}」？`,
-      hint: '将从所有已启用应用的配置文件中同步移除。',
+      text: `从 ${appName} 删除 MCP「${entry.id}」？`,
+      hint: '只修改该应用自己的 MCP 配置，其他条目和其他应用不受影响。',
       okText: '删除',
       danger: true,
     })
     if (!ok) return
-    await removeMcp(entry.id)
-    // 面板里已删掉，但应用配置文件里可能还留着。同步失败必须说出来，
-    // 否则两边长期不一致，用户以为删干净了。
-    const failedApps = []
-    for (const appId of Object.keys(entry.apps || {})) {
-      if (entry.apps[appId] && state.installed.has(appId)) {
-        try { await syncToApp(appId) }
-        catch (e) { failedApps.push(`${appId}: ${AErrMsg(e)}`) }
-      }
+    try {
+      await writeAppMcp(app, { remove: [entry.id] })
+      showToast(`已从 ${appName} 删除 ${entry.id}`, 'success')
+    } catch (e) {
+      showToast('删除失败：' + AErrMsg(e), 'error')
     }
-    if (failedApps.length) showToast(`已从面板删除，但写入应用配置失败（${failedApps.join('；')}）`, 'error')
     await renderMcp()
   }
 
@@ -876,6 +848,8 @@ export function App() {
   }
 
   async function saveMcpModal() {
+    const app = state.currentApp
+    const appName = APP_MAP[app]?.name || app
     const isJson = modalMcp.tab === 'json'
     const id = modalMcp.id.trim()
     if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
@@ -904,25 +878,21 @@ export function App() {
         }
       }
     }
-    const apps = {}
-    for (const appId of modalMcp.appsSel) apps[appId] = true
-    const entry = { id, name: id, spec, apps }
-    await upsertMcp(entry)
-    let synced = 0
-    for (const appId of Object.keys(apps)) {
-      if (!state.installed.has(appId)) continue
-      try { await syncToApp(appId); synced++ } catch (e) {
-        showToast(APP_MAP[appId]?.name + ' 同步失败：' + AErrMsg(e), 'error')
-      }
+    try {
+      const remove = state.editMcpId && state.editMcpId !== id ? [state.editMcpId] : []
+      await writeAppMcp(app, { put: { [id]: spec }, remove })
+      setModalMcp((m) => ({ ...m, open: false }))
+      showToast(`已写入 ${appName} 的 MCP 配置：${id}`, 'success')
+      await renderMcp()
+    } catch (e) {
+      showToast('保存失败：' + AErrMsg(e), 'error')
     }
-    setModalMcp((m) => ({ ...m, open: false }))
-    showToast(`已保存 ${id}，同步 ${synced} 个应用`, 'success')
-    await renderMcp()
   }
 
   /* ================ 会话页 ================ */
   const loadSessionsPage = useCallback(async () => {
     const app = state.currentApp
+    setSessionSelection(new Set())
     setSessionsView({ mode: 'list', list: [], sub: '', error: null, loading: true })
     try {
       if (!state.sessionsCache || state.sessionListApp !== app) {
@@ -946,7 +916,53 @@ export function App() {
   const changeSessionSearch = (value) => {
     state._sessionKw = value
     setSessionSearch(value)
+    setSessionSelection(new Set())
     if (!state.sessionDetail && state.sessionsCache) renderSessionList()
+  }
+
+  function toggleSessionSelection(s, checked) {
+    setSessionSelection((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(s.file)
+      else next.delete(s.file)
+      return next
+    })
+  }
+
+  function toggleAllSessions(list, checked) {
+    setSessionSelection((prev) => {
+      const next = new Set(prev)
+      for (const s of list) {
+        if (checked) next.add(s.file)
+        else next.delete(s.file)
+      }
+      return next
+    })
+  }
+
+  async function deleteSelectedSessions(files = [...sessionSelection]) {
+    if (!files.length || deletingSessions) return
+    const ok = await confirmDialog({
+      title: '删除会话',
+      text: `确定删除选中的 ${files.length} 个会话？`,
+      hint: '只删除当前应用白名单会话目录中的选中文件，删除后不可恢复。',
+      okText: '删除',
+      danger: true,
+    })
+    if (!ok) return
+    setDeletingSessions(true)
+    try {
+      const res = await removeSessions(state.currentApp, files)
+      state.sessionsCache = null
+      state.sessionDetail = null
+      setSessionSelection(new Set())
+      showToast(`已删除 ${res?.deleted?.length ?? files.length} 个会话`, 'success')
+      await loadSessionsPage()
+    } catch (e) {
+      showToast('删除失败：' + AErrMsg(e), 'error')
+    } finally {
+      setDeletingSessions(false)
+    }
   }
 
   async function openSessionDetail(s) {
@@ -1002,61 +1018,12 @@ export function App() {
     return () => { cancelAnimationFrame(raf); ro?.disconnect() }
   }, [page, usageView.data])
 
-  /* ================ 备份页 ================ */
-  const loadBackups = useCallback(async () => {
-    if (state.page !== 'backups') return
-    const app = state.currentApp
-    setBackupsView({ rows: null, sub: APP_MAP[app]?.name + ' · 切换前自动备份，保留最近 20 份' })
-    try {
-      const backups = await agentBackups(app)
-      setBackupsView({ rows: backups, sub: APP_MAP[app]?.name + ' · 切换前自动备份，保留最近 20 份' })
-    } catch (e) {
-      setBackupsView({ rows: { error: AErrMsg(e) }, sub: '' })
-    }
-  }, [])
-
-  /* ================ 项目预设页 ================ */
-  const renderProjects = useCallback(async () => {
-    const projects = (await storageGet(PROJECTS_KEY, [])) || []
-    if (projects.length === 0) {
-      setProjectsRows({ kind: 'guide', text: '暂无项目预设', hint: '可将当前的供应商和 MCP 配置保存为项目预设。' })
-      return
-    }
-    setProjectsRows({ kind: 'list', projects })
-  }, [])
-
-  async function saveCurrentProject() {
-    const name = await promptDialog({ title: '项目预设名称：' })
-    if (!name) return
-    const providers = sortedProviders()
-    const currentId = state.currentProvider.get(state.currentApp)
-    const current = providers.find((p) => p.id === currentId) || null
-    const mcpEntries = await loadMcp()
-    const proj = {
-      id: 'j' + Date.now().toString(36),
-      name,
-      app: state.currentApp,
-      providerName: current?.name || null,
-      provider: current,
-      mcpIds: mcpEntries.filter((e) => e.apps?.[state.currentApp]).map((e) => e.id),
-      savedAt: Date.now(),
-    }
-    const projects = (await storageGet(PROJECTS_KEY, [])) || []
-    projects.unshift(proj)
-    await storageSet(PROJECTS_KEY, projects)
-    showToast('已保存项目预设', 'success')
-    await renderProjects()
-  }
-
   /* ================ 页面路由 ================ */
   const PAGE_LOADERS = {
     providers: refreshCurrentApp,
-    history: loadHistoryPage,
     mcp: renderMcp,
     sessions: loadSessionsPage,
     usage: loadUsagePage,
-    backups: () => loadBackups(),
-    projects: renderProjects,
   }
 
   const navigate = useCallback((next) => {
@@ -1064,7 +1031,7 @@ export function App() {
     setPage(next)
     const loader = PAGE_LOADERS[next]
     if (loader) Promise.resolve(loader()).catch((e) => console.warn('[ccswitch] page load:', e))
-  }, [loadBackups, loadHistoryPage, loadSessionsPage, loadUsagePage, refreshCurrentApp, renderMcp, renderProjects]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadSessionsPage, loadUsagePage, refreshCurrentApp, renderMcp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   navigationRef.current = { navApps, page, onNavApp, navigate }
   useEffect(() => {
@@ -1081,10 +1048,9 @@ export function App() {
     const flyout = window.PluginKit.hoverFlyout(anchor, () => {
       const current = navigationRef.current
       return [
-        { key: 'page:providers', label: '供应商', checked: current.page === 'providers' },
         ...current.navApps.map((app) => ({ key: 'app:' + app.id, label: app.name, disabled: !app.installed, checked: app.current })),
         'sep',
-        ...NAV_ITEMS.map(([id, , label]) => ({ key: 'page:' + id, label, checked: current.page === id })),
+        ...APP_PAGES.map(([id, , label]) => ({ key: 'page:' + id, label, checked: current.page === id })),
       ]
     }, {
       enabled: () => (navRef.current?.getBoundingClientRect().width || Infinity) <= 60,
@@ -1225,17 +1191,29 @@ export function App() {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Esc 关抽屉
+  // Esc 先关模型下拉，再关抽屉
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape' && !e.isComposing && drawer.open) { e.preventDefault(); closeDrawer() }
+      if (e.key !== 'Escape' || e.isComposing || !drawer.open) return
+      e.preventDefault()
+      if (modelDropdownOpen) { setModelDropdownOpen(false); return }
+      closeDrawer()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawer.open]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drawer.open, modelDropdownOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 点击模型组合框外部时收起下拉
+  useEffect(() => {
+    if (!modelDropdownOpen) return
+    const onDown = (e) => {
+      if (!modelComboRef.current?.contains(e.target)) setModelDropdownOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [modelDropdownOpen])
 
   /* ============ 渲染（DOM 结构 / 类名与原 index.html 一致） ============ */
-  const navItems = NAV_ITEMS
   const filterProviders = async () => {
     const value = await promptDialog({ title: '筛选供应商', description: '按名称、端点、模型或标签筛选。留空可清除关键词。', defaultValue: searchKw, okText: '应用' })
     if (value !== null) changeProviderSearch(value)
@@ -1257,26 +1235,8 @@ export function App() {
       { key: 'import', label: '导入供应商', onSelect: importProvidersModal },
       { key: 'export', label: '导出供应商', onSelect: exportProviders },
     ],
-    history: [
-      { key: 'refresh', label: '刷新切换历史', onSelect: () => void loadHistoryPage() },
-      { key: 'clear', label: '清空切换历史', danger: true, onSelect: async () => {
-        const ok = await confirmDialog({
-          title: '清空切换历史', text: '清空全部切换记录？回退入口将一并消失。', okText: '清空', danger: true,
-        })
-        if (!ok) return
-        await clearHistory()
-        showToast('已清空切换历史', 'success')
-        await loadHistoryPage()
-      } },
-    ],
     mcp: [
-      { key: 'import-app', label: '导入现有', onSelect: async () => {
-        try {
-          const result = await importFromApp(state.currentApp)
-          showToast(`从 ${APP_MAP[state.currentApp]?.name} 导入 ${result.added} 个 MCP（共发现 ${result.total}）`, 'success')
-          await renderMcp()
-        } catch (error) { showToast('导入失败：' + AErrMsg(error), 'error') }
-      } },
+      { key: 'refresh', label: '刷新该应用的 MCP', onSelect: () => void renderMcp() },
       { key: 'template', label: '从模板添加', onSelect: () => setModalMcpTpl(true) },
     ],
     sessions: [
@@ -1284,16 +1244,10 @@ export function App() {
       ...((quick || compact) && sessionSearch ? [{ key: 'clear', label: '清除关键词', onSelect: () => changeSessionSearch('') }] : []),
       ...(sessionDetail ? [{ key: 'export', label: '导出 Markdown', onSelect: exportSessionMd }] : []),
     ],
-    backups: [
-      { key: 'refresh', label: '刷新快照', onSelect: () => void loadBackups() },
-      { key: 'export-all', label: '导出全量 JSON', onSelect: exportSnapshot },
-      { key: 'import-all', label: '从 JSON 恢复', onSelect: importSnapshotModal },
-    ],
   }
   const compactPrimary = {
     providers: { label: '新建供应商', text: '新建', onClick: () => openProviderModal(null) },
     mcp: { label: '新建 MCP', text: '新建', onClick: () => openMcpModal(null) },
-    projects: { label: '保存当前为项目预设', text: '保存预设', onClick: saveCurrentProject },
   }[page]
 
   const renderProviderGrid = () => {
@@ -1317,7 +1271,7 @@ export function App() {
     )
     return (
       <div className="grid">
-        {providerCards.cards.map(({ p, isCurrent, mode }) => (
+        {providerCards.cards.map(({ p, isCurrent }) => (
           <div
             key={p.id}
             className={'card provider-card' + (isCurrent ? ' current' : '') + (p.live ? ' is-live' : '')}
@@ -1327,9 +1281,21 @@ export function App() {
             role="group"
             aria-label={p.name + (isCurrent ? '（当前使用）' : '')}
             data-row-actions
-            onContextMenu={(e) => providerCardMenu(e, p, isCurrent, mode)}
-            onDragStart={p.live ? undefined : (e) => { e.currentTarget.classList.add('dragging'); e.dataTransfer.setData('text/plain', 'reorder:' + p.id) }}
-            onDragEnd={p.live ? undefined : (e) => e.currentTarget.classList.remove('dragging')}
+            onClick={(e) => {
+              if (p.live || isCurrent || switching || dragActiveRef.current) return
+              if (e.target.closest('button, input, select, textarea, a')) return
+              void switchProvider(p)
+            }}
+            onContextMenu={(e) => providerCardMenu(e, p, isCurrent)}
+            onDragStart={p.live ? undefined : (e) => {
+              dragActiveRef.current = true
+              e.currentTarget.classList.add('dragging')
+              e.dataTransfer.setData('text/plain', 'reorder:' + p.id)
+            }}
+            onDragEnd={p.live ? undefined : (e) => {
+              e.currentTarget.classList.remove('dragging')
+              setTimeout(() => { dragActiveRef.current = false }, 0)
+            }}
             onDragOver={p.live ? undefined : (e) => { e.preventDefault(); e.currentTarget.classList.add('drop-before') }}
             onDragLeave={p.live ? undefined : (e) => e.currentTarget.classList.remove('drop-before')}
             onDrop={p.live ? undefined : async (e) => {
@@ -1341,7 +1307,11 @@ export function App() {
                 await renderProviders()
               }
             }}
-            onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (p.live) adoptLiveProvider(p); else openProviderModal(p) } }}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget || e.isComposing || e.key !== 'Enter') return
+              e.preventDefault()
+              if (!p.live && !isCurrent && !switching) void switchProvider(p)
+            }}
           >
             <div className="card-row">
               {p.live ? <span className="drag-handle" title="来自应用配置文件" aria-hidden="true">◈</span> : <span className="drag-handle" title="拖拽排序">⠿</span>}
@@ -1356,34 +1326,43 @@ export function App() {
             </div>
             <div className="card-row">
               <span className="k">模型</span>
-              <span className="v" title={p.model || '默认'}>{p.model || (p.modelUnknown ? '未单独设置' : '默认')}</span>
+              <span className="v" title={(p.model || '默认') + (p.modelDisplayName ? ' · ' + p.modelDisplayName : '')}>
+                {p.model || (p.modelUnknown ? '未单独设置' : '默认')}
+                {p.modelDisplayName && p.modelDisplayName !== p.model ? <span className="model-display-name">{' · ' + p.modelDisplayName}</span> : null}
+              </span>
             </div>
+            {metaCardText(p) && (
+              <div className="card-row">
+                <span className="k">参数</span>
+                <span className="v" title={metaCardText(p)}>{metaCardText(p)}</span>
+              </div>
+            )}
+            {p.reasoningEffort && (
+              <div className="card-row">
+                <span className="k">思考</span>
+                <span className="v" title={p.reasoningEffort}>{p.reasoningEffort}</span>
+              </div>
+            )}
             {tagsOf(p).length > 0 && (
               <div className="card-row tag-row">
                 {tagsOf(p).map((t) => <span className="tag" key={t}>{t}</span>)}
               </div>
             )}
             <div className="card-actions">
-              {p.live ? (
-                <>
-                  <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => adoptLiveProvider(p)}>复制为可切换</button>
-                  <button className="pk-btn pk-btn-sm" onClick={() => testProviderLatency(p)}>测速</button>
-                  <span className="pk-row-actions">
-                    <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={providerMenuItems(p, isCurrent, mode)} />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <button
-                    className={'pk-btn pk-btn-sm' + (isCurrent ? '' : ' pk-btn-primary')}
-                    disabled={isCurrent || switching}
-                    onClick={() => switchProvider(p)}
-                  >{isCurrent ? '使用中' : mode === 'additive' ? '添加' : '启用'}</button>
-                  <span className="pk-row-actions">
-                    <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={providerMenuItems(p, isCurrent, mode)} />
-                  </span>
-                </>
-              )}
+              <button
+                className="pk-btn pk-btn-sm"
+                type="button"
+                onClick={(e) => { e.stopPropagation(); void testProviderLatency(p) }}
+              >测试</button>
+              <button
+                className="pk-btn pk-btn-sm"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (p.live) void editLiveProvider(p)
+                  else openProviderModal(p)
+                }}
+              >编辑</button>
             </div>
           </div>
         ))}
@@ -1391,59 +1370,17 @@ export function App() {
     )
   }
 
-  const renderHistoryBody = () => {
-    if (!historyRows) return <EmptyState title="正在读取切换记录…" role="status" />
-    if (historyRows.kind === 'guide') return <EmptyState title={historyRows.text} hint={historyRows.hint} />
-    return (
-      <div className="history-list">
-        {historyRows.list.map((entry) => {
-          const appNames = (entry.apps || (entry.app ? [entry.app] : []))
-            .map((a) => APP_MAP[a]?.name || a).join('、')
-          return (
-            <div className="history-item" key={entry.id}>
-              <div className="history-main">
-                <div className="row1">
-                  <span className="name">{entry.providerName}</span>
-                  <span className="tag">{appNames || '—'}</span>
-                  {entry.rolledBackFrom && <span className="tag">回退产生</span>}
-                  {entry.changed === false && <span className="tag">端点未变</span>}
-                </div>
-                <div className="meta mono">
-                  <span>{(entry.baseUrl ? host(entry.baseUrl) : '官方默认') + ' · ' + (entry.model || '默认模型')}</span>
-                  {entry.prevName && <span>{' ← 原为 ' + entry.prevName}</span>}
-                </div>
-              </div>
-              <div className="history-side">
-                <span className="when" title={new Date(entry.at).toLocaleString('zh-CN')}>{fmtAgo(entry.at)}</span>
-                <button
-                  className="pk-btn pk-btn-sm pk-btn-ghost"
-                  onClick={async () => {
-                    const ok = await confirmDialog({
-                      title: '回退切换',
-                      text: `将「${APP_MAP[entry.app]?.name || entry.app}」恢复到「${entry.prevName || '切换前状态'}」（${entry.prevBaseUrl ? host(entry.prevBaseUrl) : '官方默认'}）。`,
-                      hint: '回退前插件后端自动快照当前状态，可在「备份」页再恢复。',
-                      okText: '回退',
-                    })
-                    if (!ok) return
-                    try {
-                      await rollback(entry)
-                      invalidateConfig(entry.app)
-                      showToast('已回退到 ' + (entry.prevName || '切换前状态'), 'success')
-                      await Promise.all([loadHistoryPage(), renderProviders()])
-                    } catch (e) { showToast('回退失败：' + AErrMsg(e), 'error') }
-                  }}
-                >回退</button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    )
-  }
-
   const renderMcpBody = () => {
     if (!mcpRows) return <EmptyState title="正在读取 MCP 服务器…" role="status" />
     if (mcpRows.kind === 'guide') return <EmptyState title={mcpRows.text} hint={mcpRows.hint} />
+    if (mcpRows.kind === 'error') {
+      return (
+        <EmptyState title={mcpRows.text} hint={mcpRows.hint} role="alert">
+          <button className="pk-btn pk-btn-ghost" type="button" onClick={() => void renderMcp()}>重试</button>
+        </EmptyState>
+      )
+    }
+    if (!mcpRows.entries?.length) return <EmptyState title="暂无 MCP 服务器" />
     return (
       <>
         {mcpRows.entries.map((entry) => (
@@ -1454,8 +1391,9 @@ export function App() {
             onContextMenu={(e) => mcpCardMenu(e, entry)}
           >
             <div className="card-row">
-              <span className="name">{entry.name || entry.id}</span>
+              <span className="name">{entry.id}</span>
               <span className="tag">{entry.spec?.type || 'stdio'}</span>
+              {entry.hasSecret && <span className="tag" title="密钥字段已隐藏，编辑留空会保留原值">含密钥</span>}
               <div className="spacer"></div>
               <span className="pk-row-actions">
                 <button className="pk-iconbtn pk-iconbtn--sm" aria-label="编辑" title="编辑"
@@ -1467,33 +1405,15 @@ export function App() {
               </span>
             </div>
             <div className="card-row">
-              <span className="k">命令</span>
-              <span className="v mono">{entry.spec?.command || entry.spec?.url || '—'}</span>
+              <span className="k">{entry.spec?.type === 'http' || entry.spec?.type === 'sse' ? '地址' : '命令'}</span>
+              <span className="v mono">{(entry.spec?.type === 'http' || entry.spec?.type === 'sse' ? entry.spec?.url : entry.spec?.command) || '—'}</span>
             </div>
-            <div className="chips">
-              {APPS.map((meta) => {
-                const on = Boolean(entry.apps?.[meta.id])
-                return (
-                  <button
-                    key={meta.id}
-                    className={'chip' + (on ? ' on' : '') + (state.installed.has(meta.id) ? '' : ' off')}
-                    title={meta.name}
-                    onClick={async (e) => {
-                      if (!state.installed.has(meta.id)) { showToast(meta.name + ' 未安装', 'info'); return }
-                      const next = !entry.apps?.[meta.id]
-                      await toggleMcpApp(entry.id, meta.id, next)
-                      await renderMcp()
-                      try {
-                        await syncToApp(meta.id)
-                        showToast(`已${next ? '启用' : '停用'} ${meta.name} 的 ${entry.id}（写入其 MCP 配置）`, 'success')
-                      } catch (err) {
-                        showToast(meta.name + ' 同步失败：' + AErrMsg(err), 'error')
-                      }
-                    }}
-                  >{meta.name}</button>
-                )
-              })}
-            </div>
+            {entry.spec?.type === 'stdio' && Array.isArray(entry.spec?.args) && entry.spec.args.length > 0 && (
+              <div className="card-row">
+                <span className="k">参数</span>
+                <span className="v mono" title={entry.spec.args.join(' ')}>{entry.spec.args.join(' ')}</span>
+              </div>
+            )}
           </div>
         ))}
       </>
@@ -1523,47 +1443,82 @@ export function App() {
         <button className="pk-btn pk-btn-ghost" type="button" onClick={() => changeSessionSearch('')}>清除筛选</button>
       </EmptyState>
     ) : <EmptyState title="暂无会话" hint="当前应用没有可读取的会话记录。" />
+    const list = sessionsView.list
+    const selectedCount = list.filter((s) => sessionSelection.has(s.file)).length
+    const allSelected = list.length > 0 && selectedCount === list.length
     return (
-      <div className="session-list">
-        {sessionsView.list.map((s) => (
-          <div
-            className="session-item"
-            data-row-actions
-            key={s.sessionId + s.file}
-            tabIndex={0}
-            role="group"
-            aria-label={s.title || s.sessionId}
-            onClick={() => void openSessionDetail(s)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || e.isComposing || !['Enter', ' '].includes(e.key)) return
-              e.preventDefault(); void openSessionDetail(s)
-            }}
-            onContextMenu={(e) => sessionRowMenu(e, s)}
-          >
-            <div className="row1">
-              <span className="title">{s.title || s.sessionId}</span>
-              <span className="pk-row-actions">
-                <button
-                  className="pk-iconbtn pk-iconbtn--sm"
-                  aria-label="复制 resume"
-                  title="复制 resume"
-                  onClick={async (e) => {
-                    e.stopPropagation()
-                    await copyResume(s)
-                  }}
-                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
-                />
-              </span>
-            </div>
-            <div className="meta">
-              <span>{s.project ? s.project.split('/').pop() : ''}</span>
-              <span>{fmtDate(s.lastActiveAt)}</span>
-              <span>{s.messageCount + ' 条消息'}</span>
-              <span>{fmtBytes(s.bytes)}</span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <>
+        <div className="session-toolbar">
+          <label className="session-select-all">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              ref={(el) => { if (el) el.indeterminate = selectedCount > 0 && !allSelected }}
+              onChange={(e) => toggleAllSessions(list, e.target.checked)}
+            />
+            <span>全选</span>
+          </label>
+          {selectedCount > 0 && <span className="session-selected-count">已选 {selectedCount} 项</span>}
+          <div className="spacer"></div>
+          <button
+            className="pk-btn pk-btn-sm pk-btn-danger"
+            type="button"
+            disabled={!selectedCount || deletingSessions}
+            onClick={() => void deleteSelectedSessions()}
+          >{deletingSessions ? '删除中…' : '删除所选'}</button>
+        </div>
+        <div className="session-list">
+          {list.map((s) => {
+            const checked = sessionSelection.has(s.file)
+            return (
+              <div
+                className={'session-item' + (checked ? ' selected' : '')}
+                data-row-actions
+                key={s.sessionId + s.file}
+                tabIndex={0}
+                role="group"
+                aria-label={s.title || s.sessionId}
+                onClick={() => void openSessionDetail(s)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || e.isComposing || !['Enter', ' '].includes(e.key)) return
+                  e.preventDefault(); void openSessionDetail(s)
+                }}
+                onContextMenu={(e) => sessionRowMenu(e, s)}
+              >
+                <div className="row1">
+                  <input
+                    type="checkbox"
+                    className="session-check"
+                    checked={checked}
+                    aria-label={'选择会话：' + (s.title || s.sessionId)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => toggleSessionSelection(s, e.target.checked)}
+                  />
+                  <span className="title">{s.title || s.sessionId}</span>
+                  <span className="pk-row-actions">
+                    <button
+                      className="pk-iconbtn pk-iconbtn--sm"
+                      aria-label="复制 resume"
+                      title="复制 resume"
+                      onClick={async (e) => {
+                        e.stopPropagation()
+                        await copyResume(s)
+                      }}
+                      dangerouslySetInnerHTML={{ __html: pkIcon('copy') }}
+                    />
+                  </span>
+                </div>
+                <div className="meta">
+                  <span>{s.project ? s.project.split('/').pop() : ''}</span>
+                  <span>{fmtDate(s.lastActiveAt)}</span>
+                  <span>{s.messageCount + ' 条消息'}</span>
+                  <span>{fmtBytes(s.bytes)}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </>
     )
   }
 
@@ -1631,134 +1586,9 @@ export function App() {
     )
   }
 
-  async function restoreBackup(b) {
-    const ok = await confirmDialog({ title: '恢复快照', text: '恢复到此快照？', hint: '恢复前会再自动备份当前状态。', okText: '恢复' })
-    if (!ok) return
-    try {
-      await agentRestore(state.currentApp, b.id)
-      invalidateConfig(state.currentApp)
-      showToast('已恢复', 'success')
-      await Promise.all([loadBackups(), renderProviders()])
-    } catch (e) { showToast('恢复失败：' + AErrMsg(e), 'error') }
-  }
-
-  async function copyBackupId(b) {
-    try { await copyText(b.id); showToast('已复制快照 ID', 'success') } catch (e) { showToast(AErrMsg(e), 'error') }
-  }
-
-  /** 快照行右键：恢复 / 复制快照 ID */
-  function backupRowMenu(event, b) {
-    event.preventDefault()
-    window.PluginKit.openMenu(
-      event,
-      [
-        ['restore', '恢复到此快照'],
-        ['copy', '复制快照 ID'],
-      ],
-      async (key) => {
-        if (key === 'restore') void restoreBackup(b)
-        if (key === 'copy') void copyBackupId(b)
-      },
-      { align: 'end' },
-    )
-  }
-
-  const renderBackupsBody = () => {
-    if (!backupsView.rows) return <EmptyState title="正在读取配置快照…" role="status" />
-    if (backupsView.rows.error) return <EmptyState title="无法读取配置快照" hint={backupsView.rows.error} role="alert" />
-    if (backupsView.rows.length === 0) return <EmptyState title="暂无配置快照" hint="切换或写入配置前会自动创建快照。" />
-    return (
-      <>
-        {backupsView.rows.map((b) => (
-          <div className="backup-item" data-row-actions key={b.id} onContextMenu={(e) => backupRowMenu(e, b)}>
-            <span className="when">{`${new Date(b.createdAt || Date.parse(b.id.replace(/\./g, ':')) || Date.now()).toLocaleString('zh-CN')} · ${b.files.length} 个文件`}</span>
-            <span className="pk-row-actions">
-              <button className="pk-btn pk-btn-sm" onClick={() => void restoreBackup(b)}>恢复</button>
-              <MoreMenu buttonClassName="pk-btn-sm" ariaLabel="快照更多操作" items={[
-                { key: 'restore', label: '恢复到此快照', onSelect: () => restoreBackup(b) },
-                { key: 'copy', label: '复制快照 ID', onSelect: () => copyBackupId(b) },
-              ]} />
-            </span>
-          </div>
-        ))}
-      </>
-    )
-  }
-
-  async function applyProject(proj) {
-    try {
-      if (proj.provider) {
-        await applyProvider(state.currentApp, proj.provider)
-        invalidateConfig(state.currentApp)
-      }
-      if (Array.isArray(proj.mcpIds)) {
-        const entries = await loadMcp()
-        for (const id of proj.mcpIds) {
-          const hit = entries.find((e) => e.id === id)
-          if (hit) {
-            hit.apps = hit.apps || {}
-            hit.apps[state.currentApp] = true
-            await upsertMcp(hit)
-          }
-        }
-        await syncToApp(state.currentApp)
-      }
-      showToast(`已应用项目预设「${proj.name}」`, 'success')
-    } catch (e) { showToast('应用失败：' + AErrMsg(e), 'error') }
-  }
-
-  async function deleteProject(proj) {
-    const ok = await confirmDialog({ title: '删除项目预设', text: `删除项目预设「${proj.name}」？`, okText: '删除', danger: true })
-    if (!ok) return
-    await storageSet(PROJECTS_KEY, projectsRows.projects.filter((x) => x.id !== proj.id))
-    await renderProjects()
-  }
-
-  /** 项目预设行右键：应用 / 删除（danger） */
-  function projectRowMenu(event, proj) {
-    event.preventDefault()
-    window.PluginKit.openMenu(
-      event,
-      [
-        ['apply', '应用此预设'],
-        'sep',
-        ['delete', '删除', { danger: true }],
-      ],
-      (key) => {
-        if (key === 'apply') void applyProject(proj)
-        if (key === 'delete') void deleteProject(proj)
-      },
-      { align: 'end' },
-    )
-  }
-
-  const renderProjectsBody = () => {
-    if (!projectsRows) return <EmptyState title="正在读取项目预设…" role="status" />
-    if (projectsRows.kind === 'guide') return <EmptyState title={projectsRows.text} hint={projectsRows.hint} />
-    return (
-      <>
-        {projectsRows.projects.map((proj) => (
-          <div className="project-item" data-row-actions key={proj.id} onContextMenu={(e) => projectRowMenu(e, proj)}>
-            <span className="name">{`${proj.name} · ${proj.providerName || '无供应商'} · MCP×${(proj.mcpIds || []).length}`}</span>
-            <button
-              className="pk-btn pk-btn-sm pk-btn-primary"
-              onClick={() => void applyProject(proj)}
-            >应用</button>
-            <span className="pk-row-actions">
-              <button
-                className="pk-iconbtn pk-iconbtn--sm"
-                data-tone="danger"
-                aria-label="删除"
-                title="删除"
-                onClick={() => void deleteProject(proj)}
-                dangerouslySetInnerHTML={{ __html: pkIcon('trash') }}
-              />
-            </span>
-          </div>
-        ))}
-      </>
-    )
-  }
+  const pickerEntries = pf.modelEntries.length
+    ? pf.modelEntries
+    : (pf.modelOptions || []).map((id) => ({ id }))
 
   return (
     <div className="app" id="app">
@@ -1771,25 +1601,38 @@ export function App() {
         <div className="nav-scroll">
           <div className="nav-group" id="nav-apps" data-label="应用">
             {!appsReady ? <div className="pk-empty-state" role="status">加载中…</div> : navApps.map((meta) => (
-              <button
-                key={meta.id}
-                className={'nav-item app-item' + (meta.current ? ' active' : '') + (meta.installed ? '' : ' disabled')}
-                data-app={meta.id}
-                title={meta.name + (meta.installed ? '' : '（未安装/未初始化）')}
-                aria-label={meta.name + (meta.installed ? '' : '（未安装或未初始化）')}
-                aria-current={meta.current ? 'true' : undefined}
-                onClick={() => onNavApp(meta)}
-              >
-                <span className={'dot' + (meta.active ? '' : ' off')} aria-hidden="true"></span>
-                <span className="t">{meta.name}</span>
-              </button>
-            ))}
-          </div>
-          <div className="nav-group" data-label="功能">
-            {navItems.map(([pg, glyph, label]) => (
-              <button key={pg} className={'nav-item' + (page === pg ? ' active' : '')} data-page={pg} aria-label={label} title={label} aria-current={page === pg ? 'page' : undefined} onClick={() => navigate(pg)}>
-                <span className="glyph" aria-hidden="true">{glyph}</span><span className="t">{label}</span>
-              </button>
+              <div className="nav-app-block" key={meta.id}>
+                <button
+                  className={'nav-item app-item' + (meta.current ? ' active' : '') + (meta.installed ? '' : ' disabled')}
+                  data-app={meta.id}
+                  title={meta.name + (meta.installed ? '' : '（未安装/未初始化）')}
+                  aria-label={meta.name + (meta.installed ? '' : '（未安装或未初始化）')}
+                  aria-current={meta.current ? 'true' : undefined}
+                  aria-expanded={meta.current ? true : undefined}
+                  onClick={() => onNavApp(meta)}
+                >
+                  <span className={'dot' + (meta.active ? '' : ' off')} aria-hidden="true"></span>
+                  <span className="t">{meta.name}</span>
+                  {meta.current && <span className="nav-caret" aria-hidden="true">▾</span>}
+                </button>
+                {meta.current && meta.installed && (
+                  <div className="nav-sub" role="group" aria-label={meta.name + ' 功能'}>
+                    {APP_PAGES.map(([pg, glyph, label]) => (
+                      <button
+                        key={pg}
+                        className={'nav-item app-sub-item' + (page === pg ? ' active' : '')}
+                        data-page={pg}
+                        aria-label={meta.name + ' ' + label}
+                        title={label}
+                        aria-current={page === pg ? 'page' : undefined}
+                        onClick={() => navigate(pg)}
+                      >
+                        <span className="glyph" aria-hidden="true">{glyph}</span><span className="t">{label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>
@@ -1823,14 +1666,6 @@ export function App() {
             />
             <button className="pk-btn pk-btn-primary" id="btn-new-provider" onClick={() => openProviderModal(null)}>＋ 新建</button>
           </header>
-          <div className="summary-strip" id="summary-strip" hidden={!summaryItems}>
-            {(summaryItems || []).map((it) => (
-              <div key={it.label} className={'summary-item' + (it.accent ? ' accent' : '') + (it.tone ? ' tone-' + it.tone : '')}>
-                <div className="summary-value mono">{it.value}</div>
-                <div className="summary-label">{it.label}</div>
-              </div>
-            ))}
-          </div>
           <div className="toolbar" hidden={quick && !tagChips.length}>
             <input id="provider-search" className="shell-only" type="search" placeholder="搜索名称 / 端点 / 模型" aria-label="搜索供应商" value={searchKw} onChange={(event) => changeProviderSearch(event.target.value)} />
             <div className="chips" id="provider-tags" aria-label="按标签过滤">
@@ -1847,28 +1682,12 @@ export function App() {
           <div className="content" id="providers-body">{renderProviderGrid()}</div>
         </section>
 
-        {/* 切换历史页 */}
-        <section className="page" id="page-history" hidden={page !== 'history'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title">切换历史</div>
-              <div className="page-sub" id="history-sub">{historySub}</div>
-            </div>
-            <div className="spacer"></div>
-            <MoreMenu
-              ariaLabel="历史页更多操作"
-              items={pageActions.history}
-            />
-          </header>
-          <div className="content" id="history-body">{renderHistoryBody()}</div>
-        </section>
-
         {/* MCP 页 */}
         <section className="page" id="page-mcp" hidden={page !== 'mcp'}>
           <header className="page-head" hidden={compact}>
             <div className="page-titles">
-              <div className="page-title">MCP 服务器</div>
-              <div className="page-sub">统一定义，按应用投射</div>
+              <div className="page-title" id="mcp-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · MCP'}</div>
+              <div className="page-sub" id="mcp-sub">读取并写入该应用自己的 MCP 配置</div>
             </div>
             <div className="spacer"></div>
             <MoreMenu
@@ -1890,7 +1709,7 @@ export function App() {
               dangerouslySetInnerHTML={{ __html: pkIcon('back') }}
             />
             <div className="page-titles">
-              <div className="page-title" id="sessions-title">会话</div>
+              <div className="page-title" id="sessions-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · 会话'}</div>
               <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
             </div>
             <div className="spacer"></div>
@@ -1910,42 +1729,13 @@ export function App() {
         <section className="page" id="page-usage" hidden={page !== 'usage'}>
           <header className="page-head" hidden={compact}>
             <div className="page-titles">
-              <div className="page-title">用量统计</div>
+              <div className="page-title" id="usage-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · 用量'}</div>
               <div className="page-sub" id="usage-sub">{usageView.sub}</div>
             </div>
             <div className="spacer"></div>
             <div className="chips" id="usage-range"></div>
           </header>
           <div className="content usage" id="usage-body">{renderUsageBody()}</div>
-        </section>
-
-        {/* 备份页 */}
-        <section className="page" id="page-backups" hidden={page !== 'backups'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title">配置快照</div>
-              <div className="page-sub" id="backups-sub">{backupsView.sub}</div>
-            </div>
-            <div className="spacer"></div>
-            <MoreMenu
-              ariaLabel="备份页更多操作"
-              items={pageActions.backups}
-            />
-          </header>
-          <div className="content" id="backups-body">{renderBackupsBody()}</div>
-        </section>
-
-        {/* 项目预设页 */}
-        <section className="page" id="page-projects" hidden={page !== 'projects'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title">项目预设</div>
-              <div className="page-sub">供应商 + MCP 整套保存 / 应用</div>
-            </div>
-            <div className="spacer"></div>
-            <button className="pk-btn pk-btn-primary" id="btn-project-save" onClick={saveCurrentProject}>＋ 保存当前为项目</button>
-          </header>
-          <div className="content" id="projects-body">{renderProjectsBody()}</div>
         </section>
       </main>
 
@@ -1961,67 +1751,104 @@ export function App() {
             <button className="icon-btn" data-drawer-close title="关闭（Esc）" onClick={closeDrawer}>×</button>
           </header>
           <div className="drawer-body">
-            <div className="form-tabs" id="provider-form-tabs" role="tablist">
-              <button className={pfTab === 'form' ? 'active' : ''} data-tab="form" role="tab" onClick={() => setPfTab('form')}>表单</button>
-              <button className={pfTab === 'json' ? 'active' : ''} data-tab="json" role="tab" onClick={() => setPfTab('json')}>JSON 源码</button>
-            </div>
-            <div className="form-pane" id="provider-form-pane" hidden={pfTab !== 'form'}>
-              <div className="preset-quick" id="pf-preset-quick">
-                <span className="preset-quick-label">从模板开始</span>
-                <div className="chips" id="pf-preset-chips">
-                  {pf.presetChips.map((c) => (
-                    <button key={c.name} className="chip" type="button" title={c.title} onClick={c.apply}>{c.name}</button>
-                  ))}
-                </div>
-              </div>
-              <label className="field"><span>名称</span><input id="pf-name" type="text" placeholder="如 DeepSeek" value={pf.name} onInput={(e) => setPf((f) => ({ ...f, name: e.target.value }))} /></label>
-              <label className="field"><span>分组标签（逗号分隔）</span><input id="pf-tags" type="text" placeholder="如 官方, 常用" value={pf.tags} onInput={(e) => setPf((f) => ({ ...f, tags: e.target.value }))} /></label>
-              <label className="field"><span>Base URL</span><input id="pf-baseurl" type="text" className="mono" placeholder="https://api.example.com" value={pf.baseurl} onInput={(e) => setPf((f) => ({ ...f, baseurl: e.target.value }))} /></label>
-              <label className="field"><span>API Key</span>
-                <div className="key-row">
-                  <input id="pf-apikey" type={pf.keyType} className="mono" placeholder="sk-…（存入保险库，不落配置导出）" value={pf.apikey} onInput={(e) => setPf((f) => ({ ...f, apikey: e.target.value }))} />
-                  <button className="pk-btn pk-btn-sm pk-btn-ghost" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>显示</button>
-                </div>
-                <div className="field-hint" id="pf-key-hint">{pf.keyHint}</div>
-              </label>
-              <label className="field"><span>模型</span><input id="pf-model" type="text" className="mono" placeholder="如 deepseek-chat / gpt-5" value={pf.model} onInput={(e) => setPf((f) => ({ ...f, model: e.target.value }))} /></label>
-              <div className="field"><span>目标应用</span><div className="chips" id="pf-apps">
-                {APPS.map((meta) => (
-                  <button
-                    key={meta.id}
-                    className={'chip' + (pf.appsSel.has(meta.id) ? ' on' : '')}
-                    type="button"
-                    data-app={meta.id}
-                    onClick={() => setPf((f) => {
-                      const next = new Set(f.appsSel)
-                      next.has(meta.id) ? next.delete(meta.id) : next.add(meta.id)
-                      return { ...f, appsSel: next }
-                    })}
-                  >{meta.name}</button>
+            <div className="preset-quick" id="pf-preset-quick">
+              <span className="preset-quick-label">从模板开始</span>
+              <div className="chips" id="pf-preset-chips">
+                {pf.presetChips.map((c) => (
+                  <button key={c.name} className="chip" type="button" title={c.title} onClick={c.apply}>{c.name}</button>
                 ))}
-              </div></div>
-              <div className="field-actions">
-                <button className="pk-btn pk-btn-sm pk-btn-ghost" id="btn-provider-test" type="button" onClick={testFromDrawer}>测速</button>
-                <span className="field-hint" id="pf-test-result" aria-live="polite">{pf.testResult}</span>
+                <button className="chip" type="button" onClick={() => { closeDrawer(); openPresetLib() }}>预设库…</button>
               </div>
-              <details className="advanced">
-                <summary>高级（env / toml 片段）</summary>
-                <div id="pf-advanced">
-                  <div className="field"><span>额外 env（JSON）</span>
-                    <textarea className="mono" placeholder='额外 env（JSON 对象，如 {"API_TIMEOUT_MS":"30000"}）' value={pf.env} onInput={(e) => setPf((f) => ({ ...f, env: e.target.value }))}></textarea>
-                  </div>
-                  <div className="field"><span>TOML 顶层键片段（JSON 表示）</span>
-                    <textarea className="mono" placeholder='TOML 顶层键片段（JSON 表示，仅 toml 应用，如 {"model_reasoning_effort":"high"}）' value={pf.toml} onInput={(e) => setPf((f) => ({ ...f, toml: e.target.value }))}></textarea>
-                  </div>
-                  <label className="field-row field-row-inline">
-                    <input type="checkbox" checked={pf.universal} onChange={(e) => setPf((f) => ({ ...f, universal: e.target.checked }))} />
-                    <span>通用供应商：保存后绑定所选应用，切换时同步写入</span>
-                  </label>
-                </div>
-              </details>
             </div>
-            <div className="form-pane" id="provider-json-pane" hidden={pfTab !== 'json'}>
-              <textarea id="pf-json" className="mono" rows="14" spellCheck="false" placeholder='{"name":"…","settingsConfig":{…}}' value={pf.json} onInput={(e) => setPf((f) => ({ ...f, json: e.target.value }))}></textarea>
+            <label className="field"><span>名称</span><input id="pf-name" type="text" placeholder="如 DeepSeek" value={pf.name} onInput={(e) => setPf((f) => ({ ...f, name: e.target.value }))} /></label>
+            <label className="field"><span>分组标签（逗号分隔）</span><input id="pf-tags" type="text" placeholder="如 官方, 常用" value={pf.tags} onInput={(e) => setPf((f) => ({ ...f, tags: e.target.value }))} /></label>
+            <label className="field"><span>Base URL</span><input id="pf-baseurl" type="text" className="mono" placeholder="https://api.example.com" value={pf.baseurl} onInput={(e) => setPf((f) => ({ ...f, baseurl: e.target.value }))} /></label>
+            <label className="field"><span>API Key</span>
+              <div className="key-row">
+                <input id="pf-apikey" type={pf.keyType} className="mono" placeholder="sk-…（存入保险库，不落配置导出）" value={pf.apikey} onInput={(e) => setPf((f) => ({ ...f, apikey: e.target.value }))} />
+                <button className="pk-btn pk-btn-sm pk-btn-ghost" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>{pf.keyType === 'password' ? '显示' : '隐藏'}</button>
+              </div>
+              <div className="field-hint" id="pf-key-hint">{pf.keyHint}</div>
+            </label>
+            <ProviderFetchFields pf={pf} setPf={setPf} />
+            <div className="field model-field"><span>模型</span>
+              <div className="key-row">
+                <div className="model-combo" ref={modelComboRef}>
+                  <input
+                    id="pf-model"
+                    type="text"
+                    className="mono"
+                    placeholder="如 deepseek-chat / gpt-5，也可从列表选择"
+                    autoComplete="off"
+                    role="combobox"
+                    aria-expanded={modelDropdownOpen}
+                    aria-controls="pf-model-options"
+                    aria-autocomplete="list"
+                    value={pf.model}
+                    onInput={(e) => setPf((f) => ({ ...f, model: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown' && pickerEntries.length) { e.preventDefault(); setModelDropdownOpen(true) }
+                      else if (e.key === 'Escape' && modelDropdownOpen) { e.preventDefault(); e.stopPropagation(); setModelDropdownOpen(false) }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="model-combo-toggle"
+                    aria-label="选择模型"
+                    title={pickerEntries.length ? `从 ${pickerEntries.length} 个模型中选择` : '先拉取模型列表'}
+                    disabled={!pickerEntries.length}
+                    onClick={() => setModelDropdownOpen((open) => !open)}
+                  >{modelDropdownOpen ? '▴' : '▾'}</button>
+                  {modelDropdownOpen && pickerEntries.length > 0 && (
+                    <div className="model-combo-list" id="pf-model-options" role="listbox" aria-label="选择模型">
+                      {pickerEntries.map((entry) => {
+                        const selected = entry.id === pf.model
+                        const details = [
+                          entry.displayName && entry.displayName !== entry.id ? entry.displayName : '',
+                          entry.contextWindow ? '上下文 ' + formatTokenCount(entry.contextWindow) : '',
+                        ].filter(Boolean).join(' · ')
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            className={'model-combo-option' + (selected ? ' selected' : '')}
+                            onClick={() => { applyFetchedModel(entry); setModelDropdownOpen(false) }}
+                          >
+                            <span className="model-combo-id mono">{entry.id}</span>
+                            {details && <span className="model-combo-meta">{details}</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+                <button className="pk-btn pk-btn-sm pk-btn-ghost" id="btn-model-fetch" type="button" disabled={pf.modelFetching} onClick={fetchProviderModels}>
+                  {pf.modelFetching ? '拉取中…' : '拉取模型'}
+                </button>
+              </div>
+              {pf.modelFetchMsg && <div className="field-hint" id="pf-model-fetch-msg" aria-live="polite">{pf.modelFetchMsg}</div>}
+            </div>
+            <ProviderFormExtras pf={pf} setPf={setPf} />
+            <div className="field"><span>目标应用</span><div className="chips" id="pf-apps">
+              {APPS.map((meta) => (
+                <button
+                  key={meta.id}
+                  className={'chip' + (pf.appsSel.has(meta.id) ? ' on' : '')}
+                  type="button"
+                  data-app={meta.id}
+                  onClick={() => setPf((f) => {
+                    const next = new Set(f.appsSel)
+                    next.has(meta.id) ? next.delete(meta.id) : next.add(meta.id)
+                    return { ...f, appsSel: next }
+                  })}
+                >{meta.name}</button>
+              ))}
+            </div></div>
+            <div className="field-actions">
+              <button className="pk-btn pk-btn-sm pk-btn-ghost" id="btn-provider-test" type="button" onClick={testFromDrawer}>测试</button>
+              <span className="field-hint" id="pf-test-result" aria-live="polite">{pf.testResult}</span>
             </div>
           </div>
           <footer className="drawer-foot">
@@ -2090,22 +1917,11 @@ export function App() {
             <button className="icon-btn modal-close" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}>×</button>
           </div>
           <div className="modal-body">
+            <div className="field-hint" id="mcp-target-hint">
+              写入 {(APP_MAP[state.currentApp]?.name || state.currentApp)} 自己的 MCP 配置；其他条目和其他应用不受影响。
+              {modalMcp.hasSecret ? ' 含密钥字段已隐藏，留空保存会保留原值。' : ''}
+            </div>
             <label className="field"><span>名称 / ID</span><input id="mf-name" type="text" placeholder="如 github" value={modalMcp.id || ''} onInput={(e) => setModalMcp((m) => ({ ...m, id: e.target.value }))} /></label>
-            <div className="field"><span>启用应用</span><div className="chips" id="mf-apps">
-              {APPS.map((meta) => (
-                <button
-                  key={meta.id}
-                  className={'chip' + (modalMcp.appsSel.has(meta.id) ? ' on' : '')}
-                  type="button"
-                  data-app={meta.id}
-                  onClick={() => setModalMcp((m) => {
-                    const next = new Set(m.appsSel)
-                    next.has(meta.id) ? next.delete(meta.id) : next.add(meta.id)
-                    return { ...m, appsSel: next }
-                  })}
-                >{meta.name}</button>
-              ))}
-            </div></div>
             <div className="form-tabs" id="mcp-form-tabs">
               <button className={modalMcp.tab === 'form' ? 'active' : ''} data-tab="form" onClick={() => setModalMcp((m) => ({ ...m, tab: 'form' }))}>表单</button>
               <button className={modalMcp.tab === 'json' ? 'active' : ''} data-tab="json" onClick={() => setModalMcp((m) => ({ ...m, tab: 'json' }))}>JSON</button>
@@ -2130,7 +1946,7 @@ export function App() {
           <div className="modal-foot">
             <div className="spacer"></div>
             <button className="pk-btn pk-btn-ghost" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}>取消</button>
-            <button className="pk-btn pk-btn-primary" id="btn-mcp-save" onClick={saveMcpModal}>保存并同步</button>
+            <button className="pk-btn pk-btn-primary" id="btn-mcp-save" onClick={saveMcpModal}>保存到当前应用</button>
           </div>
         </div>
       </div>

@@ -42,24 +42,33 @@ async function agentApps() {
 async function agentRead(app) {
   return backendCall('read', { app: String(app) })
 }
-/** 应用配置文件里现有的供应商（后端已清掉密钥，只回传名称、端点、模型） */
+/** 应用配置文件里现有的供应商（列表不带密钥，只回传名称、端点、模型） */
 async function agentLive(app) {
   return backendCall('live', { app: String(app) })
+}
+/** 编辑现有配置时按需回显该供应商的密钥 */
+async function agentLiveKey(app, id) {
+  return backendCall('live.key', { app: String(app), id: String(id || '') })
 }
 async function agentWrite(input) {
   return backendCall('write', input)
 }
-async function agentBackups(app) {
-  return backendCall('backups', { app: String(app) })
+/** 读取某应用自己配置文件里的 MCP 条目（密钥已脱敏） */
+async function agentMcpList(app) {
+  return backendCall('mcp.list', { app: String(app) })
 }
-async function agentRestore(app, id) {
-  return backendCall('restore', { app: String(app), id: String(id) })
+/** 写入/删除某应用自己配置文件里的 MCP 条目（只改指定 id，其余保留） */
+async function agentMcpWrite(input) {
+  return backendCall('mcp.write', input)
 }
 async function sessionsList(app) {
   return backendCall('sessions.list', { app: String(app) })
 }
 async function sessionsRead(app, file, maxBytes, options = {}) {
   return backendCall('sessions.read', { app: String(app), file: String(file), maxBytes, ...options })
+}
+async function sessionsDelete(app, files) {
+  return backendCall('sessions.delete', { app: String(app), files: files.map(String) })
 }
 
 /* —— net.fetch 连接测试 —— */
@@ -155,8 +164,8 @@ async function settingsGet(key, fallback) {
 export {
   api as rawApi,
   toast, notify, errMsg,
-  agentApps, agentRead, agentLive, agentWrite, agentBackups, agentRestore,
-  sessionsList, sessionsRead,
+  agentApps, agentRead, agentLive, agentLiveKey, agentWrite, agentMcpList, agentMcpWrite,
+  sessionsList, sessionsRead, sessionsDelete,
   netFetch, vaultSet, vaultHas, vaultRemove,
   storageGet, storageSet,
   saveTextFile, copyText,

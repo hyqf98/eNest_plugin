@@ -1,9 +1,9 @@
 /**
- * sessions.ts — 会话日志只读通道：白名单目录扫描与分窗口行读取
+ * sessions.ts — 会话日志通道：白名单目录扫描、分窗口行读取与受控删除
  */
 import { closeSync, readSync, readdirSync, statSync, openSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
-import type { AgentAdapter, AgentSessionFile, AgentSessionLine, AgentSessionsListResult, AgentSessionsReadResult } from './contracts'
+import type { AgentAdapter, AgentSessionFile, AgentSessionLine, AgentSessionsDeleteResult, AgentSessionsListResult, AgentSessionsReadResult } from './contracts'
 
 /** 单文件会话条目上限（防止超大目录把返回撑爆 IPC） */
 const SESSIONS_LIST_MAX_FILES = 2000
@@ -16,6 +16,7 @@ export interface SessionsFsDeps {
   existsSync(path: string): boolean
   statSync(path: string): { isFile(): boolean; size: number; mtimeMs: number }
   openSync(path: string, flags: string): number
+  unlinkSync(path: string): void
 }
 
 /** 规范化相对路径：拒绝绝对路径 / ../ 逃逸 / 空段 */
@@ -105,28 +106,29 @@ export function createSessionsService(fs: SessionsFsDeps) {
     return results
   }
 
+  /** 校验相对会话路径并定位到白名单根目录下的真实文件（多根时按存在命中） */
+  function resolveSessionFile(adapter: AgentAdapter, file: string, action: 'read' | 'delete'): { rel: string; abs: string } {
+    const rel = safeRelPath(String(file ?? ''))
+    if (!rel) throw new Error('file must be a safe relative path')
+    if (!/\.jsonl?$/.test(rel)) throw new Error(`Only JSON/JSONL session files may be ${action === 'read' ? 'read' : 'deleted'}`)
+    if (adapter.sessionMatch && !adapter.sessionMatch(rel)) {
+      throw new Error(`file "${rel}" rejected by session whitelist for ${adapter.app}`)
+    }
+    // 在白名单根目录下定位（多根时按存在命中；经 normalize 防符号前缀逃逸）
+    for (const dir of adapter.sessionDirs ?? []) {
+      const candidate = join(dir, rel)
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return { rel, abs: candidate }
+    }
+    throw new Error(`session file not found: ${rel}`)
+  }
+
   function agentSessionsRead(
     _pluginId: string,
     input: { app: string; file: string; maxBytes?: number; fromEnd?: boolean },
     findAdapter: (app: string) => AgentAdapter
   ): AgentSessionsReadResult {
     const adapter = findAdapter(String(input?.app ?? ''))
-    const rel = safeRelPath(String(input?.file ?? ''))
-    if (!rel) throw new Error('file must be a safe relative path')
-    if (!/\.jsonl?$/.test(rel)) throw new Error('Only JSON/JSONL session files may be read')
-    if (adapter.sessionMatch && !adapter.sessionMatch(rel)) {
-      throw new Error(`file "${rel}" rejected by session whitelist for ${adapter.app}`)
-    }
-    // 在白名单根目录下定位（多根时按存在命中；经 normalize 防符号前缀逃逸）
-    let abs: string | null = null
-    for (const dir of adapter.sessionDirs ?? []) {
-      const candidate = join(dir, rel)
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        abs = candidate
-        break
-      }
-    }
-    if (!abs) throw new Error(`session file not found: ${rel}`)
+    const { rel, abs } = resolveSessionFile(adapter, input?.file, 'read')
     const maxBytes = Math.min(Math.max(Number(input?.maxBytes) || SESSIONS_READ_MAX_BYTES, 4 * 1024), SESSIONS_READ_MAX_BYTES)
     const st = fs.statSync(abs)
     const handle = openReadHandle(abs)
@@ -178,5 +180,25 @@ export function createSessionsService(fs: SessionsFsDeps) {
     }
   }
 
-  return { agentSessionsList, agentSessionsRead }
+  /** 批量删除会话文件：先完整校验全部相对路径/白名单/符号链接，再逐个 unlink，避免部分删除 */
+  function agentSessionsDelete(
+    _pluginId: string,
+    input: { app: string; files: string[]; confirmed?: boolean },
+    findAdapter: (app: string) => AgentAdapter
+  ): AgentSessionsDeleteResult {
+    if (input?.confirmed !== true) throw new Error('Session deletion requires confirmation')
+    const adapter = findAdapter(String(input?.app ?? ''))
+    if (!Array.isArray(input?.files) || input.files.length === 0 || input.files.length > 200) {
+      throw new Error('Expected 1-200 session files')
+    }
+    const rels = [...new Set(input.files.map(file => String(file ?? '')))]
+    const targets = rels.map(file => resolveSessionFile(adapter, file, 'delete'))
+    for (const target of targets) {
+      fs.statSync(target.abs)
+      fs.unlinkSync(target.abs)
+    }
+    return { app: adapter.app, deleted: targets.map(target => target.rel) }
+  }
+
+  return { agentSessionsList, agentSessionsRead, agentSessionsDelete }
 }

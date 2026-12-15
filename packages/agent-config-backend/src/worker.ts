@@ -37,6 +37,23 @@ function text(value: unknown, limit = 1024): string {
   if (typeof value !== 'string' || !value || value.length > limit || /[\u0000-\u001f\u007f]/.test(value)) throw new Error('Invalid backend argument')
   return value
 }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+/** 各应用 changes 里承接密钥的字段对象（只跟踪本次 changes 的写入目标） */
+function secretTargets(app: string, changes: Record<string, unknown>): Array<Record<string, unknown>> {
+  const entriesOf = (value: unknown): Array<Record<string, unknown>> =>
+    isRecord(value) ? Object.values(value).filter(isRecord) : []
+  if (app === 'opencode' || app === 'zcode') {
+    return entriesOf(changes.provider).map(entry => (isRecord(entry.options) ? entry.options : null)).filter((item): item is Record<string, unknown> => item !== null)
+  }
+  if (app === 'openclaw') {
+    const models = isRecord(changes.models) ? changes.models : null
+    return entriesOf(models?.providers)
+  }
+  if (app === 'pi') return entriesOf(changes.providers)
+  return []
+}
 
 /** Per-plugin private transport; no host agent-specific API or filesystem service is used. */
 export function createAgentBackend(options: BackendOptions) {
@@ -93,8 +110,10 @@ export function createAgentBackend(options: BackendOptions) {
       if (app === 'codex' && changes.$file !== 'auth.json'
         || app === 'claude-code' && changes.$file !== undefined && changes.$file !== 'settings.json'
         || app === 'gemini-cli' && changes.$file !== undefined && changes.$file !== 'settings.json'
-        || !['claude-code', 'codex', 'gemini-cli'].includes(app)) throw new Error('Credential target is not supported')
-      if (app !== 'codex') changes.env = { ...object(changes.env ?? {}) }
+        || app === 'zcode' && changes.$file !== undefined && changes.$file !== 'config.json'
+        || !['claude-code', 'codex', 'gemini-cli', 'opencode', 'openclaw', 'pi', 'zcode'].includes(app)) throw new Error('Credential target is not supported')
+      if (app === 'claude-code' || app === 'gemini-cli') changes.env = { ...object(changes.env ?? {}) }
+      else if (app !== 'codex' && !secretTargets(app, changes).length) throw new Error('Credential target is not supported')
     }
     await confirm('写入 AI 应用配置？', `应用：${app}`, '仅修改该应用的白名单配置；写入前保存快照。')
     let secret: string | undefined
@@ -106,8 +125,13 @@ export function createAgentBackend(options: BackendOptions) {
         assertCurrent()
         if (typeof resolved !== 'string' || !resolved || resolved.length > 64 * 1024) throw new Error('Saved provider credential is missing or invalid')
         secret = resolved
-        if (app === 'codex') changes.OPENAI_API_KEY = secret
-        else (changes.env as Record<string, unknown>)[app === 'claude-code' ? 'ANTHROPIC_AUTH_TOKEN' : 'GOOGLE_API_KEY'] = secret
+        if (app === 'codex') {
+          changes.OPENAI_API_KEY = secret
+        } else if (app === 'claude-code' || app === 'gemini-cli') {
+          (changes.env as Record<string, unknown>)[app === 'claude-code' ? 'ANTHROPIC_AUTH_TOKEN' : 'GOOGLE_API_KEY'] = secret
+        } else {
+          for (const target of secretTargets(app, changes)) target.apiKey = secret
+        }
       }
       return service!.agentWrite(options.pluginId, { app, changes, confirmed: true } as AgentWriteInputPayload)
     } catch (error) {
@@ -165,7 +189,27 @@ export function createAgentBackend(options: BackendOptions) {
       switch (method) {
         case 'read': return api.agentRead(owner, app)
         case 'live': return api.agentLive(owner, app)
+        case 'live.key': return api.agentLiveKey(owner, app, typeof input.id === 'string' && input.id ? text(input.id, 512) : '')
         case 'write': return writeConfig(input, app)
+        case 'mcp.list': return api.agentMcpRead(owner, app)
+        case 'mcp.write': {
+          const putInput = input.put === undefined ? {} : object(input.put)
+          if (Object.keys(putInput).length > 200) throw new Error('Too many MCP servers in one write')
+          const put: Record<string, unknown> = {}
+          for (const [id, spec] of Object.entries(putInput)) {
+            if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid MCP server id')
+            put[id] = object(spec)
+          }
+          const remove = input.remove === undefined ? [] : input.remove
+          if (!Array.isArray(remove) || remove.length > 200) throw new Error('Invalid MCP remove list')
+          const removeIds = remove.map(id => {
+            const value = text(id, 80)
+            if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Invalid MCP server id')
+            return value
+          })
+          await confirm('修改 MCP 配置？', `应用：${app}`, '仅修改该应用白名单配置里的 MCP 条目；写入前保存快照。')
+          return api.agentMcpWrite(owner, { app, put, remove: removeIds, confirmed: true })
+        }
         case 'backups': return api.agentBackups(owner, app)
         case 'restore': {
           const id = text(input.id, 100)
@@ -175,6 +219,13 @@ export function createAgentBackend(options: BackendOptions) {
         }
         case 'sessions.list': return api.agentSessionsList(owner, app)
         case 'sessions.read': return api.agentSessionsRead(owner, { app, file: text(input.file), maxBytes: input.maxBytes == null ? undefined : Number(input.maxBytes) })
+        case 'sessions.delete': {
+          if (!Array.isArray(input.files) || input.files.length === 0 || input.files.length > 200) throw new Error('Invalid session file list')
+          const files = [...new Set(input.files.map(file => text(file, 1024)))]
+          const preview = files.slice(0, 5).join('\n') + (files.length > 5 ? `\n… 另有 ${files.length - 5} 个` : '')
+          await confirm('删除会话记录？', `应用：${app} · 共 ${files.length} 个会话文件`, `删除后不可恢复。\n${preview}`)
+          return api.agentSessionsDelete(owner, { app, files, confirmed: true })
+        }
         default: throw new Error('Unsupported configuration backend method')
       }
     }

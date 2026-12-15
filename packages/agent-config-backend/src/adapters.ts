@@ -224,7 +224,7 @@ export function createAgentAdapters(HOME: string, desktopRoot: string, fs: Adapt
     {
       app: 'zcode',
       name: 'ZCode',
-      // 供应商规则在 provider_config.json（含 API Key，只取名称、端点、模型，密钥不回传）；
+      // 供应商规则在 provider_config.json（含 API Key，列表只取名称、端点、模型，密钥仅在编辑回显时按需读取）；
       // 旧版 ZCode 的供应商在 config.json 的 provider 段
       configPaths: [join(ZCODE_DIR, 'v2', 'provider_config.json'), join(ZCODE_DIR, 'v2', 'config.json')],
       formats: ['json', 'json'],

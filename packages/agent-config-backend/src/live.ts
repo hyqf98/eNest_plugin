@@ -1,11 +1,11 @@
 /**
  * live.ts — 从应用现有配置文件里读出「已经配好的供应商」
  *
- * 只回传展示字段（名称、端点、模型、是否有密钥、是否当前选中），
- * 密钥本身在解析时就丢掉，不进入返回值。
+ * 列表只回传展示字段（名称、端点、模型、是否有密钥、是否当前选中），
+ * 密钥不随列表返回；用户点编辑时再按需经 live.key 回读单个供应商的密钥用于表单回显。
  * 各应用的字段位置对照 cc-switch 原版与 magpie 的读写实现。
  */
-import type { AgentAdapter, AgentLiveProvider, AgentLiveResult } from './contracts'
+import type { AgentAdapter, AgentLiveKeyResult, AgentLiveProvider, AgentLiveResult } from './contracts'
 
 export interface LiveFsDeps {
   existsSync(path: string): boolean
@@ -94,6 +94,11 @@ const SECRET_KEY = /^(?:.*(?:api[_-]?key|auth[_-]?token|bearer[_-]?token|access[
 const NOT_SECRET_KEY = /^(?:env_key|keyRef|secretRef|tokenUrl|apiKeyUrl|token_url|api_key_url)$/i
 
 /** 递归清洗 JSON：命中密钥键的字符串值换成空串；其余原样保留 */
+/** 判断配置键名是否属于需要隐藏的密钥字段 */
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY.test(key) && !NOT_SECRET_KEY.test(key)
+}
+
 export function redactJson(value: unknown): { data: unknown; redacted: boolean } {
   let hit = false
   const walk = (node: unknown): unknown => {
@@ -332,7 +337,12 @@ const opencode: LiveParser = (adapter, fs) => {
     out.error = 'opencode 配置不是有效的 JSON'
     return out
   }
-  out.model = str(record(doc.model).name) || null
+  // OpenCode 的顶层 model 是 `providerID/modelID` 字符串；旧数据/兼容对象写法也读取
+  const rawModel = doc.model
+  const modelRef = str(rawModel)
+  const modelObj = record(rawModel)
+  const selectedProvider = modelObj.providerID || (modelRef.includes('/') ? modelRef.slice(0, modelRef.indexOf('/')) : '')
+  out.model = str(modelObj.name) || str(modelObj.modelID) || (modelRef.includes('/') ? modelRef.slice(modelRef.indexOf('/') + 1) : modelRef) || null
   for (const [id, raw] of Object.entries(record(doc.provider))) {
     const entry = record(raw)
     const models = record(entry.models)
@@ -342,7 +352,7 @@ const opencode: LiveParser = (adapter, fs) => {
       baseUrl: str(record(entry.options).baseURL),
       model: Object.keys(models)[0] || '',
       hasKey: hasKey(record(entry.options).apiKey),
-      current: id === str(record(doc.model).providerID)
+      current: id === selectedProvider
     })
   }
   return out
@@ -489,6 +499,143 @@ const minimax: LiveParser = (adapter, fs) => {
   return out
 }
 
+/* —— 按需读取现有配置里的密钥（编辑回显用，不随 live 列表批量返回） —— */
+const firstNonEmpty = (...values: unknown[]): string => {
+  for (const value of values) {
+    const text = str(value)
+    if (text) return text
+  }
+  return ''
+}
+
+function yamlBlockString(text: string, block: string, key: string): string {
+  if (!block) return ''
+  const hit = new RegExp(`^[ \\t]+${key}\\s*:\\s*(.+)$`, 'm').exec(block)
+  if (!hit) return ''
+  return hit[1].trim().replace(/^["']|["']$/g, '').replace(/\s+#.*$/, '').trim()
+}
+
+function hermesKeyEntries(text: string): Array<{ name: string; apiKey: string }> {
+  const section = /(?:^|\n)custom_providers:[ \t]*\n([\s\S]*?)(?=\n[A-Za-z_][\w-]*:|\s*$)/.exec(text)
+  if (!section) return []
+  const entries: Array<{ name: string; apiKey: string }> = []
+  let entry: { name: string; apiKey: string } | null = null
+  const flush = () => { if (entry) entries.push(entry); entry = null }
+  for (const line of section[1].split('\n')) {
+    const item = /^ {0,2}-\s+name:\s*(.+)$/.exec(line)
+    if (item) {
+      flush()
+      entry = { name: item[1].trim().replace(/^["']|["']$/g, ''), apiKey: '' }
+      continue
+    }
+    if (!entry) {
+      if (!/^ {0,2}-\s+([A-Za-z_]+):/.test(line)) continue
+      entry = { name: '', apiKey: '' }
+    }
+    const pair = /^ {2,4}([A-Za-z_]+):\s*(.*)$/.exec(line)
+    if (!pair) continue
+    const value = pair[2].trim().replace(/^["']|["']$/g, '')
+    if (pair[1] === 'name') entry.name = value
+    else if (pair[1] === 'api_key') entry.apiKey = value
+  }
+  flush()
+  return entries
+}
+
+type LiveKeyReader = (adapter: AgentAdapter, providerId: string, fs: LiveFsDeps) => string
+
+const LIVE_KEY_READERS: Record<string, LiveKeyReader> = {
+  'claude-code': (adapter, _id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const env = record(parseJson(text).env)
+    return firstNonEmpty(env.ANTHROPIC_AUTH_TOKEN, env.ANTHROPIC_API_KEY)
+  },
+  codex: (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    const { top, tables } = text === null ? { top: {} as Record<string, string>, tables: new Map<string, Record<string, string>>() } : tomlTables(text)
+    const body = tables.get('model_providers.' + id)
+    const direct = firstNonEmpty(body?.experimental_bearer_token, body?.api_key, body?.apiKey)
+    if (direct) return direct
+    const selected = top.model_provider || 'openai'
+    if (id !== selected && id !== 'openai') return ''
+    const auth = read(adapter.configPaths[1], fs)
+    return auth === null ? '' : firstNonEmpty(parseJson(auth).OPENAI_API_KEY)
+  },
+  zcode: (adapter, id, fs) => {
+    const rulesText = read(adapter.configPaths[0], fs)
+    if (rulesText !== null) {
+      const doc = parseJson(rulesText)
+      const rules = record(record(doc.config).providerConfigRules).providerRules
+      for (const raw of Array.isArray(rules) ? rules : []) {
+        const rule = record(raw)
+        if (str(rule.providerId) !== id) continue
+        const config = record(rule.config)
+        return firstNonEmpty(record(config.access).apiKey, record(config.api).apiKey)
+      }
+    }
+    const legacyText = read(adapter.configPaths[1], fs)
+    if (legacyText === null) return ''
+    const doc = parseJson(legacyText)
+    return firstNonEmpty(record(record(record(doc.provider)[id]).options).apiKey)
+  },
+  'gemini-cli': (adapter, _id, fs) => {
+    const envText = read(adapter.configPaths[0].replace(/settings\.json$/, '.env'), fs)
+    const envOf = (text: string | null, key: string): string => {
+      if (text === null) return ''
+      const hit = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=\\s*(.*)$`, 'm').exec(text)
+      return hit ? hit[1].trim().replace(/^["']|["']$/g, '') : ''
+    }
+    const fromEnv = firstNonEmpty(envOf(envText, 'GEMINI_API_KEY'), envOf(envText, 'GOOGLE_API_KEY'))
+    if (fromEnv) return fromEnv
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const env = record(parseJson(text).env)
+    return firstNonEmpty(env.GEMINI_API_KEY, env.GOOGLE_API_KEY)
+  },
+  'grok-build': (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const { top, tables } = tomlTables(text)
+    if (id === 'grok-build') return firstNonEmpty(top.api_key, top.apiKey, top.experimental_bearer_token)
+    const body = tables.get('model_providers.' + id)
+    return firstNonEmpty(body?.experimental_bearer_token, body?.api_key, body?.apiKey)
+  },
+  opencode: (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs) ?? read(adapter.configPaths[1], fs)
+    if (text === null) return ''
+    const doc = parseJson(text)
+    return firstNonEmpty(record(record(record(doc.provider)[id]).options).apiKey)
+  },
+  openclaw: (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const doc = parseJson(text)
+    const providers = record(record(doc.models).providers)
+    return firstNonEmpty(record(providers[id]).apiKey)
+  },
+  hermes: (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const entry = hermesKeyEntries(text).find(item => item.name === id)
+    if (entry?.apiKey) return entry.apiKey
+    if (id !== 'current') return ''
+    const modelSection = /(?:^|\n)model:[ \t]*\n([\s\S]*?)(?=\n[A-Za-z_][\w-]*:|\s*$)/.exec(text)
+    return firstNonEmpty(yamlString(text, 'api_key'), yamlString(text, 'apiKey'), yamlBlockString(text, modelSection?.[1] || '', 'api_key'))
+  },
+  pi: (adapter, id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    const doc = parseJson(text)
+    return firstNonEmpty(record(record(doc.providers)[id]).apiKey)
+  },
+  'minimax-code': (adapter, _id, fs) => {
+    const text = read(adapter.configPaths[0], fs)
+    if (text === null) return ''
+    return firstNonEmpty(yamlString(text, 'api_key'), yamlString(text, 'apiKey'), yamlString(text, 'api_key', 2))
+  }
+}
+
 const LIVE_PARSERS: Record<string, LiveParser> = {
   'claude-code': claudeCode,
   codex,
@@ -514,5 +661,16 @@ export function createLiveService(fs: LiveFsDeps) {
       return { ...base(adapter.app), error: error instanceof Error ? error.name : '解析失败' }
     }
   }
-  return { agentLive }
+  function agentLiveKey(adapter: AgentAdapter, providerId: string): AgentLiveKeyResult {
+    const id = String(providerId || '')
+    const reader = LIVE_KEY_READERS[adapter.app]
+    if (!reader || !id) return { app: adapter.app, id, apiKey: '' }
+    try {
+      return { app: adapter.app, id, apiKey: String(reader(adapter, id, fs) || '') }
+    } catch {
+      // 配置解析失败时不把原文带出，按无密钥处理，由用户手动填写
+      return { app: adapter.app, id, apiKey: '' }
+    }
+  }
+  return { agentLive, agentLiveKey }
 }

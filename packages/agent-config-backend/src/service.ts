@@ -9,8 +9,9 @@ import { createBackupStore } from './backups'
 import { createSessionsService } from './sessions'
 import { createAssetsService } from './assets'
 import { createLiveService, redactJson, redactText } from './live'
+import { mergeMcpConfig, readMcpEntries, resolveMcpTarget } from './mcp'
 import { mergeJsonConfig, mergeTomlConfig, mergeYamlConfig } from './merge'
-import type { AgentAdapter, AgentAppStatus, AgentBackupEntry, AgentAssetInput, AgentConfigFormat, AgentDeleteAssetsResultPayload, AgentFileSnapshot, AgentListAssetsResult, AgentLiveResult, AgentReadResult, AgentSessionsListResult, AgentSessionsReadResult, AgentWriteAssetsResultPayload, AgentWriteInputPayload, AgentWriteResultPayload } from './contracts'
+import type { AgentAdapter, AgentAppStatus, AgentBackupEntry, AgentAssetInput, AgentConfigFormat, AgentDeleteAssetsResultPayload, AgentFileSnapshot, AgentListAssetsResult, AgentLiveKeyResult, AgentLiveResult, AgentMcpListResult, AgentMcpWriteInputPayload, AgentMcpWriteResultPayload, AgentReadResult, AgentSessionsDeleteResult, AgentSessionsListResult, AgentSessionsReadResult, AgentWriteAssetsResultPayload, AgentWriteInputPayload, AgentWriteResultPayload } from './contracts'
 export type * from './contracts'
 export { mergeJsonConfig, mergeTomlConfig, mergeYamlConfig, tomlValue } from './merge'
 
@@ -24,12 +25,12 @@ export function createAgentConfigService(options: AgentConfigOptions) {
   const desktopRoot = adapterEnv.desktopRoot
   // 环境变量可以把某个应用的配置指到用户目录之外（如 D 盘、外接盘），这些根目录一并放行
   const safe = createSafeFiles(options.homePath, backupBase, [desktopRoot, ...adapterExtraRoots(adapterEnv)])
-  const { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } = safe
+  const { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } = safe
   const AGENT_ADAPTERS = createAgentAdapters(HOME, desktopRoot, { existsSync, readFileSync }, adapterEnv)
   const findAdapter = (app: string): AgentAdapter => findAdapterIn(AGENT_ADAPTERS, app)
-  const backupStore = createBackupStore(dirname(options.appDataPath), { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync })
+  const backupStore = createBackupStore(options.appDataPath, { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, rmSync })
   const { backupDir, listBackupIds, pruneBackups, createBackup, newBackupId, backupIdPattern } = backupStore
-  const sessions = createSessionsService({ existsSync, statSync, openSync })
+  const sessions = createSessionsService({ existsSync, statSync, openSync, unlinkSync })
   const assets = createAssetsService({ existsSync, readdirSync, statSync, mkdirSync, readFileSync, writeFileSync, checked: safe.checked, assertTree: safe.assertTree })
   const live = createLiveService({ existsSync, readFileSync })
   const backupHooks = { newBackupId, backupDirOf: backupDir, pruneBackups }
@@ -96,6 +97,11 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     return live.agentLive(findAdapter(app))
   }
 
+  /** 编辑现有配置时按需回读该供应商的密钥；只由显式 live.key 调用返回，不进入列表 */
+  function agentLiveKey(_pluginId: string, app: string, id: string): AgentLiveKeyResult {
+    return live.agentLiveKey(findAdapter(app), id)
+  }
+
   function agentWrite(_pluginId: string, input: AgentWriteInputPayload): AgentWriteResultPayload {
     const adapter = findAdapter(String(input?.app ?? ''))
     if (!input?.changes || typeof input.changes !== 'object' || Array.isArray(input.changes)) {
@@ -131,6 +137,40 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     return m ? m[0] : ''
   }
 
+  /** 每个应用自己的 MCP 配置读取（密钥字段脱敏） */
+  function agentMcpRead(_pluginId: string, app: string): AgentMcpListResult {
+    return readMcpEntries(findAdapter(app), { existsSync, readFileSync })
+  }
+
+  /** 修改应用 MCP 配置：只动 put/remove 的条目，其余条目与密钥原样保留 */
+  function agentMcpWrite(_pluginId: string, input: AgentMcpWriteInputPayload): AgentMcpWriteResultPayload {
+    const adapter = findAdapter(String(input?.app ?? ''))
+    if (input?.confirmed !== true) throw new Error('请先确认写入配置')
+    const target = resolveMcpTarget(adapter, existsSync)
+    if (!target) throw new Error('该应用暂不支持 MCP 配置')
+    const source = existsSync(target.path) ? readFileSync(target.path, 'utf-8') : ''
+    const merged = mergeMcpConfig(adapter, source, { put: input.put, remove: input.remove }, existsSync)
+    if (Buffer.byteLength(merged) > 8 * 1024 * 1024) throw new Error('Merged configuration exceeds 8 MiB')
+    const files: Array<{ name: string; data: Buffer }> = []
+    const usedNames = new Set<string>()
+    const addSnapshot = (path: string): void => {
+      if (!existsSync(path)) return
+      let name = adapter.configPaths[0] === path ? `main${extOf(path)}` : basename(path)
+      if (usedNames.has(name)) name = `${name}.${files.length}`
+      usedNames.add(name)
+      files.push({ name, data: readFileSync(path) })
+    }
+    for (const path of adapter.configPaths) addSnapshot(path)
+    if (!adapter.configPaths.includes(target.path)) addSnapshot(target.path)
+    const backupId = createBackup(adapter.app, files)
+    if (!existsSync(target.path) || source !== merged) {
+      mkdirSync(dirname(target.path), { recursive: true })
+      writeFileSync(target.path, merged, 'utf-8')
+      pruneBackups(adapter.app)
+    }
+    return { ok: true, app: adapter.app, written: [target.path], backupId }
+  }
+
   function agentRestore(_pluginId: string, input: { app: string; id: string; confirmed?: boolean }): boolean {
     const adapter = findAdapter(String(input?.app ?? ''))
     if (input.confirmed !== true) throw new Error('Restore requires confirmation')
@@ -138,14 +178,27 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     if (!backupIdPattern.test(id)) throw new Error('invalid backup id')
     const dir = join(backupDir(adapter.app), id)
     if (!existsSync(dir)) throw new Error(`backup not found: ${id}`)
-    const targets = adapter.configPaths.flatMap((target, index) => {
+    const targets: Array<{ target: string; name: string; data: Buffer; previous: Buffer | undefined }> = []
+    const usedNames = new Set<string>()
+    for (const [index, target] of adapter.configPaths.entries()) {
       const name = index === 0 ? `main${extOf(target)}` : basename(target)
       const source = join(dir, name)
-      if (!existsSync(source)) return []
+      if (!existsSync(source)) continue
+      usedNames.add(name)
       safe.checked(target)
-      const previous = existsSync(target) ? readFileSync(target) : undefined
-      return [{ target, name, data: readFileSync(source), previous }]
-    })
+      targets.push({ target, name, data: readFileSync(source), previous: existsSync(target) ? readFileSync(target) : undefined })
+    }
+    // MCP 写入可能落在 configPaths 之外（pi/minimax 的 mcp.json、zcode 的 cli/config.json）
+    const mcpTarget = resolveMcpTarget(adapter, existsSync)
+    if (mcpTarget && !adapter.configPaths.includes(mcpTarget.path)) {
+      let name = basename(mcpTarget.path)
+      if (usedNames.has(name)) name = `${name}.${usedNames.size}`
+      const source = join(dir, name)
+      if (existsSync(source)) {
+        safe.checked(mcpTarget.path)
+        targets.push({ target: mcpTarget.path, name, data: readFileSync(source), previous: existsSync(mcpTarget.path) ? readFileSync(mcpTarget.path) : undefined })
+      }
+    }
     if (!targets.length) throw new Error('backup contains no whitelisted files')
     // Validate/read every source and target and complete the safety snapshot before any restore.
     const safetyDir = join(backupDir(adapter.app), newBackupId())
@@ -159,11 +212,12 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     return true
   }
 
-  // —— 会话日志只读通道（agent.sessions.list / agent.sessions.read）——
+  // —— 会话日志通道（agent.sessions.list / sessions.read / sessions.delete）——
   // 语义移植自 cc-switch session_usage_*（Claude ~/.claude/projects/**/*.jsonl、
   // Codex ~/.codex/sessions/**、Gemini ~/.gemini/tmp/**、OpenCode/ Pi / OpenClaw 各自
-  // 会话目录）：只列出与读取白名单目录下的 jsonl/json 文件，不提供任何写/删能力。
-  const { agentSessionsList, agentSessionsRead } = sessions
+  // 会话目录）：只列出/读取/删除白名单目录下的 jsonl/json 文件；删除仅移除选中
+  // 会话文件，完整校验后才落盘，且由 worker 先取得宿主原生确认。
+  const { agentSessionsList, agentSessionsRead, agentSessionsDelete } = sessions
 
   // —— 资产文件通道（agent.listAssets / agent.writeAssets / agent.deleteAssets）——
   // 面向「向 AI CLI 应用数据目录安装资产文件」的通用受控通道（如 Codex 桌面宠物包）。
@@ -176,11 +230,15 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     agentApps,
     agentRead,
     agentLive,
+    agentLiveKey,
     agentWrite,
+    agentMcpRead,
+    agentMcpWrite,
     agentBackups: (pluginId: string, app: string) => backupStore.agentBackups(AGENT_ADAPTERS, pluginId, app),
     agentRestore,
     agentSessionsList: (pluginId: string, app: string) => agentSessionsList(pluginId, app, findAdapter),
     agentSessionsRead: (pluginId: string, input: Parameters<typeof agentSessionsRead>[1]) => agentSessionsRead(pluginId, input, findAdapter),
+    agentSessionsDelete: (pluginId: string, input: Parameters<typeof agentSessionsDelete>[1]) => agentSessionsDelete(pluginId, input, findAdapter),
     agentListAssets: (pluginId: string, input: { app: string; path?: string }) => assets.agentListAssets(pluginId, input, findAdapter),
     agentWriteAssets: (pluginId: string, input: { app: string; assets: AgentAssetInput[]; confirmed?: boolean }) => assets.agentWriteAssets(pluginId, input, findAdapter, backupHooks),
     agentDeleteAssets: (pluginId: string, input: { app: string; paths: string[]; confirmed?: boolean }) => assets.agentDeleteAssets(pluginId, input, findAdapter),
@@ -195,11 +253,15 @@ export function createAgentConfigService(options: AgentConfigOptions) {
     agentApps(allowedApps?: string[]): AgentAppStatus[]
     agentRead(pluginId: string, app: string): AgentReadResult
     agentLive(pluginId: string, app: string): AgentLiveResult
+    agentLiveKey(pluginId: string, app: string, id: string): AgentLiveKeyResult
     agentWrite(pluginId: string, input: AgentWriteInputPayload): AgentWriteResultPayload
+    agentMcpRead(pluginId: string, app: string): AgentMcpListResult
+    agentMcpWrite(pluginId: string, input: AgentMcpWriteInputPayload): AgentMcpWriteResultPayload
     agentBackups(pluginId: string, app: string): import('./contracts').AgentBackupEntry[]
     agentRestore(pluginId: string, input: { app: string; id: string; confirmed?: boolean }): boolean
     agentSessionsList(pluginId: string, app: string): AgentSessionsListResult[]
     agentSessionsRead(pluginId: string, input: { app: string; file: string; maxBytes?: number; fromEnd?: boolean }): AgentSessionsReadResult
+    agentSessionsDelete(pluginId: string, input: { app: string; files: string[]; confirmed?: boolean }): AgentSessionsDeleteResult
     agentListAssets(pluginId: string, input: { app: string; path?: string }): AgentListAssetsResult
     agentWriteAssets(pluginId: string, input: { app: string; assets: import('./contracts').AgentAssetInput[]; confirmed?: boolean }): AgentWriteAssetsResultPayload
     agentDeleteAssets(pluginId: string, input: { app: string; paths: string[]; confirmed?: boolean }): AgentDeleteAssetsResultPayload

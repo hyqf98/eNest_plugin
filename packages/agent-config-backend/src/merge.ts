@@ -3,33 +3,101 @@
  */
 // —— 最小侵入合并（纯函数，单测覆盖）——
 
+/** 去掉 JSONC 里的双斜杠/块注释和尾逗号（opencode.jsonc 等配置用）；字符串内部不动 */
+function stripJsonComments(text: string): string {
+  let out = ''
+  let inString = false
+  let quote = ''
+  let mode: 'code' | 'line' | 'block' = 'code'
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    const next = text[i + 1]
+    if (mode === 'line') { if (ch === '\n') { mode = 'code'; out += ch } ; continue }
+    if (mode === 'block') { if (ch === '*' && next === '/') { mode = 'code'; i++ } ; continue }
+    if (inString) {
+      out += ch
+      if (ch === '\\') { out += next ?? ''; i++ }
+      else if (ch === quote) inString = false
+      continue
+    }
+    if (ch === '"' || ch === "'") { inString = true; quote = ch; out += ch; continue }
+    if (ch === '/' && next === '/') { mode = 'line'; i++; continue }
+    if (ch === '/' && next === '*') { mode = 'block'; i++; continue }
+    out += ch
+  }
+  // 注释已剥离后再扫一遍，只删代码区的尾逗号，避免误伤字符串里的 ",}"
+  let clean = ''
+  inString = false
+  quote = ''
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i]
+    if (inString) {
+      clean += ch
+      if (ch === '\\') { clean += out[i + 1] ?? ''; i++ }
+      else if (ch === quote) inString = false
+      continue
+    }
+    if (ch === '"' || ch === "'") { inString = true; quote = ch; clean += ch; continue }
+    if (ch === ',') {
+      let j = i + 1
+      while (j < out.length && /\s/.test(out[j])) j++
+      if (out[j] === '}' || out[j] === ']') continue
+    }
+    clean += ch
+  }
+  return clean
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 深合并对象：未触及的嵌套键保留（如 env 里的其他变量、provider 里的其他供应商）；数组与标量整体替换。 */
+function mergeJsonObject(target: Record<string, unknown>, changes: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(changes)) {
+    if (isPlainObject(value) && isPlainObject(target[key])) {
+      const next = { ...(target[key] as Record<string, unknown>) }
+      mergeJsonObject(next, value)
+      target[key] = next
+    } else {
+      target[key] = value
+    }
+  }
+}
+
 /**
- * JSON 最小侵入合并：解析 → 只替换/插入 changes 中的顶层键 → 保留对象键序
- * 与注释不可行（JSON 无注释），未触及键原样保留（键顺序按原文件）。
- * 解析失败抛错（不写坏文件）。
+ * JSON 最小侵入合并：解析 → 合并 changes 中的顶层键 → 保留对象键序。
+ * 对象递归合并，避免写入 env/provider 时覆盖用户原有的同名配置；数组与标量整体替换。
+ * 兼容 JSONC（opencode.jsonc 等）；重写后输出标准 JSON。解析失败抛错（不写坏文件）。
  */
 export function mergeJsonConfig(source: string, changes: Record<string, unknown>): string {
-  const parsed = source.trim() ? JSON.parse(source) as Record<string, unknown> : {}
+  let parsed: Record<string, unknown>
+  if (source.trim()) {
+    try {
+      parsed = JSON.parse(source) as Record<string, unknown>
+    } catch {
+      parsed = JSON.parse(stripJsonComments(source)) as Record<string, unknown>
+    }
+  } else {
+    parsed = {}
+  }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('config root is not a JSON object')
   }
-  for (const [key, value] of Object.entries(changes)) {
-    parsed[key] = value
-  }
+  mergeJsonObject(parsed, changes)
   return JSON.stringify(parsed, null, 2) + '\n'
 }
 
-/** TOML 值序列化（string / number / boolean / 数组 / 内联表递归） */
-export function tomlValue(value: unknown, indent = 0): string {
+/** TOML 值序列化（string / number / boolean / 数组 / 内联表） */
+export function tomlValue(value: unknown): string {
   if (typeof value === 'string') return JSON.stringify(value)
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return '[' + value.map(v => tomlValue(v)).join(', ') + ']'
   if (value && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
     if (entries.length === 0) return '{}'
-    const pad = ' '.repeat(indent + 2)
-    const body = entries.map(([k, v]) => `${pad}${k} = ${tomlValue(v, indent + 2)}`).join('\n')
-    return '{\n' + body + '\n' + ' '.repeat(indent) + '}'
+    const body = entries.map(([k, v]) => `${/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k)} = ${tomlValue(v)}`).join(', ')
+    return '{ ' + body + ' }'
   }
   throw new Error(`unsupported TOML value: ${String(value)}`)
 }
@@ -89,15 +157,33 @@ export function mergeTomlConfig(source: string, changes: Record<string, unknown>
     const nested = [...tableSpan.keys()].filter(name => name === key || name.startsWith(key + '.'))
     if (nested.length > 0) {
       // 文件内有 [key] 或 [key.*]：逐个子表用其「文件内表名对应的子对象」替换
+      const childNames = nested.filter(name => name.startsWith(key + '.'))
+      const childKeys = new Set(childNames.map(name => name.slice(key.length + 1).split('.')[0]))
       for (const name of nested) {
         let body: unknown = value
         if (name !== key) {
           for (const seg of name.slice(key.length + 1).split('.')) {
             body = (body as Record<string, unknown>)?.[seg]
           }
+        } else if (childNames.length) {
+          // 同时有 [key] 与 [key.child] 时，父表只接收标量/未落为子表的键，避免与子表重复定义
+          body = Object.fromEntries(
+            Object.entries(value).filter(([sub]) => !childKeys.has(sub))
+          )
+          if (Object.keys(body as Record<string, unknown>).length === 0) continue
         }
         if (body === null || typeof body !== 'object' || Array.isArray(body)) continue
         tableTargets.set(name, { header: name, body: body as Record<string, unknown> })
+      }
+      // changes 里新增、原文件没有的子表（如新增 [mcp_servers.<id>]）也要落盘
+      if (!tableSpan.has(key)) {
+        for (const [sub, body] of Object.entries(value)) {
+          const childName = `${key}.${sub}`
+          if (tableTargets.has(childName) || tableSpan.has(childName)) continue
+          if (body === null || typeof body !== 'object' || Array.isArray(body)) continue
+          if (!/^[A-Za-z0-9_-]+$/.test(sub)) continue
+          tableTargets.set(childName, { header: childName, body: body as Record<string, unknown> })
+        }
       }
     } else {
       // 文件内没有该表：若 changes 值是「单层嵌套对象」且值均为对象 → 拆成 [key.sub] 子表；否则整表 [key]
@@ -112,6 +198,31 @@ export function mergeTomlConfig(source: string, changes: Record<string, unknown>
   }
   const emittedTables = new Set<string>()
   const emittedScalars = new Set<string>()
+  /** 被更新表：目标键覆盖，原表里没被点名的键与注释/空行保留（跨应用配置最小侵入） */
+  const renderTable = (name: string, body: Record<string, unknown>): string => {
+    const span = tableSpan.get(name)
+    const out: string[] = [`[${name}]`]
+    if (!span) {
+      for (const [k, v] of Object.entries(body)) out.push(`${k} = ${tomlValue(v)}`)
+      return out.join('\n')
+    }
+    const seen = new Set<string>()
+    for (let j = span.header + 1; j <= span.end; j++) {
+      const raw = lines[j] ?? ''
+      const trimmed = raw.trim()
+      if (trimmed && !trimmed.startsWith('#') && /^\[\[?[^\]]+\]?\]/.test(trimmed)) break
+      const pair = /^([A-Za-z0-9_"'.-]+)\s*=\s*(.*)$/.exec(trimmed)
+      if (!pair || trimmed.startsWith('#')) { out.push(raw); continue }
+      const key = pair[1].replace(/^["']|["']$/g, '')
+      if (Object.prototype.hasOwnProperty.call(body, key)) {
+        if (!seen.has(key)) { out.push(`${key} = ${tomlValue(body[key])}`); seen.add(key) }
+      } else {
+        out.push(raw)
+      }
+    }
+    for (const [k, v] of Object.entries(body)) if (!seen.has(k)) out.push(`${k} = ${tomlValue(v)}`)
+    return out.join('\n')
+  }
   const keepLine = (i: number, line: string): string | null => {
     const trimmed = line.trim()
     // 顶层表体外的顶层标量行
@@ -119,13 +230,11 @@ export function mergeTomlConfig(source: string, changes: Record<string, unknown>
     const headerMatch = /^\[\[?([^\]#]+)\]?\]/.exec(trimmed)
     if (headerMatch) {
       const name = headerMatch[1].trim().replace(/^["']|["']$/g, '')
-      // 被替换的表：输出新表头 + 新表体；原表体行在后续按行处理时丢弃
+      // 被替换的表：输出新表头 + 合并后的表体；原表体行在后续按行处理时丢弃
       const target = tableTargets.get(name)
       if (target && !emittedTables.has(name)) {
         emittedTables.add(name)
-        const out: string[] = [`[${name}]`]
-        for (const [k, v] of Object.entries(target.body)) out.push(`${k} = ${tomlValue(v)}`)
-        return out.join('\n')
+        return renderTable(name, target.body)
       }
       return line
     }
@@ -140,8 +249,8 @@ export function mergeTomlConfig(source: string, changes: Record<string, unknown>
       }
       return line
     }
-    if (ownerTable !== null && tableTargets.has(ownerTable) && trimmed !== '' && !trimmed.startsWith('#')) {
-      // 被替换表的原始表体（非注释/非空行）丢弃
+    if (ownerTable !== null && tableTargets.has(ownerTable) && emittedTables.has(ownerTable)) {
+      // 已在表头处整体输出（含保留的未触及键与注释），原行跳过
       return null
     }
     return line
@@ -174,6 +283,18 @@ export function mergeTomlConfig(source: string, changes: Record<string, unknown>
   return output.join('\n')
 }
 
+/** YAML 标量：普通短字符串保持可读原样，含特殊语义的值用 JSON 双引号形式（仍是合法 YAML） */
+function yamlScalar(value: unknown): string {
+  if (typeof value !== 'string') return JSON.stringify(value) ?? 'null'
+  if (!value) return '""'
+  if (/^[\s]|[\s]$/.test(value)) return JSON.stringify(value)
+  if (/^(?:true|false|null|yes|no|on|off|~)$/i.test(value)) return JSON.stringify(value)
+  if (/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(value)) return JSON.stringify(value)
+  if (/^[&*!|>'"%@`{}[\],#?:-]/.test(value)) return JSON.stringify(value)
+  if (/:\s|\s#|[\r\n\t]/.test(value)) return JSON.stringify(value)
+  return value
+}
+
 /**
  * YAML 顶层键替换（保守行式合并，用于 hermes config.yaml）：
  * 只替换顶层的 `key:` / `key: value` 行；嵌套内容非目标键时原样保留。
@@ -188,12 +309,17 @@ export function mergeYamlConfig(source: string, changes: Record<string, unknown>
   for (const line of lines) {
     const trimmed = line.trim()
     if (skippingIndent >= 0) {
-      // 跳过被替换键的整个嵌套块（缩进 > skippingIndent 或同缩进列表项）
-      if (trimmed !== '' && line.length - line.search(/\S|$/) > 0) {
-        const indent = line.search(/\S/)
-        if (indent > skippingIndent || indent === skippingIndent && /^-\s/.test(trimmed)) continue
+      // 跳过被替换键的整个嵌套块（缩进 > skippingIndent 或同缩进列表项）；块内空行/缩进注释属于旧块
+      if (trimmed === '') continue
+      const skipLineIndent = line.search(/\S/)
+      if (trimmed.startsWith('#')) {
+        if (skipLineIndent > skippingIndent) continue
+        skippingIndent = -1
+      } else if (skipLineIndent > skippingIndent || skipLineIndent === skippingIndent && /^-\s/.test(trimmed)) {
+        continue
+      } else {
+        skippingIndent = -1
       }
-      skippingIndent = -1
     }
     const m = /^([A-Za-z0-9_.-]+):(?:\s*(.*))?$/.exec(trimmed)
     const indent = line.search(/\S/)
@@ -203,10 +329,10 @@ export function mergeYamlConfig(source: string, changes: Record<string, unknown>
       if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
         output.push(`${key}:`)
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-          output.push(`  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+          output.push(`  ${k}: ${yamlScalar(v)}`)
         }
       } else {
-        output.push(`${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
+        output.push(`${key}: ${yamlScalar(value)}`)
       }
       emitted.add(key)
       // 后续该键的嵌套行（若有）在下一轮被 skippingIndent 过滤
@@ -221,10 +347,10 @@ export function mergeYamlConfig(source: string, changes: Record<string, unknown>
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       output.push(`${key}:`)
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        output.push(`  ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+        output.push(`  ${k}: ${yamlScalar(v)}`)
       }
     } else {
-      output.push(`${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
+      output.push(`${key}: ${yamlScalar(value)}`)
     }
   }
   return output.join('\n')

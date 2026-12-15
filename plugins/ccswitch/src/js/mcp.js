@@ -1,4 +1,4 @@
-import { storageGet, storageSet, agentRead, agentWrite } from './api.js'
+import { storageGet, storageSet, agentRead, agentMcpList, agentMcpWrite } from './api.js'
 /**
  * com.github.eNest.ccswitch — MCP 面板
  * 统一 MCP 列表（storage）→ 按应用启用 → 写入对应应用 mcp 位置：
@@ -92,8 +92,8 @@ function specForGemini(spec) {
 /** opencode 格式：mcp.local.<id>（stdio）/ mcp.remote.<id>（http） */
 function specForOpencode(spec) {
   return spec.type === 'http' || spec.type === 'sse'
-    ? { type: 'remote', url: spec.url }
-    : { type: 'local', command: spec.command, args: spec.args || [], env: spec.env || {} }
+    ? { type: 'remote', url: spec.url, headers: spec.headers || {}, enabled: true }
+    : { type: 'local', command: [spec.command, ...(spec.args || [])], environment: spec.env || {}, enabled: true }
 }
 
 function formatSpec(format, spec) {
@@ -201,50 +201,34 @@ async function currentMapForApp(app) {
   }
 }
 
-/** 同步单个应用到其 mcp 位置（enabled 项全量投射；未启用项从目标移除） */
+/** 读取某应用自己配置里的 MCP 列表（后端直接解析 JSON/TOML/YAML） */
+async function readAppMcp(app) {
+  const res = await agentMcpList(app)
+  return Array.isArray(res?.entries) ? res.entries : []
+}
+
+/** 对某应用自己的 MCP 配置执行新增/覆盖与删除（后端保留其他条目与未改密钥） */
+async function writeAppMcp(app, { put = {}, remove = [] } = {}) {
+  return agentMcpWrite({ app, put, remove, confirmed: true })
+}
+
+/** 同步单个应用到其 mcp 位置（enabled 项写入；取消启用/已删除项移除） */
 async function syncToApp(app) {
   await load()
   const target = MCP_TARGETS[app]
   if (!target) throw new Error('该应用暂不支持 MCP 同步')
-  // 组装启用的条目
-  const enabled = {}
+  const put = {}
   for (const entry of cache) {
-    if (entry.apps?.[app]) {
-      enabled[entry.id] = formatSpec(target.format, entry.spec)
-    }
+    if (entry.apps?.[app]) put[entry.id] = normalizeSpec(entry.spec) || entry.spec
   }
-  // 读取现有（保留非面板管理的条目），合并：面板启用项覆盖同名，其余保留；面板曾管理但现已关掉的条目需移除
-  const existing = await currentMapForApp(app)
-  const merged = { ...existing }
-  const managedIds = new Set(cache.map(e => e.id))
-  // 移除本面板管理且未启用此应用的条目
-  for (const id of Object.keys(merged)) {
-    if (managedIds.has(id) && !enabled[id]) delete merged[id]
-  }
-  Object.assign(merged, enabled)
-
-  let changes
-  if (target.format === 'codex') {
-    changes = { mcp_servers: merged }
-  } else if (target.format === 'opencode') {
-    const local = {}
-    const remote = {}
-    for (const [id, spec] of Object.entries(merged)) {
-      if (spec && (spec.type === 'remote' || spec.url)) remote[id] = spec
-      else local[id] = spec
-    }
-    changes = { mcp: { local, remote } }
-  } else {
-    changes = { mcpServers: merged }
-    if (target.file) changes.$file = target.file
-  }
-  return agentWrite({ app, changes, confirmed: true })
+  // 面板管理且未启用此应用的条目移除；非面板管理的条目由后端保留
+  const remove = cache.filter((entry) => !entry.apps?.[app]).map((entry) => entry.id)
+  return writeAppMcp(app, { put, remove })
 }
 
-/** 从某应用导入（不覆盖已有，仅新增 + 标记启用该应用） */
+/** 从某应用导入（直接读该应用自有 MCP 配置，不覆盖已有，仅新增 + 标记启用该应用） */
 async function importFromApp(app) {
-  const snapshot = await agentRead(app)
-  const found = extractFromSnapshot(app, snapshot)
+  const found = await readAppMcp(app)
   await load()
   let added = 0
   for (const { id, spec } of found) {
@@ -263,9 +247,22 @@ async function importFromApp(app) {
   return { added, total: found.length }
 }
 
-/** 各应用原始 spec → 统一规范（stdio/http + command/url） */
+/** 各应用原始 spec → 统一规范（stdio/http + command/url），兼容 opencode local/remote */
 function normalizeSpec(spec) {
   if (!spec || typeof spec !== 'object') return null
+  if (spec.type === 'local' || (Array.isArray(spec.command) && spec.type !== 'stdio')) {
+    const command = Array.isArray(spec.command) ? spec.command.map(String) : [String(spec.command || '')]
+    const out = { type: 'stdio', command: command[0] || '' }
+    if (command.length > 1) out.args = command.slice(1)
+    if (spec.environment && typeof spec.environment === 'object') out.env = spec.environment
+    else if (spec.env && typeof spec.env === 'object') out.env = spec.env
+    return out.command ? out : null
+  }
+  if (spec.type === 'remote') {
+    const out = { type: 'http', url: spec.url || '' }
+    if (spec.headers && typeof spec.headers === 'object') out.headers = spec.headers
+    return out.url ? out : null
+  }
   const out = { type: 'stdio' }
   if (spec.httpUrl) { out.type = 'http'; out.url = spec.httpUrl }
   else if (spec.url) { out.type = spec.command ? 'stdio' : 'http'; if (!spec.command) out.url = spec.url }
@@ -281,4 +278,4 @@ function normalizeSpec(spec) {
   return out.command || out.url ? out : null
 }
 
-export { TEMPLATES, MCP_TARGETS, load as loadMcp, upsert as upsertMcp, remove as removeMcp, toggleApp as toggleMcpApp, resetCache as resetMcpCache, syncToApp, importFromApp, extractFromSnapshot, normalizeSpec, formatSpec }
+export { TEMPLATES, MCP_TARGETS, load as loadMcp, upsert as upsertMcp, remove as removeMcp, toggleApp as toggleMcpApp, resetCache as resetMcpCache, syncToApp, importFromApp, extractFromSnapshot, normalizeSpec, formatSpec, readAppMcp, writeAppMcp }

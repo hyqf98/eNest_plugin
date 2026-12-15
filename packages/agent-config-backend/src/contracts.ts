@@ -14,7 +14,7 @@ export interface AgentAdapter {
   isActive?(): boolean
   /** 已安装/已初始化检测：默认按主配置文件存在判定；配置文件有多个候选时由适配器覆盖 */
   isInstalled?(): boolean
-  /** 会话日志根目录白名单（只读；存在才允许 sessions.list/read 进入） */
+  /** 会话日志根目录白名单（存在才允许 sessions.list/read/delete 进入） */
   sessionDirs?: string[]
   /**
    * 会话目录的相对白名单校验（只允许进入白名单根目录下的已知结构）。
@@ -65,6 +65,14 @@ export interface AgentLiveResult {
   error: string | null
 }
 
+/** 编辑现有配置时按需回显的供应商密钥；只在显式调用 live.key 时返回 */
+export interface AgentLiveKeyResult {
+  app: string
+  id: string
+  /** 应用配置文件里当前供应商的明文密钥；没有或无法解析时为空串 */
+  apiKey: string
+}
+
 export interface AgentFileSnapshot {
   path: string
   content: string
@@ -89,6 +97,38 @@ export interface AgentWriteInputPayload {
   secretRef?: string
   /** 插件后端收到宿主原生确认后在内部设置；渲染层传入的值不能替代确认。 */
   confirmed?: boolean
+}
+
+/** 应用配置里的一个 MCP 服务器（密钥字段已脱敏为空串） */
+export interface AgentMcpEntry {
+  id: string
+  /** 统一格式：stdio 为 command/args/env；http 为 url/headers；或使用 type 明确标注 */
+  spec: Record<string, unknown>
+  /** 原条目里存在被隐藏的密钥字段 */
+  hasSecret: boolean
+}
+
+export interface AgentMcpListResult {
+  app: string
+  path: string | null
+  exists: boolean
+  entries: AgentMcpEntry[]
+}
+
+export interface AgentMcpWriteInputPayload {
+  app: string
+  /** id → 统一格式 spec；新增或覆盖同名条目 */
+  put?: Record<string, unknown>
+  /** 要移除的服务器 id */
+  remove?: string[]
+  confirmed?: boolean
+}
+
+export interface AgentMcpWriteResultPayload {
+  ok: boolean
+  app: string
+  written: string[]
+  backupId: string
 }
 
 export interface AgentWriteResultPayload {
@@ -144,6 +184,11 @@ export interface AgentSessionsReadResult {
   readBytes: number
   truncated: boolean
   lines: AgentSessionLine[]
+}
+
+export interface AgentSessionsDeleteResult {
+  app: string
+  deleted: string[]
 }
 
 export interface AgentAssetEntry {
