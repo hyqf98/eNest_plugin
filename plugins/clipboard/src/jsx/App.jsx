@@ -238,7 +238,7 @@ export function App() {
     setCapReason(value.paste
       ? ''
       : state === 'denied'
-        ? '回贴需要在「系统设置 → 隐私与安全性 → 辅助功能」里勾选 eNest，勾完立即生效。复制始终可用。'
+        ? '回贴需要在系统设置的辅助功能授权中勾选 eNest（macOS 27 起该页面显示为「设备控制和数据访问」），授权后如未生效请重启 eNest。复制始终可用。'
         : value.reason || '回贴需要系统辅助功能授权，复制始终可用')
     setCapPermissionRequired(!value.paste && !!value.permissionRequired)
     // 旧宿主不回传 permissionState；缺失时按「未询问」处理，保持首次请求弹系统提示的原有行为。
@@ -673,7 +673,12 @@ export function App() {
               // 宿主统一负责：缺权限时弹说明框并打开系统设置；授权完成后回贴即可用。
               const result = await api.clipboard.requestPermission()
               await capabilities()
-              if (!result?.paste) kitRef.current?.toast('回贴需要辅助功能权限，请在系统设置 → 隐私与安全性 → 辅助功能里勾选 eNest，勾完立即生效；复制和粘贴到本插件不受影响')
+              if (!result?.paste) {
+                const message = result?.reason || (result?.permissionState === 'denied'
+                  ? '请在系统设置 → 隐私与安全性中打开 eNest 的辅助功能授权（macOS 27 起显示为「设备控制和数据访问」），完成后重试'
+                  : '回贴权限尚未生效，请按界面提示完成授权后重试；复制和粘贴到本插件不受影响')
+                kitRef.current?.toast(message)
+              }
             })}
           >
             {capPermissionState === 'denied' ? '打开系统设置授权' : '开启权限'}
