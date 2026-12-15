@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T03:19:38.100Z",
+  "generatedAt": "2026-12-15T09:27:07.078Z",
   "channel": "stable",
   "categories": [
     "效率",
@@ -41,7 +41,7 @@
       },
       "asset": {
         "name": "ai-canvas@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/ai-canvas%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/ai-canvas%400.0.2.enestplugin",
         "size": 405850,
         "sha256": "ce39bf098521d0dfd021dedb8f2bb82321032bc49e30895d51ee8a835929afb7"
       }
@@ -77,7 +77,7 @@
       },
       "asset": {
         "name": "anything@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/anything%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/anything%400.0.2.enestplugin",
         "size": 213811,
         "sha256": "ad5c8d42f2a0c077ee403214a5fdba620efc650b1a7e857879c5c8b7d0e7a03f"
       }
@@ -114,7 +114,7 @@
       },
       "asset": {
         "name": "batch-rename@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/batch-rename%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/batch-rename%400.0.2.enestplugin",
         "size": 182320,
         "sha256": "9bbeda21d777923935c3db0370bfdf22b590c912323696752dbaf0365f7ccd6c"
       }
@@ -150,7 +150,7 @@
       },
       "asset": {
         "name": "calculator@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/calculator%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/calculator%400.0.2.enestplugin",
         "size": 205400,
         "sha256": "826033e59521817d7962fa95f9cb94dc8a0d75273bdbdeebbac5d161edbfd74a"
       }
@@ -158,8 +158,8 @@
     {
       "id": "com.github.eNest.ccswitch",
       "name": "供应商切换",
-      "version": "0.0.2",
-      "description": "AI CLI 供应商切换台：10 应用配置管理、50+ 预设、切换历史与回退、全量备份、MCP 同步、会话浏览与用量统计（复刻 cc-switch）",
+      "version": "0.0.3",
+      "description": "AI CLI 供应商切换台：11 应用按应用分栏管理、模型与思考强度配置、OpenAI 兼容模型拉取、各应用 MCP 读写、会话浏览与批量删除、用量统计",
       "author": "eNest Labs",
       "category": "开发",
       "icon": "https://raw.githubusercontent.com/hyqf98/eNest_plugin/main/plugins/ccswitch/public/assets/market/icon.svg",
@@ -186,13 +186,13 @@
         "chrome": "none",
         "themeAware": true,
         "background": "opaque",
-        "preferredColorScheme": "auto"
+        "preferredColorScheme": "light"
       },
       "asset": {
-        "name": "ccswitch@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/ccswitch%400.0.2.enestplugin",
-        "size": 256141,
-        "sha256": "13e272a6911f91d1936be19f855f0749b1308bfa98a81a4fb1d3f87807f606bb"
+        "name": "ccswitch@0.0.3.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/ccswitch%400.0.3.enestplugin",
+        "size": 270988,
+        "sha256": "887986e846a607556b658768397552865ff581c48e5950f79ed73a3777aa394c"
       }
     },
     {
@@ -228,7 +228,7 @@
       },
       "asset": {
         "name": "chinese-calendar@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/chinese-calendar%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/chinese-calendar%400.0.2.enestplugin",
         "size": 348817,
         "sha256": "a85ed41caaf1297feeb1c2a886d0cbe8d6e723a41a7f0bff0aa1b7a9dce7e0fa"
       }
@@ -236,7 +236,7 @@
     {
       "id": "com.github.eNest.clipboard",
       "name": "剪贴板",
-      "version": "0.0.2",
+      "version": "0.0.3",
       "description": "搜索与回贴剪贴板历史：文本、图片和文件，点选或回车即复制回贴。",
       "author": "eNest Labs",
       "category": "效率",
@@ -266,10 +266,10 @@
         "preferredColorScheme": "auto"
       },
       "asset": {
-        "name": "clipboard@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/clipboard%400.0.2.enestplugin",
-        "size": 211150,
-        "sha256": "34090d996c67b8a8392258fc365634eeefa6a9073dcdbca733257a75922b9727"
+        "name": "clipboard@0.0.3.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/clipboard%400.0.3.enestplugin",
+        "size": 211288,
+        "sha256": "5ac245b0e467a96415f63ca74d85f7af31412b3e31b4d81b0aa8dd351279313f"
       }
     },
     {
@@ -305,7 +305,7 @@
       },
       "asset": {
         "name": "codec@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/codec%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/codec%400.0.2.enestplugin",
         "size": 179731,
         "sha256": "774b762d55855a3e8e46cd5ad49384d205122296095d53533dad9232783ea433"
       }
@@ -342,7 +342,7 @@
       },
       "asset": {
         "name": "codex-pets@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/codex-pets%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/codex-pets%400.0.2.enestplugin",
         "size": 307473,
         "sha256": "20e0de921740f4bc1ca84955954ff17232c946646a20f2f3bd49f6ca6c468613"
       }
@@ -379,7 +379,7 @@
       },
       "asset": {
         "name": "color-cards@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/color-cards%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/color-cards%400.0.2.enestplugin",
         "size": 305223,
         "sha256": "6ce38a2ec943b5f7a77cf03637d13e12bf41c6840a924ffbe716c5ac45e20777"
       }
@@ -416,7 +416,7 @@
       },
       "asset": {
         "name": "color-picker@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/color-picker%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/color-picker%400.0.2.enestplugin",
         "size": 167877,
         "sha256": "fe867bd0d349e4ff1f0513aec48eb18f3bbf0e6216ea42ce575325c8e16cdfd8"
       }
@@ -453,7 +453,7 @@
       },
       "asset": {
         "name": "comic-house@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/comic-house%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/comic-house%400.0.2.enestplugin",
         "size": 879885,
         "sha256": "2ecf768b4a7c04b4e56f2d1d4c5051e8d6d6ac4c0ea6db767ae5d7affb51811a"
       }
@@ -490,7 +490,7 @@
       },
       "asset": {
         "name": "cron@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/cron%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/cron%400.0.2.enestplugin",
         "size": 305834,
         "sha256": "e5d0ad9d54caafbb968b4e60dd17d98a3e0cf4c04609b085a34516548fd346ab"
       }
@@ -532,7 +532,7 @@
       },
       "asset": {
         "name": "database@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/database%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/database%400.0.2.enestplugin",
         "size": 3868370,
         "sha256": "6b0cae918d10f8c01de333003a7844d04e5b25c5d654507fdb6867c320aee228"
       }
@@ -569,7 +569,7 @@
       },
       "asset": {
         "name": "dev-env@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/dev-env%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/dev-env%400.0.2.enestplugin",
         "size": 284464,
         "sha256": "41d14fbb87db49fd683cf93deac2a6c09713fd0a95a439cad2dc36e0cfc38cf5"
       }
@@ -606,7 +606,7 @@
       },
       "asset": {
         "name": "diff@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/diff%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/diff%400.0.2.enestplugin",
         "size": 225186,
         "sha256": "6749bb66f8704a0eef98cab3065160cf1856ee8134cfd03aeacdf110c84cc848"
       }
@@ -644,7 +644,7 @@
       },
       "asset": {
         "name": "drawboard@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/drawboard%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/drawboard%400.0.2.enestplugin",
         "size": 429206,
         "sha256": "7d2fb640ecbb44d45da5dfc7c4b263b59577b72fbb0388735fa3099b4b2bc778"
       }
@@ -682,7 +682,7 @@
       },
       "asset": {
         "name": "dsh@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/dsh%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/dsh%400.0.2.enestplugin",
         "size": 1052040,
         "sha256": "548944949dd8455f8149947a42b93cba78aa24e0fc487d8734acc816cfc48ad4"
       }
@@ -718,7 +718,7 @@
       },
       "asset": {
         "name": "env-vars@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/env-vars%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/env-vars%400.0.2.enestplugin",
         "size": 182604,
         "sha256": "8bcb94266217de1cd861f532d1a59712967090f451aa61266544ed441c88530c"
       }
@@ -754,7 +754,7 @@
       },
       "asset": {
         "name": "free-desktop@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/free-desktop%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/free-desktop%400.0.2.enestplugin",
         "size": 619971,
         "sha256": "fe69e27e1105d7f7063734f45dc9118c77199ff3a7a7179d49c06cc6732e65e9"
       }
@@ -793,7 +793,7 @@
       },
       "asset": {
         "name": "game-box@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/game-box%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/game-box%400.0.2.enestplugin",
         "size": 1548194,
         "sha256": "452f4bec9df8b2ae546d246c0fedb21376e3cea5f6bc3b13b27c9963545cb93c"
       }
@@ -831,7 +831,7 @@
       },
       "asset": {
         "name": "gantt@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/gantt%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/gantt%400.0.2.enestplugin",
         "size": 275144,
         "sha256": "8f42560ec9d0806afe8bceea957854ea8470395d69f312c0b097b95de8fcd344"
       }
@@ -868,7 +868,7 @@
       },
       "asset": {
         "name": "hash@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/hash%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/hash%400.0.2.enestplugin",
         "size": 243585,
         "sha256": "873438ecfdae4af5403ee92914ae439d32b9967a38112c2f2dde43a008ce580a"
       }
@@ -904,7 +904,7 @@
       },
       "asset": {
         "name": "hosts-manager@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/hosts-manager%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/hosts-manager%400.0.2.enestplugin",
         "size": 119862,
         "sha256": "6e28365c34ced6ea32b0600befb79fcbaaec3812885641ee5b6a2b59481ec65d"
       }
@@ -939,7 +939,7 @@
       },
       "asset": {
         "name": "image-gen@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/image-gen%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/image-gen%400.0.2.enestplugin",
         "size": 269476,
         "sha256": "393eeacfce8ff36235def0fe2f1277a77309e27a9aa84853280a0c1531d247b6"
       }
@@ -976,7 +976,7 @@
       },
       "asset": {
         "name": "json-tools@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/json-tools%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/json-tools%400.0.2.enestplugin",
         "size": 220929,
         "sha256": "51119fc7e85cdbbdac649d900046e49716ed5602617f84c407f813d83520a246"
       }
@@ -1013,7 +1013,7 @@
       },
       "asset": {
         "name": "lan-share@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/lan-share%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/lan-share%400.0.2.enestplugin",
         "size": 280468,
         "sha256": "52b7fcb3270cd46c124f02140da2cf3709c46545caff32e902095c666f8d9de2"
       }
@@ -1051,7 +1051,7 @@
       },
       "asset": {
         "name": "markdown@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/markdown%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/markdown%400.0.2.enestplugin",
         "size": 2226648,
         "sha256": "dff3efe629fa89ea8b3ea9bb354221fe587a01b49b3a5d2980e50d2232dcaf89"
       }
@@ -1091,7 +1091,7 @@
       },
       "asset": {
         "name": "media-browser@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/media-browser%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/media-browser%400.0.2.enestplugin",
         "size": 363127,
         "sha256": "0c3059e237b38f97b638ccf66216fdf5a252c137266d07a2c0a4236bcc0ba33b"
       }
@@ -1129,7 +1129,7 @@
       },
       "asset": {
         "name": "memes@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/memes%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/memes%400.0.2.enestplugin",
         "size": 939446,
         "sha256": "56c11e53af41075120fe7f469a9b35778a44c17456f837ae200ad672dc498d66"
       }
@@ -1165,7 +1165,7 @@
       },
       "asset": {
         "name": "middleware@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/middleware%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/middleware%400.0.2.enestplugin",
         "size": 344012,
         "sha256": "61c762b29dafdacbf8a29f0d4b00079466f96e7efa5f8e3fb54696c40ad8fba7"
       }
@@ -1203,7 +1203,7 @@
       },
       "asset": {
         "name": "mindmap@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/mindmap%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/mindmap%400.0.2.enestplugin",
         "size": 234105,
         "sha256": "52f9494d37cdaf134a8e5153e6456766d967f8c08bf6c2c76c9c73747c5db8dc"
       }
@@ -1243,7 +1243,7 @@
       },
       "asset": {
         "name": "net-kit@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/net-kit%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/net-kit%400.0.2.enestplugin",
         "size": 210617,
         "sha256": "89aaf571b1c655ce51a9a861e20460b3f583685e12e9ff1b71054c205ccd6b86"
       }
@@ -1280,7 +1280,7 @@
       },
       "asset": {
         "name": "novel-house@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/novel-house%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/novel-house%400.0.2.enestplugin",
         "size": 868692,
         "sha256": "7e4fa6bedc347223e1faa448ceb52c5b08345ddc667d768a0f51af1a18fea92b"
       }
@@ -1317,7 +1317,7 @@
       },
       "asset": {
         "name": "password-book@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/password-book%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/password-book%400.0.2.enestplugin",
         "size": 295812,
         "sha256": "f959b8699f6697bf44474761b935ecdd7292c951d77f9b956fcd19c46f376d85"
       }
@@ -1354,7 +1354,7 @@
       },
       "asset": {
         "name": "password-kit@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/password-kit%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/password-kit%400.0.2.enestplugin",
         "size": 210383,
         "sha256": "ac6c0fc33b4ae9d44fca0b8f74f47112ad725b76250be674ca72a7247ddff742"
       }
@@ -1392,7 +1392,7 @@
       },
       "asset": {
         "name": "pic-bed@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/pic-bed%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/pic-bed%400.0.2.enestplugin",
         "size": 546428,
         "sha256": "df3ee4eaa65b61034ac82cfc7d5a8a0e8b2d0a9a01ce7cf03b3a6a535d4830c8"
       }
@@ -1429,7 +1429,7 @@
       },
       "asset": {
         "name": "pomodoro@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/pomodoro%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/pomodoro%400.0.2.enestplugin",
         "size": 222870,
         "sha256": "4641d13d6959a8b544851a5305fe8105b24a1135226e18d23234dc88a7a52de2"
       }
@@ -1466,7 +1466,7 @@
       },
       "asset": {
         "name": "regex@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/regex%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/regex%400.0.2.enestplugin",
         "size": 243856,
         "sha256": "23b71d87d9f637552efe5ffa7afcfad5fc09d8ca7ae4a32111ab4c4ed2189d2c"
       }
@@ -1505,7 +1505,7 @@
       },
       "asset": {
         "name": "remote-desktop@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/remote-desktop%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/remote-desktop%400.0.2.enestplugin",
         "size": 2675663,
         "sha256": "4023bd58834177bac911689be4c21c9639ea9a2454dd5d0f56be5d9712dc8e99"
       }
@@ -1513,7 +1513,7 @@
     {
       "id": "com.github.eNest.screen-assistant",
       "name": "屏幕助手",
-      "version": "0.0.2",
+      "version": "0.0.3",
       "description": "截图、长截图、区域/全屏录屏与统一媒体库，内置标注、GIF 导出、原位贴图和图片工具箱；贴图可识别文字并直接选中复制。",
       "author": "eNest Labs",
       "category": "媒体",
@@ -1549,10 +1549,10 @@
         "preferredColorScheme": "auto"
       },
       "asset": {
-        "name": "screen-assistant@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/screen-assistant%400.0.2.enestplugin",
-        "size": 22924427,
-        "sha256": "7b3d6c90796364ba3d2205d31995e6856ac346b25d10d52875b622433033f99c"
+        "name": "screen-assistant@0.0.3.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/screen-assistant%400.0.3.enestplugin",
+        "size": 22940722,
+        "sha256": "62e62d0054b415bf230a189bd2e6589d8662347390c7ae2020d3609f8528af58"
       }
     },
     {
@@ -1594,7 +1594,7 @@
       },
       "asset": {
         "name": "sketchbook@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/sketchbook%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/sketchbook%400.0.2.enestplugin",
         "size": 684253,
         "sha256": "843fe8b788291389c48f92c5cfe1022c0150e8bc52acca8fa32be5e5ad3893c2"
       }
@@ -1634,7 +1634,7 @@
       },
       "asset": {
         "name": "ssh@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/ssh%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/ssh%400.0.2.enestplugin",
         "size": 2251997,
         "sha256": "dc196fce96f5f2c4838a69c047a59a9214c0d17cbc397f2327d5120c2b9f586d"
       }
@@ -1671,7 +1671,7 @@
       },
       "asset": {
         "name": "sticky-notes@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/sticky-notes%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/sticky-notes%400.0.2.enestplugin",
         "size": 215780,
         "sha256": "2c956239d9fbeb911b51ae1225f800a36cf8498e3c59916d8a77be3f7224beb1"
       }
@@ -1712,7 +1712,7 @@
       },
       "asset": {
         "name": "sysguard@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/sysguard%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/sysguard%400.0.2.enestplugin",
         "size": 577592,
         "sha256": "bcf496c98a624c940607f60ad756e5422f633b5126c4e8a5bb2f8943a58cb3f6"
       }
@@ -1749,7 +1749,7 @@
       },
       "asset": {
         "name": "timestamp@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/timestamp%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/timestamp%400.0.2.enestplugin",
         "size": 284884,
         "sha256": "d6b5c39f49bcb4876b57967e29e48e9fe188211928839e337d5887eb06db9ca6"
       }
@@ -1786,7 +1786,7 @@
       },
       "asset": {
         "name": "todos@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/todos%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/todos%400.0.2.enestplugin",
         "size": 256765,
         "sha256": "8c66a3be198d6485d0e451d1c14597f1c7675477e636351f5585f13f7af4da79"
       }
@@ -1823,7 +1823,7 @@
       },
       "asset": {
         "name": "translate@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/translate%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/translate%400.0.2.enestplugin",
         "size": 190935,
         "sha256": "43e8d7beaeaab959953575823923a67cba1b0fd56a79c6f111965796c7b2fb7c"
       }
@@ -1860,7 +1860,7 @@
       },
       "asset": {
         "name": "tvbox@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/tvbox%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/tvbox%400.0.2.enestplugin",
         "size": 1233749,
         "sha256": "8b1d4960522594755810aca5f5ecc43fcc090b25ac5226e2345bd8d9661cc3d1"
       }
@@ -1897,7 +1897,7 @@
       },
       "asset": {
         "name": "unit-convert@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/unit-convert%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/unit-convert%400.0.2.enestplugin",
         "size": 217293,
         "sha256": "4b43ae4289f09d2e788cbb0608d87a1f79e44ac376f2225bd7d89ee83dbc0d8b"
       }
@@ -1936,7 +1936,7 @@
       },
       "asset": {
         "name": "video-editor@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/video-editor%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/video-editor%400.0.2.enestplugin",
         "size": 403766,
         "sha256": "36c997c224d6afb9de29d34c396748b0e3a894574320a04da9275085eed4b28c"
       }
@@ -1983,7 +1983,7 @@
       },
       "asset": {
         "name": "wallpaper-wall@0.0.2.enestplugin",
-        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.2/wallpaper-wall%400.0.2.enestplugin",
+        "url": "https://github.com/hyqf98/eNest_plugin/releases/download/v0.0.3/wallpaper-wall%400.0.2.enestplugin",
         "size": 3652927,
         "sha256": "ec2a5edf993f9a0329af6a0d0783500a5fc79edf8a81e8c414e60649e99d13d2"
       }
