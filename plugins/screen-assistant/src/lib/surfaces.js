@@ -27,9 +27,14 @@ function attach(windowId, handler) {
   return () => handlers.delete(windowId)
 }
 
-export async function send(windowId, data) {
+export async function send(windowId, data, options) {
   if (!windowId) return false
-  try { return await host.auxiliary.send(windowId, data) !== false } catch { return false }
+  try {
+    const result = options
+      ? await host.auxiliary.send(windowId, data, options)
+      : await host.auxiliary.send(windowId, data)
+    return result !== false
+  } catch { return false }
 }
 
 export async function closeWindow(windowId) {
@@ -47,7 +52,7 @@ export async function captureDisplay({ displayId, bounds } = {}) {
 }
 
 /**
- * 选区吸附候选：目标屏上各窗口的可见矩形（相对屏左上角 DIP）。
+ * 选区吸附候选：目标屏上各窗口的可见矩形（相对屏左上角 DIP），按叠放顺序从前到后返回。
  * 老宿主没有这个方法、或平台不支持枚举时都当没有候选，选区退回手动框选。
  */
 export async function loadWindowCandidates(displayId) {
@@ -372,9 +377,47 @@ export async function openBar({ mode, display, bounds, frameId, withAudio = fals
   }
   return {
     windowId,
-    send: data => send(windowId, data),
+    send: (data, options) => send(windowId, data, options),
     close: () => closeWindow(windowId),
     position
+  }
+}
+
+/** 录屏标注覆盖层：压在目标显示器上绘制，标注按选区归一化后交给控制条合成进录屏。 */
+export async function openRecordAnnotate({ display, bounds, marks = [], paused = false, onMessage, signal }) {
+  ensureEvents()
+  signal?.throwIfAborted()
+  const area = selectionBounds({ bounds }, physicalDisplayBounds(display))
+  const opened = await host.auxiliary.open({
+    entry: 'assets/vendor/screen-assistant/record-annotate.html',
+    title: '录屏标注',
+    placement: 'display',
+    displayId: display.id,
+    transparent: true,
+    visible: true,
+    focus: true,
+    alwaysOnTop: true,
+    interaction: 'capture',
+    contentProtection: true,
+    data: { bounds: area, display, marks, paused: paused === true }
+  })
+  const windowId = opened?.windowId
+  if (!windowId) throw new Error('未收到标注窗口标识')
+  attach(windowId, message => {
+    if (message?.__closed) onMessage?.({ __closed: true }, windowId)
+    else onMessage?.(message, windowId)
+  })
+  try {
+    await host.auxiliary.send(windowId, { type: 'attached' })
+  } catch (error) {
+    handlers.delete(windowId)
+    void closeWindow(windowId)
+    throw error
+  }
+  return {
+    windowId,
+    send: (data, options) => send(windowId, data, options),
+    close: () => closeWindow(windowId)
   }
 }
 

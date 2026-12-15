@@ -24,6 +24,7 @@ export function LibraryView({
   onFilter,
   onOpen,
   onEdit,
+  onReveal,
   onExport,
   onDelete,
   ensureThumb,
@@ -114,6 +115,7 @@ export function LibraryView({
                 ensureThumb={ensureThumb}
                 onOpen={onOpen}
                 onEdit={onEdit}
+                onReveal={onReveal}
                 onExport={onExport}
                 onDelete={onDelete}
                 selectable={selecting}

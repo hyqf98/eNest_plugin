@@ -83,6 +83,7 @@ export function Lightbox({
   onNavigate,
   onEdit,
   onExport,
+  onReveal,
   onCopy,
   onPin,
   onDelete,
@@ -281,6 +282,9 @@ export function Lightbox({
           ) : null}
           {item.kind !== 'video' ? (
             <button type="button" onClick={() => onPin(item)}><Icon name="pin" size={15} /> 贴图</button>
+          ) : null}
+          {item.fileId ? (
+            <button type="button" onClick={() => onReveal(item)}><Icon name="folderOpen" size={15} /> 打开位置</button>
           ) : null}
           <button type="button" onClick={() => onExport(item)}><Icon name="download" size={15} /> 导出</button>
           <button type="button" className={armed ? 'armed' : 'danger'} onClick={armDelete}>

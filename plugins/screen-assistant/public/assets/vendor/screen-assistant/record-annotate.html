@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>录屏标注</title>
+  <link rel="stylesheet" href="record-annotate.css">
+  <script type="module" src="record-annotate.js"></script>
+</head>
+<body>
+  <div id="selection" hidden>
+    <canvas id="ink"></canvas>
+    <div id="text-input" contenteditable="plaintext-only" role="textbox" aria-label="标注文字" spellcheck="false" hidden></div>
+  </div>
+  <div id="tools" role="toolbar" aria-label="录屏标注工具" hidden>
+    <div class="tool-group">
+      <button type="button" class="tool" data-tool="rect" data-name="矩形" title="矩形" aria-label="矩形">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="ellipse" data-name="椭圆" title="椭圆" aria-label="椭圆">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="arrow" data-name="箭头" title="箭头" aria-label="箭头">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5m0 0h-7m7 0v7"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="pen" data-name="画笔" title="画笔" aria-label="画笔">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 12-12a2 2 0 0 0-3-3l-12 12L4 20Zm11.5-14 3 3"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="mosaic" data-name="马赛克" title="马赛克" aria-label="马赛克">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="8.8" y="8.8" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><rect x="14" y="14" width="6.5" height="6.5" rx="1"/></svg>
+      </button>
+      <button type="button" class="tool" data-tool="text" data-name="文字" title="文字" aria-label="文字">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v12M9 18h6"/></svg>
+      </button>
+    </div>
+    <div class="tool-group" id="text-colors" hidden>
+      <button type="button" class="swatch" data-color="#f2483f" data-name="红色" aria-label="红色"></button>
+      <button type="button" class="swatch" data-color="#ffb400" data-name="黄色" aria-label="黄色"></button>
+      <button type="button" class="swatch" data-color="#1aad19" data-name="绿色" aria-label="绿色"></button>
+      <button type="button" class="swatch" data-color="#1a73e8" data-name="蓝色" aria-label="蓝色"></button>
+      <button type="button" class="swatch" data-color="#ffffff" data-name="白色" aria-label="白色"></button>
+    </div>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="tool-group">
+      <button type="button" class="tool" data-act="undo" data-name="撤销" title="撤销上一笔（⌘Z）" aria-label="撤销">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9.5a5.5 5.5 0 0 1 0 11H12"/></svg>
+      </button>
+    </div>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="tool-group">
+      <button type="button" class="tool label" id="toggle-pause" title="暂停录制">暂停</button>
+      <button type="button" class="tool label stop" id="stop-record" title="停止并保存录屏">停止</button>
+      <button type="button" class="tool label primary" id="done-annotate" title="完成标注（Esc）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+        <span>完成</span>
+      </button>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

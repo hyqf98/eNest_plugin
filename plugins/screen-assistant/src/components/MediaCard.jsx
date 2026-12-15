@@ -24,7 +24,7 @@ function useArmedAction(onConfirm) {
   return { armed, trigger, disarm }
 }
 
-export function MediaCard({ item, ensureThumb, onOpen, onEdit, onExport, onDelete, selected, onToggleSelect, selectable }) {
+export function MediaCard({ item, ensureThumb, onOpen, onEdit, onReveal, onExport, onDelete, selected, onToggleSelect, selectable }) {
   const remove = useArmedAction(() => { void onDelete([item]) })
   return (
     <div
@@ -52,6 +52,11 @@ export function MediaCard({ item, ensureThumb, onOpen, onEdit, onExport, onDelet
       </span>
       {selectable ? null : (
         <span className="sa-card-actions">
+          {item.fileId ? (
+            <button type="button" title="打开位置" aria-label="打开位置" onClick={event => { event.stopPropagation(); onReveal(item) }}>
+              <Icon name="folderOpen" />
+            </button>
+          ) : null}
           {item.kind === 'image' ? (
             <button type="button" title="编辑" aria-label="编辑" onClick={event => { event.stopPropagation(); onEdit(item) }}>
               <Icon name="edit" />

@@ -133,7 +133,7 @@ body[data-tool="text"] { cursor: text; }
   width: 1px; height: 18px; background: var(--region-line); margin: 0 4px; flex: 0 0 auto;
 }
 
-/* 候选窗口：只描边、不填色，鼠标压上去变绿。
+/* 候选窗口：只画鼠标位置最上层那扇窗的描边，不填色，底图不受影响。
  * 深色虚线配一圈白色外描边，浅色桌面和深色窗口上都看得见。 */
 .window-hints { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 .window-hints[hidden] { display: none; }

@@ -105,3 +105,11 @@
   .sa-tools-panel { border-left: 0; border-top: 1px solid var(--sa-line); }
   .sa-panel-empty { padding: 0; }
 }
+.sa-gif-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.sa-gif-range input {
+  height: 30px; min-width: 0; width: 100%; padding: 0 8px; border-radius: 7px; border: 1px solid var(--sa-line);
+  background: var(--sa-card); color: var(--text); font-size: 12px;
+}
+.sa-queue-video { width: 100%; height: 100%; display: grid; place-items: center; color: var(--sa-text-3); }
+.sa-queue-video .sa-icon { width: var(--pk-icon-size); height: var(--pk-icon-size); }
+.sa-tools-canvas video { display: block; max-width: 100%; max-height: calc(100cqh - 2px); background: #000; }

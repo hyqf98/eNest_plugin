@@ -38,7 +38,8 @@ body { padding: 6px; }
 #text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 1; }
 #label { font-size: 12px; line-height: 1.25; font-weight: 600; color: var(--bar-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sub { font-size: 11px; line-height: 1.25; color: var(--bar-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#preview { flex: none; width: clamp(48px, 100vw - 268px, 76px); height: auto; border-radius: var(--bar-radius); border: 1px solid var(--bar-line); background: var(--bar-soft); }
+#bar[hidden] { display: none; }
+#preview { flex: none; width: clamp(44px, 100vw - 296px, 76px); height: auto; border-radius: var(--bar-radius); border: 1px solid var(--bar-line); background: var(--bar-soft); }
 #actions { display: flex; align-items: center; gap: 4px; flex: none; -webkit-app-region: no-drag; }
 #actions button {
   height: var(--bar-control); min-width: 44px; padding: 0 8px; border-radius: var(--bar-radius);
@@ -55,6 +56,8 @@ body { padding: 6px; }
 #actions button.danger::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
 #actions button.danger:hover { background: color-mix(in srgb, var(--bar-danger) 20%, var(--bar-surface)); }
 #actions button.icon { min-width: var(--bar-control); width: var(--bar-control); padding: 0; font-size: 18px; color: var(--bar-muted); border-color: transparent; }
+#actions button#annotate { min-width: 26px; width: 26px; color: var(--bar-text); }
+#actions button#annotate svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #actions button.icon:hover { color: var(--bar-text); }
 #actions button[hidden] { display: none; }
 #video { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; }

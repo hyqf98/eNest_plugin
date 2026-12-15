@@ -24,6 +24,7 @@ const video = document.getElementById('video')
 const crop = document.getElementById('crop')
 const cropContext = crop.getContext('2d')
 const buttons = {
+  annotate: document.getElementById('annotate'),
   pause: document.getElementById('pause'),
   resume: document.getElementById('resume'),
   stop: document.getElementById('stop'),
@@ -60,6 +61,10 @@ let committing = false
 let recorderStopped = null
 let longshot = null
 let loopId = 0
+let marks = []
+let annotating = false
+let annotateTimer = 0
+let annotationNotice = null
 
 function setState(name, nextLabel, nextSub) {
   bar.dataset.state = name
@@ -69,6 +74,177 @@ function setState(name, nextLabel, nextSub) {
 
 function controls(names) {
   for (const [key, element] of Object.entries(buttons)) element.hidden = !names.includes(key)
+}
+
+function setAnnotating(active) {
+  annotating = active === true
+  clearTimeout(annotateTimer)
+  annotateTimer = 0
+  bar.hidden = annotating
+}
+
+function scheduleAnnotateTimeout() {
+  clearTimeout(annotateTimer)
+  annotateTimer = setTimeout(() => {
+    if (!annotating || stopping) return
+    annotating = false
+    bar.hidden = false
+    annotationNotice = { text: '标注窗口未响应，请重试', until: Date.now() + 2400 }
+  }, 5000)
+}
+
+/* ---------- 录屏标注合成 ----------
+ * 标注坐标按选区宽高归一化存储，这里换算到裁切后的输出像素；马赛克直接采样当前视频帧，
+ * 文字/形状和截图选区使用同一套配色。bar 页面保持自包含，不引入额外模块。 */
+const MARK_COLOR = '#f2483f'
+const MARK_FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
+const markScratch = document.createElement('canvas')
+const clamp01 = value => clamp(Number(value) || 0, 0, 1)
+const finiteNumber = value => typeof value === 'number' && Number.isFinite(value)
+
+function paintArrow(ctx, from, to, width) {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x)
+  const head = Math.max(10, width * 3.2)
+  ctx.strokeStyle = MARK_COLOR
+  ctx.fillStyle = MARK_COLOR
+  ctx.lineWidth = width
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(from.x, from.y)
+  ctx.lineTo(to.x, to.y)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(to.x, to.y)
+  ctx.lineTo(to.x - head * Math.cos(angle - Math.PI / 7), to.y - head * Math.sin(angle - Math.PI / 7))
+  ctx.lineTo(to.x - head * Math.cos(angle + Math.PI / 7), to.y - head * Math.sin(angle + Math.PI / 7))
+  ctx.closePath()
+  ctx.fill()
+}
+
+function paintPen(ctx, points, width) {
+  if (points.length < 2) return
+  ctx.strokeStyle = MARK_COLOR
+  ctx.lineWidth = width
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(points[0].x, points[0].y)
+  for (const point of points.slice(1)) ctx.lineTo(point.x, point.y)
+  ctx.stroke()
+}
+
+function paintOutline(ctx, item, width, height) {
+  const x = clamp01(item.x) * width, y = clamp01(item.y) * height
+  const w = clamp01(item.width) * width, h = clamp01(item.height) * height
+  const stroke = Math.max(1, (finiteNumber(item.strokeWidth) ? item.strokeWidth : 3 / height) * height)
+  const inset = stroke / 2
+  const w2 = Math.max(0, w - stroke), h2 = Math.max(0, h - stroke)
+  ctx.strokeStyle = MARK_COLOR
+  ctx.lineWidth = stroke
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  if (item.type === 'rect') ctx.rect(x + inset, y + inset, w2, h2)
+  else ctx.ellipse(x + w / 2, y + h / 2, w2 / 2, h2 / 2, 0, 0, Math.PI * 2)
+  ctx.stroke()
+}
+
+function paintMosaic(ctx, item, width, height, rect) {
+  const nx = clamp01(item.x), ny = clamp01(item.y)
+  const nw = clamp(Number(item.width) || 0, 0, 1 - nx), nh = clamp(Number(item.height) || 0, 0, 1 - ny)
+  const x = nx * width, y = ny * height, w = nw * width, h = nh * height
+  if (w < 1 || h < 1) return
+  const block = Math.max(4, (finiteNumber(item.block) ? item.block : 12 / height) * height)
+  const bw = Math.max(1, Math.round(w / block)), bh = Math.max(1, Math.round(h / block))
+  markScratch.width = bw
+  markScratch.height = bh
+  const small = markScratch.getContext('2d')
+  if (!small) return
+  try {
+    small.drawImage(
+      video,
+      rect.x + nx * rect.width, rect.y + ny * rect.height,
+      nw * rect.width, nh * rect.height,
+      0, 0, bw, bh
+    )
+  } catch {
+    small.fillStyle = 'rgb(122 128 138 / .85)'
+    small.fillRect(0, 0, bw, bh)
+  }
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(markScratch, 0, 0, bw, bh, x, y, w, h)
+  ctx.restore()
+}
+
+function paintMarkText(ctx, item, width, height) {
+  const value = String(item.text || '')
+  if (!value) return
+  const size = Math.max(8, (finiteNumber(item.size) ? item.size : 16 / height) * height)
+  const color = /^#[0-9a-f]{3,8}$/i.test(String(item.color || '')) ? String(item.color) : MARK_COLOR
+  ctx.font = `600 ${size}px ${MARK_FONT}`
+  ctx.textBaseline = 'top'
+  ctx.lineWidth = Math.max(2, size / 6)
+  ctx.strokeStyle = 'rgba(0, 0, 0, .45)'
+  ctx.fillStyle = color
+  const x = clamp01(item.x) * width, y = clamp01(item.y) * height
+  value.slice(0, 200).split(/\r?\n/).forEach((line, index) => {
+    const lineY = y + index * size * 1.35
+    ctx.strokeText(line, x, lineY)
+    ctx.fillText(line, x, lineY)
+  })
+}
+
+function paintAnnotations(ctx, width, height, rect) {
+  if (!marks.length || !width || !height) return
+  for (const item of marks.slice(0, 200)) {
+    if (!item || typeof item !== 'object') continue
+    if (item.type === 'arrow') {
+      if (!item.from || !item.to) continue
+      const from = { x: clamp01(item.from.x) * width, y: clamp01(item.from.y) * height }
+      const to = { x: clamp01(item.to.x) * width, y: clamp01(item.to.y) * height }
+      const stroke = Math.max(1, (finiteNumber(item.width) ? item.width : 3 / height) * height)
+      paintArrow(ctx, from, to, stroke)
+    } else if (item.type === 'pen') {
+      if (!Array.isArray(item.points) || item.points.length < 2) continue
+      const stroke = Math.max(1, (finiteNumber(item.width) ? item.width : 4 / height) * height)
+      paintPen(ctx, item.points.slice(0, 400).map(point => ({
+        x: clamp01(point?.x) * width, y: clamp01(point?.y) * height
+      })), stroke)
+    } else if (item.type === 'rect' || item.type === 'ellipse') paintOutline(ctx, item, width, height)
+    else if (item.type === 'mosaic') paintMosaic(ctx, item, width, height, rect)
+    else if (item.type === 'text') paintMarkText(ctx, item, width, height)
+  }
+}
+
+function snapshotPreview() {
+  if (video.readyState < 2) return ''
+  let rect
+  try { rect = videoRect() } catch { return '' }
+  const maxEdge = 480
+  const scale = Math.min(1, maxEdge / Math.max(rect.width, rect.height))
+  const width = Math.max(1, Math.round(rect.width * scale))
+  const height = Math.max(1, Math.round(rect.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  try {
+    canvas.getContext('2d').drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height)
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.68)
+    if (dataUrl.length > 850_000) dataUrl = canvas.toDataURL('image/jpeg', 0.42)
+    return dataUrl.length <= 950_000 ? dataUrl : ''
+  } catch {
+    return ''
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
+}
+
+async function postPreview() {
+  const dataUrl = snapshotPreview()
+  if (!dataUrl) return
+  try { await api.post({ type: 'annotate-preview', dataUrl }) } catch { /* 标注窗可能已关闭 */ }
 }
 
 function formatClock(ms) {
@@ -107,7 +283,10 @@ function drawCropFrame() {
   let rect
   try { rect = videoRect() } catch (error) { endCapture(error); return false }
   try {
+    cropContext.save()
     cropContext.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, cropW, cropH)
+    if (mode === 'record' && marks.length) paintAnnotations(cropContext, cropW, cropH, rect)
+    cropContext.restore()
     return true
   } catch (error) { endCapture(error); return false }
 }
@@ -288,7 +467,10 @@ function postTiming(type, elapsedMs = elapsedNow()) {
 function startTimer() {
   clearInterval(timerId)
   timerId = setInterval(() => {
-    if (!stopping && startedAt) sub.textContent = `${formatClock(elapsedNow())}${!manualPaused && pausedAt ? ' · 等待写入' : ''}`
+    if (stopping || !startedAt) return
+    if (annotationNotice && Date.now() < annotationNotice.until) { sub.textContent = annotationNotice.text; return }
+    annotationNotice = null
+    sub.textContent = `${formatClock(elapsedNow())}${!manualPaused && pausedAt ? ' · 等待写入' : ''}`
   }, 250)
 }
 
@@ -356,7 +538,7 @@ async function startRecording() {
     pausedTotal = 0
     manualPaused = false
     setState('recording', '正在录制', '00:00')
-    controls(['pause', 'stop', 'cancel'])
+    controls(['annotate', 'pause', 'stop', 'cancel'])
     startTimer()
     await api.post({ type: 'started' })
   } catch (error) {
@@ -386,6 +568,7 @@ async function stopRecording(reason = '') {
         recorder.stop()
       })
     } finally { clearTimeout(timer); recorderStopped = null }
+    try { drawCropFrame() } catch { /* 用最后一帧 */ }
     releaseStream()
     await writeChain
     if (!savingRecording) return
@@ -434,12 +617,12 @@ function togglePause(paused) {
       pauseEncoder()
       manualPaused = true
       setState('paused', '已暂停', formatClock(elapsedNow()))
-      controls(['resume', 'stop', 'cancel'])
+      controls(['annotate', 'resume', 'stop', 'cancel'])
     } else {
       manualPaused = false
       if (pendingBytes < 1024 * 1024) resumeEncoder()
       setState('recording', '正在录制', formatClock(elapsedNow()))
-      controls(['pause', 'stop', 'cancel'])
+      controls(['annotate', 'pause', 'stop', 'cancel'])
       startTimer()
     }
   } catch (error) {
@@ -653,6 +836,21 @@ async function stopLongshot(auto = false, reason = '') {
 api.onMessage(message => {
   if (!message || typeof message !== 'object') return
   // 宿主拒绝取流或取流失败的原因。取流失败与这条消息走的是两条通道，先后不定，两边都兜。
+  if (mode === 'record') {
+    if (message.type === 'annotation-state') { setAnnotating(message.active === true); return }
+    if (message.type === 'annotation-error') {
+      setAnnotating(false)
+      annotationNotice = { text: String(message.message || '标注窗口未能打开').slice(0, 80), until: Date.now() + 2600 }
+      if (startedAt && !stopping) sub.textContent = annotationNotice.text
+      return
+    }
+    if (message.type === 'annotations') {
+      marks = Array.isArray(message.marks) ? message.marks.slice(0, 200) : []
+      if (!stopping && video.readyState >= 2) drawCropFrame()
+      return
+    }
+    if (message.type === 'annotate-preview-request') { void postPreview(); return }
+  }
   if (message.type === 'enest:capture-failed') {
     captureFailure = String(message.message || '')
     captureFailureWaiter?.(captureFailure)
@@ -685,6 +883,15 @@ async function cancel() {
   await api.close().catch(() => {})
 }
 
+buttons.annotate.addEventListener('click', () => {
+  if (mode !== 'record' || !startedAt || stopping || annotating) return
+  setAnnotating(true)
+  scheduleAnnotateTimeout()
+  void api.post({ type: 'annotate-toggle' }).catch(() => {
+    setAnnotating(false)
+    annotationNotice = { text: '标注指令未送达', until: Date.now() + 2400 }
+  })
+})
 buttons.pause.addEventListener('click', () => togglePause(true))
 buttons.resume.addEventListener('click', () => togglePause(false))
 buttons.stop.addEventListener('click', () => { void (mode === 'record' ? stopRecording() : stopLongshot(false)) })

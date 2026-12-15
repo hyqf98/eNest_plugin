@@ -247,6 +247,18 @@ export function App() {
     } catch (error) { notify(error?.message || error, 'error') }
   }, [itemDataUrl, notify])
 
+  const revealItem = useCallback(async item => {
+    if (!item?.fileId) { notify('旧版条目没有可定位的本地文件', 'info'); return }
+    if (typeof host.storage?.files?.reveal !== 'function') {
+      notify('当前宿主尚未加载“打开文件位置”能力，请重启 eNest 后再试', 'error')
+      return
+    }
+    try {
+      const revealed = await host.storage.files.reveal(item.fileId)
+      if (!revealed) notify('文件已不存在', 'error')
+    } catch (error) { notify(error?.message || error, 'error') }
+  }, [notify])
+
   // 删除是破坏性操作：提示必须反映真实结果，所以批量删除串行等待每一条落定后再汇总。
   const deleteItem = useCallback(async item => {
     const list = filteredRef.current
@@ -687,6 +699,7 @@ export function App() {
                 onBack={mode === 'quick' ? () => { changeQuery(''); go('capture') } : undefined}
                 onOpen={item => setLightboxId(item.id)}
                 onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
+                onReveal={item => { void revealItem(item) }}
                 onExport={item => { void exportItem(item) }}
                 onDelete={deleteItems}
                 ensureThumb={library.ensureThumb}
@@ -724,6 +737,7 @@ export function App() {
             onNavigate={navigateLightbox}
             onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
             onExport={item => { void exportItem(item) }}
+            onReveal={item => { void revealItem(item) }}
             onCopy={item => { void copyItem(item) }}
             onPin={item => { void pinItem(item) }}
             onDelete={item => { void deleteItems([item]) }}

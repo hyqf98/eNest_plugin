@@ -1,0 +1,106 @@
+/* 录屏标注覆盖层：只框住正在录制的区域，工具条样式与矩形截图保持一致。
+ * 直接压在真实桌面上，因此不跟随宿主主题，固定白底工具条和红色标注墨迹。 */
+:root {
+  --ann-accent: #1aad19;
+  --ann-ink: #f2483f;
+  --ann-surface: #ffffff;
+  --ann-surface-2: #f2f2f2;
+  --ann-text: #191919;
+  --ann-line: rgb(0 0 0 / .08);
+  --ann-shadow: 0 4px 16px rgb(0 0 0 / .18), 0 1px 4px rgb(0 0 0 / .12);
+  --ann-control: 28px;
+  --ann-icon: 16px;
+  --ann-gap: 4px;
+  --ann-radius: 6px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: transparent;
+  cursor: crosshair; user-select: none; -webkit-user-select: none;
+}
+body:not([data-ready]), body[data-finished] { visibility: hidden; }
+body[data-tool="text"] #selection { cursor: text; }
+#selection {
+  position: fixed; z-index: 2; overflow: hidden;
+  outline: 1.5px solid var(--ann-ink);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / .36);
+}
+#selection[hidden] { display: none; }
+#ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#text-input {
+  position: absolute; z-index: 4; min-width: 8px; max-width: 100%;
+  padding: 0 2px; border: 1px dashed rgb(242 72 63 / .75); border-radius: 2px;
+  background: transparent; color: var(--ann-ink);
+  font-weight: 600; line-height: 1.35;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  text-shadow: 0 0 2px rgb(0 0 0 / .55);
+  caret-color: currentColor; user-select: text; -webkit-user-select: text;
+}
+#text-input[hidden] { display: none; }
+
+#tools {
+  position: fixed; z-index: 10; display: flex; align-items: center; flex-wrap: wrap;
+  justify-content: center; gap: var(--ann-gap); width: max-content; max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain;
+  padding: 4px; border-radius: 10px;
+  background: var(--ann-surface);
+  box-shadow: var(--ann-shadow);
+  font-size: 12px; color: var(--ann-text);
+}
+#tools[hidden] { display: none; }
+.tool-group { display: flex; align-items: center; justify-content: center; gap: var(--ann-gap); flex-wrap: wrap; }
+#tools .tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none;
+  width: var(--ann-control); min-width: var(--ann-control); height: var(--ann-control); padding: 0;
+  border: 0; border-radius: var(--ann-radius); background: transparent;
+  color: var(--ann-text); font: inherit; font-size: 12px; cursor: pointer;
+}
+#tools .tool.label { width: auto; padding: 0 9px; }
+#tools .tool svg {
+  width: var(--ann-icon); height: var(--ann-icon); fill: none; stroke: currentColor; flex: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+#tools .tool:hover { background: var(--ann-surface-2); }
+#tools .tool:focus-visible { outline: 2px solid var(--ann-accent); outline-offset: -2px; }
+#tools .tool[aria-pressed="true"] { background: rgb(26 173 25 / .12); color: var(--ann-accent); }
+#tools .tool:disabled { opacity: .35; cursor: default; background: transparent; }
+#tools .tool.primary { background: var(--ann-accent); color: #fff; }
+#tools .tool.primary:hover { background: #159a14; }
+#tools .tool.stop { color: var(--ann-ink); background: rgb(242 72 63 / .08); }
+#tools .tool.stop:hover { background: rgb(242 72 63 / .16); }
+#tools .sep { width: 1px; height: 16px; background: var(--ann-line); margin: 0 2px; flex: none; }
+
+#text-colors { display: flex; align-items: center; gap: 8px; padding: 4px; }
+#text-colors[hidden] { display: none; }
+#text-colors .swatch {
+  width: 18px; height: 18px; padding: 0; border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / .18); background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); cursor: pointer;
+}
+#text-colors .swatch[data-color="#f2483f"] { --swatch: #f2483f; }
+#text-colors .swatch[data-color="#ffb400"] { --swatch: #ffb400; }
+#text-colors .swatch[data-color="#1aad19"] { --swatch: #1aad19; }
+#text-colors .swatch[data-color="#1a73e8"] { --swatch: #1a73e8; }
+#text-colors .swatch[data-color="#ffffff"] { --swatch: #ffffff; }
+#text-colors .swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--ann-surface), 0 0 0 4px var(--ann-accent);
+}
+#text-colors .swatch:focus-visible { outline: 2px solid var(--ann-accent); outline-offset: 2px; }
+
+#notice {
+  position: fixed; z-index: 20; left: 50%; bottom: 18px; transform: translateX(-50%);
+  max-width: calc(100vw - 32px); padding: 5px 10px; border-radius: 8px;
+  background: rgb(20 22 26 / .88); color: #fff; font-size: 12px; line-height: 1.4;
+  pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#notice[hidden] { display: none; }
+
+@media (max-width: 540px) {
+  #text-colors { order: 1; flex: 1 0 100%; }
+}
+@media (max-width: 420px) {
+  :root { --ann-control: 24px; --ann-icon: 14px; --ann-gap: 2px; }
+  #tools .sep { display: none; }
+}

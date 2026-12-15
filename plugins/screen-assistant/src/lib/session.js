@@ -2,7 +2,7 @@
 import { base64ToBytes, StreamSink } from './files.js'
 import { stampName } from './format.js'
 import { thumbFromDataUrl } from './media.js'
-import { closeWindow, loadDisplays, openBar, openFrame, physicalDisplayBounds, setFrameState } from './surfaces.js'
+import { closeWindow, loadDisplays, openBar, openFrame, openRecordAnnotate, physicalDisplayBounds, setFrameState } from './surfaces.js'
 
 function safeError(error) {
   return new Error(String(error?.message || error || '操作失败'))
@@ -59,10 +59,11 @@ function sessionControls(bar, done, settling, finish) {
   }
 }
 
-async function releaseCapture(bar, frameId, sink, keepFile) {
+async function releaseCapture(bar, frameId, sink, keepFile, annotationId = '') {
   await Promise.allSettled([
     bar?.windowId && closeWindow(bar.windowId),
     frameId && closeWindow(frameId),
+    annotationId && closeWindow(annotationId),
     !keepFile && sink.abort()
   ])
 }
@@ -236,12 +237,144 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
   let bar = null
   let nextSequence = 0
   let finalizing = false
+  let annotation = null
+  let annotationOpening = false
+  let annotationClosed = false
+  let annotationMarks = []
+  let pendingAnnotationPreview = ''
+  const pendingAnnotationMessages = []
+  let forwardedMarks = Promise.resolve()
+  let paused = false
+  let saving = false
   const started = onPresented ? Promise.withResolvers() : null
+
+  const sendAnnotationPaused = () => {
+    if (annotation) void annotation.send({ type: 'paused-state', paused })
+  }
+
+  const restoreBarFromAnnotation = async focusBar => {
+    if (!bar || finished || finalizing) return
+    const message = { type: 'annotation-state', active: false }
+    if (focusBar) {
+      const focused = await bar.send(message, { visible: true, focus: true })
+      if (focused) return
+    }
+    await bar.send(message)
+  }
+
+  const closeAnnotation = async ({ focusBar = false } = {}) => {
+    const current = annotation
+    annotation = null
+    pendingAnnotationPreview = ''
+    if (!current) return
+    await forwardedMarks.catch(() => {})
+    await restoreBarFromAnnotation(focusBar)
+    await closeWindow(current.windowId)
+  }
+
+  const handleAnnotationMessage = (message, windowId) => {
+    if (finished || !message || typeof message !== 'object') return
+    if (message.__closed) {
+      annotationClosed = true
+      if (annotation?.windowId === windowId) {
+        annotation = null
+        pendingAnnotationPreview = ''
+        if (!finalizing) void restoreBarFromAnnotation(false)
+      }
+      return
+    }
+    if (!annotation || annotation.windowId !== windowId) return
+    if (message.type === 'annotations') {
+      const next = Array.isArray(message.marks) ? message.marks.slice(0, 200) : []
+      annotationMarks = next
+      forwardedMarks = forwardedMarks.then(() => {
+        if (finished) return null
+        return bar?.send({ type: 'annotations', marks: next })
+      }).catch(() => {})
+      return
+    }
+    if (message.type === 'preview-request') {
+      void bar?.send({ type: 'annotate-preview-request' })
+      return
+    }
+    if (message.type === 'annotate-close') {
+      void closeAnnotation({ focusBar: true })
+      return
+    }
+    if (message.type === 'control') {
+      if (message.action === 'pause' || message.action === 'resume') {
+        void bar?.send({ type: message.action })
+        return
+      }
+      if (message.action === 'stop') {
+        void (async () => {
+          await closeAnnotation({ focusBar: true })
+          if (!finished && !finalizing) await bar?.send({ type: 'stop' })
+        })().catch(error => { void fail(error) })
+      }
+      return
+    }
+    if (message.type === 'failed') {
+      const text = String(message.message || '录屏标注不可用')
+      void closeAnnotation().then(() => bar?.send({ type: 'annotation-error', message: text })).catch(() => {})
+    }
+  }
+
+  const openAnnotation = async () => {
+    if (finished || finalizing || saving || annotation || annotationOpening || !bar || !frameId) return
+    annotationOpening = true
+    annotationClosed = false
+    try {
+      const opened = await openRecordAnnotate({
+        display,
+        bounds,
+        marks: annotationMarks,
+        paused,
+        signal,
+        onMessage: (message, windowId) => {
+          if (finished || !message || typeof message !== 'object') return
+          if (!message.__closed && !annotation && annotationOpening) {
+            pendingAnnotationMessages.push({ message, windowId })
+            return
+          }
+          handleAnnotationMessage(message, windowId)
+        }
+      })
+      if (finished || finalizing || saving || annotationClosed) {
+        await closeWindow(opened.windowId)
+        if (!finished && !finalizing) await restoreBarFromAnnotation(false)
+        return
+      }
+      annotation = opened
+      await bar?.send({ type: 'annotation-state', active: true })
+      if (annotationMarks.length) {
+        forwardedMarks = forwardedMarks.then(() => bar?.send({ type: 'annotations', marks: annotationMarks })).catch(() => {})
+      }
+      if (pendingAnnotationPreview) {
+        const dataUrl = pendingAnnotationPreview
+        pendingAnnotationPreview = ''
+        void annotation.send({ type: 'preview', dataUrl })
+      }
+      sendAnnotationPaused()
+      const queued = pendingAnnotationMessages.splice(0)
+      for (const entry of queued) handleAnnotationMessage(entry.message, entry.windowId)
+    } catch (error) {
+      if (!finished && !finalizing) {
+        if (saving) await bar?.send({ type: 'annotation-state', active: false })
+        else await bar?.send({ type: 'annotation-error', message: String(error?.message || error || '标注窗口未能打开') })
+      }
+    } finally {
+      annotationOpening = false
+      pendingAnnotationMessages.length = 0
+    }
+  }
 
   const fail = async error => {
     if (finished) return
     finished = true
-    await releaseCapture(bar, frameId, sink, false)
+    const annotationId = annotation?.windowId || ''
+    annotation = null
+    await releaseCapture(bar, frameId, sink, false, annotationId)
     onState?.('error', error)
     rejectDone(safeError(error))
   }
@@ -249,7 +382,9 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
   const finish = async item => {
     if (finished) return
     finished = true
-    await releaseCapture(bar, frameId, sink, Boolean(item))
+    const annotationId = annotation?.windowId || ''
+    annotation = null
+    await releaseCapture(bar, frameId, sink, Boolean(item), annotationId)
     onState?.('done', item)
     resolveDone(item)
   }
@@ -272,15 +407,37 @@ export async function startRecorder({ display, bounds, withAudio = false, librar
           return
         }
         if (finalizing) return
+        if (message.type === 'annotate-toggle') { void openAnnotation(); return }
+        if (message.type === 'annotate-preview') {
+          const dataUrl = message.dataUrl
+          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/') && dataUrl.length <= 900_000) {
+            if (annotation) void annotation.send({ type: 'preview', dataUrl })
+            else if (annotationOpening) pendingAnnotationPreview = dataUrl
+          }
+          return
+        }
         // 宿主在系统权限或交互资格不足时会单独发一条原因：getDisplayMedia 只会折叠成 NotAllowedError。
         if (message.type === 'enest:capture-failed') { void fail(new Error(message.message || '采集失败')); return }
         if (message.type === 'started') {
           if (frameId) setFrameState(frameId, true)
+          paused = false
+          sendAnnotationPaused()
           onState?.('recording')
           started?.resolve()
           return
         }
-        if (['paused', 'recording', 'saving'].includes(message.type)) { reportTiming(message, onState); return }
+        if (message.type === 'paused' || message.type === 'recording') {
+          paused = message.type === 'paused'
+          sendAnnotationPaused()
+          reportTiming(message, onState)
+          return
+        }
+        if (message.type === 'saving') {
+          saving = true
+          if (annotation) void closeAnnotation()
+          reportTiming(message, onState)
+          return
+        }
         if (message.type === 'chunk') {
           if (message.sequence !== nextSequence || !positiveInteger(message.bytes?.byteLength)) {
             void fail(new Error('录屏分片不完整，文件未保存')); return

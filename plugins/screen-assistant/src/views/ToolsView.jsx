@@ -3,10 +3,10 @@ import { Icon } from '../components/Icon.jsx'
 import { Empty } from '../components/Empty.jsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/index.jsx'
 import { host } from '../lib/env.js'
-import { base64ToBytes, blobToDataUrl, canvasToBlob, copyImage, fileToDataUrl, mimeForExtension, writeBlob } from '../lib/files.js'
+import { base64ToBytes, blobToDataUrl, canvasToBlob, copyImage, fileToDataUrl, mimeForExtension, readFileBlob, readFileBytes, writeBlob } from '../lib/files.js'
 import { getThumb } from '../lib/assets.js'
-import { thumbFromImage } from '../lib/media.js'
-import { formatBytes, stampName } from '../lib/format.js'
+import { thumbFromImage, videoMeta, videoThumb } from '../lib/media.js'
+import { convertToGif } from '../lib/gif.js'
 import {
   EXPORT_PRESETS, FORMAT_LABEL, SUPPORTED_MIME, WATERMARK_SLOTS,
   applyTransform as applyTransformCanvas, batchName, batchProgress, compressToTarget, eraseRegion,
@@ -26,6 +26,12 @@ const TOOLS = [
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
 const ACCEPT = ['.png', '.jpg', '.jpeg', '.webp']
+const VIDEO_ACCEPT = ['.mp4', '.m4v', '.mov', '.webm']
+const MAX_VIDEO_BYTES = 256 * 1024 * 1024
+const GIF_TOOLS = [{ id: 'gif', icon: 'gif', label: 'GIF', hint: '视频转换为 GIF' }]
+const hasExtension = (name, list) => list.some(ext => String(name || '').toLowerCase().endsWith(ext))
+const isVideoName = name => hasExtension(name, VIDEO_ACCEPT)
+const isAcceptedName = name => hasExtension(name, ACCEPT) || isVideoName(name)
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -59,18 +65,47 @@ function drawScaled(image, width, height) {
 
 async function queueItemFromDataUrl(dataUrl, name) {
   const image = await loadImage(dataUrl)
-  const mime = /^data:([^;]+)/.exec(dataUrl)?.[1] || 'image/png'
-  if (!SUPPORTED_MIME.includes(mime)) throw new Error(`不支持的格式：${mime}`)
+  const sourceMime = /^data:([^;]+)/.exec(dataUrl)?.[1] || 'image/png'
+  if (sourceMime !== 'image/gif' && !SUPPORTED_MIME.includes(sourceMime)) throw new Error(`不支持的格式：${sourceMime}`)
+  // GIF 作为静态图处理：后续画布输出按 PNG/JPEG/WebP 编码，不能沿用 image/gif。
+  const mime = sourceMime === 'image/gif' ? 'image/png' : sourceMime
   return {
     id: uid(),
+    kind: 'image',
     name: String(name || '图片').slice(0, 100),
     mime,
     dataUrl,
     bytes: Math.round(dataUrl.length * 0.75),
     width: image.naturalWidth,
     height: image.naturalHeight,
+    durationMs: 0,
     image,
     thumb: thumbFromImage(image, { maxEdge: 200 })
+  }
+}
+
+async function queueVideoItemFromBlob(blob, name) {
+  if (!(blob instanceof Blob) || !blob.size) throw new Error('视频内容为空')
+  if (blob.size > MAX_VIDEO_BYTES) throw new Error('视频超过 256 MB，请先裁剪或压缩')
+  const declared = String(blob.type || '').toLowerCase()
+  const mime = declared.startsWith('video/') ? declared : mimeForExtension(name) || 'video/mp4'
+  const typed = blob.type === mime ? blob : blob.slice(0, blob.size, mime)
+  const meta = await videoMeta(typed)
+  if (!meta.width || !meta.height) throw new Error('视频无法读取，请换用 MP4 / MOV / WebM 文件')
+  const thumb = await videoThumb(typed).catch(() => '')
+  return {
+    id: uid(),
+    kind: 'video',
+    name: String(name || '视频').slice(0, 100),
+    mime,
+    blob: typed,
+    url: URL.createObjectURL(typed),
+    bytes: blob.size,
+    width: meta.width,
+    height: meta.height,
+    durationMs: meta.durationMs || 0,
+    image: null,
+    thumb
   }
 }
 
@@ -105,8 +140,15 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   const [exifBusy, setExifBusy] = useState(false)
   const [palette, setPalette] = useState(null)
   const [paletteBusy, setPaletteBusy] = useState(false)
+  const [gifStart, setGifStart] = useState(0)
+  const [gifEnd, setGifEnd] = useState(5)
+  const [gifFps, setGifFps] = useState(10)
+  const [gifWidth, setGifWidth] = useState(480)
+  const [gifSpeed, setGifSpeed] = useState(1)
+  const [gifProgress, setGifProgress] = useState(null)
 
   const busyRef = useRef(false)
+  const gifAbortRef = useRef(null)
   const fileInputRef = useRef(null)
   const boardRef = useRef(null)
   const dragRef = useRef(null)
@@ -116,7 +158,10 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   const active = useMemo(() => queue.find(item => item.id === activeId) || null, [queue, activeId])
   const activeRef = useRef(active)
   activeRef.current = active
-  const boardSrc = wmPreviewSrc && tool === 'watermark' ? wmPreviewSrc : active?.dataUrl
+  const toImageRow = useCallback(row => ({ kind: 'image', ...row }), [])
+  const boardSrc = active?.kind === 'image' ? (wmPreviewSrc && tool === 'watermark' ? wmPreviewSrc : active.dataUrl) : ''
+  const imageCount = useMemo(() => queue.filter(item => item.kind !== 'video').length, [queue])
+  const gifDurationSec = active?.kind === 'video' ? Math.max(0.1, (active.durationMs || 0) / 1000) : 0
   const locked = busy || dragging
 
   const run = useCallback(async fn => {
@@ -133,17 +178,31 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     }
   }, [toast])
 
-  const addItems = useCallback(async rows => {
+  const pushQueue = useCallback(added => {
+    if (!added.length) return
+    setQueue(prev => {
+      const next = [...added, ...prev]
+      const overflow = next.slice(24)
+      for (const item of overflow) if (item.url) URL.revokeObjectURL(item.url)
+      return next.slice(0, 24)
+    })
+    setActiveId(prev => prev || added[0].id)
+  }, [])
+
+  const addEntries = useCallback(async rows => {
     if (!rows.length) return
     const added = []
     for (const row of rows) {
-      try { added.push(await queueItemFromDataUrl(row.dataUrl, row.name)) }
-      catch (error) { toast(String(error?.message || error), 'error') }
+      try {
+        added.push(row.kind === 'video'
+          ? await queueVideoItemFromBlob(row.blob, row.name)
+          : await queueItemFromDataUrl(row.dataUrl, row.name))
+      } catch (error) { toast(String(error?.message || error), 'error') }
     }
-    if (!added.length) return
-    setQueue(prev => [...added, ...prev].slice(0, 24))
-    setActiveId(prev => prev || added[0].id)
-  }, [toast])
+    pushQueue(added)
+  }, [pushQueue, toast])
+
+  const addItems = useCallback(rows => addEntries(rows.map(toImageRow)), [addEntries, toImageRow])
 
   const importDataUrls = useCallback(rows => run(() => addItems(rows)), [addItems, run])
 
@@ -158,13 +217,25 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     const rows = []
     for (const handle of handles || []) {
       try {
-        const dataUrl = await host.localFiles.read({ handleId: handle.id, encoding: 'dataUrl' })
-        rows.push({ dataUrl, name: handle.name })
+        if (isVideoName(handle.name)) {
+          if (handle.size > MAX_VIDEO_BYTES) throw new Error('视频超过 256 MB，请先裁剪或压缩')
+          const imported = await host.storage.files.import(handle.id)
+          try {
+            const bytes = await readFileBytes(imported.id, { maxBytes: MAX_VIDEO_BYTES })
+            const mime = mimeForExtension(handle.name) || 'video/mp4'
+            rows.push({ kind: 'video', blob: new Blob([bytes], { type: mime }), name: handle.name })
+          } finally {
+            await host.storage.files.remove(imported.id).catch(() => {})
+          }
+        } else {
+          const dataUrl = await host.localFiles.read({ handleId: handle.id, encoding: 'dataUrl' })
+          rows.push({ kind: 'image', dataUrl, name: handle.name })
+        }
       } catch (error) {
         toast(`${handle.name}：${error.message}`, 'error')
       }
     }
-    await addItems(rows)
+    await addEntries(rows)
   })
 
   const paste = () => void run(async () => {
@@ -173,53 +244,72 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     await addItems([{ dataUrl: image.dataUrl, name: `剪贴板图片 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}` }])
   })
 
-  /** 从媒体库取历史截图直接进工作台，不必先导出再导入。 */
+  /** 从媒体库取历史文件直接进工作台，不必先导出再导入；图片、GIF 和录屏都可作为来源。 */
   const pickFromLibrary = () => {
-    if (!library?.items?.length) { toast('媒体库还没有截图', 'info'); return }
-    const images = library.items.filter(item => item.kind === 'image' && (item.fileId || item.thumbId || item.legacyBlobId))
-    if (!images.length) { toast('媒体库里没有可编辑的截图', 'info'); return }
+    if (!library?.items?.length) { toast('媒体库暂无内容', 'info'); return }
+    const entries = library.items.filter(item =>
+      (item.kind === 'video' && item.fileId) ||
+      ((item.kind === 'image' || item.kind === 'gif') && (item.fileId || item.thumbId || item.legacyBlobId))
+    )
+    if (!entries.length) { toast('媒体库里没有可导入的文件', 'info'); return }
     void run(async () => {
       const rows = []
-      for (const item of images.slice(0, 24)) {
+      for (const item of entries.slice(0, 24)) {
         try {
+          if (item.kind === 'video') {
+            const blob = await readFileBlob(item, { maxBytes: MAX_VIDEO_BYTES })
+            rows.push({ kind: 'video', blob, name: item.name })
+            continue
+          }
           const dataUrl = item.fileId
             ? await fileToDataUrl(item.fileId, mimeForExtension(item.ext))
             : item.legacyBlobId
               ? (await host.storage.blobs.get(item.legacyBlobId))?.dataUrl
               : await getThumb(item.thumbId)
-          if (dataUrl) rows.push({ dataUrl, name: item.name })
+          if (dataUrl) rows.push({ kind: 'image', dataUrl, name: item.name })
         } catch (error) {
           toast(`${item.name}：${error.message}`, 'error')
         }
       }
-      await addItems(rows)
+      await addEntries(rows)
     })
   }
 
   const onDrop = event => {
     event.preventDefault()
     setDropActive(false)
-    const files = Array.from(event.dataTransfer?.files || []).filter(file => ACCEPT.some(ext => file.name.toLowerCase().endsWith(ext)))
+    const files = Array.from(event.dataTransfer?.files || []).filter(file => isAcceptedName(file.name))
     if (!files.length) return
     void run(async () => {
       const rows = []
       for (const file of files) {
-        try { rows.push({ dataUrl: await readFileDataUrl(file), name: file.name }) }
-        catch (error) { toast(error.message, 'error') }
+        try {
+          if (isVideoName(file.name)) {
+            if (file.size > MAX_VIDEO_BYTES) throw new Error('视频超过 256 MB，请先裁剪或压缩')
+            rows.push({ kind: 'video', blob: file, name: file.name })
+          } else {
+            rows.push({ kind: 'image', dataUrl: await readFileDataUrl(file), name: file.name })
+          }
+        } catch (error) { toast(`${file.name}：${error.message}`, 'error') }
       }
-      await addItems(rows)
+      await addEntries(rows)
     })
   }
 
   const removeItem = id => {
+    const item = queueRef.current.find(row => row.id === id)
+    if (item?.url) URL.revokeObjectURL(item.url)
     setQueue(prev => {
-      const next = prev.filter(item => item.id !== id)
+      const next = prev.filter(row => row.id !== id)
       if (activeId === id) setActiveId(next[0]?.id || '')
       return next
     })
   }
 
   useEffect(() => {
+    gifAbortRef.current?.abort()
+    gifAbortRef.current = null
+    setGifProgress(null)
     setResult(null)
     setCrop(null)
     setCropBox(null)
@@ -229,10 +319,24 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     setWmPreviewSrc('')
     setExifRows(null)
     setPalette(null)
+    if (!active) return
+    if (active.kind === 'video') {
+      setTool('gif')
+      setGifStart(0)
+      setGifEnd(Math.round(Math.max(0.1, (active.durationMs || 0) / 1000) * 10) / 10)
+      setGifFps(10)
+      setGifWidth(480)
+      setGifSpeed(1)
+    } else {
+      setTool(current => current === 'gif' ? 'compress' : current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId])
 
+  useEffect(() => () => { gifAbortRef.current?.abort() }, [])
+
   useEffect(() => {
-    if (!active) return
+    if (!active || active.kind !== 'image') return
     if (tool === 'exif' && exifRows === null && !exifBusy) {
       setExifBusy(true)
       try {
@@ -264,6 +368,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     const blob = await canvasToBlob(canvas, mime, quality)
     const dataUrl = await blobToDataUrl(blob)
     setResult({
+      kind: 'image',
       blob,
       dataUrl,
       mime,
@@ -406,11 +511,35 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     try { await host.clipboard.writeText(hex); toast(`已复制 ${hex}`, 'success') } catch (error) { toast(error.message, 'error') }
   }
 
+  const resultExtension = result => {
+    if (result.kind === 'gif' || result.mime === 'image/gif') return 'gif'
+    return result.mime === 'image/webp' ? 'webp' : result.mime === 'image/jpeg' ? 'jpg' : 'png'
+  }
+
   const saveResult = () => void run(async () => {
     if (!result || !active) return
-    const ext = result.mime === 'image/webp' ? 'webp' : result.mime === 'image/jpeg' ? 'jpg' : 'png'
+    const ext = resultExtension(result)
+    if (result.kind === 'gif') {
+      const file = await writeBlob(result.blob, 'gif')
+      const baseName = active.name.replace(/\.[^.]+$/, '') || '视频'
+      const thumb = result.thumb || await thumbFromImage(await loadImage(result.dataUrl), { maxEdge: 320 }).catch(() => '')
+      await library.addSaved({
+        kind: 'gif',
+        fileId: file.id,
+        ext: 'gif',
+        thumb,
+        name: `${baseName} GIF`,
+        width: result.width,
+        height: result.height,
+        bytes: file.size,
+        durationMs: result.durationMs || 0,
+        source: 'tool'
+      })
+      toast('已保存到媒体库', 'success')
+      return
+    }
     const file = await writeBlob(result.blob, ext)
-    const saved = await library.addSaved({
+    await library.addSaved({
       kind: 'image',
       fileId: file.id,
       ext,
@@ -421,15 +550,16 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
       bytes: file.size,
       source: 'tool'
     })
-    toast(`已保存到媒体库${saved ? '' : ''}`, 'success')
+    toast('已保存到媒体库', 'success')
   })
 
   const exportResult = () => void run(async () => {
     if (!result) return
-    const ext = result.mime === 'image/webp' ? 'webp' : result.mime === 'image/jpeg' ? 'jpg' : 'png'
+    const ext = resultExtension(result)
     const file = await writeBlob(result.blob, ext)
     try {
-      const exported = await host.storage.files.export(file.id, { defaultName: `图片-${Date.now()}.${ext}` })
+      const defaultName = result.kind === 'gif' ? `GIF-${Date.now()}.gif` : `图片-${Date.now()}.${ext}`
+      const exported = await host.storage.files.export(file.id, { defaultName })
       if (exported?.ok) toast('已导出', 'success')
     } finally {
       await host.storage.files.remove(file.id).catch(() => {})
@@ -438,7 +568,10 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
   const copyResult = async () => {
     if (!result) return
-    try { await copyImage(result.dataUrl, result, '请导出图片或缩小后再复制'); toast('已复制', 'success') } catch (error) { toast(error.message, 'error') }
+    try {
+      await copyImage(result.dataUrl, result, result.kind === 'gif' ? '请导出 GIF 后再复制' : '请导出图片或缩小后再复制')
+      toast('已复制', 'success')
+    } catch (error) { toast(error.message, 'error') }
   }
 
   const pinResult = () => {
@@ -447,7 +580,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   }
 
   const useResultAsCurrent = () => void run(async () => {
-    if (!result || !active) return
+    if (!result || !active || result.kind === 'gif') return
     const item = await queueItemFromDataUrl(result.dataUrl, `${active.name} · ${result.label}`)
     setQueue(prev => prev.map(row => row.id === active.id ? item : row))
     setActiveId(item.id)
@@ -455,9 +588,56 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
     toast('已替换当前图片', 'success')
   })
 
+  const applyGif = () => void run(async () => {
+    const source = activeRef.current
+    if (!source || source.kind !== 'video') return
+    const startMs = Math.max(0, Math.round(gifStart * 1000))
+    const endMs = Math.round(gifEnd * 1000)
+    if (!(endMs > startMs + 50)) throw new Error('结束时间需大于开始时间')
+    const controller = new AbortController()
+    gifAbortRef.current = controller
+    setGifProgress({ phase: 'decoding', ratio: 0 })
+    try {
+      const converted = await convertToGif(source.blob, {
+        startMs,
+        endMs,
+        fps: gifFps,
+        width: gifWidth,
+        speed: gifSpeed,
+        signal: controller.signal,
+        onProgress: setGifProgress
+      })
+      if (controller.signal.aborted) return
+      const blob = new Blob([converted.bytes], { type: 'image/gif' })
+      const dataUrl = await blobToDataUrl(blob)
+      setResult({
+        kind: 'gif',
+        blob,
+        dataUrl,
+        mime: 'image/gif',
+        bytes: blob.size,
+        width: converted.width,
+        height: converted.height,
+        durationMs: converted.durationMs,
+        frames: converted.frames,
+        thumb: converted.thumb,
+        label: `GIF · ${converted.frames} 帧 · ${converted.width}×${converted.height}`,
+        before: source.bytes
+      })
+    } catch (error) {
+      if (error?.cancelled || controller.signal.aborted) { toast('已取消转换', 'info'); return }
+      throw error
+    } finally {
+      if (gifAbortRef.current === controller) gifAbortRef.current = null
+      setGifProgress(null)
+    }
+  })
+
+  const cancelGif = () => { gifAbortRef.current?.abort() }
+
   const batchCompress = () => void run(async () => {
-    const rows = queueRef.current
-    if (!rows.length) return
+    const rows = queueRef.current.filter(item => item.kind === 'image')
+    if (!rows.length) { toast('队列中没有可批量处理的图片', 'info'); return }
     const total = rows.length
     let done = 0
     const outputs = []
@@ -488,8 +668,8 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
   })
 
   const batchConvert = () => void run(async () => {
-    const rows = queueRef.current
-    if (!rows.length) return
+    const rows = queueRef.current.filter(item => item.kind === 'image')
+    if (!rows.length) { toast('队列中没有可批量处理的图片', 'info'); return }
     const total = rows.length
     let done = 0
     const outputs = []
@@ -561,7 +741,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
   return (
     <div className="sa-tools" data-empty={!hasItems}>
-      {hasItems && <aside className="sa-tools-queue" aria-label="图片队列">
+      {hasItems && <aside className="sa-tools-queue" aria-label="文件队列">
         {queue.map(item => (
           <div
             key={item.id}
@@ -573,7 +753,9 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             onClick={() => setActiveId(item.id)}
             onKeyDown={event => { if (event.key === 'Enter') setActiveId(item.id) }}
           >
-            <img src={item.thumb} alt={item.name} />
+            {item.thumb
+              ? <img src={item.thumb} alt={item.name} />
+              : <span className="sa-queue-video" aria-hidden="true"><Icon name="film" /></span>}
             <button type="button" className="remove" aria-label="移出队列" title="移出队列" onClick={event => { event.stopPropagation(); removeItem(item.id) }}><Icon name="close" /></button>
           </div>
         ))}
@@ -581,7 +763,7 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
 
       <section
         className="sa-tools-board"
-        aria-label="图片预览"
+        aria-label="文件预览"
         onDragOver={event => { event.preventDefault(); setDropActive(true) }}
         onDragLeave={() => setDropActive(false)}
         onDrop={onDrop}
@@ -589,46 +771,60 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
         {!hasItems ? (
           <div className="sa-tools-drop" data-dragging={dropActive}>
             <Icon name="image" />
-            <span>将图片拖到这里</span>
+            <span>将图片或视频拖到这里</span>
             <div className="sa-inline-actions">
-              <button type="button" className="pk-btn pk-btn-primary" disabled={locked} onClick={pickFiles}><Icon name="folder" />选择图片</button>
+              <button type="button" className="pk-btn pk-btn-primary" disabled={locked} onClick={pickFiles}><Icon name="folder" />选择图片或视频</button>
               <button type="button" className="pk-btn" disabled={locked} onClick={pickFromLibrary}><Icon name="library" />媒体库</button>
               <button type="button" className="pk-btn" disabled={locked} onClick={paste}><Icon name="clipboard" />粘贴</button>
             </div>
           </div>
         ) : active ? (
-          <div
-            className="sa-tools-canvas"
-            ref={boardRef}
-            onPointerDown={onBoardPointerDown}
-            onPointerMove={onBoardPointerMove}
-            onPointerUp={onBoardPointerUp}
-            style={{ cursor: tool === 'transform' ? 'crosshair' : 'default' }}
-          >
-            <img src={boardSrc} alt={active.name} draggable={false} />
-            {cropStyle ? <span className="sa-tools-crop" style={cropStyle} /> : null}
-          </div>
+          active.kind === 'video' ? (
+            <div className="sa-tools-canvas sa-tools-video">
+              <video src={active.url} poster={active.thumb || undefined} controls playsInline preload="metadata" />
+            </div>
+          ) : (
+            <div
+              className="sa-tools-canvas"
+              ref={boardRef}
+              onPointerDown={onBoardPointerDown}
+              onPointerMove={onBoardPointerMove}
+              onPointerUp={onBoardPointerUp}
+              style={{ cursor: tool === 'transform' ? 'crosshair' : 'default' }}
+            >
+              <img src={boardSrc} alt={active.name} draggable={false} />
+              {cropStyle ? <span className="sa-tools-crop" style={cropStyle} /> : null}
+            </div>
+          )
         ) : (
-          <Empty text="从上方队列选择一张图片" />
+          <Empty text="从上方队列选择一个文件" />
         )}
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm"
           hidden
           onChange={event => {
             const file = event.target.files?.[0]
             event.target.value = ''
-            if (file) void run(async () => { await addItems([{ dataUrl: await readFileDataUrl(file), name: file.name }]) })
+            if (!file) return
+            void run(async () => {
+              if (isVideoName(file.name)) {
+                if (file.size > MAX_VIDEO_BYTES) throw new Error('视频超过 256 MB，请先裁剪或压缩')
+                await addEntries([{ kind: 'video', blob: file, name: file.name }])
+              } else {
+                await addEntries([{ kind: 'image', dataUrl: await readFileDataUrl(file), name: file.name }])
+              }
+            })
           }}
         />
       </section>
 
-      {hasItems && <aside className="sa-tools-panel" aria-label="图片工具">
-        {!active ? <div className="pk-empty-state"><strong className="pk-empty-title">请从队列选择图片</strong></div> : (
+      {hasItems && <aside className="sa-tools-panel" aria-label="工具箱">
+        {!active ? <div className="pk-empty-state"><strong className="pk-empty-title">请从队列选择文件</strong></div> : (
           <>
             <div className="sa-tool-grid" role="tablist" aria-label="工具">
-              {TOOLS.map(entry => (
+              {(active.kind === 'video' ? GIF_TOOLS : TOOLS).map(entry => (
                 <button
                   key={entry.id}
                   type="button"
@@ -644,6 +840,49 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                 </button>
               ))}
             </div>
+            {active.kind === 'video' ? (
+              <>
+                <div className="sa-field">
+                  <span>时间范围（秒）</span>
+                  <div className="sa-gif-range">
+                    <input type="number" min={0} max={Math.max(0, gifEnd - 0.1)} step={0.1} value={gifStart} disabled={locked}
+                      aria-label="开始时间" onChange={event => setGifStart(Math.max(0, Number(event.target.value) || 0))} />
+                    <span>–</span>
+                    <input type="number" min={gifStart + 0.1} max={gifDurationSec} step={0.1} value={gifEnd} disabled={locked}
+                      aria-label="结束时间" onChange={event => setGifEnd(Number(event.target.value) || 0)} />
+                  </div>
+                </div>
+                <label className="sa-field">
+                  <span>帧率</span>
+                  <select value={gifFps} disabled={locked} onChange={event => setGifFps(Number(event.target.value))}>
+                    {[8, 10, 12, 15].map(value => <option key={value} value={value}>{value} fps</option>)}
+                  </select>
+                </label>
+                <label className="sa-field">
+                  <span>宽度</span>
+                  <select value={gifWidth} disabled={locked} onChange={event => setGifWidth(Number(event.target.value))}>
+                    {[360, 480, 640, 720, 960].map(value => <option key={value} value={value}>{value}px</option>)}
+                  </select>
+                </label>
+                <label className="sa-field">
+                  <span>倍速</span>
+                  <select value={gifSpeed} disabled={locked} onChange={event => setGifSpeed(Number(event.target.value))}>
+                    {[0.5, 1, 1.5, 2].map(value => <option key={value} value={value}>{value}×</option>)}
+                  </select>
+                </label>
+                {gifProgress ? (
+                  <div className="sa-batch-progress">
+                    <div className="sa-progress"><i style={{ width: `${Math.round((gifProgress.ratio || 0) * 100)}%` }} /></div>
+                    <div>{gifProgress.phase === 'encoding' ? `正在编码 · ${gifProgress.frames || 0} 帧` : '正在解码视频…'}</div>
+                  </div>
+                ) : null}
+                <div className="sa-inline-actions">
+                  <button type="button" className="pk-btn pk-btn-primary" disabled={locked || gifEnd <= gifStart + 0.05} onClick={applyGif}>生成 GIF</button>
+                  {gifProgress ? <button type="button" className="pk-btn" onClick={cancelGif}>取消</button> : null}
+                </div>
+                <div className="sa-batch-progress">时长 {gifDurationSec.toFixed(1)} 秒 · 支持 MP4 / MOV / M4V / WebM，最大 256 MB</div>
+              </>
+            ) : null}
             {tool === 'compress' ? (
               <>
                 <div className="sa-field">
@@ -803,12 +1042,12 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
                   <button type="button" className="pk-btn" onClick={exportResult}>导出</button>
                   <button type="button" className="pk-btn" onClick={copyResult}>复制</button>
                   <button type="button" className="pk-btn" onClick={pinResult}>贴图</button>
-                  <button type="button" className="pk-btn" onClick={useResultAsCurrent}>用作当前</button>
+                  {result.kind === 'gif' ? null : <button type="button" className="pk-btn" onClick={useResultAsCurrent}>用作当前</button>}
                 </div>
               </div>
             ) : null}
 
-            {queue.length > 1 ? (
+            {imageCount > 1 ? (
               <div className="sa-inline-actions">
                 <button type="button" className="pk-btn" disabled={locked} onClick={batchCompress}>批量压缩</button>
                 <button type="button" className="pk-btn" disabled={locked} onClick={batchConvert}>批量转 WebP</button>
@@ -817,18 +1056,18 @@ export function ToolsView({ incoming, library, onPinImage, toast }) {
             {progress ? <div className="sa-batch-progress">{progress}</div> : null}
             {busy ? <div className="sa-progress"><i style={{ width: '40%' }} /></div> : null}
             <div className="sa-batch-progress">
-              {active.width} × {active.height} · {coreFormatBytes(active.bytes)} · {active.name}
+              {active.width} × {active.height} · {coreFormatBytes(active.bytes)}{active.kind === 'video' ? ` · ${(active.durationMs / 1000).toFixed(1)}s` : ''} · {active.name}
             </div>
           </>
         )}
       </aside>}
       {hasItems && <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="pk-iconbtn pk-iconbtn--floating" title="添加图片" aria-label="添加图片" disabled={locked}>
+          <button type="button" className="pk-iconbtn pk-iconbtn--floating" title="添加文件" aria-label="添加文件" disabled={locked}>
             <Icon name="plus" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top" aria-label="添加图片">
+        <DropdownMenuContent align="end" side="top" aria-label="添加文件">
           <DropdownMenuItem onSelect={pickFiles}>
             <span className="pk-menu-icon"><Icon name="folder" /></span>
             <span className="pk-menu-label">从文件选择</span>

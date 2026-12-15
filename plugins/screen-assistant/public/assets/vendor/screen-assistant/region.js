@@ -91,7 +91,8 @@ let hintTimer = 0
 let inkScale = 1
 
 /* ---------- 候选窗口 ---------- */
-/** 宿主枚举到的桌面窗口：坐标是「相对目标屏左上角的 DIP」，宽高已按可见性过滤。
+/** 宿主枚举到的桌面窗口：坐标是「相对目标屏左上角的 DIP」，宽高已按可见性过滤，
+ *  数组按叠放顺序从前到后排列（最上层在前）。只高亮鼠标位置最上层的那一扇；
  *  没有这个字段（selectRegion、录屏、长截图）时既不画候选框，也不做任何多余的事。 */
 const candidateWindows = Array.isArray(data.windows)
   ? data.windows.filter(item => item && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(item[key]))
@@ -101,7 +102,7 @@ const candidateLayer = document.createElement('div')
 candidateLayer.className = 'window-hints'
 candidateLayer.hidden = true
 document.body.append(candidateLayer)
-let candidateBoxes = []
+let candidateNode = null
 let hoveredCandidate = -1
 
 /* ---------- 几何 ---------- */
@@ -148,44 +149,33 @@ function candidateRect(item) {
   return onScreen(projectRect(item, display, screenPixels, true))
 }
 
-/** 候选框只画描边：虚线浅色 + 悬停变绿加粗，中间不填色，底图一点不受影响。
- *  只在「还没框选出有效区域」时出现：一旦有了真实选区，虚线框就和选框抢注意力，直接收起。
+/** 只画鼠标位置最上层那扇候选窗的绿色描边，中间不填色，底图不受影响。
+ *  只在「还没框选出有效区域」且指针命中了某个候选窗时出现；
  *  按 MIN_SIZE 判断而不是按 rect 是否存在——按下瞬间的 0 尺寸 rect 不该把提示闪没。 */
 function paintCandidates(visible = true) {
   const settled = !!rect && rect.width >= MIN_SIZE && rect.height >= MIN_SIZE
-  if (!visible || settled || !candidateWindows.length || !imageSurface) { candidateLayer.hidden = true; return }
-  if (candidateBoxes.length !== candidateWindows.length) {
-    candidateLayer.replaceChildren()
-    candidateBoxes = candidateWindows.map((item, index) => {
-      const node = document.createElement('div')
-      node.className = 'window-hint'
-      node.dataset.index = String(index)
-      if (item.name) node.title = String(item.name).slice(0, 120)
-      candidateLayer.append(node)
-      return node
-    })
+  const item = candidateWindows[hoveredCandidate]
+  if (!visible || settled || !item || !imageSurface) { candidateLayer.hidden = true; return }
+  if (!candidateNode) {
+    candidateNode = document.createElement('div')
+    candidateNode.className = 'window-hint is-hot'
+    candidateLayer.append(candidateNode)
   }
+  const box = candidateRect(item)
+  setBox(candidateNode, box)
+  candidateNode.title = item.name ? String(item.name).slice(0, 120) : ''
   candidateLayer.hidden = false
-  candidateWindows.forEach((item, index) => {
-    const box = candidateRect(item)
-    const node = candidateBoxes[index]
-    if (!node) return
-    setBox(node, box)
-    node.classList.toggle('is-hot', index === hoveredCandidate)
-  })
 }
 
-/** 指针落在哪个候选窗里：面积最小的优先，避免被父窗口整块盖住选不到里面的小窗。 */
+/** 指针位置命中的第一个候选窗：宿主按叠放顺序从前到后返回，第一个命中的就是最上层窗口。 */
 function candidateAt(pos) {
   if (!candidateWindows.length || !imageSurface) return -1
-  let best = -1, area = Infinity
   for (let index = 0; index < candidateWindows.length; index++) {
     const box = candidateRect(candidateWindows[index])
     if (pos.x < box.x || pos.x > box.x + box.width || pos.y < box.y || pos.y > box.y + box.height) continue
-    const size = box.width * box.height
-    if (size < area) { area = size; best = index }
+    return index
   }
-  return best
+  return -1
 }
 
 /** 点中候选窗：rect 直接落到那扇窗上，之后仍可拖动或拉伸。 */

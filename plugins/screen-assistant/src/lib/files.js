@@ -23,7 +23,10 @@ const MIME_BY_EXT = {
   jpeg: 'image/jpeg',
   webp: 'image/webp',
   gif: 'image/gif',
-  webm: 'video/webm'
+  webm: 'video/webm',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime'
 }
 
 export function mimeForExtension(extension) {
@@ -36,6 +39,8 @@ export function extensionForMime(mime) {
   if (value === 'image/webp') return 'webp'
   if (value === 'image/gif') return 'gif'
   if (value === 'video/webm') return 'webm'
+  if (value === 'video/mp4') return 'mp4'
+  if (value === 'video/quicktime') return 'mov'
   return 'png'
 }
 
@@ -138,7 +143,7 @@ export async function readFileBytes(fileId, { maxBytes = 256 * 1024 * 1024, onPr
 
 export async function readFileBlob(file, { maxBytes } = {}) {
   const bytes = await readFileBytes(file.fileId || file.id, { maxBytes })
-  const extension = file.extension || (file.kind === 'video' ? 'webm' : file.kind === 'gif' ? 'gif' : 'png')
+  const extension = file.extension || file.ext || (file.kind === 'video' ? 'webm' : file.kind === 'gif' ? 'gif' : 'png')
   return new Blob([bytes], { type: mimeForExtension(extension) })
 }
 
