@@ -6,7 +6,7 @@ import {
   API_FORMATS, AUTH_MODES, INPUT_MODALITIES,
   MODEL_CONTEXT_PRESETS, MODEL_OUTPUT_PRESETS,
   parseTokenCount, formatTokenCount, tokenInputValue,
-  normalizeModelMeta, inferModelMeta, normalizeCustomKv,
+  normalizeModelMeta, inferModelMeta, normalizeModelFetch, normalizeCustomKv,
   effectiveClaudeModel,
 } from '../js/models.js'
 import { REASONING_EFFORTS } from '../js/providers.js'
