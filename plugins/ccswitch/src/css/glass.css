@@ -1,0 +1,13 @@
+/*
+ * glass.css — CC 切换的苹果玻璃拟态布局层。
+ * 令牌与 .glass-* 材质类来自 @enest/plugin-kit/glass.css，这里只写本插件的骨架。
+ * 必须在 plugin-kit.css 之后引入：kit 用 [data-plugin="ccswitch"] 给导航定了宽度，
+ * 这里的选择器带 html 前缀，特异性更高，不依赖来源顺序。
+ */
+@import "./glass/tokens.css";
+@import "./glass/canvas.css";
+@import "./glass/navigation.css";
+@import "./glass/content.css";
+@import "./glass/pages.css";
+@import "./glass/controls.css";
+@import "./glass/overlays.css";

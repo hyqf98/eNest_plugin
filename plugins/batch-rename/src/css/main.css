@@ -9,57 +9,56 @@ html, body, #root { height: 100%; margin: 0; }
   --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr) minmax(4.2em, 9em);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--glass-frame-gap, 9px);
   height: 100%;
-  padding: clamp(9px, 1.6vw, 15px);
-  overflow: auto;
+  padding: var(--glass-frame-inset, clamp(9px, 1.6vw, 15px));
+  overflow: hidden;
   container-type: inline-size;
 }
 
 .rn-workbench {
   display: grid;
   grid-template-columns: clamp(275px, 40%, 420px) minmax(0, 1fr);
-  gap: 9px;
+  gap: var(--glass-frame-gap, 9px);
   align-items: stretch;
   flex: 1;
   min-height: 0;
 }
-.rn-side { display: flex; flex-direction: column; gap: 9px; min-width: 0; min-height: 0; }
+.rn-side { display: flex; flex-direction: column; gap: var(--glass-frame-gap, 9px); min-width: 0; min-height: 0; }
 
 .panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: var(--rn-radius);
   background: var(--surface, #fff);
 }
+.rn-side > .panel, .preview-panel { padding: 0; }
 .panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: var(--glass-space-2, 8px);
   flex-wrap: wrap;
 }
-.panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
-.rename-preview-actions { margin-inline-start: auto; }
-.panel-head .pk-float-tools button { min-height: 24px; padding: 2px 6px; font-size: 11px; }
+.panel-head h2 { margin: 0; font-size: var(--glass-text-md, 13px); font-weight: var(--glass-weight-semibold, 600); }
+.panel-head .pk-float-tools button { min-height: var(--glass-control-md, 24px); padding: 0 var(--glass-space-3, 6px); font-size: var(--glass-text-sm, 11px); }
 .head-actions { display: flex; gap: 8px; align-items: center; }
 
 button.ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
+  min-height: var(--glass-control-md, 28px);
   /* min-height 28 只是下限，5px 上下内距 + 12px 字会撑到 29px；统一到 kit 的 4px 内距与 12.5px 字。 */
-  padding: 4px 12px;
+  padding: 0 var(--glass-space-3, 12px);
   border: 1px solid transparent;
-  border-radius: calc(var(--rn-radius) - 2px);
+  border-radius: var(--glass-radius-xs, calc(var(--rn-radius) - 2px));
   background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
   color: var(--text-2, #747c88);
-  font-size: 12.5px;
+  font-size: var(--glass-text-base, 12.5px);
   line-height: 1.4;
   transition: background-color var(--rn-speed), border-color var(--rn-speed), color var(--rn-speed);
 }
@@ -69,28 +68,12 @@ button.ghost:hover:not(:disabled) {
   color: var(--text, #252a32);
 }
 button.ghost:active:not(:disabled) { transform: scale(0.97); }
-button.danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 4px 12px;
-  border: 1px solid var(--danger, #b44c50);
-  border-radius: calc(var(--rn-radius) - 2px);
-  background: transparent;
-  color: var(--danger, #b44c50);
-  font-size: 12.5px;
-  line-height: 1.4;
-  transition: background-color var(--rn-speed);
-}
-button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent); }
-button.danger:active:not(:disabled) { transform: scale(0.97); }
 button.danger:disabled { opacity: 0.45; }
 
 /* 「添加规则」下拉：panel 头部内与 ghost 按钮同高 */
 .head-actions .pk-select-trigger {
-  min-height: 28px;
-  font-size: 12px;
+  min-height: var(--glass-control-md, 28px);
+  font-size: var(--glass-text-sm, 12px);
 }
 
 /* —— 队列：空队列时投放区撑满面板，有文件后列表占满并在内部滚动 —— */
@@ -119,18 +102,18 @@ button.danger:disabled { opacity: 0.45; }
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--glass-space-1, 3px);
   flex: 1;
   min-height: 0;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--glass-text-sm, 12px);
 }
 .file-list li {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: var(--glass-space-1, 4px) var(--glass-space-2, 8px);
+  border-radius: var(--glass-radius-xs, 6px);
 }
 .file-list li:nth-child(odd) { background: color-mix(in srgb, var(--text, #252a32) 4%, transparent); }
 .file-list .f-index { color: var(--text-2, #747c88); min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -144,16 +127,6 @@ button.danger:disabled { opacity: 0.45; }
 }
 .file-list .f-size { color: var(--text-2, #747c88); font-variant-numeric: tabular-nums; }
 .file-list .pk-row-actions { flex: none; }
-.file-list button {
-  min-height: 0;
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-  color: var(--text-2, #747c88);
-  font-size: 11px;
-}
-.file-list button:hover { color: var(--danger, #b44c50); border-color: color-mix(in srgb, var(--danger, #b44c50) 45%, transparent); }
 
 /* —— 规则链 —— */
 .rule-list {
@@ -162,59 +135,10 @@ button.danger:disabled { opacity: 0.45; }
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--glass-space-1, 8px);
 }
-.rule-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: var(--rn-radius);
-  font-size: 12px;
-}
-.rule-item .r-kind {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent, #3579dd) 12%, transparent);
-  color: var(--accent, #3579dd);
-  font-weight: 600;
-}
-.rule-item label { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2, #747c88); }
-.rule-item input[type="text"],
-.rule-item input[type="number"],
-.rule-item select {
-  padding: 4px 8px;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: 6px;
-  background: var(--surface, #fff);
-  color: var(--text, #252a32);
-  font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  min-width: 0;
-}
-.rule-item input[type="number"] { width: 4.5em; }
-.rule-item input[type="text"] { width: 9em; }
-/* 这两个输入框自己带边框、又没有外层容器表达焦点，共享 kit 现在只换边框颜色（不再外扩柔光环），
-   所以这里得自己给一条：边框转强调色，不额外加环。 */
-.rule-item input[type="text"]:focus-visible,
-.rule-item input[type="number"]:focus-visible {
-  outline: none;
-  border-color: var(--accent, #3579dd);
-}
-.rule-item .r-order { color: var(--text-2, #747c88); cursor: grab; font-variant-numeric: tabular-nums; }
-.rule-item .pk-row-actions { margin-left: auto; }
-.rule-error {
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  border-radius: var(--rn-radius);
-  background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent);
-  color: var(--danger, #b44c50);
-  font-size: 12px;
-  overflow-wrap: break-word;
-  word-break: break-word;
-}
+.rule-item { cursor: grab; }
+.rule-error { overflow-wrap: break-word; word-break: break-word; }
 
 /* —— 预览：占满右栏全高，列头吸顶、行在内部滚动（不透明度梯度弱化不变行，变化行才亮）—— */
 .preview-panel { min-height: 0; }
@@ -225,9 +149,9 @@ button.danger:disabled { opacity: 0.45; }
   display: grid;
   grid-template-columns: var(--rename-preview-columns);
   gap: 8px;
-  padding: 4px 8px 6px;
+  padding: var(--glass-space-1, 4px) var(--glass-space-2, 8px) var(--glass-space-2, 6px);
   color: var(--text-2, #747c88);
-  font-size: 11px;
+  font-size: var(--glass-text-sm, 11px);
   background: var(--surface, #fff);
   border-bottom: 1px solid var(--border, #d9dfe6);
 }
@@ -236,18 +160,17 @@ button.danger:disabled { opacity: 0.45; }
   flex: 1;
   min-height: 0;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--glass-text-sm, 12px);
 }
 .pv-row {
   display: grid;
   grid-template-columns: var(--rename-preview-columns);
   gap: 8px;
   align-items: center;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: var(--glass-space-1, 5px) var(--glass-space-2, 8px);
+  border-radius: var(--glass-radius-xs, 6px);
   border-bottom: 1px solid color-mix(in srgb, var(--text, #252a32) 5%, transparent);
 }
-.pv-row:hover { background: color-mix(in srgb, var(--text, #252a32) 4%, transparent); }
 .pv-row .pv-name {
   min-width: 0;
   overflow: hidden;
@@ -255,65 +178,36 @@ button.danger:disabled { opacity: 0.45; }
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
-.pv-row .pv-arrow { color: var(--text-2, #747c88); font-variant-numeric: tabular-nums; }
 /* diff：公共前后缀淡化，变化段 accent 着色（避免整行重刷的闪烁感） */
-.pv-name .pv-same { opacity: 0.55; }
-.pv-new .pv-diff {
-  color: var(--accent, #3579dd);
-  background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
-  border-radius: 3px;
-  padding: 0 1px;
-}
-.pv-row .pv-note { color: var(--text-3, #8b939c); font-size: 11px; text-align: right; }
+.pv-row .pv-note { color: var(--text-3, #8b939c); font-size: var(--glass-text-sm, 11px); text-align: right; }
 .pv-row .pv-note { overflow-wrap: anywhere; }
 .rn-app[data-wrap-preview] .pv-name { white-space: normal; overflow-wrap: anywhere; }
-.pv-row.blocked .pv-note { color: var(--danger, #b44c50); }
-.pv-row.blocked .pv-new { color: inherit; text-decoration: line-through; opacity: 0.7; }
 
-/* —— 确认对话框 —— */
-dialog::backdrop { background: color-mix(in srgb, var(--text, #252a32) 33%, transparent); }
-dialog {
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: 12px;
-  background: var(--surface, #fff);
-  color: var(--text, #252a32);
-  padding: 16px;
-  min-width: min(420px, 88vw);
-}
-dialog h3 { margin: 0 0 8px; font-size: 14px; }
-dialog menu {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 0;
-}
+/* —— 确认对话框：基础几何在业务层，材质由玻璃层接管 —— */
+dialog { min-width: min(420px, 88vw); }
+dialog menu { display: flex; justify-content: flex-end; }
 .confirm-list {
   margin: 0;
-  padding: 8px 12px;
   max-height: 200px;
   overflow: auto;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: var(--rn-radius);
-  font-size: 11px;
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-#status { margin: 0; min-height: 18px; font-size: 12px; overflow-wrap: break-word; word-break: break-word; }
+#status { margin: 0; overflow-wrap: break-word; word-break: break-word; }
 
 /* 响应式：中窄收为上下结构（堆叠后退回自然高度，预览表格定高滚动）；更窄单列 */
 @container (max-width: 720px) {
   .preview-panel { --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr); }
-  .rn-workbench { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(140px, 1fr); }
+  .rn-workbench { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(150px, 0.9fr); }
   .queue-panel { flex: none; }
   .drop-zone { flex: none; }
   .preview-table:not(:has(> .pk-empty-state)) { max-height: 300px; }
   .pv-row .pv-note { grid-column: 1 / -1; text-align: left; padding-left: 4px; }
   .pv-row .pv-note:empty { display: none; }
   .preview-head-note { display: none; }
-  .rule-item input[type="text"] { width: 7em; }
+  .rn-app { overflow: auto; }
 }
 :root[data-mode='quick'] .rn-app { padding: 8px; }

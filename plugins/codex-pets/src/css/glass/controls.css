@@ -1,0 +1,261 @@
+/*
+ * controls.css — 输入、按钮、标签、分段与分页。
+ * 全部带 #root 前缀：kit 的 .pk-appearance :is(button:not(:where(...))) 是 (0,5,0)，
+ * 会把控件圆角统一压成 --appearance-control-radius，独立预览时该变量为空导致归零。
+ */
+
+/* ── 搜索框 ───────────────────────────────────────────────── */
+
+#root .cp-search {
+  display: flex;
+  gap: var(--glass-space-2);
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+}
+
+#root .cp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+#root .cp-search input::placeholder { color: var(--text-3); }
+#root .cp-search input:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+
+#root .cp-search input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* ── 按钮 ─────────────────────────────────────────────────── */
+
+#root .cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .cp-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--glass-line-strong));
+}
+
+#root .cp-btn:active:not(:disabled) { transform: scale(0.96); }
+
+#root .cp-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring);
+}
+
+#root .cp-btn:disabled { opacity: 0.5; cursor: default; }
+
+#root .cp-btn.primary {
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+#root .cp-btn.primary:hover:not(:disabled) {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+  filter: none;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 36%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+#root .cp-btn.ghost {
+  color: var(--text-2);
+  border-color: transparent;
+  background: transparent;
+}
+
+#root .cp-btn.ghost:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+#root .cp-btn.sm { min-height: 26px; padding: 2px var(--glass-space-2); font-size: var(--glass-text-sm); }
+
+/* ── 标签芯片 ─────────────────────────────────────────────── */
+
+#root .cp-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+#root .cp-tag:hover { color: var(--text); border-color: var(--glass-line-strong); }
+
+#root .cp-tag.is-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--glass-row-selected);
+}
+
+/* ── 排序分段 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cp-sorts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+#root .cp-sort {
+  min-height: 26px;
+  padding: 2px var(--glass-space-3);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  background: transparent;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+#root .cp-sort:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+#root .cp-sort.is-active {
+  color: var(--text);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* 筛选面板里的分段按钮：同一套语言，但选中态用强调底，和主排序区分。 */
+#root .cp-seg {
+  min-height: 26px;
+  padding: 2px var(--glass-space-3);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  font-size: var(--glass-text-sm);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+#root .cp-seg:hover { color: var(--text); border-color: var(--glass-line-strong); }
+
+#root .cp-seg.is-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--glass-row-selected);
+}
+
+/* ── 分页 ─────────────────────────────────────────────────── */
+
+#root .cp-pager-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+#root .cp-pager-btn svg { width: 13px; height: 13px; }
+
+#root .cp-pager-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--glass-row-selected);
+}
+
+#root .cp-pager-btn:active:not(:disabled) { transform: scale(0.94); }
+#root .cp-pager-btn:disabled { opacity: 0.38; cursor: default; }
+
+#root .cp-pager-num input {
+  width: 3.4em;
+  min-height: 22px;
+  padding: 0 var(--glass-space-1);
+  color: var(--text);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  font-size: var(--glass-text-sm);
+  text-align: center;
+  outline: none;
+}
+
+#root .cp-pager-num input:focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* ── 原站链接 ─────────────────────────────────────────────── */
+
+#root .cp-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+#root .cp-origin:hover { color: var(--accent); }
+#root .cp-origin-icon { display: grid; place-items: center; }
+#root .cp-origin-icon svg { width: 12px; height: 12px; }
+
+/* 下拉箭头跟在文字后面，不再用字符。 */
+#root .cp-caret { display: inline-grid; place-items: center; margin-left: 2px; }
+#root .cp-caret svg { width: 13px; height: 13px; }
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+:root[data-anim="low"] :is(.cp-btn, .cp-nav-btn, .cp-sort, .cp-tag, .cp-seg, .cp-pager-btn) {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.cp-btn, .cp-nav-btn, .cp-sort, .cp-tag, .cp-seg, .cp-pager-btn) { transition: none; }
+  .cp-btn:active:not(:disabled), .cp-nav-btn:active:not(:disabled), .cp-pager-btn:active:not(:disabled) { transform: none; }
+}

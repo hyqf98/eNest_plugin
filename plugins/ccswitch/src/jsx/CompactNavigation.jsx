@@ -1,3 +1,4 @@
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SettingsGear,
@@ -14,7 +15,7 @@ export function CompactNavigation({ appName, page, pages, apps, appsReady, actio
           <button type="button" className="pk-btn pk-btn-ghost cc-nav-trigger" aria-label={`切换应用或页面，当前：${appName} · ${currentPage}`}>
             <span className="cc-nav-app">{appName}</span>
             <span className="cc-nav-page">{currentPage}</span>
-            <span aria-hidden="true">⌄</span>
+            <span className="cc-nav-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="cc-nav-menu" align="start" aria-label="应用与功能">

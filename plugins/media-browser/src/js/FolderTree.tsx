@@ -5,8 +5,13 @@
  */
 
 import { memo, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
-import { CaretDown, CaretRight, FileImage, FileVideo, Folder } from '@phosphor-icons/react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import type { FolderNode, MediaItem } from '../shared/contracts'
+
+/** 共享图标表的 24×24 描边规格，与其它玻璃插件保持一致 */
+function Glyph({ name, size = 14, className }: { name: string; size?: number; className?: string }) {
+  return <span className={className ? `mb-glyph ${className}` : 'mb-glyph'} aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name, size) }} />
+}
 
 /** 拖拽时写进 dataTransfer 的自定义类型；只认自己人的拖拽，不接外部文件 */
 export const DRAG_TYPE = 'application/x-enest-media-ids'
@@ -57,7 +62,7 @@ function FileRow({ item, depth, selected, onClick, onContextMenu }: { item: Medi
     >
       {/* 文件没有折叠箭头，留一个等宽占位，让图标与同级文件夹的图标左沿对齐 */}
       <span className="mb-tree-caret" aria-hidden="true" />
-      {item.kind === 'video' ? <FileVideo size={14} aria-hidden="true" /> : <FileImage size={14} aria-hidden="true" />}
+      <Glyph name={item.kind === 'video' ? 'film' : 'image'} />
       <span className="mb-tree-label">{item.name}</span>
     </div>
   )
@@ -121,9 +126,9 @@ function FolderRow({ node, depth, lookup, selected, currentId, actions }: Folder
           disabled={!hasContent}
           onClick={event => { event.stopPropagation(); actions.toggleCollapse(node) }}
         >
-          {hasContent ? (collapsed ? <CaretRight size={12} weight="bold" aria-hidden="true" /> : <CaretDown size={12} weight="bold" aria-hidden="true" />) : null}
+          {hasContent ? <Glyph name={collapsed ? 'chevronRight' : 'chevronDown'} size={11} /> : null}
         </button>
-        <Folder size={14} weight={isCurrent ? 'fill' : 'regular'} aria-hidden="true" />
+        <Glyph name={isCurrent ? 'folderOpen' : 'folder'} />
         <span className="mb-tree-label" title={node.name}>{node.name}</span>
         {node.mediaCount > 0 ? <span className="mb-tree-count">{node.mediaCount}</span> : null}
       </div>

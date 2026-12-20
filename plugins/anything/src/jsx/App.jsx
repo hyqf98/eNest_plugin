@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { backend, backendReady } from '../js/backend.js'
@@ -647,7 +648,7 @@ export function App() {
             else if (e.key === 'ArrowLeft' && !collapsed) { e.preventDefault(); toggleGroup(dir) }
           }}
         >
-          <span className="tree-caret" aria-hidden="true">▾</span>
+          <span className="tree-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 12) }} />
         </button>
         <span
           className="tree-dir"
@@ -673,11 +674,14 @@ export function App() {
       {/* 顶部一条工具栏：搜索框在上（主操作），排序与范围在其后同一行，尺寸一致。 */}
       <header className="shell-only">
         <div className="searchbar">
+          <div className="searchbox">
+            <span className="searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search', 16) }} />
           <input
             id="query" ref={queryRef} type="search" value={query}
             placeholder='搜索文件名，如 报告 pdf　"精确"　-排除　*.sketch'
             aria-label="搜索文件" data-input-context="editor" {...inputHandlers}
           />
+          </div>
           <select id="sort" aria-label="排序" value={sort} onChange={onSortChange}>
             <option value="relevance">相关度</option>
             <option value="name">名称</option>
@@ -686,10 +690,7 @@ export function App() {
           </select>
           <button id="scope-pick" type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title={scopeTitle} onClick={pickScope}><span>{scopeLabel}</span></button>
           <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm anything-settings-trigger" aria-label="偏好设置" title="偏好设置" onClick={openPrefs}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
           </button>
         </div>
         <div className="header-meta">

@@ -1,0 +1,355 @@
+/* ── 抽屉 ──────────────────────────────────────────────────────
+   右侧滑入的面板。不是全高贴边，而是浮在画布上的玻璃卡：四周留 12px。 */
+
+html[data-appearance-layout="glass"] .drawer-scrim {
+  background: color-mix(in srgb, var(--text, #1d2126) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+html[data-appearance-layout="glass"] .drawer-panel {
+  top: var(--glass-frame-inset);
+  right: var(--glass-frame-inset);
+  bottom: var(--glass-frame-inset);
+  width: min(440px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #1d2126) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .drawer-head {
+  flex: none;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .drawer-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .drawer-sub {
+  margin-top: 2px;
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .drawer-body {
+  padding: var(--glass-space-3) var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .drawer-foot {
+  flex: none;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border-top: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
+}
+
+/* 抽屉和弹窗底部是主操作区：按钮用主档 34px，和页头工具条的 30px 区分开。 */
+html[data-appearance-layout="glass"] .pk-appearance :is(.drawer-foot, .modal-foot, .pk-dialog-actions) .pk-btn {
+  min-height: var(--glass-control-lg);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.drawer-foot, .modal-foot) .pk-btn-primary {
+  padding-inline: var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .drawer-foot .field-hint {
+  max-width: 50%;
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* ── 表单 ────────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance .field {
+  gap: var(--glass-space-1);
+  margin-bottom: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .field > span {
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .field-hint {
+  font-size: var(--glass-text-xs);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .key-row,
+html[data-appearance-layout="glass"] .pk-appearance .field-actions {
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .field-actions {
+  margin: var(--glass-space-1) 0 var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .key-row > .pk-btn,
+html[data-appearance-layout="glass"] .pk-appearance .key-row > .pk-iconbtn,
+html[data-appearance-layout="glass"] .pk-appearance .field-actions > .pk-btn {
+  flex: none;
+  min-height: var(--glass-control-lg);
+}
+
+/* 卡内的二级面板：去掉边框只留浅底，避免卡中套卡。 */
+html[data-appearance-layout="glass"] .pk-appearance :is(.fetch-basics, .model-params) {
+  padding: var(--glass-space-3);
+  margin-bottom: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-inner);
+  background: color-mix(in srgb, var(--text, #1d2126) 3%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .section-label {
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .advanced summary {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.kv-row input, .token-row input) {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .kv-suggestions .chip,
+html[data-appearance-layout="glass"] .pk-appearance .token-presets .chip {
+  padding: 0 var(--glass-space-2);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .checkbox-row span {
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 弹窗 ────────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .modal {
+  background: color-mix(in srgb, var(--text, #1d2126) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+html[data-appearance-layout="glass"] .modal-card {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #1d2126) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .modal-head {
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .modal-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .modal-body {
+  padding: var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .modal-foot {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border-top: 1px solid var(--glass-line);
+}
+
+/* kit 的 Radix 弹窗和本插件 .modal 视觉对齐。 */
+html[data-appearance-layout="glass"] :is(.pk-dialog-content, .pk-prompt) {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #1d2126) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay {
+  background: color-mix(in srgb, var(--text, #1d2126) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+/* ── 设置面板 ──────────────────────────────────────────────────
+   tool-settings.css 自带实心底和「遮罩不模糊」，这里按玻璃规格改回来。 */
+
+html[data-appearance-layout="glass"] .pk-tool-settings {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #1d2126) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings-overlay {
+  background: color-mix(in srgb, var(--text, #1d2126) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+/* ── 骨架屏 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .skeleton {
+  border-radius: var(--cc-radius-card);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--surface, #fff) 40%, transparent) 25%,
+    color-mix(in srgb, var(--surface, #fff) 62%, transparent) 50%,
+    color-mix(in srgb, var(--surface, #fff) 40%, transparent) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* ── 预设库 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .preset-card {
+  gap: var(--glass-space-1);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-inner);
+  background: color-mix(in srgb, var(--surface, #ffffff) 50%, transparent);
+}
+
+html[data-appearance-layout="glass"] .preset-card:hover {
+  border-color: var(--glass-line-strong);
+}
+
+html[data-appearance-layout="glass"] .preset-card .url {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* ── 差异表 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .diff-row {
+  gap: var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .diff-row :is(.before, .after) {
+  padding: 2px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, var(--text, #1d2126) 3%, transparent);
+}
+
+html[data-appearance-layout="glass"] .diff-row.changed .after {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 50%, transparent);
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] .diff-head {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* ── 降级 ────────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.main, .nav, .drawer-panel, .modal-card, .pk-tool-settings) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] :is(.main, .nav, .drawer-panel, .modal-card, .pk-tool-settings) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+  html[data-appearance-layout="glass"] body::before {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .card.current,
+  html[data-appearance-layout="glass"] .nav-item.active,
+  html[data-appearance-layout="glass"] .chip.active {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* ── 窄窗 ────────────────────────────────────────────────────── */
+
+@container (max-width: 740px) {
+  html[data-appearance-layout="glass"] .toolbar {
+    flex-wrap: wrap;
+  }
+  html[data-appearance-layout="glass"] .page-titles {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+}
+
+@container (max-width: 560px) {
+  html[data-appearance-layout="glass"] .drawer-panel {
+    inset: var(--glass-space-2);
+    width: auto;
+  }
+  html[data-appearance-layout="glass"] .grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-appearance-layout="glass"] .model-bar {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+  html[data-appearance-layout="glass"] .model-bar .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* ── Quick 小窗 ──────────────────────────────────────────────── */
+
+:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .app {
+  gap: 0;
+  padding: 0;
+}
+
+:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .main {
+  border-radius: 0;
+  border: 0;
+}
+
+:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .page-head {
+  padding: 0 var(--glass-space-3);
+}
+
+:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .toolbar {
+  padding: var(--glass-space-1) var(--glass-space-3);
+}
+
+:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .content {
+  padding-inline: var(--glass-space-3);
+}

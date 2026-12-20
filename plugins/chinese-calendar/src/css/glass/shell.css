@@ -1,0 +1,117 @@
+/*
+ * shell.css — 万年历玻璃层分片。
+ * 顶栏：年月标题、工具胶囊、上一页/下一页/今天按钮。
+ */
+
+/* ── 骨架：顶栏 + 两张卡，四周留 12px ───────────────────────── */
+
+html[data-appearance-layout="glass"] .cal {
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  padding-top: 0;
+  background: transparent;
+}
+
+/* 顶栏：贴着卡片上沿的一条工具行，本身不是卡，和下面的两张卡左对齐。 */
+html[data-appearance-layout="glass"] .cal-header {
+  padding: var(--glass-space-3) var(--glass-space-4) 0;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .cal-title { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .cal-year,
+html[data-appearance-layout="glass"] .cal-month {
+  padding: 3px var(--glass-space-2);
+  border-radius: var(--glass-control-radius-sm);
+  color: var(--text);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.01em;
+  transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .cal-year:hover,
+html[data-appearance-layout="glass"] .cal-month:hover { background: color-mix(in srgb, var(--surface) 54%, transparent); }
+html[data-appearance-layout="glass"] .cal-year:active:not(:disabled),
+html[data-appearance-layout="glass"] .cal-month:active:not(:disabled) { transform: scale(0.97); }
+
+html[data-appearance-layout="glass"] .cal-unit {
+  margin-left: 2px;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* 月份标题单独一行更清楚：年份 20px、月份 15px 半粗，两者拉开层级。 */
+html[data-appearance-layout="glass"] .cal-month { font-size: var(--glass-text-md); }
+
+html[data-appearance-layout="glass"] .cal-diff {
+  height: 22px;
+  padding: 0 var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+}
+
+/* ── 顶栏工具组：装进一条玻璃胶囊 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] .cal-nav {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .icon-btn {
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  color: var(--text-2);
+  border-radius: var(--glass-radius-xs);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .icon-btn:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 66%, transparent); }
+html[data-appearance-layout="glass"] .icon-btn:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] .icon-btn:disabled { opacity: 0.4; cursor: default; }
+
+html[data-appearance-layout="glass"] .icon-btn[aria-pressed="true"] {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--glass-row-selected);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .icon-btn svg { width: 16px; height: 16px; }
+
+html[data-appearance-layout="glass"] .today-btn {
+  /* 和两侧 30px 的图标按钮同高，整条工具组等高 */
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .today-btn:hover { background: color-mix(in srgb, var(--surface) 66%, transparent); }
+html[data-appearance-layout="glass"] .today-btn:active:not(:disabled) { transform: scale(0.96); }
+
+html[data-appearance-layout="glass"] .nav-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--glass-line);
+}

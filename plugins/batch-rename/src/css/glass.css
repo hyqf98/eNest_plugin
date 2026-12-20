@@ -1,0 +1,6 @@
+/* 批量重命名的玻璃拟态布局层。共享令牌与材质类来自 plugin-kit/glass.css，
+   这里只按区域拆分本插件的骨架，按顺序聚合：画布与卡片 → 文件队列 → 规则链 → 预览与操作条。 */
+@import './glass/canvas.css';
+@import './glass/queue.css';
+@import './glass/rules.css';
+@import './glass/preview.css';

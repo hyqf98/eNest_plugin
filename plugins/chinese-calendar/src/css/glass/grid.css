@@ -1,0 +1,122 @@
+/*
+ * grid.css — 万年历玻璃层分片。
+ * 日历主卡：卡片材质、星期表头、日期格与休班角标。
+ */
+
+/* ── 两张卡：日历主卡 + 黄历卡，同高、同圆角 ───────────────── */
+
+html[data-appearance-layout="glass"] .cal-body {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 30%);
+  gap: var(--glass-frame-gap);
+  padding: 0;
+}
+
+html[data-appearance-layout="glass"] .cal-main {
+  padding: var(--glass-space-4) var(--glass-space-5);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ── 星期表头 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .week-head {
+  gap: var(--glass-space-2);
+  padding: 0 0 var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .week-head span {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.06em;
+}
+
+html[data-appearance-layout="glass"] .week-head span[data-weekend] { color: var(--glass-accent-ink); }
+
+/* ── 月网格：日期格是核心 ──────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .grid { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .day {
+  gap: 2px;
+  /* 顶部留一档给休/班角标，内容整体垂直居中，格子上下留白才对称。 */
+  justify-content: center;
+  padding: 10px 3px 2px;
+  border-radius: var(--glass-radius-xs);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .day:hover {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .day:active:not(:disabled) { transform: scale(0.95); }
+
+html[data-appearance-layout="glass"] .day[data-outside] { opacity: 0.5; }
+
+/* 今天：强调色实心圆加白字。 */
+html[data-appearance-layout="glass"] .day[data-today] .day-num {
+  color: var(--accent-contrast, #fff);
+  background: var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* 选中：浅强调底 + 细描边。格子只有 49px 高，描边画在格子外沿，不占内容空间。 */
+html[data-appearance-layout="glass"] .day[data-selected] {
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .day[data-selected][data-today] { background: transparent; }
+
+/* 今天的圆标和选中描边撞在一起：圆标外再套一圈同色细环，两者连成一体。 */
+html[data-appearance-layout="glass"] .day[data-selected][data-today] .day-num {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px color-mix(in srgb, var(--accent) 48%, transparent),
+    0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* 日期数字 15px：比农历的 10px 高两级，主次一眼分开。 */
+html[data-appearance-layout="glass"] .day-num {
+  width: 30px;
+  height: 30px;
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 农历与节日：10px 次要色，不抢主日期。 */
+html[data-appearance-layout="glass"] .day-sub {
+  max-width: calc(100% - 6px);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-regular);
+  line-height: 1.35;
+}
+
+html[data-appearance-layout="glass"] .day-sub[data-kind="legal"] { color: var(--ok); font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] .day-sub:is([data-kind="lunar"], [data-kind="term"]) { color: var(--glass-accent-ink); font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] .day-sub:is([data-kind="solar"], [data-kind="international"]) { color: var(--text-2); font-weight: var(--glass-weight-medium); }
+
+/* 休/班角标：右上角的迷你胶囊。 */
+html[data-appearance-layout="glass"] .tag {
+  top: 4px;
+  right: 5px;
+  padding: 1px 4px;
+  border-radius: var(--glass-radius-3xs);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.4;
+}
+
+html[data-appearance-layout="glass"] .tag[data-kind="rest"] { background: var(--ok); }
+html[data-appearance-layout="glass"] .tag[data-kind="work"] { background: var(--danger); }

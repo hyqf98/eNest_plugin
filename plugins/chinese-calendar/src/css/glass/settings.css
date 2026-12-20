@@ -1,0 +1,129 @@
+/*
+ * settings.css — 万年历玻璃层分片。
+ * 设置面板：把 kit 的工具设置换成同一套玻璃材质。
+ */
+
+/* ── 设置面板：kit 的工具设置默认是不透明纯色，这里换成同一套玻璃材质 ── */
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay.pk-tool-settings-overlay {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-content.pk-tool-settings {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #fff 16%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px rgba(15, 23, 36, 0.28), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
+  color: var(--text);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head {
+  padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-3);
+  border-block-end-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-body {
+  padding: var(--glass-space-3) var(--glass-space-5) var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group + .pk-set-group {
+  margin-block-start: var(--glass-space-2);
+  padding-block-start: var(--glass-space-3);
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group-title {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.06em;
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-row {
+  padding: var(--glass-space-2) 0;
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-label {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-note {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+/* 面板里的下拉：半透明底、细描边、聚焦柔光环。 */
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  font-size: var(--glass-text-sm);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+/* 开关：轨道半透明，滑块纯白，关闭态也看得清。 */
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch {
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch[data-state="checked"] {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: var(--accent);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--glass-radius-pill);
+  background: #fff;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--text) 26%, transparent);
+  transition: transform 180ms cubic-bezier(.3, .9, .35, 1.1);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch[data-state="checked"] .pk-switch-thumb {
+  transform: translateX(16px);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring), inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn {
+  color: var(--text-3);
+  border-radius: var(--glass-radius-xs);
+}
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn:hover {
+  color: var(--text);
+  background: var(--glass-row-hover);
+}

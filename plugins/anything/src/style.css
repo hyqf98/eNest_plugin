@@ -17,11 +17,11 @@
 body { overflow: hidden; }
 html, body, #root { height: 100%; }
 h1, h2, p { margin: 0; }
-h1 { font-size: 18px; margin-bottom: 4px; }
-.muted { color: var(--muted); font-size: 12px; }
+h1 { font-size: 20px; margin-bottom: 4px; }
+.muted { color: var(--muted); font-size: 13px; }
 /* 控件：按钮统一由 .pk-btn 提供（kit + pk-ui.css）；表单控件沿用 token */
 input, select {
-  border: 1px solid transparent; border-radius: 8px; background: var(--soft);
+  border: 1px solid transparent; border-radius: var(--glass-control-radius-sm, 8px); background: var(--soft);
   color: inherit; padding: 6px 10px; min-height: 28px;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
@@ -33,7 +33,7 @@ kbd { font-family: var(--mono); opacity: .6; font-size: 11px; margin-left: 4px; 
 header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-direction: column; gap: 6px; }
 .searchbar { display: flex; gap: 8px; align-items: center; }
 .searchbar #query {
-  flex: 1; min-width: 0; font-size: 14px; padding: 9px 13px;
+  flex: 1; min-width: 0; font-size: 15px; padding: 9px 13px;
   background: var(--paper); border-color: var(--line);
 }
 .searchbar #query:hover { border-color: color-mix(in srgb, var(--accent, #3579dd) 40%, var(--line)); }
@@ -47,14 +47,14 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
  * 这里把它压回 .pk-btn-sm 尺寸（24px 高、12px 字号），与「范围」按钮一致。
  * 原生 select 规则只在 kit 未接管时兜底。 */
 .searchbar #sort {
-  flex: none; width: auto; font-size: 12px; color: var(--muted); background: var(--soft);
-  min-height: 24px; padding: 2px 9px; border-radius: 7px;
+  flex: none; width: auto; font-size: 11px; color: var(--muted); background: var(--soft);
+  min-height: 24px; padding: 2px 9px; border-radius: 8px;
 }
 .searchbar .pk-select:has(> .pk-select-native#sort),
 .searchbar #sort ~ .pk-select { display: inline-flex; }
 .searchbar .pk-select .pk-select-trigger {
-  min-height: 24px; min-width: 0; padding: 2px 10px; border-radius: 7px;
-  background: transparent; border-color: transparent; font-size: 12px;
+  min-height: 24px; min-width: 0; padding: 2px 10px; border-radius: 8px;
+  background: transparent; border-color: transparent; font-size: 11px;
   color: var(--muted); box-shadow: none;
 }
 .searchbar .pk-select .pk-select-trigger:hover:not(:disabled) {
@@ -71,7 +71,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 .engine-badge {
   flex: none; padding: 2px 9px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
-  color: var(--accent, #3579dd); font-size: 11px; white-space: nowrap;
+  color: var(--accent, #3579dd); font-size: 10px; white-space: nowrap;
 }
 .header-meta .status { flex: 1; min-width: 0; background: none; padding: 0; border: 0; }
 
@@ -85,7 +85,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 
 /* ── 搜索进度条：2px 定高，不参与布局跳动 ── */
 .search-progress {
-  flex: none; height: 2px; margin: 0 var(--search-inset); border-radius: 2px;
+  flex: none; height: 2px; margin: 0 var(--search-inset); border-radius: 999px;
   overflow: hidden; opacity: 0; transition: opacity 160ms ease;
 }
 .search-progress[data-active="true"] { opacity: 1; }
@@ -120,7 +120,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 .tree-group:first-child .tree-group-head { margin-top: 0; }
 .tree-toggle {
   flex: none; width: 18px; height: 18px; display: grid; place-items: center;
-  padding: 0; border: 0; border-radius: 5px; background: none;
+  padding: 0; border: 0; border-radius: 6px; background: none;
   color: var(--faint); font-size: 10px; cursor: pointer;
   transition: color 120ms ease, background 120ms ease;
 }
@@ -158,13 +158,13 @@ html[data-anim="low"] .tree-caret { transition: none; }
 .row-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .row .name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .where {
-  font-family: var(--mono); font-size: 10.5px; color: var(--faint);
+  font-family: var(--mono); font-size: 10px; color: var(--faint);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.row .meta { font-family: var(--mono); font-size: 10.5px; color: var(--faint); text-align: right; white-space: nowrap; }
+.row .meta { font-family: var(--mono); font-size: 10px; color: var(--faint); text-align: right; white-space: nowrap; }
 mark {
   background: color-mix(in srgb, var(--accent, #3579dd) 22%, transparent); color: var(--accent, #3579dd);
-  font-weight: 700; border-radius: 2px; padding: 0 1px;
+  font-weight: 700; border-radius: 4px; padding: 0 1px;
 }
 
 /* ── 骨架加载：与真实行同形，出结果时位置不跳 ── */
@@ -178,7 +178,7 @@ mark {
 @keyframes skeleton-in { from { opacity: 0; } }
 .skeleton-lines { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .skeleton-block {
-  display: block; border-radius: 5px;
+  display: block; border-radius: 4px;
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--muted) 10%, transparent) 0%,
@@ -192,14 +192,14 @@ mark {
   0% { background-position: 120% 0; }
   100% { background-position: -80% 0; }
 }
-.skeleton-icon { width: 20px; height: 20px; border-radius: 6px; }
+.skeleton-icon { width: 20px; height: 20px; border-radius: 8px; }
 .skeleton-name { height: 11px; width: min(64%, 260px); }
 .skeleton-where { height: 8px; width: min(42%, 180px); }
 .skeleton-meta { width: 74px; height: 9px; }
 
 .search-examples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 6px 0 0; padding: 0; text-align: start; }
-.search-examples dt { font-size: 11.5px; color: var(--ink); white-space: nowrap; }
-.search-examples dd { margin: 0; font-size: 12px; color: var(--muted); }
+.search-examples dt { font-size: 11px; color: var(--ink); white-space: nowrap; }
+.search-examples dd { margin: 0; font-size: 11px; color: var(--muted); }
 
 /* ── 预览列：唯一的面板级色块，无描边 ── */
 #preview {
@@ -207,21 +207,21 @@ mark {
   background: var(--paper); border-radius: 10px;
 }
 .preview-head { display: flex; flex: none; flex-direction: column; gap: 3px; padding-bottom: 12px; }
-.preview-name { font-size: 14px; overflow-wrap: anywhere; }
+.preview-name { font-size: 15px; overflow-wrap: anywhere; }
 .preview-meta { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .preview-text {
-  margin: 12px 0 0; padding: 0; font-family: var(--mono); font-size: 12px; line-height: 1.65;
+  margin: 12px 0 0; padding: 0; font-family: var(--mono); font-size: 13px; line-height: 1.65;
   white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
 }
 .preview-image { flex: none; width: 100%; max-height: 68vh; object-fit: contain; margin-top: 14px; }
-.preview-note { margin-top: 10px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.preview-note { margin-top: 10px; font-family: var(--mono); font-size: 10px; color: var(--faint); }
 
 /* ── 偏好设置弹框表单 ── */
 .prefs-form .dialog-actions { margin-top: 8px; }
 
 dialog { width: min(480px, 90vw); padding: 22px; }
 dialog h2 { font-size: 15px; margin-bottom: 12px; }
-dialog p { font-size: 12.5px; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
+dialog p { font-size: 13px; color: var(--muted); line-height: 1.8; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 /* Quick 工具角和原生滚动区并列，设置不会压在文件行或滚动条上。 */
@@ -234,7 +234,7 @@ html[data-mode="quick"] .results-col { padding-inline-end: 44px; }
 html[data-mode="quick"] .app { --search-inset: 8px; }
 html[data-mode="quick"] .search-progress { margin: 0 8px; }
 html[data-mode="quick"] .row { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; border-radius: 6px; animation-delay: calc(var(--i, 0) * 16ms); }
-html[data-mode="quick"] .row .name { font-size: 12.5px; }
+html[data-mode="quick"] .row .name { font-size: 13px; }
 html[data-mode="quick"] .row .meta { max-inline-size: min(27vw, 12em); overflow: hidden; text-overflow: ellipsis; }
 html[data-mode="quick"] .row-actions { display: none; }
 html[data-mode="quick"] .skeleton-row { grid-template-columns: 22px minmax(0, 1fr); }

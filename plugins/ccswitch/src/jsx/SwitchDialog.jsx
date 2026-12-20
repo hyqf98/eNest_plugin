@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle } from '../ui/index.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { APP_MAP } from '../js/providers.js'
 
 export function SwitchDialog({ diffs, trigger, onDecision }) {
@@ -18,7 +19,9 @@ export function SwitchDialog({ diffs, trigger, onDecision }) {
       <DialogContent id="modal-diff" aria-describedby="diff-app" aria-busy={applying} onCloseAutoFocus={restoreFocus}>
         <div className="modal-head">
           <DialogTitle>切换确认</DialogTitle>
-          <button type="button" className="icon-btn modal-close" aria-label="取消切换" disabled={applying} onClick={cancel}>×</button>
+          <button type="button" className="icon-btn modal-close" aria-label="取消切换" disabled={applying} onClick={cancel}>
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} />
+          </button>
         </div>
         <div className="modal-body">
           <DialogDescription className="diff-app" id="diff-app">{targets}</DialogDescription>

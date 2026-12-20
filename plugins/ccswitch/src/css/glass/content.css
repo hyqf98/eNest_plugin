@@ -1,0 +1,314 @@
+/* ── 主区 ──────────────────────────────────────────────────────
+   整张玻璃卡。页头、工具条、内容都落在卡内，不套娃卡片。 */
+
+html[data-appearance-layout="glass"] .main {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 12%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 浅色下卡片再透一点，环境光才透得出来。宿主关闭透明效果时共享层会换回实色。 */
+html[data-appearance-layout="glass"]:not([data-theme="dark"]) .main {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
+}
+
+/* ── 页头：固定 50px ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .page-head {
+  flex: none;
+  height: var(--glass-toolbar-h);
+  min-height: var(--glass-toolbar-h);
+  gap: var(--glass-space-2);
+  padding: 0 var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+/* 标题与副标题上下排：50px 页头里 20px 标题 + 10px 说明正好两行。 */
+html[data-appearance-layout="glass"] .page-titles {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 1.2;
+}
+
+html[data-appearance-layout="glass"] .page-title {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+html[data-appearance-layout="glass"] .page-sub {
+  margin-top: 0;
+  font-size: var(--glass-text-xs);
+  line-height: 1.3;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .page-titles {
+  display: flex;
+  min-width: 0;
+}
+
+/* ── 工具条 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .toolbar {
+  flex: none;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #ffffff) 30%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .toolbar {
+  background: color-mix(in srgb, #000 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .toolbar input[type="search"] {
+  flex: none;
+  width: min(280px, 100%);
+  max-width: none;
+}
+
+/* 筛选芯片吃掉剩余宽度：窄的时候自动换行，宽的时候左对齐不铺满。 */
+html[data-appearance-layout="glass"] .toolbar .chips {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .page-head > #session-search {
+  width: min(32%, 220px);
+}
+
+/* ── 内容滚动区 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .content {
+  padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .content.usage {
+  gap: var(--glass-space-4);
+}
+
+/* ── 供应商卡片 ────────────────────────────────────────────────
+   卡 14px、卡内间距 4px → 内部表面 10px，两条曲线同心。 */
+
+html[data-appearance-layout="glass"] .grid {
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .card {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-card);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 26%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface, #ffffff) 62%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text, #1d2126) 4%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+}
+
+html[data-appearance-layout="glass"] .card:hover {
+  border-color: var(--glass-line-strong);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--text, #1d2126) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+  transform: translateY(-1px);
+}
+
+/* 当前生效项：强调底 + 左侧光条。这是列表里最重要的状态，要一眼看出。 */
+html[data-appearance-layout="glass"] .card.current {
+  position: relative;
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 42%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #fff 32%, transparent), transparent 50%),
+    color-mix(in srgb, var(--accent, #3579dd) 9%, var(--surface, #ffffff) 58%);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent, #3579dd) 16%, transparent);
+}
+
+/* 左侧光条用伪元素画：inset box-shadow 会被卡片圆角裁掉两头，只剩中间一段。 */
+html[data-appearance-layout="glass"] .card.current::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 var(--glass-radius-pill) var(--glass-radius-pill) 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* 未生效项不降透明度：卡片里的文字本来就该清楚可读，层级靠底色区分。 */
+html[data-appearance-layout="glass"] .card:not(.current) {
+  opacity: 1;
+}
+
+html[data-appearance-layout="glass"] .card.dragging {
+  opacity: 0.5;
+}
+
+html[data-appearance-layout="glass"] .card.drop-before {
+  box-shadow: 0 -2px 0 0 var(--accent);
+}
+
+html[data-appearance-layout="glass"] .card-row {
+  gap: var(--glass-space-2);
+  min-height: 22px;
+}
+
+html[data-appearance-layout="glass"] .card-row .name {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .card.current .card-row .name {
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .card-row .k {
+  width: 30px;
+  font-size: var(--glass-text-xs);
+  color: var(--text-2);
+}
+
+/* 值右对齐到卡片内缘，标签和值之间留出足够空隙让眼睛能横向扫读。 */
+html[data-appearance-layout="glass"] .card-row .v {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--glass-text-sm);
+  color: var(--text-2);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 「参数」是这张卡的关键信息（上下文、输出、支持的模态），值较长，允许换行不截断。 */
+html[data-appearance-layout="glass"] .provider-card .card-row:nth-child(n + 4) .v {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+html[data-appearance-layout="glass"] .model-display-name {
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .card-row.tag-row {
+  gap: var(--glass-space-1);
+  min-height: 18px;
+}
+
+html[data-appearance-layout="glass"] .badge,
+html[data-appearance-layout="glass"] .tag {
+  padding: 1px var(--glass-space-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.6;
+}
+
+html[data-appearance-layout="glass"] .badge {
+  border-color: color-mix(in srgb, var(--ok) 36%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tag {
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
+}
+
+/* ── 卡片底部动作 ────────────────────────────────────────────── */
+
+/* 动作区贴卡片底部，按钮靠右；标签行和它之间用细线分开。 */
+html[data-appearance-layout="glass"] .card-actions {
+  gap: var(--glass-space-1);
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .card-actions .pk-btn {
+  min-height: var(--glass-control-sm);
+  padding-inline: var(--glass-space-3);
+}
+
+/* 现有配置卡片来自应用配置文件，用虚线边框区分，底色不再另调。
+   但「当前使用」是更高的状态，实线光条不能被虚线冲掉。 */
+html[data-appearance-layout="glass"] .provider-card.is-live {
+  border-style: dashed;
+  border-color: var(--glass-line-strong);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface, #ffffff) 50%, transparent);
+}
+
+html[data-appearance-layout="glass"] .provider-card.is-live.current {
+  border-style: solid;
+}
+
+html[data-appearance-layout="glass"] .provider-card.is-live .drag-handle {
+  opacity: 0.55;
+}
+
+/* 拖拽柄和来源标记 */
+html[data-appearance-layout="glass"] .drag-handle {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .drag-handle > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── MCP 卡 ────────────────────────────────────────────────────
+   全宽列表卡：值紧跟标签左对齐，不用「标签左、值贴右边」的两端布局——
+   1150px 宽时眼睛要横跨整行才能对上。动作常驻，不靠悬停才出现。 */
+
+html[data-appearance-layout="glass"] .mcp-card {
+  margin-bottom: var(--glass-space-3);
+  gap: var(--glass-space-1);
+  padding-block: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .mcp-card .card-row {
+  min-height: var(--glass-row-h);
+}
+
+html[data-appearance-layout="glass"] .mcp-card .card-row .k {
+  width: 32px;
+}
+
+html[data-appearance-layout="glass"] .mcp-card .card-row .v {
+  flex: 0 1 auto;
+  text-align: left;
+  color: var(--text);
+}
+
+html[data-appearance-layout="glass"] .mcp-card .pk-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html[data-appearance-layout="glass"] .mcp-card .pk-row-actions .pk-iconbtn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+}
+

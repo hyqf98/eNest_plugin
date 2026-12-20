@@ -1,0 +1,136 @@
+/*
+ * responsive.css — 万年历玻璃层分片。
+ * 响应式与降级：quick 小窗、窄屏、矮窗、透明度与动效降级。
+ */
+
+/* ── Quick 小窗：718×480，格子更紧凑 ─────────────────────── */
+
+[data-mode="quick"] :is(.cal-year, .cal-month) { font-size: var(--glass-text-md); }
+[data-mode="quick"] .cal-diff { height: 20px; padding: 0 var(--glass-space-2); font-size: var(--glass-text-xs); }
+[data-mode="quick"] .cal-header { padding: var(--glass-space-2) var(--glass-space-3) 0; }
+[data-mode="quick"] .cal-body { grid-template-columns: minmax(0, 1fr) 236px; gap: var(--glass-space-2); }
+[data-mode="quick"] .cal-main { padding: var(--glass-space-2) var(--glass-space-3); }
+[data-mode="quick"] .almanac,
+[data-mode="quick"] .dock { padding: var(--glass-space-2) var(--glass-space-3); }
+
+/* 停靠信息栏：和黄历卡同一套材质。 */
+html[data-appearance-layout="glass"] .dock {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 12%, transparent), transparent 48%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .dock-empty { color: var(--text-3); font-size: var(--glass-text-sm); line-height: 1.8; }
+
+[data-mode="quick"] .day { padding: 4px var(--glass-space-1) 2px; gap: 0; }
+[data-mode="quick"] .day-num { width: 20px; height: 20px; font-size: var(--glass-text-sm); }
+[data-mode="quick"] .day-sub { margin-top: 1px; font-size: var(--glass-text-xs); }
+html[data-appearance-layout="glass"] [data-mode="quick"] .day[data-selected] { border-color: transparent; box-shadow: none; }
+/* 小窗格子只有 49px，选中改用左侧强调条，不占上下空间。 */
+html[data-appearance-layout="glass"] [data-mode="quick"] .day[data-selected]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  translate: 0 -50%;
+  width: 2.5px;
+  height: 22px;
+  border-radius: var(--glass-radius-pill);
+  background: var(--accent);
+}
+[data-mode="quick"] .tag { top: 2px; right: 3px; padding: 0 3px; font-size: 9px; }
+[data-mode="quick"] .week-head { padding-bottom: var(--glass-space-1); }
+[data-mode="quick"] .week-head span { font-size: var(--glass-text-xs); }
+[data-mode="quick"] .grid { gap: 1px var(--glass-space-1); }
+
+[data-mode="quick"] .icon-btn { width: 24px; height: 24px; }
+[data-mode="quick"] .icon-btn svg { width: 14px; height: 14px; }
+[data-mode="quick"] .today-btn { min-height: 22px; padding: 0 var(--glass-space-2); font-size: var(--glass-text-xs); }
+[data-mode="quick"] .cal-nav { padding: 2px; }
+[data-mode="quick"] .nav-sep { height: 12px; margin: 0 2px; }
+
+[data-mode="quick"] .wx-name { display: none; }
+[data-mode="quick"] .wx-pop { width: 300px; }
+[data-mode="quick"] .wx-empty { min-height: 22px; padding: 0 var(--glass-space-2); font-size: var(--glass-text-xs); }
+
+/* ── 窄屏与矮窗 ───────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  html[data-appearance-layout="glass"] .cal { padding: var(--glass-space-2); padding-top: 0; }
+  html[data-appearance-layout="glass"] .cal-header { padding: var(--glass-space-2) var(--glass-space-1) 0; }
+  html[data-appearance-layout="glass"] .wx-pop { left: clamp(8px, 100% - 352px, 120px); top: 100%; }
+}
+
+/* 740px 以下双列太挤：日期格不足 80px，「十一月」这类三字农历会被截断。
+   quick 小窗固定 718×480 且自带右侧停靠栏，走独立规则，不套用这段。 */
+@media (max-width: 740px) {
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) { height: auto; min-height: 100%; overflow: visible; }
+  html[data-appearance-layout="glass"]:has(.cal:not([data-mode="quick"])) body { overflow-y: auto; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  /* 整页滚动时网格不再有固定高度可分，改用最小行高，避免农历被压扁裁掉。 */
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .grid { grid-template-rows: repeat(6, minmax(64px, auto)); flex: none; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-main { flex: none; }
+  /* 单列时黄历卡不再内滚，整页滚，否则两处滚动会打架。 */
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-side { min-height: 0; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-side .almanac { overflow: visible; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-side .al-scroll { overflow: visible; padding-bottom: 0; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-side .almanac::after { display: none; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) :is(.cal-year, .cal-month) { font-size: var(--glass-text-base); }
+  /* 极窄时天气入口不能只剩个空框，文字保留，靠省字号腾空间。 */
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .wx-empty span { position: static; width: auto; height: auto; clip-path: none; }
+  /* 窄屏格子小，选中改用左侧强调条，和 quick 模式一致。 */
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .day[data-selected] { border-color: transparent; background: transparent; box-shadow: none; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .day[data-selected] .day-num { box-shadow: none; }
+  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .day[data-selected]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    translate: 0 -50%;
+    width: 2.5px;
+    height: 26px;
+    border-radius: var(--glass-radius-pill);
+    background: var(--accent);
+  }
+}
+
+@media (max-height: 440px) {
+  [data-mode="quick"] .day-num { width: 20px; height: 20px; font-size: var(--glass-text-sm); }
+  [data-mode="quick"] .day-sub { line-height: 1.2; }
+  [data-mode="quick"] .tag { padding: 0 2px; font-size: var(--glass-text-xs); }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.cal-main, .almanac, .widget, .cal-nav, .dock, .picker-pop, .fp, .dhc, .wx-pop, .wc-results) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is(.cal-main, .almanac, .widget, .cal-nav, .dock, .picker-pop, .fp, .dhc, .wx-pop, .wc-results) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #root * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] #root * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

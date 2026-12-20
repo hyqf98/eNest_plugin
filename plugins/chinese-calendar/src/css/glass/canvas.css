@@ -1,0 +1,77 @@
+/*
+ * canvas.css — 万年历玻璃层分片。
+ * 画布与令牌：本地回退色板、环境光、#root 定位。
+ */
+
+/*
+ * glass.css — 万年历的玻璃拟态布局层。
+ * 材质、圆角、字重、字号的令牌与 .glass-* 类来自共享层，这里只写万年历的骨架：
+ * 画布环境光 → 顶栏 + 日历主卡 + 黄历卡 → 卡内网格与控件。
+ */
+
+/* ── 本地回退令牌 ────────────────────────────────────────────
+ * 基础令牌由宿主用内联样式注入，内联永远压过这里；浏览器直开预览时宿主不在，
+ * 这份默认值让玻璃层不至于整体失效。万年历自带一套墨绿强调色，回退值沿用它。 */
+html[data-appearance-layout="glass"] {
+  --accent: #306b59;
+  --accent-contrast: #fff;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #292c2e;
+  --text-2: #666c70;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --line-strong: color-mix(in srgb, var(--text) 16%, transparent);
+  --danger: #c54f46;
+  --ok: #318469;
+  /* 控件圆角兜底：kit 用这个变量统一控件圆角，独立预览时它为空会让圆角归零。 */
+  --appearance-control-radius: var(--glass-control-radius);
+  --appearance-panel-radius: var(--glass-radius);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6fbfa3;
+  --accent-contrast: #10241d;
+  --surface: #1c2129;
+  --surface-2: #252b35;
+  --bg: #14181e;
+  --text: #e2e7ee;
+  --text-2: #98a2b0;
+  --text-3: #6f7885;
+  --border: #333a46;
+  --line: #333a46;
+  /* 深色下浮层稍透一点，能看出环境光，不会变成一整块实心板。 */
+  --glass-surface-strong: color-mix(in srgb, var(--surface) 84%, transparent);
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* 环境光挂 body：kit 给 #root 的伪元素设了 opacity: .45，挂在那里会被乘暗。 */
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% 0%, color-mix(in srgb, var(--glass-ambient-a) 54%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 46%, transparent), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 56% 110%, color-mix(in srgb, var(--glass-ambient-c) 38%, transparent), transparent 74%);
+  filter: blur(4px) saturate(1.08);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before { opacity: 0.8; }
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}

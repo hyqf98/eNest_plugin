@@ -1,0 +1,269 @@
+/* 规则链行、展开的参数网格、启用开关。 */
+/* ── 规则链行：序号 / 名称 + 摘要 / 开关 ──────────────────── */
+
+html[data-appearance-layout="glass"] .rule-list {
+  gap: var(--glass-space-1);
+  padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-3);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+html[data-appearance-layout="glass"] .rule-item {
+  flex-wrap: nowrap;
+  gap: var(--glass-space-2);
+  min-height: 44px;
+  align-items: center;
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface, #fff) 38%, transparent);
+  font-size: var(--glass-text-sm);
+  transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .rule-item:hover {
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #fff) 56%, transparent);
+}
+
+html[data-appearance-layout="glass"] .rule-item.is-open {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 26%, transparent);
+  background: color-mix(in srgb, var(--surface, #fff) 62%, transparent);
+}
+
+html[data-appearance-layout="glass"] .rule-item.is-off .r-main { opacity: 0.5; }
+
+html[data-appearance-layout="glass"] .r-order {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #252a32) 6%, transparent);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-appearance-layout="glass"] .r-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .r-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--glass-space-2);
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .r-kind {
+  flex: none;
+  padding: 1px var(--glass-space-2);
+  color: var(--glass-accent-ink);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--accent, #3579dd) 11%, transparent);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .r-summary {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 展开的参数区：细描边浅底，和规则行分开一层。 */
+html[data-appearance-layout="glass"] .r-params {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  align-items: start;
+  gap: var(--glass-space-2) var(--glass-space-2);
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .rn-param {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .rn-param-label { line-height: 1.2; }
+
+html[data-appearance-layout="glass"] .rn-field {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--glass-text-sm);
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .rn-field:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .rn-field:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .rn-field--num { width: 4.5em; }
+
+/* 参数区用网格等分，输入框撑满所在格，宽度由格子决定而不是写死 em。 */
+html[data-appearance-layout="glass"] .rule-item .rn-param > .rn-field { width: 100%; }
+
+html[data-appearance-layout="glass"] .rn-check {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  min-height: var(--glass-control-lg);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  cursor: pointer;
+}
+
+/* 复选框：圆角方框 + 选中实心对勾，和 iOS 开关同一族。 */
+html[data-appearance-layout="glass"] .rn-check input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text, #252a32) 24%, transparent);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface, #fff) 52%, transparent);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]::after {
+  content: "";
+  width: 8px;
+  height: 4.5px;
+  margin-top: -1px;
+  border-left: 1.6px solid #fff;
+  border-bottom: 1.6px solid #fff;
+  transform: rotate(-45deg) scale(0);
+  transition: transform 120ms cubic-bezier(0.3, 0.9, 0.4, 1.2);
+}
+
+html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:checked {
+  border-color: var(--accent, #3579dd);
+  background: var(--accent, #3579dd);
+}
+
+html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+
+html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring);
+}
+
+/* 纯下拉参数（位置、来源这类）独占一行，避免它和输入框挤在同一格高度不齐。 */
+html[data-appearance-layout="glass"] .r-params > .rn-param:has(> select:only-child) {
+  grid-column: span 2;
+}
+
+/* 规则行右侧：编辑、删除、启用开关。 */
+html[data-appearance-layout="glass"] .r-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+html[data-appearance-layout="glass"] .r-switch {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--glass-space-1);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .r-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-appearance-layout="glass"] .r-switch-track {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 18px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #252a32) 16%, transparent);
+  transition: background 160ms ease;
+}
+
+html[data-appearance-layout="glass"] .r-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transition: transform 160ms cubic-bezier(0.3, 0.9, 0.4, 1.1);
+}
+
+html[data-appearance-layout="glass"] .r-switch input:checked + .r-switch-track {
+  background: var(--accent, #3579dd);
+}
+
+html[data-appearance-layout="glass"] .r-switch input:checked + .r-switch-track .r-switch-thumb {
+  transform: translateX(12px);
+}
+
+html[data-appearance-layout="glass"] .r-switch input:focus-visible + .r-switch-track {
+  box-shadow: var(--glass-field-ring);
+}
+
+html[data-appearance-layout="glass"] .rule-error {
+  margin: 0 var(--glass-space-3) var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent);
+  color: var(--danger, #b44c50);
+  font-size: var(--glass-text-sm);
+}
+
+/* 空规则卡：塞在规则列表里，宽度收到 100% 并留出和列表一致的内距。 */
+html[data-appearance-layout="glass"] .rule-list > .glass-empty-card {
+  /* 规则列表是 flex 列，空卡靠 margin:auto 在剩余空间里垂直居中。 */
+  width: 100%;
+  margin-block: auto;
+  padding: var(--glass-space-3) var(--glass-space-4);
+}
+

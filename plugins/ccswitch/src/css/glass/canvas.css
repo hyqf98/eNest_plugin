@@ -1,0 +1,101 @@
+/* ── 画布 ──────────────────────────────────────────────────────
+   三处环境光铺在画布上，透过半透明卡片形成玻璃的通透感。
+   kit 给 #root 挂了 .pk-appearance 并把 ::before 的透明度压到 0.45×，
+   所以光斑挂 body::before，绕开它。 */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 54% at 2% 0%, var(--glass-ambient-a), transparent 68%),
+    radial-gradient(ellipse 34% 46% at 98% 4%, var(--glass-ambient-b), transparent 70%),
+    radial-gradient(ellipse 44% 44% at 54% 108%, var(--glass-ambient-c), transparent 72%);
+  opacity: 0.55;
+  filter: blur(8px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before {
+  opacity: 0.36;
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+/* kit 的 ::before 只在 warm 布局下有渐变，玻璃布局下清掉，免得两层叠在一起。 */
+html[data-appearance-layout="glass"] #root.pk-appearance::before {
+  content: none;
+}
+
+/* ── 骨架 ──────────────────────────────────────────────────────
+   画布四周留 12px，导航卡和主区卡各自成卡，中间留 10px。 */
+
+html[data-appearance-layout="glass"] .app {
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  background: transparent;
+}
+
+/* ── 空态 ──────────────────────────────────────────────────────
+   kit 的 .pk-empty-state 自带 flex:1 和 :only-child 撑满，这里收成居中卡。 */
+
+html[data-appearance-layout="glass"] .pk-empty-state {
+  flex: 0 1 auto;
+  align-self: center;
+  justify-self: center;
+  margin: auto;
+  padding: var(--glass-space-5) var(--glass-space-6);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state:only-child,
+html[data-appearance-layout="glass"] .glass-empty-card {
+  width: min(460px, calc(100% - 48px));
+  min-block-size: 0;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-hint {
+  max-inline-size: 36ch;
+  font-size: var(--glass-text-sm);
+  line-height: 1.5;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state > :is(button, .pk-btn, .empty-actions) {
+  margin-block-start: var(--glass-space-2);
+}
+
+/* 加载中的空态没有标题，只有一行字，不该画成卡片。 */
+html[data-appearance-layout="glass"] .pk-empty-state[role="status"]:not(:has(.pk-empty-title)) {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

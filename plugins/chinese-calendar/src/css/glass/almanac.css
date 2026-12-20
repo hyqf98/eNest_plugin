@@ -1,0 +1,246 @@
+/*
+ * almanac.css — 万年历玻璃层分片。
+ * 黄历卡与小组件：卡内滚动、宜忌、信息表、十二时辰、今日卡。
+ */
+
+/* ── 右列：小组件 + 黄历，各自一张卡 ──────────────────────── */
+
+html[data-appearance-layout="glass"] .cal-side {
+  gap: var(--glass-frame-gap);
+  min-height: 0;
+  padding: 0;
+}
+
+html[data-appearance-layout="glass"] .almanac {
+  gap: var(--glass-space-4);
+  padding: var(--glass-space-4);
+  padding-right: var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 12%, transparent), transparent 48%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+}
+
+/* 卡片本身不滚，内部 .al-scroll 滚动；卡片只负责材质与圆角。 */
+html[data-appearance-layout="glass"] .almanac { overflow: hidden; position: relative; }
+
+html[data-appearance-layout="glass"] .al-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--glass-space-4);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--glass-space-2);
+  padding-bottom: var(--glass-space-5);
+  margin-right: calc(var(--glass-space-2) * -1);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+}
+
+html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar { width: 6px; }
+html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar-track { background: transparent; }
+html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* 底部渐隐：只在还有内容没露出来时显示，滚到底自动消失。 */
+html[data-appearance-layout="glass"] .almanac::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--glass-space-3) 0;
+  height: 40px;
+  border-radius: 0 0 var(--glass-radius) var(--glass-radius);
+  /* 渐隐要盖到卡片底色的浓度，否则半透明卡片下面透出的环境光会把它冲淡。 */
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 96%, transparent) 62%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+html[data-appearance-layout="glass"] .almanac[data-more]:not([data-at-end])::after { opacity: 1; }
+
+/* 黄历卡内的分区：二级表面，和卡同心（22 - 16 = 6）。 */
+html[data-appearance-layout="glass"] .al-yiji { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .yiji {
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 34%, transparent);
+}
+
+html[data-appearance-layout="glass"] .yiji-label {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--glass-radius-2xs);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-bold);
+}
+
+html[data-appearance-layout="glass"] .yiji-list { gap: 2px var(--glass-space-2); font-size: var(--glass-text-sm); line-height: 1.75; }
+
+/* 信息表：标签列和值列对齐，用细线分隔而不是虚线。 */
+html[data-appearance-layout="glass"] .al-row {
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) 0;
+  border-bottom: 1px solid var(--glass-line);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .al-label { color: var(--text-3); }
+html[data-appearance-layout="glass"] .al-value { font-size: var(--glass-text-base); line-height: 1.6; }
+html[data-appearance-layout="glass"] .al-row-pengzu .al-value { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
+
+/* 十二时辰：4 列迷你格，当前时辰用强调底。 */
+html[data-appearance-layout="glass"] .al-sub {
+  margin-bottom: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.08em;
+}
+
+html[data-appearance-layout="glass"] .sc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--glass-space-1); }
+
+html[data-appearance-layout="glass"] .sc {
+  padding: var(--glass-space-1) 0;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .sc:hover { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+html[data-appearance-layout="glass"] .sc:active:not(:disabled) { transform: scale(0.95); }
+html[data-appearance-layout="glass"] .sc-now {
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  background: var(--glass-row-selected);
+}
+html[data-appearance-layout="glass"] .sc-open { background: color-mix(in srgb, var(--surface) 66%, transparent); }
+
+html[data-appearance-layout="glass"] .sc-god { font-size: var(--glass-text-base); font-weight: var(--glass-weight-bold); }
+html[data-appearance-layout="glass"] .sc-name { font-size: var(--glass-text-xs); color: var(--text-3); }
+html[data-appearance-layout="glass"] .sc-luck { font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); color: var(--text-2); }
+html[data-appearance-layout="glass"] .sc-lucky .sc-luck { color: var(--ok); }
+html[data-appearance-layout="glass"] .sc:not(.sc-lucky) .sc-luck { color: var(--danger); }
+
+html[data-appearance-layout="glass"] .sc-detail {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+}
+
+html[data-appearance-layout="glass"] .sc-detail-head { gap: var(--glass-space-1) var(--glass-space-2); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .sc-detail-head strong { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .sc-range,
+html[data-appearance-layout="glass"] .sc-gz { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .sc-badge {
+  padding: 1px var(--glass-space-2);
+  border-radius: var(--glass-radius-pill);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .sc-line { gap: 2px; font-size: var(--glass-text-sm); line-height: 1.7; }
+html[data-appearance-layout="glass"] .sc-line > span {
+  width: 18px;
+  height: 18px;
+  margin-right: var(--glass-space-2);
+  border-radius: var(--glass-radius-3xs);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* ── 黄历卡顶部的大号日期 ─────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .al-head { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .al-big { gap: var(--glass-space-3); }
+
+html[data-appearance-layout="glass"] .al-day {
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: var(--glass-text-xl);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+html[data-appearance-layout="glass"] .al-weekday { color: var(--text); font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .al-full { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .al-lunar-date {
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-bold);
+}
+
+html[data-appearance-layout="glass"] .al-leap { color: var(--glass-accent-ink); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .al-zodiac { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+/* 节日 chip：描边胶囊，底色只做提示，不整块铺色。 */
+html[data-appearance-layout="glass"] .al-chips { gap: var(--glass-space-1); }
+
+html[data-appearance-layout="glass"] .chip {
+  gap: 3px;
+  min-height: 22px;
+  padding: 1px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, var(--chip-ink) 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--chip-ink) 8%, transparent);
+  color: var(--chip-ink);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .chip-rest { --chip-ink: var(--ok); }
+html[data-appearance-layout="glass"] .chip-work { --chip-ink: var(--danger); }
+html[data-appearance-layout="glass"] :is(.chip-lunar, .chip-term) { --chip-ink: var(--glass-accent-ink); }
+html[data-appearance-layout="glass"] :is(.chip-solar, .chip-international) { --chip-ink: var(--text-2); }
+
+html[data-appearance-layout="glass"] button.chip:hover { background: color-mix(in srgb, var(--chip-ink) 14%, transparent); }
+html[data-appearance-layout="glass"] button.chip:active:not(:disabled) { transform: scale(0.96); }
+
+/* ── 小组件卡（今日 / 倒计时 / 迷你月历） ──────────────────── */
+
+html[data-appearance-layout="glass"] .widget {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: var(--glass-radius);
+  background:
+    radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .wg-day { color: var(--accent); font-size: var(--glass-text-xl); font-weight: var(--glass-weight-bold); }
+html[data-appearance-layout="glass"] .wg-weekday { color: var(--text); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .wg-lunar { color: var(--text); font-size: var(--glass-text-md); font-weight: var(--glass-weight-bold); }
+html[data-appearance-layout="glass"] .wg-meta { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .wg-cd-label { color: var(--text-3); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .wg-cd-main strong { color: var(--text); font-size: var(--glass-text-lg); }
+html[data-appearance-layout="glass"] .wg-cd-days { color: var(--accent); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .wg-cd-after { color: var(--text-2); border-top-color: var(--glass-line); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .wg-empty { color: var(--text-2); font-size: var(--glass-text-base); }
+/* 迷你月历：星期 10px、日号 10px，当前日用强调实心圆。 */
+html[data-appearance-layout="glass"] .wg-mini-head span { color: var(--text-3); font-size: var(--glass-text-xs); }
+html[data-appearance-layout="glass"] .wg-mini-cell { color: var(--text); font-size: var(--glass-text-xs); line-height: 1.8; }
+html[data-appearance-layout="glass"] .wg-mini-out { color: var(--text-3); opacity: 0.5; }
+html[data-appearance-layout="glass"] .wg-mini-rest { color: var(--ok); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .wg-mini-today { color: var(--accent-contrast, #fff); background: var(--accent); font-weight: var(--glass-weight-semibold); }

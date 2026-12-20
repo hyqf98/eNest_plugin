@@ -4,9 +4,9 @@
  */
 
 import { memo, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { Play } from '@phosphor-icons/react'
 import type { MediaItem } from '../shared/contracts'
 import { DRAG_TYPE } from './FolderTree'
+import { mbIcon } from './icons'
 
 export interface GridActions {
   clickGrid(item: MediaItem, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): void
@@ -54,7 +54,8 @@ function LazyThumb({ src, alt, failed, onError }: { src: string | null | undefin
       ref={ref}
       className="mb-card-img"
       src={visible && !failed ? src ?? undefined : undefined}
-      alt={alt}
+      alt=""
+      aria-label={alt}
       loading="lazy"
       decoding="async"
       draggable={false}
@@ -103,12 +104,16 @@ const Card = memo(function Card({ item, selected, selectedIds, failed, onThumbEr
         <LazyThumbMemo src={item.thumbUrl} alt={item.name} failed={failed} onError={() => onThumbError(item.entryId)} />
         {failed ? <div className="mb-card-placeholder">{item.ext.toUpperCase() || 'FILE'}</div> : null}
         {isVideo ? (
-          <span className="mb-card-play" aria-hidden="true">
-            <Play size={22} weight="fill" />
-          </span>
+          <span className="mb-card-play" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mbIcon('playFill', 17) }} />
         ) : null}
       </div>
-      <div className="mb-card-name">{item.name}</div>
+      <div className="mb-card-info">
+        <div className="mb-card-name">{item.name}</div>
+        <div className="mb-card-meta">
+          <span>{item.ext.toUpperCase()}</span>
+          {item.size ? <span>{formatSize(item.size)}</span> : null}
+        </div>
+      </div>
     </div>
   )
 })

@@ -42,16 +42,26 @@ const RULE_LABEL = {
   replace: '查找替换', number: '序号', date: '日期', case: '大小写',
   insert: '插入', remove: '删除', ext: '扩展名',
 }
+/* 规则的一句话摘要：列表行只显示它，参数收进展开区。 */
+const RULE_SUMMARY = {
+  replace: (r) => (r.find ? `把「${r.find}」换成「${r.replaceWith || '空'}」` : '还没填查找内容'),
+  number: () => '按顺序加编号',
+  date: () => '加上日期时间',
+  case: () => '转换字母大小写',
+  insert: (r) => (r.text ? `插入「${r.text}」` : '还没填插入内容'),
+  remove: () => '删掉一段字符',
+  ext: (r) => (r.ext ? `扩展名改成 ${r.ext}` : '去掉扩展名'),
+}
 
 function ruleTemplate(type) {
   switch (type) {
-    case 'replace': return { type, find: '', replaceWith: '', caseSensitive: false, regex: false }
-    case 'number': return { type, start: 1, step: 1, width: 2, position: 'prefix', separator: '_', keepBase: true }
-    case 'date': return { type, source: 'mtime', pattern: 'YYYYMMDD', position: 'suffix', separator: '_' }
-    case 'case': return { type, mode: 'upper' }
-    case 'insert': return { type, text: '', position: 'head', at: 0 }
-    case 'remove': return { type, position: 'start', start: 0, length: 1 }
-    case 'ext': return { type, ext: '' }
+    case 'replace': return { type, enabled: true, find: '', replaceWith: '', caseSensitive: false, regex: false }
+    case 'number': return { type, enabled: true, start: 1, step: 1, width: 2, position: 'prefix', separator: '_', keepBase: true }
+    case 'date': return { type, enabled: true, source: 'mtime', pattern: 'YYYYMMDD', position: 'suffix', separator: '_' }
+    case 'case': return { type, enabled: true, mode: 'upper' }
+    case 'insert': return { type, enabled: true, text: '', position: 'head', at: 0 }
+    case 'remove': return { type, enabled: true, position: 'start', start: 0, length: 1 }
+    case 'ext': return { type, enabled: true, ext: '' }
     default: return null
   }
 }
@@ -87,6 +97,7 @@ export function App() {
   const [lastRun, setLastRun] = useState(null) // 撤销映射
   const [status, setStatus] = useState('')
   const [ruleError, setRuleError] = useState('')
+  const [expandedRule, setExpandedRule] = useState(null)
   const [runDisabled, setRunDisabled] = useState(true)
   const [previewMeta, setPreviewMeta] = useState('')
   const [undoHidden, setUndoHidden] = useState(true)
@@ -140,7 +151,7 @@ export function App() {
       // fromDrop 不回目录：同名冲突保守按同一目录分组（批量改名通常发生在同一目录）
       computed = applyRules(
         currentFiles.map((f) => ({ id: f.handleId, name: f.name, mtime: f.mtime, dir: '/batch' })),
-        currentRules,
+        currentRules.filter((rule) => rule.enabled !== false),
       )
     } catch (err) {
       setRuleError(`规则参数错误：${err.message}`)
@@ -275,27 +286,27 @@ export function App() {
   /* —— 规则链 UI（每条规则渲染对应参数控件，等价原 renderRules 的 switch） —— */
   const renderRuleControls = (rule, idx) => {
     const t = (value, key, placeholder) => (
-      <input type="text" value={value ?? ''} placeholder={placeholder}
+      <input type="text" className="rn-field" value={value ?? ''} placeholder={placeholder}
         onChange={(e) => updateRule(idx, key, e.target.value)} />
     )
     const num = (value, key, min, max) => (
-      <input type="number" value={value} min={min !== undefined ? String(min) : undefined} max={max !== undefined ? String(max) : undefined}
+      <input type="number" className="rn-field rn-field--num" value={value} min={min !== undefined ? String(min) : undefined} max={max !== undefined ? String(max) : undefined}
         onChange={(e) => updateRule(idx, key, Number(e.target.value))} />
     )
     const check = (value, key, textContent) => (
-      <label>
+      <label className="rn-check">
         <input type="checkbox" checked={value === true} onChange={(e) => updateRule(idx, key, e.target.checked)} />
         {textContent}
       </label>
     )
     const select = (value, key, options) => (
-      <select value={value} onChange={(e) => updateRule(idx, key, e.target.value)}>
+      <select className="rn-field" value={value} onChange={(e) => updateRule(idx, key, e.target.value)}>
         {options.map(([v, label]) => (
           <option key={v} value={v}>{label}</option>
         ))}
       </select>
     )
-    const field = (labelText, inputEl) => <label>{labelText}{inputEl}</label>
+    const field = (labelText, inputEl) => <label className="rn-param"><span className="rn-param-label">{labelText}</span>{inputEl}</label>
     switch (rule.type) {
       case 'replace':
         return (
@@ -406,6 +417,8 @@ export function App() {
       if (!type) return
       const rule = ruleTemplate(type)
       if (rule) {
+        // 新加的规则直接展开参数区，否则用户点了「查找替换」只看到一行摘要，不知道去哪填内容。
+        setExpandedRule(rulesRef.current.length)
         setRules((prev) => {
           const next = [...prev, rule]
           rulesRef.current = next
@@ -422,6 +435,7 @@ export function App() {
 
   const deleteRule = useCallback(
     (idx) => {
+      setExpandedRule((current) => (current === null ? null : current > idx ? current - 1 : current === idx ? null : current))
       setRules((prev) => {
         const next = prev.filter((_, i) => i !== idx)
         rulesRef.current = next
@@ -495,17 +509,22 @@ export function App() {
         <aside className="rn-side">
           <section className="panel queue-panel">
             <div className="panel-head">
-              <h2>文件队列 <span id="queue-count" className="pk-muted">{queueCount}</span></h2>
+              <h2>
+                <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('file', 14) }} />
+                文件队列 <span id="queue-count" className="pk-muted">{queueCount}</span>
+              </h2>
               <div className="rn-head pk-float-tools" role="group" aria-label="文件队列操作">
-                <button id="pick-btn" className="ghost" onClick={pickFiles}>添加文件</button>
+                <button id="pick-btn" className="ghost rn-pick" onClick={pickFiles}>
+                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 15) }} />添加文件
+                </button>
                 <button id="clear-queue" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={clearQueueHidden} onClick={clearQueue} aria-label="清空" title="清空"
                   dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
                 <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
               </div>
             </div>
             <div id="drop-zone" className="drop-zone" ref={dropZoneRef} hidden={hasFiles}>
-              <p>拖入要改名的文件（可多选）</p>
-              <p className="pk-muted">改名只发生在原目录内；同名 / 非法目标不会执行</p>
+              <p>把文件拖到这里</p>
+              <p className="pk-muted">也可以点「添加文件」从文件夹里选</p>
             </div>
             <ul id="file-list" className="file-list" hidden={fileListHidden}>
               {files.map((f, i) => (
@@ -524,10 +543,13 @@ export function App() {
 
           <section className="panel rules-panel">
             <div className="panel-head">
-              <h2>规则链 <span className="pk-muted">按序叠加</span></h2>
+              <h2>
+                <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('list', 14) }} />
+                规则链
+              </h2>
               <div className="head-actions">
                 <select id="rule-add" aria-label="添加规则" ref={ruleAddRef} onChange={onRuleAddChange}>
-                  <option value="">+ 添加规则…</option>
+                  <option value="">添加规则</option>
                   <option value="replace">查找替换</option>
                   <option value="number">序号</option>
                   <option value="date">日期</option>
@@ -540,22 +562,38 @@ export function App() {
             </div>
             <ol id="rule-list" className="rule-list">
               {!rules.length ? (
-                <li className="pk-empty-state">
+                <li className="glass-empty-card rule-empty">
                   <p className="pk-empty-title">暂无规则</p>
-                  <p className="pk-empty-hint">添加规则后可预览改名结果。</p>
+                  <p className="pk-empty-hint">从上面选一条规则开始</p>
                 </li>
               ) : (
                 rules.map((rule, idx) => (
-                  <li key={idx} className="rule-item" draggable
+                  <li key={idx} className={'rule-item' + (rule.enabled === false ? ' is-off' : '') + (expandedRule === idx ? ' is-open' : '')} draggable
                     onDragStart={(e) => onRuleDragStart(e, idx)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => onRuleDrop(e, idx)}>
-                    <span className="r-order" title="拖动调整顺序">{idx + 1}.</span>
-                    <span className="r-kind">{RULE_LABEL[rule.type] || rule.type}</span>
-                    {renderRuleControls(rule, idx)}
-                    <span className="pk-row-actions">
+                    <span className="r-order" title="拖动调整顺序">{idx + 1}</span>
+                    <div className="r-main">
+                      <div className="r-line">
+                        <span className="r-kind">{RULE_LABEL[rule.type] || rule.type}</span>
+                        <span className="r-summary">{RULE_SUMMARY[rule.type]?.(rule) || ''}</span>
+                      </div>
+                      {expandedRule === idx ? (
+                        <div className="r-params">{renderRuleControls(rule, idx)}</div>
+                      ) : null}
+                    </div>
+                    <span className="r-actions">
+                      <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setExpandedRule(expandedRule === idx ? null : idx)}
+                        aria-label="编辑规则" title="编辑规则" aria-expanded={expandedRule === idx}
+                        dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
                       <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" onClick={() => deleteRule(idx)} aria-label="删除" title="删除"
                         dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+                      <label className="r-switch" title={rule.enabled === false ? '规则已停用' : '规则已启用'}>
+                        <input type="checkbox" checked={rule.enabled !== false}
+                          onChange={(e) => updateRule(idx, 'enabled', e.target.checked)} />
+                        <span className="r-switch-track" aria-hidden="true"><span className="r-switch-thumb" /></span>
+                        <span className="visually-hidden">启用这条规则</span>
+                      </label>
                     </span>
                   </li>
                 ))
@@ -568,27 +606,26 @@ export function App() {
         {/* 右：实时预览（新名 vs 旧名 diff） */}
         <section className="panel preview-panel">
           <div className="panel-head">
-            <h2>预览 <span id="preview-meta" className="pk-muted">{previewMeta}</span></h2>
-            <div className="rename-preview-actions pk-float-tools" role="group" aria-label="改名操作">
-              <button id="undo-btn" className="pk-iconbtn" hidden={undoHidden} onClick={() => void undo()} aria-label="撤销上次" title="撤销上次"
-                dangerouslySetInnerHTML={{ __html: pkIcon('undo') }} />
-              <button id="run-btn" className="danger" disabled={runDisabled} onClick={() => void run()}>执行改名</button>
-            </div>
+            <h2>
+              <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('eye', 14) }} />
+              预览 <span id="preview-meta" className="pk-muted">{previewMeta}</span>
+            </h2>
           </div>
           <div className="preview-head" hidden={!hasFiles}>
             <span>原名</span><span></span><span>新名</span><span className="preview-head-note">状态</span>
           </div>
           <div id="preview-table" className="preview-table" role={hasFiles ? 'list' : undefined}>
             {!hasFiles ? (
-              <div className="pk-empty-state">
+              <div className="glass-empty-card preview-empty">
                 <p className="pk-empty-title">暂无预览</p>
-                <p className="pk-empty-hint">添加文件后即可对照原名和新名。</p>
+                <p className="pk-empty-hint">加入文件后这里会逐行对照新旧名字</p>
               </div>
             ) : (
               rows.map((row, i) => (
                 <div key={i} className={'pv-row' + (row.error ? ' blocked' : '')} role="listitem">
                   <PvName name={row.oldName} />
-                  <span className="pv-arrow">{row.newName === row.oldName ? '·' : '→'}</span>
+                  <span className="pv-arrow" aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: row.newName === row.oldName ? pkIcon('minus', 13) : pkIcon('forward', 13) }} />
                   <PvName name={row.newName} diff={row.newName !== row.oldName && !row.error} against={row.oldName} />
                   <span className="pv-note">{row.error || (row.newName === row.oldName ? '不变' : '')}</span>
                 </div>
@@ -598,7 +635,15 @@ export function App() {
         </section>
       </div>
 
-      <p id="status" role="status" className="pk-muted">{status}</p>
+      <footer className="rn-actionbar">
+        <p id="status" role="status" className="pk-muted">{status}</p>
+        <div className="rn-actionbar-tools" role="group" aria-label="改名操作">
+          <button id="undo-btn" className="pk-btn pk-btn-ghost rn-undo" hidden={undoHidden} onClick={() => void undo()}>
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('undo', 15) }} />撤销
+          </button>
+          <button id="run-btn" className="pk-btn pk-btn-primary rn-run" disabled={runDisabled} onClick={() => void run()}>开始重命名</button>
+        </div>
+      </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="批量重命名设置" status={previewPrefs.status}>
         <SettingsGroup title="预览">

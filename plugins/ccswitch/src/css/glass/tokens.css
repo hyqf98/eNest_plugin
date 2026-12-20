@@ -1,0 +1,49 @@
+/* ── 本地回退令牌 ────────────────────────────────────────────
+   宿主用内联样式注入主题变量，内联永远压过这里；浏览器直开预览时宿主不在，
+   这份默认值让玻璃层不至于整体失效。 */
+
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f6fa;
+  --bg: #f3f5f9;
+  --text: #1d2126;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #dde2e9;
+  --line: #dde2e9;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --warning: #a86a12;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --line: #333845;
+  --danger: #e07a7e;
+  --ok: #5cb87e;
+  --warning: #d8a24a;
+}
+
+/* 本插件自己的几何量。全部走共享令牌，不写死像素。 */
+html[data-appearance-layout="glass"] {
+  --cc-nav-w: 216px;
+  --cc-nav-w-collapsed: 52px;
+  --cc-radius-card: var(--glass-radius-md);
+  --cc-radius-inner: var(--glass-radius-sm);
+  --cc-hover: var(--glass-row-hover);
+  --cc-selected: var(--glass-row-selected);
+  --cc-dur: 140ms;
+  --cc-ease: cubic-bezier(0.2, 0, 0, 1);
+  --surface-glass: var(--glass-surface-1);
+}

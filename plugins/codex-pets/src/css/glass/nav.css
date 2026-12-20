@@ -1,0 +1,176 @@
+/*
+ * nav.css — 侧栏导航卡：品牌区、两个导航项、底部设置入口。
+ * 侧栏贴左边缘，与主区等高，四周留 12px。
+ */
+
+html[data-appearance-layout="glass"] .cp-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 196px;
+  min-height: 0;
+}
+
+html[data-appearance-layout="glass"] .cp-nav-inner {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  min-height: 0;
+  padding: var(--glass-space-3);
+  padding-bottom: var(--glass-space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 22%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: #fff;
+  border-radius: var(--glass-radius-xs);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-glyph svg { width: 15px; height: 15px; }
+
+html[data-appearance-layout="glass"] .cp-nav-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .cp-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-btn.is-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-btn:active:not(:disabled) { transform: scale(0.97); }
+
+html[data-appearance-layout="glass"] .cp-nav-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+}
+
+html[data-appearance-layout="glass"] .cp-nav-icon svg { width: 17px; height: 17px; }
+
+html[data-appearance-layout="glass"] .cp-nav-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+/* 底部再放一条原站入口，和设置齿轮并排，让侧栏上下都有落点。 */
+html[data-appearance-layout="glass"] .cp-nav-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .cp-nav-origin:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+html[data-appearance-layout="glass"] .cp-nav-origin svg { width: 17px; height: 17px; }
+
+/* ── 窄屏：侧栏转为顶部横条 ───────────────────────────────── */
+
+@media (max-width: 640px) {
+  html[data-appearance-layout="glass"] .cp { flex-direction: column; }
+  html[data-appearance-layout="glass"] .cp-nav { width: 100%; flex: none; }
+  html[data-appearance-layout="glass"] .cp-nav-inner {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--glass-space-2);
+    padding: var(--glass-space-2) var(--glass-space-3);
+  }
+  html[data-appearance-layout="glass"] .cp-nav-brand { padding: 0 var(--glass-space-2); }
+  html[data-appearance-layout="glass"] .cp-nav-btn {
+    width: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  html[data-appearance-layout="glass"] .cp-nav-btn > span:last-child { display: none; }
+  html[data-appearance-layout="glass"] .cp-nav-origin { width: 30px; min-height: 30px; padding: 0; justify-content: center; }
+  html[data-appearance-layout="glass"] .cp-nav-origin > span:last-child { display: none; }
+  html[data-appearance-layout="glass"] .cp-nav-foot {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    margin-top: 0;
+    margin-left: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+  html[data-appearance-layout="glass"] .cp-body { padding: var(--glass-space-4); }
+}

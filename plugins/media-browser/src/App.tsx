@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
-import { FolderPlus, GearSix } from '@phosphor-icons/react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import type { FolderNode, MediaItem } from './shared/contracts'
 import { useBrowser } from './js/useBrowser'
 import { browser, onBackendExit, toast } from './js/api'
@@ -222,14 +222,17 @@ export function App() {
         <div className="mb-side-head">
           <span className="mb-side-title">文件夹</span>
           <Button size="sm" variant="ghost" onClick={() => void addRoot()} disabled={busy} aria-label="关联文件夹" title="关联文件夹">
-            <FolderPlus size={16} aria-hidden="true" />
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 15) }} />
           </Button>
         </div>
         <div className="mb-side-body">
           {roots.length ? (
             <FolderTree roots={roots} lookup={lookup} selected={treeSelected} currentId={current?.entryId ?? null} actions={treeActions} />
           ) : (
-            <div className="pk-empty-state">{loading ? '正在读取文件夹…' : '暂无已关联文件夹'}</div>
+            <div className="pk-empty-state">
+              <span className="mb-side-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('folder', 20) }} />
+              {loading ? '正在读取文件夹…' : '暂无已关联文件夹'}
+            </div>
           )}
           {rootList.filter(root => root.missing).length ? (
             <div className="mb-missing">
@@ -250,21 +253,28 @@ export function App() {
           <span className="mb-toolbar-count">{total ? `${total} 项` : ''}</span>
           <span className="mb-toolbar-spacer" />
           {gridSelected.size ? <span className="mb-toolbar-count">已选 {gridSelected.size}</span> : null}
-          <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)} aria-label="媒体浏览设置" title="设置"><GearSix size={16} aria-hidden="true" /></Button>
+          <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)} aria-label="媒体浏览设置" title="设置">
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 15) }} />
+          </Button>
         </header>
         {error ? <div className="mb-error" role="alert">{error}</div> : null}
         {!roots.length && !loading ? (
           <div className="pk-empty-state">
+            <span className="mb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('library', 26) }} />
             <p className="pk-empty-title">关联一个文件夹开始浏览</p>
             <p className="pk-empty-hint">支持常见图片、相机 RAW 和视频格式。</p>
             <Button variant="primary" disabled={busy} onClick={() => void addRoot()}>关联文件夹</Button>
           </div>
         ) : !current ? (
           <div className="pk-empty-state">
+            <span className="mb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('folderOpen', 26) }} />
             {loading ? '正在读取媒体…' : '从左侧选择文件夹'}
           </div>
         ) : !items.length && !loading ? (
-          <div className="pk-empty-state">这个文件夹里没有图片或视频</div>
+          <div className="pk-empty-state">
+            <span className="mb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('image', 26) }} />
+            这个文件夹里没有图片或视频
+          </div>
         ) : (
           <MediaGrid items={items} selected={gridSelected} thumbFailed={thumbFailed}
             onThumbError={entryId => setThumbFailed(previous => new Set(previous).add(entryId))}

@@ -1,0 +1,323 @@
+/* 改名对照行、底部操作条、确认对话框、降级与无障碍。 */
+/* ── 预览：列头吸顶，行内原名次要色、新名正文色 ────────────── */
+
+html[data-appearance-layout="glass"] .preview-head {
+  padding: var(--glass-space-2) var(--glass-space-4);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  background: color-mix(in srgb, var(--surface, #fff) 52%, transparent);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .preview-table { font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .pv-row {
+  min-height: var(--glass-row-h);
+  padding: var(--glass-space-1) var(--glass-space-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--text, #252a32) 4.5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pv-row:hover { background: var(--glass-row-hover); }
+
+html[data-appearance-layout="glass"] .pv-row .pv-name {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+/* 新名用正文色，和原名拉开层级；变化段再叠一层强调底。 */
+html[data-appearance-layout="glass"] .pv-row .pv-new { color: var(--text); }
+
+html[data-appearance-layout="glass"] .pv-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .pv-arrow svg { display: block; }
+
+html[data-appearance-layout="glass"] .pv-name .pv-same { opacity: 0.62; }
+
+html[data-appearance-layout="glass"] .pv-new .pv-diff {
+  padding: 0 2px;
+  color: var(--glass-accent-ink);
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, var(--accent, #3579dd) 12%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pv-row .pv-note {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .pv-row.blocked .pv-note { color: var(--danger, #b44c50); }
+
+html[data-appearance-layout="glass"] .pv-row.blocked .pv-new {
+  opacity: 0.62;
+  text-decoration: line-through;
+}
+
+html[data-appearance-layout="glass"] .preview-table > .glass-empty-card {
+  /* 预览区空态独占整个卡内区域，靠绝对定位居中，避免把滚动容器撑宽。 */
+  position: absolute;
+  inset: 0;
+  width: min(460px, calc(100% - 48px));
+  height: fit-content;
+  margin: auto;
+}
+
+html[data-appearance-layout="glass"] .preview-panel { position: relative; }
+
+/* 窄屏堆叠：两栏改成上下，预览区只占下半。带 #root 是因为上面那条列宽规则特异性更高。 */
+@container (max-width: 760px) {
+  html[data-appearance-layout="glass"] #root .rn-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(150px, 0.9fr);
+  }
+  html[data-appearance-layout="glass"] .rn-app { overflow: auto; }
+  html[data-appearance-layout="glass"] .preview-table > .glass-empty-card {
+    position: static;
+    height: auto;
+    margin: var(--glass-space-3) auto;
+  }
+  html[data-appearance-layout="glass"] .r-actions { flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .rule-item { flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .r-params { width: 100%; }
+}
+
+/* ── 底部操作条：固定高度，左状态右按钮 ────────────────────── */
+
+html[data-appearance-layout="glass"] .rn-actionbar {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-3);
+  flex: none;
+  /* 上下各 6px + 按钮 34px = 46px，比卡片矮一截，视觉上是"条"不是"卡"。 */
+  min-height: 46px;
+  padding: 6px var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 16%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"]:not([data-theme="dark"]) .rn-actionbar {
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 20%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+html[data-appearance-layout="glass"] #status {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .rn-actionbar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  flex: none;
+}
+
+html[data-appearance-layout="glass"] :is(.rn-undo, .rn-run) {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-3);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  border-radius: var(--glass-radius-sm);
+}
+
+html[data-appearance-layout="glass"] .rn-run {
+  color: var(--accent-contrast, #fff);
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent, #3579dd);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent, #3579dd) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-appearance-layout="glass"] .rn-run:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 86%, #fff);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.3), transparent 45%),
+    color-mix(in srgb, var(--accent, #3579dd) 92%, #fff);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent, #3579dd) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+/* 禁用态不要整块褪成浅蓝，压成描边加淡底，和其它禁用控件一致。 */
+html[data-appearance-layout="glass"] .rn-run:disabled {
+  color: var(--text-3);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--text, #252a32) 6%, transparent);
+  box-shadow: none;
+}
+
+html[data-appearance-layout="glass"] :is(.rn-undo, .rn-run, .rn-pick):active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+html[data-appearance-layout="glass"] .rn-undo {
+  color: var(--text-2);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .rn-undo:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--text, #252a32) 8%, transparent);
+}
+
+/* 卡头上的「添加文件」和工具组同高 */
+html[data-appearance-layout="glass"] .rn-pick {
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  gap: var(--glass-space-1);
+  color: var(--text-2);
+  border-color: transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .rn-pick:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
+}
+
+html[data-appearance-layout="glass"] .rn-pick svg { display: block; }
+
+/* ── 添加规则下拉 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .head-actions .pk-select-trigger {
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  color: var(--text-2);
+  border-color: transparent;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .head-actions .pk-select-trigger:hover {
+  color: var(--text);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text, #252a32) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] .head-actions .pk-select-trigger::after { display: none; }
+
+/* ── 确认对话框 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] dialog {
+  padding: var(--glass-space-5);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 24%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--text, #252a32) 22%, transparent);
+}
+
+html[data-appearance-layout="glass"] dialog::backdrop {
+  background: color-mix(in srgb, var(--text, #252a32) 32%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-appearance-layout="glass"] dialog h3 {
+  margin: 0 0 var(--glass-space-2);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] dialog .pk-muted { font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] dialog menu {
+  gap: var(--glass-space-2);
+  margin-top: var(--glass-space-5);
+}
+
+html[data-appearance-layout="glass"] dialog menu button {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-4);
+  border-radius: var(--glass-radius-sm);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .confirm-list {
+  margin-top: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface, #fff) 44%, transparent);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] dialog button.danger {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--danger, #b44c50) 78%, #fff);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 45%),
+    var(--danger, #b44c50);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--danger, #b44c50) 26%, transparent);
+}
+
+/* ── 降级与无障碍 ─────────────────────────────────────────── */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+html[data-transparency="opaque"] :is(.rn-side > .panel, .preview-panel, .rn-actionbar) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] :is(.rn-side > .panel, .preview-panel, .rn-actionbar) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] .rn-app *,
+  html[data-appearance-layout="glass"] .rn-app *::before,
+  html[data-appearance-layout="glass"] .rn-app *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] .rn-app *,
+html[data-anim="low"] .rn-app *::before,
+html[data-anim="low"] .rn-app *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .rule-item.is-open { outline: 1px solid Highlight; }
+  html[data-appearance-layout="glass"] .r-switch-track { border: 1px solid CanvasText; }
+}

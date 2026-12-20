@@ -36,10 +36,10 @@ const PREFS_KEY = 'ccswitch.prefs.v1'
 const PREFS_DEFAULTS = { defaultApp: 'claude-code', diffConfirm: true }
 /* 每个应用下面拆分的功能页；预设入口并入新增抽屉 */
 const APP_PAGES = [
-  ['providers', '▣', '供应商'],
-  ['mcp', '⌗', 'MCP'],
-  ['sessions', '❯', '会话'],
-  ['usage', '▤', '用量'],
+  ['providers', 'library', '供应商'],
+  ['mcp', 'tools', 'MCP'],
+  ['sessions', 'terminal', '会话'],
+  ['usage', 'grid', '用量'],
 ]
 const COMPACT_PAGES = APP_PAGES.map(([id, , label]) => ({ id, label }))
 const COMPACT_NAV_QUERY = '(max-width: 740px)'
@@ -101,7 +101,7 @@ const tagFilters = new Map() // app → tag
 
 function EmptyState({ title, hint, role, children }) {
   return (
-    <div className="pk-empty-state" role={role}>
+    <div className="pk-empty-state glass-empty-card" role={role}>
       <strong className="pk-empty-title">{title}</strong>
       {hint && <p className="pk-empty-hint">{hint}</p>}
       {children}
@@ -1314,7 +1314,9 @@ export function App() {
             }}
           >
             <div className="card-row">
-              {p.live ? <span className="drag-handle" title="来自应用配置文件" aria-hidden="true">◈</span> : <span className="drag-handle" title="拖拽排序">⠿</span>}
+              {p.live
+                ? <span className="drag-handle" title="来自应用配置文件" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('file', 14) }} />
+                : <span className="drag-handle" title="拖拽排序" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('list', 14) }} />}
               <span className="name">{p.name}</span>
               {p.isDefault && <span className="tag">默认</span>}
               {p.universal && <span className="tag">通用</span>}
@@ -1595,7 +1597,7 @@ export function App() {
       {/* 三区之一：左导航 */}
       {!compact && <aside className={'nav' + (navCollapsed ? ' collapsed' : '')} id="nav" ref={navRef}>
         <div className="nav-head">
-          <div className="nav-logo">⇄</div>
+          <div className="nav-logo" dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
           <div className="nav-title">供应商切换</div>
         </div>
         <div className="nav-scroll">
@@ -1612,8 +1614,9 @@ export function App() {
                   onClick={() => onNavApp(meta)}
                 >
                   <span className={'dot' + (meta.active ? '' : ' off')} aria-hidden="true"></span>
+                  <span className="nav-initial" aria-hidden="true">{meta.name.slice(0, 1)}</span>
                   <span className="t">{meta.name}</span>
-                  {meta.current && <span className="nav-caret" aria-hidden="true">▾</span>}
+                  {meta.current && <span className="nav-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />}
                 </button>
                 {meta.current && meta.installed && (
                   <div className="nav-sub" role="group" aria-label={meta.name + ' 功能'}>
@@ -1627,7 +1630,7 @@ export function App() {
                         aria-current={page === pg ? 'page' : undefined}
                         onClick={() => navigate(pg)}
                       >
-                        <span className="glyph" aria-hidden="true">{glyph}</span><span className="t">{label}</span>
+                        <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(glyph, 16) }} /><span className="t">{label}</span>
                       </button>
                     ))}
                   </div>
@@ -1664,7 +1667,7 @@ export function App() {
               ariaLabel="供应商页更多操作"
               items={pageActions.providers}
             />
-            <button className="pk-btn pk-btn-primary" id="btn-new-provider" onClick={() => openProviderModal(null)}>＋ 新建</button>
+            <button className="pk-btn pk-btn-primary" id="btn-new-provider" onClick={() => openProviderModal(null)}><span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />新建</button>
           </header>
           <div className="toolbar" hidden={quick && !tagChips.length}>
             <input id="provider-search" className="shell-only" type="search" placeholder="搜索名称 / 端点 / 模型" aria-label="搜索供应商" value={searchKw} onChange={(event) => changeProviderSearch(event.target.value)} />
@@ -1694,7 +1697,7 @@ export function App() {
               ariaLabel="MCP 页更多操作"
               items={pageActions.mcp}
             />
-            <button className="pk-btn pk-btn-primary" id="btn-mcp-new" onClick={() => openMcpModal(null)}>＋ 新建</button>
+            <button className="pk-btn pk-btn-primary" id="btn-mcp-new" onClick={() => openMcpModal(null)}><span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />新建</button>
           </header>
           <div className="content" id="mcp-body">{renderMcpBody()}</div>
         </section>
@@ -1748,7 +1751,7 @@ export function App() {
               <div className="drawer-title" id="provider-modal-title">{drawer.title}</div>
               <div className="drawer-sub">保存后写入插件存储，切换时才落到应用配置</div>
             </div>
-            <button className="icon-btn" data-drawer-close title="关闭（Esc）" onClick={closeDrawer}>×</button>
+            <button className="icon-btn" data-drawer-close title="关闭（Esc）" onClick={closeDrawer}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </header>
           <div className="drawer-body">
             <div className="preset-quick" id="pf-preset-quick">
@@ -1798,7 +1801,7 @@ export function App() {
                     title={pickerEntries.length ? `从 ${pickerEntries.length} 个模型中选择` : '先拉取模型列表'}
                     disabled={!pickerEntries.length}
                     onClick={() => setModelDropdownOpen((open) => !open)}
-                  >{modelDropdownOpen ? '▴' : '▾'}</button>
+                  dangerouslySetInnerHTML={{ __html: pkIcon(modelDropdownOpen ? 'chevronUp' : 'chevronDown', 14) }} />
                   {modelDropdownOpen && pickerEntries.length > 0 && (
                     <div className="model-combo-list" id="pf-model-options" role="listbox" aria-label="选择模型">
                       {pickerEntries.map((entry) => {
@@ -1869,7 +1872,7 @@ export function App() {
               value={presetSearch}
               onInput={(e) => { setPresetSearch(e.target.value); renderPresetGrid(e.target.value) }}
             />
-            <button className="icon-btn modal-close" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}>×</button>
+            <button className="icon-btn modal-close" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </div>
           <div className="modal-body">
             <div className="chips preset-tag-filter" id="preset-tag-filter">
@@ -1914,7 +1917,7 @@ export function App() {
         <div className="modal-card">
           <div className="modal-head">
             <div className="modal-title" id="mcp-modal-title">{modalMcp.title}</div>
-            <button className="icon-btn modal-close" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}>×</button>
+            <button className="icon-btn modal-close" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </div>
           <div className="modal-body">
             <div className="field-hint" id="mcp-target-hint">
@@ -1959,7 +1962,7 @@ export function App() {
         <div className="modal-card">
           <div className="modal-head">
             <div className="modal-title">MCP 模板</div>
-            <button className="icon-btn modal-close" data-close="modal-mcp-templates" onClick={() => setModalMcpTpl(false)}>×</button>
+            <button className="icon-btn modal-close" data-close="modal-mcp-templates" onClick={() => setModalMcpTpl(false)}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </div>
           <div className="modal-body">
             <div className="tpl-grid" id="tpl-grid">
@@ -1981,7 +1984,7 @@ export function App() {
         <div className="modal-card sm">
           <div className="modal-head">
             <div className="modal-title" id="confirm-title">{modalConfirm?.title || '确认'}</div>
-            <button className="icon-btn modal-close" data-close="modal-confirm" onClick={() => settleConfirm(false)}>×</button>
+            <button className="icon-btn modal-close" data-close="modal-confirm" onClick={() => settleConfirm(false)}><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} /></button>
           </div>
           <div className="modal-body">
             <div id="confirm-text">{modalConfirm?.text}</div>

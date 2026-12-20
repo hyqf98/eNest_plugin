@@ -1,0 +1,169 @@
+/*
+ * cards.css — 宠物卡片网格。
+ * 卡片 14px 圆角、封面内缩 4px 后 10px，两条曲线同心。
+ */
+
+html[data-appearance-layout="glass"] .cp-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr));
+  gap: var(--glass-space-3);
+  align-content: start;
+}
+
+html[data-appearance-layout="glass"] .cp-card {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .cp-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-line));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--text) 12%, transparent);
+  transform: translateY(-2px);
+}
+
+/* hover 动画由 JS 加 .is-hover，保留给 sprite 播放逻辑使用，视觉上与 :hover 一致。 */
+html[data-appearance-layout="glass"] .cp-card.is-hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-line));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+html[data-appearance-layout="glass"] .cp-card:active { transform: translateY(0) scale(0.99); }
+
+html[data-appearance-layout="glass"] .cp-card-stage {
+  border-radius: var(--glass-radius-sm);
+  /* 透明占位用柔和渐变而不是棋盘格：真实海报多为深色底，棋盘格露边时对比刺眼。 */
+  background:
+    radial-gradient(circle at 30% 18%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 82%, transparent), color-mix(in srgb, var(--surface) 48%, transparent));
+}
+
+html[data-appearance-layout="glass"] .cp-card-poster.is-error::after {
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .cp-installed-mark,
+html[data-appearance-layout="glass"] .cp-legacy-mark {
+  top: var(--glass-space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--glass-space-2);
+  color: #fff;
+  border: 1px solid color-mix(in srgb, #fff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #000 48%, transparent);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .cp-installed-mark { right: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cp-legacy-mark { left: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cp-installed-mark svg { width: 11px; height: 11px; }
+
+/* ── 卡内文字：名字和作者分层 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cp-card-info { gap: 3px; }
+
+html[data-appearance-layout="glass"] .cp-card-title {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.4;
+}
+
+html[data-appearance-layout="glass"] .cp-card-title:hover { color: var(--accent); }
+
+html[data-appearance-layout="glass"] .cp-card-by {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .cp-card-stats {
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .cp-card-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+html[data-appearance-layout="glass"] .cp-card-stats svg { width: 12px; height: 12px; opacity: 0.85; }
+
+html[data-appearance-layout="glass"] .cp-card-desc {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  line-height: 1.55;
+}
+
+html[data-appearance-layout="glass"] .cp-card-tags { gap: var(--glass-space-1); }
+html[data-appearance-layout="glass"] .cp-card-tags:empty { display: none; }
+
+html[data-appearance-layout="glass"] .cp-card-actions {
+  gap: var(--glass-space-2);
+  margin-top: var(--glass-space-1);
+}
+
+html[data-appearance-layout="glass"] .cp-card-actions .cp-btn {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 2px var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+}
+
+/* 安装是主操作，占满剩余宽度；详情是次级，收成内容宽。 */
+html[data-appearance-layout="glass"] .cp-card-actions .cp-btn.primary { flex: 1 1 auto; }
+html[data-appearance-layout="glass"] .cp-card-actions .cp-btn.ghost { flex: 0 1 auto; padding-inline: var(--glass-space-3); }
+
+/* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cp-grid:has(> .pk-empty-state) {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state {
+  flex: 0 1 auto;
+  width: min(460px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state:only-child {
+  min-block-size: 0;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-hint {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state > .cp-btn {
+  min-height: 30px;
+  margin-top: var(--glass-space-2);
+}

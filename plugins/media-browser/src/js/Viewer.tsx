@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Trash, X } from '@phosphor-icons/react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import type { MediaItem } from '../shared/contracts'
 import { Dialog, DialogContent, DialogTitle } from '../ui/index'
 import { getApi } from './api'
@@ -102,19 +102,19 @@ export function Viewer({ items, index, onClose, onDelete }: ViewerProps) {
         </div>
         <div className="mb-viewer-bar">
           <button type="button" className="pk-btn pk-btn-ghost" aria-label="上一个" disabled={position <= 0} onClick={() => go(-1)}>
-            <ArrowLeft size={16} aria-hidden="true" />
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('back', 16) }} />
           </button>
           <span className="mb-viewer-position">{position + 1} / {items.length}</span>
           <button type="button" className="pk-btn pk-btn-ghost" aria-label="下一个" disabled={position >= items.length - 1} onClick={() => go(1)}>
-            <ArrowRight size={16} aria-hidden="true" />
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('forward', 16) }} />
           </button>
           <span className="mb-viewer-spacer" />
           {/* 预览条上的动作统一成图标方块：删除走危险色，与两侧翻页、关闭同高，不再让文字把条撑高。 */}
           <button type="button" className="pk-iconbtn" data-tone="danger" aria-label="删除此文件" title="删除此文件" disabled={busy} onClick={() => void remove()}>
-            <Trash size={16} aria-hidden="true" />
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('trash', 16) }} />
           </button>
           <button type="button" className="pk-btn pk-btn-ghost" aria-label="关闭" onClick={onClose}>
-            <X size={16} aria-hidden="true" />
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} />
           </button>
         </div>
       </DialogContent>

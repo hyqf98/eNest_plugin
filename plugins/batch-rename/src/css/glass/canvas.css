@@ -1,0 +1,213 @@
+/* 画布环境光、工作区骨架、玻璃卡外壳、卡头与投放区。 */
+
+/* ── 本地回退令牌 ────────────────────────────────────────────
+ * 宿主用内联样式注入主题值，内联永远压过这里；浏览器直开预览时宿主不在，
+ * 这份默认值让玻璃层不至于整体失效。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --appearance-control-radius: var(--glass-control-radius);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --danger: #e07a7e;
+  --ok: #5cb87e;
+}
+
+/* 深色下白色渐变叠在半透明卡上会发灰，去掉高光层，改用极淡的顶部提亮。 */
+html[data-appearance-layout="glass"][data-theme="dark"] :is(.rn-side > .panel, .preview-panel, .rn-actionbar) {
+  background:
+    linear-gradient(168deg, rgba(255, 255, 255, 0.055), transparent 44%),
+    color-mix(in srgb, var(--surface, #1c1f26) 74%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .rule-list > .glass-empty-card,
+html[data-appearance-layout="glass"][data-theme="dark"] .preview-table > .glass-empty-card {
+  background:
+    linear-gradient(168deg, rgba(255, 255, 255, 0.05), transparent 44%),
+    color-mix(in srgb, var(--surface, #1c1f26) 62%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .rule-item {
+  background: color-mix(in srgb, var(--surface, #1c1f26) 44%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .rule-item:hover,
+html[data-appearance-layout="glass"][data-theme="dark"] .rule-item.is-open {
+  background: color-mix(in srgb, var(--surface, #1c1f26) 66%, transparent);
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 40% 52% at 4% 0%, var(--glass-ambient-a), transparent 68%),
+    radial-gradient(ellipse 34% 44% at 96% 6%, var(--glass-ambient-b), transparent 70%),
+    radial-gradient(ellipse 40% 42% at 56% 108%, var(--glass-ambient-c), transparent 72%);
+  opacity: 0.5;
+  filter: blur(6px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before {
+  opacity: 0.34;
+}
+
+/* ── 骨架：工作区两栏 + 底部操作条 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] .rn-app {
+  position: relative;
+  z-index: 1;
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  overflow: hidden;
+}
+
+/* kit 在 min-width:1081px 的容器查询里把左栏设成 minmax(300px, 1fr)，会把左栏撑到和右栏等宽。
+   这里带 #root 抬特异性压回去。 */
+html[data-appearance-layout="glass"] #root .rn-workbench {
+  gap: var(--glass-frame-gap);
+  /* 左栏是规则和队列，不需要跟着窗口无限变宽；右栏的预览对照才是主体。 */
+  grid-template-columns: clamp(300px, 30%, 400px) minmax(0, 1fr);
+}
+
+/* 左栏两张卡按 1:1.15 分高：规则链是核心，展开参数时需要更多空间。 */
+html[data-appearance-layout="glass"] .rn-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+/* 两栏各自是一张完整玻璃卡，内容直接落在卡内，不再卡中套卡。 */
+html[data-appearance-layout="glass"] :is(.rn-side > .panel, .preview-panel) {
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 48%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 浅色下卡片再透一点，环境光才透得出来；宿主关闭透明效果时共享层会把表面换回实色。 */
+html[data-appearance-layout="glass"]:not([data-theme="dark"]) :is(.rn-side > .panel, .preview-panel) {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 22%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 68%, transparent);
+}
+
+/* ── 卡头：标题行固定 44px，内容垂直居中 ────────────────────── */
+
+html[data-appearance-layout="glass"] .panel-head {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .panel-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--glass-space-2);
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  white-space: nowrap;
+}
+
+html[data-appearance-layout="glass"] .rn-head-icon {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  color: var(--accent, #3579dd);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--accent, #3579dd) 11%, transparent);
+}
+
+html[data-appearance-layout="glass"] .rn-head-icon svg { display: block; }
+
+html[data-appearance-layout="glass"] .panel-head h2 .pk-muted {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+  text-overflow: ellipsis;
+}
+
+/* 卡头上的工具组：去掉双层边框，改成贴在卡头里的浅底胶囊组。 */
+html[data-appearance-layout="glass"] .rn-head.pk-float-tools {
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
+  box-shadow: none;
+  border-radius: var(--glass-radius-sm);
+}
+
+html[data-appearance-layout="glass"] .head-actions { flex: none; }
+
+/* ── 投放区 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .drop-zone {
+  margin: var(--glass-space-3);
+  padding: var(--glass-space-6) var(--glass-space-4);
+  border: 1px dashed color-mix(in srgb, var(--text, #252a32) 16%, transparent);
+  border-radius: var(--glass-radius-md);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  background: color-mix(in srgb, var(--surface, #fff) 34%, transparent);
+}
+
+html[data-appearance-layout="glass"] .drop-zone > p:first-child {
+  color: var(--text);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .drop-zone .pk-muted {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .drop-zone.armed {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 72%, transparent);
+  background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+}
+

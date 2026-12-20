@@ -15,6 +15,7 @@ import { renderGallery, refreshInstalledMarks } from '../js/gallery.js'
 import { getPet, normalizePet, formatCount, petImportCommand, INSTALL_HINT, listPets } from '../js/api.js'
 import { fetchImageBlob, downloadBinary, toDataUrl } from '../js/netbin.js'
 import { detailTabs, lookCell, applySpriteStyle, galleryCardState } from '../js/sprite.js'
+import { SPRITE_CELL_W } from '../js/config.js'
 import { detectCodex, listInstalled, listInstalledAssets, deleteInstalled } from '../js/installer.js'
 import { runInstall } from '../js/gallery.js'
 
@@ -67,14 +68,14 @@ export function App() {
           <p class="cp-detail-desc">${escapeHtmlLocal(pet.description)}</p>
           <div class="cp-card-tags">${pet.tags.map((t) => `<span class="cp-tag">${escapeHtmlLocal(t)}</span>`).join('')}</div>
           <p class="cp-card-stats">
-            <span title="浏览">👁 ${formatCount(pet.viewCount)}</span>
-            <span title="点赞">♥ ${formatCount(pet.likeCount)}</span>
-            <span title="下载">⬇ ${formatCount(pet.downloadCount)}</span>
+            <span title="浏览">${pkIcon('eye')}${formatCount(pet.viewCount)}</span>
+            <span title="点赞">${pkIcon('star')}${formatCount(pet.likeCount)}</span>
+            <span title="下载">${pkIcon('download')}${formatCount(pet.downloadCount)}</span>
             <span title="格式">V${pet.spriteVersionNumber}${pet.spriteVersionNumber === 1 ? ' · 旧版' : ''}</span>
           </p>
           <div class="cp-stage">
             <div class="cp-stage-frame"><div class="sprite"></div></div>
-            <button type="button" class="cp-btn ghost cp-look-toggle" id="d-look">→ 试试它的 16 个视线方向</button>
+            <button type="button" class="cp-btn ghost cp-look-toggle" id="d-look">${pkIcon('eye')}试试它的 16 个视线方向</button>
           </div>
           <div class="cp-tabs" role="tablist" aria-label="动画状态">
             ${rows.map((r, i) => `<button type="button" role="tab" class="cp-tab${i === 0 ? ' is-active' : ''}" data-row="${r.row}" data-frames="${r.frames}" aria-selected="${i === 0}">${escapeHtmlLocal(r.label)}</button>`).join('')}
@@ -83,8 +84,9 @@ export function App() {
             <div class="cp-look-ring"></div>
           </div>
           <div class="cp-detail-share">
-            <button type="button" class="pk-iconbtn" id="d-copy-link" aria-label="复制原站链接" title="复制原站链接">${pkIcon('copy')}</button>
-            <button type="button" class="cp-btn ghost" id="d-open">在浏览器打开</button>
+            <span class="cp-share-url" title="原站链接">codex-pets.net/pets/${escapeHtmlLocal(pet.id)}</span>
+            <button type="button" class="cp-icon-btn" id="d-copy-link" aria-label="复制原站链接" title="复制原站链接">${pkIcon('copy')}</button>
+            <button type="button" class="cp-icon-btn" id="d-open" aria-label="在浏览器打开" title="在浏览器打开">${pkIcon('external')}</button>
           </div>
         </article>
 
@@ -103,7 +105,7 @@ export function App() {
             </div>
             <pre class="cp-cmd-body"><code id="d-cmd"></code></pre>
           </div>
-          <button type="button" class="cp-btn ghost" id="d-export">导出 .codex-pet.zip</button>
+          <button type="button" class="cp-btn" id="d-export">${pkIcon('download')}导出 .codex-pet.zip</button>
           <p class="cp-muted cp-install-hint">${escapeHtmlLocal(INSTALL_HINT)}</p>
         </article>
       </div>
@@ -125,7 +127,20 @@ export function App() {
       if (!sheetUrl) return
       applySpriteStyle(stageSprite, { url: sheetUrl, row: row.row, frames: row.frames, version: pet.spriteVersionNumber })
     }
-    playRow(rows[0])
+    // 图集加载成功也要确认尺寸够切帧：预览夹具用单张海报顶替图集时，
+    // 背景位置会落到图外，舞台变成一块空底。此时按「不可用」处理。
+    const probe = new Image()
+    probe.onload = () => {
+      const cellWidth = probe.naturalWidth / 8
+      if (!Number.isFinite(cellWidth) || cellWidth < SPRITE_CELL_W) {
+        showStageUnavailable(body)
+        return
+      }
+      playRow(rows[0])
+    }
+    probe.onerror = () => showStageUnavailable(body)
+    if (sheetUrl) probe.src = sheetUrl
+    else showStageUnavailable(body)
     const tabs = body.querySelectorAll('.cp-tab')
     for (const tab of tabs) {
       tab.addEventListener('click', () => {
@@ -263,7 +278,7 @@ export function App() {
         <div class="cp-card-stage">
           <img class="cp-card-poster" alt="" loading="lazy" />
           <div class="cp-card-sprite" aria-hidden="true"></div>
-          <span class="cp-installed-mark">已装 ✓</span>
+          <span class="cp-installed-mark">${pkIcon('check')}已装</span>
         </div>
         <div class="cp-card-info">
           <h2 class="cp-card-title">${escapeHtmlLocal(item.id)}</h2>
@@ -283,7 +298,7 @@ export function App() {
         const pet = await getPet(item.id)
         if (pet) {
           card.querySelector('.cp-card-title').textContent = pet.displayName
-          card.querySelector('[data-meta]').textContent = `by ${pet.ownerName || pet.ownerHandle || '匿名'} · V${pet.spriteVersionNumber} · 👁 ${formatCount(pet.viewCount)}`
+          card.querySelector('[data-meta]').textContent = `by ${pet.ownerName || pet.ownerHandle || '匿名'} · V${pet.spriteVersionNumber} · 浏览 ${formatCount(pet.viewCount)}`
           card.querySelector('[data-desc]').textContent = pet.description
           const poster = card.querySelector('.cp-card-poster')
           fetchImageBlob('poster', pet.posterUrl).then((url) => { poster.src = url }).catch(() => {})
@@ -383,9 +398,13 @@ export function App() {
 
   return (
     <>
-      <main className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
-        <header className="cp-topbar">
-          <nav className="cp-nav" id="nav" aria-label="页面">
+      <div className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
+        <aside className="cp-nav" aria-label="页面">
+          <div className="cp-nav-inner">
+            <div className="cp-nav-brand">
+              <span className="cp-nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+              <span className="cp-nav-name">宠物市场</span>
+            </div>
             <button
               type="button"
               className={`cp-nav-btn${navActive === '#/' ? ' is-active' : ''}`}
@@ -393,7 +412,8 @@ export function App() {
               title="宠物市场"
               onClick={() => onNavigate('#/')}
             >
-              宠物市场
+              <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('grid') }} />
+              <span>宠物市场</span>
             </button>
             <button
               type="button"
@@ -402,12 +422,23 @@ export function App() {
               title="已安装到本机 Codex"
               onClick={() => onNavigate('#/installed')}
             >
-              已安装
+              <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('check') }} />
+              <span>已安装</span>
             </button>
-          </nav>
-          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        </header>
+            <div className="cp-nav-foot">
+              <a className="cp-nav-origin" href="https://codex-pets.net/" title="在浏览器打开原站" onClick={openOrigin}>
+                <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external') }} />
+                <span>原站</span>
+              </a>
+              <button type="button" className="cp-nav-btn cp-nav-settings" title="设置" onClick={() => setSettingsOpen(true)}>
+                <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
+                <span>设置</span>
+              </button>
+            </div>
+          </div>
+        </aside>
 
+        <div className="cp-main">
         <section className="cp-body" id="body" ref={bodyRef}>{/* 路由视图渲染 */}</section>
 
         {/* 底栏：左=状态 / 中=分页（由 gallery.js 渲染进 #g-pager）/ 右=原站链接。
@@ -415,9 +446,13 @@ export function App() {
         <footer className="cp-foot">
           <span id="foot-status">就绪</span>
           <nav className="cp-pager" id="g-pager" aria-label="分页"></nav>
-          <a className="cp-origin" id="origin-link" href="https://codex-pets.net/" title="在浏览器打开原站" onClick={openOrigin}>codex-pets.net ↗</a>
+          <a className="cp-origin" id="origin-link" href="https://codex-pets.net/" title="在浏览器打开原站" onClick={openOrigin}>
+            <span>codex-pets.net</span>
+            <span className="cp-origin-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external') }} />
+          </a>
         </footer>
-      </main>
+        </div>
+      </div>
 
       {/* 通用浮层宿主 */}
       <dialog id="dlg"></dialog>
@@ -466,6 +501,16 @@ function buildLookDial(dial, stageSprite, sheetUrl, version) {
       applySpriteStyle(stageSprite, { url: sheetUrl, row: cell.row, frames: 8, version, staticFrame: cell.frame })
     })
     ring.append(btn)
+  }
+}
+
+/** 图集缺失或尺寸不足时，舞台里给出文字占位，不留一块空底。 */
+function showStageUnavailable(body) {
+  const holder = body.querySelector('.cp-stage-frame')
+  if (!holder) return
+  holder.classList.add('is-unavailable')
+  if (!holder.querySelector('.cp-stage-empty')) {
+    holder.insertAdjacentHTML('beforeend', '<span class="cp-stage-empty">动画图集未能加载</span>')
   }
 }
 

@@ -7,6 +7,7 @@ import { fetchImageBlob } from './netbin.js'
 import { galleryCardState, applySpriteStyle } from './sprite.js'
 import { installPet, listInstalled } from './installer.js'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   GALLERY_SORTS, FILTER_TAGS, KIND_OPTIONS, FORMAT_OPTIONS, CONTENT_MODES,
   PAGE_SIZE, RANDOM_PAGE_SIZE, DEFAULT_GALLERY_STATE
@@ -74,7 +75,7 @@ export async function renderGallery(body, kit, { onNavigate }) {
         <div class="cp-sorts shell-only" role="tablist" aria-label="排序">
           ${GALLERY_SORTS.map(s => `<button type="button" role="tab" class="cp-sort${s.id === state.sort ? ' is-active' : ''}" data-sort="${s.id}" aria-selected="${s.id === state.sort}">${s.label}</button>`).join('')}
         </div>
-        <button type="button" class="cp-btn quick-only" id="g-sort" aria-haspopup="menu" aria-expanded="false">排序：${activeSort.label}<span aria-hidden="true">⌄</span></button>
+        <button type="button" class="cp-btn quick-only" id="g-sort" aria-haspopup="menu" aria-expanded="false">排序：${activeSort.label}<span class="cp-caret" aria-hidden="true">${pkIcon('chevronDown')}</span></button>
         <span class="cp-meta" id="g-count" role="status"></span>
         <button type="button" class="cp-btn ghost" id="g-filters"><span class="shell-only">筛选</span><span class="quick-only">搜索与筛选</span>${filterCount ? `<span>${filterCount}</span>` : ''}</button>
       </div>
@@ -156,16 +157,16 @@ function renderCards(grid, pets, kit, { onNavigate }) {
       <div class="cp-card-stage">
         <img class="cp-card-poster" data-poster="${escapeHtml(pet.posterUrl)}" alt="" loading="lazy" decoding="async" draggable="false" />
         <div class="cp-card-sprite" aria-hidden="true"></div>
-        ${installedIds.has(pet.id) ? '<span class="cp-installed-mark" title="已安装到本机 Codex">已装 ✓</span>' : ''}
+        ${installedIds.has(pet.id) ? `<span class="cp-installed-mark" title="已安装到本机 Codex">${pkIcon('check')}已装</span>` : ''}
         ${pet.spriteVersionNumber === 1 ? '<span class="cp-legacy-mark">V1 · 旧版</span>' : ''}
       </div>
       <div class="cp-card-info">
         <h2 class="cp-card-title">${escapeHtml(pet.displayName)}</h2>
         <p class="cp-card-by">by ${escapeHtml(pet.ownerName || pet.ownerHandle || '匿名')}</p>
         <p class="cp-card-stats" title="浏览 / 点赞 / 下载">
-          <span>👁 ${formatCount(pet.viewCount)}</span>
-          <span>♥ ${formatCount(pet.likeCount)}</span>
-          <span>⬇ ${formatCount(pet.downloadCount)}</span>
+          <span>${pkIcon('eye')}${formatCount(pet.viewCount)}</span>
+          <span>${pkIcon('star')}${formatCount(pet.likeCount)}</span>
+          <span>${pkIcon('download')}${formatCount(pet.downloadCount)}</span>
         </p>
         <p class="cp-card-desc">${escapeHtml(pet.description)}</p>
         <div class="cp-card-tags">${pet.tags.map(t => `<button type="button" class="cp-tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div>
@@ -245,9 +246,9 @@ async function loadPoster(img) {
  */
 function renderPager(pager, page, totalPages, go) {
   pager.innerHTML = `
-    <button type="button" class="cp-pager-btn" data-prev ${page <= 1 ? 'disabled' : ''} aria-label="上一页" title="上一页">‹</button>
+    <button type="button" class="cp-pager-btn" data-prev ${page <= 1 ? 'disabled' : ''} aria-label="上一页" title="上一页">${pkIcon('chevronLeft')}</button>
     <span class="cp-pager-num">第 <input type="number" min="1" max="${totalPages}" value="${page}" aria-label="页码" /> / ${totalPages} 页</span>
-    <button type="button" class="cp-pager-btn" data-next ${page >= totalPages ? 'disabled' : ''} aria-label="下一页" title="下一页">›</button>
+    <button type="button" class="cp-pager-btn" data-next ${page >= totalPages ? 'disabled' : ''} aria-label="下一页" title="下一页">${pkIcon('chevronRight')}</button>
   `
   pager.querySelector('[data-prev]').addEventListener('click', () => { if (page > 1) go(page - 1) })
   pager.querySelector('[data-next]').addEventListener('click', () => { if (page < totalPages) go(page + 1) })
@@ -338,7 +339,7 @@ export async function runInstall(pet, kit, cardOrPanel) {
     const result = await installPet(pet, (step) => {
       if (label && steps[step]) label.textContent = steps[step]
     })
-    if (label) { label.textContent = '已安装 ✓'; label.disabled = true }
+    if (label) { label.textContent = '已安装'; label.disabled = true }
     installedIds.add(pet.id)
     kit.toast(`已安装「${pet.displayName}」到 ~/.codex/pets/${result.petId}。在 Codex 设置 → Pets 或 /pet 命令中选择它。`, 'success')
   } catch (err) {

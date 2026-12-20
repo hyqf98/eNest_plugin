@@ -2,6 +2,7 @@
  * 供应商编辑抽屉的进阶配置：模型拉取基础参数、模型参数（模态/窗口/输出/显示名）、
  * 思考强度与自定义 KV。受控组件，状态由 App.jsx 的 pf 统一持有，保存时统一落库。
  */
+import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   API_FORMATS, AUTH_MODES, INPUT_MODALITIES,
   MODEL_CONTEXT_PRESETS, MODEL_OUTPUT_PRESETS,
@@ -150,7 +151,7 @@ function CustomKvEditor({ pf, setPf }) {
                 className="pk-btn pk-btn-sm pk-btn-ghost"
                 aria-label={'删除自定义 KV ' + (index + 1)}
                 onClick={() => updateRows(rows.filter((_, i) => i !== index))}
-              >×</button>
+              ><span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 14) }} /></button>
             </div>
           ))}
         </div>

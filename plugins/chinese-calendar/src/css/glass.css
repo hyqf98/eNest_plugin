@@ -1,0 +1,14 @@
+/*
+ * glass.css — 万年历玻璃拟态布局层。
+ * 材质、圆角、字重、字号的令牌与 .glass-* 类来自共享层，
+ * 这里按职责拆成 8 个分片，本文件只做聚合。
+ */
+
+@import url('./glass/canvas.css');
+@import url('./glass/shell.css');
+@import url('./glass/grid.css');
+@import url('./glass/almanac.css');
+@import url('./glass/overlays.css');
+@import url('./glass/weather.css');
+@import url('./glass/settings.css');
+@import url('./glass/responsive.css');

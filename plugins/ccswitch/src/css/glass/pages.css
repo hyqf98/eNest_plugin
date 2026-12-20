@@ -1,0 +1,161 @@
+/* ── 会话页与用量页 ────────────────────────────────────────────
+   供应商页的卡片和骨架在 content.css，这里只放另外两个子页的排版。 */
+
+/* ── 会话 ────────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .session-toolbar {
+  gap: var(--glass-space-3);
+  margin-bottom: var(--glass-space-2);
+  min-height: var(--glass-control-lg);
+}
+
+html[data-appearance-layout="glass"] .session-select-all,
+html[data-appearance-layout="glass"] .session-selected-count {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .session-list,
+html[data-appearance-layout="glass"] .session-detail {
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .session-item {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-inner);
+  background: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+}
+
+html[data-appearance-layout="glass"] .session-item:hover {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface, #ffffff) 70%, transparent);
+}
+
+html[data-appearance-layout="glass"] .session-item.selected {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 34%, transparent);
+  background: var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .session-item .title {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .session-item .meta {
+  gap: var(--glass-space-3);
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .turn {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-inner);
+  background: color-mix(in srgb, var(--surface, #ffffff) 48%, transparent);
+}
+
+html[data-appearance-layout="glass"] .turn.hit {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 50%, transparent);
+}
+
+html[data-appearance-layout="glass"] .turn-head {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  background: transparent;
+}
+
+html[data-appearance-layout="glass"] .turn-body {
+  padding: 0 var(--glass-space-3) var(--glass-space-3);
+  font-size: var(--glass-text-sm);
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .turn .role {
+  padding: 1px var(--glass-space-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .token-chip {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .turn .expand-toggle {
+  font-size: var(--glass-text-xs);
+}
+
+/* ── 用量 ────────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .usage-cards {
+  gap: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .usage-card,
+html[data-appearance-layout="glass"] .chart-box {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--cc-radius-inner);
+  background: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+}
+
+html[data-appearance-layout="glass"] .usage-card {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .usage-card .num {
+  font-family: var(--font-mono);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+html[data-appearance-layout="glass"] .usage-card .lbl {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .chart-box {
+  padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .chart-box h3 {
+  margin: 0 0 var(--glass-space-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}
+
+html[data-appearance-layout="glass"] .model-bars {
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .model-bar {
+  gap: var(--glass-space-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .model-bar .bar {
+  height: 6px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #1d2126) 6%, transparent);
+}
+
+html[data-appearance-layout="glass"] .model-bar .bar::-webkit-progress-bar {
+ border-radius: var(--glass-radius-pill);
+ background: color-mix(in srgb, var(--text, #1d2126) 6%, transparent);
+}
+
+html[data-appearance-layout="glass"] .model-bar .bar::-webkit-progress-value {
+  border-radius: var(--glass-radius-pill);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent));
+}
+
+html[data-appearance-layout="glass"] .model-bar .bar::-moz-progress-bar {
+  border-radius: var(--glass-radius-pill);
+  background: var(--accent);
+}

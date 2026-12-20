@@ -1,0 +1,44 @@
+/*
+ * tokens.css — 宿主缺席时的基础令牌回退。
+ * 宿主用内联 style 注入 --accent / --surface / --text，内联永远压过这里；
+ * 浏览器直开预览时宿主不在，这份默认值让共享层的 color-mix 不至于整体失效。
+ */
+
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --accent-soft: color-mix(in srgb, #3579dd 16%, transparent);
+  --accent-contrast: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eceff3;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --border-strong: #c4ccd6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --accent-soft: color-mix(in srgb, #6aa6ff 20%, transparent);
+  --accent-contrast: #12151b;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --surface-3: #2b3039;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --border-strong: #454c59;
+  --line: #333845;
+  --danger: #e07a7e;
+  --ok: #5cb87e;
+  /* 共享层的 accent-ink 是强调色和文字色混出来的，深色下两者都偏暗会糊成一团。
+     这里改成强调色提亮，保证选中态文字和背景有足够对比。 */
+  --glass-accent-ink: color-mix(in srgb, var(--accent) 78%, #fff 22%);
+}

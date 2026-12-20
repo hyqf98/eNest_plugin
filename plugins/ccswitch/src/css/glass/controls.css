@@ -1,0 +1,434 @@
+/* ── 控件基线 ──────────────────────────────────────────────────
+   输入框 34 / 工具条按钮 30 / 行内小动作 26 / 图标按钮 30×30。
+   按钮内边距统一 0 12px，高度由 min-height 决定，不靠 padding 撑。 */
+
+html[data-appearance-layout="glass"] .pk-appearance :is(input[type="search"], input[type="text"], input[type="password"], select, textarea) {
+  min-height: var(--glass-control-lg);
+  padding: 0 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  line-height: 1.4;
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(input[type="search"], input[type="text"], input[type="password"], select, textarea):hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(input[type="search"], input[type="text"], input[type="password"], select, textarea):focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* 多行输入：高度下限和单行框一样是 34px（共享层已定），但上下要有内距，
+   否则两行文字会贴着边框。共享层那条 padding-block:0 的特异性是 (0,5,1)，
+   这里必须用同等结构的选择器才压得过。 */
+html[data-appearance-layout="glass"] .pk-appearance :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea):is(textarea) {
+  padding-block: var(--glass-space-2);
+  line-height: 1.5;
+}
+
+/* ── 按钮 ────────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn {
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  border-color: var(--glass-line-strong);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 30%, transparent), transparent 52%),
+    var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.4;
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 40%, var(--glass-line-strong));
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring);
+}
+
+/* 主按钮：强调色实底加顶部高光。 */
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-primary {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 46%),
+    var(--accent);
+  color: var(--accent-contrast, #fff);
+  font-weight: var(--glass-weight-semibold);
+  box-shadow:
+    0 6px 16px color-mix(in srgb, var(--accent, #3579dd) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+/* 深色下主按钮降饱和：纯强调色实底在暗背景上会跳出整张卡。 */
+html[data-appearance-layout="glass"][data-theme="dark"] .pk-appearance .pk-btn-primary {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.18), transparent 46%),
+    color-mix(in srgb, var(--accent) 78%, #1c1f26);
+  box-shadow:
+    0 6px 16px color-mix(in srgb, var(--accent) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.34), transparent 46%),
+    color-mix(in srgb, var(--accent) 92%, #fff);
+  filter: none;
+}
+
+/* 次要小按钮：行内动作 26px。 */
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-sm {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  font-size: var(--glass-text-xs);
+}
+
+/* 幽灵按钮：无底色，悬停才浮出。 */
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text, #1d2126) 7%, transparent);
+  color: var(--text);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
+}
+
+/* ── 图标按钮 30×30 ──────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.pk-iconbtn, .icon-btn) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  min-width: var(--glass-control-md);
+  min-height: var(--glass-control-md);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  box-shadow: none;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.pk-iconbtn, .icon-btn):hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text, #1d2126) 7%, transparent);
+  border-color: transparent;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.pk-iconbtn, .icon-btn):active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.pk-iconbtn, .icon-btn) > svg,
+html[data-appearance-layout="glass"] .pk-appearance :is(.pk-iconbtn, .icon-btn) > span > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 更多按钮在 kit 里是 .pk-btn.pk-more-trigger.pk-iconbtn，圆角和内距都对齐图标钮。 */
+html[data-appearance-layout="glass"] .pk-appearance .pk-btn.pk-more-trigger.pk-iconbtn {
+  padding: 0;
+}
+
+/* ── 标签芯片：26px ──────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance .chips {
+  gap: var(--glass-space-1);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface, #ffffff) 36%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .chip:hover:not(:disabled) {
+  border-color: var(--glass-line-strong);
+  color: var(--text);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .chip.active {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 48%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    color-mix(in srgb, var(--accent, #3579dd) 14%, transparent);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .chip.on:not(.active) {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 44%, transparent);
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+}
+
+/* ── 分段控件 ────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance .seg {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--text, #1d2126) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .seg button {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .seg button.active {
+  background: var(--glass-field-bg-focus);
+  color: var(--text);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--text, #1d2126) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+}
+
+/* 表单里的页签和分段控件同一套。 */
+html[data-appearance-layout="glass"] .pk-appearance .form-tabs {
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--text, #1d2126) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .form-tabs button {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .form-tabs button.active {
+  border-color: transparent;
+  background: var(--glass-field-bg-focus);
+  color: var(--text);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--text, #1d2126) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+}
+
+/* ── 模型下拉组合框 ──────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-toggle {
+  width: 24px;
+  height: 22px;
+  border-radius: var(--glass-radius-3xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-toggle > svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-list {
+  padding: var(--glass-space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #1d2126) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-option {
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-option:hover,
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-option.selected {
+  background: var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-id {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .model-combo-meta {
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* ── kit 自绘下拉 / 开关 / 分段：和输入框同一套基线 ────────────────
+   kit 的 .pk-select-trigger 用 --pk-control-size (28px)，没走玻璃令牌。 */
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-select-trigger {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-select-trigger:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-select-trigger:focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  box-shadow: var(--glass-field-ring);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-select-trigger::after {
+  width: 6px;
+  height: 6px;
+  opacity: 0.5;
+}
+
+/* 表单里的下拉撑满所在列：kit 的 .pk-select 是 inline-flex，不撑开就各按内容宽，
+   同一排两个下拉会一宽一窄。 */
+html[data-appearance-layout="glass"] .pk-appearance .field > .pk-select {
+  display: flex;
+  width: 100%;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .field > .pk-select > .pk-select-trigger {
+  flex: 1;
+  width: 100%;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-switch {
+  height: 22px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #1d2126) 14%, transparent);
+  border: 1px solid transparent;
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-segmented {
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--text, #1d2126) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-segmented-item {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .pk-appearance .pk-segmented-item[data-state="on"] {
+  background: var(--glass-field-bg-focus);
+  color: var(--text);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--text, #1d2126) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+}
+
+/* ── 复选框 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-appearance :is(.checkbox-row, .session-check, .session-select-all) input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: var(--glass-radius-3xs);
+  accent-color: var(--accent);
+}
+
+/* ── 菜单 / 浮层 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-menu,
+html[data-appearance-layout="glass"] .pk-flyout,
+html[data-appearance-layout="glass"] .pk-select-menu {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #1d2126) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-menu-item {
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 提示条 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .toast {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--text, #1d2126) 16%, transparent), inset 0 1px 0 var(--glass-border);
+  font-size: var(--glass-text-sm);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .toast .undo-btn {
+  min-height: var(--glass-control-sm);
+}
