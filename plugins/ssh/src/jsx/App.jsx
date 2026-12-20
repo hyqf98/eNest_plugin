@@ -28,10 +28,10 @@ function AppSkeleton() {
         {/* 左侧：可收起侧栏（收起后只剩 rail —— 搜索/抽屉/更多都住在这里） */}
         <aside className="sidebar" id="sidebar" data-collapsed="0">
           <div className="side-rail" id="side-rail">
-            <button className="rail-btn" id="btn-toggle-side" title="展开侧栏" aria-label="展开侧栏" data-tip="展开侧栏">☰</button>
-            <button className="rail-btn" id="rail-new" title="新建连接" aria-label="新建连接" data-tip="新建连接">＋</button>
-            <button className="rail-btn" id="rail-search" title="搜索连接" aria-label="搜索连接" data-tip="搜索连接">⌕</button>
-            <button className="rail-btn" id="rail-drawer" title="历史与常用" aria-label="历史与常用" data-tip="历史与常用">⏱</button>
+            <button className="rail-btn" id="btn-toggle-side" title="展开侧栏" aria-label="展开侧栏" data-tip="展开侧栏" dangerouslySetInnerHTML={{ __html: icon('sidebar', { size: 19 }) }} />
+            <button className="rail-btn" id="rail-new" title="新建连接" aria-label="新建连接" data-tip="新建连接" dangerouslySetInnerHTML={{ __html: icon('plus', { size: 19 }) }} />
+            <button className="rail-btn" id="rail-search" title="搜索连接" aria-label="搜索连接" data-tip="搜索连接" dangerouslySetInnerHTML={{ __html: icon('search', { size: 19 }) }} />
+            <button className="rail-btn" id="rail-drawer" title="历史与常用" aria-label="历史与常用" data-tip="历史与常用" dangerouslySetInnerHTML={{ __html: icon('history', { size: 19 }) }} />
             <div className="rail-spacer"></div>
             <button className="rail-btn" id="rail-more" title="更多操作" aria-label="更多操作" data-tip="更多操作" dangerouslySetInnerHTML={{ __html: icon('more') }} />
           </div>
@@ -41,7 +41,10 @@ function AppSkeleton() {
               {/* 新建连接的常驻入口：工作台里 FAB 与 rail 都被接管，这里是唯一显性入口。 */}
               <div className="side-search-row">
                 <input id="search-input" type="search" placeholder="搜索" aria-label="搜索连接" />
-                <button type="button" className="icon-btn" id="btn-new-connection" aria-label="新建连接">＋<span className="side-new-label">新建连接</span></button>
+                <button type="button" className="icon-btn" id="btn-new-connection" aria-label="新建连接">
+                  <span dangerouslySetInnerHTML={{ __html: icon('plus', { size: 16 }) }} />
+                  <span className="side-new-label">新建连接</span>
+                </button>
               </div>
               <div className="sel-bar" id="sel-bar" hidden></div>
             </div>
@@ -66,10 +69,10 @@ function AppSkeleton() {
 
           <div className="workspace">
             <div className="view-chip" id="view-chip" hidden>
-              <button className="icon-btn" id="btn-view-back" title="返回终端" aria-label="返回终端">←</button>
+              <button className="icon-btn" id="btn-view-back" title="返回终端" aria-label="返回终端" dangerouslySetInnerHTML={{ __html: icon('back', { size: 15 }) }} />
               <span id="view-chip-label">视图</span>
               <div className="spacer"></div>
-              <button className="icon-btn" id="btn-view-close" title="关闭视图" aria-label="关闭">×</button>
+              <button className="icon-btn" id="btn-view-close" title="关闭视图" aria-label="关闭" dangerouslySetInnerHTML={{ __html: icon('close', { size: 15 }) }} />
             </div>
 
             <section className="panel active" id="panel-term">
@@ -100,8 +103,8 @@ function AppSkeleton() {
             <section className="panel" id="panel-sftp">
               <div className="sftp-toolbar">
                 <input id="sftp-path" type="text" placeholder="路径" aria-label="远程路径" />
-                <button className="icon-btn" id="btn-sftp-up" title="上一级" aria-label="上一级">↑</button>
-                <button className="icon-btn" id="btn-sftp-refresh" title="刷新" aria-label="刷新">↻</button>
+                <button className="icon-btn" id="btn-sftp-up" title="上一级" aria-label="上一级" dangerouslySetInnerHTML={{ __html: icon('chevronUp', { size: 15 }) }} />
+                <button className="icon-btn" id="btn-sftp-refresh" title="刷新" aria-label="刷新" dangerouslySetInnerHTML={{ __html: icon('refresh', { size: 15 }) }} />
                 <button className="icon-btn" id="btn-sftp-more" title="更多" aria-label="更多" dangerouslySetInnerHTML={{ __html: icon('more', { size: 15 }) }} />
               </div>
               <div className="sftp-meta" id="sftp-meta"></div>
@@ -119,7 +122,7 @@ function AppSkeleton() {
               <button data-tab="history" className="active" role="tab">历史</button>
               <button data-tab="snippets" role="tab">常用</button>
             </div>
-            <button className="icon-btn" id="btn-drawer-close" title="关闭" aria-label="关闭">×</button>
+            <button className="icon-btn" id="btn-drawer-close" title="关闭" aria-label="关闭" dangerouslySetInnerHTML={{ __html: icon('close', { size: 15 }) }} />
           </div>
           <div className="drawer-tools">
             <input id="right-search" type="search" placeholder="过滤" aria-label="过滤" />
@@ -146,13 +149,13 @@ function AppSkeleton() {
         <div className="modal">
           <div className="modal-head">
             <h2 id="form-title">新建连接</h2>
-            <button className="icon-btn" id="btn-form-cancel" title="关闭" aria-label="关闭">✕</button>
+            <button className="icon-btn" id="btn-form-cancel" title="关闭" aria-label="关闭" dangerouslySetInnerHTML={{ __html: icon('close', { size: 15 }) }} />
           </div>
           <div className="modal-body">
             <div className="form-error" id="f-form-error"></div>
             <div className="form-grid">
               <label className="field">名称 *
-                <input id="f-name" type="text" placeholder="名称" />
+                <input id="f-name" type="text" placeholder="如 生产网关" />
               </label>
               <label className="field">环境
                 <select id="f-env" aria-label="环境" defaultValue="dev">
@@ -236,7 +239,7 @@ function AppSkeleton() {
                   </div>
                 </div>
                 <label className="field span2">标签（逗号分隔）<input id="f-tags" type="text" placeholder="production, api" /></label>
-                <label className="field span2">备注<textarea id="f-note" placeholder="备注"></textarea></label>
+                <label className="field span2">备注<textarea id="f-note" placeholder="这台机器的用途、登录注意事项"></textarea></label>
                 <label className="connection-favorite span2"><input id="f-favorite" type="checkbox" /> 收藏连接</label>
               </div>
             </details>

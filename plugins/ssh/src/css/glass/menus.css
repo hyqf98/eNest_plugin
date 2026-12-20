@@ -1,0 +1,27 @@
+/*
+ * glass/menus.css — 右键菜单与浮层材质。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 浮层：菜单 / 抽屉 / 对话框 ───────────────────────────── */
+
+.ctx-menu {
+  min-width: 188px;
+  padding: 6px;
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius-lg);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--ssh-glass-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--ssh-glass-border);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+.ctx-item {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--ssh-radius-xs);
+  font-size: 13px;
+}
+.ctx-item:hover { background: color-mix(in srgb, var(--ssh-accent) 11%, transparent); color: var(--ssh-accent-ink); }
+.ctx-item.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.ctx-sep { margin: 5px 8px; background: var(--ssh-line); }

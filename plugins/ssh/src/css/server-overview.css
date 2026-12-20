@@ -250,7 +250,18 @@
 .sov-card.has-note .sov-note { opacity: 1; }
 .sov-card.is-failed .sov-note { color: var(--danger); }
 .sov-card.is-stale .sov-note { color: var(--warn); }
-.sov-card[data-state='manual'] .sov-note { color: var(--accent); }
+/* 「待登录」是常态而非异常：用中性色 + 前置圆点，和告警的暖色区分开。 */
+.sov-card[data-state='manual'] .sov-note { color: var(--text-3); }
+.sov-card[data-state='manual'] .sov-note::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
 
 .sov-sentinel { flex: none; padding: 10px 0 4px; text-align: center; color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); }
 .sov-sentinel:empty { display: none; }

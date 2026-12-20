@@ -1,0 +1,35 @@
+/*
+ * glass/drawer.css — 历史与常用抽屉。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* 抽屉沿用玻璃卡语言，浮在侧栏之上。 */
+.app[data-workbench] .drawer {
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 22%, transparent), transparent 46%),
+    var(--ssh-glass-strong);
+  box-shadow: var(--ssh-glass-shadow);
+  backdrop-filter: blur(30px) saturate(185%);
+  -webkit-backdrop-filter: blur(30px) saturate(185%);
+}
+.app[data-workbench] .drawer-tabs button { border-radius: var(--ssh-radius-xs); font-size: 11px; }
+.app[data-workbench] .drawer-tabs button.active {
+  color: var(--ssh-accent-ink);
+  background: color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+}
+.app[data-workbench] .drawer-head .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--ssh-radius-xs);
+  color: var(--text-3, #7c8698);
+}
+.app[data-workbench] .drawer-head .icon-btn:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.app[data-workbench] .drawer-head .icon-btn svg { display: block; }
+.app[data-workbench] .hist-item,
+.app[data-workbench] .snip-item { border-radius: var(--ssh-radius-sm); padding: 9px 10px; }
+.app[data-workbench] .hist-item:hover,
+.app[data-workbench] .snip-item:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }

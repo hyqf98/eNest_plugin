@@ -95,7 +95,9 @@ export function updateSecretState(auth) {
   const stateEl = $(field + '-secret-state'), hint = $(field + '-secret-hint')
   const profile = state.formProfileId ? store.findProfile(state.formProfileId) : null
   const saved = !!profile?.secretRef && (profile.authType || 'password') === auth
-  hint.textContent = saved ? `${label}已保存，留空保留` : `未保存${label}`
+  // 新建连接时没有已存凭据，「未保存密码」是句废话；只有编辑已有连接才提示留空保留。
+  hint.textContent = saved ? `${label}已保存，留空保留` : ''
+  stateEl.hidden = !saved
   stateEl.querySelector('button')?.remove()
   if (!saved) return
   const clear = document.createElement('button')

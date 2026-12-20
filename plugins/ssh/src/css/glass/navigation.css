@@ -1,0 +1,159 @@
+/*
+ * glass/navigation.css — 工具轨与连接列表。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 左侧工具轨 ───────────────────────────────────────────── */
+
+/* 侧栏整列是一张玻璃卡：轨道与连接列表共用同一张面，中间只用细线分隔。 */
+:root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar {
+  border-radius: var(--ssh-radius);
+  border: 1px solid var(--ssh-glass-border);
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--ssh-glass-1);
+  box-shadow: var(--ssh-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+}
+:root:not([data-launch-mode="quick"]) .app[data-workbench] .side-rail {
+  z-index: 52;
+  gap: 5px;
+  padding: 10px 0 8px;
+  border-right: 1px solid var(--ssh-line);
+  background: color-mix(in srgb, var(--surface) 18%, transparent);
+}
+:root:not([data-launch-mode="quick"]) .app[data-workbench] .side-body {
+  grid-column: 2;
+  min-width: 0;
+  padding: 12px 10px 10px;
+  background: transparent;
+}
+/* 侧栏收起后只剩工具轨一张窄卡，连接列不再留位。 */
+:root:not([data-launch-mode="quick"]) .app[data-workbench]:is(.side-collapsed, [data-compact-navigation="true"]) > .sidebar {
+  grid-template-columns: var(--ssh-rail);
+}
+:root:not([data-launch-mode="quick"]) .app[data-workbench]:is(.side-collapsed, [data-compact-navigation="true"]) .side-body {
+  display: none;
+}
+
+.app[data-workbench] .rail-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--ssh-radius-sm);
+  color: var(--text-2, #586276);
+  transition: color 160ms ease, background 160ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 180ms ease;
+}
+.app[data-workbench] .rail-btn:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  color: var(--text);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.24), transparent 52%),
+    color-mix(in srgb, var(--surface) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46);
+}
+.app[data-workbench] .rail-btn:active:where(:not(:disabled, [aria-disabled="true"])) { transform: scale(0.94); }
+.app[data-workbench] .rail-btn.active {
+  color: #ffffff;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
+    var(--ssh-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+.app[data-workbench] .rail-btn svg { width: 19px; height: 19px; }
+
+/* 连接搜索行：玻璃字段档，新建钮与输入框同高。 */
+.app[data-workbench] .side-tools { padding: 0 2px 12px; }
+.app[data-workbench] .side-search-row input {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-field-radius);
+  background: var(--ssh-field-bg);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: var(--ssh-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.app[data-workbench] .side-search-row input::placeholder { color: var(--text-3, #7c8698); }
+.app[data-workbench] .side-search-row input:hover { border-color: var(--ssh-field-border-hover); background: var(--ssh-field-bg-hover); }
+.app[data-workbench] .side-search-row input:focus-visible {
+  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
+  background: var(--ssh-field-bg-focus);
+  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+}
+.app[data-workbench] .side-search-row .icon-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-field-radius);
+  background: var(--ssh-field-bg);
+  color: var(--text-2, #586276);
+  box-shadow: var(--ssh-field-shadow);
+  font-size: 11px;
+}
+.app[data-workbench] .side-search-row .icon-btn svg { flex: none; display: block; }
+.app[data-workbench] .side-search-row .icon-btn .side-new-label {
+  font-weight: var(--ssh-weight-medium);
+  white-space: nowrap;
+}
+.app[data-workbench] .side-search-row .icon-btn:hover {
+  color: var(--ssh-accent-ink);
+  border-color: color-mix(in srgb, var(--ssh-accent) 32%, var(--ssh-glass-border));
+  background: color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
+}
+
+/* 分组标题：小号灰字 + 计数胶囊。 */
+.app[data-workbench] .group-row {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--ssh-radius-xs);
+  color: var(--text-3, #7c8698);
+  font-size: 11px;
+  font-weight: var(--ssh-weight-semibold);
+}
+.app[data-workbench] .group-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text-2, #586276); }
+.app[data-workbench] .group-row.selected { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.app[data-workbench] .group-dot { display: none; }
+.app[data-workbench] .group-row .twisty { width: 14px; font-size: 10px; color: var(--text-3, #7c8698); }
+.app[data-workbench] .group-row .g-count {
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ssh-radius-pill);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-3, #7c8698);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 连接卡片：扁平行，选中用强调底 + 左侧光条。 */
+.app[data-workbench] .profile-card {
+  margin: 2px 0;
+  padding: 8px 9px;
+  border-radius: var(--ssh-radius-sm);
+  transition: background 140ms ease, box-shadow 180ms ease;
+}
+.app[data-workbench] .profile-card:hover { background: color-mix(in srgb, var(--surface) 52%, transparent); }
+.app[data-workbench] .profile-card.selected {
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 32%, transparent), transparent 52%),
+    color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
+  box-shadow: inset 3px 0 0 var(--ssh-accent), 0 6px 18px color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+}
+.app[data-workbench] .profile-card .row1 { font-size: 13px; font-weight: var(--ssh-weight-semibold); }
+.app[data-workbench] .profile-card .host { font-size: 11px; color: var(--text-3, #7c8698); }
+.app[data-workbench] .badge {
+  padding: 2px 6px;
+  border-radius: var(--ssh-radius-pill);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: 10px;
+  font-weight: var(--ssh-weight-semibold);
+}

@@ -1,0 +1,56 @@
+/*
+ * glass/motion.css — 动效与无障碍降级。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 动效与无障碍降级 ─────────────────────────────────────── */
+
+@keyframes sshSheetIn {
+  from { opacity: 0; transform: translateX(24px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+html[data-transparency="opaque"] :is(.side-rail, .side-body, .session-tabs, .wb-session-context, .workspace, .wb-statusbar, .wb-right, .modal, .ctx-menu, .drawer) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-transparency="opaque"] .modal-root { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-paper]) {
+    --ssh-glass-1: var(--surface, #ffffff);
+    --ssh-glass-2: var(--surface-2, #f6f8fb);
+    --ssh-glass-strong: var(--surface, #ffffff);
+    --ssh-glass-border: var(--border, #d5dae4);
+  }
+  :is(.side-rail, .side-body, .session-tabs, .wb-session-context, .workspace, .wb-statusbar, .wb-right, .modal, .ctx-menu, .drawer) {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+html[data-anim="low"] #app *,
+html[data-anim="low"] #app *::before,
+html[data-anim="low"] #app *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* 按压反馈：所有可点的小控件按下时轻微缩小，松手回弹。苹果控件的标配手感。 */
+.app[data-workbench] :is(.icon-btn, .btn, .wb-icon-action, .wb-tool-tabs button, .wb-tool-toolbar button):active:not(:disabled) {
+  transform: scale(0.94);
+}
+.modal :is(.btn, .icon-btn):active:not(:disabled) { transform: scale(0.96); }
+.ctx-menu .ctx-item:active:not(:disabled) { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  #app *,
+  #app *::before,
+  #app *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+html[data-contrast="high"] :is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ssh-accent) !important;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .app[data-workbench] :is(.rail-btn.active, .session-tab.active, .profile-card.selected, .wb-file-row.selected) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

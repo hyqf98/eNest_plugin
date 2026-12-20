@@ -51,7 +51,7 @@ import { sshLaunchIndex } from './launch-index.js'
   const defaultUi = () => ({
     collapsedGroups: {},
     fontSize: 13,
-    paper: 'auto', // auto | paper | cream | dark | board（纸感手绘主题）
+    paper: 'glass', // glass（苹果玻璃拟态） | paper | cream | dark | board（纸感手绘主题）
     selectCopy: true,
     recordHistory: true,
     search: '',

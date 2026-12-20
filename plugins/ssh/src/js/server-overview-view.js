@@ -195,7 +195,9 @@ export function createServerOverviewView(root, { thresholds, onTerminal, onSigni
     const list = root.querySelector('.sov-list')
     if (!list) return
     const order = next.map(row => row.profileId)
-    const sameSet = order.length === cards.size && order.every(id => cards.has(id))
+    // 集合与顺序都要一致才能复用旧卡：只比长度会让「3 台变 5 台」这种情况复用旧的 3 张卡，
+    // 后两台永远渲染不出来。顺序变了也要重建，否则拖动排序后卡片不跟手。
+    const sameSet = order.length === cards.size && order.every((id, index) => cards.get(id) === list.children[index])
     if (!sameSet) {
       const keep = new Map()
       for (const row of next) {

@@ -5,8 +5,9 @@
  * 页面节点挂在 .main 下，由 index 的 changeView 负责隐藏；本模块只管渲染与表单提交。
  */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
+import { createPaperChoices } from '@enest/plugin-kit/paper-settings'
 import { icon } from '../icons.js'
-import { PAPER_OPTIONS, applyPaper, normalizePaper } from '../paper-theme.js'
+import { PAPER_CHOICES, applyPaper, normalizePaper } from '../paper-theme.js'
 import { renderHighlightSettings } from '../highlightSettings.js'
 import { renderCompletionSettings } from '../completionSettings.js'
 import { renderPackLibrary } from '../packs/page.js'
@@ -39,13 +40,12 @@ export function createSettings(ctx) {
       section = next; navigation.setView(next === 'library' ? 'library' : 'settings'); page.querySelectorAll('[data-section]').forEach(button => button.classList.toggle('active', button.dataset.section === next))
       if (next === 'appearance') {
         const paper = normalizePaper(store.state.ui.paper)
-        content.innerHTML = `<h2>界面主题</h2><div class="wb-theme-options" role="group" aria-label="纸面界面主题">${PAPER_OPTIONS.map((item) => `<button type="button" class="wb-theme-option" data-paper-option="${item.id}" aria-pressed="${paper === item.id}"><span class="wb-theme-swatch" aria-hidden="true">${item.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><strong>${item.label}</strong></button>`).join('')}</div><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随 eNest 主题配色</label></form>`
-        content.querySelectorAll('[data-paper-option]').forEach((button) => button.onclick = () => {
-          const next2 = normalizePaper(button.dataset.paperOption)
+        content.innerHTML = `<h2>界面主题</h2><form class="wb-settings-form"><label class="wb-follow-theme"><input type="checkbox" name="followShellTheme" ${bridge.followShellTheme ? 'checked' : ''}>跟随 eNest 主题配色</label></form>`
+        content.querySelector('h2').after(createPaperChoices({ options: PAPER_CHOICES, value: paper, onChange: value => {
+          const next2 = normalizePaper(value)
           store.setUi({ paper: next2 }, true)
           applyPaper(next2)
-          content.querySelectorAll('[data-paper-option]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
-        })
+        } }))
         const followBox = content.querySelector('input[name="followShellTheme"]')
         if (followBox) followBox.onchange = () => { void bridge.setFollowShellThemePref?.(followBox.checked) }
       }

@@ -1,0 +1,129 @@
+/*
+ * glass/tokens.css — 令牌与深色/高对比/不透明降级。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 令牌 ─────────────────────────────────────────────────── */
+
+:root {
+  --ssh-glass-font: var(--wb-ui-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif);
+  --ssh-glass-mono: var(--wb-mono-font, "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace);
+  --ssh-accent: var(--accent, #1a1f2e);
+  --ssh-accent-ink: color-mix(in srgb, var(--ssh-accent) 82%, var(--text, #101521));
+  --ssh-line: color-mix(in srgb, var(--text, #101521) 9%, transparent);
+  --ssh-line-strong: color-mix(in srgb, var(--text, #101521) 17%, transparent);
+  --ssh-glass-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
+  --ssh-glass-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  --ssh-glass-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
+  --ssh-glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+  --ssh-glass-shadow:
+    0 10px 28px color-mix(in srgb, var(--text, #101521) 9%, transparent),
+    0 2px 6px color-mix(in srgb, var(--text, #101521) 4%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 92%, transparent);
+  --ssh-glass-soft:
+    0 8px 22px color-mix(in srgb, var(--text, #101521) 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  --ssh-field-bg: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
+  --ssh-field-bg-hover: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+  --ssh-field-bg-focus: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
+  --ssh-field-border: color-mix(in srgb, var(--text, #101521) 11%, transparent);
+  --ssh-field-border-hover: color-mix(in srgb, var(--text, #101521) 19%, transparent);
+  --ssh-field-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--text, #101521) 4%, transparent);
+  --ssh-field-ring: 0 0 0 3px color-mix(in srgb, var(--ssh-accent) 16%, transparent);
+  /* 圆角遵循同心规则：内层圆角 = 外层圆角 - 两者间距，这样两条曲线始终平行。
+     画布留白 12px，卡片 22px → 卡内一级表面 10px、控件 8px；
+     弹窗 20px、内边距 16px → 弹窗内表面 6px、控件 6px。 */
+  --ssh-radius-xl: 22px;
+  --ssh-radius-lg: 20px;
+  --ssh-radius: 22px;
+  --ssh-radius-md: 14px;
+  --ssh-radius-sm: 10px;
+  --ssh-radius-xs: 8px;
+  --ssh-radius-2xs: 6px;
+  --ssh-radius-3xs: 4px;
+  --ssh-radius-pill: 999px;
+  --ssh-field-radius: 10px;
+  --ssh-field-radius-sm: 8px;
+  /* 弹窗内的控件与内表面：外框 20px 减去 16px 内边距后取整为 6px。 */
+  --ssh-dialog-field-radius: 6px;
+  --ssh-dialog-inner-radius: 6px;
+  /* 字重只保留苹果的四档，不再出现 550/560/620/640/650/660/680 这些中间值。 */
+  --ssh-weight-regular: 400;
+  --ssh-weight-medium: 500;
+  --ssh-weight-semibold: 600;
+  --ssh-weight-bold: 700;
+  /* 字号按 macOS 文本样式：正文 13、说明 11、辅助 10、标题 15/20。 */
+  --ssh-text-xs: 10px;
+  --ssh-text-sm: 11px;
+  --ssh-text-base: 13px;
+  --ssh-text-md: 15px;
+  --ssh-text-lg: 20px;
+  --ssh-content-bg: color-mix(in srgb, var(--surface, #ffffff) 93%, var(--bg, #f5f7fb));
+  --ssh-row-hover: color-mix(in srgb, var(--text, #101521) 4.5%, transparent);
+  --ssh-row-selected: color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+  --ssh-ambient-a: color-mix(in oklab, var(--ssh-accent) 42%, #6ca7ff);
+  --ssh-ambient-b: color-mix(in oklab, var(--ssh-accent) 36%, #56c9c8);
+  --ssh-ambient-c: color-mix(in oklab, var(--ssh-accent) 42%, #a58bff);
+}
+
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --ssh-glass-1: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
+  --ssh-glass-2: color-mix(in srgb, var(--surface, #131823) 60%, transparent);
+  --ssh-glass-strong: color-mix(in srgb, var(--surface, #131823) 90%, transparent);
+  --ssh-glass-border: color-mix(in srgb, #ffffff 14%, transparent);
+  --ssh-glass-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.36),
+    0 3px 10px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --ssh-glass-soft:
+    0 10px 26px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --ssh-field-bg: color-mix(in srgb, var(--surface, #131823) 72%, transparent);
+  --ssh-field-bg-hover: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
+  --ssh-field-bg-focus: color-mix(in srgb, var(--surface, #131823) 94%, transparent);
+  --ssh-field-border: color-mix(in srgb, #ffffff 15%, transparent);
+  --ssh-field-border-hover: color-mix(in srgb, #ffffff 24%, transparent);
+  --ssh-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --ssh-content-bg: color-mix(in srgb, var(--surface, #131823) 94%, #0b0f17);
+}
+
+html[data-contrast="high"] {
+  --ssh-line: color-mix(in srgb, var(--text, #101521) 34%, transparent);
+  --ssh-line-strong: color-mix(in srgb, var(--text, #101521) 56%, transparent);
+  --ssh-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
+}
+html[data-transparency="opaque"] {
+  --ssh-glass-1: var(--surface, #ffffff);
+  --ssh-glass-2: var(--surface-2, #f6f8fb);
+  --ssh-glass-strong: var(--surface, #ffffff);
+  --ssh-glass-border: var(--border, #d5dae4);
+}
+
+:root:not([data-paper]) #app {
+  --wb-ui-font: var(--ssh-glass-font);
+  --wb-mono-font: var(--ssh-glass-mono);
+  --wb-rule: var(--ssh-line);
+  --wb-field-border: var(--ssh-line-strong);
+  --wb-selection: var(--ssh-row-selected);
+  --wb-row-hover: var(--ssh-row-hover);
+  --wb-button-radius: 10px;
+  --wb-button-bg: color-mix(in srgb, var(--surface) 62%, transparent);
+  --wb-button-border: var(--ssh-line-strong);
+  --wb-button-hover: color-mix(in srgb, var(--surface) 82%, transparent);
+  --wb-card-radius: 16px;
+  --wb-card-nav: color-mix(in srgb, var(--surface) 42%, transparent);
+  --wb-card-shadow: var(--ssh-glass-soft);
+  --wb-frame-gap: 10px;
+  --wb-frame-inset: 0px;
+  --wb-frame-canvas: transparent;
+  --wb-toolrail-width: 44px;
+  --wb-toolrail-control: 34px;
+}
+#app {
+  --appearance-control-radius: var(--ssh-field-radius);
+  --appearance-card-radius: var(--ssh-radius);
+  --appearance-panel-radius: var(--ssh-radius);
+  --appearance-border-width: 1px;
+}

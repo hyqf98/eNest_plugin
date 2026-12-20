@@ -197,7 +197,10 @@ export function renderSessionTabs() {
   }
   // 分屏命令作用于活动会话：没有会话时不渲染，避免空态留下一条只有分屏按钮的空白条。
   if (sessions.size) html += sessionActionsHtml(chromeActions.canMergeTerminalSplit())
-  el.innerHTML = html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
+  // 空会话时标签条只剩「新增终端」一个按钮：换成带说明的居中入口，避免整条玻璃卡只放一枚加号。
+  el.innerHTML = sessions.size
+    ? html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
+    : '<div class="wb-tabs-empty"><button type="button" class="wb-add-terminal wb-add-terminal-hero" data-add-terminal aria-label="新增终端" title="新增终端"><span class="wb-add-terminal-plus" aria-hidden="true">＋</span><span><strong>新建终端</strong><small>本机终端或已保存的 SSH 连接</small></span></button></div>'
   el.querySelectorAll('[data-tab]').forEach(tab => {
     tab.onkeydown = event => {
       if (event.target !== tab) return

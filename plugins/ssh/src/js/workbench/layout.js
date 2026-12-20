@@ -95,8 +95,9 @@ export function createWorkbenchLayout(deps) {
   dock.style.height = `${store.state.ui.dockHeight || 260}px`
   const rightResize = document.createElement('div'); rightResize.className = 'wb-right-resize'; right.append(rightResize)
   rightResize.setAttribute('aria-label', '右侧工作列宽度')
-  const rightWidth = Math.min(560, Math.max(260, Number(store.state.ui.filesWidth) || 360))
-  bindDockResize(rightResize, right, { axis: 'x', min: 260, max: 560, invert: true, onChange: width => { store.setUi({ filesWidth: width }); deps.onRightResized() } })
+  // 320px 起：资源卡 2×2 排布下每格 160px，再窄就装不下「标签 / 数值 / 说明」三行。
+  const rightWidth = Math.min(560, Math.max(320, Number(store.state.ui.filesWidth) || 380))
+  bindDockResize(rightResize, right, { axis: 'x', min: 320, max: 560, invert: true, onChange: width => { store.setUi({ filesWidth: width }); deps.onRightResized() } })
   right.style.width = `${rightWidth}px`
   const editorPane = document.createElement('section'); editorPane.className = 'wb-editor-pane'; editorPane.setAttribute('aria-label','文件预览和编辑'); right.append(editorPane)
   const resumeButton=document.createElement('button');resumeButton.type='button';resumeButton.className='wb-resume-files';resumeButton.hidden=true;filesElement.before(resumeButton)

@@ -1,0 +1,166 @@
+/*
+ * glass/forms.css — 对话框、表单控件、自绘下拉与折叠块。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* 连接表单 / 确认 / 输入弹窗：大圆角玻璃面，底衬轻微模糊。 */
+.modal-root {
+  background: color-mix(in srgb, var(--scrim) 24%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal {
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius-lg);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 44%),
+    var(--ssh-glass-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 22%, transparent), inset 0 1px 0 var(--ssh-glass-border);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+}
+.modal-head {
+  min-height: 50px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--ssh-line);
+}
+.modal-head h2 { font-size: 15px; font-weight: var(--ssh-weight-semibold); letter-spacing: -0.01em; }
+.modal-body { padding: 14px 16px; gap: 10px; }
+.modal-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--ssh-line);
+  background: transparent;
+}
+.modal :is(.modal-head .icon-btn, .modal-foot .btn, .input-row .btn, .cs-trigger, .color-trigger) { min-height: 34px; }
+.modal-foot .btn.primary,
+.modal .btn.primary {
+  color: var(--accent-contrast, #ffffff);
+  border-color: color-mix(in srgb, var(--ssh-accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--ssh-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.modal-foot .btn.ghost {
+  border: 1px solid var(--ssh-line);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  color: var(--text-2, #586276);
+}
+/* 自绘下拉与颜色选择触发器：与原生输入同档，半透明底 + 细描边 + 内高光。 */
+.modal :is(.cs-trigger, .color-trigger, .pk-select-trigger) {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-field-radius);
+  background: var(--ssh-field-bg);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: var(--ssh-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.modal :is(.cs-trigger, .color-trigger, .pk-select-trigger):hover {
+  border-color: var(--ssh-field-border-hover);
+  background: var(--ssh-field-bg-hover);
+}
+.modal :is(.cs-trigger, .color-trigger, .pk-select-trigger):is(:focus-visible, .open) {
+  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
+  background: var(--ssh-field-bg-focus);
+  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+}
+.modal .cs-trigger .cs-label { font-size: 13px; }
+.modal .cs-trigger .cs-caret { color: var(--text-3); font-size: 10px; }
+/* 自绘下拉面板与颜色面板：玻璃浮层。 */
+:is(.cs-dropdown, .color-pop) {
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-dialog-inner-radius);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--ssh-glass-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--ssh-glass-border);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+.cs-option {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--ssh-dialog-field-radius);
+  font-size: 13px;
+}
+.cs-option:hover { background: color-mix(in srgb, var(--ssh-accent) 10%, transparent); color: var(--ssh-accent-ink); }
+.cs-option.selected {
+  color: var(--ssh-accent-ink);
+  background: color-mix(in srgb, var(--ssh-accent) 12%, transparent);
+}
+.color-pop { padding: 12px; border-radius: var(--ssh-dialog-inner-radius); }
+.color-wheel canvas { box-shadow: 0 0 0 1px var(--ssh-line-strong), 0 8px 20px color-mix(in srgb, var(--text) 12%, transparent); }
+.color-chip { border-radius: var(--ssh-radius-2xs); border-color: var(--ssh-line-strong); background: var(--ssh-glass-2); }
+
+/* 统一苹果风输入：半透明底、细描边、内高光、聚焦柔光环。 */
+:is(#app, .modal, .ctx-menu, .drawer) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+):not(.nav-search):not(.wb-code-fallback):not(.pk-select-native) {
+  min-height: 34px;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-field-radius);
+  background: var(--ssh-field-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  box-shadow: var(--ssh-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+:is(#app, .modal, .ctx-menu, .drawer) textarea { min-height: 64px; padding: 8px 11px; line-height: 1.55; }
+:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):hover:not(:disabled):not(.wb-code-fallback) {
+  border-color: var(--ssh-field-border-hover);
+  background: var(--ssh-field-bg-hover);
+}
+:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):focus-visible:not(.wb-code-fallback) {
+  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
+  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+  background: var(--ssh-field-bg-focus);
+}
+:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--danger, #c62d43) 64%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #c62d43) 14%, transparent), var(--ssh-field-shadow);
+}
+:is(#app, .modal, .ctx-menu, .drawer) input::placeholder,
+:is(#app, .modal, .ctx-menu, .drawer) textarea::placeholder { color: var(--text-3, #7c8698); opacity: 1; }
+/* 表单字段标签：小号灰字，与输入框留 5px 呼吸。 */
+.modal label.field,
+.modal .field { gap: 5px; color: var(--text-2, #586276); font-size: 11px; font-weight: var(--ssh-weight-medium); }
+.modal .field-lbl { color: var(--text-2, #586276); font-size: 11px; font-weight: var(--ssh-weight-medium); }
+/* 高级选项折叠块：标题行轻强调，展开后内容与上方留 10px。 */
+.modal .adv-block {
+  padding-top: 2px;
+  border-top: 1px solid var(--ssh-line);
+}
+.modal .adv-block > summary {
+  min-height: 32px;
+  padding: 6px 0;
+  color: var(--text-2, #586276);
+  font-size: 11px;
+  font-weight: var(--ssh-weight-semibold);
+  list-style: none;
+}
+.modal .adv-block > summary::before { content: "▸"; color: var(--text-3); }
+.modal .adv-block[open] > summary::before { content: "▾"; }
+.modal .adv-grid { padding-bottom: 12px; }
+/* 认证区与表单错误提示：直接落在玻璃面上，用细描边区分。 */
+.modal .connection-auth {
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ssh-line);
+}
+.modal .form-error {
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
+  border-radius: var(--ssh-dialog-field-radius);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 11px;
+}
+/* 表单底部：测试连接靠左、保存靠右，中间用分隔线收口。 */
+.modal .modal-foot { gap: 8px; }
+.modal .modal-foot .btn { min-height: 34px; padding-inline: 14px; }
+.modal #btn-form-test { margin-inline-end: auto; }

@@ -1,29 +1,25 @@
 /**
  * paper-theme.js — 纸感手绘主题（与 database 插件同构，移植自 ai-canvas/src/js/theme.mjs）。
- * paper 偏好：auto | paper | cream | dark | board；auto 解析为浅色纸白纸/深色深纸。
- * 把解析结果写到 <html data-paper> 与 .app[data-paper]（CSS 令牌桥双挂点），
- * 并订阅系统明暗与宿主 data-theme 翻转。偏好持久化走 state.ui.paper（'ssh.ui' 键）。
+ * paper 偏好：glass | paper | cream | dark | board。glass 是默认的苹果玻璃拟态，
+ * 不写 data-paper，由 css/glass.css 接管；其余纸面把结果写到 <html data-paper> 与 .app[data-paper]。
+ * 偏好持久化走 state.ui.paper（'ssh.ui' 键）。
  */
 
-export const PAPER_OPTIONS = [
-  { id: 'auto', label: '跟随明暗', swatch: ['#f7f3e8', '#26231e'] },
-  { id: 'paper', label: '白纸', swatch: ['#f7f3e8', '#fffdf6', '#a61e1e'] },
-  { id: 'cream', label: '米黄', swatch: ['#f3e9d2', '#faf3e0', '#b0431f'] },
-  { id: 'dark', label: '深色', swatch: ['#26231e', '#302c25', '#e0705c'] },
-  { id: 'board', label: '黑板', swatch: ['#2c3a2f', '#344537', '#e8937a'] }
+export const PAPER_CHOICES = [
+  { id: 'glass', label: '玻璃', desc: '半透明卡片与背景模糊，跟随明暗' },
+  { id: 'paper', label: '白纸', desc: '白底与雾灰侧栏，石板蓝强调色' },
+  { id: 'cream', label: '米黄', desc: '象牙白底与沙色侧栏，栗棕强调色' },
+  { id: 'dark', label: '深色', desc: '石墨灰底，浅蓝强调色' },
+  { id: 'board', label: '黑板', desc: '深绿底，鼠尾草绿强调色' }
 ]
 
 export function normalizePaper(value) {
-  return PAPER_OPTIONS.some((option) => option.id === value) ? value : 'auto'
+  return PAPER_CHOICES.some((option) => option.id === value) ? value : 'glass'
 }
 
-/** 把 auto 解析成具体纸面；宿主 data-theme 优先，其次系统偏好。 */
+/** 把 glass 归一为「无纸面」：不写 data-paper，让玻璃层接管；其余纸面照常落属性。 */
 export function resolvePaper(paper) {
-  if (paper !== 'auto') return paper
-  const host = document.documentElement.dataset.theme || document.documentElement.dataset.scheme
-  if (host === 'dark') return 'dark'
-  if (host === 'light') return 'paper'
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper'
+  return paper === 'glass' ? '' : paper
 }
 
 /**
@@ -34,15 +30,18 @@ export function resolvePaper(paper) {
 export function applyPaper(paper) {
   const resolved = resolvePaper(paper)
   const root = document.documentElement
-  const changed = root.dataset.paper !== resolved || root.dataset.paperPref !== paper
+  const previous = root.dataset.paper ?? ''
+  const changed = previous !== resolved || root.dataset.paperPref !== paper
   if (changed) {
-    root.dataset.paper = resolved
+    if (resolved) root.dataset.paper = resolved
+    else delete root.dataset.paper
     root.dataset.paperPref = paper
   }
   let appsChanged = false
   for (const app of document.querySelectorAll('.app')) {
-    if (app.dataset.paper === resolved && app.dataset.paperPref === paper) continue
-    app.dataset.paper = resolved
+    if ((app.dataset.paper ?? '') === resolved && app.dataset.paperPref === paper) continue
+    if (resolved) app.dataset.paper = resolved
+    else delete app.dataset.paper
     app.dataset.paperPref = paper
     appsChanged = true
   }
@@ -61,9 +60,9 @@ export function mountPaper(getPref) {
   return rootObserver
 }
 
-/** 订阅系统明暗 + 宿主 data-theme/scheme 翻转（仅 auto 偏好需要重解析）。 */
+/** 订阅系统明暗 + 宿主 data-theme/scheme 翻转；主题值固定，监听只为兼容旧偏好写法。 */
 export function watchPaperChanges(paper) {
-  const reapply = () => { if ((paper() ?? 'auto') === 'auto') applyPaper('auto') }
+  const reapply = () => applyPaper(normalizePaper(paper()))
   const scheme = window.matchMedia?.('(prefers-color-scheme: dark)')
   scheme?.addEventListener?.('change', reapply)
   const observer = new MutationObserver(reapply)

@@ -1,0 +1,224 @@
+/*
+ * glass/right-column.css — 文件面板、资源概览与工具坞。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 右侧工作列 ───────────────────────────────────────────── */
+
+/* 右列是悬浮玻璃面板：文件、资源与工具坞都在同一张卡里，不再左右分栏。 */
+.app[data-workbench] > .wb-right {
+  align-self: stretch;
+  container: ssh-right / inline-size;
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--ssh-glass-1);
+  box-shadow: var(--ssh-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  overflow: hidden;
+}
+.app[data-workbench][data-right-overlay="true"] > .wb-right {
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  border-radius: var(--ssh-radius);
+  box-shadow: -18px 0 60px rgba(15, 25, 45, 0.24), 0 22px 56px rgba(15, 25, 45, 0.18), inset 0 1px 0 var(--ssh-glass-border);
+  animation: sshSheetIn 260ms cubic-bezier(.18, .9, .24, 1.12) both;
+}
+/* 右列内的错误态与空态：直接落在玻璃面上，不再套白底块。 */
+.app[data-workbench] .wb-right :is(.wb-inline-error, .wb-empty) {
+  padding: 16px 14px;
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius-md);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  color: var(--text-2);
+}
+.app[data-workbench] .wb-right .wb-inline-error { color: var(--danger); }
+.app[data-workbench] .wb-right :is(.sov-empty, .pk-empty-state) { background: transparent; }
+.app[data-workbench] .wb-right .sov-list { padding: 0 10px 10px; }
+/* 资源概览采集失败：条内的说明与重试钮直接落在玻璃面上。 */
+.app[data-workbench] .wb-right .wb-resource-strip > :is(span, .wb-inline-error) {
+  background: transparent;
+  color: var(--text-3);
+}
+.app[data-workbench] .wb-right .wb-resource-strip .wb-inline-error {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.app[data-workbench] .wb-right-resize { width: var(--wb-frame-gap, 6px); }
+/* 资源概览：两列小卡改成贴面网格，分隔线极细。 */
+.app[data-workbench] .wb-right .wb-resource-strip {
+  gap: 1px;
+  background: var(--ssh-line);
+}
+.app[data-workbench] .wb-right .wb-resource-strip > button {
+  min-height: 62px;
+  padding: 9px 11px 10px;
+  align-content: center;
+  gap: 2px;
+  background: color-mix(in srgb, var(--surface) 36%, transparent);
+  transition: background 140ms ease;
+}
+.app[data-workbench] .wb-right .wb-resource-strip > button > span {
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.app[data-workbench] .wb-right .wb-resource-strip > button:hover { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.app[data-workbench] .wb-right .wb-resource-strip strong {
+  font-size: 15px;
+  font-weight: var(--ssh-weight-semibold);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.app[data-workbench] .wb-right .wb-resource-strip small {
+  color: var(--text-3, #7c8698);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+/* 右列窄于 360px 时说明文字放不下，只留标签和数值两行。 */
+@container (max-width: 360px) {
+  .app[data-workbench] .wb-right .wb-resource-strip small { display: none; }
+  .app[data-workbench] .wb-right .wb-resource-strip > button { min-height: 52px; }
+}
+
+/* 文件面板与工具坞之间不用粗分隔，整列共享一张玻璃面。 */
+.app[data-workbench] .wb-files { border-left: 0; background: transparent; }
+.app[data-workbench] .wb-pane-title,
+.app[data-workbench] .wb-file-path,
+.app[data-workbench] .wb-file-actions {
+  border-bottom: 1px solid var(--ssh-line);
+  background: transparent;
+}
+.app[data-workbench] .wb-pane-title strong { font-size: 13px; font-weight: var(--ssh-weight-semibold); }
+.app[data-workbench] .wb-pane-title span,
+.app[data-workbench] .wb-file-size,
+.app[data-workbench] .wb-file-time { color: var(--text-3, #7c8698); }
+.app[data-workbench] .wb-file-path input,
+.app[data-workbench] .wb-file-actions input,
+.app[data-workbench] .wb-tool-toolbar input {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-radius-xs);
+  background: var(--ssh-field-bg);
+  box-shadow: var(--ssh-field-shadow);
+  color: var(--text);
+  font: 12px/1.4 var(--ssh-glass-font);
+  outline: none;
+}
+.app[data-workbench] .wb-file-path input:focus-visible,
+.app[data-workbench] .wb-file-actions input:focus-visible,
+.app[data-workbench] .wb-tool-toolbar input:focus-visible {
+  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
+  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+}
+.app[data-workbench] .wb-file-row {
+  height: 31px;
+  border-radius: var(--ssh-radius-xs);
+  margin: 0 4px;
+  padding-left: calc(6px + var(--depth, 0) * 14px);
+  gap: 6px;
+}
+.app[data-workbench] .wb-file-expand {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: var(--ssh-radius-3xs);
+  color: var(--text-3);
+}
+.app[data-workbench] .wb-file-expand:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.app[data-workbench] .wb-file-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.app[data-workbench] .wb-file-name svg { flex: none; display: block; }
+/* 文件夹用强调色，普通文件用中性色：扫读时先看到目录结构。 */
+.app[data-workbench] .wb-file-name[data-file-kind="dir"] {
+  color: var(--text);
+  font-weight: var(--ssh-weight-medium);
+}
+.app[data-workbench] .wb-file-name[data-file-kind="dir"]::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  flex: none;
+  background: currentColor;
+  color: var(--ssh-accent-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.app[data-workbench] .wb-file-name:not([data-file-kind="dir"])::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  flex: none;
+  background: currentColor;
+  color: var(--text-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.app[data-workbench] .wb-file-size,
+.app[data-workbench] .wb-file-time {
+  font-size: 10px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.app[data-workbench] .wb-file-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.app[data-workbench] .wb-file-row.selected {
+  background: var(--ssh-row-selected);
+  color: var(--text);
+  box-shadow: inset 2px 0 var(--ssh-accent);
+}
+.app[data-workbench] .wb-dock { border-top: 1px solid var(--ssh-line); background: transparent; }
+.app[data-workbench] .wb-tool-tabs {
+  min-height: 0;
+  padding: 8px 10px;
+  gap: 4px;
+  border-bottom: 1px solid var(--ssh-line);
+}
+.app[data-workbench] .wb-tool-tabs nav {
+  flex-wrap: wrap;
+  gap: 3px;
+  overflow: visible;
+}
+.app[data-workbench] .wb-tool-tabs button {
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: var(--ssh-radius-xs);
+  color: var(--text-2, #586276);
+  font-size: 10px;
+  line-height: 1.3;
+}
+.app[data-workbench] .wb-tool-tabs button.active {
+  color: var(--ssh-accent-ink);
+  background: color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+  box-shadow: none;
+}
+.app[data-workbench] .wb-tool-toolbar { border-bottom: 1px solid var(--ssh-line); padding: 6px 9px; }
+.app[data-workbench] .wb-tool-status { color: var(--text-3, #7c8698); font-size: 11px; }
+.app[data-workbench] .wb-data-table th {
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  color: var(--text-3, #7c8698);
+  font-size: 11px;
+  font-weight: var(--ssh-weight-semibold);
+}
+.app[data-workbench] .wb-data-table :is(td, th) { border-bottom-color: var(--ssh-line); }
+.app[data-workbench] .wb-data-table tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }

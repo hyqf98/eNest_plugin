@@ -1,0 +1,217 @@
+/*
+ * glass/settings.css — 设置页与主题选择卡片。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* 设置页：覆盖主区的整张玻璃卡，左导航 + 右内容。 */
+.app[data-workbench] .wb-settings-page {
+  inset: 12px;
+  padding: 4px;
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
+    var(--ssh-glass-1);
+  box-shadow: var(--ssh-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  overflow: hidden;
+  z-index: 20;
+}
+.app[data-workbench] .wb-settings-page > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px 6px 12px;
+  background: transparent;
+}
+/* 标题在窄屏下是视觉隐藏的可访问文本；玻璃页里直接显示出来，给导航一个锚点。 */
+.app[data-workbench] .wb-settings-page > header > strong {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: var(--ssh-weight-semibold);
+  letter-spacing: -0.01em;
+}
+.app[data-workbench] .wb-settings-page [data-back] {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-radius-xs);
+  background: var(--ssh-field-bg);
+  color: var(--text-2, #586276);
+}
+.app[data-workbench] .wb-settings-page [data-back]:hover {
+  color: var(--text);
+  border-color: var(--ssh-field-border-hover);
+  background: var(--ssh-field-bg-hover);
+}
+.app[data-workbench] .wb-settings-layout > nav {
+  padding: 6px 8px 12px;
+  border-right: 1px solid var(--ssh-line);
+  background: transparent;
+}
+.app[data-workbench] .wb-settings-layout > nav > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  margin: 0 0 2px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ssh-radius-xs);
+  background: transparent;
+  color: var(--text-2, #586276);
+  font: 550 12.5px/1.4 var(--ssh-glass-font);
+  text-align: start;
+  cursor: pointer;
+}
+.app[data-workbench] .wb-settings-layout > nav > button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+.app[data-workbench] .wb-settings-layout > nav > button:is(.active, [aria-current="page"]) {
+  color: var(--ssh-accent-ink);
+  border-color: color-mix(in srgb, var(--ssh-accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+  font-weight: var(--ssh-weight-semibold);
+}
+.app[data-workbench] .wb-settings-content { background: transparent; }
+.app[data-workbench] .wb-settings-content > h2 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: var(--ssh-weight-bold);
+  letter-spacing: -0.02em;
+}
+.app[data-workbench] .wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list, .wb-data-table, .wb-empty) {
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius-md);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.app[data-workbench] .wb-settings-form { gap: 12px; padding: 14px 16px; }
+.app[data-workbench] .wb-settings-form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2, #586276);
+  font-size: 13px;
+}
+.app[data-workbench] .wb-settings-form :is(input:not([type="checkbox"]), select, .pk-select-trigger) {
+  min-width: 0;
+  width: min(220px, 100%);
+  min-height: 32px;
+  margin: 0;
+}
+.app[data-workbench] .wb-settings-form input[type="checkbox"] { accent-color: var(--ssh-accent); }
+.app[data-workbench] .wb-settings-form button[type="submit"],
+.app[data-workbench] .wb-settings-form > button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 16px;
+}
+.app[data-workbench] .ssh-inline-help { margin-block: 2px 0; }
+.app[data-workbench] .ssh-inline-help > summary {
+  min-height: 28px;
+  color: var(--text-2, #586276);
+  font-size: 11px;
+  font-weight: var(--ssh-weight-semibold);
+}
+/* 主题选择：卡片网格，每个主题一块大预览 + 名称。 */
+.app[data-workbench] .wb-settings-content .wb-theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app[data-workbench] .wb-theme-options > [data-paper-option] {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  color: var(--text-2, #586276);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 180ms ease;
+}
+.app[data-workbench] .wb-theme-options > [data-paper-option]:hover {
+  border-color: var(--ssh-line-strong);
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+}
+.app[data-workbench] .wb-theme-options > [data-paper-option]:where([aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--ssh-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--ssh-accent) 8%, var(--ssh-glass-strong));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--ssh-accent) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+.app[data-workbench] .wb-theme-options > [data-paper-option]::before {
+  content: '';
+  display: block;
+  inline-size: 100%;
+  block-size: 54px;
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius-xs);
+  background:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--ssh-accent) 26%, transparent), transparent 52%),
+    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--ssh-ambient-b) 24%, transparent), transparent 58%),
+    linear-gradient(155deg, color-mix(in srgb, var(--bg) 94%, #ffffff), var(--bg));
+}
+.app[data-workbench] .wb-theme-options > [data-paper-option="paper"]::before { background: linear-gradient(155deg, #fffdf6 46%, #f7f3e8); }
+.app[data-workbench] .wb-theme-options > [data-paper-option="cream"]::before { background: linear-gradient(155deg, #faf3e0 46%, #f3e9d2); }
+.app[data-workbench] .wb-theme-options > [data-paper-option="dark"]::before { background: linear-gradient(155deg, #302c25, #26231e); }
+.app[data-workbench] .wb-theme-options > [data-paper-option="board"]::before { background: linear-gradient(155deg, #344537, #2c3a2f); }
+.app[data-workbench] .wb-theme-options strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: var(--ssh-weight-semibold);
+}
+.app[data-workbench] .wb-theme-options strong::after {
+  inline-size: 12px;
+  block-size: 12px;
+  border: 1px solid var(--ssh-line-strong);
+  border-radius: 50%;
+  background: transparent;
+}
+.app[data-workbench] .wb-theme-options > [aria-pressed="true"] strong { color: var(--text); }
+.app[data-workbench] .wb-theme-options > [aria-pressed="true"] strong::after {
+  border: 3px solid var(--ssh-accent);
+  background: var(--ssh-glass-strong);
+}
+.app[data-workbench] .wb-settings-form .wb-follow-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2, #586276);
+  font-size: 13px;
+  cursor: pointer;
+}
+.app[data-workbench] .wb-settings-form button[type="submit"],
+.app[data-workbench] .wb-settings-form > button {
+  color: var(--accent-contrast, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--ssh-accent) 76%, #ffffff 24%);
+  border-radius: var(--ssh-radius-sm);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--ssh-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 30%, transparent);
+}

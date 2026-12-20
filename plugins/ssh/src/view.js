@@ -21,5 +21,7 @@ import { App } from './jsx/App.jsx'
 
 createRoot(document.getElementById('root')).render(createElement(App))
 import './ui/pk-ui.css'
+// 玻璃拟态外观层：在业务样式与 kit 之后接管三栏几何与材质，纸面主题层之前。
+import './css/glass.css'
 // 纸感手绘主题层最后加载：令牌桥用 !important 接管宿主内联 token。
 import './css/paper-theme.css'

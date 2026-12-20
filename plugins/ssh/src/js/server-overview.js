@@ -90,7 +90,10 @@ export function manualReason(profile, context) {
   }
   if (profile.proxy?.username && !profile.proxy.secretRef) return 'password'
   // `tofu` and `accept-new` record a new fingerprint silently, so only `strict` needs a person first.
-  const known = context.trusted?.some(host => host.host === profile.host && Number(host.port || 22) === Number(profile.port || 22))
+  // 信任列表来自宿主，形状不由本插件保证：非数组时按「没有信任记录」处理，
+  // 不能让一次异常响应把整个总览的同步流程打断。
+  const trusted = Array.isArray(context.trusted) ? context.trusted : []
+  const known = trusted.some(host => host.host === profile.host && Number(host.port || 22) === Number(profile.port || 22))
   if (!known && profile.fingerprintPolicy === 'strict') return 'trust'
   return null
 }

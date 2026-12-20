@@ -1,0 +1,36 @@
+/*
+ * glass/statusbar.css — 底部状态栏。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 状态栏 ───────────────────────────────────────────────── */
+
+.app[data-workbench] > .main > .wb-statusbar {
+  order: 5;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  gap: 10px;
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 42%),
+    var(--ssh-glass-1);
+  box-shadow: var(--ssh-glass-soft);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  color: var(--text-2, #586276);
+  font-size: 11px;
+}
+.app[data-workbench] .wb-statusbar button { border-radius: var(--ssh-radius-xs); font-size: 11px; }
+.app[data-workbench] .wb-focus-terminal:not([hidden]) {
+  padding: 3px 9px;
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius-xs);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  color: var(--text-2, #586276);
+}
+.app[data-workbench] .wb-focus-terminal[aria-pressed="true"] {
+  color: var(--ssh-accent-ink);
+  border-color: color-mix(in srgb, var(--ssh-accent) 26%, transparent);
+  background: color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
+}

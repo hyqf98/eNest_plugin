@@ -1,0 +1,79 @@
+/*
+ * glass/shell.css — 画布环境光与 .app 外框留白。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 画布与三栏骨架 ───────────────────────────────────────── */
+
+/* 工作台外壳：工具轨 + 连接列 + 主区各自是独立玻璃卡片，画布提供环境光。 */
+:root:not([data-paper]) #root,
+:root:is([data-paper="paper"], [data-paper="cream"], [data-paper="dark"], [data-paper="board"]) #root {
+  background: transparent;
+}
+
+body:has(#app[data-workbench]) {
+  overflow: hidden;
+  background: var(--bg, #eef2f8);
+}
+
+.ssh-workbench-surface:has(#app[data-workbench]) {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg, #f5f7fb) 96%, #ffffff), var(--bg, #eef2f8) 52%, color-mix(in srgb, var(--bg, #eef2f8) 94%, var(--ssh-accent) 6%));
+}
+.ssh-workbench-surface:has(#app[data-workbench])::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 40% 54% at 6% 0%, color-mix(in srgb, var(--ssh-ambient-a) 42%, transparent), transparent 68%),
+    radial-gradient(ellipse 34% 46% at 94% 10%, color-mix(in srgb, var(--ssh-ambient-b) 34%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 44% at 58% 108%, color-mix(in srgb, var(--ssh-ambient-c) 26%, transparent), transparent 72%);
+  filter: blur(3px) saturate(1.1);
+}
+.ssh-workbench-surface:has(#app[data-workbench])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text, #101521) 2.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text, #101521) 2.8%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+  -webkit-mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+}
+html[data-theme="dark"] .ssh-workbench-surface:has(#app[data-workbench]),
+html[data-scheme="dark"] .ssh-workbench-surface:has(#app[data-workbench]) {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--ssh-accent) 18%));
+}
+html[data-theme="dark"] .ssh-workbench-surface:has(#app[data-workbench])::before,
+html[data-scheme="dark"] .ssh-workbench-surface:has(#app[data-workbench])::before {
+  opacity: 0.86;
+}
+
+/* 主区与右列同住 grid 的第二列，右列出现时自动让位；这里把整块画布的留白交给 app 自身。
+   quick 小窗由 panels.css 接管为整屏单列，不加外框留白。 */
+:root:not([data-launch-mode="quick"]) .app[data-workbench] {
+  height: 100dvh;
+  padding: 12px;
+  gap: 12px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+/* plugin-kit 的外观桥用 padding: var(--appearance-inset) 接管 .app 内边距（默认 0）。
+   玻璃层需要 12px 画布留白，在 :root 上改写该变量即可同时满足两条规则。 */
+:root:not([data-mode="quick"]):not([data-launch-mode="quick"]) {
+  --appearance-inset: 12px;
+}
+/* 右列打开时轨道 + 连接列 + 主区 + 右列四列并排，间距统一。 */
+:root .app[data-workbench][data-right-open="true"],
+:root[data-launch-mode="quick"] .app[data-workbench][data-right-open="true"] {
+  grid-template-columns: var(--ssh-left-track) minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
