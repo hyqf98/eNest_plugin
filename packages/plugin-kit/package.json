@@ -12,6 +12,8 @@
     "./tool-settings": "./tool-settings.js",
     "./tool-settings.css": "./tool-settings.css",
     "./paper-workbench.css": "./paper-workbench.css",
+    "./glass.css": "./glass.css",
+    "./glass": "./glass.js",
     "./responsive.css": "./responsive.css",
     "./file-inputs": "./file-inputs.js",
     "./launch-index": "./launch-index.js",

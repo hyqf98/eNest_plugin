@@ -1,0 +1,371 @@
+/*
+ * glass.css — 全插件共享的苹果玻璃拟态外观层。
+ *
+ * 由 useAppearanceLayout 的 family 归类驱动，不认具体插件 ID：插件只要按标准结构
+ * （导航 + 工具条 + 主区 + 浮层）组织 DOM，就能直接获得材质、圆角、字重与间距。
+ * 需要微调的插件在自己的样式里覆盖，但不要另起一套令牌。
+ *
+ * 级联约束：本文件必须在 plugin-kit.css 之后加载，业务样式之前或之后都可以——
+ * 这里只用属性选择器和通用类名，不靠来源顺序压过业务规则。
+ *
+ * 激活方式：<html data-appearance-layout="glass">。未激活时不产生任何影响。
+ */
+
+/* ── 令牌 ─────────────────────────────────────────────────── */
+
+:root {
+  /* kit 的 --pk-radius 与 --appearance-control-radius 互为引用，独立预览时两边都解析失败，
+     所有控件圆角归零。这里给出确定值：宿主通过内联 style 注入的值优先级更高，真实环境胜出。 */
+  --appearance-control-radius: var(--glass-control-radius, 10px);
+  --appearance-card-radius: var(--glass-radius, 22px);
+  --appearance-panel-radius: var(--glass-radius, 22px);
+
+  /* 圆角遵循同心规则：内层圆角 = 外层圆角 - 两者间距，两条曲线才始终平行。
+     画布留白 12px，卡片 22px → 卡内一级表面 10px、控件 8px。 */
+  --glass-radius-xl: 22px;
+  --glass-radius-lg: 20px;
+  --glass-radius: 22px;
+  --glass-radius-md: 14px;
+  --glass-radius-sm: 10px;
+  --glass-radius-xs: 8px;
+  --glass-radius-2xs: 6px;
+  --glass-radius-3xs: 4px;
+  --glass-radius-pill: 999px;
+  --glass-control-radius: 10px;
+  --glass-control-radius-sm: 8px;
+  /* 控件高度三档：行内小动作 26 / 工具条 30 / 主按钮与输入 34 */
+  --glass-control-sm: 26px;
+  --glass-control-md: 30px;
+  --glass-control-lg: 34px;
+  /* 侧栏导航项两档：单行 34 / 双行（名称 + 描述）48 */
+  --glass-nav-h: 34px;
+  --glass-nav-h-two-line: 48px;
+  /* 列表行两档：紧凑 32 / 标准 38 */
+  --glass-row-h: 32px;
+  --glass-row-h-roomy: 38px;
+  /* 顶栏与状态条：固定高度，不随内容撑开 */
+  --glass-toolbar-h: 50px;
+  --glass-status-h: 30px;
+  --glass-dialog-radius: 20px;
+  --glass-dialog-inner-radius: 6px;
+
+  /* 字重只保留苹果的四档。 */
+  --glass-weight-regular: 400;
+  --glass-weight-medium: 500;
+  --glass-weight-semibold: 600;
+  --glass-weight-bold: 700;
+
+  /* 字号按 macOS 文本样式：正文 13、说明 11、辅助 10、标题 15/20。 */
+  --glass-text-xs: 10px;
+  --glass-text-sm: 11px;
+  --glass-text-base: 13px;
+  --glass-text-md: 15px;
+  --glass-text-lg: 20px;
+  --glass-text-xl: 26px;
+
+  /* 间距节奏：4 的倍数，嵌套层级越深间距越小。 */
+  --glass-space-1: 4px;
+  --glass-space-2: 8px;
+  --glass-space-3: 12px;
+  --glass-space-4: 16px;
+  --glass-space-5: 20px;
+  --glass-space-6: 24px;
+  --glass-frame-inset: 12px;
+  --glass-frame-gap: 10px;
+
+  /* 材质：半透明白底 + 背景模糊 + 顶部内高光。深色与不透明降级见下。 */
+  --glass-line: color-mix(in srgb, var(--text, #1d2126) 9%, transparent);
+  --glass-line-strong: color-mix(in srgb, var(--text, #1d2126) 17%, transparent);
+  --glass-surface-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
+  --glass-surface-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
+  --glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+  --glass-shadow:
+    0 10px 28px color-mix(in srgb, var(--text, #1d2126) 9%, transparent),
+    0 2px 6px color-mix(in srgb, var(--text, #1d2126) 4%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 92%, transparent);
+  --glass-shadow-soft:
+    0 8px 22px color-mix(in srgb, var(--text, #1d2126) 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 86%, transparent);
+  --glass-blur: blur(34px) saturate(190%);
+  --glass-blur-soft: blur(28px) saturate(180%);
+
+  /* 输入控件：半透明底、细描边、内高光、聚焦柔光环。 */
+  --glass-field-bg: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
+  --glass-field-bg-hover: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+  --glass-field-bg-focus: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
+  --glass-field-border: color-mix(in srgb, var(--text, #1d2126) 11%, transparent);
+  --glass-field-border-hover: color-mix(in srgb, var(--text, #1d2126) 19%, transparent);
+  --glass-field-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--text, #1d2126) 4%, transparent);
+  --glass-field-ring: 0 0 0 3px color-mix(in srgb, var(--accent, #3579dd) 16%, transparent);
+
+  /* 环境光：三个色斑铺在画布上，透过半透明卡片形成玻璃的通透感。 */
+  /* 环境光与强调色都从 --accent 派生。独立预览或宿主未注入时 --accent 为空，
+     color-mix 会在定义处计算失败并让整个变量变成空值，连带把引用它的 background 声明废掉。
+     这里在每个 color-mix 里直接写回退值（不能用 var(--accent, x) 自引用，那是循环依赖）。 */
+  --glass-ambient-a: color-mix(in oklab, var(--accent, #3579dd) 42%, #6ca7ff);
+  --glass-ambient-b: color-mix(in oklab, var(--accent, #3579dd) 36%, #56c9c8);
+  --glass-ambient-c: color-mix(in oklab, var(--accent, #3579dd) 42%, #a58bff);
+  --glass-accent-ink: color-mix(in srgb, var(--accent, #3579dd) 82%, var(--text, #1d2126));
+
+  /* 行与选中态。 */
+  --glass-row-hover: color-mix(in srgb, var(--text, #1d2126) 4.5%, transparent);
+  --glass-row-selected: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+}
+
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --glass-surface-1: color-mix(in srgb, var(--surface, #1b2029) 78%, transparent);
+  --glass-surface-2: color-mix(in srgb, var(--surface, #1b2029) 60%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #1b2029) 90%, transparent);
+  --glass-border: color-mix(in srgb, #fff 14%, transparent);
+  --glass-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.36),
+    0 3px 10px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --glass-shadow-soft:
+    0 10px 26px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --glass-field-bg: color-mix(in srgb, var(--surface, #1b2029) 72%, transparent);
+  --glass-field-bg-hover: color-mix(in srgb, var(--surface, #1b2029) 86%, transparent);
+  --glass-field-bg-focus: color-mix(in srgb, var(--surface, #1b2029) 94%, transparent);
+  --glass-field-border: color-mix(in srgb, #fff 15%, transparent);
+  --glass-field-border-hover: color-mix(in srgb, #fff 24%, transparent);
+  --glass-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+html[data-contrast="high"] {
+  --glass-line: color-mix(in srgb, var(--text, #1d2126) 34%, transparent);
+  --glass-line-strong: color-mix(in srgb, var(--text, #1d2126) 56%, transparent);
+  --glass-border: color-mix(in srgb, var(--text, #1d2126) 42%, transparent);
+}
+
+html[data-transparency="opaque"] {
+  --glass-surface-1: var(--surface, #ffffff);
+  --glass-surface-2: var(--surface-2);
+  --glass-surface-strong: var(--surface, #ffffff);
+  --glass-border: var(--border);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-surface-1: var(--surface, #ffffff);
+    --glass-surface-2: var(--surface-2);
+    --glass-surface-strong: var(--surface, #ffffff);
+    --glass-border: var(--border);
+  }
+}
+
+/* ── 材质类：任何插件都可以直接用 ─────────────────────────── */
+
+/* 一级表面：侧栏、主区、工具条、弹窗。 */
+.glass-surface {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 16%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 二级表面：卡内分区、设置分组。 */
+.glass-surface-2 {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #1d2126) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* 浮层：菜单、下拉、提示。 */
+.glass-popover {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #1d2126) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+/* 输入控件：统一半透明底与聚焦柔光环。 */
+.glass-field,
+.glass-field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea) {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text, #1d2126);
+  font: var(--glass-text-base)/1.4 var(--font);
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.glass-field:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+.glass-field:focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* 导航项：列表型侧栏的行。 */
+.glass-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: var(--glass-nav-h);
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  text-align: start;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+.glass-nav-item:hover { color: var(--text, #1d2126); background: color-mix(in srgb, var(--surface, #ffffff) 54%, transparent); }
+.glass-nav-item:is(.active, [aria-current="page"], [aria-selected="true"]) {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* 图标按钮：方盒、居中、按压反馈。 */
+.glass-icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+.glass-icon-button:hover { color: var(--text, #1d2126); background: color-mix(in srgb, var(--text, #1d2126) 7%, transparent); }
+.glass-icon-button:active:not(:disabled) { transform: scale(0.94); }
+.glass-icon-button > svg { display: block; }
+
+/* 主按钮：强调色实底加高光。 */
+.glass-button-primary {
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent, #3579dd) 76%, #fff 24%);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent, #3579dd);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent, #3579dd) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-transparency="opaque"] :is(.glass-surface, .glass-surface-2, .glass-popover) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface, .glass-surface-2, .glass-popover { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* ── 控件基线：所有插件统一，解决「一处内容撑开、一处固定高度」 ──────
+   只在玻璃外观下生效。三档高度覆盖全部场景：
+   sm 26px 用于行内小动作、标签芯片、分页
+   md 30px 用于工具条按钮、次级按钮
+   lg 34px 用于主按钮、输入框、下拉
+   图标按钮固定 30×30，不随内容变化。 */
+
+html[data-appearance-layout="glass"] :is(button, [role="button"], .pk-btn) {
+  box-sizing: border-box;
+}
+
+html[data-appearance-layout="glass"] :is(.glass-field, .glass-button-primary) {
+  min-height: var(--glass-control-lg, 34px);
+}
+
+html[data-appearance-layout="glass"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea) {
+  box-sizing: border-box;
+  min-height: var(--glass-control-lg, 34px);
+}
+
+html[data-appearance-layout="glass"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+  padding-block: 0;
+  padding-inline: 11px;
+}
+
+html[data-appearance-layout="glass"] textarea {
+  padding-block: 8px;
+  min-height: 68px;
+}
+
+/* 图标按钮：方盒居中，尺寸只由类名决定，不受内容撑开 */
+html[data-appearance-layout="glass"] :is(.glass-icon-button, .pk-iconbtn) {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* kit 的 .pk-btn-sm 给了 12px、.pk-more-trigger 给了 12.5px，都不在六档字号里。
+   统一到 11px（说明档），和标签芯片同一层级。 */
+html[data-appearance-layout="glass"] :is(.pk-btn-sm, .pk-more-trigger) {
+  font-size: var(--glass-text-sm);
+}
+
+/* 按钮内边距统一：左右 12px，高度由 min-height 决定，不靠 padding 撑 */
+html[data-appearance-layout="glass"] :is(.pk-btn, .glass-button-primary, button.pk-btn) {
+  font-size: var(--glass-text-base);
+  padding-block: 0;
+  padding-inline: var(--glass-space-3);
+}
+
+/* 工具条上的小按钮（设置、更多、刷新）统一 30px，和图标按钮同高 */
+html[data-appearance-layout="glass"] :is(.pk-set-tri, .pk-more-trigger, .pk-btn-sm) {
+  min-height: var(--glass-control-md);
+}
+
+/* 空态卡：统一 460 宽、内边距 20/24、圆角 14、居中。
+   带 html 前缀限定只在玻璃外观下生效；插件若要微调，用更高特异性覆盖。 */
+html[data-appearance-layout="glass"] .pk-empty-state:only-child,
+html[data-appearance-layout="glass"] .glass-empty-card {
+  box-sizing: border-box;
+  width: min(460px, calc(100% - 48px));
+  margin: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+}
+
+/* 顶栏与状态条：固定高度，内容垂直居中。只作用于显式带 glass 类名的元素。 */
+html[data-appearance-layout="glass"] .glass-toolbar {
+  height: var(--glass-toolbar-h);
+  padding-inline: var(--glass-space-4);
+}
+html[data-appearance-layout="glass"] .glass-statusbar {
+  height: var(--glass-status-h);
+  padding-inline: var(--glass-space-4);
+}
+
+/* 顶栏内的按钮统一 30px：避免搜索框 34、图标钮 28、文字钮 26 挤在一行高度不齐 */
+html[data-appearance-layout="glass"] :is(header, .glass-toolbar) :is(button, .pk-btn, .pk-iconbtn):not(.glass-field) {
+  min-height: var(--glass-control-md);
+}
