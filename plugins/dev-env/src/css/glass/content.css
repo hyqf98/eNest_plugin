@@ -1,0 +1,444 @@
+/*
+ * content.css — 主区卡内的内容分区。
+ * 环境概要、页签、表格，以及依赖/清理/配置/迁移/包管理器各页签的卡片。
+ * 主区卡外壳在 canvas.css 里，这里只管卡内层级。
+ */
+
+/* ── 主区内部：滚动落在卡内 ────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .detail > .pk-empty-state,
+html[data-appearance-layout="glass"] .detail > .empty {
+  width: min(460px, calc(100% - var(--glass-space-6) * 2));
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  font-size: var(--glass-text-base);
+  line-height: 1.7;
+  box-shadow: var(--glass-shadow-soft);
+}
+
+html[data-appearance-layout="glass"] .detail > .pk-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* 顶卡（环境概要）与页签行、面板同属卡内分区，不再套第二层卡。 */
+html[data-appearance-layout="glass"] .overview {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: var(--glass-space-5);
+  margin: var(--glass-space-4) var(--glass-space-5) 0;
+  padding: var(--glass-space-4) var(--glass-space-5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 52%, transparent);
+}
+
+html[data-appearance-layout="glass"] .overview-name {
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.25;
+}
+
+/* 标签在上、值在下：把原来挤在一行的版本/路径/备注拆成独立字段。 */
+html[data-appearance-layout="glass"] .overview-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  align-items: stretch;
+  margin-top: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .ov-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+html[data-appearance-layout="glass"] .ov-label {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+html[data-appearance-layout="glass"] .ov-value {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+html[data-appearance-layout="glass"] .ov-value.mono {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .keyvars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  margin-top: var(--glass-space-3);
+  padding-top: var(--glass-space-3);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .ov-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .ov-extra-line {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+}
+
+/* 占用面板：分隔线改浅，总量数字按等宽字体对齐。 */
+html[data-appearance-layout="glass"] .overview-usage {
+  width: 224px;
+  padding-left: var(--glass-space-5);
+  border-left: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .usage-total {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-appearance-layout="glass"] .overview-usage > .muted {
+  margin-bottom: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .usage-breakdown { gap: 3px; }
+
+html[data-appearance-layout="glass"] .usage-row {
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+}
+
+html[data-appearance-layout="glass"] .usage-label { color: var(--text-2); }
+
+html[data-appearance-layout="glass"] .usage-row.total {
+  margin-top: var(--glass-space-1);
+  padding-top: var(--glass-space-1);
+  border-top-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .usage-row.total .usage-label { color: var(--text); }
+
+/* ── 页签行 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tabs-row {
+  flex: none;
+  padding: var(--glass-space-3) var(--glass-space-5) 0;
+}
+
+html[data-appearance-layout="glass"] .panel {
+  padding: var(--glass-space-3) var(--glass-space-5) var(--glass-space-5);
+}
+
+/* 分段控件：装进浅底胶囊，选中项浮起来。 */
+html[data-appearance-layout="glass"] .pk-segmented {
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-segmented-item {
+  min-height: 26px;
+  padding: 2px var(--glass-space-4);
+  border-radius: var(--glass-radius-pill);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .pk-segmented-item:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-segmented-item[data-state="on"] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 9%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 74%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-segmented-item:active:not(:disabled) { transform: scale(0.96); }
+
+/* ── 表格 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .table {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] :is(.table-head, .table-row) {
+  align-items: center;
+  gap: var(--glass-space-3);
+  padding: 8px var(--glass-space-4);
+  min-height: 34px;
+  box-sizing: border-box;
+}
+
+/* 四列表（依赖/已安装包）：名称吃掉余量，版本与类型按内容收，动作列固定宽。 */
+html[data-appearance-layout="glass"] :is(.table-head, .table-row) {
+  grid-template-columns: minmax(0, 2.4fr) minmax(96px, 1fr) minmax(120px, 1.2fr) 56px;
+}
+
+@media (width > 860px) {
+  html[data-appearance-layout="glass"] :is(.table-head, .table-row):has(.col-size) {
+    grid-template-columns: minmax(0, 2.2fr) minmax(96px, 1fr) 88px minmax(120px, 1.2fr) 56px;
+  }
+}
+
+html[data-appearance-layout="glass"] .table-head {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+html[data-appearance-layout="glass"] .table-row {
+  border-top-color: var(--glass-line);
+  font-size: var(--glass-text-base);
+  min-height: 38px;
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+html[data-appearance-layout="glass"] .table-row:hover { background: var(--glass-row-hover); }
+
+html[data-appearance-layout="glass"] .col-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] .col-version { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .col-size {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  text-align: start;
+}
+
+html[data-appearance-layout="glass"] .col-note .muted { color: var(--text-3); font-size: var(--glass-text-sm); }
+
+/* 类型与「可升级」两个徽章并排，各自按内容宽，不互相挤压。 */
+html[data-appearance-layout="glass"] .table-row .col-note {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .table-row .col-note .badge {
+  position: static;
+  flex: 0 0 auto;
+  max-width: none;
+  padding: 1px 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+html[data-appearance-layout="glass"] .row-actions { transition: opacity 140ms ease; }
+
+/* ── 清理卡片 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .clean-list { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .clean-list.compact { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .clean-card {
+  gap: var(--glass-space-1);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 44%, transparent);
+  animation: none;
+  opacity: 1;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+html[data-appearance-layout="glass"] .clean-card:hover {
+  border-color: var(--glass-line-strong);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+html[data-appearance-layout="glass"] .clean-label {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .clean-desc {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+}
+
+/* 清理项的操作常驻可见：这是一页里唯一的动作，隐藏起来只会让人找不到。 */
+html[data-appearance-layout="glass"] .clean-card .row-actions {
+  align-self: flex-start;
+  margin-top: var(--glass-space-1);
+  opacity: 1;
+}
+
+html[data-appearance-layout="glass"] .clean-card .clean-head { gap: var(--glass-space-2); }
+
+/* ── 配置卡片 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .config-list { gap: var(--glass-space-2); }
+
+/* 配置清单是短列表，铺满整行会让路径和右侧元数据隔开半屏。 */
+html[data-appearance-layout="glass"] .config-list { max-width: 720px; }
+
+html[data-appearance-layout="glass"] .config-card {
+  gap: var(--glass-space-3);
+  min-height: 44px;
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 44%, transparent);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  animation: none;
+  opacity: 1;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .config-card:hover:not(:disabled) {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 7%, transparent);
+  transform: translateY(-1px);
+}
+
+html[data-appearance-layout="glass"] .config-card:active:not(:disabled) { transform: translateY(0) scale(0.995); }
+html[data-appearance-layout="glass"] .config-card:disabled { opacity: 0.55; }
+
+html[data-appearance-layout="glass"] .config-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--glass-line-strong);
+}
+
+html[data-appearance-layout="glass"] .config-dot.on {
+  background: var(--ok);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 55%, transparent);
+}
+
+html[data-appearance-layout="glass"] .config-path {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .config-bytes { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .config-action { color: var(--text-3); font-size: var(--glass-text-sm); }
+
+/* ── 迁移方案 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .plan {
+  margin: var(--glass-space-3) 0;
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+}
+
+html[data-appearance-layout="glass"] .plan-bytes {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .plan-title {
+  margin: var(--glass-space-3) 0 var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+html[data-appearance-layout="glass"] .plan-steps {
+  padding-left: var(--glass-space-5);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  line-height: 1.8;
+}
+
+html[data-appearance-layout="glass"] .plan-change { font-size: var(--glass-text-sm); line-height: 1.6; }
+html[data-appearance-layout="glass"] .plan-change .plan-file { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .plan-arrow { color: var(--text-3); }
+html[data-appearance-layout="glass"] .manual-note { color: var(--text-3); font-size: var(--glass-text-sm); line-height: 1.6; }
+
+html[data-appearance-layout="glass"] .move-data {
+  gap: var(--glass-space-2);
+  margin-top: var(--glass-space-3);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+
+/* ── 包管理器页 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .outdated-bar {
+  gap: var(--glass-space-3);
+  margin-bottom: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--glass-line));
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--warning) 7%, color-mix(in srgb, var(--surface) 55%, transparent));
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .outdated-names { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .pm-usage {
+  margin-top: var(--glass-space-3);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] .search-install { gap: var(--glass-space-2); margin: var(--glass-space-2) 0 var(--glass-space-3); }
+
+html[data-appearance-layout="glass"] .search-results { gap: 2px; }
+
+html[data-appearance-layout="glass"] .search-row {
+  gap: var(--glass-space-2);
+  min-height: 32px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .search-row:hover { background: var(--glass-row-hover); }
+html[data-appearance-layout="glass"] .search-id { color: var(--text-3); font-size: var(--glass-text-xs); }
+

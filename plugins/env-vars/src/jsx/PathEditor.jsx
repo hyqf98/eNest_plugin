@@ -57,10 +57,13 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
             <span className="path-index mono">{index + 1}</span>
             <span className="path-entry mono" title={entry}>{entry}</span>
             <span className="path-row-actions pk-row-actions">
-              {/* 上移/下移原本就是箭头符号，保留；删除是行内动作，换成共享垃圾桶，
-                  三颗按钮宽度一致，长路径不会被挤成两行。 */}
-              <Button variant="ghost" size="sm" aria-label="上移" disabled={saving || index === 0} onClick={() => move(index, -1)}>↑</Button>
-              <Button variant="ghost" size="sm" aria-label="下移" disabled={saving || index === rows.length - 1} onClick={() => move(index, 1)}>↓</Button>
+              {/* 上移、下移、删除都用图标，三颗按钮宽度一致，长路径不会被挤成两行。 */}
+              <button type="button" disabled={saving || index === 0} className="pk-iconbtn pk-iconbtn--sm" aria-label="上移"
+                title="上移" onClick={() => move(index, -1)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
+              <button type="button" disabled={saving || index === rows.length - 1} className="pk-iconbtn pk-iconbtn--sm" aria-label="下移"
+                title="下移" onClick={() => move(index, 1)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown') }} />
               <button type="button" disabled={saving} className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除第 ${index + 1} 条`}
                 title={`删除第 ${index + 1} 条`} onClick={() => remove(index)}
                 dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />

@@ -1,0 +1,802 @@
+/*
+ * glass.css — 环境变量管理的玻璃拟态布局层。
+ * 材质、圆角、字重、字号的令牌与 .glass-* 类来自共享层，这里只写本插件的骨架：
+ * 画布环境光 → 侧栏卡 + 主区卡 → 卡内分区与控件。
+ */
+
+/* ── 本地回退令牌 ────────────────────────────────────────────
+ * 基础令牌由宿主用内联样式注入，内联永远压过这里；浏览器直开预览时宿主不在，
+ * 这份默认值让玻璃层不至于整体失效。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  /* plugin-kit 用这个变量统一控件圆角；独立预览时宿主没注入，var() 失效会把圆角清成 0。 */
+  --appearance-control-radius: var(--glass-control-radius);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --line: #333845;
+  --danger: #e07a7e;
+  --ok: #5cb87e;
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+html[data-appearance-layout="glass"] #root::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 40% 52% at 4% 0%, var(--glass-ambient-a), transparent 68%),
+    radial-gradient(ellipse 34% 44% at 96% 6%, var(--glass-ambient-b), transparent 70%),
+    radial-gradient(ellipse 40% 42% at 56% 108%, var(--glass-ambient-c), transparent 72%);
+  opacity: 0.5;
+  filter: blur(6px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] #root::before {
+  opacity: 0.34;
+}
+
+/* ── 骨架：顶栏、侧栏、主区、状态条 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] .app {
+  position: relative;
+  z-index: 1;
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  box-sizing: border-box;
+}
+
+/* 顶栏与状态条都是画布上的一级卡，和左右两栏等宽。 */
+html[data-appearance-layout="glass"] .app > :is(header, .status) {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 18%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .app > header {
+  /* 顶栏固定 50px：和密码本、剪贴板等插件对齐，不随内容撑高 */
+  height: var(--glass-toolbar-h, 50px);
+  min-height: var(--glass-toolbar-h, 50px);
+  padding: var(--glass-space-2) var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .app > .status {
+  padding: var(--glass-space-2) var(--glass-space-4);
+  min-height: 30px;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+/* 工作区：侧栏与主区各自一张卡，四周已由 .app 留白，中间留 frame-gap。 */
+html[data-appearance-layout="glass"] .workspace {
+  gap: var(--glass-frame-gap);
+  grid-template-columns: 216px minmax(0, 1fr);
+}
+
+html[data-appearance-layout="glass"] .scopes {
+  padding: var(--glass-space-3);
+  gap: 2px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(170deg, color-mix(in srgb, #fff 16%, transparent), transparent 54%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .table-col {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 12%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 浅色下卡片再透一点，环境光才透得出来；宿主关闭透明效果时共享层会把表面换回实色。 */
+html[data-appearance-layout="glass"]:not([data-theme="dark"]) :is(.app > header, .scopes, .table-col, .app > .status) {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 22%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 66%, transparent);
+}
+
+/* ── 侧栏品牌区 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .scope-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-3);
+  margin-bottom: var(--glass-space-1);
+}
+
+html[data-appearance-layout="glass"] .scope-brand-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--accent-contrast, #fff);
+  border-radius: var(--glass-radius-xs);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .scope-brand-glyph svg { width: 15px; height: 15px; }
+
+html[data-appearance-layout="glass"] .scope-brand-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .scope-brand-sub {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-family: var(--mono, ui-monospace, monospace);
+}
+
+/* ── 侧栏导航项 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .scope-item {
+  min-height: var(--glass-nav-h-two-line);
+  /* 双行导航项：名称 13px + 描述 11px，加上下各 6px 内边距正好 48px */
+  padding: 6px var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-sm);
+  color: var(--text-2);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .scope-item:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+html[data-appearance-layout="glass"] .scope-item:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html[data-appearance-layout="glass"] .scope-item.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .scope-icon { color: var(--text-3); }
+html[data-appearance-layout="glass"] .scope-item:hover .scope-icon { color: var(--text-2); }
+html[data-appearance-layout="glass"] .scope-item.active .scope-icon { color: var(--accent); }
+
+html[data-appearance-layout="glass"] .scope-label {
+  color: inherit;
+  font-size: var(--glass-text-base);
+  font-weight: inherit;
+}
+
+html[data-appearance-layout="glass"] .scope-hint {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .scope-item.active .scope-hint {
+  color: color-mix(in srgb, var(--accent) 62%, var(--text-3));
+}
+
+html[data-appearance-layout="glass"] .scope-count {
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 44%, transparent);
+}
+
+html[data-appearance-layout="glass"] .scope-item.active .scope-count {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+html[data-appearance-layout="glass"] .scope-loading {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 工具栏 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .brand { gap: 1px; }
+
+html[data-appearance-layout="glass"] .header-search { justify-content: flex-start; }
+
+html[data-appearance-layout="glass"] .header-search #query {
+  width: min(320px, 100%);
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  font-size: var(--glass-text-base);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .header-search #query:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .header-search #query:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .header-actions { gap: var(--glass-space-1); }
+
+/* ── 表格 ─────────────────────────────────────────────────── */
+
+/* 卡内是 flex 列，表格内容不能撑破卡片宽度。 */
+html[data-appearance-layout="glass"] .table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] :is(.table-head, .row-line, .row-ghost) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 范围说明条：主区卡内的提示带，与卡同宽，不再整块铺色。 */
+html[data-appearance-layout="glass"] .table-col > .scope-hint {
+  padding: var(--glass-space-2) var(--glass-space-5);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+/* 表头：卡内二级表面。 */
+html[data-appearance-layout="glass"] .table-head {
+  min-height: 38px;
+  margin: 0 var(--glass-space-2);
+  padding: 0 var(--glass-space-5);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.2px;
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .row-line {
+  padding: 0 var(--glass-space-5);
+  gap: var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .table-body {
+  padding: var(--glass-space-1) 0 var(--glass-space-5);
+}
+
+/* 行：分隔线只到卡内边距，悬停整行轻浮起。 */
+html[data-appearance-layout="glass"] .row {
+  margin: 0 var(--glass-space-2);
+  overflow: hidden;
+  border-bottom: 0;
+  border-radius: var(--glass-radius-xs);
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .row:hover > .row-line,
+html[data-appearance-layout="glass"] .row.expanded > .row-line {
+  background: var(--glass-row-hover);
+}
+
+html[data-appearance-layout="glass"] .row:hover {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* 行与行之间保留细分隔，整行内缩，线条不会压到卡片圆角上。 */
+html[data-appearance-layout="glass"] .row + .row > .row-line {
+  box-shadow: inset 0 1px 0 var(--glass-line);
+}
+
+/* 变量名与值都用等宽，但用颜色分层：名正文色，值次要色。 */
+html[data-appearance-layout="glass"] .var-name {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .col-value {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .col-origin {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .empty-value { color: var(--text-3); }
+
+/* ghost 新增行与普通行同宽。 */
+html[data-appearance-layout="glass"] .row-ghost {
+  padding: 0 var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+}
+
+html[data-appearance-layout="glass"] .ghost-add {
+  padding: var(--glass-space-2) 0;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* 行展开详情 */
+html[data-appearance-layout="glass"] .row-detail {
+  margin: 0 var(--glass-space-3) var(--glass-space-2);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent);
+}
+
+html[data-appearance-layout="glass"] .row-detail dt {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  letter-spacing: 0.3px;
+}
+
+html[data-appearance-layout="glass"] .row-detail dd {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 空态 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-empty-state {
+  flex: 0 1 auto;
+  width: min(460px, calc(100% - var(--glass-space-6) * 2));
+  min-block-size: 0;
+  margin: var(--glass-space-5) auto;
+  padding: var(--glass-space-6);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+/* ── 状态条 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .status[data-kind="error"] { color: var(--danger); }
+html[data-appearance-layout="glass"] .status[data-kind="busy"] { color: var(--text); }
+
+/* ── PATH 编辑器 ──────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .path-editor {
+  /* 滚动容器贴着卡片圆角，底部留白让最后一行不被圆弧裁掉。 */
+  padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-6);
+  gap: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .path-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .path-count {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .path-note {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .path-row {
+  min-height: 38px;
+  padding: 0 var(--glass-space-2);
+  border-bottom-color: var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+}
+
+html[data-appearance-layout="glass"] .path-row:hover { background: var(--glass-row-hover); }
+
+html[data-appearance-layout="glass"] .path-index {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .path-entry {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .path-add input {
+  min-height: var(--glass-control-lg);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .path-add input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .path-sources {
+  padding-top: var(--glass-space-3);
+  border-top-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .path-sources-title {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .source-file {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .source-entries li {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .status-inline {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .status-inline[data-kind="error"] { color: var(--danger); }
+
+/* ── 弹窗表单 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-dialog-content {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 22%, transparent), transparent 48%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--text) 20%, transparent), var(--glass-shadow-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-title {
+  color: var(--text);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-description {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay {
+  background: color-mix(in srgb, var(--text) 32%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+html[data-appearance-layout="glass"] .field-label {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.2px;
+}
+
+html[data-appearance-layout="glass"] .value-input,
+html[data-appearance-layout="glass"] :is(.pk-input, textarea, select) {
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] :is(.pk-input, textarea, select):focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* 聚焦柔光环要贴合圆角。pk-ui.css 由组件文件引入，级联上晚于本文件，
+   它的 input.pk-input:focus-visible 特异性相同却后到，所以这里多带一个 #root 抬特异性。 */
+html[data-appearance-layout="glass"] #root :is(.pk-input, textarea, select):focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .value-input {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+}
+
+html[data-appearance-layout="glass"] .field-note,
+html[data-appearance-layout="glass"] .field-error {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .field-note { color: var(--text-3); }
+html[data-appearance-layout="glass"] .field-error { color: var(--danger); }
+
+/* 弹窗按钮：主按钮用玻璃高光，次按钮描边。 */
+html[data-appearance-layout="glass"] .dialog-actions .pk-btn {
+  min-height: 32px;
+  padding: 0 var(--glass-space-4);
+  border-radius: var(--glass-control-radius);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .dialog-actions .pk-btn-primary {
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-appearance-layout="glass"] .dialog-actions .pk-btn-primary:hover:not(:disabled) {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+html[data-appearance-layout="glass"] :is(.dialog-actions, .path-head-actions) .pk-btn-primary:disabled {
+  color: color-mix(in srgb, var(--text-3) 70%, transparent);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: none;
+}
+
+html[data-appearance-layout="glass"] .path-head-actions .pk-btn {
+  min-height: 30px;
+  border-radius: var(--glass-control-radius-sm);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* ── 备份列表 ─────────────────────────────────────────────── */
+
+/* ── 设置弹窗：pk-tool-settings 自带实底和方角，这里接回玻璃语言 ── */
+
+html[data-appearance-layout="glass"] .pk-dialog-content.pk-tool-settings {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 24%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--text) 22%, transparent), var(--glass-shadow-soft);
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head {
+  border-bottom-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group-title {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-label {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-note {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-row {
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger {
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+
+/* plugin-kit 用一条通配规则统一所有 button 的圆角，它的 :is() 里含三个属性选择器，
+   特异性到 (0,5,2)。开关要胶囊形，这里必须压过它，所以多带两级类名。 */
+html[data-appearance-layout="glass"] #root .pk-dialog-content.pk-tool-settings .pk-set-control .pk-switch {
+  border-color: var(--glass-field-border);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] #root .pk-dialog-content.pk-tool-settings .pk-set-control .pk-switch[data-state="checked"] {
+  border-color: transparent;
+  background: var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch-thumb {
+  border-radius: 50%;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-actions {
+  border-top: 1px solid var(--glass-line);
+  padding-top: var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings :is(.pk-tool-settings-head, .pk-set-actions) .pk-btn {
+  min-height: 30px;
+  padding: 0 var(--glass-space-4);
+  border-radius: var(--glass-control-radius-sm);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head .pk-btn-ghost {
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+}
+
+html[data-appearance-layout="glass"] .backup-row {
+  padding: var(--glass-space-2) var(--glass-space-2);
+  border-bottom-color: var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+}
+
+html[data-appearance-layout="glass"] .backup-row:hover { background: var(--glass-row-hover); }
+
+html[data-appearance-layout="glass"] .backup-name {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .backup-meta {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+/* ── 控件按压反馈 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] :is(.pk-btn, .scope-item, .pk-iconbtn, .row-ghost):active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+html[data-appearance-layout="glass"] .pk-iconbtn { border-radius: var(--glass-radius-xs); }
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.scopes, .table-col, .app > header, .app > .status) {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is(.scopes, .table-col, .app > header, .app > .status) {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app *, .app * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+html[data-anim="low"] .app * { transition-duration: 0.01ms !important; }
+
+@media (forced-colors: active) {
+  .scope-item.active { outline: 1px solid Highlight; }
+}
+
+/* ── 窄窗收缩 ─────────────────────────────────────────────── */
+
+/* 双列最少要 860px：侧栏 216 + 卡片间距 10 + 表格内容 634。再窄就把侧栏横过来。 */
+@media (max-width: 860px) {
+  html[data-appearance-layout="glass"] .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--glass-space-2);
+  }
+
+  html[data-appearance-layout="glass"] .scopes {
+    flex-direction: row;
+    padding: var(--glass-space-2);
+    overflow-x: auto;
+    border: 1px solid var(--glass-border);
+  }
+
+  html[data-appearance-layout="glass"] .scope-brand {
+    display: none;
+  }
+
+  html[data-appearance-layout="glass"] .scope-item { flex-shrink: 0; min-height: 34px; }
+  html[data-appearance-layout="glass"] .scope-copy { gap: 0; }
+  html[data-appearance-layout="glass"] .scope-hint { display: none; }
+}
+
+@media (max-width: 540px) {
+  html[data-appearance-layout="glass"] .app > header { flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .header-search { order: 3; flex-basis: 100%; }
+  html[data-appearance-layout="glass"] .header-search #query { width: 100%; }
+}

@@ -1,8 +1,6 @@
 /** 左栏：环境家族分组（多实例缩进）+ 包管理器分组 + 自定义路径管理。 */
 import { useMemo } from 'react'
-import { Button } from '../ui/index.jsx'
-import { formatBytes } from '../js/format.js'
-import { familyIcon } from './icons.jsx'
+import { familyIcon, Glyph } from './icons.jsx'
 
 const FAMILY_ORDER = ['node', 'python', 'uv', 'conda', 'java', 'maven', 'gradle', 'go', 'rust']
 
@@ -48,7 +46,7 @@ export function EnvList({ snapshot, selected, onSelect, search, showUnavailable 
                     role="button" tabIndex={0}
                     onClick={(event) => { event.stopPropagation(); const hit = customEnvs.find(custom => instance.id.endsWith(`:${custom.id}`)); if (hit) onRemoveCustom(hit.id) }}
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click() } }}
-                    title="移除自定义路径">×</span>
+                    title="移除自定义路径"><Glyph name="close" size={12} /></span>
                 </button>
               ))}
             </div>
@@ -80,13 +78,13 @@ export function EnvList({ snapshot, selected, onSelect, search, showUnavailable 
                 <span className="env-remove" role="button" tabIndex={0}
                   onClick={() => onRemoveCustom(custom.id)}
                   onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onRemoveCustom(custom.id) } }}
-                  title="移除">×</span>
+                  title="移除"><Glyph name="close" size={12} /></span>
               </div>
             ))}
           </div>
         )}
       </div>
-      <button type="button" className="add-env" onClick={onAddCustom}>+ 添加路径</button>
+      <button type="button" className="add-env" onClick={onAddCustom}><Glyph name="plus" size={14} />添加路径</button>
     </aside>
   )
 }

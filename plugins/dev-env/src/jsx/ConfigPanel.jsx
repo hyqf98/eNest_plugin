@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Dialog, DialogContent, DialogTitle } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { formatBytes } from '../js/format.js'
+import { Glyph } from './icons.jsx'
 
 export function ConfigPanel({ selected, say }) {
   const [files, setFiles] = useState(null)
@@ -38,7 +39,7 @@ export function ConfigPanel({ selected, say }) {
           <span className={'config-dot' + (file.exists ? ' on' : '')} aria-hidden="true" />
           <span className="mono config-path">{file.path}</span>
           <span className="config-bytes">{file.exists ? formatBytes(file.bytes) : '不存在'}</span>
-          <span className="config-action muted">{file.exists ? '查看' : ''}</span>
+          <span className="config-action">{file.exists ? <Glyph name="arrow" size={13} /> : null}</span>
         </button>
       ))}
 

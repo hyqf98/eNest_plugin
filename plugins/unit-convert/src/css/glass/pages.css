@@ -1,0 +1,258 @@
+/*
+ * glass/pages.css — 汇率页、人民币大写、Quick 小窗与窄屏降级。
+ */
+
+/* ── 汇率页 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .fx {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  container-type: inline-size;
+}
+html[data-appearance-layout="glass"] .fx-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+}
+html[data-appearance-layout="glass"] .fx-head label {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .fx-head .pk-select { flex: 0 1 auto; }
+html[data-appearance-layout="glass"] .fx-head .pk-select-trigger {
+  min-width: 132px;
+  min-height: var(--glass-control-md);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .fx-head input {
+  width: 124px;
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] .fx-head input:focus,
+html[data-appearance-layout="glass"] .fx-head input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+  outline: none;
+}
+html[data-appearance-layout="glass"] #fx-state {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-appearance-layout="glass"] .fx .rows {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px var(--glass-space-5);
+  max-width: 920px;
+}
+html[data-appearance-layout="glass"] .fx-row.row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--glass-space-3);
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  cursor: pointer;
+}
+html[data-appearance-layout="glass"] .fx-row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+html[data-appearance-layout="glass"] .fx-row:active { transform: scale(0.995); }
+html[data-appearance-layout="glass"] .fx-row .row-name {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+html[data-appearance-layout="glass"] .fx-row .row-name .muted {
+  margin-left: var(--glass-space-1);
+  color: var(--text-3);
+  font-family: var(--font);
+  font-weight: var(--glass-weight-regular);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .fx-row .row-value {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── 人民币大写 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .rmb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  width: 100%;
+  max-width: 760px;
+}
+html[data-appearance-layout="glass"] .rmb-head { width: 100%; }
+html[data-appearance-layout="glass"] .rmb-results { width: 100%; }
+html[data-appearance-layout="glass"] .rmb-head {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+}
+html[data-appearance-layout="glass"] .rmb-head .eyebrow {
+  flex: 1 1 auto;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .rmb-head label {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .rmb-head input {
+  width: 140px;
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] .rmb-head input:focus,
+html[data-appearance-layout="glass"] .rmb-head input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+  outline: none;
+}
+html[data-appearance-layout="glass"] .rmb-results {
+  display: grid;
+  gap: 2px;
+}
+html[data-appearance-layout="glass"] .rmb-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) var(--glass-control-md);
+  align-items: center;
+  gap: var(--glass-space-3);
+  height: var(--glass-row-h-roomy);
+  min-height: var(--glass-row-h-roomy);
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+}
+html[data-appearance-layout="glass"] .rmb-row .pk-iconbtn {
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  min-width: var(--glass-control-md);
+  min-height: var(--glass-control-md);
+}
+html[data-appearance-layout="glass"] .rmb-row:hover {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-color: var(--glass-line);
+}
+html[data-appearance-layout="glass"] .rmb-row .cap {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .rmb-row .mono {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* ── Quick 小窗：单列、无卡头 ──────────────────────────────── */
+
+:root[data-mode="quick"] .uc-head { display: none; }
+:root[data-mode="quick"] .uc { padding: var(--glass-space-2); }
+:root[data-mode="quick"] .uc-content { border-radius: var(--glass-radius-md); }
+:root[data-mode="quick"] .pane { padding: var(--glass-space-3); gap: var(--glass-space-2); }
+:root[data-mode="quick"] .uc-convert { padding: var(--glass-space-3); }
+:root[data-mode="quick"] .rows { grid-template-columns: minmax(0, 1fr); }
+:root[data-mode="quick"] .display-bar { display: none; }
+:root[data-mode="quick"] .row { height: var(--glass-row-h); min-height: var(--glass-row-h); }
+
+/* ── 窄屏：分段控件换行、换算区单列 ────────────────────────── */
+
+@media (max-width: 900px) {
+  html[data-appearance-layout="glass"] .fx .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  html[data-appearance-layout="glass"] .uc { padding: var(--glass-space-2); }
+  /* 窄屏：卡头拆成两行，分段控件横向滚动，工具钮留在第一行右侧。 */
+  html[data-appearance-layout="glass"] .uc-head {
+    height: auto;
+    flex-wrap: wrap;
+    gap: var(--glass-space-2);
+    padding: var(--glass-space-2) var(--glass-space-3);
+  }
+  html[data-appearance-layout="glass"] .uc-head .pk-float-tools {
+    order: -1;
+    margin-left: 0;
+  }
+  html[data-appearance-layout="glass"] .tabs {
+    order: 1;
+    width: 100%;
+    height: 34px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  html[data-appearance-layout="glass"] .chip {
+    flex: 0 0 auto;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 var(--glass-space-2);
+    font-size: var(--glass-text-sm);
+  }
+  html[data-appearance-layout="glass"] .uc-convert {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--glass-space-2);
+  }
+  html[data-appearance-layout="glass"] .uc-swap {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+  html[data-appearance-layout="glass"] .uc-swap:active:not(:disabled) { transform: rotate(90deg) scale(0.9); }
+  html[data-appearance-layout="glass"] .uc-swap svg { transform: none; }
+  html[data-appearance-layout="glass"] .uc-swap:hover svg { transform: none; }
+  html[data-appearance-layout="glass"] .uc-swap:active svg { transform: none; }
+  html[data-appearance-layout="glass"] .rows { grid-template-columns: minmax(0, 1fr); }
+  html[data-appearance-layout="glass"] .display-bar { height: auto; min-height: 38px; padding: var(--glass-space-2) var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .formula { display: none; }
+  html[data-appearance-layout="glass"] .fx .rows { grid-template-columns: minmax(0, 1fr); }
+  html[data-appearance-layout="glass"] #fx-state { flex-basis: 100%; margin-left: 0; }
+}
+
+/* 窗口很矮时收紧换算区的上下留白，保证列表能露出更多行。 */
+@media (max-height: 520px) {
+  html[data-appearance-layout="glass"] .pane { gap: var(--glass-space-2); }
+  html[data-appearance-layout="glass"] .uc-convert { padding: var(--glass-space-3); }
+}

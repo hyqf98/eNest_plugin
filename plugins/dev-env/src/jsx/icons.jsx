@@ -1,4 +1,23 @@
 /** 环境家族图标：16px currentColor 单色简笔（内联 SVG，不用外部资源）。 */
+
+/** 界面小图标：统一 24 视图框、1.7 描边、圆头圆角，显示时缩到 14–16px。 */
+export function Glyph({ name, size = 16, className }) {
+  const paths = {
+    close: <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />,
+    plus: <path d="M12 5v14M5 12h14" strokeLinecap="round" />,
+    search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" /></>,
+    refresh: <><path d="M20 12a8 8 0 1 1-2.4-5.7" strokeLinecap="round" /><path d="M20 4v5h-5" strokeLinecap="round" strokeLinejoin="round" /></>,
+    arrow: <path d="M5 12h14m-5-5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />,
+    more: <><circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" /></>
+  }
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      {paths[name] ?? null}
+    </svg>
+  )
+}
+
 export function familyIcon(family) {
   switch (family) {
     case 'node': return <svg key="node" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true"><path d="M8 1.4 13.6 4.6v6.8L8 14.6 2.4 11.4V4.6Z" strokeLinejoin="round"/><path d="M8 5v6M5.4 8.7 8 10.2l2.6-1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>

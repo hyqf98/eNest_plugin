@@ -34,6 +34,8 @@ export function App() {
   const [scientific, setScientific] = useState(false)
   const [inputs, setInputs] = useState({})
   const [editingField, setEditingField] = useState('')
+  // 主换算区的目标单位：从「输入单位」指向它，交换钮对调两边。
+  const [targetUnit, setTargetUnit] = useState('')
   const [radixValues, setRadixValues] = useState({ 2: '0', 8: '0', 10: '0', 16: '0' })
   const [fxBase, setFxBase] = useState('USD')
   const [fxAmount, setFxAmount] = useState('1')
@@ -45,7 +47,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   const stateRef = useRef({})
-  stateRef.current = { ...stateRef.current, activeTab, favorites, precision, scientific, editingField, fxBase, fxAmount, fxRates, fxInfo }
+  stateRef.current = { ...stateRef.current, activeTab, favorites, precision, scientific, editingField, targetUnit, fxBase, fxAmount, fxRates, fxInfo }
   useEffect(() => {
     const syncLayout = () => setCompact(compactLayout.matches)
     compactLayout.addEventListener('change', syncLayout)
@@ -92,9 +94,28 @@ export function App() {
       const tab = stateRef.current.activeTab
       setInputs(previous => ({ ...previous, [tab]: { unit, value } }))
       setEditingField(unit)
+      // 首次输入时把目标单位定成列表里下一个单位，主换算区才有「从 → 到」可读。
+      setTargetUnit((prev) => {
+        if (prev && prev !== unit) return prev
+        const rows = core.TAB_ORDER.includes(tab) ? unitRows(tab) : []
+        const next = rows.find((row) => row.id !== unit)
+        return next?.id ?? ''
+      })
     },
-    [],
+    [unitRows],
   )
+
+  /** 交换主换算区两侧单位：把目标单位变成输入单位，数值按换算结果带过去。 */
+  const swapUnits = useCallback(() => {
+    const tab = stateRef.current.activeTab
+    const current = inputs[tab]
+    if (!current?.unit || !stateRef.current.targetUnit) return
+    const amount = core.parseInput(core.normalizeDigits(current.value))
+    const converted = Number.isFinite(amount)
+      ? core.convertAll(tab, current.unit, amount, { precision })[stateRef.current.targetUnit]
+      : NaN
+    onUnitInput(stateRef.current.targetUnit, Number.isFinite(converted) ? String(converted) : '')
+  }, [inputs, onUnitInput, precision])
 
   const onRadixInput = useCallback(
     (baseId, value) => {
@@ -267,6 +288,7 @@ export function App() {
         stateRef.current.activeTab = nextTab
         setActiveTab(nextTab)
         setEditingField('')
+        setTargetUnit('')
       }
       stateRef.current.savedPrefs = prefs
       await kit.ready
@@ -315,6 +337,16 @@ export function App() {
 
   const input = inputs[activeTab]
   const converted = input ? core.convertAll(activeTab, input.unit, core.parseInput(core.normalizeDigits(input.value)), { precision }) : {}
+  /* 主换算区：只对有单位的普通类目显示（进制和汇率有自己的面板）。
+     目标单位必须仍在当前类目里，切类目后残留的旧值要回落到列表首项。 */
+  const showConvert = !isRadix && !isFx && rows.length > 1
+  const fromUnit = input?.unit ?? rows[0]?.id
+  const target = rows.some((row) => row.id === targetUnit && row.id !== fromUnit)
+    ? targetUnit
+    : rows.find((row) => row.id !== fromUnit)?.id
+  const targetValue = input && target && Number.isFinite(converted[target])
+    ? core.formatNumber(converted[target], { scientific }).replace(/,/g, '')
+    : ''
   const rowValue = (id) => {
     if (isRadix) return radixValues[id] ?? ''
     if (input?.unit === id) return input.value
@@ -336,7 +368,7 @@ export function App() {
   }
 
   useEffect(() => {
-    document.getElementById('uc-content')?.scrollTo(0, 0)
+    document.getElementById('pane')?.scrollTo(0, 0)
     document.getElementById(`tab-${activeTab}`)?.scrollIntoView({ block: 'nearest' })
   }, [activeTab])
 
@@ -346,8 +378,10 @@ export function App() {
 
   return (
     <main className="uc">
+      {/* 一张完整玻璃卡：卡头放类别分段与工具，下面是换算区。 */}
+      <div className="uc-content" id="uc-content" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
       <div className="uc-head">
-      <nav className="tabs" id="tabs" role="tablist" aria-label="换算类目" aria-orientation={compact ? 'horizontal' : 'vertical'} onKeyDown={navigateTabs}>
+      <nav className="tabs" id="tabs" role="tablist" aria-label="换算类目" aria-orientation="horizontal" onKeyDown={navigateTabs}>
         {core.TAB_ORDER.map((id) => (
           <button
             key={id}
@@ -373,7 +407,6 @@ export function App() {
       </div>
       </div>
 
-      <div className="uc-content" id="uc-content" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
       <section className="pane" id="pane" hidden={isFx}>
         <div className="display-bar shell-only">
           <label className="ctl">
@@ -403,6 +436,73 @@ export function App() {
             {formula.text}
           </span>
         </div>
+        {/* 主换算区：左边是输入单位和数值，右边是目标单位和结果，中间交换钮对调。
+            这是插件的核心交互，所以用大号字段，和下面的全单位列表拉开主次。 */}
+        {showConvert && (
+          <div className="uc-convert" aria-label="主换算">
+            <div className="uc-field">
+              <label className="uc-field-label" htmlFor="uc-from-value">
+                <span className="uc-unit-select">
+                  <select
+                    aria-label="源单位"
+                    value={fromUnit ?? ''}
+                    onChange={(event) => {
+                      const nextUnit = event.target.value
+                      onUnitInput(nextUnit, targetValue || rowValue(nextUnit))
+                    }}
+                  >
+                    {rows.map((row) => (
+                      <option key={row.id} value={row.id}>{row.name}</option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <input
+                id="uc-from-value"
+                className="uc-value mono"
+                inputMode="decimal"
+                placeholder="0"
+                spellCheck={false}
+                value={input?.value ?? ''}
+                onChange={(event) => onUnitInput(fromUnit ?? '', event.target.value)}
+              />
+            </div>
+            <button type="button" className="uc-swap" aria-label="交换单位" title="交换单位" onClick={swapUnits}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 9h13m0 0-3.2-3.2M17 9l-3.2 3.2" />
+                <path d="M20 15H7m0 0 3.2-3.2M7 15l3.2 3.2" />
+              </svg>
+            </button>
+            <div className="uc-field">
+              <label className="uc-field-label" htmlFor="uc-to-value">
+                <span className="uc-unit-select">
+                  <select
+                    aria-label="目标单位"
+                    value={target ?? ''}
+                    onChange={(event) => setTargetUnit(event.target.value)}
+                  >
+                    {rows.filter((row) => row.id !== fromUnit).map((row) => (
+                      <option key={row.id} value={row.id}>{row.name}</option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <input
+                id="uc-to-value"
+                className="uc-value mono"
+                inputMode="decimal"
+                placeholder="0"
+                spellCheck={false}
+                value={targetValue}
+                onChange={(event) => {
+                  if (!target) return
+                  onUnitInput(target, event.target.value)
+                }}
+                onFocus={() => target && setEditingField(target)}
+              />
+            </div>
+          </div>
+        )}
         <div className="rows" id="rows" ref={rowsRef}>
           {isRadix
             ? rows.map((r) => (
@@ -429,7 +529,7 @@ export function App() {
                     aria-pressed={isFav(activeTab, r.id)}
                     onClick={() => toggleFav(activeTab, r.id)}
                   >
-                    {isFav(activeTab, r.id) ? '★' : '☆'}
+                    <span dangerouslySetInnerHTML={{ __html: pkIcon('star', 14) }} />
                   </button>
                   <span className="row-name">{r.name}</span>
                   <input

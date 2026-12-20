@@ -17,6 +17,7 @@ import { ConfigPanel } from './ConfigPanel.jsx'
 import { MigrateDialog } from './MigrateDialog.jsx'
 import { PackageManagerPanel } from './PackageManagerPanel.jsx'
 import { TaskBar } from './TaskBar.jsx'
+import { Glyph } from './icons.jsx'
 
 const { Button, Input, MoreMenu, Segmented, Select, Dialog, DialogContent, DialogTitle, DialogDescription, SettingsGear } = UI
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
@@ -163,7 +164,14 @@ export function App() {
     }
   }, [customEnvs])
 
-  useEffect(() => { void loadDetail(selected); setTab('deps') }, [selected, loadDetail])
+  const selectedKey = selected ? `${selected.kind}:${selected.family ?? selected.pm ?? ''}:${selected.id ?? ''}` : ''
+  useEffect(() => { void loadDetail(selected) }, [selected, loadDetail])
+  // 换目标时页签回到第一项；详情异步返回不触发这里，避免把用户已选的页签重置。
+  const firstTargetRef = useRef(true)
+  useEffect(() => {
+    if (firstTargetRef.current) { firstTargetRef.current = false; return }
+    setTab('deps')
+  }, [selectedKey])
 
   /* —— 初始化 —— */
   useEffect(() => {
@@ -210,14 +218,26 @@ export function App() {
     <main className="app">
       <header>
         <div className="head-title">
+          <span className="dev-brand-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 7 4 12l4 5M16 7l4 5-4 5" />
+              <path d="M13.5 5.5 10.5 18.5" />
+            </svg>
+          </span>
+          <span className="dev-brand-name">开发环境</span>
+          <span className="dev-brand-sep" aria-hidden="true" />
           <span className="muted">{snapshot ? `${platformLabel(snapshot.platform)} · ${snapshot.families.filter(f => f.installed).length} 个家族` : '探测中…'}</span>
         </div>
         <div className="head-actions">
-          <Input id="search" type="search" placeholder="搜索环境或包名…" aria-label="搜索" value={search}
-            onChange={(event) => setSearch(event.target.value)} />
+          <div className="dev-searchbox">
+            <span className="dev-searchbox-icon" aria-hidden="true"><Glyph name="search" size={15} /></span>
+            <Input id="search" type="search" placeholder="搜索环境或包名" aria-label="搜索" value={search}
+              onChange={(event) => setSearch(event.target.value)} />
+          </div>
           <SettingsGear onClick={() => setSettingsOpen(true)} />
           <MoreMenu label="⋯" ariaLabel="更多操作" items={[
-            { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() }
+            { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
+            { key: 'reload', label: '刷新详情', onSelect: () => { if (selected) void loadDetail(selected) } }
           ]} />
         </div>
       </header>

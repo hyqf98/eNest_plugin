@@ -1,0 +1,400 @@
+/*
+ * glass/convert.css — 类别分段控件、换算面板与单位行。
+ * 换算界面是核心交互：类别收成一条胶囊分段，单位行用大号输入框。
+ */
+
+/* ── 类别分段：12 个类别装进一条胶囊槽 ───────────────────── */
+
+html[data-appearance-layout="glass"] .tabs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-control-radius);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
+}
+html[data-appearance-layout="glass"] .tabs::-webkit-scrollbar { display: none; }
+html[data-appearance-layout="glass"] #root .chip,
+html[data-appearance-layout="glass"] .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-control-radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+  white-space: nowrap;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 160ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .chip:hover {
+  color: var(--text);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+html[data-appearance-layout="glass"] .chip:active:not(:disabled) { transform: scale(0.96); }
+html[data-appearance-layout="glass"] #root .chip.active,
+html[data-appearance-layout="glass"] .chip.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 52%, transparent), transparent 58%),
+    color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow:
+    0 3px 10px color-mix(in srgb, var(--text) 9%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 92%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+/* 「有收藏」用一颗小圆点标在类别名右侧，不用字符星号。 */
+html[data-appearance-layout="glass"] .chip.has-fav::after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.75;
+}
+html[data-appearance-layout="glass"] .chip.active.has-fav::after { opacity: 1; }
+
+/* ── 显示控制条：卡内二级表面 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] .display-bar {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--glass-space-2);
+  height: 38px;
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .display-bar .ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .display-bar .pk-select .pk-select-trigger {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] .formula {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 换算面板：左右两块大输入 + 中间交换钮 ──────────────────
+   这是全插件唯一的主交互区：输入框 44px 高、20px 字号，
+   比标准 34px 大一档，否则和下面的单位行列表分不出主次。 */
+
+html[data-appearance-layout="glass"] .uc-convert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 28%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface) 56%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+}
+html[data-theme="dark"][data-appearance-layout="glass"] .uc-convert,
+html[data-scheme="dark"][data-appearance-layout="glass"] .uc-convert {
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 9%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface) 60%, transparent);
+}
+html[data-appearance-layout="glass"] .uc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  min-width: 0;
+}
+/* 标签行：单位名在左，大字数值在右，两块字段左右对齐成一组。 */
+html[data-appearance-layout="glass"] .uc-field-label {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+}
+/* 主交互区例外：44px 高、20px 字号（标准输入是 34px/13px）。
+   换算是这个插件唯一的任务，输入框要能一眼看到、一眼读清。 */
+html[data-appearance-layout="glass"] .uc-value {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font: var(--glass-weight-semibold)/1 var(--font-mono);
+  font-size: var(--glass-text-lg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+html[data-appearance-layout="glass"] .uc-value:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+html[data-appearance-layout="glass"] .uc-value:focus,
+html[data-appearance-layout="glass"] .uc-value:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+  outline: none;
+}
+html[data-appearance-layout="glass"] .uc-value::placeholder { color: var(--text-3); }
+
+/* 交换钮：居中在两块字段之间，竖向箭头对。 */
+html[data-appearance-layout="glass"] #root .uc-swap,
+html[data-appearance-layout="glass"] .uc-swap {
+  display: grid;
+  place-items: center;
+  font-size: 0;
+  align-self: center;
+  justify-self: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--text-2);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 80%, transparent);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .uc-swap:hover {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+}
+html[data-appearance-layout="glass"] .uc-swap:active:not(:disabled) { transform: scale(0.9); }
+html[data-appearance-layout="glass"] .uc-swap svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1);
+}
+html[data-appearance-layout="glass"] .uc-swap:hover svg { transform: translateX(1px); }
+html[data-appearance-layout="glass"] .uc-swap:active svg { transform: translateX(1px) scale(0.92); }
+
+/* 单位选择：字段标签里的小胶囊下拉，和标签同高。 */
+html[data-appearance-layout="glass"] .uc-unit-select {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+/* 单位下拉和标签同高（26px）：它只是字段标签的一部分，不该抢主输入框的层级。 */
+html[data-appearance-layout="glass"] #root .uc-unit-select .pk-select-trigger {
+  min-height: var(--glass-control-sm);
+  height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: none;
+}
+html[data-appearance-layout="glass"] #root .uc-unit-select .pk-select-trigger:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* ── 单位行列表：全部单位同屏联动 ──────────────────────────── */
+
+html[data-appearance-layout="glass"] .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 var(--glass-space-4);
+  align-content: start;
+  padding-top: var(--glass-space-2);
+}
+html[data-appearance-layout="glass"] .row {
+  display: grid;
+  grid-template-columns: 22px minmax(56px, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--glass-space-2);
+  height: var(--glass-row-h);
+  min-height: var(--glass-row-h);
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+html[data-appearance-layout="glass"] .row:hover {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-color: var(--glass-line);
+}
+html[data-appearance-layout="glass"] .row:focus-within {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+html[data-appearance-layout="glass"] .row.faved .row-name { color: var(--text); font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] .row-name {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 行内输入：无边框，直接落在行面上；聚焦时由行的柔光环收口。 */
+html[data-appearance-layout="glass"] #root .row input,
+html[data-appearance-layout="glass"] .row input {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding: 0 var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-control-radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  box-shadow: none;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+html[data-appearance-layout="glass"] .row input:hover { border-color: var(--glass-line); background: color-mix(in srgb, var(--surface) 54%, transparent); }
+/* 聚焦反馈由行的 :focus-within 统一画一层环，输入框自己只收背景，避免双环。 */
+html[data-appearance-layout="glass"] .row input:focus,
+html[data-appearance-layout="glass"] .row input:focus-visible {
+  border-color: transparent;
+  background: var(--glass-field-bg-focus);
+  box-shadow: none;
+  outline: none;
+}
+/* 进制行没有收藏钮，名称列对齐到普通行的名称列。 */
+html[data-appearance-layout="glass"] .row.radix-row { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); }
+/* 进制页只有四行，整块收进一张卡内表面，避免四行飘在空白画布上。 */
+html[data-appearance-layout="glass"] .pane:has(.radix-row) .rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--glass-space-1) var(--glass-space-4);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 66%, transparent);
+}
+
+/* ── 收藏钮 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .fav-btn,
+html[data-appearance-layout="glass"] .fav-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: var(--glass-control-sm);
+  min-height: var(--glass-control-sm);
+  box-sizing: border-box;
+  font-size: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .fav-btn svg { display: block; width: 14px; height: 14px; }
+html[data-appearance-layout="glass"] .fav-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html[data-appearance-layout="glass"] .fav-btn.on { color: var(--accent); }
+html[data-appearance-layout="glass"] .fav-btn.on:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+html[data-appearance-layout="glass"] .fav-btn:active:not(:disabled) { transform: scale(0.88); }
+
+/* ── 常用换算 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .presets { padding-top: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .presets summary {
+  width: fit-content;
+  padding: var(--glass-space-1) 0;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+html[data-appearance-layout="glass"] .presets summary::-webkit-details-marker { display: none; }
+html[data-appearance-layout="glass"] .presets summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 140ms ease;
+  vertical-align: 1px;
+}
+html[data-appearance-layout="glass"] .presets[open] summary::before { transform: rotate(45deg); vertical-align: 2px; }
+html[data-appearance-layout="glass"] .preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--glass-space-1);
+  padding-top: var(--glass-space-1);
+}
+html[data-appearance-layout="glass"] #root .preset,
+html[data-appearance-layout="glass"] .preset {
+  height: var(--glass-control-sm);
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .preset:hover {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+}
+html[data-appearance-layout="glass"] .preset:active:not(:disabled) { transform: scale(0.95); }

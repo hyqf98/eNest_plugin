@@ -316,11 +316,11 @@ export function App() {
             disabled={s && s.status !== 'idle'}
             onChange={(e) => setTask(e.target.value)}
           />
-          <div className={`clock${s && s.phase !== 'focus' ? ' is-rest' : ''}`} id="clock">
+          <div className={`clock${s && s.phase !== 'focus' ? ' is-rest' : ''}${status === 'idle' ? ' is-idle' : ''}`} id="clock">
             <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle className="track" cx="60" cy="60" r="54" fill="none" strokeWidth="2"></circle>
-              <circle className="progress" id="ring" cx="60" cy="60" r="54" fill="none" strokeWidth="3"
-                strokeLinecap="round" strokeDasharray="339.292"
+              <circle className="track" cx="60" cy="60" r="54" fill="none"></circle>
+              <circle className="progress" id="ring" cx="60" cy="60" r="54" fill="none"
+                strokeLinecap="round"
                 style={{ strokeDashoffset: String(ringOffset) }}></circle>
             </svg>
             <div className="clock-center">
@@ -336,7 +336,8 @@ export function App() {
           </div>
           <button type="button" className="duration-plan" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}
             disabled={!ready} aria-label={status === 'idle' ? `时长设置：${presetLabel}，专注 ${idleMinutes} 分钟，短休息 ${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}>
-            {status === 'idle' ? `时长 · ${presetLabel} ${idleMinutes}/${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'} <span aria-hidden="true">›</span>
+            {status === 'idle' ? `时长 · ${presetLabel} ${idleMinutes}/${plan.breakMin || DEFAULTS.breakMin} 分钟` : '下次计时设置'}
+            <span className="duration-plan-chevron" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} />
           </button>
           <div className="keys shell-only">
             <span><kbd>Space</kbd> 开始 / 暂停</span>
@@ -347,12 +348,17 @@ export function App() {
         <aside className="journal shell-only">
           <div className="journal-head">
             <h2>专注记录</h2>
-            <button id="export" onClick={exportCsv}>导出 CSV</button>
+            <button id="export" onClick={exportCsv} title="导出为逗号分隔值文件，可用表格软件打开">
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />导出记录
+            </button>
           </div>
           <div className="stats">
             <div><b id="today-count">{todayStats.todayCount}</b><span>今日完成</span></div>
             <div><b id="today-min">{todayStats.minutes}</b><span>今日分钟</span></div>
-            <div><b id="week-count">{todayStats.weekCount}</b><span>近七天完成</span></div>
+          </div>
+          <div className="week-head">
+            <span>近七天</span>
+            <b id="week-count">{todayStats.weekCount} 次</b>
           </div>
           <div className="week" id="week">
             {days.map((d, i) => (
@@ -364,6 +370,10 @@ export function App() {
           </div>
           <div id="legacy" className="small" hidden={!(legacy && legacy.count)}>
             {legacy && legacy.count ? `旧版本统计已保留：${legacy.date} 完成 ${legacy.count} 次（无明细）` : ''}
+          </div>
+          <div className="records-head">
+            <h3>历史记录</h3>
+            <span>最近 100 条</span>
           </div>
           <div id="records" onClick={onRecordsClick}>
             {records.length ? (

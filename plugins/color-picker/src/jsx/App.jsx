@@ -21,10 +21,36 @@ export function App() {
   colorRef.current = currentColor
   const [colorInput, setColorInput] = useState('#447766')
   const [inputError, setInputError] = useState(false)
-  const [statusText, setStatusText] = useState('输入色值，或点「吸管取色」')
+  const [statusText, setStatusText] = useState('')
   const [picking, setPicking] = useState(false)
 
   const status = useCallback((text) => setStatusText(text), [])
+  /** 最近取色：取色与手动输入都记一条，去重后最多 8 条，经宿主存储持久化。 */
+  const [history, setHistory] = useState([])
+  const historyRef = useRef(history)
+  historyRef.current = history
+  const pushHistory = useCallback((color) => {
+    const hex = math.hex(color)
+    setHistory(prev => {
+      const next = [{ hex, rgb: math.rgb(color), hsl: math.hsl(color) }, ...prev.filter(item => item.hex !== hex)].slice(0, 8)
+      void host?.storage?.set?.('color-picker.history.v1', next)
+      return next
+    })
+  }, [])
+  useEffect(() => {
+    void host?.storage?.get?.('color-picker.history.v1').then(list => {
+      if (Array.isArray(list)) setHistory(list.filter(item => item && typeof item.hex === 'string' && math.parse(item.hex)).slice(0, 8))
+    }).catch(() => {})
+  }, [])
+  /** 最近复制成功的色值键：hex / rgb / hsl，驱动对应控件的行内反馈。 */
+  const [copiedKey, setCopiedKey] = useState('')
+  const copiedTimer = useRef(0)
+  const flashCopied = useCallback((key, text) => {
+    setCopiedKey(key)
+    clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopiedKey(''), 1400)
+    status(text)
+  }, [status])
   const fail = useCallback((error) => {
     const text = String(error?.message || error)
     setStatusText(text)
@@ -33,25 +59,42 @@ export function App() {
   const run = useCallback((fn) => Promise.resolve().then(fn).catch(fail), [fail])
 
   /** 统一入口：更新当前色并同步输入框。 */
-  const setCurrent = useCallback((color) => {
+  /** record：是否写入历史。取色与回车确认要记；逐字符输入和历史回点不记，避免刷屏与自循环。 */
+  const setCurrent = useCallback((color, record = false) => {
     const normalized = math.normalized(color)
     setCurrentColor(normalized)
     setColorInput(math.hex(normalized))
     setInputError(false)
-  }, [])
+    if (record) pushHistory(normalized)
+  }, [pushHistory])
 
   /** 复制并回显；取色后自动复制依赖此函数。 */
-  const copyText = useCallback(async (text, label) => {
-    await kitRef.current.copy(text)
-    status(`已复制 ${label}`)
-  }, [status])
+  const copyText = useCallback(async (text, key, label) => {
+    // 宿主桥不弹全局 toast，行内反馈已经说明结果；没有宿主桥时退回 kit.copy，它自带提示。
+    if (host?.clipboard?.writeText) await host.clipboard.writeText(text)
+    else await kitRef.current.copy(text)
+    flashCopied(key, `已复制 ${label}`)
+  }, [flashCopied])
 
   const copyHex = useCallback(() => void run(() => {
     const value = math.hex(colorRef.current)
-    return copyText(value, value)
+    return copyText(value, 'hex', value)
   }), [copyText, run])
-  const copyRgb = useCallback(() => void run(() => copyText(math.rgb(currentColor), math.rgb(currentColor))), [copyText, currentColor, run])
-  const copyHsl = useCallback(() => void run(() => copyText(math.hsl(currentColor), math.hsl(currentColor))), [copyText, currentColor, run])
+  const copyRgb = useCallback(() => void run(() => copyText(math.rgb(currentColor), 'rgb', math.rgb(currentColor))), [copyText, currentColor, run])
+  const copyHsl = useCallback(() => void run(() => copyText(math.hsl(currentColor), 'hsl', math.hsl(currentColor))), [copyText, currentColor, run])
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), [])
+  const clearHistory = useCallback(() => {
+    setHistory([])
+    void host?.storage?.set?.('color-picker.history.v1', [])
+    status('已清空最近取色')
+  }, [status])
+  const applyHistory = useCallback((item) => {
+    const color = math.parse(item.hex)
+    if (!color) return
+    setCurrent(color)
+    status(`已切换到 ${item.hex}`)
+  }, [setCurrent, status])
 
   // ---------- 吸管取色 ----------
   const finishPick = useCallback(async (session, closeWindow = true) => {
@@ -141,9 +184,9 @@ export function App() {
       const color = math.parse(message.hex)
       if (!color) return
       void finishPick(session)
-      setCurrent(color)
+      setCurrent(color, true)
       status(`已取色 ${math.hex(color)}`)
-      void run(() => copyText(math.hex(color), math.hex(color)))
+      void run(() => copyText(math.hex(color), 'hex', math.hex(color)))
     }
     const onClosed = (event) => {
       const session = pickRef.current
@@ -179,12 +222,14 @@ export function App() {
     setColorInput(value)
     const color = math.parse(value)
     setInputError(!color)
-    if (color) setCurrentColor(color)
+    if (color) setCurrent(color)
   }
   const onInputKeyDown = (event) => {
     if (event.key !== 'Enter' || event.isComposing) return
     const color = math.parse(event.currentTarget.value)
-    if (color) void run(() => copyText(math.hex(color), math.hex(color)))
+    if (!color) return
+    setCurrent(color, true)
+    void run(() => copyText(math.hex(color), 'hex', math.hex(color)))
   }
 
   // ---------- Quick 输入联动：键入色值即预览，回车复制 ----------
@@ -210,30 +255,76 @@ export function App() {
 
   return (
     <main className="color-app">
-      <button id="swatch" className="swatch"
+      <button id="swatch" className="swatch" data-copied={copiedKey === 'hex' ? '' : undefined}
         onClick={copyHex} aria-label={`复制 ${math.hex(currentColor)}`}>
         <span className="swatch-fill" style={{ backgroundColor: math.rgb(currentColor) }}></span>
-        <span className="swatch-chip pk-mono">{math.hex(currentColor)}</span>
+        <span className="swatch-chip pk-mono">
+          {math.hex(currentColor)}
+          <span className="swatch-copied" aria-hidden="true">已复制</span>
+        </span>
       </button>
 
       <button id="capture" className="eyedropper pk-btn primary" onClick={() => void run(() => startPick())} disabled={picking}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <path d="M4 20l3.2-.7 9.4-9.4-2.5-2.5-9.4 9.4L4 20z" strokeLinejoin="round" />
-          <path d="M14.1 5.6l1.7-1.7a2 2 0 0 1 2.8 0l1.5 1.5a2 2 0 0 1 0 2.8l-1.7 1.7" strokeLinecap="round" />
-        </svg>
+        <EyedropperIcon />
         {picking ? '取色中…' : '吸管取色'}
       </button>
 
       <div className="values" role="group" aria-label="点击复制颜色数值">
-        <button className="value" onClick={copyRgb}><span>RGB</span><code className="pk-mono">{math.rgb(currentColor)}</code></button>
-        <button className="value" onClick={copyHsl}><span>HSL</span><code className="pk-mono">{math.hsl(currentColor)}</code></button>
+        <button className="value" data-copied={copiedKey === 'rgb' ? '' : undefined} onClick={copyRgb}>
+          <span>RGB</span><code className="pk-mono">{math.rgb(currentColor)}</code>
+        </button>
+        <button className="value" data-copied={copiedKey === 'hsl' ? '' : undefined} onClick={copyHsl}>
+          <span>HSL</span><code className="pk-mono">{math.hsl(currentColor)}</code>
+        </button>
       </div>
 
-      <input id="color-input" value={colorInput} spellCheck={false} autoComplete="off"
-        placeholder="HEX、RGB(A) 或 HSL(A)" aria-invalid={inputError ? 'true' : undefined}
-        aria-label="输入色值" onChange={onInputChange} onKeyDown={onInputKeyDown} />
+      <label className="color-field">
+        <span className="color-field-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3.2a8.8 8.8 0 1 0 0 17.6c1.5 0 2.2-.9 2.2-2 0-.6-.2-1-.6-1.5-.4-.4-.6-.8-.6-1.4 0-1.2 1-2.1 2.2-2.1h1.7a4.9 4.9 0 0 0 4.9-4.9c0-3.2-4.4-5.7-9.8-5.7Z" />
+            <circle cx="7.6" cy="11.4" r="1.15" fill="currentColor" stroke="none" />
+            <circle cx="11.3" cy="7.6" r="1.15" fill="currentColor" stroke="none" />
+            <circle cx="16.1" cy="8.4" r="1.15" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <input id="color-input" value={colorInput} spellCheck={false} autoComplete="off"
+          placeholder="HEX、RGB(A) 或 HSL(A)" aria-invalid={inputError ? 'true' : undefined}
+          aria-label="输入色值" onChange={onInputChange} onKeyDown={onInputKeyDown} />
+      </label>
 
-      <footer id="status" role="status">{statusText}</footer>
+      {history.length > 0 && (
+        <section className="cp-history" aria-label="最近取色">
+          <div className="cp-history-head">
+            <span>最近取色</span>
+            <button type="button" className="cp-history-clear" onClick={clearHistory}>清空</button>
+          </div>
+          <div className="cp-history-list">
+            {history.map((item, index) => (
+              <button key={item.hex} type="button" className="cp-history-item"
+                style={{ '--swatch': item.rgb }}
+                onClick={() => applyHistory(item)} aria-label={`使用 ${item.hex}`}
+                title={item.hex}>
+                <span className="cp-history-chip" />
+                <code className="pk-mono">{item.hex}</code>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer id="status" role="status" className={statusText ? '' : 'is-hint'}>
+        {statusText || '输入色值后按回车复制'}
+      </footer>
     </main>
+  )
+}
+
+/** 吸管图标：24 视图框、1.7 描边，和共享图标表同规格。 */
+function EyedropperIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M4 20l3.2-.7 9.4-9.4-2.5-2.5-9.4 9.4L4 20z" strokeLinejoin="round" />
+      <path d="M14.1 5.6l1.7-1.7a2 2 0 0 1 2.8 0l1.5 1.5a2 2 0 0 1 0 2.8l-1.7 1.7" strokeLinecap="round" />
+    </svg>
   )
 }

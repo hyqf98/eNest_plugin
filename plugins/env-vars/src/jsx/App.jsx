@@ -271,16 +271,18 @@ export function App() {
   return (
     <main className="app">
       <header>
-        {platformBadge && <span className="pill pill-platform" data-platform={snapshot.platform}>{platformBadge}</span>}
         <div className="header-search">
+          <span className="search-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
           <input
             id="query" type="search" placeholder="搜索名称或值…" aria-label="搜索变量"
+            className="glass-field"
             data-input-context="editor" value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); setQuery('') } }}
           />
         </div>
         <div className="header-actions">
+          {platformBadge && <span className="pill pill-platform" data-platform={snapshot.platform}>{platformBadge}</span>}
           <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm pk-set-trigger" title="设置" aria-label="打开设置" onClick={() => setDialog({ kind: 'settings' })}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -296,6 +298,10 @@ export function App() {
 
       <div className="workspace">
         <nav className="scopes" aria-label="变量范围">
+          <div className="scope-brand">
+            <span className="scope-brand-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('terminal') }} />
+            <span className="scope-brand-name">环境变量</span>
+          </div>
           {(snapshot?.scopes ?? []).map((item) => (
             <button
               key={item.id} type="button"
@@ -343,7 +349,10 @@ export function App() {
               </div>
               {canCreate && (
                 <button type="button" className="row row-ghost" onClick={() => setDialog({ kind: 'create' })}>
-                  <span className="ghost-add">+ 新增变量</span>
+                  <span className="ghost-add">
+                    <span className="ghost-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
+                    新增变量
+                  </span>
                 </button>
               )}
               <div className="table-body" role="rowgroup">

@@ -1,0 +1,242 @@
+/*
+ * 计算器的玻璃拟态层。
+ * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
+ * 1. 画布环境光；
+ * 2. 居中的计算器卡（工具型单页，不撑满整屏）；
+ * 3. 显示区、键盘、历史记录的层级关系。
+ * 加载顺序：main.css → pk-ui.css → 本文件 → 共享玻璃层之后的覆盖。
+ */
+
+/* ── 画布 ─────────────────────────────────────────────────── */
+
+body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
+    var(--bg, #f2f4f8);
+  background-attachment: fixed;
+}
+
+html[data-theme="dark"] body,
+html[data-scheme="dark"] body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
+    #12161d;
+}
+
+/* ── 外壳：居中的计算器卡 ─────────────────────────────────── */
+
+#root {
+  display: grid;
+  place-items: center;
+  padding: var(--glass-frame-inset);
+  background: transparent;
+}
+
+.workbench {
+  width: min(880px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ── 显示区 ───────────────────────────────────────────────── */
+
+.calculation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  min-width: 0;
+}
+
+.calculation .sub {
+  color: var(--text-3);
+  font: var(--glass-weight-regular) var(--glass-text-sm)/1.4 var(--mono);
+  min-height: 1.4em;
+}
+
+.calculation .answer {
+  margin: 0;
+  color: var(--text);
+  font: var(--glass-weight-medium) 34px/1.25 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* 结果为空时 output 里是「即输即算」这句占位文案，用 34px 太抢眼。
+   复制钮是 .answer 的子元素，此时 disabled，据此判断空态。
+   main.css 用 #result 设了 44px，这里必须带 ID 才压得过去。 */
+.calculation .answer:has(> #copy:disabled) > #result {
+  color: var(--text-3);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-regular);
+  letter-spacing: 0;
+}
+
+/* 有结果时用 34px，比 main.css 的 clamp 上限小一档，和 56px 按键的比例更协调 */
+.calculation .answer > #result {
+  font: var(--glass-weight-medium) 34px/1.25 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.calculation .answer > #result.error {
+  color: var(--danger, #c45c4c);
+  font: var(--glass-weight-regular) var(--glass-text-md)/1.4 var(--ui);
+}
+
+/* ── 键盘 ─────────────────────────────────────────────────── */
+
+/* 按键是这个插件的专用尺寸：4 列、56×56，比标准控件大一档，
+   因为计算器的主要交互全在这里，键太小会误触。 */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--glass-space-2);
+}
+
+.keypad button {
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  color: var(--text);
+  font: var(--glass-weight-medium) var(--glass-text-lg)/1 var(--ui);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 120ms cubic-bezier(.18, .9, .24, 1.12), background 140ms ease, border-color 140ms ease;
+}
+
+.keypad button:hover {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+}
+
+.keypad button:active:not(:disabled) { transform: scale(0.95); }
+
+/* 运算符与等号：强调色实底 */
+.keypad button:is(.operator, .equals) {
+  color: var(--accent-contrast, #ffffff);
+  border-color: color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent, #3579dd);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.keypad button:is(.operator, .equals):hover {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #ffffff 12%);
+}
+
+/* 功能键（清除、退格、百分比）：浅底 */
+.keypad button.function {
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* ── 历史记录 ─────────────────────────────────────────────── */
+
+.history {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-1);
+  padding: var(--glass-space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.history-head {
+  min-height: var(--glass-control-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--glass-space-1);
+}
+
+.history-head strong {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.record {
+  padding: var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  text-align: start;
+  transition: background 140ms ease;
+}
+
+.record:hover { background: var(--glass-row-hover); }
+.record:active:not(:disabled) { transform: scale(0.99); }
+
+.record .caption {
+  display: block;
+  color: var(--text-3);
+  font: var(--glass-weight-regular) var(--glass-text-xs)/1.4 var(--mono);
+}
+
+.record .answer {
+  display: block;
+  color: var(--text);
+  font: var(--glass-weight-medium) var(--glass-text-base)/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 历史区空态：不撑满整列，收成居中卡 */
+.history .pk-empty-state {
+  flex: none;
+  align-self: center;
+  width: min(240px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: none;
+  text-align: center;
+}
+
+/* ── 窄屏 ─────────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(480px, 100%);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+
+  .history { max-height: 180px; }
+}

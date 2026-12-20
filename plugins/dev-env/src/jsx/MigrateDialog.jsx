@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle, DialogDescription, Input } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { formatBytes } from '../js/format.js'
+import { Glyph } from './icons.jsx'
 
 export function MigrateDialog({ selected, say, runTask }) {
   const [open, setOpen] = useState(false)
@@ -59,7 +60,7 @@ export function MigrateDialog({ selected, say, runTask }) {
                 <div key={`${change.file}:${change.to}`} className={'plan-change' + (change.manual ? ' manual' : '')}>
                   {change.manual && <span className="badge risk-cautious">需手动</span>}
                   <span className="mono plan-file">{change.file}</span>
-                  <span className="plan-arrow">→</span>
+                  <span className="plan-arrow"><Glyph name="arrow" size={13} /></span>
                   <span className="mono">{change.to}</span>
                   {!change.manual && <span className="muted">（原：{change.from}）</span>}
                 </div>

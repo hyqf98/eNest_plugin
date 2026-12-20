@@ -1,9 +1,10 @@
 /* 取色器 —— 单页：当前色大色块 + 吸管按钮 + RGB/HSL 数值行。
-   颜色只经 --cp-* 别名读取宿主 token（fallback 只在别名定义处出现一次）。 */
+   颜色只经 --cp-* 别名读取宿主 token（fallback 只在别名定义处出现一次）。
+   视觉参数（圆角、字重、材质）由 glass.css 接管，这里只留布局与旧外观兜底。 */
 :root {
   --t: 140ms;
   --radius: 10px;
-  --radius-sm: 7px;
+  --radius-sm: 8px;
   --cp-line: var(--border, #dfe5df);
   --cp-ink: var(--text, #25322c);
   --cp-ink-2: var(--text-2, #637168);
@@ -33,7 +34,6 @@ button, input { font: inherit; }
   display: grid;
   grid-template-rows: minmax(120px, 1fr) auto auto auto auto;
   gap: 12px;
-  container: colorpick / inline-size;
 }
 
 /* 大色块即复制按钮：整块可点，色值浮在左下角。

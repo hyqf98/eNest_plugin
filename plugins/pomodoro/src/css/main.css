@@ -33,7 +33,7 @@
         background: var(--paper);
         color: inherit;
         padding: 4px 12px;
-        font-size: 12.5px;
+        font-size: 13px;
         line-height: 1.4;
         transition: background-color 120ms ease, transform 100ms ease-out,
           opacity 120ms ease, border-color 120ms ease;
@@ -259,7 +259,7 @@
       }
       .journal h2 {
         font-size: 15px;
-        font-weight: 650;
+        font-weight: 600;
         letter-spacing: -0.01em;
         margin: 0;
       }
@@ -272,11 +272,11 @@
       }
       .stats b {
         display: block;
-        font-size: 27px;
+        font-size: 26px;
         line-height: 1.1;
         letter-spacing: -0.02em;
         font-variant-numeric: tabular-nums;
-        font-weight: 650;
+        font-weight: 600;
       }
       .stats span {
         font-size: 10px;
@@ -444,7 +444,7 @@
         [data-mode='shell'] .keys { display: none; }
         [data-mode='shell'] :is(.hint, .duration-plan) { margin-top: 4px; }
         .stats { padding: 10px 0; }
-        .stats b { font-size: 22px; }
+        .stats b { font-size: 20px; }
         .journal { padding: 12px; }
         .week { margin-bottom: 8px; flex-shrink: 0; }
       }

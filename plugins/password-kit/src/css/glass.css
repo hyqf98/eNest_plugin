@@ -1,0 +1,247 @@
+/*
+ * 密码工具的玻璃拟态层。
+ * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
+ * 1. 画布环境光；
+ * 2. 居中的工具卡（密码生成是单页任务，不撑满整屏）；
+ * 3. 结果区、参数区、最近记录的层级关系。
+ * 加载顺序：main.css → pk-ui.css → 本文件。
+ */
+
+/* ── 画布 ─────────────────────────────────────────────────── */
+
+body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
+    var(--bg, #f2f4f8);
+  background-attachment: fixed;
+}
+
+html[data-theme="dark"] body,
+html[data-scheme="dark"] body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
+    #12161d;
+}
+
+/* ── 外壳：居中的工具卡 ───────────────────────────────────── */
+
+#root {
+  display: grid;
+  place-items: center;
+  padding: var(--glass-frame-inset);
+  background: transparent;
+}
+
+.pkgen {
+  width: min(760px, 100%);
+  height: auto;
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  overflow: hidden;
+}
+
+/* 两列在 .layout 里：左参数、右结果 */
+.pkgen .layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--glass-frame-gap);
+  overflow: hidden;
+}
+
+/* ── 结果区 ───────────────────────────────────────────────── */
+
+.board {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  background: transparent;
+  border: 0;
+}
+
+.board-head {
+  min-height: var(--glass-control-md);
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-2);
+}
+
+.board-head h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+.board-head .muted {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+.board-head .secret-result-tools {
+  flex: none;
+  margin-left: auto;
+}
+
+/* 生成的密码：等宽大字，这是页面最该被看见的东西 */
+.secret-row {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  min-height: 56px;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+.secret-row code,
+.secret-row .mono {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font: var(--glass-weight-medium) var(--glass-text-lg)/1.4 var(--mono);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* 强度指示：四段胶囊，颜色由 JS 按强度给 */
+.meter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--glass-space-1);
+}
+
+.meter > * {
+  height: 4px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  transition: background 160ms ease;
+}
+
+/* ── 参数区 ───────────────────────────────────────────────── */
+
+.params {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 38%, transparent);
+  overflow: auto;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: var(--glass-space-1);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* 字符类型开关：iOS 风格滑动开关 */
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  min-height: var(--glass-control-md);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  cursor: pointer;
+}
+
+/* 长度滑块：细轨道加圆钮 */
+.length-control {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-3);
+}
+
+.length-control input[type="range"] {
+  flex: 1;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: none;
+  accent-color: var(--accent, #3579dd);
+}
+
+/* ── 最近记录 ─────────────────────────────────────────────── */
+
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-1);
+}
+
+.recent strong {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+.recent .secret-row {
+  min-height: var(--glass-control-md);
+  padding: var(--glass-space-1) var(--glass-space-2);
+}
+
+.recent .secret-row code,
+.recent .secret-row .mono {
+  font-size: var(--glass-text-sm);
+  color: var(--text-2);
+}
+
+/* ── 空态 ─────────────────────────────────────────────────── */
+
+.pkgen .empty,
+.pkgen .pk-empty-state {
+  flex: none;
+  align-self: center;
+  width: min(240px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: none;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  text-align: center;
+}
+
+/* ── 窄屏 ─────────────────────────────────────────────────── */
+
+@media (max-width: 720px) {
+  .pkgen {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(480px, 100%);
+    overflow: auto;
+  }
+}

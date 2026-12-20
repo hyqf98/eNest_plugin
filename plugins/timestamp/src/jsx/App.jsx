@@ -32,6 +32,7 @@ export function App() {
   const [clockOffset, setClockOffset] = useState('')
   const [nowSec, setNowSec] = useState('--')
   const [nowMs, setNowMs] = useState('--')
+  const [dateText, setDateText] = useState('')
   const [worldZones, setWorldZones] = useState([])
   const [zoneAdd, setZoneAdd] = useState('')
   const [batchInput, setBatchInput] = useState('')
@@ -47,6 +48,8 @@ export function App() {
   const [settings, setSettings] = useState({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, defaultUnit: 'auto', batchFormat: 'date' })
 
   const nowRef = useRef(Date.now())
+  /* 日期框正在被编辑时不回写，否则每敲一个字符就被时间戳框的结果覆盖。 */
+  const dateEditingRef = useRef(false)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const visibleRef = useRef(true)
@@ -82,10 +85,12 @@ export function App() {
   const render = useCallback(() => {
     const s = stateRef.current
     try {
-      const nextRows = timeRows(parseTime(s.input, s.unit, s.zone, nowRef.current), s.zone, nowRef.current)
+      const ms = parseTime(s.input, s.unit, s.zone, nowRef.current)
+      const nextRows = timeRows(ms, s.zone, nowRef.current)
       setRows(nextRows)
+      if (!dateEditingRef.current) setDateText(formatZoned(ms, s.zone))
       setError('')
-      setTemplates(formatTemplates(parseTime(s.input, s.unit, s.zone, nowRef.current), s.zone, nowRef.current))
+      setTemplates(formatTemplates(ms, s.zone, nowRef.current))
     } catch (e) {
       setRows([])
       setTemplates([])
@@ -329,6 +334,21 @@ export function App() {
     setPaused((value) => !value)
   }
 
+  /* 双向转换：把日期框的内容解析回时间戳框。日期框为空时反过来，用当前时间戳填满它。 */
+  const swapDirection = () => {
+    try {
+      if (dateText.trim()) {
+        const ms = parseTime(dateText, unit, zone, nowRef.current)
+        setInput(unit === 'ms' ? String(ms) : String(Math.floor(ms / 1000)))
+      } else {
+        const ms = parseTime(input, unit, zone, nowRef.current)
+        setDateText(formatZoned(ms, zone))
+      }
+    } catch {
+      kitRef.current?.toast('无法识别这个日期', 'warn')
+    }
+  }
+
   return (
     <main className="time-studio">
       <header>
@@ -344,130 +364,148 @@ export function App() {
         <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
       </header>
       <div ref={workspaceRef} className="workspace">
-        <aside className="clock-panel" data-expanded={clockOpen}>
-          <p className="eyebrow">当前时间</p>
-          <time id="clock">{clock}</time>
-          <button className="clock-toggle" type="button" aria-expanded={clockOpen} onClick={() => setClockOpen(value => !value)}>
-            {clockOpen ? '收起时钟' : '时钟详情'}
-          </button>
-          <div className="clock-meta">
-            <span id="clock-zone">{clockZone}</span>
-            <span id="clock-offset" className="pk-badge-mini">{clockOffset}</span>
-          </div>
-          <div className="now-values">
-            <button id="copy-now-s" type="button" className="now-chip" onClick={() => copy(String(Math.floor(nowRef.current / 1000)))}>
-              <span className="now-label">Unix 秒</span>
-              <span className="now-num mono">{nowSec}</span>
-            </button>
-            <button id="copy-now-ms" type="button" className="now-chip" onClick={() => copy(String(nowRef.current))}>
-              <span className="now-label">Unix 毫秒</span>
-              <span className="now-num mono">{nowMs}</span>
-            </button>
-          </div>
-          <button
-            id="use-now"
-            type="button"
-            className="ghost-wide"
-            title="使用当前时间作为输入"
-            onClick={() => {
-              setInput('')
-              setClockOpen(false)
-              setSelected(0)
-              nowRef.current = Date.now()
-              setTab('convert')
-              tick()
-            }}
-          >
-            使用当前时间
-          </button>
-          <details className="world">
-            <summary className="eyebrow">时区速览</summary>
-            <div id="world-clocks">
-              {[zone, ...worldZones.filter((z) => z !== zone)].map((z) => (
-                <div key={z} className={'world-row' + (z === zone ? ' primary' : '')}>
-                  <button
-                    type="button"
-                    className="world-name"
-                    title={z + ' · 点击设为转换时区'}
-                    onClick={() => {
-                      setZone(z)
-                      renderRef.current()
-                      tickRef.current()
-                    }}
-                  >
-                    {z.split('/').pop().replace(/_/g, ' ')}
-                  </button>
-                  <span className="world-right">
-                    <time className="mono">{safeZone(() => formatZoned(nowRef.current, z), '').slice(11)}</time>
-                    <span className="world-offset">{safeZone(() => zoneOffsetText(nowRef.current, z), '').replace('UTC', '')}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="world-del"
-                    aria-label={'移除 ' + z}
-                    tabIndex={z === zone ? -1 : 0}
-                    onClick={() => {
-                      if (z === zone) return
-                      setWorldZones((prev) => {
-                        const next = prev.filter((x) => x !== z)
-                        kitRef.current?.save(WORLD_KEY, next).catch(() => {})
-                        return next
-                      })
-                    }}
-                  >
-                    ⌫
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="zone-picker">
-              <input
-                id="zone-add"
-                ref={zoneAddRef}
-                list="zones"
-                placeholder="添加时区，如 Asia/Tokyo"
-                aria-label="添加时区"
-                value={zoneAdd}
-                onChange={(e) => setZoneAdd(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addWorldZone()
-                  }
-                }}
-              />
-              <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
-            </div>
-          </details>
-        </aside>
         <section ref={paneRef} className="pane-scroll">
-          <section className="converter" data-page="convert" hidden={tab !== 'convert'}>
-            <div className="query">
-              <label className="eyebrow shell-only" htmlFor="input">时间戳 / 日期 / 相对时间</label>
-              <input
-                id="input"
-                className="shell-only"
-                ref={inputRef}
-                placeholder="例如 1720000000、2026-10-13 09:30、+2h"
-                autoComplete="off"
-                spellCheck="false"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return
-                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault()
-                    move(e.key === 'ArrowDown' ? 1 : -1)
-                  } else if (e.key === 'Enter') {
-                    const row = stateRef.current.rows[selected]
-                    if (row) {
-                      copy(row.value)
-                      remember(stateRef.current.input.trim(), row.value)
-                      setSelected(stateRef.current.selected)
-                    }
-                  }
+          <aside className="clock-panel" data-expanded={clockOpen}>
+            <div className="clock-meta">
+              <p className="eyebrow">当前时间</p>
+              <time id="clock">{clock}</time>
+              <span id="clock-zone">{clockZone}</span>
+              <span id="clock-offset" className="pk-badge-mini">{clockOffset}</span>
+              <button
+                id="use-now"
+                type="button"
+                className="ghost-wide"
+                title="把当前时间填进转换框"
+                onClick={() => {
+                  setInput(String(Math.floor(nowRef.current / 1000)))
+                  setSelected(0)
+                  nowRef.current = Date.now()
+                  setTab('convert')
+                  tick()
                 }}
-              />
+              >
+                使用当前时间
+              </button>
+            </div>
+            <details className="world">
+              <summary className="eyebrow">时区速览</summary>
+              <div id="world-clocks">
+                {[zone, ...worldZones.filter((z) => z !== zone)].map((z) => (
+                  <div key={z} className={'world-row' + (z === zone ? ' primary' : '')}>
+                    <button
+                      type="button"
+                      className="world-name"
+                      title={z + ' · 点击设为转换时区'}
+                      onClick={() => {
+                        setZone(z)
+                        renderRef.current()
+                        tickRef.current()
+                      }}
+                    >
+                      {z.split('/').pop().replace(/_/g, ' ')}
+                    </button>
+                    <span className="world-right">
+                      <time className="mono">{safeZone(() => formatZoned(nowRef.current, z), '').slice(11)}</time>
+                      <span className="world-offset">{safeZone(() => zoneOffsetText(nowRef.current, z), '').replace('UTC', '')}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="world-del"
+                      aria-label={'移除 ' + z}
+                      tabIndex={z === zone ? -1 : 0}
+                      onClick={() => {
+                        if (z === zone) return
+                        setWorldZones((prev) => {
+                          const next = prev.filter((x) => x !== z)
+                          kitRef.current?.save(WORLD_KEY, next).catch(() => {})
+                          return next
+                        })
+                      }}
+                    >
+                      <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 13) }} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="zone-picker">
+                <input
+                  id="zone-add"
+                  ref={zoneAddRef}
+                  list="zones"
+                  placeholder="添加时区，如 Asia/Tokyo"
+                  aria-label="添加时区"
+                  value={zoneAdd}
+                  onChange={(e) => setZoneAdd(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      addWorldZone()
+                    }
+                  }}
+                />
+                <button id="zone-add-btn" type="button" aria-label="添加时区" onClick={addWorldZone}>添加</button>
+              </div>
+            </details>
+          </aside>
+          <section className="converter" data-page="convert" hidden={tab !== 'convert'}>
+            <div className="swap">
+              <label className="swap-field">
+                <span className="swap-label">时间戳</span>
+                <input
+                  id="input"
+                  ref={inputRef}
+                  className="swap-input mono"
+                  aria-label="时间戳"
+                  placeholder={nowSec === '--' ? '如 1766000000' : `${nowSec}（当前）`}
+                  autoComplete="off"
+                  spellCheck="false"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                      e.preventDefault()
+                      move(e.key === 'ArrowDown' ? 1 : -1)
+                    } else if (e.key === 'Enter') {
+                      const row = stateRef.current.rows[selected]
+                      if (row) {
+                        copy(row.value)
+                        remember(stateRef.current.input.trim(), row.value)
+                        setSelected(stateRef.current.selected)
+                      }
+                    }
+                  }}
+                />
+              </label>
+              <button type="button" className="swap-button" aria-label="交换方向" title="交换方向" onClick={swapDirection}>
+                <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('convert', 16) }} />
+              </button>
+              <label className="swap-field">
+                <span className="swap-label">日期</span>
+                <input
+                  className="swap-input mono"
+                  aria-label="日期时间"
+                  placeholder="输入日期，回车反算时间戳"
+                  autoComplete="off"
+                  spellCheck="false"
+                  value={dateText}
+                  onChange={(event) => setDateText(event.target.value)}
+                  onFocus={() => { dateEditingRef.current = true }}
+                  onBlur={() => {
+                    dateEditingRef.current = false
+                    try {
+                      const ms = parseTime(dateText, unit, zone, nowRef.current)
+                      setInput(unit === 'ms' ? String(ms) : String(Math.floor(ms / 1000)))
+                    } catch { /* 未输完时保留原值 */ }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return
+                    if (event.key === 'Enter') event.currentTarget.blur()
+                  }}
+                />
+              </label>
+            </div>
+            <div className="query">
               <div className="options">
                 <label>
                   单位

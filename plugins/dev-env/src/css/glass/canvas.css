@@ -1,0 +1,200 @@
+/*
+ * canvas.css — 开发环境管理的画布与骨架。
+ * 材质、圆角、字重、字号令牌与 .glass-* 类来自共享层，这里只写本插件的外层：
+ * 令牌回退 → 环境光画布 → 顶栏 → 侧栏卡与主区卡的外壳。
+ * 卡内布局在 sidebar.css / content.css，控件与降级在 controls.css。
+ *
+ * 全部规则挂在 html[data-appearance-layout="glass"] 下，未激活时不影响原有外观。
+ * 与 style.css 的分工：style.css 管结构与语义色（未启用玻璃层时的兜底外观），
+ * 这里只接管视觉参数，两者靠属性选择器区分，不靠加载顺序互相覆盖。
+ */
+
+/* ── 基础令牌回退 ────────────────────────────────────────────
+ * 宿主用内联样式注入 --accent / --surface / --text，内联永远压过这里；
+ * 浏览器直开预览时宿主不在，这份默认值让玻璃层不至于整体失效。 */
+
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --warning: #b8860b;
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #a7b0bc;
+  --text-3: #7c8694;
+  --border: #333845;
+  --line: #333845;
+  --danger: #e07074;
+  --ok: #4cb98a;
+  --warning: #d9a441;
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background:
+    linear-gradient(168deg,
+      color-mix(in oklab, var(--bg, #f3f5f9) 72%, #dce8fb) 0%,
+      var(--bg, #f3f5f9) 46%,
+      color-mix(in oklab, var(--bg, #f3f5f9) 78%, #e6e2f6) 100%);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+html[data-appearance-layout="glass"] #root::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 58% at 6% -2%, color-mix(in srgb, var(--glass-ambient-a) 96%, transparent), transparent 64%),
+    radial-gradient(ellipse 40% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 88%, transparent), transparent 66%),
+    radial-gradient(ellipse 46% 48% at 54% 110%, color-mix(in srgb, var(--glass-ambient-c) 78%, transparent), transparent 68%);
+  filter: blur(6px) saturate(1.4);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] #root::before {
+  opacity: 0.86;
+}
+
+/* ── 骨架：顶栏 + 两栏 + 状态条，全部落在 12px 留白内 ─────────── */
+
+html[data-appearance-layout="glass"] .app {
+  position: relative;
+  z-index: 1;
+  gap: 0;
+  padding: var(--glass-frame-inset);
+  box-sizing: border-box;
+}
+
+/* ── 顶栏：不是一张卡，而是与侧栏、主区同高的标题行 ───────────── */
+
+html[data-appearance-layout="glass"] .app > header {
+  flex: none;
+  gap: var(--glass-space-3);
+  padding: 2px var(--glass-space-2) var(--glass-space-3);
+  border-bottom: 0;
+}
+
+html[data-appearance-layout="glass"] .head-title {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+}
+
+html[data-appearance-layout="glass"] .dev-brand-glyph {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: var(--glass-space-2);
+  color: #fff;
+  border-radius: var(--glass-radius-xs);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .dev-brand-name {
+  margin-right: var(--glass-space-3);
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  white-space: nowrap;
+}
+
+html[data-appearance-layout="glass"] .dev-brand-sep {
+  width: 1px;
+  height: 13px;
+  margin-right: var(--glass-space-3);
+  background: var(--glass-line-strong);
+}
+
+html[data-appearance-layout="glass"] .head-title .muted {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .dev-searchbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 240px;
+}
+
+html[data-appearance-layout="glass"] .dev-searchbox-icon {
+  position: absolute;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+html[data-appearance-layout="glass"] .dev-searchbox .pk-input {
+  width: 100%;
+  padding-left: 30px;
+}
+
+html[data-appearance-layout="glass"] .head-actions {
+  gap: var(--glass-space-2);
+}
+
+/* ── 两栏：侧栏卡与主区卡，四周 12px、中间 10px ─────────────── */
+
+html[data-appearance-layout="glass"] .workspace {
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: var(--glass-frame-gap);
+  min-height: 0;
+}
+
+html[data-appearance-layout="glass"] .sidebar {
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 26%, transparent), transparent 54%),
+    color-mix(in srgb, var(--surface, #ffffff) 62%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .detail {
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 48%),
+    color-mix(in srgb, var(--surface, #ffffff) 66%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+

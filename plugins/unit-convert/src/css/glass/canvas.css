@@ -1,0 +1,180 @@
+/*
+ * glass/canvas.css — 宿主令牌兜底、环境光画布、主卡骨架。
+ */
+
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 这些变量由壳通过内联 style 注入。直接用浏览器预览时没有宿主，
+ * 共享层里的 color-mix(... var(--surface) ...) 会整条失效。
+ * 这里给出同一套中性值；内联 style 优先级更高，真实环境里宿主值必然胜出。 */
+:root {
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-3: #e6e9ee;
+  --bg: #f5f7fb;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --border-strong: #c4ccd6;
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --ok: #298b68;
+  --danger: #b44c50;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* kit 的通配圆角规则读这个变量；独立预览时它为空会让 border-radius 整条失效。 */
+  --appearance-control-radius: var(--glass-control-radius);
+  --appearance-panel-radius: var(--glass-radius);
+  --appearance-card-radius: var(--glass-radius-md);
+}
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --surface: #131823;
+  --surface-2: #1a2030;
+  --surface-3: #222939;
+  --bg: #0c1018;
+  --text: #e8ebf1;
+  --text-2: #a6adbb;
+  --text-3: #78808f;
+  --border: #2a3040;
+  --border-strong: #3a4256;
+  --accent: #5b9bf0;
+  --accent-contrast: #0c1018;
+  --ok: #4fbf96;
+  --danger: #e07378;
+}
+
+/* ── 画布：环境光 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background:
+    linear-gradient(158deg, color-mix(in srgb, var(--bg) 92%, #ffffff), var(--bg) 48%, color-mix(in srgb, var(--bg) 88%, var(--glass-ambient-a) 12%));
+}
+/* 环境光挂在 body 上：#root 会被 kit 加上 .pk-appearance，
+   那条规则把伪元素的 opacity 压到 0.16，光斑会几乎看不见。 */
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 60% at 3% -6%, color-mix(in srgb, var(--glass-ambient-a) 72%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 52% at 97% 6%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 48% 50% at 54% 112%, color-mix(in srgb, var(--glass-ambient-c) 58%, transparent), transparent 74%);
+  filter: blur(4px) saturate(1.12);
+}
+html[data-theme="dark"][data-appearance-layout="glass"] body,
+html[data-scheme="dark"][data-appearance-layout="glass"] body {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 80%, var(--glass-ambient-a) 20%));
+}
+html[data-theme="dark"][data-appearance-layout="glass"] body::before,
+html[data-scheme="dark"][data-appearance-layout="glass"] body::before { opacity: 0.88; }
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* ── 骨架：一张主卡，类别导航落在卡内 ────────────────────── */
+
+/* kit 在 @media (min-width:900px) 里给 .uc 写了 padding: var(--appearance-inset)（0px），
+   特异性更高，会吃掉 12px 留白。这里带 #root 抬特异性压回去。 */
+html[data-appearance-layout="glass"] #root .uc,
+html[data-appearance-layout="glass"] .uc {
+  display: flex;
+  flex-direction: column;
+  /* 四周留白 12px，主卡与画布边缘的呼吸区。 */
+  padding: var(--glass-frame-inset);
+  gap: 0;
+  background: transparent;
+}
+html[data-appearance-layout="glass"] .uc-content {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 64%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+html[data-theme="dark"][data-appearance-layout="glass"] .uc-content,
+html[data-scheme="dark"][data-appearance-layout="glass"] .uc-content {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 9%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 70%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+}
+
+/* ── 卡头：类别分段 + 工具 ────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .uc-head {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--glass-space-3);
+  height: var(--glass-toolbar-h);
+  min-width: 0;
+  padding: 0 var(--glass-space-3) 0 var(--glass-space-4);
+  border-right: 0;
+  border-bottom: 1px solid var(--glass-line);
+  background: transparent;
+}
+html[data-appearance-layout="glass"] .uc-head .pk-float-tools {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--glass-space-1);
+  align-self: center;
+  flex: none;
+  margin-left: auto;
+}
+html[data-appearance-layout="glass"] .uc-head .pk-float-tools .pk-iconbtn {
+  color: var(--text-3);
+  border-color: transparent;
+  background: transparent;
+}
+html[data-appearance-layout="glass"] .uc-head .pk-float-tools .pk-iconbtn:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html[data-appearance-layout="glass"] .uc-head .pk-float-tools .pk-iconbtn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* ── 换算区：卡内滚动 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--glass-space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: stretch;
+}
+html[data-appearance-layout="glass"] .fx,
+html[data-appearance-layout="glass"] .rmb {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--glass-space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 0;
+}
