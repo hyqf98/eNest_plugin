@@ -1,0 +1,49 @@
+/*
+ * glass/canvas.css — 环境光画布与 app 外框。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 画布 ─────────────────────────────────────────────────── */
+
+/* 外层容器铺环境光，app 与各卡片都透明，让光斑透出来。 */
+body:has(#app) { background: var(--bg, #eef2f8); }
+#root:has(> .app) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg, #f5f7fb) 96%, #ffffff), var(--bg, #eef2f8) 52%, color-mix(in srgb, var(--bg, #eef2f8) 94%, var(--mw-accent) 6%));
+}
+#root:has(> .app)::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 40% 54% at 6% 0%, color-mix(in srgb, var(--mw-ambient-a) 42%, transparent), transparent 68%),
+    radial-gradient(ellipse 34% 46% at 94% 10%, color-mix(in srgb, var(--mw-ambient-b) 34%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 44% at 58% 108%, color-mix(in srgb, var(--mw-ambient-c) 26%, transparent), transparent 72%);
+  filter: blur(3px) saturate(1.1);
+}
+#root:has(> .app)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+ background-image:
+    linear-gradient(color-mix(in srgb, var(--text, #101521) 2.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text, #101521) 2.8%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+  -webkit-mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+}
+html[data-theme="dark"] #root:has(> .app),
+html[data-scheme="dark"] #root:has(> .app) {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--mw-accent) 18%));
+}
+html[data-theme="dark"] #root:has(> .app)::before,
+html[data-scheme="dark"] #root:has(> .app)::before { opacity: 0.86; }
+
+.app { position: relative; z-index: 1; background: transparent; }

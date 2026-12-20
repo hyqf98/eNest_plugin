@@ -1,0 +1,116 @@
+/*
+ * glass/settings.css — 设置导航与主题选择卡片。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 设置页 ───────────────────────────────────────────────── */
+
+.mw-settings-page { background: transparent; }
+.mw-settings-header { background: transparent; }
+/* 设置导航：纵向列表，选中项用强调底。 */
+.mw-settings-nav { padding: 8px; background: transparent; }
+.mw-settings-nav > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  margin: 0 0 2px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--mw-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+.mw-settings-nav > button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+.mw-settings-nav > button:is(.active, [aria-current="page"]) {
+  color: var(--mw-accent-ink);
+  border-color: color-mix(in srgb, var(--mw-accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--mw-accent) 10%, transparent);
+  font-weight: var(--mw-weight-semibold);
+}
+/* 主题选择：卡片网格，每个主题一块大预览 + 名称。 */
+.mw-settings-page .wb-theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.mw-settings-page .wb-theme-options > [data-paper-option] {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  color: var(--text-2);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 180ms ease;
+}
+.mw-settings-page .wb-theme-options > [data-paper-option]:hover {
+  border-color: var(--mw-glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+}
+.mw-settings-page .wb-theme-options > [data-paper-option]:where([aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--mw-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--mw-accent) 8%, var(--mw-glass-strong));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--mw-accent) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+.mw-settings-page .wb-theme-options > [data-paper-option]::before {
+  content: '';
+  display: block;
+  inline-size: 100%;
+  block-size: 54px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-xs);
+  background:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--mw-accent) 26%, transparent), transparent 52%),
+    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--mw-ambient-b) 24%, transparent), transparent 58%),
+    linear-gradient(155deg, color-mix(in srgb, var(--bg) 94%, #ffffff), var(--bg));
+}
+.mw-settings-page .wb-theme-options > [data-paper-option="paper"]::before { background: linear-gradient(155deg, #fffdf6 46%, #f7f3e8); }
+.mw-settings-page .wb-theme-options > [data-paper-option="cream"]::before { background: linear-gradient(155deg, #faf3e0 46%, #f3e9d2); }
+.mw-settings-page .wb-theme-options > [data-paper-option="dark"]::before { background: linear-gradient(155deg, #302c25, #26231e); }
+.mw-settings-page .wb-theme-options > [data-paper-option="board"]::before { background: linear-gradient(155deg, #344537, #2c3a2f); }
+.mw-settings-page .wb-theme-options strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: var(--mw-weight-semibold);
+}
+.mw-settings-page .wb-theme-options strong::after {
+  inline-size: 12px;
+  block-size: 12px;
+  border: 1px solid var(--mw-glass-line-strong);
+  border-radius: 50%;
+  background: transparent;
+}
+.mw-settings-page .wb-theme-options > [aria-pressed="true"] strong { color: var(--text); }
+.mw-settings-page .wb-theme-options > [aria-pressed="true"] strong::after {
+  border: 3px solid var(--mw-accent);
+  background: var(--mw-glass-strong);
+}
+.mw-settings-body > .wb-prefs-card {
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-md);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: none;
+}
+.mw-settings-body > .wb-prefs-card:has(> .wb-theme-options) {
+  background: color-mix(in srgb, var(--surface) 36%, transparent);
+}

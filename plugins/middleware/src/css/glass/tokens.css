@@ -1,0 +1,134 @@
+/*
+ * glass/tokens.css — 令牌与深色/高对比/不透明降级。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 令牌 ─────────────────────────────────────────────────── */
+
+:root {
+  --mw-glass-font: var(--wb-ui-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif);
+  --mw-glass-mono: var(--wb-mono-font, "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace);
+  --mw-accent: var(--accent, #1a1f2e);
+  --mw-accent-ink: color-mix(in srgb, var(--mw-accent) 82%, var(--text, #101521));
+  --mw-glass-line: color-mix(in srgb, var(--text, #101521) 9%, transparent);
+  --mw-glass-line-strong: color-mix(in srgb, var(--text, #101521) 17%, transparent);
+  --mw-glass-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
+  --mw-glass-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  --mw-glass-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
+  --mw-glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+  --mw-glass-shadow:
+    0 10px 28px color-mix(in srgb, var(--text, #101521) 9%, transparent),
+    0 2px 6px color-mix(in srgb, var(--text, #101521) 4%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 92%, transparent);
+  --mw-glass-soft:
+    0 8px 22px color-mix(in srgb, var(--text, #101521) 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  --mw-field-bg: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
+  --mw-field-bg-hover: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+  --mw-field-bg-focus: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
+  --mw-field-border: color-mix(in srgb, var(--text, #101521) 11%, transparent);
+  --mw-field-border-hover: color-mix(in srgb, var(--text, #101521) 19%, transparent);
+  --mw-field-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+    0 1px 2px color-mix(in srgb, var(--text, #101521) 4%, transparent);
+  --mw-field-ring: 0 0 0 3px color-mix(in srgb, var(--mw-accent) 16%, transparent);
+  /* 圆角遵循同心规则：内层圆角 = 外层圆角 - 两者间距，这样两条曲线始终平行。 */
+  --mw-radius-xl: 22px;
+  --mw-radius-lg: 20px;
+  --mw-radius: 22px;
+  --mw-radius-md: 14px;
+  --mw-radius-sm: 10px;
+  --mw-radius-xs: 8px;
+  --mw-radius-2xs: 6px;
+  --mw-radius-3xs: 4px;
+  --mw-radius-pill: 999px;
+  --mw-field-radius: 10px;
+  --mw-field-radius-sm: 8px;
+  --mw-dialog-field-radius: 6px;
+  --mw-dialog-inner-radius: 6px;
+  /* 字重只保留苹果的四档，不再出现 550/560/620/640/650/660/680 这些中间值。 */
+  --mw-weight-regular: 400;
+  --mw-weight-medium: 500;
+  --mw-weight-semibold: 600;
+  --mw-weight-bold: 700;
+  /* 字号按 macOS 文本样式：正文 13、说明 11、辅助 10、标题 15/20。 */
+  --mw-text-xs: 10px;
+  --mw-text-sm: 11px;
+  --mw-text-base: 13px;
+  --mw-text-md: 15px;
+  --mw-text-lg: 20px;
+  --mw-content-bg: color-mix(in srgb, var(--surface, #ffffff) 93%, var(--bg, #f5f7fb));
+  --mw-row-hover: color-mix(in srgb, var(--text, #101521) 4.5%, transparent);
+  --mw-row-selected: color-mix(in srgb, var(--mw-accent) 10%, transparent);
+  --mw-ambient-a: color-mix(in oklab, var(--mw-accent) 42%, #6ca7ff);
+  --mw-ambient-b: color-mix(in oklab, var(--mw-accent) 36%, #56c9c8);
+  --mw-ambient-c: color-mix(in oklab, var(--mw-accent) 42%, #a58bff);
+}
+
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --mw-glass-1: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
+  --mw-glass-2: color-mix(in srgb, var(--surface, #131823) 60%, transparent);
+  --mw-glass-strong: color-mix(in srgb, var(--surface, #131823) 90%, transparent);
+  --mw-glass-border: color-mix(in srgb, #ffffff 14%, transparent);
+  --mw-glass-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.36),
+    0 3px 10px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --mw-glass-soft:
+    0 10px 26px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --mw-field-bg: color-mix(in srgb, var(--surface, #131823) 72%, transparent);
+  --mw-field-bg-hover: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
+  --mw-field-bg-focus: color-mix(in srgb, var(--surface, #131823) 94%, transparent);
+  --mw-field-border: color-mix(in srgb, #ffffff 15%, transparent);
+  --mw-field-border-hover: color-mix(in srgb, #ffffff 24%, transparent);
+  --mw-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --mw-content-bg: color-mix(in srgb, var(--surface, #131823) 94%, #0b0f17);
+}
+
+html[data-contrast="high"] {
+  --mw-glass-line: color-mix(in srgb, var(--text, #101521) 34%, transparent);
+  --mw-glass-line-strong: color-mix(in srgb, var(--text, #101521) 56%, transparent);
+  --mw-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
+}
+html[data-transparency="opaque"] {
+  --mw-glass-1: var(--surface, #ffffff);
+  --mw-glass-2: var(--surface-2, #f6f8fb);
+  --mw-glass-strong: var(--surface, #ffffff);
+  --mw-glass-border: var(--border, #d5dae4);
+}
+
+:root:not([data-paper]) #app {
+  --font: var(--mw-glass-font);
+  --font-heading: var(--mw-glass-font);
+  --mono: var(--mw-glass-mono);
+  --font-mono: var(--mw-glass-mono);
+  --mw-rule: var(--mw-glass-line);
+  --mw-field: var(--mw-glass-line-strong);
+  --mw-hover: var(--mw-row-hover);
+  --mw-selection: var(--mw-row-selected);
+  --wb-ui-font: var(--mw-glass-font);
+  --wb-mono-font: var(--mw-glass-mono);
+  --wb-rule: var(--mw-glass-line);
+  --wb-field-border: var(--mw-glass-line-strong);
+  --wb-selection: var(--mw-row-selected);
+  --wb-row-hover: var(--mw-row-hover);
+  --wb-button-radius: 10px;
+  --wb-button-bg: color-mix(in srgb, var(--surface) 62%, transparent);
+  --wb-button-border: var(--mw-glass-line-strong);
+  --wb-button-hover: color-mix(in srgb, var(--surface) 82%, transparent);
+  --wb-card-radius: 16px;
+  --wb-card-nav: color-mix(in srgb, var(--surface) 42%, transparent);
+  --wb-card-shadow: var(--mw-glass-soft);
+  --wb-frame-gap: 10px;
+  --wb-frame-inset: 0px;
+  --wb-frame-canvas: transparent;
+  --wb-toolrail-width: 44px;
+  --wb-toolrail-control: 34px;
+}
+#app {
+  --appearance-control-radius: var(--mw-field-radius);
+  --appearance-card-radius: var(--mw-radius);
+  --appearance-panel-radius: var(--mw-radius);
+  --appearance-border-width: 1px;
+}

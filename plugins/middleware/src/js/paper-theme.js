@@ -1,30 +1,30 @@
 /**
- * paper-theme.js — 纸面主题：挂载 / 监听 / 归一化 store.ui.paper，并透出 PAPER_OPTIONS 供设置页使用
+ * paper-theme.js — 界面主题：glass（默认苹果玻璃拟态）+ 纸面系列，挂载 / 监听 / 归一化 store.ui.paper
  */
 import { PAPER_OPTIONS } from '@enest/plugin-kit/paper-settings'
 
-export { PAPER_OPTIONS }
+const GLASS_OPTION = Object.freeze({ id: 'glass', label: '玻璃', desc: '半透明卡片与背景模糊，跟随明暗' })
+export const THEME_OPTIONS = Object.freeze([GLASS_OPTION, ...PAPER_OPTIONS.filter(option => option.id !== 'auto')])
 
 export function normalizePaper(value) {
-  return PAPER_OPTIONS.some((option) => option.id === value) ? value : 'auto'
+  return THEME_OPTIONS.some((option) => option.id === value) ? value : 'glass'
 }
 
-/** 宿主 data-theme 优先，其次系统偏好。 */
+/** glass 不落 data-paper，由 css/glass.css 接管；其余纸面照常落属性。 */
 export function resolvePaper(paper) {
-  if (paper !== 'auto') return paper
-  const host = document.documentElement.dataset.theme || document.documentElement.dataset.scheme
-  if (host === 'dark') return 'dark'
-  if (host === 'light') return 'paper'
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'paper'
+  return paper === 'glass' ? '' : paper
 }
 
-/** 应用主题到 <html> 与 .app；返回实际生效的主题 ID。 */
+/** 应用主题到 <html> 与 .app；返回实际生效的主题 ID（glass 返回空串）。 */
 export function applyPaper(paper) {
   const resolved = resolvePaper(paper)
   const root = document.documentElement
   const app = document.getElementById('app')
   for (const surface of app ? [root, app] : [root]) {
-    if (surface.dataset.paper !== resolved) surface.dataset.paper = resolved
+    if ((surface.dataset.paper ?? '') !== resolved) {
+      if (resolved) surface.dataset.paper = resolved
+      else delete surface.dataset.paper
+    }
     if (surface.dataset.paperPref !== paper) surface.dataset.paperPref = paper
   }
   return resolved

@@ -1,0 +1,74 @@
+/*
+ * glass/pages.css — 工具条、表格、指标卡与消息查看器。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 页面内容 ─────────────────────────────────────────────── */
+
+/* 页面工具条贴在卡内顶部，不再叠第二层白底。 */
+.toolbar,
+.filter-bar,
+.trace-search { padding: 8px 14px; gap: 7px; }
+.search {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--mw-field-border);
+  border-radius: var(--mw-field-radius);
+  background: var(--mw-field-bg);
+  box-shadow: var(--mw-field-shadow);
+  color: var(--text-3);
+}
+.search:hover { border-color: var(--mw-field-border-hover); background: var(--mw-field-bg-hover); }
+.search:focus-within {
+  border-color: color-mix(in srgb, var(--mw-accent) 62%, transparent);
+  background: var(--mw-field-bg-focus);
+  box-shadow: var(--mw-field-ring), var(--mw-field-shadow);
+}
+.search input { font-size: 13px; }
+
+/* 表格：表头微透，行悬停轻浮起，不再有横向粗分隔。 */
+table.grid :is(th, td) { border-block-end: 1px solid var(--mw-glass-line); }
+table.grid th {
+  block-size: 32px;
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: var(--mw-weight-semibold);
+}
+table.grid td { block-size: 32px; font-size: 13px; }
+table.grid tbody tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }
+table.grid tbody tr.sel td { background: var(--mw-row-selected); }
+
+/* 指标卡：页内小卡，半透明底 + 细描边。 */
+.metric-grid { gap: 10px; padding: 6px 14px 12px; }
+.metric-card {
+  padding: 12px 13px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-md);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.metric-card .k { color: var(--text-3); font-size: 11px; }
+.metric-card .v { color: var(--text); font-size: 1.5em; font-weight: var(--mw-weight-semibold); }
+
+/* 消息查看器：右侧独立面，分隔线用玻璃细线。 */
+.msg-viewer {
+  border-inline-start: 1px solid var(--mw-glass-line);
+  background: color-mix(in srgb, var(--surface) 34%, transparent);
+  border-radius: var(--mw-radius-md) 0 0 var(--mw-radius-md);
+}
+.msg-viewer .vh { border-block-end-color: var(--mw-glass-line); font-size: 13px; }
+.msg-viewer .meta { border-block-end-color: var(--mw-glass-line); font-size: 11px; }
+.msg-split { gap: 0; }
+.live-bar {
+  border-block-end-color: var(--mw-glass-line);
+  background: color-mix(in srgb, var(--surface) 34%, transparent);
+}
+
+/* 空态、加载条与状态文案。 */
+.pk-empty-state { color: var(--text-2); }
+.pk-empty-title { color: var(--text); font-weight: var(--mw-weight-semibold); }
+.loading-bar { background: var(--mw-row-selected); }
+.request-status,
+.editor-status,
+.publish-status,
+.mw-field-status { color: var(--text-3); font-size: 11px; }

@@ -33,7 +33,7 @@ const state = {
   activeTab: null,
   ui: {
     treeWidth: 240,
-    paper: 'auto',
+    paper: 'glass',
     collapsedGroups: [],
     lastPage: {} // { connId: pageId }
   },
@@ -259,7 +259,7 @@ export async function load() {
     .slice(0, LIMITS.connections)
   state.ui = {
     treeWidth: 240,
-    paper: 'auto',
+    paper: 'glass',
     collapsedGroups: [],
     lastPage: {},
     ...savedUi,

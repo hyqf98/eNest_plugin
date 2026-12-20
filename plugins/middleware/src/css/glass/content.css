@@ -1,0 +1,156 @@
+/*
+ * glass/content.css — 标签条、子导航、页面卡与空态。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 内容区：标签条 / 子导航 / 页面 ───────────────────────── */
+
+.content {
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+}
+/* 内容区自身不再是卡片，改为透明容器，让标签条 / 子导航 / 页面各自成卡。 */
+.app > .mw-frame > .content {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow: visible;
+}
+.conn-tabs {
+  min-height: 46px;
+  padding: 6px 8px;
+  gap: 4px;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    var(--mw-glass-1);
+  box-shadow: var(--mw-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  overflow: hidden auto;
+}
+.conn-tabs .conn-tab {
+  min-height: 32px;
+  padding: 4px 8px;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--mw-radius-sm);
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
+}
+.conn-tabs .conn-tab:hover { background: color-mix(in srgb, var(--surface) 52%, transparent); }
+.conn-tabs .conn-tab:not(.on) .label { color: var(--text-2); font-weight: var(--mw-weight-medium); }
+.conn-tabs .conn-tab.on .label { color: var(--text); font-weight: var(--mw-weight-semibold); }
+.conn-tabs .conn-tab.on {
+  color: var(--text);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 38%, transparent), transparent 52%),
+    color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
+  border-color: color-mix(in srgb, var(--mw-accent) 24%, transparent);
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--mw-accent) 11%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+.conn-tabs .conn-tab .x {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--mw-radius-2xs);
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
+}
+.conn-tabs .conn-tab:is(.on, :hover, :focus-within) .x { opacity: 1; }
+.conn-tabs .conn-tab .x:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.conn-tabs .tab-connection {
+  color: color-mix(in srgb, var(--text) 46%, transparent);
+  font-size: 11px;
+  padding-left: 7px;
+  border-left: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+}
+.tabs-placeholder { color: var(--text-3); font-size: 11px; padding-inline: 8px; }
+
+.subnav {
+  min-height: 42px;
+  padding: 5px 10px;
+  gap: 3px;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
+    var(--mw-glass-2);
+  box-shadow: var(--mw-glass-soft);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+.subnav button {
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: var(--mw-radius-xs);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: var(--mw-weight-medium);
+}
+.subnav button:hover:not(:disabled) { background: color-mix(in srgb, var(--surface) 52%, transparent); color: var(--text); }
+.subnav button.on {
+  color: var(--mw-accent-ink);
+  background: color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
+  border: 1px solid color-mix(in srgb, var(--mw-accent) 22%, transparent);
+  font-weight: var(--mw-weight-semibold);
+}
+.subnav .context-connection { color: var(--text-3); font-size: 11px; border-inline-end-color: var(--mw-glass-line); }
+.subnav-right { color: var(--text-3); font-size: 11px; }
+.connection-latency { color: var(--text-2); }
+
+/* 有工作标签时页面区是一张完整玻璃卡；空闲态它退成透明容器，只留空态卡。 */
+.content:not(.is-idle) .page-host {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--mw-glass-1);
+  box-shadow: var(--mw-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  overflow: hidden;
+}
+.page-host { position: relative; }
+/* 空闲态只留空态卡，不保留标签条与子导航的空壳。 */
+.content.is-idle { gap: 0; }
+.content.is-idle :is(.conn-tabs, .subnav) { display: none; }
+/* 空态在画布中央自成一张欢迎卡。 */
+#workspace-empty {
+  flex: none;
+  align-self: center;
+  width: min(460px, calc(100% - 48px));
+  margin: auto;
+  padding: 38px 32px;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    var(--mw-glass-2);
+  box-shadow: var(--mw-glass-shadow);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  align-items: center;
+  text-align: center;
+}
+#workspace-empty .pk-empty-title { font-size: clamp(24px, 2.4vw, 30px); font-weight: var(--mw-weight-bold); letter-spacing: -0.035em; }
+#workspace-empty .pk-empty-hint { color: var(--text-2); font-size: 13px; }
+#workspace-empty .btn.primary {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--mw-radius-sm);
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--mw-accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--mw-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}

@@ -7,7 +7,7 @@ import { RULE_KINDS } from '@mw/completionRules.js'
 import { createPaperChoices, createSettingsNotice } from '@enest/plugin-kit/paper-settings'
 import { exportLegacyRedisConnection, renderDriverSettingsList } from '@enest/workbench-market'
 import { readProductivity, validateProductivity } from '@mw/preferences.js'
-import { PAPER_OPTIONS, applyPaper, normalizePaper } from '@mw/paper-theme.js'
+import { THEME_OPTIONS, applyPaper, normalizePaper } from '@mw/paper-theme.js'
 
 function prefsCard(label, children) {
   return el('section', { class: 'wb-prefs-card', 'aria-label': label }, children)
@@ -162,7 +162,7 @@ export default {
       content.append(prefsCard('可迁移连接', [...entries, helpDisclosure('导出范围', '只导出非敏感连接信息，不删除原连接。请在数据库工作台导入后重新填写凭据。')]))
     }
     function renderAppearance() {
-      content.append(prefsCard('主题选择', createPaperChoices({ options: PAPER_OPTIONS, value: normalizePaper(store.ui.paper), onChange: value => {
+      content.append(prefsCard('主题选择', createPaperChoices({ options: THEME_OPTIONS, value: normalizePaper(store.ui.paper), onChange: value => {
         const paper = normalizePaper(value)
         if (store.ui.paper !== paper) { store.patch(state => { state.ui.paper = paper }); applyPaper(paper) }
       } })))

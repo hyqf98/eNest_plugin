@@ -1,0 +1,126 @@
+/*
+ * glass/navigation.css — 工具轨与连接树。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 侧栏 ─────────────────────────────────────────────────── */
+
+.mw-frame { padding: 12px; gap: 12px; }
+.app > .mw-frame > :is(.mw-side, .content) {
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--mw-glass-1);
+  box-shadow: var(--mw-glass-shadow);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+}
+.app > .mw-frame > .mw-side { background: color-mix(in srgb, var(--surface) 32%, transparent); }
+.mw-side .tree-head { min-height: 46px; padding: 6px 10px 4px 14px; }
+.mw-side .tree-head strong,
+.mw-side .tree-head > span { font-size: 13px; font-weight: var(--mw-weight-semibold); }
+.mw-side .tree-head button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--mw-field-border);
+  border-radius: var(--mw-radius-xs);
+  background: var(--mw-field-bg);
+  color: var(--text-2);
+}
+.mw-side .tree-head button:hover { background: var(--mw-field-bg-hover); color: var(--text); }
+.connection-search {
+  min-height: 34px;
+  margin: 0 10px 8px;
+  padding: 0 11px;
+  border: 1px solid var(--mw-field-border);
+  border-radius: var(--mw-field-radius);
+  background: var(--mw-field-bg);
+  box-shadow: var(--mw-field-shadow);
+  font-size: 13px;
+  outline: none;
+}
+.connection-search:hover { border-color: var(--mw-field-border-hover); background: var(--mw-field-bg-hover); }
+.connection-search:focus-visible {
+  border-color: color-mix(in srgb, var(--mw-accent) 62%, transparent);
+  box-shadow: var(--mw-field-ring), var(--mw-field-shadow);
+  background: var(--mw-field-bg-focus);
+}
+.tree-scroll { padding: 0 8px 10px; }
+.g-label {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--mw-radius-xs);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: var(--mw-weight-semibold);
+}
+.g-label:hover { color: var(--text-2); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.g-label > .cnt { font-size: 11px; }
+.tree-item {
+  min-height: 34px;
+  margin: 1px 0;
+  padding: 4px 8px;
+  border-radius: var(--mw-radius-sm);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.tree-item:hover { background: color-mix(in srgb, var(--surface) 52%, transparent); color: var(--text); }
+.tree-item.on {
+  color: var(--text);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 32%, transparent), transparent 52%),
+    color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
+  box-shadow: inset 3px 0 0 var(--mw-accent), 0 6px 18px color-mix(in srgb, var(--mw-accent) 10%, transparent);
+}
+.tree-item .chip { border-radius: var(--mw-radius-pill); padding: 1px 6px; font-size: 10px; font-weight: var(--mw-weight-semibold); }
+.tree-resizer { flex-basis: var(--wb-frame-gap, 6px); }
+.tree-resizer:hover,
+.tree-resizer.active { background: transparent; }
+.tree-resizer:hover::after,
+.tree-resizer.active::after,
+.tree-resizer:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: calc(50% - 1px);
+  width: 2px;
+  border-radius: var(--mw-radius-3xs);
+  background: color-mix(in srgb, var(--mw-accent) 42%, transparent);
+}
+.tree-resizer { position: relative; }
+
+:root .app .wb-toolrail-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  min-inline-size: 38px;
+  min-block-size: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mw-radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 180ms ease;
+}
+:root .app .wb-toolrail-button > svg { inline-size: 17px; block-size: 17px; }
+:root .app .wb-toolrail-button:where(:not(:disabled)):hover {
+  color: var(--text);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.24), transparent 52%),
+    color-mix(in srgb, var(--surface) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46);
+}
+:root .app .wb-toolrail-button:where(:not(:disabled)):active { transform: scale(0.94); }
+:root .app .wb-toolrail-button:is(.active, [aria-pressed="true"], [aria-current="page"]) {
+  color: #ffffff;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
+    var(--mw-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+:root .app .wb-toolrail-button:focus-visible { outline: 2px solid var(--mw-accent); outline-offset: 2px; }

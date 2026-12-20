@@ -10,6 +10,8 @@ import '@enest/plugin-kit/paper-workbench.css'
 import './css/main.css'
 import './css/workbench.css'
 import './css/settings.css'
+// 玻璃拟态外观层：在业务样式与 kit 之后接管卡片几何与材质。
+import './css/glass.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'middleware', family: 'workbench', scope: '#root',

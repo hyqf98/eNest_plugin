@@ -1,0 +1,71 @@
+/*
+ * glass/controls.css — 按钮、分段控件与开关。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 按钮 ─────────────────────────────────────────────────── */
+
+.btn {
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-xs);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: var(--mw-weight-semibold);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: background 150ms ease, border-color 150ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+.btn:hover { background: var(--mw-glass-strong); border-color: var(--mw-glass-line-strong); color: var(--text); }
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.45; transform: none; }
+.btn.sm { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+.btn:is(.primary, .accent) {
+  color: var(--accent-contrast, #ffffff);
+  border-color: color-mix(in srgb, var(--mw-accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--mw-accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  box-shadow: none;
+}
+.seg {
+  padding: 3px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-sm);
+  background: color-mix(in srgb, var(--surface) 36%, transparent);
+}
+.seg button { min-height: 26px; padding: 2px 9px; border-radius: var(--mw-radius-2xs); font-size: 11px; color: var(--text-2); }
+.seg button:hover { background: color-mix(in srgb, var(--surface) 58%, transparent); color: var(--text); }
+.seg button.on {
+  color: var(--text);
+  background: var(--mw-glass-strong);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 8%, transparent);
+  font-weight: var(--mw-weight-semibold);
+}
+/* 开关：轨道半透明、滑块留白，关闭态也能一眼看出当前值。 */
+.switch {
+  inline-size: 34px;
+  block-size: 20px;
+  border-radius: var(--mw-radius-pill);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent);
+}
+.switch::after {
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 28%, transparent);
+}
+.switch.on {
+  background: var(--mw-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 12px color-mix(in srgb, var(--mw-accent) 30%, transparent);
+}
+.switch.on::after { transform: translateX(14px); background: #ffffff; }

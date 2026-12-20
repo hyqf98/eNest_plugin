@@ -1,0 +1,169 @@
+/*
+ * glass/overlays.css — 菜单、对话框、抽屉表单与统一输入。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 浮层 ─────────────────────────────────────────────────── */
+
+.ctxmenu,
+.mw-suggestions,
+#local-toast .toast-item {
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius-lg);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--mw-glass-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--mw-glass-border);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+.ctxmenu { padding: 6px; }
+.ctxmenu .mi { min-height: 32px; padding: 6px 10px; border-radius: var(--mw-radius-sm); font-size: 13px; }
+.ctxmenu .mi:hover:not(:disabled) { color: var(--mw-accent-ink); background: color-mix(in srgb, var(--mw-accent) 11%, transparent); }
+.ctxmenu .mi.danger:hover:not(:disabled) { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.ctxmenu hr { border-block-start-color: var(--mw-glass-line); }
+.mw-suggestions { padding: 6px; }
+.mw-suggestion { min-height: 32px; padding: 5px 9px; border-radius: var(--mw-radius-xs); }
+.mw-suggestion:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.mw-suggestion[aria-selected="true"] { background: var(--mw-row-selected); }
+
+/* 对话框：大圆角玻璃面，遮罩轻模糊。 */
+.wb-dialog::backdrop { background: rgb(10 18 20 / 24%); backdrop-filter: blur(6px); }
+.wb-dialog {
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius-lg);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 44%),
+    var(--mw-glass-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 22%, transparent), inset 0 1px 0 var(--mw-glass-border);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+}
+:root .wb-dialog.drawer {
+  inset: 12px 12px 12px auto;
+  inline-size: min(430px, calc(100vw - 24px));
+  block-size: calc(100dvh - 24px);
+  max-block-size: calc(100dvh - 24px);
+  border-radius: var(--mw-radius);
+  border: 1px solid var(--mw-glass-border);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    var(--mw-glass-strong);
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+}
+.wb-dialog-head { border-block-end-color: var(--mw-glass-line); }
+.mw-dialog-footer { border-block-start-color: var(--mw-glass-line); background: transparent; }
+/* 表单行：标签与控件间距统一，折叠块箭头与文字基线对齐。 */
+.form-row { margin-block-end: 10px; }
+.form-row > :is(label, .form-label) { margin-block-end: 4px; font-size: 11px; font-weight: var(--mw-weight-medium); }
+.connection-optional {
+  margin-block-start: 2px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--mw-glass-line);
+}
+.connection-optional > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 4px 0;
+  list-style: none;
+  font-size: 11px;
+  font-weight: var(--mw-weight-semibold);
+}
+.connection-optional > summary::-webkit-details-marker { display: none; }
+.connection-optional > summary::before {
+  content: "▸";
+  color: var(--text-3);
+  font-size: 11px;
+}
+.connection-optional[open] > summary::before { content: "▾"; }
+.connection-optional > .form-row { margin-block-end: 2px; }
+/* 「连接参数说明」是帮助信息，不是设置项：用信息图标 + 浅底和上面的开关区分开。 */
+.wb-dialog .mw-disclosure {
+  margin-block: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-xs);
+  background: color-mix(in srgb, var(--surface) 36%, transparent);
+}
+.wb-dialog .mw-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 24px;
+  padding: 0;
+  color: var(--text-3);
+  font-size: 11px;
+  list-style: none;
+}
+.wb-dialog .mw-disclosure > summary::-webkit-details-marker { display: none; }
+.wb-dialog .mw-disclosure > summary::before {
+  content: "i";
+  display: inline-grid;
+  place-items: center;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 1px solid var(--text-3);
+  border-radius: 50%;
+  font: 600 9px/1 var(--mw-glass-mono);
+}
+.wb-dialog .mw-disclosure-body {
+  margin: 6px 0 0;
+  padding-inline-start: 20px;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.wb-dialog .mw-disclosure-body li { margin-block-end: 2px; }
+/* 驱动类型分段按钮：选中态用强调描边，未选保持轻底。 */
+.type-seg { gap: 6px; }
+.type-seg button {
+  min-block-size: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--mw-glass-line);
+  border-radius: var(--mw-radius-xs);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.type-seg button:hover { background: color-mix(in srgb, var(--surface) 66%, transparent); }
+.type-seg button[aria-pressed="true"] {
+  color: var(--mw-accent-ink);
+  border-color: color-mix(in srgb, var(--mw-accent) 32%, var(--mw-glass-border));
+  background: color-mix(in srgb, var(--mw-accent) 11%, var(--mw-glass-strong));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--mw-accent) 14%, transparent);
+}
+
+/* 统一苹果风输入：半透明底、细描边、内高光、聚焦柔光环。 */
+:is(#app, .wb-dialog, .ctxmenu) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea
+):not(.pk-select-native) {
+  min-height: 34px;
+  border: 1px solid var(--mw-field-border);
+  border-radius: var(--mw-field-radius);
+  background: var(--mw-field-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  box-shadow: var(--mw-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+:is(#app, .wb-dialog, .ctxmenu) textarea { min-height: 68px; padding: 8px 11px; line-height: 1.55; }
+:is(#app, .wb-dialog, .ctxmenu) :is(input, select, textarea):hover:not(:disabled) {
+  border-color: var(--mw-field-border-hover);
+  background: var(--mw-field-bg-hover);
+}
+:is(#app, .wb-dialog, .ctxmenu) :is(input, select, textarea):focus-visible {
+  border-color: color-mix(in srgb, var(--mw-accent) 62%, transparent);
+  box-shadow: var(--mw-field-ring), var(--mw-field-shadow);
+  background: var(--mw-field-bg-focus);
+}
+:is(#app, .wb-dialog, .ctxmenu) :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--danger) 64%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent), var(--mw-field-shadow);
+}
+:is(#app, .wb-dialog, .ctxmenu) input::placeholder,
+:is(#app, .wb-dialog, .ctxmenu) textarea::placeholder { color: var(--text-3); opacity: 1; }
