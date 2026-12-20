@@ -1,0 +1,262 @@
+/*
+ * glass/overlays.css — 弹窗、目录浏览与直播页。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 弹窗 ───────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 71;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-3);
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: var(--glass-space-5);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog--wide {
+  width: min(640px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog--wide .tb-dialog-head {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-1);
+  margin: 0;
+  padding: var(--glass-space-1) 0 var(--glass-space-1) var(--glass-space-5);
+  font-size: var(--glass-text-base);
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-dialog-empty {
+  padding: var(--glass-space-5);
+  font-size: var(--glass-text-base);
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* ── 直播页 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-live {
+  gap: var(--glass-space-3);
+  height: 100%;
+}
+
+html[data-appearance-layout="glass"] .tb-live-video {
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: #000;
+}
+
+html[data-appearance-layout="glass"] .tb-live-sidebar {
+  width: 300px;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] .tb-live-groups {
+  width: 100%;
+  max-height: 42%;
+  border-right: 0;
+  border-bottom: 1px solid var(--glass-line);
+  padding: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-live-source {
+  width: 100%;
+  margin: 0 0 var(--glass-space-2);
+  height: 30px;
+}
+
+html[data-appearance-layout="glass"] .tb-live-group-item {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  font-size: var(--glass-text-base);
+  border-left: 0;
+}
+
+html[data-appearance-layout="glass"] .tb-live-group-item.pk-active {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channels {
+  flex: 1;
+  padding: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-live-search {
+  width: 100%;
+  height: 30px;
+  margin: 0 0 var(--glass-space-2);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .tb-live-search:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel {
+  gap: var(--glass-space-2);
+  margin: 1px 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel:hover {
+  background: var(--glass-row-hover);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel.is-playing {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel-icon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+html[data-appearance-layout="glass"] .tb-live-channel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .tb-live-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3);
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-live-hint {
+  color: rgb(255 255 255 / 0.72);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .tb-live-error-text {
+  max-width: 420px;
+  font-size: var(--glass-text-base);
+  line-height: 1.7;
+  text-align: center;
+}
+
+html[data-appearance-layout="glass"] .tb-live-error-actions {
+  display: flex;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-live-osd {
+  position: absolute;
+  top: var(--glass-space-3);
+  left: var(--glass-space-4);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  color: #fff;
+}
+
+html[data-appearance-layout="glass"] .tb-live-osd-name {
+  padding: 3px var(--glass-space-3);
+  border-radius: var(--glass-radius-pill);
+  background: rgb(0 0 0 / 0.44);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+

@@ -1,0 +1,181 @@
+/*
+ * glass/pages.css — 详情、数据源、我的、设置与阅读器浮动栏。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 详情页 ───────────────────────────────────────────────── */
+
+.ch-detail-bar { gap: var(--glass-space-3); padding-bottom: var(--glass-space-4); }
+.ch-detail-title { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
+.ch-detail-body { gap: var(--glass-space-5); }
+.ch-detail-hero { gap: var(--glass-space-5); }
+.ch-detail-cover { width: 168px; border-radius: var(--glass-radius-sm); border-color: var(--glass-border); background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 13%, transparent); }
+.ch-detail-meta h2 { margin-bottom: var(--glass-space-2); font-size: var(--glass-text-xl); font-weight: var(--glass-weight-bold); letter-spacing: -0.035em; line-height: 1.2; }
+.ch-detail-meta p { margin: 2px 0; font-size: var(--glass-text-base); }
+.ch-detail-desc { margin-top: var(--glass-space-2); font-size: var(--glass-text-base); line-height: 1.65; color: var(--text-2); }
+.ch-detail-desc:not(.is-open)::after { background: linear-gradient(transparent, var(--surface)); }
+#root .ch-app .ch-desc-toggle { margin-top: 2px; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: var(--glass-text-sm); cursor: pointer; }
+#root .ch-app .ch-desc-toggle:hover { text-decoration: underline; }
+.ch-detail-actions { gap: var(--glass-space-2); margin-top: var(--glass-space-3); }
+.ch-btn-glyph { display: inline-grid; place-items: center; line-height: 0; vertical-align: -2px; }
+.ch-btn-glyph svg { width: 13px; height: 13px; }
+.ch-tags { gap: var(--glass-space-1); margin: var(--glass-space-2) 0; }
+.ch-cache-progress { margin: var(--glass-space-1) 0 0; font-size: var(--glass-text-sm); }
+.ch-cached-dot { margin-right: var(--glass-space-1); display: inline-grid; place-items: center; vertical-align: -2px; line-height: 0; color: var(--ok); }
+.ch-cached-dot svg { width: 11px; height: 11px; }
+.ch-sort-glyph { display: inline-grid; place-items: center; margin-left: 3px; vertical-align: -1px; line-height: 0; }
+.ch-sort-glyph svg { width: 11px; height: 11px; }
+
+.ch-chapters {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
+  padding: var(--glass-space-4);
+}
+.ch-chapters-head { margin-bottom: var(--glass-space-2); }
+.ch-chapter-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px; }
+.ch-chapter {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+  color: var(--text-2);
+}
+.ch-chapter:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+.ch-chapter.pk-active {
+  color: var(--glass-accent-ink);
+  background: var(--glass-row-selected);
+  box-shadow: none;
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* ── 数据源页 ─────────────────────────────────────────────── */
+
+.ch-sources { gap: var(--glass-space-4); max-width: 760px; }
+.ch-src-card {
+  padding: var(--glass-space-4) var(--glass-space-5);
+  gap: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
+}
+.ch-src-card h3 { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
+.ch-src-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+.ch-src-meta, .ch-note, .ch-src-count, .ch-timeline-count { font-size: var(--glass-text-sm); }
+.ch-repo-row, .ch-src-row { padding: var(--glass-space-2) 0; gap: var(--glass-space-3); border-bottom-color: var(--glass-line); }
+.ch-origin-tag, .ch-adult-tag { margin-left: var(--glass-space-2); padding: 1px 7px; font-size: var(--glass-text-xs); }
+.ch-import-form { gap: var(--glass-space-2); }
+.ch-import-form .pk-input, .ch-import-form > input.pk-input { min-height: 32px; height: auto; padding: 0 11px; }
+
+/* ── 我的页 ───────────────────────────────────────────────── */
+
+.ch-mine-grid { gap: var(--glass-space-4); }
+.ch-timeline, .ch-history { gap: var(--glass-space-5); }
+.ch-timeline-group { gap: var(--glass-space-3); }
+.ch-mine-head { margin-bottom: var(--glass-space-3); }
+
+/* ── 设置页 ───────────────────────────────────────────────── */
+
+.ch-settings {
+  gap: var(--glass-space-5);
+  max-width: 760px;
+  margin: 0 auto;
+  width: 100%;
+  padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-5);
+  overflow: auto;
+}
+.ch-set-group {
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
+}
+.ch-set-group h3 { margin: var(--glass-space-2) 0 0; font-size: var(--glass-text-sm); font-weight: var(--glass-weight-semibold); color: var(--text-2); }
+.ch-set-row { padding: var(--glass-space-2) 0; gap: var(--glass-space-2) var(--glass-space-3); }
+.ch-set-row + .ch-set-row { border-top-color: var(--glass-line); }
+.ch-set-label { font-size: var(--glass-text-base); font-weight: var(--glass-weight-medium); }
+.ch-set-note { margin-top: 2px; font-size: var(--glass-text-sm); color: var(--text-2); }
+.ch-set-value { min-width: 52px; text-align: right; font-size: var(--glass-text-sm); color: var(--text-2); }
+.ch-proxy-input { width: min(220px, 100%); min-height: 30px; height: auto; }
+
+/* ── 阅读器：浮动栏改玻璃材质 ─────────────────────────────── */
+
+.ch-dock {
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 72%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.ch-dock-left { border-radius: 0 var(--glass-radius) var(--glass-radius) 0; }
+.ch-dock-right { border-radius: var(--glass-radius) 0 0 var(--glass-radius); }
+.ch-dock-head { padding: var(--glass-space-3) var(--glass-space-3) var(--glass-space-2); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+.ch-dock-list { padding: 0 var(--glass-space-2) var(--glass-space-3); gap: 2px; }
+.ch-dock-item { min-height: 30px; padding: var(--glass-space-1) var(--glass-space-2); border-radius: var(--glass-radius-xs); font-size: var(--glass-text-base); color: var(--text-2); }
+.ch-dock-item:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.ch-dock-item.pk-active { background: var(--glass-row-selected); color: var(--glass-accent-ink); box-shadow: inset 2px 0 0 var(--accent); }
+.ch-dock-tools { gap: var(--glass-space-2); padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-4); }
+.ch-dock-meta { font-size: var(--glass-text-sm); color: var(--text-2); }
+.ch-zoom-value { font-size: var(--glass-text-sm); color: var(--text-2); border-radius: var(--glass-radius-xs); }
+.ch-zoom-value:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+#root .ch-app .ch-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  line-height: 0;
+  cursor: pointer;
+}
+#root .ch-app .ch-pin:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+#root .ch-app .ch-pin.pk-active { color: var(--glass-accent-ink); background: var(--glass-row-selected); border-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+.ch-pin-glyph { display: grid; place-items: center; line-height: 0; }
+.ch-pin-glyph svg { width: 13px; height: 13px; }
+.ch-pin-glyph.is-on svg { transform: rotate(45deg); }
+.ch-dock-tools .pk-btn { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-base); }
+.ch-dock-tools .pk-iconbtn { border-radius: var(--glass-radius-xs); }
+.ch-reader-pageno {
+  padding: 5px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-surface-strong);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  font-size: var(--glass-text-sm);
+}
+.ch-reader-pageno-ep { color: var(--text-2); }
+.ch-cover-viewer img { border-radius: var(--glass-radius); }
+.ch-reader-page-error { font-size: var(--glass-text-base); color: var(--text-2); }
+.ch-reader-page-reason { font-size: var(--glass-text-sm); }
+.ch-reader-loading { font-size: var(--glass-text-base); color: var(--text-2); }
+.ch-reader-error { font-size: var(--glass-text-base); }
+.ch-reader-error-detail { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-sm); }
+.ch-cover-hint { font-size: var(--glass-text-sm); }
+
+/* ── 全局加载态 ───────────────────────────────────────────── */
+
+.ch-loading { gap: var(--glass-space-3); padding: var(--glass-space-6) var(--glass-space-5); }
+.ch-loading-badge {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+.ch-loading-text { font-size: var(--glass-text-base); color: var(--text-2); }
+.ch-error { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-base); }
+.ch-agg-status, .ch-agg-failed { font-size: var(--glass-text-sm); color: var(--text-2); }
+.ch-empty { font-size: var(--glass-text-base); color: var(--text-2); }
+

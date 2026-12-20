@@ -1,0 +1,50 @@
+/*
+ * glass/tokens.css — 语义令牌兜底与深色模式：宿主注入优先，这里只补空缺。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/*
+ * glass.css — 影视仓的苹果玻璃拟态外观层。
+ * 材质、圆角、字重与字号全部取自共享层 @enest/plugin-kit/glass.css，
+ * 这里只写本插件特有的骨架与覆盖，不另起一套令牌。
+ *
+ * 级联约束：在 main.css、plugin-kit style.css 与共享 glass.css 之后加载。
+ */
+
+/* ── 语义令牌兜底 ─────────────────────────────────────────────
+ * --surface / --accent / --text-2 等由宿主注入；独立预览与旧宿主没有这些变量时
+ * 共享层的 color-mix 全部落空，玻璃材质会整片消失。这里只在变量缺失时补齐，
+ * 宿主注入的值优先级更高，不会被覆盖。 */
+html[data-appearance-layout="glass"] {
+  --surface: var(--enest-surface, #ffffff);
+  --surface-2: var(--enest-surface-2, #f0f1f3);
+  --surface-3: var(--enest-surface-3, #e6e8ec);
+  --text: var(--enest-text, #1d2126);
+  --text-2: var(--enest-text-2, #6b7280);
+  --text-3: var(--enest-text-3, #9aa1ab);
+  --accent: var(--enest-accent, #bd542b);
+  --bg: var(--enest-bg, #f6f6f4);
+  --border: var(--enest-border, #d8d5cf);
+  --line: var(--enest-line, #e3e1dc);
+  --danger: var(--enest-danger, #c33d3d);
+  --ok: var(--enest-ok, #3a9d5d);
+  --accent-contrast: var(--enest-accent-contrast, #ffffff);
+  /* plugin-kit 用这个变量统一所有控件圆角；独立预览里为空会让圆角计算成 0。 */
+  --appearance-control-radius: var(--glass-control-radius);
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"],
+html[data-scheme="dark"][data-appearance-layout="glass"] {
+  --surface: var(--enest-surface, #161c26);
+  --surface-2: var(--enest-surface-2, #1e2530);
+  --surface-3: var(--enest-surface-3, #27303d);
+  --text: var(--enest-text, #e8ebf0);
+  --text-2: var(--enest-text-2, #a3adbb);
+  --text-3: var(--enest-text-3, #6f7a89);
+  --bg: var(--enest-bg, #0c1018);
+  --border: var(--enest-border, #2a3341);
+  --line: var(--enest-line, #232c38);
+  --accent: var(--enest-accent, #e98654);
+  --accent-contrast: var(--enest-accent-contrast, #1a120c);
+}
+

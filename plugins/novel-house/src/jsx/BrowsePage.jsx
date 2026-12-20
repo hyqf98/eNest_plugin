@@ -8,10 +8,27 @@ import { BookGrid, GridSkeleton, ErrorBox, LoadMore, FavToggle, CoverImage } fro
 export function BrowsePage({ sources, onOpenSources, onOpenBook }) {
   const [tab, setTab] = useState('explore')          // explore | ranking
   const [searching, setSearching] = useState(null)   // 搜索关键词（非 null 时内容区显示结果）
+  const searchRef = useRef(null)
+
+  // 侧栏搜索框点进来：聚焦浏览页的搜索输入，顺带把结果态切回发现页
+  useEffect(() => {
+    const focus = () => {
+      if (!sources.filter(s => s.enabled).length) {
+        onOpenSources()
+        return
+      }
+      setSearching(null)
+      setTab('explore')
+      requestAnimationFrame(() => searchRef.current?.focus())
+    }
+    window.addEventListener('nh:focus-search', focus)
+    return () => window.removeEventListener('nh:focus-search', focus)
+  }, [sources, onOpenSources])
 
   if (!sources.filter(s => s.enabled).length) {
     return (
       <div className="pk-empty-state">
+        <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
         <strong className="pk-empty-title">暂无启用的书源</strong>
         <p className="pk-empty-hint">启用书源后，即可浏览和搜索小说。</p>
         <button className="pk-btn" onClick={onOpenSources}>管理书源</button>
@@ -24,15 +41,21 @@ export function BrowsePage({ sources, onOpenSources, onOpenBook }) {
   return (
     <div className="nh-browse">
       <div className="nh-browse-tabs">
-        <button
-          className={activeTab === 'explore' ? 'nh-seg pk-active' : 'nh-seg'}
-          onClick={() => { setTab('explore'); setSearching(null) }}
-        >发现</button>
-        <button
-          className={activeTab === 'ranking' ? 'nh-seg pk-active' : 'nh-seg'}
-          onClick={() => { setTab('ranking'); setSearching(null) }}
-        >分类</button>
-        <SearchBox onSearching={setSearching} />
+        <div className="nh-seg-group" role="tablist" aria-label="浏览方式">
+          <button
+            role="tab"
+            aria-selected={activeTab === 'explore'}
+            className={activeTab === 'explore' ? 'nh-seg pk-active' : 'nh-seg'}
+            onClick={() => { setTab('explore'); setSearching(null) }}
+          >发现</button>
+          <button
+            role="tab"
+            aria-selected={activeTab === 'ranking'}
+            className={activeTab === 'ranking' ? 'nh-seg pk-active' : 'nh-seg'}
+            onClick={() => { setTab('ranking'); setSearching(null) }}
+          >分类</button>
+        </div>
+        <SearchBox onSearching={setSearching} inputRef={searchRef} />
       </div>
       <div className="nh-browse-scroll">
         {searching !== null ? (
@@ -48,7 +71,7 @@ export function BrowsePage({ sources, onOpenSources, onOpenBook }) {
 }
 
 /* ---------------- 顶行搜索框（历史 + 聚合建议 + 模糊匹配下拉） ---------------- */
-function SearchBox({ onSearching }) {
+function SearchBox({ onSearching, inputRef }) {
   const [value, setValue] = useState('')
   const [history, setHistory] = useState([])
   const [online, setOnline] = useState([])   // 在线建议（书名，聚合全部源）
@@ -57,7 +80,6 @@ function SearchBox({ onSearching }) {
   const [open, setOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
   const boxRef = useRef(null)
-  const inputRef = useRef(null)
   const onlineReq = useRef(0)
   const composing = useRef(false)   // 输入法组合态：拼音未上屏时不触发查询
 
@@ -157,7 +179,7 @@ function SearchBox({ onSearching }) {
 
   return (
     <div className="nh-searchbox" ref={boxRef}>
-      <span className="nh-searchbox-icon" aria-hidden>⌕</span>
+      <span className="nh-searchbox-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
       <input
         ref={inputRef}
         type="search"
@@ -177,7 +199,8 @@ function SearchBox({ onSearching }) {
         onKeyDown={onKeyDown}
       />
       {value && (
-        <button type="button" className="nh-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }}>×</button>
+        <button type="button" className="nh-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }}
+          dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
       )}
       {open && hasAny && (
         <div className="nh-searchbox-drop" role="listbox">
@@ -200,13 +223,16 @@ function SearchBox({ onSearching }) {
                   onMouseEnter={() => setActiveIdx(i)}
                   onClick={() => submit(h)}
                 >
-                  <span className="nh-searchbox-item-text">{'\u2315'} {h}</span>
+                  <span className="nh-searchbox-item-text">
+                    <span className="nh-searchbox-item-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />
+                    {h}
+                  </span>
                   <button
                     type="button"
                     className="nh-searchbox-item-del"
                     aria-label={`删除 ${h}`}
                     onClick={e => { e.stopPropagation(); void removeSearchTerm(h).then(() => void loadSearchHistory().then(setHistory).catch(() => {})) }}
-                  >×</button>
+                    dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
                 </div>
               ))}
             </>
@@ -229,7 +255,10 @@ function SearchBox({ onSearching }) {
                   onMouseEnter={() => setActiveIdx(histSuggestions.length + i)}
                   onClick={() => submit(t)}
                 >
-                  <span className="nh-searchbox-item-text">{'\u2b50'} {t}</span>
+                  <span className="nh-searchbox-item-text">
+                    <span className="nh-searchbox-item-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
+                    {t}
+                  </span>
                 </div>
               ))}
               {!onlineLoading && onlineSuggestions.length === 0 && value.trim().length >= 1 && (

@@ -96,50 +96,65 @@ export function CloudPage() {
 
   const stateBadge = (id) => {
     const s = states[id]?.state
-    if (s === 'ok') return <span style={{ color: 'var(--ok, #3a9d5d)', fontSize: 11.5 }}>已授权</span>
-    if (s === 'expired') return <span style={{ color: 'var(--danger, #c33d3d)', fontSize: 11.5 }}>已过期（401），请重新授权</span>
-    if (s === 'need-login') return <span style={{ color: 'var(--text-3, #9aa1ab)', fontSize: 11.5 }}>未授权（公开模式）</span>
+    if (s === 'ok') return <span className="tb-state is-ok">已授权</span>
+    if (s === 'expired') return <span className="tb-state is-error">已过期（401），请重新授权</span>
+    if (s === 'need-login') return <span className="tb-state">未授权（公开模式）</span>
     return null
   }
 
   return (
     <div className="tb-empty-page">
-      <div className="tb-section-title" style={{ marginTop: 0 }}>
-        网盘源
-        <span className="tb-more">OpenList / AList 标准协议，添加后可在搜索中聚合网盘资源</span>
-        <span style={{ flex: 1 }} />
-        <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>{adding ? '取消' : '+ 添加网盘'}</button>
+      <div className="tb-page-head">
+        <div>
+          <h2 className="tb-page-title">网盘源</h2>
+          <p className="tb-muted">OpenList / AList 标准协议，添加后可在搜索中聚合网盘资源</p>
+        </div>
+        <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>
+          <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(adding ? 'close' : 'plus') }} />
+          {adding ? '取消' : '添加网盘'}
+        </button>
       </div>
       <ErrorBox error={error} onRetry={refresh} />
 
       {adding ? (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-          <input className="pk-input tb-flat-input" style={{ flex: 2, minWidth: 240 }} placeholder="OpenList 地址 https://pan.example.com" value={url} onChange={e => setUrl(e.target.value)} />
-          <input className="pk-input tb-flat-input" style={{ flex: 1, minWidth: 120 }} placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
-          <input className="pk-input tb-flat-input" style={{ flex: 2, minWidth: 200 }} placeholder="Token（可选；去站点设置→其他→令牌复制）" value={token} onChange={e => setToken(e.target.value)} />
-          <button className="pk-btn" disabled={busy || !url.trim()} onClick={add}>{busy ? '验证中…' : '添加'}</button>
+        <div className="tb-cloud-form glass-surface-2">
+          <label className="tb-field">
+            <span className="tb-field-label">站点地址</span>
+            <input className="pk-input tb-flat-input" placeholder="https://pan.example.com" value={url} onChange={e => setUrl(e.target.value)} />
+          </label>
+          <label className="tb-field">
+            <span className="tb-field-label">名称</span>
+            <input className="pk-input tb-flat-input" placeholder="可选，默认取站点名" value={name} onChange={e => setName(e.target.value)} />
+          </label>
+          <label className="tb-field">
+            <span className="tb-field-label">令牌</span>
+            <input className="pk-input tb-flat-input" placeholder="可选，公开站点可留空" value={token} onChange={e => setToken(e.target.value)} />
+          </label>
+          <button className="pk-btn tb-cloud-form-submit" disabled={busy || !url.trim()} onClick={add}>{busy ? '验证中…' : '添加'}</button>
         </div>
       ) : null}
 
       <div className="tb-config-list">
         {accounts.map(a => (
           <div key={a.id} className="tb-config-item">
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="tb-config-copy">
               <div className="name">{a.name}</div>
               <div className="url">{a.url}</div>
             </div>
             {stateBadge(a.id)}
-            {states[a.id]?.state !== 'ok' && a.token ? (
-              <button className="pk-btn pk-btn-sm" onClick={() => setLoginPrompt({ id: a.id })}>重新授权</button>
-            ) : null}
-            {!a.token ? (
-              <button className="pk-btn pk-btn-sm" onClick={() => setLoginPrompt({ id: a.id })}>去授权</button>
-            ) : null}
-            <button className="pk-btn pk-btn-sm" onClick={() => openFolder(a, '/')}>浏览</button>
-            <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除网盘" aria-label="删除" onClick={async () => {
-              if (!window.confirm(`删除网盘「${a.name}」？`)) return
-              try { await call('openlist.remove', [a.id]); await refresh() } catch (e) { setError(e?.message || String(e)) }
-            }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+            <div className="tb-config-item-actions">
+              {states[a.id]?.state !== 'ok' && a.token ? (
+                <button className="pk-btn pk-btn-sm" onClick={() => setLoginPrompt({ id: a.id })}>重新授权</button>
+              ) : null}
+              {!a.token ? (
+                <button className="pk-btn pk-btn-sm" onClick={() => setLoginPrompt({ id: a.id })}>去授权</button>
+              ) : null}
+              <button className="pk-btn pk-btn-sm" onClick={() => openFolder(a, '/')}>浏览</button>
+              <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除网盘" aria-label="删除" onClick={async () => {
+                if (!window.confirm(`删除网盘「${a.name}」？`)) return
+                try { await call('openlist.remove', [a.id]); await refresh() } catch (e) { setError(e?.message || String(e)) }
+              }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+            </div>
           </div>
         ))}
         {!accounts.length && !error ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
@@ -148,21 +163,22 @@ export function CloudPage() {
       {/* 登录/授权弹窗：打开登录页 + 粘贴 token */}
       {loginPrompt ? (
         <>
-          <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgb(0 0 0 / .35)' }} onClick={() => setLoginPrompt(null)} />
-          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 71, width: 460, maxWidth: '92%', background: 'var(--surface, #fff)', border: '1px solid var(--border, #d8d5cf)', borderRadius: 14, boxShadow: '0 16px 44px rgb(0 0 0 / .2)', padding: 18 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 650, marginBottom: 6 }}>网盘授权</div>
-            <div className="tb-muted" style={{ marginBottom: 12, lineHeight: 1.7 }}>
-              1. 点「打开登录页」在浏览器登录你的网盘站点<br />
-              2. 登录后进入 设置 → 其他 → 复制「令牌」<br />
-              3. 粘贴到下方回填
+          <div className="tb-dialog-overlay" onClick={() => setLoginPrompt(null)} />
+          <div className="tb-dialog glass-popover" role="dialog" aria-modal="true" aria-label="网盘授权">
+            <div className="tb-dialog-head">
+              <h3 className="tb-dialog-title">网盘授权</h3>
+              <button className="pk-iconbtn pk-iconbtn--sm" title="关闭" aria-label="关闭" onClick={() => setLoginPrompt(null)} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
             </div>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            <ol className="tb-dialog-steps">
+              <li>点「打开登录页」，在浏览器登录你的网盘站点</li>
+              <li>登录后进入 设置 → 其他 → 复制「令牌」</li>
+              <li>粘贴到下方完成授权</li>
+            </ol>
+            <div className="tb-dialog-actions">
               <button className="pk-btn pk-btn-sm" onClick={async () => {
                 try { const u = await call('openlist.loginUrl', [loginPrompt.id]); window.open(u, '_blank') } catch (e) { setError(e?.message || String(e)) }
               }}>打开登录页</button>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="pk-input tb-flat-input" style={{ flex: 1 }} autoFocus placeholder="粘贴 token（alg:…）" value={token} onChange={e => setToken(e.target.value)} />
+              <input className="pk-input tb-flat-input tb-dialog-input" autoFocus aria-label="访问令牌" placeholder="粘贴令牌" value={token} onChange={e => setToken(e.target.value)} />
               <button className="pk-btn" disabled={busy || !token.trim()} onClick={submitToken}>{busy ? '校验中…' : '完成授权'}</button>
             </div>
           </div>
@@ -172,26 +188,26 @@ export function CloudPage() {
       {/* 目录浏览弹层 */}
       {browse ? (
         <>
-          <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgb(0 0 0 / .35)' }} onClick={() => setBrowse(null)} />
-          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 71, width: 640, maxWidth: '94%', maxHeight: '76vh', display: 'flex', flexDirection: 'column', background: 'var(--surface, #fff)', border: '1px solid var(--border, #d8d5cf)', borderRadius: 14, boxShadow: '0 16px 44px rgb(0 0 0 / .2)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--border, #d8d5cf)', fontSize: 13, fontWeight: 600 }}>
-              <span>{browse.account.name}</span>
-              <span className="tb-muted" style={{ fontWeight: 400 }}>{browse.path}</span>
-              <span style={{ flex: 1 }} />
+          <div className="tb-dialog-overlay" onClick={() => setBrowse(null)} />
+          <div className="tb-dialog tb-dialog--wide glass-popover" role="dialog" aria-modal="true" aria-label="浏览网盘目录">
+            <div className="tb-dialog-head">
+              <h3 className="tb-dialog-title">{browse.account.name}</h3>
+              <span className="tb-dialog-path">{browse.path}</span>
               <button className="pk-iconbtn pk-iconbtn--sm" title="关闭" aria-label="关闭" onClick={() => setBrowse(null)} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
             </div>
-            <div style={{ flex: 1, overflow: 'auto', padding: 10 }}>
+            <div className="tb-dialog-body">
               {browse.items.map((f, i) => (
                 <div key={`${f.name}-${i}`} className="tb-live-channel" onClick={() => {
                   const next = browse.path === '/' ? `/${f.name}` : `${browse.path}/${f.name}`
                   if (f.isDir) void openFolder(browse.account, next)
                   else void playFile(browse.account, next)
                 }}>
-                  <span>{f.isDir ? '📁' : '🎬'} {f.name}</span>
+                  <span className="tb-live-channel-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(f.isDir ? 'folder' : 'film') }} />
+                  <span className="tb-live-channel-name">{f.name}</span>
                   {!f.isDir ? <span className="tb-muted">{f.sizeText}</span> : null}
                 </div>
               ))}
-              {!browse.items.length ? <div className="tb-muted" style={{ padding: 14 }}>空目录</div> : null}
+              {!browse.items.length ? <div className="tb-dialog-empty">空目录</div> : null}
             </div>
           </div>
         </>

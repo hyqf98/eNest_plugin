@@ -64,7 +64,7 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
                     <div className="ch-card-sub">{f.sourceName || sourceNameOf(f.sourceKey)}</div>
                   </div>
                 </button>
-                <button className="ch-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.comicId)} title="取消收藏" aria-label={`取消收藏 ${f.title}`}>×</button>
+                <button className="ch-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.comicId)} title="取消收藏" aria-label={`取消收藏 ${f.title}`} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
               </div>
             ))}
           </div>
@@ -118,9 +118,9 @@ function HistoryTimeline({ history, sourceNameOf, onOpen, onRemove, busy }) {
                     </div>
                   </div>
                   <span className="ch-hist-time">{formatTime(h.at)}</span>
-                  <span className="ch-hist-continue">▶ 继续</span>
+                  <span className="ch-hist-continue"><span className="ch-continue-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('play') }} />继续</span>
                 </button>
-                <button className="ch-mine-remove" disabled={busy} onClick={() => void onRemove(h.sourceKey, h.comicId)} title="移除这条历史" aria-label={`移除 ${h.title} 的历史`}>×</button>
+                <button className="ch-mine-remove" disabled={busy} onClick={() => void onRemove(h.sourceKey, h.comicId)} title="移除这条历史" aria-label={`移除 ${h.title} 的历史`} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
               </div>
             ))}
           </div>

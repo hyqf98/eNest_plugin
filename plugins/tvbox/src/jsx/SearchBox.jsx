@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadPoster, loadSearchHistory, removeSearchKeyword } from '../js/api.js'
 
 /**
@@ -74,18 +75,18 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
 
   return (
     <div className="tb-searchbox" ref={boxRef}>
-      <span className="tb-searchbox-icon">🔍</span>
+      <span className="tb-searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
       <input
-        placeholder="搜索影片，聚合全部站点…"
+        placeholder="搜索影片"
         value={keyword}
         onFocus={() => setFocused(true)}
         onChange={e => { setKeyword(e.target.value); setActiveIndex(-1) }}
         onKeyDown={onKeyDown}
       />
       {suggesting ? <span className="tb-searchbox-hint">匹配中…</span> : null}
-      {keyword ? <button className="tb-searchbox-clear" onClick={() => { setKeyword(''); setSuggest([]) }}>✕</button> : null}
+      {keyword ? <button className="tb-searchbox-clear" aria-label="清空搜索词" onClick={() => { setKeyword(''); setSuggest([]) }} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} /> : null}
       {open ? (
-        <div className="tb-searchbox-drop" onMouseDown={e => e.preventDefault()}>
+        <div className="tb-searchbox-drop glass-popover" onMouseDown={e => e.preventDefault()}>
           {filteredHistory.length ? (
             <>
               <div className="tb-searchbox-drop-head">
@@ -98,17 +99,18 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
                   className={`tb-searchbox-item${activeIndex === i ? ' is-active' : ''}`}
                   onClick={() => doGo({ kind: 'history', word: w })}
                 >
-                  <span className="tb-searchbox-item-icon">🕘</span>
+                  <span className="tb-searchbox-item-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />
                   <span className="tb-searchbox-item-text">{w}</span>
                   <button
                     className="tb-searchbox-item-del"
+                    aria-label="删除该记录"
                     title="删除该记录"
                     onClick={async e => {
                       e.stopPropagation()
                       await removeSearchKeyword(w)
                       setHistory(prev => prev.filter(x => x !== w))
                     }}
-                  >✕</button>
+                  dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
                 </div>
               ))}
             </>
@@ -129,7 +131,7 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
                   >
                     <SuggestThumb item={v} />
                     <span className="tb-searchbox-item-text">{v.vod_name}</span>
-                    <span className="tb-muted" style={{ fontSize: 11, flex: 'none' }}>{v.vod_remarks || v.type_name || ''}</span>
+                    <span className="tb-muted tb-searchbox-item-meta">{v.vod_remarks || v.type_name || ''}</span>
                   </div>
                 )
               })}
@@ -150,7 +152,7 @@ function SuggestThumb({ item }) {
   }, [item.vod_pic, item.siteKey])
   return (
     <span className="tb-searchbox-thumb">
-      {src ? <img src={src} alt="" /> : <span>🎬</span>}
+      {src ? <img src={src} alt="" /> : <span className="tb-searchbox-thumb-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />}
     </span>
   )
 }

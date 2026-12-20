@@ -224,7 +224,8 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
           </button>
         ) : null}
         <button className="tb-player-icon-btn" onClick={() => { setDrawerPinned(p => !p); setDrawerOpen(true) }} title="选集（固定显示）">
-          选集{drawerPinned ? ' ✓' : ''}
+          <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('list') }} />
+          选集{drawerPinned ? '（已固定）' : ''}
         </button>
         {!floating ? <button className="tb-player-icon-btn" onClick={enterFloat} title="缩成悬浮小窗">小窗</button> : null}
       </div>
@@ -232,8 +233,8 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
       {loading ? <div className="tb-player-center"><div className="tb-player-spinner" /></div> : null}
       {error ? (
         <div className="tb-player-center">
-          <div style={{ fontSize: 13.5, lineHeight: 1.7, maxWidth: 460, textAlign: 'center' }}>{error}</div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="tb-player-error-text">{error}</div>
+          <div className="tb-player-error-actions">
             <button className="tb-player-icon-btn" onClick={() => { setError(''); setUrl(''); const u = url; setTimeout(() => setUrl(u), 0) }}>重试</button>
             {flags?.length > 1 ? <button className="tb-player-icon-btn" onClick={() => gotoFlag((flagIndex + 1) % flags.length)}>换线路</button> : null}
             <button className="tb-player-icon-btn" onClick={() => onExit?.()} title="返回" aria-label="返回" dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
@@ -256,7 +257,7 @@ export function PlayerPage({ params, onExit, onSwitchEpisode, onSwitchFlag, floa
               onClick={() => setDrawerPinned(p => !p)}
               title={drawerPinned ? '取消固定（移开自动收起）' : '固定显示'}
             >{drawerPinned ? '已固定' : '固定'}</button>
-            <button onClick={() => { setDrawerPinned(false); setDrawerOpen(false) }}>✕</button>
+            <button className="tb-ep-drawer-close" aria-label="关闭选集" onClick={() => { setDrawerPinned(false); setDrawerOpen(false) }} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
           </span>
         </header>
         {flags?.length > 1 ? (

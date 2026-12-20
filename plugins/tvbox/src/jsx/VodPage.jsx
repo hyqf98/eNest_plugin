@@ -103,14 +103,19 @@ export function VodPage({ params, onOpenVod }) {
 
   return (
     <div className="tb-empty-page" ref={mainRef}>
-      <div className="tb-section-title" style={{ marginTop: 0 }}>分类 · 多源聚合</div>
+      <div className="tb-page-head">
+        <div>
+          <h2 className="tb-page-title">分类</h2>
+          <p className="tb-muted">全部启用数据源按分类自动聚合</p>
+        </div>
+      </div>
       <div className="tb-types">
         {SECTIONS.map(s => (
           <button key={s.key} className={`tb-type-chip${s.key === activeSection ? ' pk-active' : ''}`} onClick={() => setActiveSection(s.key)}>{s.name}</button>
         ))}
       </div>
       {subTypes.length ? (
-        <div className="tb-types" style={{ paddingBottom: 6 }}>
+        <div className="tb-types tb-types--tight">
           <button className={`tb-type-chip${!activeSub ? ' pk-active' : ''}`} onClick={() => setActiveSub('')}>全部</button>
           {subTypes.map(name => (
             <button key={name} className={`tb-type-chip${activeSub === name ? ' pk-active' : ''}`} onClick={() => setActiveSub(name)}>{name}</button>
@@ -119,7 +124,7 @@ export function VodPage({ params, onOpenVod }) {
       ) : null}
       <FilterRows filters={filters['*'] ?? []} values={filterValues} onChange={(key, v) => setFilterValues(prev => ({ ...prev, [key]: v }))} />
       <ErrorBox error={error} onRetry={() => setFilterValues({ ...filterValues })} />
-      <div className="tb-grid" style={{ marginTop: 8 }}>
+      <div className="tb-grid">
         {list.map((v, i) => (
           <Card key={`${v.vod_name}-${v.vod_year ?? ''}-${i}`} item={v} onOpen={() => onOpenVod({ ...v, siteName: v.sources?.[0]?.siteName ?? '' })} />
         ))}

@@ -1,0 +1,226 @@
+/*
+ * glass/controls.css — 字号字重收敛、窄窗口与降级。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 字号与字重收敛：清掉 main.css 里不成体系的值 ─────────────── */
+
+html[data-appearance-layout="glass"] .tb-app {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .tb-app :is(.pk-input, .pk-btn, .pk-select-trigger) {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.4;
+}
+
+/* 按钮：统一 10px 圆角与玻璃底，主按钮用强调色实底 */
+html[data-appearance-layout="glass"] .tb-app .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border-color: var(--glass-line-strong);
+  border-radius: var(--glass-control-radius);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+  color: var(--text);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-sm {
+  min-height: 26px;
+  padding: 2px var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+  box-shadow: none;
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-primary {
+  border-color: color-mix(in srgb, var(--accent) 76%, #fff);
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 0.24), transparent 46%),
+    var(--accent);
+  color: var(--accent-contrast, #fff);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 0.3), transparent 46%),
+    color-mix(in srgb, var(--accent) 92%, #fff);
+  filter: none;
+}
+
+/* 输入框：与搜索框同一套材质 */
+html[data-appearance-layout="glass"] .tb-app .pk-input {
+  min-height: 32px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border-color: var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  color: var(--text);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-input:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-input:focus,
+html[data-appearance-layout="glass"] .tb-app .pk-input:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent), var(--glass-field-shadow);
+}
+
+/* 图标按钮：方盒居中 */
+html[data-appearance-layout="glass"] .tb-app .pk-iconbtn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-iconbtn:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+
+/* 开关：关态轨道半透明，滑块纯白，状态一眼可辨 */
+html[data-appearance-layout="glass"] .tb-app .pk-switch {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-switch[data-state="checked"] {
+  border-color: transparent;
+  background: var(--accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-switch-thumb {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+}
+
+html[data-appearance-layout="glass"] .tb-app .pk-switch[data-state="checked"] .pk-switch-thumb {
+  background: #fff;
+}
+
+/* 清掉残留的 14px / 12.5px / 650 等不成体系值 */
+html[data-appearance-layout="glass"] .tb-app :is(.tb-detail-desc-toggle, .tb-more, .tb-searchbox-hint) {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .tb-app :is(h2, h3) {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* 配置页里的分组标题（「已导入的配置」「站点」）是表内小标题，不是页面标题 */
+html[data-appearance-layout="glass"] .tb-config-list h3 {
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  color: var(--text-3);
+}
+
+/* ── 窄窗口：侧栏转顶部横条 ─────────────────────────────────── */
+
+@media (max-width: 640px), (max-height: 390px) {
+  html[data-appearance-layout="glass"] .tb-app {
+    flex-direction: column;
+    padding: var(--glass-space-2);
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--glass-space-2);
+    padding: var(--glass-space-2) var(--glass-space-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail-brand,
+  html[data-appearance-layout="glass"] .tb-rail-search,
+  html[data-appearance-layout="glass"] .tb-rail-label {
+    display: none;
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail-inner,
+  html[data-appearance-layout="glass"] .tb-rail-actions {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail-inner {
+    flex: 1 1 auto;
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail-actions {
+    flex: none;
+    margin-left: auto;
+  }
+
+  html[data-appearance-layout="glass"] .tb-rail-btn {
+    flex: none;
+    width: auto;
+    min-block-size: 32px;
+    padding: var(--glass-space-1) var(--glass-space-2);
+  }
+}
+
+/* ── 降级 ───────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"][data-appearance-layout="glass"] #root::before {
+  display: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] #root::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #app *,
+  html[data-appearance-layout="glass"] .tb-app * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] .tb-app * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] :is(.tb-rail-btn.pk-active, .tb-type-chip.pk-active, .tb-fchip.pk-active, .tb-live-channel.is-playing) {
+    outline: 1px solid Highlight;
+  }
+}

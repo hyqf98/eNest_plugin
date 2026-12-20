@@ -398,8 +398,9 @@ export function ReaderPage({ params, onExit, kit }) {
             onClick={() => setOutlinePinned(v => !v)}
             title={outlinePinned ? '取消固定' : '固定侧栏'}
             aria-pressed={outlinePinned}
+            aria-label={outlinePinned ? '取消固定章节大纲' : '固定章节大纲'}
           >
-            {outlinePinned ? '📌' : '📍'}
+            <span className={outlinePinned ? 'ch-pin-glyph is-on' : 'ch-pin-glyph'} aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
           </button>
         </div>
         <ol className="ch-dock-list">
@@ -430,8 +431,9 @@ export function ReaderPage({ params, onExit, kit }) {
             onClick={() => setToolsPinned(v => !v)}
             title={toolsPinned ? '取消固定' : '固定侧栏'}
             aria-pressed={toolsPinned}
+            aria-label={toolsPinned ? '取消固定阅读工具' : '固定阅读工具'}
           >
-            {toolsPinned ? '📌' : '📍'}
+            <span className={toolsPinned ? 'ch-pin-glyph is-on' : 'ch-pin-glyph'} aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
           </button>
         </div>
         <div className="ch-dock-tools">
@@ -444,7 +446,11 @@ export function ReaderPage({ params, onExit, kit }) {
             onClick={() => void cacheThisChapter()}
             title="把当前章节全部图片缓存到本地，离线可读"
           >
-            {chapterCaching ? `缓存中 ${cachePct}%` : chapterCached ? '✓ 已缓存' : '缓存本章'}
+            {chapterCaching
+              ? `缓存中 ${cachePct}%`
+              : chapterCached
+                ? <><span className="ch-btn-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('check') }} />已缓存</>
+                : '缓存本章'}
           </button>
           <div className="ch-zoom">
             <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setScaleTop(scaleRef.current / 1.15)} title="缩小" aria-label="缩小" dangerouslySetInnerHTML={{ __html: pkIcon('minus') }} />

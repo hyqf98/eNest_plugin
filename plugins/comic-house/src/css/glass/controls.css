@@ -1,0 +1,81 @@
+/*
+ * glass/controls.css — 输入框、按钮、图标按钮、徽标与滑块。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 输入类控件：统一到玻璃材质 ──────────────────────────────
+ * kit 没有给 .pk-input / textarea 基础外观，浏览器默认是硬边黑框。
+ * 这里补齐与侧栏搜索框一致的半透明底、细描边、聚焦柔光环。 */
+#root .ch-app .pk-input,
+#root .ch-app .ch-import-form textarea.pk-input {
+  min-height: 32px;
+  padding: var(--glass-space-1) 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  line-height: 1.4;
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+#root .ch-app .pk-input:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+#root .ch-app .pk-input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+#root .ch-app .pk-input::placeholder { color: var(--text-3); }
+#root .ch-app textarea.pk-input { padding: var(--glass-space-2) 11px; resize: vertical; }
+
+/* 普通按钮：kit 的通用按钮规则把圆角设成空值，这里恢复玻璃控件圆角 */
+#root .ch-app .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .ch-app .pk-btn:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+#root .ch-app .pk-btn:active:not(:disabled) { transform: scale(0.96); }
+
+/* 图标按钮：与侧栏图标同尺寸 */
+#root .ch-app .pk-iconbtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .ch-app .pk-iconbtn:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+#root .ch-app .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+#root .ch-app .pk-iconbtn--sm { width: 24px; height: 24px; }
+
+/* 徽标：圆角胶囊 */
+#root .ch-app .pk-badge {
+  padding: 1px 7px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* 复选框与滑块跟随强调色 */
+#root .ch-app input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+#root .ch-app input[type="range"] { accent-color: var(--accent); }

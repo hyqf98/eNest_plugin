@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, clearHistory, loadFavorites, loadHistory, removeHistoryEntry } from '../js/api.js'
-import { extractQuality } from './HomePage.jsx'
+import { extractQuality, isQualityOnly } from './HomePage.jsx'
 import { Empty, ErrorBox, useKit } from './widgets.jsx'
 import { Switch } from '../ui/index.jsx'
 
@@ -72,16 +72,19 @@ export function ConfigPage({ onConfigChanged }) {
     <div className="tb-body tb-empty-page tb-config-page">
       <div className="tb-config-head">
         <div>
-          <h2>数据源</h2>
+          <h2 className="tb-page-title">数据源</h2>
           <p className="tb-muted">{sites.length ? `${sites.length} 个站点，可单独启用或停用。` : '从配置地址导入后可逐个管理站点。'}</p>
         </div>
-        <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>{adding ? '取消添加' : '+ 添加数据源'}</button>
+        <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>
+          <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(adding ? 'close' : 'plus') }} />
+          {adding ? '取消添加' : '添加数据源'}
+        </button>
       </div>
       <ErrorBox error={error} onRetry={refresh} />
       {notice ? <div className="tb-error">{notice}</div> : null}
 
       {adding ? (
-        <div className="tb-config-import">
+        <div className="tb-config-import glass-surface-2">
           <input className="pk-input tb-flat-input" aria-label="数据源配置地址" placeholder="配置地址 https://…/tvbox.json" value={url} onChange={e => setUrl(e.target.value)} />
           <input className="pk-input tb-flat-input" aria-label="数据源名称" placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
           <button className="pk-btn" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? '导入中…' : '导入'}</button>
@@ -89,7 +92,7 @@ export function ConfigPage({ onConfigChanged }) {
       ) : null}
 
       {depot ? (
-        <div className="tb-config-list">
+        <div className="tb-config-list tb-config-list--pad">
           <h3>多仓线路</h3>
           {depot.map((line, i) => (
             <div key={i} className="tb-config-item">
@@ -111,12 +114,14 @@ export function ConfigPage({ onConfigChanged }) {
               <div className="name">{c.name}{c.current ? '（当前）' : ''}</div>
               <div className="url">{c.url} · {c.sites} 站点</div>
             </div>
-            {!c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.use', [c.id]); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>切换</button> : null}
-            {c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.reload'); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>重载</button> : null}
+            <div className="tb-config-item-actions">
+              {!c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.use', [c.id]); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>切换</button> : null}
+              {c.current ? <button className="pk-btn pk-btn-sm" onClick={async () => { try { await call('config.reload'); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) } }}>重载</button> : null}
             <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="删除配置" aria-label="删除" onClick={async () => {
               if (!window.confirm(`删除配置「${c.name}」？`)) return
               try { await call('config.remove', [c.id]); onConfigChanged?.(); await refresh() } catch (e) { setError(e?.message || String(e)) }
             }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
+            </div>
           </div>
         ))}
       </div>
@@ -126,7 +131,11 @@ export function ConfigPage({ onConfigChanged }) {
           <div key={s.key} className="tb-config-item">
             <div className="tb-config-copy">
               <div className="name">{s.name}</div>
-              <div className="url">{s.error ? `⚠ ${s.error}` : `t${s.type}${s.searchable !== 0 ? ' · 可搜索' : ' · 仅浏览'}`}</div>
+              <div className={`url${s.error ? ' is-error' : ''}`}>
+                {s.error
+                  ? <span className="tb-config-error"><span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('warn') }} />{s.error}</span>
+                  : `t${s.type}${s.searchable !== 0 ? ' · 可搜索' : ' · 仅浏览'}`}
+              </div>
             </div>
             {s.changeable !== 0 ? (
               <Switch
@@ -165,9 +174,10 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
   useEffect(() => { setList(null); void refresh() }, [refresh])
 
   return (
-    <div className="tb-body tb-empty-page">
+    <div className="tb-body tb-empty-page tb-library-page">
       {list?.length ? (
         <div className="tb-library-meta">
+          <span className="tb-page-title">{mode === 'history' ? '观看历史' : '我的收藏'}</span>
           <span className="tb-muted">{list.length} 部</span>
           {mode === 'history' && <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" title="清空历史" aria-label="清空历史" onClick={async () => { await clearHistory(); await refresh() }} dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />}
         </div>
@@ -189,7 +199,7 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
           {!list.length ? <Empty title={mode === 'history' ? '暂无观看记录' : '暂无收藏'}
             hint={mode === 'history' ? '开始播放后，观看进度会自动保存。' : '在影片详情页点击收藏，即可添加。'} /> : null}
         </>
-      ) : <div className="tb-muted" style={{ padding: 20 }}>加载中…</div>}
+      ) : <div className="tb-page-loading"><span className="tb-loading-ring" aria-hidden="true" />加载中…</div>}
     </div>
   )
 }
@@ -218,26 +228,34 @@ function ListCard({ item, mode, onOpen, onRemove }) {
       title={item.vodName}
     >
       <div className="tb-card-poster">
-        {src ? <img src={src} alt={item.vodName} loading="lazy" /> : <div className="tb-card-fallback">🎬</div>}
+        {src ? <img src={src} alt={item.vodName} loading="lazy" /> : <div className="tb-card-fallback" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />}
         {(() => {
           const q = item.quality ? { label: item.quality, cls: item.quality === 'HD' ? 'hd' : '' } : extractQuality(item.vodName, item.remarks)
           return q ? <span className={`tb-card-quality ${q.cls}`}>{q.label}</span> : null
         })()}
         {mode === 'history' && item.positionSec > 10 ? <span className="tb-card-remark">{item.episodeName || Math.floor(item.positionSec / 60) + '分'}</span> : null}
-        {mode === 'keep' && item.remarks ? <span className="tb-card-remark">{item.remarks}</span> : null}
+        {mode === 'keep' && item.remarks && !isQualityOnly(item.remarks) ? <span className="tb-card-remark">{item.remarks}</span> : null}
         {hover && onRemove ? (
           <button
             className="tb-card-remove"
+            aria-label="移除该记录"
             title="移除该记录"
             onClick={e => { e.stopPropagation(); void onRemove(e) }}
-          >✕</button>
+          dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
         ) : null}
       </div>
       <div className="tb-card-info">
         <div className="tb-card-name">{item.vodName || item.vod_name}</div>
         {sub ? <div className="tb-card-sub">{sub}</div> : null}
-        <div className="tb-card-sub" style={{ color: 'var(--text-3, #9aa1ab)' }}>{new Date(item.at).toLocaleDateString()}</div>
+        <div className="tb-card-sub is-muted">{formatDate(item.at)}</div>
       </div>
     </div>
   )
+}
+
+/** 收藏/历史卡片的日期：中文习惯的年月日，无效时间不显示 */
+function formatDate(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`
 }

@@ -1,0 +1,1032 @@
+/*
+ * glass.css — 小说屋的玻璃拟态布局层。
+ * 材质、圆角、字重、字号的令牌与 .glass-* 类来自共享层，这里只写小说屋的骨架：
+ * 画布环境光 → 侧栏卡 + 主区卡 → 卡内分区与控件。
+ */
+
+/* ── 本地回退令牌 ────────────────────────────────────────────
+ * 宿主注入 --accent / --surface / --text 等基础变量；浏览器直开预览时宿主不在，
+ * 共享层的 color-mix 会整体失效。这里给一份本地回退，只在变量缺失时生效。 */
+
+/* 基础令牌由宿主用内联样式注入，内联永远压过这里；浏览器直开预览时宿主不在，
+   这份默认值让玻璃层不至于整体失效。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --line: #333845;
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+html[data-appearance-layout="glass"] #root::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 56% at 6% 0%, color-mix(in srgb, var(--glass-ambient-a) 62%, transparent), transparent 70%),
+    radial-gradient(ellipse 36% 48% at 94% 10%, color-mix(in srgb, var(--glass-ambient-b) 52%, transparent), transparent 72%),
+    radial-gradient(ellipse 42% 46% at 58% 108%, color-mix(in srgb, var(--glass-ambient-c) 40%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] #root::before {
+  opacity: 0.86;
+}
+
+/* ── 两栏骨架：侧栏与主区各自是一张卡，四周留 12px ───────────── */
+
+html[data-appearance-layout="glass"] .nh-app {
+  position: relative;
+  z-index: 1;
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  box-sizing: border-box;
+}
+
+html[data-appearance-layout="glass"] .nh-rail {
+  width: 200px;
+  padding: 0;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] .nh-rail-inner {
+  flex: 1 1 auto;
+  width: 100%;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 22%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .nh-main {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .nh-main > :not(.pk-empty-state) {
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--glass-space-5) var(--glass-space-6);
+}
+
+/* ── 侧栏：品牌区、搜索入口、导航、底部操作 ─────────────────── */
+
+html[data-appearance-layout="glass"] .nh-rail-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: #fff;
+  border-radius: var(--glass-radius-xs);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-glyph svg { width: 15px; height: 15px; }
+
+html[data-appearance-layout="glass"] .nh-rail-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .nh-rail-search {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text-3);
+  font-size: var(--glass-text-base);
+  text-align: start;
+  cursor: text;
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .nh-rail-search:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-search svg { width: 14px; height: 14px; }
+html[data-appearance-layout="glass"] .nh-rail-search > span:nth-child(2) { flex: 1 1 auto; text-align: start; }
+
+html[data-appearance-layout="glass"] .nh-rail-search kbd {
+  padding: 1px 5px;
+  color: var(--text-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  font-family: var(--font);
+  font-size: var(--glass-text-xs);
+  line-height: 1.5;
+}
+
+html[data-appearance-layout="glass"] .nh-rail-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+html[data-appearance-layout="glass"] .nh-rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-btn.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-rail-btn:active:not(:disabled) { transform: scale(0.97); }
+html[data-appearance-layout="glass"] .nh-rail-icon { display: grid; place-items: center; width: 18px; flex: none; }
+html[data-appearance-layout="glass"] .nh-rail-icon svg { width: 17px; height: 17px; }
+
+/* ── 主区内的分区：设置分组、书源卡、章节卡 ─────────────────── */
+
+html[data-appearance-layout="glass"] :is(.nh-set-group, .nh-src-card) {
+  padding: var(--glass-space-4) var(--glass-space-5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-chapters {
+  padding: var(--glass-space-4) var(--glass-space-5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-set-group h3,
+html[data-appearance-layout="glass"] .nh-src-card h3 {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.2px;
+}
+
+html[data-appearance-layout="glass"] .nh-set-group h3 { margin-bottom: var(--glass-space-1); }
+
+html[data-appearance-layout="glass"] .nh-src-card h3 { color: var(--text); font-size: var(--glass-text-md); }
+
+/* ── 空态：收成居中欢迎卡 ──────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-main > .pk-empty-state {
+  flex: 0 1 auto;
+  width: min(460px, calc(100% - var(--glass-space-6) * 2));
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+/* 「我的」页空态嵌在 .nh-mine 里，不是主区直接子元素，这里补齐同样的卡片。 */
+html[data-appearance-layout="glass"] .nh-mine > .pk-empty-state {
+  flex: 0 1 auto;
+  width: min(460px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+html[data-appearance-layout="glass"] .nh-main > .pk-empty-state:only-child { min-block-size: 0; }
+
+html[data-appearance-layout="glass"] .nh-empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: var(--glass-space-1);
+  color: var(--glass-accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: var(--glass-radius-md);
+  background:
+    radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .nh-empty-glyph svg { width: 22px; height: 22px; }
+
+/* 空态卡里的唯一行动用主按钮，和卡片的浅底形成对比。 */
+html[data-appearance-layout="glass"] .pk-empty-state > .pk-btn:not(:disabled) {
+  min-height: 32px;
+  margin-top: var(--glass-space-2);
+  padding: 0 var(--glass-space-5);
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state > .pk-btn:not(:disabled):hover {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-hint {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .nh-empty {
+  width: min(460px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+/* ── 分段控件 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-seg {
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-seg:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+html[data-appearance-layout="glass"] .nh-seg.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--glass-row-selected);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-seg:active:not(:disabled) { transform: scale(0.96); }
+
+/* 页签组：装进一条浅底胶囊里，选中项浮起来，和侧栏导航的层级区分开。 */
+html[data-appearance-layout="glass"] .nh-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-seg-group .nh-seg {
+  min-height: 26px;
+  padding: 2px var(--glass-space-4);
+  color: var(--text-2);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .nh-seg-group .nh-seg.pk-active {
+  color: var(--text);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-browse-tabs { padding-bottom: var(--glass-space-4); }
+
+/* ── 按钮：共享层 .pk-btn 的圆角与字号不在规范档位内，这里统一 ── */
+
+html[data-appearance-layout="glass"] .nh-main .pk-btn,
+html[data-appearance-layout="glass"] .nh-rail .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-4);
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-control-radius-sm);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-main .pk-btn:hover:not(:disabled),
+html[data-appearance-layout="glass"] .nh-rail .pk-btn:hover:not(:disabled) {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-main .pk-btn:active:not(:disabled),
+html[data-appearance-layout="glass"] .nh-rail .pk-btn:active:not(:disabled) { transform: scale(0.97); }
+
+/* 禁用态整体压暗，避免红字白底看起来仍可点。 */
+html[data-appearance-layout="glass"] .nh-main .pk-btn:disabled,
+html[data-appearance-layout="glass"] .nh-main .pk-btn.nh-danger:disabled,
+html[data-appearance-layout="glass"] .nh-main .pk-btn[data-tone="danger"]:disabled {
+  color: var(--text-3);
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+/* 危险操作：描边转红，底色保持中性，避免整块红得太重。 */
+html[data-appearance-layout="glass"] .nh-main .pk-btn.nh-danger,
+html[data-appearance-layout="glass"] .nh-main .pk-btn[data-tone="danger"] {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-main .pk-btn.nh-danger:hover:not(:disabled),
+html[data-appearance-layout="glass"] .nh-main .pk-btn[data-tone="danger"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+/* 图标按钮：方盒居中，跟随玻璃层级。 */
+html[data-appearance-layout="glass"] .nh-main .pk-iconbtn,
+html[data-appearance-layout="glass"] .nh-rail .pk-iconbtn {
+  border-radius: var(--glass-radius-xs);
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-main .pk-iconbtn:active:not(:disabled),
+html[data-appearance-layout="glass"] .nh-rail .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+
+/* ── 搜索框与下拉 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-searchbox {
+  height: 32px;
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .nh-searchbox:hover { border-color: var(--glass-field-border-hover); }
+html[data-appearance-layout="glass"] .nh-searchbox:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] .nh-searchbox-icon { display: grid; place-items: center; color: var(--text-3); }
+html[data-appearance-layout="glass"] .nh-searchbox-icon svg { width: 15px; height: 15px; }
+html[data-appearance-layout="glass"] .nh-searchbox input { color: var(--text); font-size: var(--glass-text-base); }
+html[data-appearance-layout="glass"] .nh-searchbox-clear,
+html[data-appearance-layout="glass"] .nh-searchbox-item-del {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--text-3);
+  border: 0;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+}
+html[data-appearance-layout="glass"] .nh-searchbox-clear:hover,
+html[data-appearance-layout="glass"] .nh-searchbox-item-del:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+html[data-appearance-layout="glass"] .nh-searchbox-clear svg,
+html[data-appearance-layout="glass"] .nh-searchbox-item-del svg { width: 14px; height: 14px; }
+
+html[data-appearance-layout="glass"] .nh-searchbox-drop {
+  padding: var(--glass-space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .nh-searchbox-drop-head {
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-searchbox-item {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .nh-searchbox-item:hover,
+html[data-appearance-layout="glass"] .nh-searchbox-item.is-active {
+  background: var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .nh-searchbox-item-icon { display: inline-grid; place-items: center; margin-right: 6px; color: var(--text-3); vertical-align: -2px; }
+html[data-appearance-layout="glass"] .nh-searchbox-item-icon svg { width: 13px; height: 13px; }
+html[data-appearance-layout="glass"] .nh-searchbox-loading-row { color: var(--text-3); font-size: var(--glass-text-sm); }
+
+/* ── 书籍卡片 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-card {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-line));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--text) 12%, transparent);
+  transform: translateY(-3px);
+}
+
+html[data-appearance-layout="glass"] .nh-card:active { transform: translateY(-1px) scale(0.99); }
+html[data-appearance-layout="glass"] .nh-card-cover { background: color-mix(in srgb, var(--surface) 40%, transparent); }
+
+html[data-appearance-layout="glass"] .nh-card-info { padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-3); gap: 2px; }
+html[data-appearance-layout="glass"] .nh-card-title { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .nh-card-sub { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .nh-fav-toggle {
+  right: var(--glass-space-2);
+  bottom: 58px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid color-mix(in srgb, #fff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #000 42%, transparent);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .nh-fav-toggle svg { width: 14px; height: 14px; }
+html[data-appearance-layout="glass"] .nh-fav-toggle.is-on { color: #ff8aa0; }
+html[data-appearance-layout="glass"] .nh-fav-toggle.is-on svg { fill: currentColor; }
+
+html[data-appearance-layout="glass"] .nh-mine-remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, #fff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #000 46%, transparent);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .nh-mine-remove svg { width: 13px; height: 13px; }
+
+html[data-appearance-layout="glass"] .nh-btn-glyph { display: inline-grid; place-items: center; margin-right: 5px; vertical-align: -3px; }
+html[data-appearance-layout="glass"] .nh-btn-glyph svg { width: 14px; height: 14px; }
+html[data-appearance-layout="glass"] .nh-btn-glyph.is-on svg { fill: currentColor; }
+
+html[data-appearance-layout="glass"] .nh-rank-no {
+  top: var(--glass-space-2);
+  left: var(--glass-space-2);
+  min-width: 22px;
+  height: 22px;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, #000 62%, transparent);
+  color: #ffd479;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-bold);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .nh-hist-time {
+  top: var(--glass-space-2);
+  right: var(--glass-space-2);
+  padding: 2px var(--glass-space-2);
+  color: #fff;
+  border: 1px solid color-mix(in srgb, #fff 22%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #000 52%, transparent);
+  font-size: var(--glass-text-xs);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .nh-hist-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  right: var(--glass-space-2);
+  bottom: 58px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, #fff 30%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--accent) 86%, transparent);
+  color: #fff;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+html[data-appearance-layout="glass"] .nh-hist-continue svg { width: 10px; height: 10px; fill: currentColor; }
+
+/* ── 详情页 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-detail-cover {
+  width: 156px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-detail-meta h2 { font-size: var(--glass-text-lg); font-weight: var(--glass-weight-bold); }
+html[data-appearance-layout="glass"] .nh-detail-meta p { color: var(--text-2); font-size: var(--glass-text-base); }
+html[data-appearance-layout="glass"] .nh-detail-desc { color: var(--text); font-size: var(--glass-text-base); line-height: 1.7; }
+html[data-appearance-layout="glass"] .nh-detail-desc:not(.is-open)::after { background: linear-gradient(transparent, var(--surface)); }
+html[data-appearance-layout="glass"] .nh-desc-toggle { color: var(--accent); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .nh-chapter {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .nh-chapter:hover { background: var(--glass-row-hover); }
+html[data-appearance-layout="glass"] .nh-chapter.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--glass-row-selected);
+  box-shadow: none;
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-cached-dot { display: inline-grid; place-items: center; margin-right: 5px; color: var(--ok); vertical-align: -2px; }
+html[data-appearance-layout="glass"] .nh-cached-dot svg { width: 12px; height: 12px; }
+
+/* ── 设置页 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-settings {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0;
+  overflow: auto;
+  gap: var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .nh-set-row { padding: var(--glass-space-2) 0; }
+html[data-appearance-layout="glass"] .nh-set-row + .nh-set-row { border-top-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .nh-set-label { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .nh-set-note { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .nh-set-value { color: var(--text-2); font-size: var(--glass-text-sm); }
+
+html[data-appearance-layout="glass"] .nh-theme-swatch {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-xs);
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .nh-theme-swatch:hover { transform: scale(1.08); }
+html[data-appearance-layout="glass"] .nh-theme-swatch.pk-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-proxy-input {
+  min-height: 32px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+
+/* 开关：把原生复选框画成 iOS 风格的滑动开关，保留 input 语义与键盘操作。 */
+html[data-appearance-layout="glass"] .nh-set-control input[type="checkbox"] {
+  position: relative;
+  inline-size: 38px;
+  block-size: 22px;
+  margin: 0;
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--glass-radius-pill);
+  background: #fff;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--text) 26%, transparent);
+  transition: transform 180ms cubic-bezier(.3, .9, .35, 1.1);
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="checkbox"]:checked {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: var(--accent);
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="checkbox"]:checked::after { transform: translateX(16px); }
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring), inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* 滑块：细轨道 + 白色圆钮，取消浏览器默认的粗蓝条。 */
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"] {
+  inline-size: 148px;
+  block-size: 22px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"]::-webkit-slider-runnable-track {
+  block-size: 4px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"]::-webkit-slider-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: var(--glass-radius-pill);
+  background: #fff;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 28%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--text) 8%, transparent);
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"]::-moz-range-track {
+  block-size: 4px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-set-control input[type="range"]::-moz-range-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 0;
+  border-radius: var(--glass-radius-pill);
+  background: #fff;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 28%, transparent);
+}
+
+/* 阅读底色：统一成一组带名称的卡片，色块只作预览，不再和胶囊按钮混排。 */
+html[data-appearance-layout="glass"] .nh-theme-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .nh-theme-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: auto;
+  min-inline-size: 54px;
+  block-size: 28px;
+  padding: 0 var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-control-radius-sm);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .nh-theme-swatch::before {
+  content: "";
+  inline-size: 12px;
+  block-size: 12px;
+  margin-right: 6px;
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-radius-pill);
+  background: var(--swatch, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-theme-swatch:not([style*="--swatch"])::before {
+  background: linear-gradient(135deg, var(--surface) 46%, var(--text-3));
+}
+
+html[data-appearance-layout="glass"] .nh-theme-swatch.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--glass-row-selected);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* ── 书源页与导入表单 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-sources { max-width: 760px; gap: var(--glass-space-3); }
+html[data-appearance-layout="glass"] .nh-repo-list { max-height: none; }
+html[data-appearance-layout="glass"] .nh-repo-row,
+html[data-appearance-layout="glass"] .nh-src-row { padding: var(--glass-space-2) 0; border-bottom-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .nh-src-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .nh-src-meta { color: var(--text-2); font-size: var(--glass-text-sm); }
+/* 导入表单：地址输入占满一行，导入按钮与「粘贴 JSON」并排在右侧，不换行掉队。 */
+html[data-appearance-layout="glass"] .nh-import-form {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-2);
+  align-items: center;
+}
+
+html[data-appearance-layout="glass"] .nh-import-form .pk-input,
+html[data-appearance-layout="glass"] .nh-import-form textarea.pk-input {
+  flex: 1 1 auto;
+  min-height: 34px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .nh-import-form .pk-input::placeholder,
+html[data-appearance-layout="glass"] .nh-import-form textarea.pk-input::placeholder {
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .nh-import-form textarea.pk-input {
+  flex: 1 1 100%;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+html[data-appearance-layout="glass"] .nh-import-form .pk-btn { flex: none; }
+
+/* 「粘贴 JSON」是次级入口，做成描边按钮，和主按钮区分开。 */
+html[data-appearance-layout="glass"] .nh-import-form .nh-seg {
+  flex: none;
+  min-height: 34px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-control-radius);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .nh-import-form .nh-seg:hover {
+  color: var(--text);
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+html[data-appearance-layout="glass"] .nh-import-form .pk-input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* ── 加载态 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nh-loading-badge {
+  width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .nh-loading-text { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .nh-skeleton-hint { color: var(--text-3); font-size: var(--glass-text-sm); }
+
+/* 错误条：左侧色条 + 中性底，不再整块铺粉。 */
+html[data-appearance-layout="glass"] .nh-error {
+  justify-content: flex-start;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-left: 3px solid color-mix(in srgb, var(--danger) 72%, transparent);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface) 55%);
+  color: var(--danger);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .nh-error .pk-btn { margin-left: auto; }
+
+html[data-appearance-layout="glass"] .nh-note { color: var(--text-3); }
+
+html[data-appearance-layout="glass"] :is(.nh-part, .nh-hot) { border-bottom-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .nh-part-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .nh-part-title::after { background: var(--glass-line); }
+
+/* ── 字号收敛：11.5/12/12.5 → 11 或 13，10.5 → 10，13.5/14/16/18 → 13/15/20 ── */
+
+html[data-appearance-layout="glass"] :is(.nh-card-sub, .nh-src-meta, .nh-src-count, .nh-note, .nh-cache-progress, .nh-timeline-count, .nh-hist-progress) {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] :is(.nh-searchbox input, .nh-searchbox-item, .nh-chapter, .nh-dock-item, .nh-import-form input, .nh-origin-tag) {
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .nh-dock-meta { font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .nh-origin-tag { font-size: var(--glass-text-xs); }
+html[data-appearance-layout="glass"] .nh-detail-title { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .nh-detail-desc { line-height: 1.7; }
+
+html[data-appearance-layout="glass"] .nh-filterbar { border-bottom-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .nh-filter-source { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .nh-agg-status { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .nh-agg-failed { color: var(--text-3); font-size: var(--glass-text-sm); }
+
+/* ── 窄屏：侧栏转为顶部横条 ───────────────────────────────── */
+
+@media (max-width: 640px) {
+  html[data-appearance-layout="glass"] .nh-app { flex-direction: column; }
+  html[data-appearance-layout="glass"] .nh-rail { width: 100%; }
+  html[data-appearance-layout="glass"] .nh-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .nh-rail-brand { padding: 0 var(--glass-space-2); }
+  html[data-appearance-layout="glass"] .nh-rail-search { width: auto; flex: 1 1 140px; }
+  html[data-appearance-layout="glass"] .nh-rail-search kbd { display: none; }
+  html[data-appearance-layout="glass"] .nh-rail-group { flex-direction: row; overflow: visible; }
+  html[data-appearance-layout="glass"] .nh-rail-foot { flex-direction: row; padding-top: 0; border-top: 0; }
+  html[data-appearance-layout="glass"] .nh-main > * { padding: var(--glass-space-4); }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.nh-rail-inner, .nh-main, .nh-searchbox-drop) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .nh-rail-inner, .nh-main, .nh-searchbox-drop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #app *, html[data-appearance-layout="glass"] #root * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] #root * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

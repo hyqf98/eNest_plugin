@@ -16,7 +16,7 @@ const loadingPlayer = <div role="status">正在加载播放器…</div>
 
 /** 左侧导航：图标取自 kit 共享图标表，文字标签只在够宽时显示（CSS 收窄时只留图标）。 */
 const RAIL = [
-  { name: 'home', label: '首页', icon: 'library' },
+  { name: 'home', label: '首页', icon: 'film' },
   { name: 'vod', label: '分类', icon: 'grid' },
   { name: 'live', label: '直播', icon: 'play' },
   { name: 'cloud', label: '网盘', icon: 'folder' },
@@ -121,13 +121,17 @@ export function App() {
 
   return (
     <div className="tb-app">
-      <nav className="tb-rail" aria-label="影视仓页面">
+      <nav className="tb-rail glass-surface" aria-label="影视仓页面">
+        <div className="tb-rail-brand" aria-hidden="true">
+          <span className="tb-rail-brand-glyph" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
+          <span className="tb-rail-brand-name">影视仓</span>
+        </div>
         <div className="tb-rail-inner">
           {RAIL.map(item => (
             <button
               key={item.name}
               type="button"
-              className={`tb-rail-btn${activePage === item.name ? ' pk-active' : ''}`}
+              className={`tb-rail-btn glass-nav-item${activePage === item.name ? ' pk-active' : ''}`}
               aria-current={activePage === item.name ? 'page' : undefined}
               aria-label={item.label}
               title={item.label}
@@ -137,45 +141,45 @@ export function App() {
               <span className="tb-rail-label">{item.label}</span>
             </button>
           ))}
-          {/* 设置与刷新恢复成竖条上的独立图标按钮，不再收进「更多」 */}
+        </div>
+
+        {/* 搜索：收进侧栏，不再飘在画布顶部 */}
+        <div className="tb-rail-search">
+          <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
+        </div>
+
+        <div className="tb-rail-actions">
           <button
             type="button"
-            className={`tb-rail-btn tb-rail-icon${view.name === 'config' ? ' pk-active' : ''}`}
+            className={`tb-rail-btn glass-nav-item${view.name === 'config' ? ' pk-active' : ''}`}
             aria-current={view.name === 'config' ? 'page' : undefined}
-            aria-label="设置"
-            title="设置"
             onClick={() => setView({ name: 'config' })}
           >
             <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
+            <span className="tb-rail-label">设置</span>
           </button>
           {!player && <button
             type="button"
-            className="tb-rail-btn tb-rail-icon"
+            className="tb-rail-btn glass-nav-item"
             aria-label="刷新当前页"
             title="刷新当前页"
             onClick={() => { setReloadSeq(s => s + 1); void refreshSites() }}
           >
             <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+            <span className="tb-rail-label">刷新</span>
           </button>}
         </div>
       </nav>
 
       {/* 内容区 */}
-      <main className="tb-main" key={reloadSeq}>
-        {/* 顶行工具条：聚合模式只有搜索框（多源自动参与，站点启停在配置页） */}
-        {view.name !== 'live' && view.name !== 'config' ? (
-          <div className="tb-topbar">
-            <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
-          </div>
-        ) : null}
-
-        {notice && view.name === 'home' ? <div className="tb-error" style={{ marginBottom: 10 }}>{notice}</div> : null}
+      <main className="tb-main glass-surface" key={reloadSeq}>
+        {notice && view.name === 'home' ? <div className="tb-error tb-notice-banner">{notice}</div> : null}
 
         {view.name === 'home' ? <HomePage sites={sites} onOpenVod={openVod} onGoConfig={() => setView({ name: 'config' })} onPlayResume={resumeHistory} onGoCategory={(sectionKey) => setView({ name: 'vod', sectionKey })} /> : null}
         {view.name === 'vod' ? <VodPage params={view} onOpenVod={item => { setView({ name: 'detail', siteKey: item.siteKey || item.sources?.[0]?.siteKey, vodId: String(item.vodId ?? item.vod_id ?? item.sources?.[0]?.vodId), siteName: item.siteName ?? item.sources?.[0]?.siteName ?? '', from: 'vod' }) }} /> : null}
         {view.name === 'collect' ? <CollectPage params={view} onOpenVod={openVod} onBack={() => setView({ name: 'home' })} /> : null}
         {view.name === 'detail' ? <DetailPage params={{ ...view, onOpenVod: item => openVod(item, view.from) }} onBack={() => setView({ name: view.from })} onPlay={openPlayer} /> : null}
-        {view.name === 'live' ? <div style={{ height: 'calc(100% - 0px)' }}><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} /></Suspense></div> : null}
+        {view.name === 'live' ? <div className="tb-live-mount"><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} /></Suspense></div> : null}
         {view.name === 'cloud' ? <CloudPage /> : null}
         {view.name === 'library' ? (
           <>

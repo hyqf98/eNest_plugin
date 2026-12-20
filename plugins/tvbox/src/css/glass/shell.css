@@ -1,0 +1,228 @@
+/*
+ * glass/shell.css — 画布环境光、侧栏骨架与主区玻璃卡。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 画布：三处环境光透过半透明卡片形成玻璃感 ───────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(158deg, #ffffff, color-mix(in srgb, var(--bg, #f6f6f4) 70%, #ffffff) 46%, color-mix(in srgb, var(--bg, #f6f6f4) 62%, #ffffff));
+}
+
+html[data-appearance-layout="glass"] #root::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 46% 58% at 3% -4%, color-mix(in srgb, var(--glass-ambient-a) 62%, transparent), transparent 64%),
+    radial-gradient(ellipse 38% 48% at 97% 2%, color-mix(in srgb, var(--glass-ambient-b) 54%, transparent), transparent 68%),
+    radial-gradient(ellipse 48% 48% at 50% 108%, color-mix(in srgb, var(--glass-ambient-c) 46%, transparent), transparent 70%);
+  filter: blur(4px) saturate(1.1);
+}
+
+/* plugin-kit 给 .pk-appearance::before 设了 opacity: calc(intensity × wash) ≈ 0.16，
+ * 会压掉环境光。这里显式提回满强度。 */
+html[data-appearance-layout="glass"] #root.pk-appearance::before {
+  opacity: 1;
+}
+
+/* 卡片底色：共享层的 78% 白底叠在环境光上偏灰，这里微调到 82%，
+ * 既保留透过来的环境光，又不让卡片显得脏。 */
+html[data-appearance-layout="glass"] .tb-rail,
+html[data-appearance-layout="glass"] .tb-main {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 26%, transparent), transparent 52%),
+    color-mix(in srgb, var(--surface) 82%, transparent);
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"] #root,
+html[data-scheme="dark"][data-appearance-layout="glass"] #root {
+  background: linear-gradient(150deg, #131a27, #0c1018 48%, color-mix(in srgb, #0c1018 82%, var(--accent) 18%));
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"] #root::before,
+html[data-scheme="dark"][data-appearance-layout="glass"] #root::before {
+  opacity: 0.88;
+}
+
+/* 深色下说明性文字要提亮一档，否则「更多」「年份」这类辅助信息几乎看不见 */
+html[data-theme="dark"][data-appearance-layout="glass"] .tb-app :is(.tb-more, .tb-muted, .tb-card-sub, .tb-meta-key),
+html[data-scheme="dark"][data-appearance-layout="glass"] .tb-app :is(.tb-more, .tb-muted, .tb-card-sub, .tb-meta-key) {
+  color: var(--text-2);
+}
+
+/* ── 骨架：侧栏贴左缘、与主区等高、四周留 12px ───────────────── */
+
+html[data-appearance-layout="glass"] .tb-app {
+  position: relative;
+  z-index: 1;
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  box-sizing: border-box;
+  background: transparent;
+}
+
+html[data-appearance-layout="glass"] .tb-rail {
+  flex: 0 0 200px;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3);
+  /* 只裁纵向：横向留出空间，搜索下拉面板可以越过侧栏右缘 */
+  overflow-y: auto;
+  overflow-x: visible;
+}
+
+html[data-appearance-layout="glass"] .tb-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-2);
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] .tb-rail-brand-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-rail-brand-glyph svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+html[data-appearance-layout="glass"] .tb-rail-brand-name {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .tb-rail-inner,
+html[data-appearance-layout="glass"] .tb-rail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-appearance-layout="glass"] .tb-rail-actions {
+  margin-top: auto;
+  padding-top: var(--glass-space-3);
+  border-top: 1px solid var(--glass-line);
+}
+
+/* 搜索框收进侧栏：占满整行，下拉面板向右展开不被裁剪 */
+html[data-appearance-layout="glass"] .tb-rail-search {
+  position: relative;
+  padding: 0 0 var(--glass-space-2);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .tb-rail-btn {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--glass-space-2);
+  min-block-size: 34px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .tb-rail-btn .tb-rail-glyph svg {
+  width: 17px;
+  height: 17px;
+}
+
+html[data-appearance-layout="glass"] .tb-rail-btn.pk-active {
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-rail-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── 主区：一张完整玻璃卡 ───────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-main {
+  display: flex;
+  flex-direction: column;
+  padding: var(--glass-space-5) var(--glass-space-5) var(--glass-space-6);
+  overflow: auto;
+}
+
+html[data-appearance-layout="glass"] .tb-main::-webkit-scrollbar {
+  width: 10px;
+}
+
+html[data-appearance-layout="glass"] .tb-main::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: var(--glass-radius-pill);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* 页面标题块：标题 15 + 说明 11，取代原来 14px/650 的区块标题 */
+html[data-appearance-layout="glass"] .tb-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--glass-space-3) var(--glass-space-4);
+  margin: 0 0 var(--glass-space-5);
+}
+
+html[data-appearance-layout="glass"] .tb-page-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .tb-page-title {
+  margin: 0;
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+}
+
+html[data-appearance-layout="glass"] .tb-page-head .tb-muted {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .tb-page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  margin: 0 0 var(--glass-space-4);
+}
+
+html[data-appearance-layout="glass"] .tb-page-toolbar-title {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+

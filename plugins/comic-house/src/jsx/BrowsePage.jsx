@@ -5,9 +5,12 @@ import { notifyError } from '../js/notify.js'
 import { ComicGrid, ComicParts, GridSkeleton, ErrorBox, LoadMore, CoverImage, FavToggle } from './widgets.jsx'
 
 /** 浏览页：顶行（页签 + 搜索框 + 源切换）；内容 = 发现 / 排行 / 搜索结果（内联） */
-export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, onOpenSources, onOpenComic }) {
+export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, onOpenSources, onOpenComic, searching, onSearching }) {
   const [tab, setTab] = useState('explore')          // explore | ranking
-  const [searching, setSearching] = useState(null)   // 搜索关键词（非 null 时内容区显示结果）
+  // 搜索词由侧栏搜索框持有：App 传入时用传入值，否则回落到本页旧的内联搜索态
+  const [localSearching, setLocalSearching] = useState(null)
+  const searchKeyword = searching !== undefined ? searching : localSearching
+  const setSearchKeyword = onSearching ?? setLocalSearching
 
   if (!sources.filter(s => s.enabled).length) {
     return (
@@ -19,28 +22,23 @@ export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, 
     )
   }
 
-  const activeTab = searching ? 'search' : tab
+  const activeTab = searchKeyword ? 'search' : tab
 
   return (
     <div className="ch-browse">
       <div className="ch-browse-tabs">
         <button
           className={activeTab === 'explore' ? 'ch-seg pk-active' : 'ch-seg'}
-          onClick={() => { setTab('explore'); setSearching(null) }}
+          onClick={() => { setTab('explore'); setSearchKeyword(null) }}
         >发现</button>
         <button
           className={activeTab === 'ranking' ? 'ch-seg pk-active' : 'ch-seg'}
-          onClick={() => { setTab('ranking'); setSearching(null) }}
+          onClick={() => { setTab('ranking'); setSearchKeyword(null) }}
         >排行</button>
-        <SearchBox
-          sourceKey={activeSource}
-          onSearching={setSearching}
-          onOpenComic={onOpenComic}
-        />
       </div>
       <div className="ch-browse-scroll">
-        {searching !== null ? (
-          <SearchResults keyword={searching} onOpen={onOpenComic} />
+        {searchKeyword !== null ? (
+          <SearchResults keyword={searchKeyword} onOpen={onOpenComic} />
         ) : tab === 'explore' ? (
           <ExplorePane onOpen={onOpenComic} />
         ) : (
@@ -51,8 +49,8 @@ export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, 
   )
 }
 
-/* ---------------- 顶行搜索框（历史 + 在线建议 + 模糊匹配下拉） ---------------- */
-function SearchBox({ sourceKey, onSearching, onOpenComic }) {
+/* ---------------- 站内搜索框（历史 + 在线建议 + 模糊匹配下拉） ---------------- */
+export function SearchBox({ sourceKey, onSearching, onOpenComic }) {
   const [value, setValue] = useState('')
   const [history, setHistory] = useState([])
   const [online, setOnline] = useState([])   // 在线建议（标题）
@@ -157,7 +155,7 @@ function SearchBox({ sourceKey, onSearching, onOpenComic }) {
 
   return (
     <div className="ch-searchbox" ref={boxRef}>
-      <span className="ch-searchbox-icon" aria-hidden>⌕</span>
+      <span className="ch-searchbox-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
       <input
         ref={inputRef}
         type="search"
@@ -177,7 +175,7 @@ function SearchBox({ sourceKey, onSearching, onOpenComic }) {
         onKeyDown={onKeyDown}
       />
       {value && (
-        <button type="button" className="ch-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }}>×</button>
+        <button type="button" className="ch-searchbox-clear" aria-label="清空" onClick={() => { setValue(''); inputRef.current?.focus() }} dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
       )}
       {open && hasAny && (
         <div className="ch-searchbox-drop" role="listbox">
@@ -198,13 +196,15 @@ function SearchBox({ sourceKey, onSearching, onOpenComic }) {
                   onMouseEnter={() => setActiveIdx(i)}
                   onClick={() => submit(h)}
                 >
-                  <span className="ch-searchbox-item-text">{'\u2315'} {h}</span>
+                  <span className="ch-searchbox-item-text"><span className="ch-hist-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />{h}</span>
+                  <span className="ch-searchbox-item-gap" aria-hidden />
                   <button
                     type="button"
                     className="ch-searchbox-item-del"
                     aria-label={`删除 ${h}`}
                     onClick={e => { e.stopPropagation(); void removeSearchTerm(h).then(() => void loadSearchHistory().then(setHistory).catch(() => {})) }}
-                  >×</button>
+                    dangerouslySetInnerHTML={{ __html: pkIcon('close') }}
+                  />
                 </div>
               ))}
             </>
@@ -227,7 +227,7 @@ function SearchBox({ sourceKey, onSearching, onOpenComic }) {
                   onMouseEnter={() => setActiveIdx(histSuggestions.length + i)}
                   onClick={() => submit(t)}
                 >
-                  <span className="ch-searchbox-item-text">{'\u2b50'} {t}</span>
+                  <span className="ch-searchbox-item-text">{t}</span>
                 </div>
               ))}
               {!onlineLoading && onlineSuggestions.length === 0 && value.trim().length >= 1 && (

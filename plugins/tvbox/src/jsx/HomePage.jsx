@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadHistory } from '../js/api.js'
 import { Empty, ErrorBox, SkeletonRow } from './widgets.jsx'
 
@@ -6,10 +7,13 @@ import { Empty, ErrorBox, SkeletonRow } from './widgets.jsx'
 function Section({ title, list, onMore, onOpen }) {
   if (!list.length) return null
   return (
-    <section style={{ marginBottom: 22 }}>
+    <section className="tb-section">
       <div className="tb-section-title">
-        {title}
-        <span className="tb-more" onClick={onMore}>更多 ›</span>
+        <span className="tb-section-title-text">{title}</span>
+        <button className="tb-more" onClick={onMore}>
+          更多
+          <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} />
+        </button>
       </div>
       <div className="tb-row">
         {list.map(v => <Card key={`${v.vod_id}`} item={v} sub={v.vod_remarks} onOpen={() => onOpen(v)} />)}
@@ -62,9 +66,16 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
 
   return (
     <>
+      <div className="tb-page-head">
+        <div>
+          <h1 className="tb-page-title">首页</h1>
+          <p className="tb-muted">{sourceCount > 1 ? `${sourceCount} 个数据源聚合` : '聚合全部已启用的数据源'}</p>
+        </div>
+      </div>
+
       {history.length ? (
-        <section style={{ marginBottom: 22 }}>
-          <div className="tb-section-title">继续观看</div>
+        <section className="tb-section">
+          <div className="tb-section-title"><span className="tb-section-title-text">继续观看</span></div>
           <div className="tb-row">
             {history.slice(0, 12).map(h => (
               <div key={`${h.siteKey}-${h.vodId}`} className="tb-card" onClick={() => onPlayResume(h)}>
@@ -75,11 +86,11 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
                     const q = h.quality ? { label: h.quality, cls: h.quality === 'HD' ? 'hd' : '' } : extractQuality(h.vodName, h.remarks)
                     return q ? <span className={`tb-card-quality ${q.cls}`}>{q.label}</span> : null
                   })()}
-                  {formatWatchBadge(h) ? <span className="tb-card-remark">{formatWatchBadge(h)}</span> : null}
+                  {formatWatchBadge(h) && !isQualityOnly(formatWatchBadge(h)) ? <span className="tb-card-remark">{formatWatchBadge(h)}</span> : null}
                 </div>
                 <div className="tb-card-info">
                   <div className="tb-card-name">{h.vodName || h.vod_name}</div>
-                  <div className="tb-card-sub" style={{ color: 'var(--accent, #bd542b)' }}>上次看到 {formatWatchPoint(h)}</div>
+                  <div className="tb-card-sub is-accent">上次看到 {formatWatchPoint(h)}</div>
                   <div className="tb-card-sub">{h.siteName}</div>
                 </div>
               </div>
@@ -146,24 +157,36 @@ export function Card({ item, sub, onOpen }) {
   }, [item.vod_pic, item.siteKey])
   const quality = extractQuality(item.vod_name, item.vod_remarks, sub)
   const multiSource = item.sources?.length > 1
+  // 更新状态本身就是画质词时只留左上角标，避免同一张海报上「HD」出现两次
+  const remark = quality && isQualityOnly(item.vod_remarks) ? '' : item.vod_remarks
   return (
     <div className="tb-card" onClick={onOpen} title={item.vod_name}>
       <div className="tb-card-poster">
         {src
           ? <img src={src} alt={item.vod_name} loading="lazy" />
           : src === null
-            ? <div className="tb-skeleton" style={{ position: 'absolute', inset: 0 }} />
+            ? <div className="tb-skeleton tb-card-skeleton-fill" />
             : <div className="tb-card-fallback">{(item.vod_name || '·').slice(0, 1)}</div>}
         {quality ? <span className={`tb-card-quality ${quality.cls}`}>{quality.label}</span> : null}
         {multiSource ? <span className="tb-card-multisource">{item.sources.length} 源</span> : null}
-        {item.vod_remarks ? <span className="tb-card-remark">{item.vod_remarks}</span> : null}
+        {remark ? <span className="tb-card-remark">{remark}</span> : null}
       </div>
       <div className="tb-card-info">
         <div className="tb-card-name">{item.vod_name}</div>
-        <div className="tb-card-sub">{multiSource ? `${item.sources[0].siteName} 等 ${item.sources.length} 源` : (sub || item.sources?.[0]?.siteName)}</div>
+        <div className="tb-card-sub">
+          {multiSource
+            ? `${item.sources[0].siteName} 等 ${item.sources.length} 源`
+            : (remark || item.vod_year || item.type_name || item.sources?.[0]?.siteName || '')}
+        </div>
       </div>
     </div>
   )
+}
+
+/** remarks 只是一个画质词（HD / 1080P / 4K 等），没有「更新至 X 集」这类进度信息 */
+export function isQualityOnly(text) {
+  const value = String(text ?? '').trim()
+  return /^(HD|HD高清|高清|BD|蓝光|2K|4K|1080P?|720P?|FHD|UHD|WEB-?DL|正片|抢先版|TC)$/i.test(value)
 }
 
 function Poster({ pic, siteKey, name }) {

@@ -73,10 +73,11 @@ export function DetailPage({ params, onBack, onPlay }) {
   const resume = historyEntry?.positionSec > 10 ? historyEntry : null
 
   return (
-    <div className="tb-body">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0 12px' }}>
+    <div className="tb-body tb-detail-page">
+      <div className="tb-page-toolbar">
         <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
-        {loading ? <span className="tb-muted">详情加载中…</span> : null}
+        <span className="tb-page-toolbar-title">影片详情</span>
+        {loading ? <span className="tb-muted">加载中…</span> : null}
       </div>
       <ErrorBox error={error} onRetry={() => setDetail(null)} />
       {detail ? (
@@ -87,22 +88,28 @@ export function DetailPage({ params, onBack, onPlay }) {
             </div>
             <div className="tb-detail-info">
               <div className="tb-detail-name">{detail.vod_name}</div>
-              {detail.vod_remarks ? <div className="tb-meta-line">{detail.vod_remarks}</div> : null}
-              <div className="tb-meta-line">
-                {[params.siteName, detail.type_name, detail.vod_year, detail.vod_area, detail.vod_lang, detail.vod_score && detail.vod_score !== '0' ? `评分 ${detail.vod_score}` : ''].filter(Boolean).join(' · ')}
+              <div className="tb-detail-meta">
+                {detail.vod_remarks ? <span className="tb-badge">{detail.vod_remarks}</span> : null}
+                {[params.siteName, detail.type_name, detail.vod_year, detail.vod_area, detail.vod_lang].filter(Boolean).map(text => (
+                  <span key={text} className="tb-meta-chip">{text}</span>
+                ))}
+                {detail.vod_score && detail.vod_score !== '0' ? <span className="tb-badge tb-badge-score">评分 {detail.vod_score}</span> : null}
               </div>
-              {detail.vod_director ? <div className="tb-meta-line">导演：{detail.vod_director}</div> : null}
-              {detail.vod_actor ? <div className="tb-meta-line">演员：{detail.vod_actor}</div> : null}
+              {detail.vod_director ? <div className="tb-meta-line"><span className="tb-meta-key">导演</span>{detail.vod_director}</div> : null}
+              {detail.vod_actor ? <div className="tb-meta-line"><span className="tb-meta-key">演员</span>{detail.vod_actor}</div> : null}
               {detail.vod_content ? (
-                <>
+                <div className="tb-detail-desc-wrap">
                   <div className={descOpen ? 'tb-detail-desc' : 'tb-detail-desc collapsed'}>{detail.vod_content}</div>
                   <button className="tb-detail-desc-toggle" onClick={() => setDescOpen(!descOpen)}>{descOpen ? '收起' : '展开'}</button>
-                </>
+                </div>
               ) : null}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+              <div className="tb-detail-actions">
                 {episodes.length ? (
                   <>
-                    <button className="pk-btn" onClick={() => onPlay({ siteKey, siteName: params.siteName, vodId, vodName: detail.vod_name, flags: detail.flags, flagIndex, episodeIndex: 0, cover: detail.vod_pic })}>▶ 从第 1 集播放</button>
+                    <button className="pk-btn pk-btn-primary tb-detail-play" onClick={() => onPlay({ siteKey, siteName: params.siteName, vodId, vodName: detail.vod_name, flags: detail.flags, flagIndex, episodeIndex: 0, cover: detail.vod_pic })}>
+                      <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('play') }} />
+                      从第 1 集播放
+                    </button>
                     {resume ? (
                       <button className="pk-btn" onClick={() => onPlay({ siteKey, siteName: params.siteName, vodId, vodName: detail.vod_name, flags: detail.flags, flagIndex, episodeIndex: resume.episodeIndex || 0, cover: detail.vod_pic, resumeSec: resume.positionSec })}>
                         续播 · {resume.episodeName || '第 ' + ((resume.episodeIndex ?? 0) + 1) + ' 集'} {Math.floor(resume.positionSec / 60)}分
@@ -110,7 +117,10 @@ export function DetailPage({ params, onBack, onPlay }) {
                     ) : null}
                   </>
                 ) : <span className="tb-muted">暂无播放资源</span>}
-                <button className="pk-btn" onClick={doToggleFav}>{fav ? '★ 已收藏' : '☆ 收藏'}</button>
+                <button className={`pk-btn${fav ? ' is-fav' : ''}`} onClick={doToggleFav}>
+                  <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+                  {fav ? '已收藏' : '收藏'}
+                </button>
                 <button className="pk-btn" onClick={findSame} disabled={sameLoading}>{sameLoading ? '查找中…' : '换源'}</button>
               </div>
             </div>
@@ -118,17 +128,22 @@ export function DetailPage({ params, onBack, onPlay }) {
 
           {detail.flags.length ? (
             <>
-              <div className="tb-section-title">播放线路</div>
+              <div className="tb-section-title tb-section-title--sub">播放线路</div>
               <div className="tb-flag-row">
                 {detail.flags.map((f, i) => (
                   <button key={f.flag} className={i === flagIndex ? 'tb-flag-chip is-active' : 'tb-flag-chip'} onClick={() => setFlagIndex(i)}>
                     {f.flag}<span className="tb-flag-count">{f.episodes.length} 集</span>
                   </button>
                 ))}
-                {episodes.length > 1 ? <button className="tb-flag-chip" onClick={() => setReverse(!reverse)}>{reverse ? '倒序 ↓' : '正序 ↑'}</button> : null}
+                {episodes.length > 1 ? (
+                  <button className="tb-flag-chip" onClick={() => setReverse(!reverse)}>
+                    {reverse ? '倒序' : '正序'}
+                    <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(reverse ? 'chevronDown' : 'chevronUp') }} />
+                  </button>
+                ) : null}
               </div>
               {showGroups ? (
-                <div className="tb-flag-row" style={{ paddingTop: 0 }}>
+                <div className="tb-flag-row tb-flag-row--tight">
                   {groups.map((g, gi) => (
                     <button key={gi} className={gi === groupIndex ? 'tb-flag-chip is-active' : 'tb-flag-chip'} onClick={() => setGroupIndex(gi)}>
                       {(g[0].name || g[0].__i + 1)} - {(g[g.length - 1].name || g[g.length - 1].__i + 1)}
@@ -136,7 +151,7 @@ export function DetailPage({ params, onBack, onPlay }) {
                   ))}
                 </div>
               ) : null}
-              <div className="tb-episodes" style={{ marginTop: 8 }}>
+              <div className="tb-episodes tb-episodes--roomy">
                 {(groups[Math.min(groupIndex, groups.length - 1)] ?? []).map(ep => (
                   <button key={ep.url + ep.__i} className="tb-ep-btn" onClick={() => onPlay({ siteKey, siteName: params.siteName, vodId, vodName: detail.vod_name, flags: detail.flags, flagIndex, episodeIndex: ep.__i, cover: detail.vod_pic })}>
                     {ep.name || String(ep.__i + 1).padStart(2, '0')}
@@ -148,12 +163,12 @@ export function DetailPage({ params, onBack, onPlay }) {
 
           {sameList ? (
             <>
-              <div className="tb-section-title">换源结果{sameList.length ? "(" + sameList.length + ")" : ""}</div>
+              <div className="tb-section-title tb-section-title--sub">换源结果{sameList.length ? `（${sameList.length}）` : ''}</div>
               {sameList.length ? (
                 <div className="tb-episodes">
                   {sameList.map((v, i) => (
-                    <button key={v.siteKey + v.vod_id + i} className="tb-ep-btn" style={{ maxWidth: 260 }} onClick={() => params.onOpenVod?.(v)}>
-                      [{v.siteName}] {v.vod_name}
+                    <button key={v.siteKey + v.vod_id + i} className="tb-ep-btn tb-ep-btn--wide" onClick={() => params.onOpenVod?.(v)}>
+                      <span className="tb-ep-btn-site">{v.siteName}</span>{v.vod_name}
                     </button>
                   ))}
                 </div>
@@ -176,5 +191,5 @@ function DetailPoster({ detail }) {
     })
     return () => { alive = false }
   }, [detail.vod_pic, detail.siteKey])
-  return src ? <img src={src} alt={detail.vod_name} /> : <div className="tb-card-fallback">🎬</div>
+  return src ? <img src={src} alt={detail.vod_name} /> : <div className="tb-card-fallback" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
 }

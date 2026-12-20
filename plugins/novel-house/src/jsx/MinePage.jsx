@@ -39,12 +39,14 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
   return (
     <div className="nh-mine">
       <div className="nh-browse-tabs">
-        <button className={tab === 'favorites' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('favorites')}>
-          书架{favorites.length ? ` · ${favorites.length}` : ''}
-        </button>
-        <button className={tab === 'history' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('history')}>
-          历史{history.length ? ` · ${history.length}` : ''}
-        </button>
+        <div className="nh-seg-group" role="tablist" aria-label="我的内容">
+          <button role="tab" aria-selected={tab === 'favorites'} className={tab === 'favorites' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('favorites')}>
+            书架{favorites.length ? ` · ${favorites.length}` : ''}
+          </button>
+          <button role="tab" aria-selected={tab === 'history'} className={tab === 'history' ? 'nh-seg pk-active' : 'nh-seg'} onClick={() => setTab('history')}>
+            历史{history.length ? ` · ${history.length}` : ''}
+          </button>
+        </div>
         {tab === 'history' && history.length > 0 && (
           <button className="pk-iconbtn pk-iconbtn--sm nh-mine-clear" data-tone="danger" aria-label="清空" title="清空"
             onClick={() => { if (confirm('清空全部阅读历史？')) void doClearHistory() }}
@@ -68,13 +70,16 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
                     <div className="nh-card-sub">{f.author || f.sourceName || sourceNameOf(f.sourceKey)}</div>
                   </div>
                 </button>
-                <button className="nh-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.bookId)} title="移出书架" aria-label={`移出书架 ${f.title}`}>×</button>
+                <button className="nh-mine-remove" disabled={busy} onClick={() => void removeFav(f.sourceKey, f.bookId)} title="移出书架" aria-label={`移出书架 ${f.title}`}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
               </div>
             ))}
           </div>
         ) : (
           <div className="pk-empty-state">
+            <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('folder') }} />
             <strong className="pk-empty-title">书架暂无收藏</strong>
+            <p className="pk-empty-hint">在「发现」里点封面右下角的星标，就能收进书架。</p>
           </div>
         )
       ) : (
@@ -82,6 +87,7 @@ export function MinePage({ favorites, history, sources, onOpen, onRefreshFavorit
           <HistoryTimeline history={history} sourceNameOf={sourceNameOf} onOpen={onOpen} onRemove={removeHist} busy={busy} />
         ) : (
           <div className="pk-empty-state">
+            <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('clock') }} />
             <strong className="pk-empty-title">暂无阅读历史</strong>
             <p className="pk-empty-hint">阅读小说后会自动保存进度。</p>
           </div>
@@ -120,9 +126,12 @@ function HistoryTimeline({ history, sourceNameOf, onOpen, onRemove, busy }) {
                     </div>
                   </div>
                   <span className="nh-hist-time">{formatTime(h.at)}</span>
-                  <span className="nh-hist-continue">▶ 继续</span>
+                  <span className="nh-hist-continue">
+                    <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('play') }} />继续
+                  </span>
                 </button>
-                <button className="nh-mine-remove" disabled={busy} onClick={() => void onRemove(h.sourceKey, h.bookId)} title="移除这条历史" aria-label={`移除 ${h.title} 的历史`}>×</button>
+                <button className="nh-mine-remove" disabled={busy} onClick={() => void onRemove(h.sourceKey, h.bookId)} title="移除这条历史" aria-label={`移除 ${h.title} 的历史`}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
               </div>
             ))}
           </div>

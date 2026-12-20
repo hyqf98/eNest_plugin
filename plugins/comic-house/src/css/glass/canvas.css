@@ -1,0 +1,282 @@
+/*
+ * glass/canvas.css — 环境光画布、侧栏与主区玻璃卡、空态欢迎卡。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 这些变量由壳通过内联 style 注入（见宿主 applyAppearance）。直接用浏览器预览时
+ * 没有宿主，共享层的 color-mix(... var(--surface) ...) 会整条失效，卡片没有底色与描边。
+ * 这里给出同一套中性值；内联 style 的优先级高于任何样式表，真实环境中宿主值必然胜出。 */
+:root {
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --bg: #f5f7fb;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --ok: #298b68;
+  --danger: #b44c50;
+}
+html[data-theme="dark"], html[data-scheme="dark"] {
+  --surface: #131823;
+  --surface-2: #1a2030;
+  --bg: #0c1018;
+  --text: #e8ebf1;
+  --text-2: #a6adbb;
+  --text-3: #78808f;
+  --border: #2a3040;
+  --accent: #5b9bf0;
+  --accent-contrast: #0c1018;
+}
+
+/* ── 画布：环境光 ─────────────────────────────────────────── */
+
+#root:has(> .ch-app) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg, #f5f7fb) 96%, #ffffff), var(--bg, #eef2f8) 52%, color-mix(in srgb, var(--bg, #eef2f8) 94%, var(--glass-ambient-a) 6%));
+}
+#root:has(> .ch-app)::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% -4%, color-mix(in srgb, var(--glass-ambient-a) 74%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 56% 110%, color-mix(in srgb, var(--glass-ambient-c) 56%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+#root:has(> .ch-app)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text) 2.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 2.8%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+  -webkit-mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+}
+html[data-theme="dark"] #root:has(> .ch-app),
+html[data-scheme="dark"] #root:has(> .ch-app) {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--glass-ambient-a) 18%));
+}
+html[data-theme="dark"] #root:has(> .ch-app)::before,
+html[data-scheme="dark"] #root:has(> .ch-app)::before { opacity: 0.86; }
+
+.ch-app { position: relative; z-index: 1; padding: var(--glass-frame-inset); gap: var(--glass-frame-gap); box-sizing: border-box; }
+
+/* ── 侧栏：贴左边缘的完整导航卡 ───────────────────────────── */
+
+.ch-rail {
+  flex: 0 0 196px;
+  width: 196px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  padding: 12px 10px;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 28%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.ch-rail::-webkit-scrollbar { display: none; }
+
+.ch-rail-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  flex: none;
+  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-3);
+}
+.ch-rail-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--glass-radius-xs);
+  color: var(--glass-accent-ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.ch-rail-brand-mark svg { width: 15px; height: 15px; }
+.ch-rail-brand-name {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+/* 侧栏内搜索：宽于旧的内联搜索框，下拉伸到整列宽 */
+.ch-rail .ch-searchbox { max-width: none; min-width: 0; flex: none; width: 100%; }
+.ch-rail-items { display: flex; flex-direction: column; gap: 2px; flex: none; }
+
+#root .ch-app .ch-rail-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-block-size: 34px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: start;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .ch-app .ch-rail-btn:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 54%, transparent); }
+#root .ch-app .ch-rail-btn.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+#root .ch-app .ch-rail-btn:active:not(:disabled) { transform: scale(0.97); }
+.ch-rail-glyph { display: grid; place-items: center; flex: none; line-height: 0; }
+.ch-rail-glyph svg { display: block; width: 16px; height: 16px; pointer-events: none; }
+.ch-rail-label { overflow: hidden; text-overflow: ellipsis; }
+
+.ch-rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+/* ── 主区：一张完整玻璃卡 ─────────────────────────────────── */
+
+.ch-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: visible;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 卡内滚动：内容区不再自己留边，交给页面统一内边距 */
+.ch-main > * { min-height: 0; }
+.ch-browse, .ch-sources, .ch-mine, .ch-settings, .ch-detail { padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-5); }
+
+/* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
+
+/* 空态在卡内绝对居中，不参与主区的宽度计算（否则 margin:auto 会把主区收缩到卡片宽度）。 */
+.ch-main { position: relative; }
+.ch-main > .pk-empty-state,
+.ch-browse > .pk-empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  line-height: 1.55;
+  text-align: center;
+  pointer-events: none;
+}
+/* 真正的欢迎卡：宽度收在 460px 左右 */
+.ch-main > .pk-empty-state > *,
+.ch-browse > .pk-empty-state > * { max-width: 460px; pointer-events: auto; }
+.ch-main > .pk-empty-state > :is(.pk-empty-title, .pk-empty-hint),
+.ch-browse > .pk-empty-state > :is(.pk-empty-title, .pk-empty-hint) {
+  width: min(460px, calc(100% - 48px));
+  padding-inline: var(--glass-space-5);
+}
+.ch-main > .pk-empty-state::before,
+.ch-browse > .pk-empty-state::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(460px, calc(100% - 48px));
+  height: min(232px, calc(100% - 48px));
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  pointer-events: none;
+}
+.ch-main > .pk-empty-state > *,
+.ch-browse > .pk-empty-state > * { position: relative; z-index: 1; }
+.ch-main > .pk-empty-state .pk-empty-title,
+.ch-browse > .pk-empty-state .pk-empty-title {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.ch-main > .pk-empty-state .pk-empty-hint,
+.ch-browse > .pk-empty-state .pk-empty-hint {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+#root .ch-app .ch-main > .pk-empty-state > :where(button, .pk-btn),
+#root .ch-app .ch-browse > .pk-empty-state > :where(button, .pk-btn) {
+  min-height: 34px;
+  margin-block-start: var(--glass-space-3);
+  padding: 0 16px;
+  color: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+#root .ch-app .ch-main > .pk-empty-state > button:active:not(:disabled),
+#root .ch-app .ch-browse > .pk-empty-state > button:active:not(:disabled) { transform: scale(0.96); }
+

@@ -10,6 +10,7 @@ import { MinePage } from './MinePage.jsx'
 import { DetailPage } from './DetailPage.jsx'
 import { ReaderPage } from './ReaderPage.jsx'
 import { ComicGrid, SourcePicker, ErrorBox, LoadMore } from './widgets.jsx'
+import { SearchBox } from './BrowsePage.jsx'
 
 /** 全局错误边界：任何页面渲染崩溃显示错误卡而非白屏 */
 class ErrorBoundary extends Component {
@@ -55,6 +56,7 @@ function AppInner() {
   const [history, setHistory] = useState([])
   const [favorites, setFavorites] = useState([])
   const [reloadSeq, setReloadSeq] = useState(0)               // 手动刷新：递增强制当前页重挂载重拉
+  const [searching, setSearching] = useState(null)            // 侧栏搜索词，非 null 时浏览页显示结果
   const kit = useKit()
 
   const refreshSources = useCallback(async () => {
@@ -109,6 +111,12 @@ function AppInner() {
     [sources, activeSource]
   )
 
+  // 侧栏搜索只对「发现」页生效：输入关键词时自动切到发现页
+  const submitSearch = useCallback((keyword) => {
+    setSearching(keyword)
+    setView({ name: 'browse' })
+  }, [])
+
   if (view.name === 'reader') {
     return <ReaderPage params={view} onExit={exitReader} kit={kit} />
   }
@@ -116,7 +124,14 @@ function AppInner() {
   return (
     <div className="ch-app">
       <nav className="ch-rail ch-nav" aria-label="页面">
-        <div className="ch-rail-inner">
+        {/* 品牌区：图标 + 名称，占住卡片顶部 */}
+        <div className="ch-rail-brand">
+          <span className="ch-rail-brand-mark" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
+          <span className="ch-rail-brand-name">漫画屋</span>
+        </div>
+        {/* 站内搜索：与发现页共用同一个组件，结果仍落在主区 */}
+        <SearchBox sourceKey={activeSource} onSearching={submitSearch} onOpenComic={openComic} />
+        <div className="ch-rail-items">
           <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} aria-label="发现" title="发现" onClick={() => setView({ name: 'browse' })}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('grid') }} />
             <span className="ch-rail-label">发现</span>
@@ -127,14 +142,18 @@ function AppInner() {
           </button>
           <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} aria-label="我的" title="我的" onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
-            <span className="ch-rail-label">我的</span>
+            <span className="ch-rail-label">收藏</span>
           </button>
           <button type="button" className={railClass(view, 'settings')} aria-current={view.name === 'settings' ? 'page' : undefined} aria-label="设置" title="设置" onClick={() => setView({ name: 'settings' })}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
             <span className="ch-rail-label">设置</span>
           </button>
+        </div>
+        {/* 底部操作区 */}
+        <div className="ch-rail-foot">
           <button type="button" className="ch-rail-btn ch-rail-icon" aria-label="刷新当前页" title="刷新当前页" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+            <span className="ch-rail-label">刷新</span>
           </button>
         </div>
       </nav>
@@ -147,6 +166,8 @@ function AppInner() {
             onSourceChange={setActiveSource}
             onOpenSources={() => setView({ name: 'sources' })}
             onOpenComic={openComic}
+            searching={searching}
+            onSearching={setSearching}
           />
         )}
         {view.name === 'sources' && (

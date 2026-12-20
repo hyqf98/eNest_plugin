@@ -1,0 +1,264 @@
+/*
+ * glass/chrome.css — 页签、搜索框、封面网格与卡片角标。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* ── 页签胶囊 ─────────────────────────────────────────────── */
+
+.ch-browse-tabs { padding: 0 0 var(--glass-space-4); gap: var(--glass-space-2); }
+#root .ch-app .ch-seg {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-4);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .ch-app .ch-seg:hover { color: var(--text); border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+#root .ch-app .ch-seg.pk-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+#root .ch-app .ch-seg:active:not(:disabled) { transform: scale(0.96); }
+.ch-filterbar { padding: 0 0 var(--glass-space-4); margin: 0 0 var(--glass-space-4); border-bottom-color: var(--glass-line); }
+.ch-filter-sources { padding-bottom: var(--glass-space-2); border-bottom: 0; }
+.ch-filter-terms + .ch-filter-terms { padding-top: var(--glass-space-2); border-top-color: var(--glass-line); }
+.ch-filter-source { font-size: var(--glass-text-sm); }
+
+/* ── 搜索框（侧栏内）：去掉旧的胶囊描边，改用玻璃输入材质 ──── */
+
+.ch-searchbox {
+  height: 32px;
+  padding: 0 var(--glass-space-2) 0 10px;
+  gap: var(--glass-space-2);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+.ch-searchbox:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+.ch-searchbox-icon { display: grid; place-items: center; flex: none; color: var(--text-3); line-height: 0; }
+.ch-searchbox-icon svg { width: 14px; height: 14px; }
+.ch-searchbox input { font-size: var(--glass-text-base); color: var(--text); }
+.ch-searchbox input::placeholder { color: var(--text-3); }
+#root .ch-app .ch-searchbox-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+  color: var(--text-3);
+  line-height: 0;
+  cursor: pointer;
+}
+.ch-searchbox-clear svg { width: 12px; height: 12px; }
+#root .ch-app .ch-searchbox-clear:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+.ch-searchbox-drop {
+  top: calc(100% + 6px);
+  padding: var(--glass-space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+.ch-searchbox-drop-head { padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1); font-size: var(--glass-text-sm); }
+.ch-searchbox-item {
+  min-height: 28px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+  gap: var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+}
+.ch-searchbox-item:hover, .ch-searchbox-item.is-active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ch-searchbox-item-text { display: flex; align-items: center; gap: var(--glass-space-2); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ch-hist-glyph { display: grid; place-items: center; flex: none; color: var(--text-3); line-height: 0; }
+.ch-hist-glyph svg { width: 12px; height: 12px; }
+#root .ch-app .ch-searchbox-item-del {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+  color: var(--text-3);
+  line-height: 0;
+  cursor: pointer;
+}
+.ch-searchbox-item-del svg { width: 11px; height: 11px; }
+#root .ch-app .ch-searchbox-item-del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.ch-searchbox-spin { width: 11px; height: 11px; border-width: 2px; border-radius: 50%; }
+
+/* ── 封面网格：玻璃卡片 + 同心圆角 ────────────────────────── */
+
+.ch-grid { gap: var(--glass-space-4); grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+.ch-grid-hot { gap: var(--glass-space-3); }
+
+/* kit 给 .pk-appearance 内所有按钮统一圆角，那条规则用 :is() 包了五个类名，
+   实际特异性是 (0,5,0)。封面卡也是 button，这里带上 #root 挂载点抬到 (1,3,0)
+   才能保住同心圆角；不要简化成 .ch-card，会退回 kit 的控件圆角。 */
+#root .ch-app .ch-card-wrap .ch-card {
+  padding: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 46%, transparent), transparent 56%),
+    color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--text) 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 82%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #000000 5%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 220ms cubic-bezier(.2, .8, .25, 1);
+}
+#root .ch-app .ch-card-wrap .ch-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-border));
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--text) 13%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  transform: translateY(-3px);
+}
+#root .ch-app .ch-card-wrap .ch-card:active { transform: translateY(-1px) scale(0.99); }
+
+/* 封面与卡片同心：卡片 14px 圆角、6px 内边距 → 封面 8px */
+#root .ch-app .ch-card-wrap .ch-card-cover { border-radius: var(--glass-radius-xs); background: color-mix(in srgb, var(--text) 5%, transparent); }
+#root .ch-app .ch-card-wrap .ch-card-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* 顶部高光 + 四周细描边：让封面看起来是嵌在玻璃卡里的一层 */
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 46%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, #000000 9%, transparent);
+  pointer-events: none;
+}
+#root .ch-app .ch-card-wrap .ch-card-info { padding: var(--glass-space-2) var(--glass-space-1) var(--glass-space-1); gap: 2px; }
+#root .ch-app .ch-card-wrap .ch-card-title { color: var(--text); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
+#root .ch-app .ch-card-wrap .ch-card-sub { font-size: var(--glass-text-sm); color: var(--text-2); }
+
+.ch-app .ch-card-wrap .ch-fav-toggle,
+.ch-app .ch-fav-toggle {
+  right: 12px;
+  bottom: 52px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, #000000 52%, transparent);
+  color: #ffffff;
+  line-height: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ch-fav-glyph { display: grid; place-items: center; line-height: 0; }
+.ch-fav-glyph svg { width: 13px; height: 13px; }
+.ch-fav-toggle:hover { transform: scale(1.1); background: color-mix(in srgb, #000000 68%, transparent); }
+.ch-fav-toggle.is-on { color: #ff6b81; }
+.ch-fav-sm { right: 10px; bottom: 48px; width: 22px; height: 22px; }
+
+.ch-app .ch-rank-no {
+  top: 12px;
+  left: 12px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, #000000 58%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffd775;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-bold);
+  line-height: 18px;
+  text-align: center;
+  font-style: italic;
+}
+
+.ch-part-title {
+  margin: 0 0 var(--glass-space-3);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.015em;
+}
+.ch-part-title::after { background: var(--glass-line); }
+.ch-timeline-count { margin-left: var(--glass-space-2); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-regular); }
+.ch-hot { padding-bottom: var(--glass-space-5); margin-bottom: var(--glass-space-5); border-bottom-color: var(--glass-line); }
+.ch-parts { gap: var(--glass-space-5); }
+.ch-skeleton-hint { padding: var(--glass-space-4) 0 var(--glass-space-3); font-size: var(--glass-text-base); color: var(--text-2); }
+
+/* 收藏页删除按钮 */
+.ch-mine-remove {
+  display: grid;
+  place-items: center;
+  top: 12px;
+  right: 12px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, #000000 52%, transparent);
+  color: #ffffff;
+  line-height: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ch-mine-remove svg { width: 11px; height: 11px; }
+.ch-hist-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  right: 12px;
+  bottom: 50px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--accent) 88%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ch-continue-glyph { display: grid; place-items: center; line-height: 0; }
+.ch-continue-glyph svg { width: 10px; height: 10px; }
+.ch-hist-time {
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #000000 52%, transparent);
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}

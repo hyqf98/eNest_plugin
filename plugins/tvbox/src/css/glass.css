@@ -1,0 +1,17 @@
+/*
+ * glass.css — 影视仓的苹果玻璃拟态外观层。
+ * 材质、圆角、字重与字号全部取自共享层 @enest/plugin-kit/glass.css，
+ * 这里只聚合本插件特有的骨架与覆盖，不另起一套令牌。
+ *
+ * 级联约束：在 main.css、plugin-kit style.css 与共享 glass.css 之后加载。
+ * 各分片按级联顺序排列，顺序不可调换。
+ */
+@import './glass/tokens.css';
+@import './glass/shell.css';
+@import './glass/cards.css';
+@import './glass/detail.css';
+@import './glass/search.css';
+@import './glass/pages.css';
+@import './glass/overlays.css';
+@import './glass/player.css';
+@import './glass/controls.css';

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 
 /** kit 降级封装（toast 等） */
 export function useKit() {
@@ -14,7 +15,7 @@ export function useKit() {
 export function ErrorBox({ error, onRetry }) {
   if (!error) return null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+    <div className="tb-error-box">
       <div className="tb-error">{error}</div>
       {onRetry ? <div><button className="pk-btn pk-btn-sm" onClick={onRetry}>重试</button></div> : null}
     </div>
@@ -23,7 +24,8 @@ export function ErrorBox({ error, onRetry }) {
 
 export function Empty({ title, hint, children }) {
   return (
-    <div className="pk-empty-state">
+    <div className="tb-empty">
+      <span className="tb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
       <strong className="pk-empty-title">{title}</strong>
       {hint && <p className="pk-empty-hint">{hint}</p>}
       {children}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
+import { chIcon } from '../js/icons.js'
 import { loadImage, isFavorited, toggleFavorite } from '../js/api.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 
@@ -55,7 +57,7 @@ export function FavToggle({ comic, size = 'md' }) {
       aria-label={faved ? `取消收藏 ${comic.title}` : `收藏 ${comic.title}`}
       aria-pressed={faved}
     >
-      {faved ? '♥' : '♡'}
+      <span className="ch-fav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: chIcon(faved ? 'heartFill' : 'heart', 15) }} />
     </button>
   )
 }
@@ -216,7 +218,8 @@ export function ChapterList({ chapters, onRead, readingEp, cachedChapters }) {
       <div className="ch-chapters-head">
         <span className="pk-muted">章节 · {chapters.length}{cachedSet.size ? `（${cachedSet.size} 章已缓存）` : ''}</span>
         <button className="pk-btn pk-btn-sm" onClick={() => setDesc(d => !d)}>
-          {desc ? '倒序 ↓' : '正序 ↑'}
+          {desc ? '倒序' : '正序'}
+          <span className="ch-sort-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon(desc ? 'chevronDown' : 'chevronUp') }} />
         </button>
       </div>
       <ol className="ch-chapter-list">
@@ -226,7 +229,7 @@ export function ChapterList({ chapters, onRead, readingEp, cachedChapters }) {
               className={ch.id === readingEp ? 'ch-chapter pk-active' : 'ch-chapter'}
               onClick={() => onRead(ch.id)}
             >
-              {cachedSet.has(ch.id) && <span className="ch-cached-dot" title="已缓存" aria-label="已缓存">⬇</span>}
+              {cachedSet.has(ch.id) && <span className="ch-cached-dot" title="已缓存" aria-label="已缓存" dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />}
               {ch.title}
             </button>
           </li>

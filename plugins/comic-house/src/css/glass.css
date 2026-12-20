@@ -1,0 +1,11 @@
+/*
+ * glass.css — 漫画屋的苹果玻璃拟态外观层。
+ * 材质、控件、令牌全部来自 @enest/plugin-kit/glass.css，这里只写本插件的布局与覆盖。
+ * 本文件只做聚合：各分片按级联顺序排列，顺序不可调换。
+ * 级联约束：在 plugin-kit 与 main.css 之后加载。
+ */
+@import './glass/canvas.css';
+@import './glass/chrome.css';
+@import './glass/controls.css';
+@import './glass/pages.css';
+@import './glass/fallback.css';

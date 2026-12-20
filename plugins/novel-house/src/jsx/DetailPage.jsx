@@ -163,7 +163,8 @@ export function DetailPage({ sourceKey, bookId, title: hintTitle, onBack, onRead
                   onClick={() => void toggleFav()}
                   title={faved ? '取消收藏' : '收藏到「我的」'}
                 >
-                  {faved ? '♥ 已收藏' : '♡ 收藏'}
+                  <span className={faved ? 'nh-btn-glyph is-on' : 'nh-btn-glyph'} aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
+                  {faved ? '已收藏' : '收藏'}
                 </button>
                 {chapters.length > 0 && (
                   <button className="pk-btn pk-btn-sm" onClick={() => read(readingCh || chapters[0].id, (chapters.find(c => c.id === readingCh) ?? chapters[0]).title, reading?.offset)}>

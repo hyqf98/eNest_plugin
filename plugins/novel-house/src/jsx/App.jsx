@@ -94,20 +94,46 @@ function AppInner() {
     return <ReaderPage params={view} onExit={exitReader} />
   }
 
+  const NAV_ITEMS = [
+    { key: 'browse', label: '发现', icon: 'star' },
+    { key: 'mine', label: '我的', icon: 'folder' },
+    { key: 'sources', label: '书源', icon: 'list' },
+    { key: 'settings', label: '设置', icon: 'settings' },
+  ]
+
   return (
     <div className="nh-app">
       <nav className="nh-rail nh-nav" aria-label="页面">
         <div className="nh-rail-inner">
-          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} onClick={() => setView({ name: 'browse' })}>发现</button>
-          <button type="button" className={railClass(view, 'mine')} aria-current={view.name === 'mine' ? 'page' : undefined} onClick={() => { setView({ name: 'mine' }); void refreshFavorites() }}>我的</button>
-          <button type="button" className="pk-iconbtn pk-iconbtn--sm nh-rail-more" aria-label="小说屋更多操作" title="更多操作" aria-haspopup="menu"
-            onClick={event => window.PluginKit.openMenu(event.currentTarget, [
-              { key: 'sources', label: '管理书源', onSelect: () => setView({ name: 'sources' }) },
-              { key: 'settings', label: '设置', onSelect: () => setView({ name: 'settings' }) },
-              { key: 'refresh', label: '刷新当前页', onSelect: () => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() } },
-            ], null, { align: 'end', ariaLabel: '小说屋更多操作' })}
-            dangerouslySetInnerHTML={{ __html: pkIcon('more') }}
-          />
+          <div className="nh-rail-brand">
+            <span className="nh-rail-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
+            <span className="nh-rail-name">小说屋</span>
+          </div>
+          <button type="button" className="nh-rail-search" onClick={() => window.dispatchEvent(new CustomEvent('nh:focus-search'))}>
+            <span className="nh-rail-search-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
+            <span>搜索书名</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <div className="nh-rail-group">
+            {NAV_ITEMS.map(item => (
+              <button
+                key={item.key}
+                type="button"
+                className={railClass(view, item.key)}
+                aria-current={railActive(view, item.key) ? 'page' : undefined}
+                onClick={() => { setView({ name: item.key }); if (item.key === 'mine') void refreshFavorites() }}
+              >
+                <span className="nh-rail-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon(item.icon) }} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="nh-rail-foot">
+            <button type="button" className="nh-rail-btn" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
+              <span className="nh-rail-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
+              <span>刷新</span>
+            </button>
+          </div>
         </div>
       </nav>
       <main className="nh-main nh-body" key={reloadSeq}>
@@ -147,6 +173,10 @@ async function callSafe(method, args) {
 }
 
 function railClass(view, name) {
-  const active = view.name === name || (name === 'browse' && view.name === 'detail')
-  return active ? 'nh-rail-btn pk-active' : 'nh-rail-btn'
+  return railActive(view, name) ? 'nh-rail-btn pk-active' : 'nh-rail-btn'
+}
+
+/** 详情页归到「发现」；阅读页不渲染导航，不参与判断。 */
+function railActive(view, name) {
+  return view.name === name || (name === 'browse' && view.name === 'detail')
 }

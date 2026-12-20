@@ -1,0 +1,361 @@
+/*
+ * glass/cards.css — 空态欢迎卡、影片卡片、区块标题与筛选 chips。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 空态：居中欢迎卡，宽度 460 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-space-2);
+  width: min(460px, 100%);
+  align-self: center;
+  margin: 0 auto;
+  padding: var(--glass-space-6) var(--glass-space-5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: var(--glass-shadow-soft), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+  text-align: center;
+}
+
+html[data-appearance-layout="glass"] .tb-empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--glass-space-2);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] .tb-empty-glyph svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+html[data-appearance-layout="glass"] .tb-empty .pk-empty-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-empty .pk-empty-hint {
+  margin: 0 0 var(--glass-space-2);
+  font-size: var(--glass-text-base);
+  line-height: 1.6;
+}
+
+/* 让空态在主区里垂直居中：主区是 flex 列，空态作为唯一子项时吃掉剩余空间并居中内容 */
+html[data-appearance-layout="glass"] .tb-main > .tb-empty,
+html[data-appearance-layout="glass"] .tb-main > .tb-empty-page:has(> .tb-empty:only-child) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 0 auto;
+}
+
+/* 垂直居中由外层负责，卡片本身保持内容高度，不被拉伸 */
+html[data-appearance-layout="glass"] .tb-main > .tb-empty {
+  flex: 0 1 auto;
+  margin: auto;
+}
+
+/* 页面里除了空态还有标题等元素时，空态只占自身高度，不撑满 */
+html[data-appearance-layout="glass"] .tb-empty-page > .tb-empty:not(:only-child) {
+  flex: none;
+}
+
+/* ── 影片卡片：玻璃卡 + 与卡片同心的海报圆角 ─────────────────── */
+
+html[data-appearance-layout="glass"] .tb-grid,
+html[data-appearance-layout="glass"] .tb-row {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(132px, 13.5vw, 172px)), 1fr));
+  gap: var(--glass-space-4) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .tb-card {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 66%, transparent);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+html[data-appearance-layout="glass"] .tb-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--text) 11%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 80%, transparent);
+  transform: translateY(-3px);
+}
+
+html[data-appearance-layout="glass"] .tb-card:active {
+  transform: translateY(-1px) scale(0.985);
+}
+
+/* 海报圆角与卡片同心：14 - 4(描边+内距) = 10 */
+html[data-appearance-layout="glass"] .tb-card-poster {
+  margin: 4px;
+  border-radius: var(--glass-radius-sm);
+  aspect-ratio: 2 / 3;
+  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-card-info {
+  gap: 2px;
+  padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .tb-card-name {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance-layout="glass"] .tb-card-sub {
+  font-size: var(--glass-text-sm);
+  line-height: 1.5;
+}
+
+html[data-appearance-layout="glass"] .tb-card-sub.is-accent {
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] .tb-card-sub.is-muted {
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-card-remark {
+  right: var(--glass-space-2);
+  bottom: var(--glass-space-2);
+  max-width: calc(100% - var(--glass-space-4));
+  padding: 1px var(--glass-space-2);
+  border-radius: var(--glass-radius-2xs);
+  background: rgb(0 0 0 / 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: var(--glass-text-xs);
+  line-height: 17px;
+}
+
+html[data-appearance-layout="glass"] .tb-card-quality {
+  top: var(--glass-space-2);
+  left: var(--glass-space-2);
+  padding: 1px var(--glass-space-2);
+  border-radius: var(--glass-radius-2xs);
+  background: rgb(0 0 0 / 0.46);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 16px;
+  letter-spacing: 0.3px;
+  text-shadow: none;
+}
+
+/* 画质档位只用文字区分，不再用红绿蓝三色渐变 */
+html[data-appearance-layout="glass"] .tb-card-quality.hd,
+html[data-appearance-layout="glass"] .tb-card-quality.sq {
+  background: rgb(0 0 0 / 0.46);
+  color: #fff;
+}
+
+html[data-appearance-layout="glass"] .tb-card-multisource {
+  top: var(--glass-space-2);
+  right: var(--glass-space-2);
+  padding: 1px var(--glass-space-2);
+  border-radius: var(--glass-radius-2xs);
+  background: rgb(0 0 0 / 0.5);
+  color: rgb(255 255 255 / 0.92);
+  font-size: var(--glass-text-xs);
+  line-height: 16px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-appearance-layout="glass"] .tb-card-fallback {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-bold);
+  color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-card-fallback svg {
+  width: 26px;
+  height: 26px;
+}
+
+html[data-appearance-layout="glass"] .tb-card-remove {
+  top: var(--glass-space-2);
+  right: var(--glass-space-2);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--glass-radius-2xs);
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-appearance-layout="glass"] .tb-card-remove svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[data-appearance-layout="glass"] .tb-card-remove:hover {
+  background: var(--danger, #c33d3d);
+}
+
+/* ── 骨架屏与加载 ──────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-skeleton-hint,
+html[data-appearance-layout="glass"] .tb-page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-5) 0;
+  font-size: var(--glass-text-base);
+  color: var(--text-2);
+}
+
+/* ── 区块标题 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-section {
+  margin-bottom: var(--glass-space-6);
+}
+
+html[data-appearance-layout="glass"] .tb-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  margin: 0 0 var(--glass-space-3);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.1px;
+}
+
+html[data-appearance-layout="glass"] .tb-section-title-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] .tb-section-title--sub {
+  margin-top: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] .tb-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+  padding: 2px var(--glass-space-2);
+  border: 0;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .tb-more:hover {
+  color: var(--glass-accent-ink);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-more svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ── 筛选 chips ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-types {
+  gap: var(--glass-space-2);
+  padding: 0 0 var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .tb-type-chip {
+  height: 28px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+html[data-appearance-layout="glass"] .tb-type-chip:hover {
+  color: var(--text);
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-type-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+html[data-appearance-layout="glass"] .tb-type-chip.pk-active {
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tb-filters {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3) 0;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-filter-row {
+  gap: var(--glass-space-3);
+  padding: 0 var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .tb-filter-name {
+  width: 40px;
+  font-size: var(--glass-text-sm);
+  line-height: 26px;
+}
+
+html[data-appearance-layout="glass"] .tb-filter-values {
+  gap: 2px;
+}
+
+html[data-appearance-layout="glass"] .tb-fchip {
+  height: 26px;
+  padding: 0 var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .tb-fchip:hover {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .tb-fchip.pk-active {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  font-weight: var(--glass-weight-semibold);
+}
+

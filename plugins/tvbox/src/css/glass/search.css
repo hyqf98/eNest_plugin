@@ -1,0 +1,158 @@
+/*
+ * glass/search.css — 侧栏内搜索框与下拉面板。
+ * 由 ../glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 搜索框（侧栏内） ───────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tb-searchbox {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox input {
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox input::placeholder {
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  font-size: var(--glass-text-base);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-clear,
+html[data-appearance-layout="glass"] .tb-searchbox-item-del {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-clear svg,
+html[data-appearance-layout="glass"] .tb-searchbox-item-del svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-clear:hover,
+html[data-appearance-layout="glass"] .tb-searchbox-item-del:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-hint {
+  padding-right: var(--glass-space-1);
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* 下拉面板向右展开，超出侧栏也不被裁剪（侧栏 overflow 只裁纵向） */
+html[data-appearance-layout="glass"] .tb-searchbox-drop {
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(340px, calc(100vw - 48px));
+  max-height: min(420px, calc(100vh - 160px));
+  padding: var(--glass-space-1);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-drop-head {
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-item {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+  min-height: 30px;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-item:hover,
+html[data-appearance-layout="glass"] .tb-searchbox-item.is-active {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-item-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  opacity: 1;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-item-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-item-meta {
+  flex: none;
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-thumb {
+  width: 24px;
+  height: 33px;
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-thumb-glyph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .tb-searchbox-thumb-glyph svg {
+  width: 12px;
+  height: 12px;
+}
+

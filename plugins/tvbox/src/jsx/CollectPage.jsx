@@ -42,20 +42,17 @@ export function CollectPage({ params, onOpenVod, onBack }) {
 
   return (
     <div className="tb-empty-page">
-      {onBack ? (
-        <div className="tb-section-title" style={{ marginTop: 0 }}>
+      <div className="tb-page-head">
+        {onBack ? (
           <button className="pk-iconbtn pk-iconbtn--sm" title="返回" aria-label="返回" onClick={onBack} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
-          <span>「{keyword}」搜索结果</span>
-          {searching
-            ? <span className="tb-more">搜索中…（{doneCount} 站已返回）</span>
-            : <span className="tb-more">{doneCount} 站命中 · 共 {activeList.length} 条</span>}
+        ) : null}
+        <div>
+          <h2 className="tb-page-title">「{keyword}」</h2>
+          <p className="tb-muted">
+            {searching ? `搜索中…（${doneCount} 站已返回）` : `${doneCount} 站命中 · 共 ${activeList.length} 条`}
+          </p>
         </div>
-      ) : (
-        <div className="tb-section-title" style={{ marginTop: 0 }}>
-          「{keyword}」
-          {searching ? <span className="tb-more">搜索中…（{doneCount} 站已返回）</span> : <span className="tb-more">{doneCount} 站命中 · 共 {activeList.length} 条</span>}
-        </div>
-      )}
+      </div>
       <div className="tb-collect-tabs">
         <button className={`tb-type-chip${activeTab === 'all' ? ' pk-active' : ''}`} onClick={() => setActiveTab('all')}>全部（{results.flatMap(r => r.list).length}）</button>
         {results.map(r => (

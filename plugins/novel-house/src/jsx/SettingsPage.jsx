@@ -135,14 +135,14 @@ export function SettingsPage() {
             {READER_THEMES.map(t => (
               <button
                 key={t.value}
-                className={`${t.sample ? 'nh-theme-swatch' : 'nh-seg'}${settings.readerTheme === t.value ? ' pk-active' : ''}`}
-                style={t.sample ? { background: t.sample } : undefined}
+                className={`nh-theme-swatch${settings.readerTheme === t.value ? ' pk-active' : ''}`}
+                style={t.sample ? { '--swatch': t.sample } : undefined}
                 onClick={() => void update({ readerTheme: t.value })}
                 title={t.label}
                 aria-label={t.label}
                 aria-pressed={settings.readerTheme === t.value}
               >
-                {t.sample ? null : t.label}
+                {t.label}
               </button>
             ))}
           </div>

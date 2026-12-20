@@ -3,6 +3,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { call, loadImage, loadProgress, saveHistoryEntry, isFavorited, toggleFavorite } from '../js/api.js'
 import { notifyError } from '../js/notify.js'
 import { ChapterList, ErrorBox, Loading } from './widgets.jsx'
+import { chIcon } from '../js/icons.js'
 
 /** 详情页：封面 + 简介 + 标签 + 章节列表 + 缓存整部 */
 export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
@@ -149,7 +150,8 @@ export function DetailPage({ sourceKey, comicId, onBack, onRead }) {
                   onClick={() => void toggleFav()}
                   title={faved ? '取消收藏' : '收藏到「我的」'}
                 >
-                  {faved ? '♥ 已收藏' : '♡ 收藏'}
+                  <span className="ch-btn-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: chIcon(faved ? 'heartFill' : 'heart', 14) }} />
+                  {faved ? '已收藏' : '收藏'}
                 </button>
                 {info.chapters.length > 0 && (
                   <button className="pk-btn pk-btn-sm" onClick={() => read(readingEp || info.chapters[0].id, reading?.page)}>

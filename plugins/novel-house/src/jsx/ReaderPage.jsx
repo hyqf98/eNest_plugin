@@ -327,7 +327,7 @@ export function ReaderPage({ params, onExit }) {
             title={outlinePinned ? '取消固定' : '固定侧栏'}
             aria-pressed={outlinePinned}
           >
-            {outlinePinned ? '📌' : '📍'}
+            <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
           </button>
         </div>
         <ol className="nh-dock-list">
@@ -360,7 +360,7 @@ export function ReaderPage({ params, onExit }) {
             title={toolsPinned ? '取消固定' : '固定侧栏'}
             aria-pressed={toolsPinned}
           >
-            {toolsPinned ? '📌' : '📍'}
+            <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
           </button>
         </div>
         <div className="nh-dock-tools">
@@ -375,7 +375,7 @@ export function ReaderPage({ params, onExit }) {
             onClick={() => void cacheThisChapter()}
             title="把当前章节缓存到本地，离线可读"
           >
-            {chapterCaching ? '缓存中…' : chapterCached ? '✓ 已缓存' : '缓存本章'}
+            {chapterCaching ? '缓存中…' : chapterCached ? '已缓存' : '缓存本章'}
           </button>
           <div className="nh-zoom">
             <button className="pk-btn pk-btn-sm" onClick={() => setFont(-1)} title="减小字号">A−</button>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { loadCover, isFavorited, toggleFavorite } from '../js/api.js'
 
 /** 书籍封面（三级回退：列表 coverUrl → 笔趣阁固定路径（后端按 bookId 推导）→ 详情页 og:image） */
@@ -53,7 +54,7 @@ export function FavToggle({ book, size = 'md' }) {
       aria-label={faved ? `取消收藏 ${book.title}` : `收藏 ${book.title}`}
       aria-pressed={faved}
     >
-      {faved ? '♥' : '♡'}
+      <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
     </button>
   )
 }
@@ -172,7 +173,8 @@ export function ChapterList({ chapters, onRead, readingCh, cachedChapters }) {
       <div className="nh-chapters-head">
         <span className="pk-muted">章节 · {chapters.length}{cachedSet.size ? `（${cachedSet.size} 章已缓存）` : ''}</span>
         <button className="pk-btn pk-btn-sm" onClick={() => setDesc(d => !d)}>
-          {desc ? '倒序 ↓' : '正序 ↑'}
+          {desc ? '倒序' : '正序'}
+          <span className="nh-btn-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon(desc ? 'chevronDown' : 'chevronUp') }} />
         </button>
       </div>
       <ol className="nh-chapter-list">
@@ -182,7 +184,8 @@ export function ChapterList({ chapters, onRead, readingCh, cachedChapters }) {
               className={ch.id === readingCh ? 'nh-chapter pk-active' : 'nh-chapter'}
               onClick={() => onRead(ch.id, ch.title)}
             >
-              {cachedSet.has(ch.id) && <span className="nh-cached-dot" title="已缓存" aria-label="已缓存">⬇</span>}
+              {cachedSet.has(ch.id) && <span className="nh-cached-dot" title="已缓存" aria-label="已缓存"
+                dangerouslySetInnerHTML={{ __html: pkIcon('download') }} />}
               {ch.title}
             </button>
           </li>
