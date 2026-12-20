@@ -1,0 +1,9 @@
+/*
+ * glass.css — 备忘录的玻璃拟态布局层入口。
+ * 令牌与材质类来自 @enest/plugin-kit/glass.css，这里只聚合本插件的骨架分片。
+ */
+@import './glass/canvas.css';
+@import './glass/sidebar.css';
+@import './glass/notes.css';
+@import './glass/editor.css';
+@import './glass/fallback.css';

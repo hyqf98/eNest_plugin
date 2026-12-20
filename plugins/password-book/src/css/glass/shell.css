@@ -1,0 +1,140 @@
+/*
+ * shell.css — 应用骨架：画布留白、顶栏、标签行、主区玻璃卡、底栏。
+ * 密码本是「工具条 + 列表 + 抽屉」的单卡结构：主区整张是一张玻璃卡，
+ * 顶栏和底栏落在卡外，作为画布上的独立条。
+ */
+
+html[data-appearance-layout="glass"] .pb-app {
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+  box-sizing: border-box;
+  background: transparent;
+}
+
+/* ── 顶栏：品牌 + 搜索 + 动作 ───────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-head {
+  flex: none;
+  gap: var(--glass-space-3);
+  min-height: 46px;
+  padding: var(--glass-space-2) var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 16%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pb-brand {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  border: 0;
+  border-radius: var(--glass-radius-xs);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pb-brand svg { width: 16px; height: 16px; }
+
+/* 品牌方块和空态图标里的 span 包裹层不额外占位。 */
+html[data-appearance-layout="glass"] :is(.pb-brand, .pb-empty-glyph, .pb-lock-icon) > .pb-icon { vertical-align: 0; }
+
+/* ── 标签芯片行 ────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-chips {
+  flex: none;
+  gap: var(--glass-space-2);
+  padding: 0 var(--glass-space-1);
+  border: 0;
+  background: transparent;
+}
+
+/* 芯片是 button，圆角规则同样要带 #root 压过 kit 的 (0,5,0)。 */
+#root .pb-chip {
+  min-height: 26px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  background: transparent;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-chip:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+#root .pb-chip.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+#root .pb-chip:active:not(:disabled) { transform: scale(0.96); }
+
+html[data-appearance-layout="glass"] .pb-chip-count {
+  font-family: var(--pb-mono);
+  font-size: var(--glass-text-xs);
+  opacity: 0.8;
+}
+
+html[data-appearance-layout="glass"] .pb-chip-add {
+  color: var(--text-3);
+  border: 1px dashed var(--glass-line-strong);
+}
+
+/* ── 主区：列表与抽屉一起落进一张玻璃卡 ─────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-body {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 列表与抽屉之间只用一条细分隔线，抽屉本身不再叠一层卡，避免卡中套卡。 */
+html[data-appearance-layout="glass"] .pb-list-pane {
+  padding: var(--glass-space-2) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] .pb-foot {
+  flex: none;
+  min-height: 26px;
+  padding: 0 var(--glass-space-4);
+  color: var(--text-3);
+  border: 0;
+  background: transparent;
+  font-size: var(--glass-text-sm);
+}
+
+/* 底栏里的同步状态用一个带底色的小徽标，不再是一行灰字。 */
+html[data-appearance-layout="glass"] .pb-foot-note {
+  gap: var(--glass-space-1);
+  padding: 2px var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .pb-foot-note svg { display: block; }

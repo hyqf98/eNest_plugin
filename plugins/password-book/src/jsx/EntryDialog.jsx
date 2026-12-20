@@ -1,6 +1,6 @@
 /** 新建/编辑弹层：标题、站点、用户名、密码（可生成）、标签、备注；实时强度提示。 */
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Input, Checkbox, Slider, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
+import { Button, Input, Checkbox, Slider, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
 import { Icon } from './icons.jsx'
 import { StrengthDot } from './EntryList.jsx'
@@ -114,6 +114,7 @@ export function EntryDialog({ open, onOpenChange, entry, tags, onSave, onCreateT
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogOverlay />
       <DialogContent className="pb-dialog" aria-label={editing ? '编辑条目' : '新建条目'}>
         <DialogTitle>{editing ? '编辑条目' : '新建条目'}</DialogTitle>
         <DialogDescription>{editing ? '密码留空表示不修改当前密码。' : '密码用本机主密钥加密后保存，随插件数据一起同步。'}</DialogDescription>

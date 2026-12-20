@@ -1,0 +1,81 @@
+/*
+ * glass/fallback.css — 快速记录模式、窄屏、侧栏折叠浮层与降级。
+ */
+
+/* ── 快速记录模式 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"][data-mode="quick"] .app {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .library {
+  border-right: 0;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .library-head { padding-left: var(--glass-space-3); }
+
+/* ── 侧栏折叠时的浮层 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .app.sidebar-collapsed .library[data-peek="true"],
+html[data-appearance-layout="glass"] .app[data-compact="true"][data-library-pinned="true"] .library {
+  display: flex;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(168deg, color-mix(in srgb, #fff 20%, transparent), transparent 54%),
+    var(--glass-surface-strong);
+  box-shadow: 0 20px 52px color-mix(in srgb, var(--text) 22%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  overflow: hidden;
+}
+
+/* ── 窄屏：编辑卡盖住整张主卡 ─────────────────────────────── */
+
+@media (max-width: 580px) {
+  html[data-appearance-layout="glass"] .app { grid-template-columns: minmax(0, 1fr); }
+
+  html[data-appearance-layout="glass"] [data-mode="shell"] .editor {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: inherit;
+  }
+
+  html[data-appearance-layout="glass"] [data-mode="shell"] .app:has(.editor.open) .library { visibility: hidden; }
+
+  html[data-appearance-layout="glass"] .library-head { padding-left: var(--glass-space-3); }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] .app { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] .app {
+    background: var(--surface, #fff);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html[data-appearance-layout="glass"] body::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #app *,
+  html[data-appearance-layout="glass"] #app *::before,
+  html[data-appearance-layout="glass"] #app *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] #app *,
+html[data-anim="low"] #app *::before,
+html[data-anim="low"] #app *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .note-row.selected { outline: 1px solid Highlight; outline-offset: -1px; }
+}

@@ -1,0 +1,278 @@
+/*
+ * overlays.css — 弹层、表单、生成器、设置面板、降级。
+ */
+
+/* ── 弹层外壳 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay {
+  background: rgba(16, 24, 36, 0.32);
+  backdrop-filter: blur(14px) saturate(115%);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-content {
+  padding: var(--glass-space-5) var(--glass-space-6);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 18%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-description {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  line-height: 1.55;
+}
+
+/* ── 表单 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-form { gap: var(--glass-space-3); }
+
+html[data-appearance-layout="glass"] .pb-form-row {
+  gap: var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pb-form-row > span:first-child { font-size: var(--glass-text-sm); }
+
+#root .pb-form-row :is(input, textarea) {
+  min-height: var(--glass-control-lg);
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  font-family: inherit;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+#root .pb-form-row :is(input, textarea):hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+#root .pb-form-row :is(input, textarea):focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pb-form-row :is(input, textarea).mono,
+#root .pb-form-row :is(input, textarea)[class*="mono"] {
+  font-family: var(--pb-mono);
+  font-size: var(--glass-text-sm);
+  letter-spacing: 0.2px;
+}
+
+html[data-appearance-layout="glass"] .pb-password-line { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .pb-password-line .pk-btn { flex: none; }
+
+html[data-appearance-layout="glass"] .pb-strength {
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pb-issues { color: var(--pb-warn); }
+html[data-appearance-layout="glass"] .pb-form-error {
+  margin-top: var(--glass-space-3);
+  color: var(--danger);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pb-dialog-actions {
+  gap: var(--glass-space-2);
+  margin-top: var(--glass-space-4);
+}
+
+/* ── 生成器 ────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-gen {
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pb-gen-result {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-xs);
+  background: var(--glass-field-bg);
+  font-family: var(--pb-mono);
+  font-size: var(--glass-text-base);
+  letter-spacing: 0.3px;
+  line-height: 1.5;
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pb-gen-length {
+  gap: var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pb-gen-flags { gap: var(--glass-space-2) var(--glass-space-4); }
+
+html[data-appearance-layout="glass"] .pb-gen-flag {
+  gap: var(--glass-space-2);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .pb-gen-actions { gap: var(--glass-space-2); }
+
+/* ── 标签选择器 ────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-tag-picker { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .pb-tag-new { gap: var(--glass-space-1); }
+
+#root .pb-tag-new input {
+  width: 96px;
+  min-height: 24px;
+  padding: 0 var(--glass-space-2);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-field-bg);
+  font-size: var(--glass-text-sm);
+}
+
+/* 新标签旁的「+」按钮收成圆形，和胶囊输入框同一高度。 */
+#root .pb-tag-new .pk-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+#root .pb-tag-new .pk-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+}
+
+/* ── 设置面板 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-set-sync { gap: var(--glass-space-3); }
+
+html[data-appearance-layout="glass"] .pb-set-title {
+  gap: var(--glass-space-2);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pb-set-note {
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  line-height: 1.6;
+}
+
+html[data-appearance-layout="glass"] .pb-set-state {
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pb-set-state.on {
+  color: var(--ok);
+  border: 1px solid color-mix(in srgb, var(--ok) 26%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pb-set-state.off {
+  color: var(--pb-warn);
+  border: 1px solid color-mix(in srgb, var(--pb-warn) 28%, transparent);
+  background: color-mix(in srgb, var(--pb-warn) 12%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pb-set-fields { gap: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .pb-set-row {
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--glass-space-3);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+#root .pb-set-row input {
+  min-height: var(--glass-control-lg);
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+}
+
+#root .pb-set-row input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pb-set-strength { font-size: var(--glass-text-sm); }
+html[data-appearance-layout="glass"] .pb-set-strength.strength-weak { color: var(--danger); }
+html[data-appearance-layout="glass"] .pb-set-strength.strength-fair { color: var(--pb-warn); }
+html[data-appearance-layout="glass"] .pb-set-strength.strength-strong { color: var(--ok); }
+
+html[data-appearance-layout="glass"] .pb-set-warn {
+  padding-top: var(--glass-space-2);
+  color: var(--text-3);
+  border-top: 1px dashed var(--glass-line);
+  font-size: var(--glass-text-xs);
+  line-height: 1.6;
+}
+
+/* ── 降级 ──────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.pb-head, .pb-body, .pb-lock-card, .pk-dialog-content, .pb-drawer) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is(.pb-head, .pb-body, .pb-lock-card, .pk-dialog-content, .pb-drawer) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .pb-row:hover { transform: none; }
+}
+
+html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+html[data-anim="low"] .pb-row:hover { transform: none; }
+
+@media (forced-colors: active) {
+  .pb-row.active { outline: 1px solid Highlight; }
+  .pb-chip.active { outline: 1px solid Highlight; }
+}

@@ -1,0 +1,685 @@
+/*
+ * glass.css — 剪贴板的玻璃拟态布局层。
+ * 令牌与材质类来自 @enest/plugin-kit/glass.css，这里只写本插件的骨架：
+ * 画布环境光 → 一张完整主区卡 → 卡内筛选条、记录行、底部状态条。
+ *
+ * 本插件 ui.background 为 transparent：宿主会把 html / body 背景置为透明，
+ * 画布底色与环境光必须由本文件自己画，不能依赖 body 的 --bg。
+ */
+
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 宿主用内联 style 注入 --surface / --text / --accent；浏览器直开预览时宿主不在，
+ * 共享层的 color-mix 会整体失效。这里给一份中性值，内联 style 永远压过它。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f0f3f6;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"],
+html[data-appearance-layout="glass"][data-scheme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1b2029;
+  --surface-2: #242a34;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+}
+
+/* ── 画布：底色 + 三处环境光 ──────────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  /* 本插件 ui.background 为 transparent，宿主会把 body 置为透明。
+     画布底色由 body 承担，#root 只画环境光，两层才不会互相盖住。 */
+  background:
+    linear-gradient(158deg, color-mix(in srgb, var(--bg, #f3f5f9) 88%, #ffffff) 0%, var(--bg, #f3f5f9) 46%, color-mix(in srgb, var(--bg, #f3f5f9) 84%, var(--glass-ambient-a) 16%) 100%);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] #root::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 52% 64% at 0% -8%, color-mix(in srgb, var(--glass-ambient-a) 88%, transparent), transparent 68%),
+    radial-gradient(ellipse 46% 58% at 100% 2%, color-mix(in srgb, var(--glass-ambient-b) 74%, transparent), transparent 70%),
+    radial-gradient(ellipse 54% 52% at 56% 110%, color-mix(in srgb, var(--glass-ambient-c) 62%, transparent), transparent 72%);
+  filter: blur(2px) saturate(1.25);
+}
+
+html[data-appearance-layout="glass"] #root::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.26;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text, #252a32) 2.6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text, #252a32) 2.6%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 22% 0%, #000, transparent 62%);
+  -webkit-mask-image: radial-gradient(circle at 22% 0%, #000, transparent 62%);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body,
+html[data-appearance-layout="glass"][data-scheme="dark"] body {
+  background:
+    linear-gradient(152deg, #141a24 0%, #0e1219 48%, color-mix(in srgb, #0e1219 82%, var(--glass-ambient-a) 18%) 100%);
+}
+html[data-appearance-layout="glass"][data-theme="dark"] #root::before,
+html[data-appearance-layout="glass"][data-scheme="dark"] #root::before { opacity: 0.86; }
+
+html[data-appearance-layout="glass"][data-theme="dark"] .app,
+html[data-appearance-layout="glass"][data-scheme="dark"] .app {
+  background:
+    linear-gradient(162deg, rgba(255, 255, 255, 0.09), transparent 42%),
+    color-mix(in srgb, var(--surface, #1b2029) 52%, transparent);
+}
+
+/* 深色下 7% 的强调底几乎看不见，抬到 16% 并把描边提到 28%。 */
+html[data-appearance-layout="glass"][data-theme="dark"] .entry.active,
+html[data-appearance-layout="glass"][data-scheme="dark"] .entry.active {
+  border-color: color-mix(in srgb, var(--accent, #6aa6ff) 28%, transparent);
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.07), transparent 56%),
+    color-mix(in srgb, var(--accent, #6aa6ff) 16%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent, #6aa6ff) 14%, transparent);
+}
+
+/* 深色下顶栏的细线用浅色描边，避免和卡面糊在一起。 */
+html[data-appearance-layout="glass"][data-theme="dark"] .filters,
+html[data-appearance-layout="glass"][data-scheme="dark"] .filters {
+  background: color-mix(in srgb, var(--surface, #1b2029) 34%, transparent);
+}
+
+/* ── 主区：一张完整玻璃卡，四周留 12px ────────────────────── */
+
+html[data-appearance-layout="glass"] .app {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: var(--glass-frame-inset);
+  height: calc(100% - var(--glass-frame-inset) * 2);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  /* 主卡比共享层的 surface-1 再透四成：单栏列表没有侧栏分担视觉重量，
+     卡面太实就会盖住底下的环境光，玻璃感出不来。 */
+  background:
+    linear-gradient(162deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 40%),
+    color-mix(in srgb, var(--surface, #ffffff) 44%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ── 筛选条：玻璃胶囊分段控件 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] .filters {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  gap: var(--glass-space-3);
+  border-bottom: 1px solid var(--glass-line);
+  /* 顶栏比主卡再淡一档，和卡面之间靠一条细线分层。 */
+  background: color-mix(in srgb, var(--surface, #ffffff) 12%, transparent);
+}
+
+html[data-appearance-layout="glass"] .filters #types {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface, #ffffff) 42%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 46%, transparent);
+  overflow: visible;
+}
+
+html[data-appearance-layout="glass"] .filters #types button {
+  min-height: 26px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: calc(var(--glass-radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-2, #747c88);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.35;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .filters #types button:hover {
+  color: var(--text, #252a32);
+  background: color-mix(in srgb, var(--surface, #ffffff) 56%, transparent);
+}
+
+html[data-appearance-layout="glass"] .filters #types button.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 22%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 46%, transparent), transparent 58%),
+    color-mix(in srgb, var(--surface, #ffffff) 74%, transparent);
+  box-shadow:
+    0 2px 7px color-mix(in srgb, var(--text, #252a32) 9%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .filters #types button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* ── 搜索框：半透明底 + 聚焦柔光环 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] .filter-search {
+  flex: 0 1 268px;
+  min-width: 132px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .filter-search::placeholder {
+  color: var(--text-3, #9aa3af);
+}
+
+html[data-appearance-layout="glass"] .filter-search:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .filter-search:focus,
+html[data-appearance-layout="glass"] .filter-search:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* 原生 search 输入框自带清除按钮，样式是系统画的，和玻璃控件不搭。
+   这里隐藏系统按钮；清除入口由用户全选删除或按 Esc，不另加图标。 */
+html[data-appearance-layout="glass"] .filter-search::-webkit-search-cancel-button,
+html[data-appearance-layout="glass"] .filter-search::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ── 列表 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .history {
+  background: transparent;
+}
+
+/* kit 给 collection 家族的 .history 配了面板圆角；主区已经是一张整卡，
+   这里压平避免卡中套卡。 */
+html[data-appearance-layout="glass"] #root.pk-appearance[data-plugin="clipboard"] .history {
+  border-radius: 0;
+}
+
+html[data-appearance-layout="glass"] #list {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  scroll-padding-block-end: 40px;
+}
+
+html[data-appearance-layout="glass"] .history[data-paged] #list {
+  padding-block-end: 44px;
+}
+
+/* ── 记录行 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .entry {
+  --thumb-width: 42px;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+/* 行与行之间不留描边：整卡内用留白分隔，比一条条横线更接近系统列表。 */
+html[data-appearance-layout="glass"] .entry + .entry::before {
+  content: "";
+  position: absolute;
+  inset: -3px var(--glass-space-2) auto;
+  height: 1px;
+  background: var(--glass-line);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+html[data-appearance-layout="glass"] .entry:hover {
+  background: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+}
+
+html[data-appearance-layout="glass"] .entry.active {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 16%, transparent);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 56%),
+    color-mix(in srgb, var(--accent, #3579dd) 7%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent, #3579dd) 7%, transparent);
+}
+
+/* 选中行左侧光条：不占布局宽度，贴着圆角内壁。 */
+html[data-appearance-layout="glass"] .entry.active::after {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px 2px;
+  width: 3px;
+  border-radius: var(--glass-radius-pill);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #3579dd) 92%, #ffffff), var(--accent, #3579dd));
+  box-shadow: 0 0 7px color-mix(in srgb, var(--accent, #3579dd) 52%, transparent);
+}
+
+html[data-appearance-layout="glass"] .entry .summary {
+  gap: 2px;
+}
+
+html[data-appearance-layout="glass"] .entry .preview {
+  font-size: var(--glass-text-base);
+  line-height: 1.55;
+  color: var(--text, #252a32);
+}
+
+html[data-appearance-layout="glass"] .entry.active .preview {
+  color: var(--text, #252a32);
+}
+
+html[data-appearance-layout="glass"] .entry img {
+  height: 36px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface, #ffffff) 38%, transparent);
+}
+
+/* ── 类型标记：小胶囊 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .kind-mark {
+  min-width: 32px;
+  height: 19px;
+  padding: 0 var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--text, #252a32) 6%, transparent);
+  color: var(--text-2, #747c88);
+}
+
+html[data-appearance-layout="glass"] .kind-mark.text {
+  color: color-mix(in srgb, var(--accent, #3579dd) 86%, var(--text, #252a32));
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 18%, transparent);
+  background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .kind-mark.image {
+  color: color-mix(in srgb, #8b6ad6 88%, var(--text, #252a32));
+  border-color: color-mix(in srgb, #8b6ad6 18%, transparent);
+  background: color-mix(in srgb, #8b6ad6 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .kind-mark.files {
+  color: color-mix(in srgb, var(--ok, #298b68) 88%, var(--text, #252a32));
+  border-color: color-mix(in srgb, var(--ok, #298b68) 18%, transparent);
+  background: color-mix(in srgb, var(--ok, #298b68) 10%, transparent);
+}
+
+/* ── 行尾删除：默认隐形，悬停 / 选中 / 键盘聚焦时出现 ──────── */
+
+html[data-appearance-layout="glass"] .entry .pk-row-actions {
+  align-self: center;
+}
+
+html[data-appearance-layout="glass"] .entry.active .pk-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #list > .pk-empty-state {
+  flex: 0 1 auto;
+  width: min(460px, 100%);
+  min-block-size: 0;
+  margin: auto;
+  /* 内边距 20/24 和共享层空态卡基线一致 */
+  padding: 20px 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+/* 空态要在列表区里垂直居中。#list 是 flex 列容器，但它自身还有 padding，
+   用 min-height 撑满剩余高度才能让 margin:auto 落到正中。 */
+html[data-appearance-layout="glass"] #list:has(> .pk-empty-state:only-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-appearance-layout="glass"] #list > .pk-empty-state .pk-empty-title {
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] #list > .pk-empty-state .pk-empty-hint {
+  color: var(--text-2, #747c88);
+  font-size: var(--glass-text-base);
+  line-height: 1.6;
+}
+
+/* ── 载入更多：卡内底部居中的胶囊 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] #more {
+  inset-block-end: var(--glass-space-3);
+  min-height: 26px;
+  padding: 0 var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-surface-strong);
+  color: var(--text-2, #747c88);
+  font-size: var(--glass-text-sm);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text, #252a32) 12%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] #more:hover:not([aria-disabled="true"]) {
+  color: var(--text, #252a32);
+  background: var(--glass-surface-strong);
+}
+
+html[data-appearance-layout="glass"] #more:active:not([aria-disabled="true"]) {
+  transform: translate(-50%, 0) scale(0.96);
+}
+
+/* ── 底部权限条 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .selection-bar {
+  padding: var(--glass-space-2) var(--glass-space-4);
+  gap: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #ffffff) 34%, transparent);
+}
+
+html[data-appearance-layout="glass"] .capability {
+  font-size: var(--glass-text-sm);
+  line-height: 1.55;
+  color: var(--text-2, #747c88);
+}
+
+/* ── 设置弹窗 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-dialog-content {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(158deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #252a32) 22%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-title {
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+html[data-appearance-layout="glass"] .pk-set-row {
+  min-height: 38px;
+  padding: var(--glass-space-2) 0;
+}
+
+html[data-appearance-layout="glass"] .pk-set-row + .pk-set-row {
+  border-top-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pk-set-label {
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pk-set-control .pk-input {
+  width: 108px;
+  height: 28px;
+  min-height: 28px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pk-set-control .pk-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* ── 删除确认对话框 ───────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #confirm {
+  width: min(440px, calc(100vw - 32px));
+  padding: var(--glass-space-5) var(--glass-space-5) var(--glass-space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(158deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  color: var(--text, #252a32);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text, #252a32) 24%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] #confirm::backdrop {
+  background: color-mix(in srgb, #101828 34%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+html[data-appearance-layout="glass"] #confirm h2 {
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] #confirm p {
+  margin-top: var(--glass-space-1);
+  color: var(--text-2, #747c88);
+  font-size: var(--glass-text-base);
+  line-height: 1.65;
+}
+
+/* ── 缩略图放大浮层 ───────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .thumb-zoom {
+  padding: var(--glass-space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-strong);
+  box-shadow: 0 20px 52px color-mix(in srgb, var(--text, #252a32) 26%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .thumb-zoom img {
+  border-radius: var(--glass-radius-2xs);
+}
+
+/* ── 通用按压反馈 ─────────────────────────────────────────── */
+
+/* pk-ui.css 是各插件共享的控件模板，字号写死 12.5px，不在六档之内。
+   这里统一拉到令牌：正文控件 13，小号控件 11。 */
+html[data-appearance-layout="glass"] :is(.pk-btn, .pk-select-trigger, .pk-segmented-item) {
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] :is(.pk-btn-sm, .pk-select-hint, .pk-dialog-description, .pk-tooltip, .pk-menu-item) {
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .pk-btn:active:not(:disabled),
+html[data-appearance-layout="glass"] .pk-iconbtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* ── Quick 小窗：收一档 ───────────────────────────────────── */
+
+html[data-appearance-layout="glass"][data-mode="quick"] .app {
+  margin: 6px;
+  height: calc(100% - 12px);
+  border-radius: var(--glass-radius-lg);
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] #root::after {
+  display: none;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .filters {
+  padding: var(--glass-space-2) var(--glass-space-3);
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .filters #types button {
+  min-height: 24px;
+  padding: 0 var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .entry {
+  --thumb-width: 36px;
+  padding: var(--glass-space-1) var(--glass-space-2);
+}
+
+/* 小窗的缩略图列只有 36px，带内边距的「文本」胶囊会被挤成竖排。
+   这里收成 24px 宽的单字徽标，两个字用 ::before 只留首字。 */
+html[data-appearance-layout="glass"][data-mode="quick"] .kind-mark {
+  min-width: 24px;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  font-size: 0;
+}
+html[data-appearance-layout="glass"][data-mode="quick"] .kind-mark::before {
+  font-size: var(--glass-text-sm);
+  line-height: 1;
+}
+html[data-appearance-layout="glass"][data-mode="quick"] .kind-mark.text::before { content: "文"; }
+html[data-appearance-layout="glass"][data-mode="quick"] .kind-mark.image::before { content: "图"; }
+html[data-appearance-layout="glass"][data-mode="quick"] .kind-mark.files::before { content: "件"; }
+
+html[data-appearance-layout="glass"][data-mode="quick"] .entry.active::after {
+  inset: 7px auto 7px 1px;
+  width: 2.5px;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] #list > .pk-empty-state {
+  margin: 0 auto;
+  padding: var(--glass-space-4);
+}
+
+/* ── 窄屏 ─────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  html[data-appearance-layout="glass"] .filters {
+    padding: var(--glass-space-2);
+    flex-wrap: wrap;
+  }
+  /* 窄屏下把顺序改成「分段 + 齿轮」一行、「搜索框」单独一行。
+     齿轮原本排在搜索框后面，换行后会掉到第三行，和分段控件分家。 */
+  html[data-appearance-layout="glass"] .filters #types { order: 1; }
+  html[data-appearance-layout="glass"] .filters .pk-set-trigger { order: 2; margin-left: auto; }
+  html[data-appearance-layout="glass"] .filters .grow { order: 3; display: none; }
+  html[data-appearance-layout="glass"] .filter-search {
+    flex: 1 1 100%;
+    order: 4;
+  }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] #root.pk-appearance::before,
+html[data-transparency="opaque"] #root.pk-appearance::after {
+  display: none;
+}
+
+html[data-transparency="opaque"] #root.pk-appearance .app,
+html[data-transparency="opaque"] #root.pk-appearance .thumb-zoom,
+html[data-transparency="opaque"] #root.pk-appearance .pk-dialog-content,
+html[data-transparency="opaque"] #root.pk-appearance #confirm {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] #root.pk-appearance::before,
+  html[data-appearance-layout="glass"] #root.pk-appearance::after {
+    display: none;
+  }
+  html[data-appearance-layout="glass"] #root.pk-appearance .app,
+  html[data-appearance-layout="glass"] #root.pk-appearance .thumb-zoom,
+  html[data-appearance-layout="glass"] #root.pk-appearance .pk-dialog-content,
+  html[data-appearance-layout="glass"] #root.pk-appearance #confirm {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #root * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] #root * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .entry.active {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  html[data-appearance-layout="glass"] .filters #types button.active {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

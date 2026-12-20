@@ -33,6 +33,23 @@ const normalize = (n) => ({
   deletedAt: Number(n.deletedAt) || null,
 })
 
+// 列表摘要只留纯文本：去掉 Markdown 的标题井号、加粗星号、行内代码反引号和链接语法。
+function plainExcerpt(text) {
+  return String(text || '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*[-*+]\s+\[([ xX])\]\s+/gm, (_, mark) => (mark === ' ' ? '☐ ' : '☑ '))
+    .replace(/^\s*[-*+]\s+/gm, '· ')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^[ \t]+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 function noteTitle(n) {
   return (
     n.title.trim() ||
@@ -67,6 +84,13 @@ function wordCount(text) {
   return { chars: text.length, words: cjk + words }
 }
 
+const glyph = (name, size = 16) => ({ __html: pkIcon(name, size) })
+
+// 预览里的复选框与项目符号：用 SVG 代替 ☑ ☐ • 字符，和界面图标同规格。
+const CHECKED_BOX = `<span class="md-check" aria-hidden="true">${pkIcon('success', 13)}</span>`
+const EMPTY_BOX = `<span class="md-check md-check-empty" aria-hidden="true"></span>`
+const BULLET = `<span class="md-bullet" aria-hidden="true"></span>`
+
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -87,8 +111,8 @@ function markdown(text) {
         const m = /^(#{1,3})\s+(.+)/.exec(line)
         if (m) return `<h${m[1].length}>${esc(m[2])}</h${m[1].length}>`
         if (/^[-*] \[[ x]\] /.test(line))
-          return '<p>' + (/^[-*] \[x\]/.test(line) ? '☑ ' : '☐ ') + esc(line.slice(6)) + '</p>'
-        if (/^[-*] /.test(line)) return '<p>• ' + html.slice(2) + '</p>'
+          return '<p class="md-item">' + (/^[-*] \[x\]/.test(line) ? CHECKED_BOX : EMPTY_BOX) + esc(line.slice(6)) + '</p>'
+        if (/^[-*] /.test(line)) return '<p class="md-item">' + BULLET + html.slice(2) + '</p>'
         return html ? '<p>' + html + '</p>' : ''
       })
       .join('') + (inCode ? '</code></pre>' : '')
@@ -279,9 +303,17 @@ export function App() {
 
   // —— 列表派生 ——//
   const rows = visible()
-  if (!selected && rows.length && ready) {
-    selectedRef.current = rows[0].id
-  }
+  // 首次进入时默认选中第一条。只改 ref 不改 state 会让编辑区一直停在「尚未选择」。
+  // 依赖只放 ready：rows 每次渲染都是新数组，放进依赖会反复触发。
+  useEffect(() => {
+    if (ready && !selectedRef.current) {
+      const first = visible()[0]
+      if (first) {
+        selectedRef.current = first.id
+        setSelected(first.id)
+      }
+    }
+  }, [ready, visible])
   const grid = layout === 'grid' && kitRef.current?.mode === 'shell'
   const tags = [...new Set(notes.flatMap((n) => n.tags))]
   const current = notes.find((n) => n.id === selected)
@@ -598,17 +630,26 @@ export function App() {
   return (
     <div className={`app${grid ? ' grid-layout' : ''}${libraryCollapsed ? ' sidebar-collapsed' : ''}`} id="app"
       data-compact={compact ? 'true' : 'false'} data-library-pinned={libraryPinned ? 'true' : 'false'}>
-      <button ref={libraryToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm library-toggle" hidden={quick || (compact && !editorOpen)}
+      <button ref={libraryToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm library-toggle" hidden={quick || !libraryCollapsed}
         aria-label={libraryCollapsed ? '展开笔记列表' : '收起笔记列表'} aria-controls="note-library"
         aria-expanded={!libraryCollapsed || libraryPeek} title={libraryCollapsed ? '展开笔记列表' : '收起笔记列表'}
-        onClick={toggleLibrary}>☰</button>
+        onClick={toggleLibrary}>
+        <span aria-hidden="true" dangerouslySetInnerHTML={glyph('sidebar', 16)} />
+      </button>
       <section className="library" id="note-library" ref={libraryRef} aria-label="笔记导航">
         <header className="shell-only library-head">
+          <button type="button" className="pk-btn pk-btn-ghost library-collapse" aria-label="收起笔记列表" title="收起笔记列表"
+            onClick={toggleLibrary}>
+            <span aria-hidden="true" dangerouslySetInnerHTML={glyph('sidebar', 16)} />
+          </button>
           <div className="search-wrap">
             <input id="search" type="search" placeholder="搜索笔记" aria-label="搜索笔记、标签" onInput={onSearchInput} />
           </div>
           <div className="library-head-actions pk-float-tools" role="group" aria-label="笔记工具">
-            <Button className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready} onClick={() => create()}>＋</Button>
+            <Button className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready}
+              onClick={() => create()}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={glyph('plus', 16)} />
+            </Button>
             <MoreMenu ariaLabel="备忘录操作" items={[
               ...libraryMenu,
               { sep: true },
@@ -687,8 +728,8 @@ export function App() {
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(n.id) }
                 }}>
                 <div className="note-summary">
-                  <div className="note-title">{n.pinned ? '⌑ ' : ''}{noteTitle(n)}</div>
-                  <div className="note-excerpt">{n.text || '还没有内容'}</div>
+                  <div className="note-title">{n.pinned && <span className="pin-glyph" aria-label="已置顶" dangerouslySetInnerHTML={glyph('pin', 12)} />}<span>{noteTitle(n)}</span></div>
+                  <div className="note-excerpt">{n.text ? plainExcerpt(n.text) : '还没有内容'}</div>
                   <div className="note-meta">
                     <span>{n.tags.map((t) => '#' + t).join(' ')}</span>
                     <time>{relTime(n.updatedAt)}</time>
@@ -721,7 +762,10 @@ export function App() {
       <section className={`editor${editorOpen ? ' open' : ''}`} id="editor">
         {!current ? (
           <div className="pk-empty-state" id="editor-empty">
+            <span className="empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={glyph('edit', 26)} />
             <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : ready ? '尚未选择笔记' : '正在读取笔记…'}</strong>
+            {ready && !loadError && <p className="pk-empty-hint">{rows.length ? '从左侧选一条，或新建一条。' : '新建一条笔记开始记录。'}</p>}
+            {ready && !loadError && !quick && <Button className="empty-action" onClick={() => create()}>新建笔记</Button>}
             {quick && <Button variant="ghost" onClick={closeQuickEditor}>返回列表</Button>}
           </div>
         ) : (
@@ -733,7 +777,7 @@ export function App() {
                   <button type="button" className="pk-btn pk-btn-ghost color-trigger" aria-label="切换便签颜色" title="切换便签颜色"
                     style={{ '--swatch': current.color }}>
                     <span className="color-swatch" aria-hidden="true"></span>
-                    <span className="color-caret" aria-hidden="true">▾</span>
+                    <span className="color-caret" aria-hidden="true"></span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="sn-color-pop" align="start">

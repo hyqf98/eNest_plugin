@@ -1,0 +1,214 @@
+/*
+ * glass/editor.css — 编辑区：工具条、标题、标签、正文与状态条。
+ *
+ * 正文用衬线字体，行高 1.7，读起来像写在便签纸上。
+ * 工具条按钮 30px，状态条固定 30px。
+ */
+
+/* ── 工具条 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .editor-top {
+  flex-wrap: nowrap;
+  gap: var(--glass-space-1);
+  height: var(--glass-toolbar-h);
+  padding: 0 var(--glass-space-3);
+  border-bottom: 1px solid var(--glass-line);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-appearance-layout="glass"] .editor-top .pk-btn {
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font-size: var(--glass-text-sm);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .editor-top .pk-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html[data-appearance-layout="glass"] .editor-top .pk-btn:active:not(:disabled) { transform: scale(0.95); }
+
+html[data-appearance-layout="glass"] .editor-top .pk-btn:is([aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .editor-top .pk-iconbtn { color: var(--text-2); }
+html[data-appearance-layout="glass"] .editor-top .pk-iconbtn:hover { color: var(--text); }
+
+/* 颜色触发器：色点 + 箭头 */
+html[data-appearance-layout="glass"] .color-trigger { gap: 5px; }
+
+html[data-appearance-layout="glass"] .color-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--swatch, var(--accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+html[data-appearance-layout="glass"] .color-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--text-3);
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ── 标题、标签、正文 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .document {
+  max-width: 72ch;
+  padding: var(--glass-space-5) clamp(var(--glass-space-4), 3vw, 32px) var(--glass-space-3);
+}
+
+html[data-appearance-layout="glass"] #title {
+  padding: 0 0 var(--glass-space-3);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--glass-text-xl);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+html[data-appearance-layout="glass"] #title::placeholder { color: var(--text-3); }
+
+/* 标签行：一条细线把标签和正文分开，线的颜色跟着便签色走。 */
+html[data-appearance-layout="glass"] #tags {
+  padding: 0 0 var(--glass-space-3);
+  margin-bottom: var(--glass-space-4);
+  color: var(--text-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--note-color, var(--accent)) 24%, transparent);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] #tags::placeholder { color: var(--text-3); }
+
+/* ── 正文：衬线字体，行高 1.7 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] :is(#body, #preview) {
+  font-family: var(--font-serif);
+  font-size: var(--glass-text-md);
+  line-height: 1.7;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+
+html[data-appearance-layout="glass"] #body::placeholder { color: var(--text-3); }
+
+html[data-appearance-layout="glass"] #preview :is(h1, h2, h3) {
+  margin: var(--glass-space-4) 0 var(--glass-space-2);
+  font-family: var(--font);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] #preview > :first-child { margin-top: 0; }
+html[data-appearance-layout="glass"] #preview h1 { font-size: var(--glass-text-lg); }
+html[data-appearance-layout="glass"] #preview h2 { font-size: var(--glass-text-md); }
+html[data-appearance-layout="glass"] #preview h3 { font-size: var(--glass-text-base); }
+
+html[data-appearance-layout="glass"] #preview pre {
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+
+html[data-appearance-layout="glass"] #preview code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] #preview p { margin: var(--glass-space-1) 0; }
+
+/* ── 状态条 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .editor-foot {
+  gap: var(--glass-space-3);
+  height: var(--glass-status-h);
+  padding: 0 var(--glass-space-4);
+  color: var(--text-3);
+  border-top: 1px solid var(--glass-line);
+  font-size: var(--glass-text-xs);
+  flex-wrap: nowrap;
+}
+
+html[data-appearance-layout="glass"] #save-state {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  color: var(--text-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .editor-foot .pk-iconbtn { width: 26px; height: 26px; min-height: 26px; }
+
+/* ── 颜色面板 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .sn-color-pop {
+  padding: var(--glass-space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .color-grid { gap: var(--glass-space-2); padding: 0; }
+
+html[data-appearance-layout="glass"] .color {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .color:hover:not(:disabled) { transform: scale(1.12); }
+html[data-appearance-layout="glass"] .color:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] .color.chosen { outline: 2px solid var(--glass-accent-ink); outline-offset: 2px; }
+
+/* ── 折叠侧栏后的悬浮按钮 ─────────────────────────────────── */
+
+/* 折叠按钮浮在卡片左上角内侧，和搜索框同一行；展开侧栏时它藏在搜索框左侧，
+   所以只在折叠态显示（App 里 hidden 属性控制），位置对齐卡内 12px 内边距。 */
+html[data-appearance-layout="glass"] .library-toggle {
+  top: calc(var(--glass-frame-inset) + var(--glass-space-3));
+  left: calc(var(--glass-frame-inset) + var(--glass-space-3));
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  z-index: 9;
+  padding: 0;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-appearance-layout="glass"] .library-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+html[data-appearance-layout="glass"] .library-toggle:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] .library-toggle svg { width: 16px; height: 16px; }
+
+/* 折叠后编辑区工具条要给悬浮按钮让位 */
+html[data-appearance-layout="glass"] :root:not([data-mode="quick"]) .app:is(.sidebar-collapsed, [data-compact="true"]) .editor-top { padding-left: 50px; }

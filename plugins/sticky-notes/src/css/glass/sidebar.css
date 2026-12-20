@@ -1,0 +1,367 @@
+/* 侧栏：搜索、筛选、颜色、列表。卡面由 canvas.css 统一提供，这里只管卡内排布。 */
+
+/* ── 侧栏顶部：搜索框 + 新建 ──────────────────────────────── */
+
+/* 侧栏宽度由 kit 的 --collection-nav 决定，定义在
+   :root[data-appearance-layout] .pk-appearance[data-layout-family] 上（特异性 0,4,0）。
+   默认 232px 时搜索框被挤到 127px、四个筛选项排不下，这里抬到 268px。 */
+html[data-appearance-layout="glass"] .pk-appearance[data-layout-family="collection"][data-plugin] {
+  --collection-nav: clamp(248px, calc(var(--appearance-sidebar-width) + 36px), 300px);
+}
+
+html[data-appearance-layout="glass"] .library {
+  padding: 0;
+  overflow: hidden;
+}
+
+html[data-appearance-layout="glass"] .library .library-head {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-2);
+  align-items: center;
+  padding: var(--glass-space-3) var(--glass-space-3) var(--glass-space-1);
+}
+
+/* 侧栏内的收起按钮：和搜索框同高同排，只占图标位。 */
+html[data-appearance-layout="glass"] .library .library-collapse {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-control-radius);
+  background: transparent;
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .library .library-collapse:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html[data-appearance-layout="glass"] .library .library-collapse:active:not(:disabled) { transform: scale(0.94); }
+
+html[data-appearance-layout="glass"] .library .library-collapse svg { width: 16px; height: 16px; }
+
+/* ── 搜索框：圆角胶囊，带放大镜 ───────────────────────────── */
+
+html[data-appearance-layout="glass"] .search-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+html[data-appearance-layout="glass"] .search-wrap::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  margin-top: -7.5px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* kit 的控件圆角/内边距规则是 .pk-appearance :is(input:not([type=...])...)，
+   :is() 取参数里最高的特异性，到 (0,5,2)。单类选择器压不过，加 #root 抬到 (1,4,2)。 */
+html[data-appearance-layout="glass"] #root .search-wrap input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 var(--glass-space-4) 0 34px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .search-wrap input::placeholder { color: var(--text-3); }
+
+/* 原生 search 的清除按钮会和放大镜抢位置，隐藏它，改用 Escape 清空。 */
+html[data-appearance-layout="glass"] .search-wrap input::-webkit-search-cancel-button,
+html[data-appearance-layout="glass"] .search-wrap input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+
+html[data-appearance-layout="glass"] #root .search-wrap input:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] #root .search-wrap input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* ── 新建按钮：整条侧栏唯一的主按钮 ───────────────────────── */
+
+html[data-appearance-layout="glass"] .library .library-head .pk-btn.new {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: filter 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .library .library-head .pk-btn.new:hover:not(:disabled) {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+  border-color: color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+html[data-appearance-layout="glass"] .library .library-head .pk-btn.new:active:not(:disabled) { transform: scale(0.94); }
+
+html[data-appearance-layout="glass"] .library .library-head .pk-btn.new svg { width: 16px; height: 16px; }
+
+/* 快速记录表单里的「记录」是文字主按钮，和图标按钮的尺寸分开。 */
+html[data-appearance-layout="glass"] .quick-composer .pk-btn.new {
+  flex: none;
+  min-height: 34px;
+  padding: 0 var(--glass-space-4);
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-appearance-layout="glass"] .quick-composer .pk-btn.new:hover:not(:disabled) {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+/* ── 分段筛选 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .tabs {
+  gap: 2px;
+  padding: var(--glass-space-1) var(--glass-space-3) var(--glass-space-2);
+  border-bottom: 0;
+  /* 四个筛选项加计数在 232px 侧栏里放不下，允许横向滑动，不换行也不压缩。 */
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+
+html[data-appearance-layout="glass"] .tabs::-webkit-scrollbar { display: none; }
+
+html[data-appearance-layout="glass"] .tabs button {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .tabs button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .tabs button:active:not(:disabled) { transform: scale(0.96); }
+
+html[data-appearance-layout="glass"] .tabs button.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: var(--glass-row-selected);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .tabs .t-count {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+
+html[data-appearance-layout="glass"] .tabs .active .t-count { color: var(--glass-accent-ink); }
+
+/* ── 颜色筛选 ─────────────────────────────────────────────── */
+
+/* 每个色点右上角挂一个计数角标，角标向右上伸 8px，所以点间距要留够。 */
+/* 计数挂在色点下方（约 14px 高），容器要留够底部内边距，否则计数压到下一行工具上。 */
+html[data-appearance-layout="glass"] .color-filter {
+  gap: 12px;
+  padding: var(--glass-space-2) var(--glass-space-4) 16px;
+}
+
+html[data-appearance-layout="glass"] .color-filter .dot,
+html[data-appearance-layout="glass"] .color-filter .all-dot {
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  opacity: 0.88;
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12), opacity 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .color-filter .dot:hover:not(:disabled),
+html[data-appearance-layout="glass"] .color-filter .all-dot:hover:not(:disabled) { opacity: 1; transform: scale(1.1); }
+
+html[data-appearance-layout="glass"] .color-filter :is(.dot, .all-dot):active:not(:disabled) { transform: scale(0.92); }
+
+html[data-appearance-layout="glass"] .color-filter .dot.chosen,
+html[data-appearance-layout="glass"] .color-filter .all-dot.chosen {
+  opacity: 1;
+  outline: 2px solid var(--glass-accent-ink);
+  outline-offset: 2px;
+}
+
+/* 计数挂在色点正下方：放右上角会压住点本身，放下方两点之间也不打架。 */
+html[data-appearance-layout="glass"] .color-filter .dot .c-count {
+  left: 50%;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  padding: 0;
+  color: var(--text-3);
+  border: 0;
+  background: transparent;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-surface-strong);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+}
+
+/* ── 底部工具：标签、视图切换、模板 ───────────────────────── */
+
+html[data-appearance-layout="glass"] .library-tools {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) var(--glass-space-3) var(--glass-space-3);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .library-tools .pk-select-trigger,
+html[data-appearance-layout="glass"] .library-tools > .pk-btn {
+  min-height: 28px;
+  padding: 2px var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .library-tools .pk-select-trigger:hover:not(:disabled),
+html[data-appearance-layout="glass"] .library-tools > .pk-btn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--glass-line);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .library-tools .pk-select-trigger::after { opacity: 0.5; }
+
+/* ── 笔记列表 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #notes {
+  /* 底部多留一截，最后一条便签的圆角和阴影才不会被卡片的圆弧切掉。 */
+  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-5);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
+}
+
+html[data-appearance-layout="glass"] .note-row {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3) var(--glass-space-3) var(--glass-space-3) var(--glass-space-4);
+  margin: 2px 0;
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-sm);
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .note-row:hover {
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .note-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 30%, transparent), transparent 54%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+html[data-appearance-layout="glass"] .note-row::before {
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: var(--glass-radius-pill);
+  background: var(--note-color, var(--accent));
+  opacity: 0.85;
+}
+
+/* 置顶用图标，不再用 ⌑ 字符 */
+html[data-appearance-layout="glass"] .note-row .pin-glyph {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 3px;
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] .note-row .pin-glyph svg { width: 12px; height: 12px; }
+
+html[data-appearance-layout="glass"] .note-title {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.005em;
+}
+
+html[data-appearance-layout="glass"] .note-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+html[data-appearance-layout="glass"] .note-excerpt {
+  margin: var(--glass-space-1) 0;
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  line-height: 1.55;
+  /* 便签正文是带换行的纯文本，不保留换行会把「1. 2. 3.」挤成一行。 */
+  white-space: pre-line;
+}
+
+html[data-appearance-layout="glass"] .note-meta {
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}

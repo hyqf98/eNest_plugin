@@ -1,0 +1,137 @@
+/*
+ * glass/canvas.css — 宿主令牌兜底、环境光画布、整体骨架。
+ *
+ * 骨架：画布留白 12px，里面是一张完整的玻璃卡（22px）。
+ * 侧栏和编辑区都在这张卡内，中间一条分隔线，不再各自成卡。
+ */
+
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 这些变量由壳通过内联 style 注入。浏览器直开预览时没有壳，
+ * 共享层的 color-mix 会整条失效。内联 style 优先级更高，真实环境里壳的值必然胜出。 */
+:root {
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --danger: #b44c50;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  --appearance-control-radius: var(--glass-control-radius);
+  --appearance-panel-radius: var(--glass-radius);
+  --appearance-card-radius: var(--glass-radius-md);
+}
+
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --surface: #1a1f28;
+  --surface-2: #222834;
+  --bg: #0e1219;
+  --text: #dde1e8;
+  --text-2: #a0a8b5;
+  --text-3: #727b89;
+  --border: #2c3340;
+  --accent: #6aa6ff;
+  --accent-contrast: #0e1219;
+  --danger: #e07378;
+}
+
+/* ── 画布 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: linear-gradient(158deg, color-mix(in srgb, var(--bg) 94%, #ffffff), var(--bg) 52%, color-mix(in srgb, var(--bg) 90%, var(--glass-ambient-a) 10%));
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"] body,
+html[data-scheme="dark"][data-appearance-layout="glass"] body {
+  background: linear-gradient(152deg, #131a27, var(--bg) 50%, color-mix(in srgb, var(--bg) 84%, var(--glass-ambient-c) 16%));
+}
+
+/* 环境光挂 body：挂 #root::before 会被 kit 的 .pk-appearance 伪元素规则把透明度压到 0.16。 */
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 60% at 3% -6%, color-mix(in srgb, var(--glass-ambient-a) 72%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 52% at 97% 6%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 48% 50% at 54% 112%, color-mix(in srgb, var(--glass-ambient-c) 58%, transparent), transparent 74%);
+  filter: blur(4px) saturate(1.12);
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"] body::before,
+html[data-scheme="dark"][data-appearance-layout="glass"] body::before { opacity: 0.88; }
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* ── 骨架：一张完整的卡 ───────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .app {
+  position: absolute;
+  inset: var(--glass-frame-inset);
+  height: auto;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 64%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  overflow: hidden;
+}
+
+html[data-theme="dark"][data-appearance-layout="glass"] .app,
+html[data-scheme="dark"][data-appearance-layout="glass"] .app {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 9%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 68%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+}
+
+/* 侧栏与编辑区都在卡内：去掉各自的边框、圆角和底色，只留一条分隔线。 */
+html[data-appearance-layout="glass"] :is(.library, .editor) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-appearance-layout="glass"] .library { border-right: 1px solid var(--glass-line); }
+
+/* 编辑区空态：卡内居中的欢迎卡，不是撑满整区的白板 */
+html[data-appearance-layout="glass"] #editor-empty {
+  flex: none;
+  align-self: center;
+  justify-self: center;
+  width: min(460px, calc(100% - 48px));
+  margin: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+}
+
+html[data-appearance-layout="glass"] .app.sidebar-collapsed .library { display: none; }
+
+html[data-appearance-layout="glass"] .app.grid-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }

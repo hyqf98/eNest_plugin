@@ -30,7 +30,7 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
               <Input
                 type="number" min="50" max="10000" step="1"
                 aria-label="历史容量（条）"
-                value={settings.historyLimit ?? 200}
+                value={settings.historyLimit ?? 100}
                 onChange={(e) => {
                   const next = Number(e.target.value)
                   if (Number.isFinite(next) && next >= 50 && next <= 10000) set('historyLimit', next)

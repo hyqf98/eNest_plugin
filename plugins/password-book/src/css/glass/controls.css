@@ -1,0 +1,140 @@
+/*
+ * controls.css — 搜索框、图标按钮、共享按钮的玻璃化。
+ * .pk-btn / .pk-input 的基础样式来自 pk-ui.css，这里只按玻璃层重设材质与圆角。
+ */
+
+/* ── 搜索框：半透明底 + 聚焦柔光环 ──────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-search {
+  max-width: 420px;
+  height: 32px;
+  padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .pb-search:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+
+html[data-appearance-layout="glass"] .pb-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .pb-search > svg { width: 14px; height: 14px; color: var(--text-3); flex: none; }
+
+html[data-appearance-layout="glass"] .pb-search input {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+}
+
+html[data-appearance-layout="glass"] .pb-search input::placeholder { color: var(--text-3); }
+
+/* 清空按钮原来是裸的「×」字符，换成方盒图标按钮。 */
+#root .pb-search-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--text-3);
+  border: 0;
+  border-radius: var(--glass-radius-2xs);
+  background: transparent;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+#root .pb-search-clear:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+html[data-appearance-layout="glass"] .pb-search-clear svg { display: block; }
+
+/* ── 工具条按钮 ────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-head-actions { gap: var(--glass-space-2); }
+
+#root .pb-head .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-4);
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-control-radius-sm);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-head .pk-btn:hover:not(:disabled) {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+#root .pb-head .pk-btn:active:not(:disabled) { transform: scale(0.97); }
+
+/* 主按钮：强调色实底加高光。 */
+#root .pb-head .pk-btn-primary {
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+#root .pb-head .pk-btn-primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+#root .pb-head .pk-iconbtn {
+  border-radius: var(--glass-radius-xs);
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-head .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+
+/* ── 弹层里的按钮 ──────────────────────────────────────────── */
+
+#root .pb-dialog .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-4);
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-control-radius-sm);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+}
+
+#root .pb-dialog .pk-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+#root .pb-dialog .pk-btn:active:not(:disabled) { transform: scale(0.97); }
+
+#root .pb-dialog .pk-btn-primary {
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+#root .pb-dialog .pk-btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+}
+
+#root .pb-dialog .pk-btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}

@@ -3,6 +3,7 @@
  * 数据归一化 / 排序 / 拖拽排序管线与原版逐行等价。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, MoreMenu, Dialog, DialogContent, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
 import { registerTodosMcp } from '../js/mcp.mjs'
@@ -11,10 +12,14 @@ const KEY = 'todos_v2'
 const LABELS = { all: '全部', today: '今天', important: '重要', done: '已完成', archived: '归档' }
 const EMPTY_VIEWS = { all: '暂无待办', today: '今天没有到期任务', important: '暂无重要任务', done: '暂无已完成任务', archived: '暂无归档任务' }
 
-/** 新增任务的 + 图标：与 .pk-iconbtn 的 1.8 描边同规格，不引共享包避免多一层依赖。 */
-const PLUS_HTML = {
-  __html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+/** 共享图标表之外的本地图标：六点拖拽手柄与优先级旗标。
+ *  与 pkIcon 同为 24 视图框、圆头圆角，描边 1.7。 */
+const GRIP_HTML = {
+  __html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="9.5" cy="6.5" r="1.35"/><circle cx="9.5" cy="12" r="1.35"/><circle cx="9.5" cy="17.5" r="1.35"/><circle cx="14.5" cy="6.5" r="1.35"/><circle cx="14.5" cy="12" r="1.35"/><circle cx="14.5" cy="17.5" r="1.35"/></g></svg>'
 }
+
+/** 高优先级旗标：比字符 ⚑ 在不同字体下稳定。 */
+const FLAG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5h9l-1.2 3.2L14.5 11.5H5"/></svg>'
 
 const uid = () => globalThis.crypto.randomUUID()
 const today = () => {
@@ -861,7 +866,7 @@ export function App() {
                       : tasks.filter((t) => t.list === name && !t.done && !t.archived).length
                   return (
                     <button key={name} data-list={name} className={`pk-btn pk-btn-ghost nav-item${name === list ? ' active' : ''}`} onClick={() => setList(name)}>
-                      {name}
+                      <span className="nav-name">{name}</span>
                       {count ? <span className="nav-count">{count}</span> : ''}
                     </button>
                   )
@@ -871,7 +876,10 @@ export function App() {
           <button id="new-list" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={() => {
             setListFormOpen(true)
             requestAnimationFrame(() => listNameRef.current?.focus())
-          }}>＋ 新建清单</button>
+          }}>
+            <span className="nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
+            新建清单
+          </button>
           <form id="list-form" hidden={!listFormOpen} onSubmit={submitListForm}>
             <input id="list-name" ref={listNameRef} placeholder="清单名称" maxLength={50} aria-label="新清单名称" />
             <div className="list-form-actions">
@@ -881,7 +889,10 @@ export function App() {
           </form>
           {!compactNav && <>
             <hr />
-            <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={importTasks}>导入任务</button>
+            <button id="import" className="pk-btn pk-btn-ghost" disabled={!ready} onClick={importTasks}>
+              <span className="nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('upload') }} />
+              导入任务
+            </button>
           </>}
         </nav>
         <section className="list-pane">
@@ -890,7 +901,8 @@ export function App() {
               <button ref={navToggleRef} type="button" className="pk-btn pk-btn-ghost nav-toggle"
                 aria-controls="todo-navigation" aria-expanded={!navCollapsed || navPeek}
                 aria-label={navCollapsed ? '展开清单导航' : '收起清单导航'}
-                title={navCollapsed ? '展开清单导航' : '收起清单导航'} onClick={toggleNavigation}>☰</button>
+                title={navCollapsed ? '展开清单导航' : '收起清单导航'} onClick={toggleNavigation}
+                dangerouslySetInnerHTML={{ __html: pkIcon('sidebar') }} />
               <div className="filters" id="filters" role="group" aria-label="任务筛选" hidden={!ready}>
                 {Object.entries(LABELS).map(([key, label]) => {
                   const count = countFor(key)
@@ -908,7 +920,7 @@ export function App() {
                 <button type="button" id="composer-open" className="pk-iconbtn"
                   aria-label="新增任务" title="新增任务" disabled={!ready}
                   onClick={() => { setComposerList(list === '全部清单' ? '收件箱' : list); setComposerText(''); setComposerOpen(true) }}
-                  dangerouslySetInnerHTML={PLUS_HTML} />
+                  dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
                 {quick && <MoreMenu ariaLabel="待办操作" items={[
                   { key: 'settings', label: '待办清单设置', onSelect: () => setSettingsOpen(true) },
                   { key: 'export', label: '导出任务…', disabled: !ready, onSelect: exportTasks },
@@ -953,7 +965,8 @@ export function App() {
                     tabIndex={0}
                     onContextMenu={(e) => rowMenu(t, e)}
                   >
-                    <span className="drag-handle shell-only" data-act="drag" aria-label="拖动排序" title="拖动排序">⠿</span>
+                    <span className="drag-handle shell-only" data-act="drag" aria-label="拖动排序" title="拖动排序"
+                      dangerouslySetInnerHTML={GRIP_HTML} />
                     <input
                       className="shell-only"
                       type="checkbox"
@@ -971,7 +984,7 @@ export function App() {
                       }}
                     />
                     <button className="check" data-act="done" aria-label={t.done ? '标记未完成' : '完成任务'}>
-                      {t.done ? '✓' : ''}
+                      <span className="check-mark" aria-hidden />
                     </button>
                     <div className="task-body">
                       <div className="task-title">{t.text}</div>
@@ -979,7 +992,10 @@ export function App() {
                         {compactNav && t.pinned && <span className="flag">已置顶</span>}
                         {t.due ? <span className={ds}>{dueLabel(t)}</span> : ''}
                         <span>{t.list}</span>
-                        {t.priority === 'high' ? <span className="flag">⚑ 高优先级</span> : ''}
+                        {t.priority === 'high' ? <span className="flag flag-high">
+                          <span className="flag-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: FLAG_SVG }} />
+                          高优先级
+                        </span> : ''}
                         {subAll2 ? (
                           <span className="subtask-progress">
                             <span className="subtask-mini">
@@ -997,7 +1013,7 @@ export function App() {
                     </div>
                     <div className="pk-row-actions task-actions" onClick={(e) => e.stopPropagation()}>
                       {!compactNav && <button data-act="pin" className="pk-btn pk-btn-ghost pk-btn-sm pin" aria-label={t.pinned ? '取消置顶' : '置顶'} onClick={() => toggleTaskPin(t.id)}>
-                        {t.pinned ? '★' : '☆'}
+                        <span className="pin-glyph" data-pinned={t.pinned ? 'true' : undefined} aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('pin') }} />
                       </button>}
                       <MoreMenu
                         buttonClassName="pk-btn-sm"
@@ -1133,13 +1149,14 @@ export function App() {
                   <div className="subtask" key={i}>
                     <input type="checkbox" data-sub={i} checked={s.done} aria-label="完成子任务" onChange={(e) => toggleSub(i, e.target.checked)} />
                     <span className={s.done ? 'subtask-done' : undefined}>{s.text}</span>
-                    <button data-remove-sub={i} className="pk-btn pk-btn-ghost pk-btn-sm" aria-label="删除子任务" onClick={() => removeSub(i)}>×</button>
+                    <button data-remove-sub={i} className="pk-btn pk-btn-ghost pk-btn-sm" aria-label="删除子任务" onClick={() => removeSub(i)}
+                      dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
                   </div>
                 ))}
               </div>
               <form id="subform" onSubmit={submitSub}>
                 <input className="pk-input" id="subinput" ref={subInputRef} placeholder="添加子任务" aria-label="新子任务" maxLength={300} />
-                <Button type="submit" aria-label="添加子任务">＋</Button>
+                <Button type="submit" aria-label="添加子任务" className="pk-iconbtn" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
               </form>
               <div className="detail-actions detail-actions-bottom">
                 <button id="archive-task" className="pk-btn" onClick={archiveTask}>{selectedTask.archived ? '恢复到清单' : '归档任务'}</button>

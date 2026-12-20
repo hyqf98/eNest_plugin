@@ -1,0 +1,270 @@
+/*
+ * glass/notes.css — 卡片视图里的便签卡，以及空态。
+ *
+ * 圆角同心：主卡 22 → 便签卡 10（间距 12）。
+ * 每张便签顶部一条 3px 颜色条表示分类，正文用衬线。
+ */
+
+/* ── 卡片视图 ─────────────────────────────────────────────── */
+
+/* 列表空态：收成侧栏内居中的卡，不撑满整列 */
+html[data-appearance-layout="glass"] #notes > .pk-empty-state {
+  /* #notes 是 block 容器，flex 与 margin:auto 都不起作用；
+     .pk-empty-state 自带 min-block-size:100% 会撑满整列，必须显式归零 */
+  min-block-size: 0;
+  width: min(100%, 220px);
+  margin: 24px auto;
+  padding: 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: none;
+  text-align: center;
+}
+
+html[data-appearance-layout="glass"] #notes.grid {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3);
+  align-content: start;
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 148px;
+  padding: var(--glass-space-4) var(--glass-space-3) var(--glass-space-3);
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 22%, transparent), transparent 56%),
+    color-mix(in srgb, var(--surface) 56%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 44%, transparent);
+}
+
+/* 顶部颜色条：卡片圆角 10px，条高 3px，顶部两角取 10 − 3 = 7px 才能和卡片外弧贴合。
+   7px 不在圆角阶梯里，但这是唯一能保证两条曲线平行的值，属于形状算出来的技术值。 */
+html[data-appearance-layout="glass"] #notes.grid .note-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: auto;
+  height: 3px;
+  border-radius: 7px 7px 0 0;
+  background: var(--note-color, var(--accent));
+  opacity: 0.9;
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--text) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 48%, transparent);
+  transform: translateY(-1px);
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 48%, transparent);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 26%, transparent), transparent 56%),
+    color-mix(in srgb, var(--accent) 8%, var(--surface) 60%);
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+
+/* 便签卡的标题、正文、元信息一律左对齐；grid 布局下子项会继承居中。 */
+html[data-appearance-layout="glass"] #notes.grid .note-title {
+  justify-content: flex-start;
+  font-size: var(--glass-text-base);
+  text-align: start;
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-excerpt,
+html[data-appearance-layout="glass"] #notes.grid .note-meta { text-align: start; }
+
+html[data-appearance-layout="glass"] #notes.grid .note-excerpt {
+  flex: 1;
+  margin: var(--glass-space-2) 0;
+  font-family: var(--font-serif);
+  font-size: var(--glass-text-base);
+  line-height: 1.7;
+  -webkit-line-clamp: 4;
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-meta { font-size: var(--glass-text-xs); }
+
+/* 行操作浮在卡片右上角：放右下会压住元信息行的时间。 */
+html[data-appearance-layout="glass"] #notes.grid .note-row .note-actions {
+  position: absolute;
+  right: var(--glass-space-1);
+  /* 让开顶部 3px 的颜色条，落在标题行的高度上 */
+  top: calc(3px + var(--glass-space-1));
+  padding: 2px;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-appearance-layout="glass"] #notes.grid .note-row:hover .note-actions,
+html[data-appearance-layout="glass"] #notes.grid .note-row:focus-within .note-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* .note-summary 在 grid 视图里要占满整行，否则会被 grid 的 auto 列压窄 */
+html[data-appearance-layout="glass"] #notes.grid .note-summary { width: 100%; }
+
+/* 卡片视图里的列表行不再画左缘色条，颜色已经由顶部色条表达。 */
+html[data-appearance-layout="glass"] #notes.grid .note-row::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 46px;
+  height: 46px;
+  pointer-events: none;
+  background: radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--note-color, var(--accent)) 22%, transparent), transparent 68%);
+}
+
+/* ── 空态 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] :is(#notes, .editor) > .pk-empty-state {
+  flex: 0 1 auto;
+  align-self: center;
+  justify-self: center;
+  /* 侧栏只有 268px，空态卡按容器宽度收缩，左右各留 12px。 */
+  width: min(460px, calc(100% - 24px));
+  margin: auto;
+  padding: var(--glass-space-5) var(--glass-space-6);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #fff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+}
+
+/* #notes 是普通块级滚动容器，空态靠外边距上下居中。 */
+html[data-appearance-layout="glass"] #notes > .pk-empty-state { margin-top: max(var(--glass-space-6), 18vh); }
+
+html[data-appearance-layout="glass"] .editor > .pk-empty-state {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-block-size: 0;
+}
+
+html[data-appearance-layout="glass"] .pk-empty-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* 空态里的唯一行动用主按钮，和卡片的浅底形成对比。 */
+html[data-appearance-layout="glass"] .pk-empty-state > .empty-action {
+  min-height: 32px;
+  margin-top: var(--glass-space-2);
+  padding: 0 var(--glass-space-5);
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state > .empty-action:hover:not(:disabled) {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
+    color-mix(in srgb, var(--accent) 88%, #fff 12%);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-state > .empty-action:active:not(:disabled) { transform: scale(0.95); }
+
+html[data-appearance-layout="glass"] .pk-empty-hint {
+  margin: var(--glass-space-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+
+/* 空态顶部的一片玻璃：图标放在圆形浅底里。 */
+html[data-appearance-layout="glass"] .empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--glass-space-3);
+  color: var(--glass-accent-ink);
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent), 0 6px 16px color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+html[data-appearance-layout="glass"] .empty-glyph svg { width: 22px; height: 22px; }
+
+html[data-appearance-layout="glass"] #editor-empty > .pk-btn { margin-top: var(--glass-space-3); }
+
+/* ── 预览里的复选框和项目符号 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] #preview .md-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--glass-space-2);
+}
+
+html[data-appearance-layout="glass"] #preview .md-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--accent-contrast, #fff);
+  border-radius: var(--glass-radius-3xs);
+  background: var(--accent);
+  transform: translateY(-1px);
+}
+
+html[data-appearance-layout="glass"] #preview .md-check svg { width: 11px; height: 11px; }
+
+html[data-appearance-layout="glass"] #preview .md-check-empty {
+  color: inherit;
+  border: 1.5px solid var(--text-3);
+  background: transparent;
+}
+
+html[data-appearance-layout="glass"] #preview .md-bullet {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.62em;
+  border-radius: 50%;
+  background: var(--text-3);
+  transform: translateX(-3px);
+}
+
+/* 读取中的提示不用卡片，只是一行文字。 */
+html[data-appearance-layout="glass"] .pk-empty-state[role="status"] {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

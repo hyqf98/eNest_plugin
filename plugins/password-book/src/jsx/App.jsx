@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
-import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
+import { Button, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import * as store from '../js/store.js'
@@ -223,7 +223,7 @@ export function App() {
           {Icon.search(14)}
           <input ref={searchRef} type="search" value={keyword} onChange={e => setKeyword(e.target.value)}
             placeholder="搜索标题 / 站点 / 用户名 / 标签" aria-label="搜索条目" />
-          {keyword && <button type="button" className="pb-search-clear" aria-label="清空搜索" onClick={() => setKeyword('')}>×</button>}
+          {keyword && <button type="button" className="pb-search-clear" aria-label="清空搜索" onClick={() => setKeyword('')}>{Icon.close(12)}</button>}
         </div>
         {!quick && (
           <div className="pb-head-actions">
@@ -252,12 +252,17 @@ export function App() {
               </div>
             ) : entries.length === 0 ? (
               <div className="pk-empty-state">
+                <span className="pb-empty-glyph" aria-hidden="true">{Icon.lock(22)}</span>
                 <p className="pk-empty-title">还没有密码</p>
                 <p className="pk-empty-hint">{quick ? '在大窗里新建第一条记录。' : '密码用主密钥加密，随插件数据同步。'}</p>
                 {!quick && <Button variant="primary" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建第一条</Button>}
               </div>
             ) : filtered.length === 0 ? (
-              <div className="pk-empty-state"><p className="pk-empty-title">没有匹配</p><p className="pk-empty-hint">换个关键词或标签。</p></div>
+              <div className="pk-empty-state">
+                <span className="pb-empty-glyph" aria-hidden="true">{Icon.search(22)}</span>
+                <p className="pk-empty-title">没有匹配</p>
+                <p className="pk-empty-hint">换个关键词或标签。</p>
+              </div>
             ) : quick ? (
               <EntryList entries={filtered} selectedId={filtered[quickIndex]?.id}
                 onActivate={copyPassword} onHoverIndex={setQuickIndex} />
@@ -309,6 +314,7 @@ export function App() {
           </SettingsFrame>
 
           <Dialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open) setDeleteTarget(null) }}>
+            <DialogOverlay />
             <DialogContent className="pb-dialog" aria-label="删除条目">
               <DialogTitle>删除条目</DialogTitle>
               <DialogDescription>将删除「{deleteTarget?.title}」及其加密密码，不可撤销。</DialogDescription>

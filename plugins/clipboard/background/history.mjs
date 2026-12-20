@@ -3,6 +3,9 @@ const DOCUMENT = 'clipboard.history.v2'
 const DOCUMENT_VERSION = 3
 const PREFERENCES_DOCUMENT = 'clipboard.preferences.v1'
 const LEGACY_SOURCE = 'clipboard-history-v1'
+/** 历史容量默认 100 条；旧版默认 200，从未改过容量的用户在加载时一次性迁到 100。 */
+const DEFAULT_HISTORY_LIMIT = 100
+const LEGACY_DEFAULT_HISTORY_LIMIT = 200
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 const encoder = new TextEncoder()
@@ -28,11 +31,16 @@ function publicEntry(entry) {
 function preferences(value = {}) {
   return {
     monitoring: value.monitoring !== false,
-    historyLimit: Math.max(50, Math.min(10000, Number(value.historyLimit) || 200)),
+    historyLimit: Math.max(50, Math.min(10000, Number(value.historyLimit) || DEFAULT_HISTORY_LIMIT)),
     retentionDays: Math.max(0, Math.min(3650, Number(value.retentionDays) || 0)),
     recordSource: value.recordSource !== false,
     excludedApps: String(value.excludedApps || '').split(/[\n,，]/).map(value => value.trim().toLowerCase()).filter(Boolean)
   }
+}
+
+/** 偏好文档里是否仍是旧版默认容量，且用户从未手动改过。 */
+function usesLegacyDefaultLimit(value) {
+  return Number(value?.historyLimit) === LEGACY_DEFAULT_HISTORY_LIMIT
 }
 
 function validateEntry(value) {
@@ -76,10 +84,13 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
      Legacy host settings (written while contributes.settings still existed) migrate once on first load. */
   async function loadPreferences() {
     const stored = await host.private.readDocument(PREFERENCES_DOCUMENT)
-    if (stored !== null && stored !== undefined) return preferences(stored)
-    const legacy = preferences(await host.settings.get())
-    await host.private.writeDocument(PREFERENCES_DOCUMENT, legacy)
-    return legacy
+    const source = stored !== null && stored !== undefined ? stored : await host.settings.get()
+    const next = preferences(source)
+    // 旧默认值迁移：容量仍是旧默认 200 时改成 100 并写回；用户手动设的其它数值原样保留。
+    const legacyDefault = usesLegacyDefaultLimit(source)
+    if (legacyDefault) next.historyLimit = DEFAULT_HISTORY_LIMIT
+    if (legacyDefault || source !== stored) await host.private.writeDocument(PREFERENCES_DOCUMENT, next)
+    return next
   }
 
   async function writePreferences(next) {
@@ -137,6 +148,10 @@ export function createClipboardHistory(host, { now = Date.now, uuid = () => cryp
           await documentWrite(imported, { token: legacy.token, complete: true })
         } else await documentWrite([])
       }
+      // 容量下调（含旧默认 200 → 100 的迁移）在加载时对存量记录立即生效，不等下一次复制才裁剪。
+      // 旧数据不保证按时间倒序存放，先排序再裁，和查询用的顺序一致。
+      const trimmed = trim([...entries].sort((a, b) => b.ts - a.ts), currentPreferences)
+      if (trimmed.length !== entries.length) await commit(trimmed)
       loaded = true
     })().catch(error => {
       // 加载/迁移失败会把「读不出历史」呈现成「没有历史」，Quick 冷启动等无 UI 场景没有任何提示；

@@ -1,0 +1,69 @@
+/*
+ * canvas.css — 画布环境光与基础令牌回退。
+ * 宿主用内联样式注入 --accent / --surface / --text；浏览器直开预览时宿主不在，
+ * color-mix 会整体失效，所以这里补一份本地回退。内联样式优先级更高，真实环境里宿主值必然胜出。
+ */
+
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --font: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  /* 卡片要够透，环境光才透得出来；78% 会把光全盖住。 */
+  --glass-surface-1: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #a8b0bc;
+  --text-3: #8a93a0;
+  --border: #333845;
+  --line: #333845;
+  --glass-surface-1: color-mix(in srgb, var(--surface, #1b2029) 58%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #1b2029) 80%, transparent);
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+/* 环境光挂在 body::before 上，不占 #root::before。
+   useAppearanceLayout 会给 #root 加 .pk-appearance，kit 的伪元素规则把 opacity 压到 0.16，
+   抢同一个伪元素会输。body 在层叠最底层，卡片半透明时正好透出光斑。 */
+html[data-appearance-layout="glass"] body {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 48% 62% at 4% 0%, color-mix(in srgb, var(--glass-ambient-a) 92%, transparent), transparent 70%),
+    radial-gradient(ellipse 42% 54% at 96% 6%, color-mix(in srgb, var(--glass-ambient-b) 84%, transparent), transparent 72%),
+    radial-gradient(ellipse 48% 52% at 56% 112%, color-mix(in srgb, var(--glass-ambient-c) 72%, transparent), transparent 74%);
+  filter: blur(2px) saturate(1.15);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before { opacity: 0.86; }
+
+/* 应用层抬到环境光之上。 */
+html[data-appearance-layout="glass"] .pb-app {
+  position: relative;
+  z-index: 1;
+}

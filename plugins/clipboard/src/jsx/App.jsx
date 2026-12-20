@@ -15,7 +15,7 @@ const esc = PluginKit.escape
 const BACKGROUND_PREF_KEYS = ['monitoring', 'historyLimit', 'retentionDays']
 /** recordSource / excludedApps 已没有设置界面，但仍随列表一起保存：
  *  推送偏好是整份替换，缺键会把用户已有的排除应用清空。 */
-const DEFAULT_SETTINGS = { monitoring: true, historyLimit: 200, retentionDays: 0, recordSource: true, excludedApps: '' }
+const DEFAULT_SETTINGS = { monitoring: true, historyLimit: 100, retentionDays: 0, recordSource: true, excludedApps: '' }
 /** 行尾删除图标：共享图标表的垃圾桶，渲染为 .pk-iconbtn 的 SVG 子节点。 */
 const TRASH_HTML = { __html: pkIcon('trash') }
 
@@ -417,6 +417,21 @@ export function App() {
           return
         }
       }
+      // 小窗每次呼出都回到最新一条：上一次呼出里的上下键选择、滚动位置和搜索词都不跨呼出保留。
+      // 主窗口与独立窗口的 enter 只是切回前台，搜索到一半的状态要留着，不重置。
+      if ((event.mode || modeRef.current) === 'quick') {
+        // 先清空选中项再拉取：refresh 默认保留仍然存在的旧选中项，清空后它会落到首行。
+        // 搜索框文字由宿主拥有，呼出时不一定被清掉，所以这里主动清一次，保证首行就是最新记录。
+        setQuery(''); setType('all')
+        if (searchRef.current) searchRef.current.value = ''
+        kit.setQuery('')
+        setCurrent('')
+        touched.current = true
+        if (listRef.current) listRef.current.scrollTop = 0
+        void refreshRef.current(false, { query: '', type: 'all' })
+        void run(capabilities)
+        return
+      }
       void refreshRef.current()
       void run(capabilities)
     })
@@ -433,7 +448,8 @@ export function App() {
       if (!alive) return
       const view = await kit.load('clipboard.view.v2', {})
       if (!alive) return
-      const restored = touched.current ? null : { query: view.query || '', type: view.type || 'all' }
+      // 小窗不恢复上次的视图：每次呼出都从最新一条、无筛选开始。
+      const restored = touched.current || kit.mode === 'quick' ? null : { query: view.query || '', type: view.type || 'all' }
       if (restored) {
         setQuery(restored.query)
         setType(restored.type)
@@ -445,7 +461,7 @@ export function App() {
       setMonitoring(kit.settings.monitoring !== false)
       await refreshRef.current(false, restored ?? {})
       requestAnimationFrame(() => {
-        if (listRef.current) listRef.current.scrollTop = view.scroll || 0
+        if (listRef.current) listRef.current.scrollTop = restored ? view.scroll || 0 : 0
       })
       await capabilities()
     })
@@ -546,7 +562,7 @@ export function App() {
           className="filter-search shell-only"
           ref={searchRef}
           type="search"
-          placeholder="搜索历史"
+          placeholder="搜索内容、文件或来源应用"
           aria-label="搜索内容、文件或来源应用"
           onInput={(event) => {
             kitRef.current?.setQuery(event.target.value)

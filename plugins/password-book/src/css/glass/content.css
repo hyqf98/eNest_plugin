@@ -1,0 +1,385 @@
+/*
+ * content.css — 列表行、详情抽屉、锁屏、空态。
+ * 列表行是密码本的主要交互面：悬停轻浮起，选中用强调底加左侧光条。
+ */
+
+/* ── 列表容器 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-list { gap: 1px; }
+
+/* 圆角必须带 #root：kit 的 `.pk-appearance :is(button:not(:where(...)))` 特异性是 (0,5,0)，
+   且 --appearance-control-radius 在独立预览时为空，会把 button 的圆角清成 0。 */
+#root .pb-row {
+  position: relative;
+  min-height: 44px;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+/* 悬停：轻微浮起，加一层柔光。 */
+#root .pb-row:hover {
+  border-color: var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 5%, transparent);
+  transform: translateY(-1px);
+}
+
+/* 选中：强调底 + 左侧光条。光条用伪元素画，不占布局宽度。 */
+#root .pb-row.active {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+#root .pb-row.active::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 18px;
+  border-radius: var(--glass-radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+  transform: translateY(-50%);
+}
+
+#root .pb-row:active:not(:disabled) { transform: translateY(0) scale(0.995); }
+
+#root .pb-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* 头像圆标：柔和渐变，不再是一个灰圆。 */
+html[data-appearance-layout="glass"] .pb-row-avatar {
+  width: 30px;
+  height: 30px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--glass-line));
+  border-radius: var(--glass-radius-xs);
+  background:
+    radial-gradient(circle at 30% 24%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%),
+    color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--glass-accent-ink);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pb-row-title {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pb-row-sub {
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-family: var(--pb-mono);
+  font-size: var(--glass-text-xs);
+}
+
+/* 右侧标签组跟紧强度点，不铺开占满剩余宽度。 */
+html[data-appearance-layout="glass"] .pb-row-side {
+  flex: none;
+  gap: var(--glass-space-2);
+  margin-left: auto;
+}
+
+html[data-appearance-layout="glass"] .pb-row-tags {
+  flex: none;
+  gap: var(--glass-space-1);
+  justify-content: flex-end;
+}
+
+/* 行内标签：极浅底、无边框，和顶部的筛选芯片区分开。 */
+html[data-appearance-layout="glass"] .pb-chip-xs {
+  padding: 1px var(--glass-space-2);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  font-size: var(--glass-text-xs);
+}
+
+/* 表单里的标签选择器：可点的芯片，选中态用强调色。 */
+#root .pb-chip-xs.pick {
+  min-height: 24px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  color: var(--text-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-chip-xs.pick:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+}
+
+#root .pb-chip-xs.pick.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--glass-row-selected);
+  font-weight: var(--glass-weight-semibold);
+}
+
+#root .pb-chip-xs.pick:active:not(:disabled) { transform: scale(0.96); }
+
+/* 强度圆点加一圈柔光，弱中强三色更好认。 */
+html[data-appearance-layout="glass"] .pb-dot { width: 6px; height: 6px; }
+html[data-appearance-layout="glass"] .pb-dot.strength-weak { background: var(--danger); box-shadow: 0 0 6px color-mix(in srgb, var(--danger) 55%, transparent); }
+html[data-appearance-layout="glass"] .pb-dot.strength-fair { background: var(--pb-warn); box-shadow: 0 0 6px color-mix(in srgb, var(--pb-warn) 55%, transparent); }
+html[data-appearance-layout="glass"] .pb-dot.strength-strong { background: var(--ok); box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 55%, transparent); }
+
+/* ── 空态：收成 460px 居中欢迎卡 ────────────────────────────── */
+
+/* 图标出口统一包一层 span，这里让它按行内尺寸对齐，不撑高所在行。 */
+html[data-appearance-layout="glass"] .pb-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.16em;
+}
+
+html[data-appearance-layout="glass"] .pb-icon svg { display: block; }
+
+html[data-appearance-layout="glass"] .pb-list-pane > .pk-empty-state {
+  width: min(460px, calc(100% - var(--glass-space-6) * 2));
+  min-block-size: 0;
+  margin: auto;
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+}
+
+/* 空态图标：圆角方块加柔光，和锁屏的图标同一语言。 */
+html[data-appearance-layout="glass"] .pb-empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: var(--glass-space-1);
+  color: var(--glass-accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: var(--glass-radius-md);
+  background:
+    radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .pb-empty-glyph svg { width: 22px; height: 22px; }
+
+html[data-appearance-layout="glass"] .pk-empty-title {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-empty-hint {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+}
+
+#root .pk-empty-state > .pk-btn:not(:disabled) {
+  min-height: var(--glass-control-lg);
+  margin-top: var(--glass-space-2);
+  padding: 0 var(--glass-space-5);
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+/* ── 详情抽屉：卡内的二级表面，和列表之间用一条分隔线 ─────────── */
+
+html[data-appearance-layout="glass"] .pb-drawer {
+  width: min(320px, 40%);
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface) 34%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+html[data-appearance-layout="glass"] .pb-drawer-head {
+  align-items: center;
+  padding: var(--glass-space-4) var(--glass-space-4) var(--glass-space-3);
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pb-drawer-title h2 {
+  color: var(--text);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.35;
+}
+
+html[data-appearance-layout="glass"] .pb-drawer-tags { gap: var(--glass-space-1); }
+
+html[data-appearance-layout="glass"] .pb-drawer-body { padding: var(--glass-space-1) var(--glass-space-4); }
+
+/* 字段行：标签 64px，值自动伸缩，操作按钮靠右。 */
+html[data-appearance-layout="glass"] .pb-field {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-3) 0;
+  border-bottom: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .pb-field-label {
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .pb-field-value {
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  line-height: 1.5;
+}
+
+/* 等宽值用固定字距，密码遮罩显示与切换明文时宽度不跳。 */
+html[data-appearance-layout="glass"] .pb-field-value.mono {
+  font-family: var(--pb-mono);
+  font-size: var(--glass-text-base);
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-appearance-layout="glass"] .pb-field-actions { gap: 2px; }
+
+#root .pb-field-actions .pk-iconbtn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--glass-radius-2xs);
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-field-actions .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+
+html[data-appearance-layout="glass"] .pb-drawer-foot {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3) var(--glass-space-4);
+  border-top: 1px solid var(--glass-line);
+}
+
+#root .pb-drawer-foot .pk-btn {
+  flex: 1;
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-line-strong);
+  border-radius: var(--glass-control-radius-sm);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+}
+
+#root .pb-drawer-foot .pk-btn:active:not(:disabled) { transform: scale(0.97); }
+
+#root .pb-drawer-foot .pk-btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+}
+
+#root .pb-drawer-foot .pk-btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+/* ── 锁屏 ──────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-locked { background: transparent; }
+
+html[data-appearance-layout="glass"] .pb-lock-card {
+  width: min(360px, calc(100% - 40px));
+  padding: var(--glass-space-6);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 16%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .pb-lock-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--glass-accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-radius: var(--glass-radius-md);
+  background:
+    radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    var(--glass-row-selected);
+}
+
+html[data-appearance-layout="glass"] .pb-lock-icon svg { width: 22px; height: 22px; }
+
+html[data-appearance-layout="glass"] .pb-lock-card h1 {
+  color: var(--text);
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pb-lock-card p {
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  line-height: 1.6;
+}
+
+/* 锁屏输入框与工具条搜索框同一套材质。 */
+#root .pb-lock-card input {
+  min-height: 34px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+#root .pb-lock-card input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+#root .pb-lock-card .pk-btn {
+  align-self: stretch;
+  min-height: 34px;
+  color: var(--accent-contrast, #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  border-radius: var(--glass-control-radius);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+#root .pb-lock-card .pk-btn:active:not(:disabled) { transform: scale(0.98); }

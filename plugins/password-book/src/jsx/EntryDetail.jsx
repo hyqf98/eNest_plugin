@@ -74,7 +74,7 @@ export function EntryDrawer({ entry, onClose, onEdit, onDelete, onCopy, toast })
           </>
         }>{revealed ? secret : MASK}</Field>
         <Field label="备注">{entry.notes || '—'}</Field>
-        <Field label="更新时间" mono>{relTime(entry.updatedAt)}</Field>
+        <Field label="更新时间">{relTime(entry.updatedAt)}</Field>
       </div>
       <footer className="pb-drawer-foot">
         <Button onClick={() => onEdit(entry)}>{Icon.edit(13)} 编辑</Button>

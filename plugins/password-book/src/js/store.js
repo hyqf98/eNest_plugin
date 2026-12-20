@@ -78,12 +78,12 @@ function demoState() {
     { id: 'tag_test', name: '测试' }, { id: 'tag_work', name: '工作' },
   ]
   const rows = [
-    { title: '代码仓库', site: 'github.com', username: 'hiJu', tags: ['tag_dev'], strength: 'strong' },
-    { title: '测试环境数据库', site: '10.0.0.12:5432', username: 'dev_ro', tags: ['tag_dev', 'tag_test'], strength: 'fair' },
-    { title: '预发环境后台', site: 'staging.example.org', username: 'admin', tags: ['tag_test'], strength: 'strong' },
-    { title: '生产控制台', site: 'console.example.org', username: 'ops', tags: ['tag_work'], strength: 'strong' },
-    { title: '项目看板', site: 'board.example.org', username: 'hiJu', tags: ['tag_work'], strength: 'fair' },
-    { title: '设计协作', site: 'figma.com', username: 'hiJu', tags: ['tag_web'], strength: 'fair' },
+    { title: '代码仓库', site: 'github.com', username: 'hiJu', tags: ['开发'], strength: 'strong' },
+    { title: '测试环境数据库', site: '10.0.0.12:5432', username: 'dev_ro', tags: ['开发', '测试'], strength: 'fair' },
+    { title: '预发环境后台', site: 'staging.example.org', username: 'admin', tags: ['测试'], strength: 'strong' },
+    { title: '生产控制台', site: 'console.example.org', username: 'ops', tags: ['工作'], strength: 'strong' },
+    { title: '项目看板', site: 'board.example.org', username: 'hiJu', tags: ['工作'], strength: 'fair' },
+    { title: '设计协作', site: 'figma.com', username: 'hiJu', tags: ['网站'], strength: 'fair' },
   ]
   return {
     tags,

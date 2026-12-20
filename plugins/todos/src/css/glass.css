@@ -1,0 +1,974 @@
+/*
+ * glass.css — 待办清单的玻璃拟态布局层。
+ * 材质、圆角、字重、字号的令牌与 .glass-* 类来自共享层，这里只写待办的骨架：
+ * 画布环境光 → 清单导航卡 + 列表卡 → 卡内的行、勾选框、筛选条、详情区。
+ */
+
+/* ── 本地回退令牌 ────────────────────────────────────────────
+ * 宿主用内联样式注入 --accent / --surface / --text；浏览器直开预览时宿主不在，
+ * 共享层的 color-mix 会整体失效。这里给一份默认值，内联样式永远压过它。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --appearance-control-radius: var(--glass-control-radius);
+  --pk-radius: var(--glass-control-radius);
+  --pk-control-radius: var(--glass-control-radius-sm);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --line: #333845;
+}
+
+/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+/* 环境光挂 body：kit 会给 #root::before 乘上 appearance-bg-wash，透明度被压到 0.16。 */
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% 0%, color-mix(in srgb, var(--glass-ambient-a) 62%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 52%, transparent), transparent 72%),
+    radial-gradient(ellipse 44% 48% at 58% 108%, color-mix(in srgb, var(--glass-ambient-c) 40%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before {
+  opacity: 0.82;
+}
+
+/* 深色下描边与文字对比度要单独抬：共享层的深色变量按 --surface 派生，
+   侧栏标签、筛选条描边这类小元素会糊成一片。 */
+html[data-appearance-layout="glass"][data-theme="dark"] .eyebrow {
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .filters {
+  border-color: color-mix(in srgb, #fff 12%, transparent);
+  background: color-mix(in srgb, #fff 6%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .filters .pk-btn {
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .filters button.active {
+  border-color: color-mix(in srgb, #fff 16%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #fff 16%, transparent), transparent 58%),
+    color-mix(in srgb, var(--surface, #1b2029) 92%, transparent);
+  color: var(--text, #d6dae2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .filters .f-count {
+  background: color-mix(in srgb, #fff 10%, transparent);
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .task:hover {
+  background: color-mix(in srgb, #fff 6%, transparent);
+  border-color: color-mix(in srgb, #fff 10%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .task.selected {
+  background:
+    linear-gradient(120deg, color-mix(in srgb, #fff 10%, transparent), transparent 62%),
+    color-mix(in srgb, var(--accent, #6aa6ff) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #6aa6ff) 34%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] #root .task .check {
+  border-color: color-mix(in srgb, #fff 34%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .progress-track {
+  background: color-mix(in srgb, #fff 10%, transparent);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] #root .detail > .pk-empty-state,
+html[data-appearance-layout="glass"][data-theme="dark"] #root #tasks > .pk-empty-state {
+  background: color-mix(in srgb, var(--surface, #1b2029) 62%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ── 三栏骨架：四周留 12px，每栏各是一张卡 ───────────────────── */
+
+html[data-appearance-layout="glass"] .workspace {
+  gap: var(--glass-frame-gap);
+  padding: 0 var(--glass-frame-inset) var(--glass-frame-inset);
+  box-sizing: border-box;
+}
+
+/* 顶栏不做卡，只留一条与卡对齐的标题行。固定 50px 与其他插件对齐。 */
+html[data-appearance-layout="glass"] header {
+  box-sizing: border-box;
+  height: var(--glass-toolbar-h);
+  padding: 8px var(--glass-frame-inset);
+  border-bottom: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] header .search {
+  flex: 0 1 240px;
+  width: 240px;
+  height: 34px;
+  padding: 0 11px 0 32px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3af' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") 11px center / 14px 14px no-repeat,
+    var(--glass-field-bg);
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] header .search:hover {
+  border-color: var(--glass-field-border-hover);
+  background-color: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] header .search:focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background-color: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* ── 清单导航：贴左边缘的完整导航卡 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] nav.list-navigation {
+  padding: 12px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(168deg, color-mix(in srgb, #fff 22%, transparent), transparent 52%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 浮出态（收起后悬停展开）沿用同一张卡，但要盖住列表。 */
+html[data-appearance-layout="glass"] .workspace.sidebar-collapsed .list-navigation[data-peek="true"],
+html[data-appearance-layout="glass"] .workspace[data-nav-compact="true"]:not(.sidebar-collapsed) .list-navigation {
+  background:
+    linear-gradient(168deg, color-mix(in srgb, #fff 22%, transparent), transparent 52%),
+    var(--glass-surface-strong);
+}
+
+html[data-appearance-layout="glass"] .eyebrow {
+  padding: 2px 8px 6px;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-item {
+  min-height: var(--glass-nav-h);
+  margin: 1px 0;
+  padding: 4px 8px;
+  border-radius: var(--glass-radius-xs);
+  color: var(--text-2);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+}
+
+/* 名字吃掉剩余宽度并允许省略；计数靠右。不写 nowrap 的话「收件箱」会被挤成两行。 */
+html[data-appearance-layout="glass"] nav.list-navigation .nav-item .nav-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-count {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text, #252a32) 6%, transparent);
+  border-color: transparent;
+  color: var(--text, #252a32);
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-item.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 22%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #fff 30%, transparent), transparent 54%),
+    var(--glass-row-selected);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent, #3579dd) 9%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  text-align: center;
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation .nav-item.active .nav-count {
+  background: color-mix(in srgb, var(--accent, #3579dd) 16%, transparent);
+  color: var(--glass-accent-ink);
+}
+
+html[data-appearance-layout="glass"] nav.list-navigation hr {
+  margin: 10px 6px;
+  border-top-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] #new-list,
+html[data-appearance-layout="glass"] #import {
+  min-height: var(--glass-control-lg);
+  margin: 1px 0;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .nav-glyph,
+html[data-appearance-layout="glass"] .flag-glyph,
+html[data-appearance-layout="glass"] .pin-glyph {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+html[data-appearance-layout="glass"] .nav-glyph svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .pin-glyph svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 置顶后的图标用强调色填充，一眼能看出这条任务被钉住了。 */
+html[data-appearance-layout="glass"] .pin-glyph[data-pinned="true"] svg {
+  fill: color-mix(in srgb, var(--accent, #3579dd) 24%, transparent);
+}
+
+html[data-appearance-layout="glass"] .flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--danger, #b44c50);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .flag-glyph svg {
+  width: 11px;
+  height: 11px;
+}
+
+html[data-appearance-layout="glass"] .drag-handle svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* ── 主区：一张完整的玻璃卡 ────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .list-pane {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ── 筛选条：卡内的一条分段控件 ─────────────────────────────── */
+
+html[data-appearance-layout="glass"] .list-filters {
+  padding: 10px 12px 8px;
+  border-bottom: 0;
+}
+
+html[data-appearance-layout="glass"] .filters {
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
+}
+
+html[data-appearance-layout="glass"] .filters .pk-btn {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: calc(var(--glass-radius-sm) - 2px);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .filters .pk-btn:hover:not(:disabled) {
+  color: var(--text, #252a32);
+  background: color-mix(in srgb, var(--text, #252a32) 6%, transparent);
+  border-color: transparent;
+}
+
+html[data-appearance-layout="glass"] .filters button.active {
+  color: var(--text, #252a32);
+  border-color: color-mix(in srgb, #fff 60%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #fff 78%, transparent), transparent 58%),
+    color-mix(in srgb, var(--surface, #fff) 92%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text, #252a32) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 80%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .filters .f-count {
+  padding: 0 5px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  line-height: 16px;
+}
+
+html[data-appearance-layout="glass"] .filters button.active .f-count {
+  background: color-mix(in srgb, var(--accent, #3579dd) 14%, transparent);
+  color: var(--glass-accent-ink);
+}
+
+/* ── 任务行 ──────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #tasks {
+  padding: 2px 10px 6px;
+}
+
+html[data-appearance-layout="glass"] .task {
+  margin: 1px 0;
+  padding: 9px 10px;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--glass-radius-sm);
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .task:hover {
+  background: color-mix(in srgb, var(--text, #252a32) 4.5%, transparent);
+  border-color: var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .task.selected {
+  background:
+    linear-gradient(120deg, color-mix(in srgb, #fff 20%, transparent), transparent 62%),
+    var(--glass-row-selected);
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 22%, transparent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent, #3579dd) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] .task.dragging {
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-line-strong);
+  box-shadow: var(--glass-shadow), 0 12px 26px color-mix(in srgb, var(--text, #252a32) 14%, transparent);
+}
+
+/* iOS 风格勾选框：未选中是细描边圆圈，选中是实心圆加白勾，带过渡。 */
+html[data-appearance-layout="glass"] #root .task .check {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  border: 1.5px solid color-mix(in srgb, var(--text-3) 55%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] #root .task .check:hover:not(:disabled) {
+  border-color: var(--accent, #3579dd);
+  background: color-mix(in srgb, var(--accent, #3579dd) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] #root .task .check:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+html[data-appearance-layout="glass"] #root .task.done .check {
+  border-color: var(--accent, #3579dd);
+  background: var(--accent, #3579dd);
+  color: #fff;
+}
+
+/* 对勾用 SVG 画，不用字符：字符对勾的粗细和位置在不同字体下都会漂。 */
+html[data-appearance-layout="glass"] #root .task .check::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: center;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 120ms ease, transform 120ms cubic-bezier(.18, .9, .24, 1.34);
+}
+
+html[data-appearance-layout="glass"] #root .task.done .check::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-appearance-layout="glass"] .task .pk-row-actions [data-act="pin"] svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[data-appearance-layout="glass"] .task .drag-handle {
+  padding: 4px 2px;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .task .drag-handle svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .task:hover .drag-handle,
+html[data-appearance-layout="glass"] .task:focus-within .drag-handle {
+  opacity: 0.55;
+}
+
+html[data-appearance-layout="glass"] .task.done .task-title {
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .task-title {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+  line-height: 1.5;
+  transition: color 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .task.selected .task-title {
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] .meta {
+  gap: 8px;
+  margin-top: 2px;
+  font-size: var(--glass-text-xs);
+  color: var(--text-3);
+}
+
+/* 行内多选框：默认隐形，悬停或选中时出现。批量操作不是主路径，不该一直占位。
+   用 appearance:none 自绘成小圆点，和左边的圆形勾选框同族；原生方框会在悬停时
+   露出一个直角方块，和整页的圆角语言冲突。 */
+html[data-appearance-layout="glass"] #root .task > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  min-width: 14px;
+  margin: 0 0 0 1px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-3) 48%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 140ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+html[data-appearance-layout="glass"] #root .task:hover > input[type="checkbox"],
+html[data-appearance-layout="glass"] #root .task > input[type="checkbox"]:checked,
+html[data-appearance-layout="glass"] #root .task > input[type="checkbox"]:focus-visible {
+  opacity: 1;
+}
+
+html[data-appearance-layout="glass"] #root .task > input[type="checkbox"]:checked {
+  border-color: var(--accent, #3579dd);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / 9px 9px no-repeat,
+    var(--accent, #3579dd);
+}
+
+/* ── 底栏：撤销 + 今日完成度 ───────────────────────────────── */
+
+html[data-appearance-layout="glass"] footer {
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--glass-line);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"] .progress-track {
+  height: 4px;
+  background: color-mix(in srgb, var(--text, #252a32) 8%, transparent);
+}
+
+html[data-appearance-layout="glass"] .progress-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #3579dd) 78%, #fff 22%), var(--accent, #3579dd));
+}
+
+html[data-appearance-layout="glass"] .progress-label b {
+  color: var(--text-2);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .batch {
+  padding: 6px 12px;
+  border-top: 1px solid var(--glass-line);
+}
+
+/* ── 详情区：卡内分区，用分隔线与列表分开 ───────────────────── */
+
+/* 右栏独立成卡，和中间列表卡等高等宽。空态时也是这张卡，不露出画布。 */
+html[data-appearance-layout="glass"] #root > .workspace > .detail {
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(165deg, color-mix(in srgb, #fff 16%, transparent), transparent 50%),
+    var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"] .detail {
+  padding: 16px;
+  background: transparent;
+}
+
+/* 详情空态：和列表空态同一张欢迎卡的规格，收窄居中。 */
+html[data-appearance-layout="glass"] #root .detail > .pk-empty-state {
+  width: min(360px, calc(100% - 32px));
+  flex: 0 0 auto;
+  min-block-size: 0;
+  block-size: auto;
+  align-self: center;
+  margin: auto;
+  padding: 22px 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #1d2126) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+html[data-appearance-layout="glass"] #root .detail {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-appearance-layout="glass"] #root .detail > .pk-empty-state .pk-empty-title {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--text, #252a32);
+}
+
+html[data-appearance-layout="glass"] #root .detail > .pk-empty-state .pk-empty-hint {
+  margin-top: 2px;
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .detail h2 {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+html[data-appearance-layout="glass"] .detail label {
+  gap: 4px;
+  margin: 10px 0;
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+/* #root 前缀压过 kit 的通配圆角规则（特异性 0,5,2），并显式写透明描边：
+   border:0 会让浏览器退回 currentColor，等于凭空多一圈。 */
+html[data-appearance-layout="glass"] #root .detail input,
+html[data-appearance-layout="glass"] #root .detail textarea,
+html[data-appearance-layout="glass"] #root .detail select {
+  min-height: var(--glass-control-lg);
+  padding: 5px 10px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background-color: var(--glass-field-bg);
+  color: var(--text, #252a32);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] #root .detail input:hover,
+html[data-appearance-layout="glass"] #root .detail textarea:hover,
+html[data-appearance-layout="glass"] #root .detail select:hover {
+  border-color: var(--glass-field-border-hover);
+  background-color: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] #root .detail input:focus,
+html[data-appearance-layout="glass"] #root .detail input:focus-visible,
+html[data-appearance-layout="glass"] #root .detail textarea:focus,
+html[data-appearance-layout="glass"] #root .detail textarea:focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background-color: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+/* 清单与优先级下拉被 kit 升级成 .pk-select-trigger，和输入框同规格。 */
+html[data-appearance-layout="glass"] #root .detail .pk-select-trigger {
+  min-height: var(--glass-control-lg);
+  padding: 5px 10px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background-color: var(--glass-field-bg);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .subtask {
+  margin: 2px 0;
+  padding: 4px 6px;
+  border-radius: var(--glass-radius-xs);
+}
+
+html[data-appearance-layout="glass"] .subtask:hover {
+  background: color-mix(in srgb, var(--text, #252a32) 4%, transparent);
+}
+
+/* 子任务勾选框：和列表同族的细描边圆，选中实心。 */
+html[data-appearance-layout="glass"] #root .subtask input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  min-width: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-3) 52%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+html[data-appearance-layout="glass"] #root .subtask input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--accent, #3579dd);
+}
+
+html[data-appearance-layout="glass"] #root .subtask input[type="checkbox"]:checked {
+  border-color: var(--accent, #3579dd);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7'/%3E%3C/svg%3E") center / 10px 10px no-repeat,
+    var(--accent, #3579dd);
+}
+
+html[data-appearance-layout="glass"] #root .subtask [data-remove-sub] {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] #root .subtask [data-remove-sub] svg,
+html[data-appearance-layout="glass"] #root #subform .pk-iconbtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+html[data-appearance-layout="glass"] .subtask-done {
+  color: var(--text-3);
+}
+
+/* ── 空态：收成 460px 的居中欢迎卡 ─────────────────────────── */
+
+html[data-appearance-layout="glass"] #root #tasks > .pk-empty-state {
+  width: min(460px, calc(100% - 32px));
+  flex: 0 0 auto;
+  min-block-size: 0;
+  block-size: auto;
+  align-self: center;
+  margin: auto;
+  padding: 26px 22px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #1d2126) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+html[data-appearance-layout="glass"] #root #tasks > .pk-empty-state .pk-empty-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--text, #252a32);
+}
+
+html[data-appearance-layout="glass"] #root #tasks > .pk-empty-state .pk-empty-hint {
+  margin-top: 2px;
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+/* #tasks 是滚动容器，空态要在这里居中。 */
+html[data-appearance-layout="glass"] #root #tasks:has(> .pk-empty-state:only-child) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── 导航切换按钮 ────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .nav-toggle {
+  /* 纯图标按钮走共享层 30×30 基线，和顶栏其他按钮同高 */
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  min-width: var(--glass-control-md);
+  padding: 0;
+  border-radius: var(--glass-radius-xs);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .nav-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+html[data-appearance-layout="glass"] .nav-toggle:hover:not(:disabled) {
+  color: var(--text, #252a32);
+  background: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
+  border-color: transparent;
+}
+
+/* ── 弹窗与新增任务 ──────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay {
+  background: rgba(16, 24, 36, 0.28);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-content {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #fff 34%, transparent), transparent 48%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #252a32) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+/* 设置弹窗里的开关：关闭态的轨道和滑块都是白的，看不出滑块在哪。
+   轨道改成半透明深底，滑块保持纯白，状态一眼能分清。 */
+html[data-appearance-layout="glass"] #root ~ * .pk-switch,
+html[data-appearance-layout="glass"] #root .pk-switch {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--text, #252a32) 14%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-switch[data-state="checked"] {
+  border-color: transparent;
+  background: var(--accent, #3579dd);
+}
+
+html[data-appearance-layout="glass"] .pk-switch-thumb {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+html[data-appearance-layout="glass"] #root .todo-composer-form input,
+html[data-appearance-layout="glass"] #root .todo-composer-form select {
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background-color: var(--glass-field-bg);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html[data-appearance-layout="glass"] #root .todo-composer-form input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
+  background-color: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+
+html[data-appearance-layout="glass"] .todo-composer-list {
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] #root .todo-composer-list .pk-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+html[data-appearance-layout="glass"] #root .todo-composer-list .pk-select-trigger {
+  width: 100%;
+  min-height: 38px;
+}
+
+/* ── 降级 ──────────────────────────────────────────────── */
+
+/* Quick 小窗：筛选条、加号、更多挤在一行，不占两行。窗口本来就矮。 */
+html[data-appearance-layout="glass"][data-mode="quick"] .list-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .filters {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .filters::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .filters .pk-btn {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: var(--glass-text-sm);
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .list-filters-tail {
+  flex: none;
+}
+
+/* Quick 里不自动高亮第一行：用户还没点过，选中态会让人以为已经操作过了。 */
+html[data-appearance-layout="glass"][data-mode="quick"] .task.selected:not(:hover) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-appearance-layout="glass"][data-mode="quick"] .task.selected:not(:hover) .task-title {
+  font-weight: var(--glass-weight-regular);
+}
+
+/* 窄屏与 Quick 的详情是浮层：贴右缘留 12px，和卡片的画布留白对齐。 */
+@media (max-width: 900px) {
+  html[data-appearance-layout="glass"] #root > .workspace > .detail {
+    top: var(--glass-frame-inset);
+    right: var(--glass-frame-inset);
+    bottom: var(--glass-frame-inset);
+    background:
+      linear-gradient(165deg, color-mix(in srgb, #fff 16%, transparent), transparent 50%),
+      var(--glass-surface-strong);
+    box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #252a32) 22%, transparent), inset 0 1px 0 var(--glass-border);
+  }
+
+  html[data-appearance-layout="glass"][data-mode="quick"] #root > .workspace > .detail {
+    top: var(--glass-frame-inset);
+    right: var(--glass-frame-inset);
+    bottom: var(--glass-frame-inset);
+    left: auto;
+    width: min(320px, calc(100% - 24px));
+  }
+}
+
+html[data-transparency="opaque"] :is(.list-pane, nav.list-navigation, .pk-dialog-content) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] :is(.list-pane, nav.list-navigation, .pk-dialog-content) {
+    background: var(--surface, #fff);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] #root * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-anim="low"] #root * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .task.selected,
+  html[data-appearance-layout="glass"] nav.list-navigation .nav-item.active,
+  html[data-appearance-layout="glass"] .filters button.active {
+    outline: 1px solid Highlight;
+  }
+}

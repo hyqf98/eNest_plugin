@@ -1,96 +1,39 @@
 /**
- * 内联单色 SVG 图标（currentColor 简笔），禁止 emoji。
+ * 密码本专用图标。语义（锁、钥匙、盾牌、标签、眼睛）在共享图标表里没有，
+ * 这里按共享表同一规格补：24×24 视图框、1.7 描边、圆头圆角、currentColor。
+ * 通用图标（搜索、关闭、加号、复制、垃圾桶、编辑、设置）走共享表，不在这里重复画。
  */
-export const Icon = {
-  lock: (size = 16) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="8" cy="10.5" r="1" fill="currentColor" />
-    </svg>
-  ),
-  key: (size = 16) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="5.5" cy="10.5" r="3" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M7.6 8.4 13 3m-2 0h2v2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  globe: (size = 16) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14c-1.8-1.7-2.7-3.7-2.7-6S6.2 3.7 8 2z" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  ),
-  eye: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-      <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  ),
-  eyeOff: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M2.5 13.5 13.5 2.5M4.4 5.1C2.9 6.2 1.5 8 1.5 8S4 12.5 8 12.5c1.2 0 2.2-.4 3.1-1M6.2 4a7 7 0 0 1 1.8-.25c4 0 6.5 4.5 6.5 4.5s-.8 1.4-2.2 2.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  copy: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    </svg>
-  ),
-  plus: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  ),
-  trash: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M2.5 4.5h11M6.5 2.5h3M4 4.5l.8 9a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.8-9M6.7 7v4.5M9.3 7v4.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  edit: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M11.3 2.6a1.5 1.5 0 0 1 2.1 2.1L5.6 12.5l-2.9.8.8-2.9z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  ),
-  search: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.3" />
-      <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    </svg>
-  ),
-  refresh: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  folder: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M1.5 4.5a1 1 0 0 1 1-1h3l1.5 2h6.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  ),
-  shield: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 1.5 13.5 3.5V8c0 3.3-2.3 5.6-5.5 6.5C4.8 13.6 2.5 11.3 2.5 8V3.5z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="m5.8 7.8 1.6 1.6 3-3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  tag: (size = 13) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M2 8V3a1 1 0 0 1 1-1h5l6 6-6 6z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-      <circle cx="5.4" cy="5.4" r="1" fill="currentColor" />
-    </svg>
-  ),
-  close: (size = 14) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  ),
-  settings: (size = 15) => (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="2.1" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.05 1.05M11.25 11.25l1.05 1.05M12.3 3.7l-1.05 1.05M4.75 11.25 3.7 12.3"
-        stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  )
+import { pkIcon } from '@enest/plugin-kit/icons'
+import { createElement } from 'react'
+
+const PATHS = {
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.6-1.6"/><circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"/>',
+  key: '<circle cx="8" cy="15.5" r="4.2"/><path d="m11 12.5 7.5-7.5M15 4.5l2 2M18 7.5l2 2"/>',
+  shield: '<path d="M12 2.8 19.5 5.6v6.2c0 4.5-3.1 7.6-7.5 8.9-4.4-1.3-7.5-4.4-7.5-8.9V5.6Z"/><path d="m8.8 11.8 2.2 2.2 4.2-4.2"/>',
+  tag: '<path d="M3.5 11.2V4.5a1 1 0 0 1 1-1h6.7l9 9a1.4 1.4 0 0 1 0 2L15.5 19.2a1.4 1.4 0 0 1-2 0Z"/><circle cx="7.8" cy="7.8" r="1.2" fill="currentColor" stroke="none"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.2 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.2-3.8-8.5s1.3-6.1 3.8-8.5Z"/>',
+  eyeOff: '<path d="M4 4 20 20"/><path d="M9.9 5.2A9.8 9.8 0 0 1 12 5c5.5 0 9.5 7 9.5 7a17.6 17.6 0 0 1-3.2 3.9M6.1 6.5A17 17 0 0 0 2.5 12S6.5 19 12 19c1.6 0 3-.5 4.3-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'
 }
+
+/** 本地图标：返回 SVG 字符串，用 dangerouslySetInnerHTML 渲染。 */
+function local(name, size) {
+  const body = PATHS[name]
+  if (!body) return ''
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+}
+
+/** 统一出口：密码本专用图标优先，其余回落到共享表。 */
+function icon(name, size = 16) {
+  const html = PATHS[name] ? local(name, size) : pkIcon(name, size)
+  return createElement('span', {
+    className: 'pb-icon',
+    'aria-hidden': 'true',
+    dangerouslySetInnerHTML: { __html: html }
+  })
+}
+
+/** 图标出口：名字对齐共享表，调用处不用关心是本地图标还是共享图标。 */
+export const Icon = new Proxy({}, {
+  get: (_target, name) => (size = 16) => icon(String(name), size)
+})
