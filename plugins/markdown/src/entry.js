@@ -4,12 +4,15 @@ import './css/table-editor.css'
 import './css/motion.css'
 import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
+import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
+import { lockGlassLayout } from '@enest/plugin-kit/glass'
 import 'katex/dist/katex.min.css'
-window.PluginKit.useAppearanceLayout({
+const kit = window.PluginKit.useAppearanceLayout({
   plugin: 'markdown', family: 'editor', scope: '#root',
   regions: { main: '.md-editor-pane', auxiliary: '.md-sidebar', status: '.md-statusbar' }
 })
+lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'
@@ -24,4 +27,7 @@ Object.defineProperty(window, '__mdView', {
 
 const initialTheme = document.documentElement.dataset.theme === 'dark' ? 'enest-minimal-dark' : 'enest-minimal'
 applyTheme(initialTheme, builtinThemeCss(initialTheme))
+// 玻璃层必须最后
+import './css/glass.css'
+
 createRoot(document.getElementById('root')).render(createElement(App))

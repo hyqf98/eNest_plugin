@@ -1,0 +1,86 @@
+/*
+ * drawboard的玻璃拟态层。
+ * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css。
+ * 加载顺序：业务样式 → pk-ui.css → 本文件。
+ */
+
+body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
+    var(--bg, #f2f4f8);
+  background-attachment: fixed;
+}
+
+html[data-theme="dark"] body,
+html[data-scheme="dark"] body {
+  background:
+    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
+    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
+    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
+    #12161d;
+}
+
+#root { padding: var(--glass-frame-inset); background: transparent; }
+
+/* 空态统一收成居中卡 */
+.pk-empty-state {
+  flex: none;
+  align-self: center;
+  width: min(460px, calc(100% - 48px));
+  min-block-size: 0;
+  margin: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+}
+
+/* 顶部工具条：固定 50px */
+.db-tabs {
+  min-height: var(--glass-toolbar-h);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%), var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 画布主区：一张完整玻璃卡 */
+.db-stage {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%), var(--glass-surface-1);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  overflow: hidden;
+}
+
+/* 侧边面板 */
+.db-aside {
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: var(--glass-surface-2);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  overflow: auto;
+}
+
+/* 状态条：固定 30px */
+.db-status {
+  min-height: var(--glass-status-h);
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-surface-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}

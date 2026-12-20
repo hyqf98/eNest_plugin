@@ -1,8 +1,12 @@
 // 自由桌面入口：桌面视图与画布视图共用一个插件，用顶部标签切换。
 // 进入插件时按 URL 的 code 决定先显示哪一页；画布相关操作（框选、浮动窗口）都在画布页内完成。
 import '@enest/plugin-kit/style.css'
+import '@enest/plugin-kit/glass.css'
 import './shell.css'
 import './canvas/manager.css'
+// 自由桌面是全屏画布，不套玻璃卡；只借共享层的环境光画布和控件基线
+import './glass.css'
+document.documentElement.dataset.appearanceLayout = 'glass'
 import { bindModeMirror } from '@enest/plugin-kit/mode-mirror'
 import { mountCanvasManager } from './canvas/manager.js'
 import { mountDesktop } from './desktop/studio.js'
