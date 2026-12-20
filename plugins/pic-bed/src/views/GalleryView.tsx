@@ -55,6 +55,7 @@ function Thumb(props: {
       </span>
       <figcaption className="pb-tile-caption">
         <span className="pb-tile-name" title={item.fileName}>{tileLabel(item)}</span>
+        <span className="pb-tile-meta">{formatBytes(item.bytes)}</span>
       </figcaption>
       <span className="pb-tile-check">
         <Checkbox checked={selected} onCheckedChange={onSelect} aria-label="选择" />

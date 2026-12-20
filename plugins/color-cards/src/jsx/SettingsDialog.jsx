@@ -63,13 +63,13 @@ export function SettingsDialog({ open, onClose, settings, onChange }) {
             <div className="pk-set-slider">
               <Slider
                 aria-label="卡面高度"
-                min={72}
-                max={180}
+                min={112}
+                max={208}
                 step={8}
-                value={[Number(settings.cardHeight) || 120]}
+                value={[Number(settings.cardHeight) || 152]}
                 onValueChange={([value]) => set('cardHeight', value)}
               />
-              <span className="pk-set-value">{Number(settings.cardHeight) || 120}</span>
+              <span className="pk-set-value">{Number(settings.cardHeight) || 152}</span>
             </div>
           </div>
         </div>

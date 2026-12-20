@@ -1,0 +1,93 @@
+/*
+ * glass/fallback.css — 窄屏布局与透明度、动效、高对比度降级。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 窄屏：侧栏压成顶部横条 ───────────────────────────────── */
+
+@media (max-width: 760px) {
+  html[data-appearance-layout="glass"] .pb-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--glass-space-2);
+    padding: var(--glass-space-2);
+  }
+  html[data-appearance-layout="glass"] .pb-rail {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--glass-space-1);
+    width: 100%;
+    padding: var(--glass-space-2);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  html[data-appearance-layout="glass"] .pb-rail-brand { padding: 0 var(--glass-space-2) 0 var(--glass-space-1); }
+  html[data-appearance-layout="glass"] .pb-rail-name { display: none; }
+  html[data-appearance-layout="glass"] .pb-rail-mark { width: 24px; height: 24px; }
+  html[data-appearance-layout="glass"] .pb-rail-group {
+    flex-direction: row;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: var(--glass-space-1);
+  }
+  html[data-appearance-layout="glass"] .pb-rail-group--settings {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-top: 0;
+    padding-left: var(--glass-space-2);
+    border-top: 0;
+    border-left: 1px solid var(--glass-line);
+  }
+  html[data-appearance-layout="glass"] .pb-rail-heading { display: none; }
+  html[data-appearance-layout="glass"] #root .pb-rail-item {
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    justify-content: center;
+    padding: 0;
+  }
+  html[data-appearance-layout="glass"] .pb-rail-label { display: none; }
+  html[data-appearance-layout="glass"] .pb-rail-foot { flex: none; margin-top: 0; padding-top: 0; padding-left: var(--glass-space-2); border-top: 0; }
+  /* 窄屏下只剩一个指示灯，收紧成和导航项同宽的方钮 */
+  html[data-appearance-layout="glass"] .pb-rail-status { width: 34px; min-width: 34px; min-height: 34px; justify-content: center; padding: 0; border-radius: var(--glass-radius-xs); }
+  html[data-appearance-layout="glass"] .pb-rail-status .pb-rail-label { display: none; }
+  html[data-appearance-layout="glass"] .pb-rail-status .pb-dot { width: 8px; height: 8px; }
+
+  html[data-appearance-layout="glass"] .pb-main { border-radius: var(--glass-radius-md); }
+  html[data-appearance-layout="glass"] :is(.pb-gallery, .pb-upload, .pb-settings) { padding: var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .pb-upload { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(200px, auto) minmax(0, 1fr); overflow: auto; }
+  html[data-appearance-layout="glass"] .pb-dropzone { padding: var(--glass-space-5) var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .pb-dropzone-title { font-size: var(--glass-text-md); }
+  html[data-appearance-layout="glass"] .pb-dropzone-icon { width: 48px; height: 48px; margin-bottom: var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .pb-settings-2col,
+  html[data-appearance-layout="glass"] .pb-service { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  html[data-appearance-layout="glass"] .pb-toolbar { flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .pb-search { flex: 1 1 100%; max-width: none; }
+  html[data-appearance-layout="glass"] .pb-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--glass-space-2); }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.pb-rail, .pb-main, .pb-card, .pb-tile, .pb-queue, .pb-tile-tools, .pb-tile-check, .pb-lightbox-bar) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.pb-rail, .pb-main, .pb-card, .pb-tile, .pb-queue, .pb-tile-tools, .pb-tile-check, .pb-lightbox-bar) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root *, #root *::before, #root *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+@media (forced-colors: active) {
+  .pb-rail-item.is-active, .pb-chip[aria-pressed="true"], .pb-kind.is-active, .pb-tile.is-selected {
+    outline: 1px solid Highlight;
+  }
+}

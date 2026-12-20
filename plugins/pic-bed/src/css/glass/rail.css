@@ -1,0 +1,175 @@
+/*
+ * glass/rail.css — 贴左缘的完整导航卡：品牌区、页面导航、设置分区、服务状态。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+html[data-appearance-layout="glass"] .pb-rail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 196px;
+  flex-direction: column;
+  gap: var(--glass-space-2);
+  width: 196px;
+  min-width: 0;
+  padding: var(--glass-space-3) 10px;
+  overflow: hidden auto;
+  box-sizing: border-box;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 38%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  scrollbar-width: none;
+}
+html[data-appearance-layout="glass"] .pb-rail::-webkit-scrollbar { display: none; }
+
+/* ── 品牌区 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-rail-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-3);
+}
+html[data-appearance-layout="glass"] .pb-rail-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--glass-accent-ink);
+}
+html[data-appearance-layout="glass"] .pb-rail-name {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+/* ── 导航分组 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-rail-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-appearance-layout="glass"] .pb-rail-heading {
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.04em;
+}
+html[data-appearance-layout="glass"] .pb-rail-group--settings {
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+
+/* 导航项：单行 34px，图标 16px，选中态用强调底加柔光 */
+html[data-appearance-layout="glass"] #root .pb-rail-item {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: var(--glass-nav-h);
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-regular);
+  line-height: 1.3;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pb-rail-item:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pb-rail-item.is-active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: var(--glass-weight-semibold);
+}
+html[data-appearance-layout="glass"] #root .pb-rail-item:active:not(:disabled) { transform: scale(0.97); }
+html[data-appearance-layout="glass"] #root .pb-rail-item:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--glass-field-ring);
+}
+
+html[data-appearance-layout="glass"] .pb-rail-glyph { display: grid; place-items: center; flex: none; line-height: 0; }
+html[data-appearance-layout="glass"] .pb-rail-glyph svg { display: block; width: 16px; height: 16px; pointer-events: none; }
+html[data-appearance-layout="glass"] .pb-rail-label { overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 底部服务状态 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-rail-foot {
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--glass-space-2);
+  border-top: 1px solid var(--glass-line);
+}
+html[data-appearance-layout="glass"] .pb-rail-status {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  width: 100%;
+  min-height: var(--glass-control-md);
+  padding: var(--glass-space-1) var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--glass-text-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+html[data-appearance-layout="glass"] .pb-rail-status:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+html[data-appearance-layout="glass"] .pb-rail-status.is-on { color: var(--ok); }
+
+/* 状态点：运行时实心绿点带柔光，未开启时是空心灰点 */
+html[data-appearance-layout="glass"] .pb-dot {
+  position: static;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--text-3);
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0.7;
+}
+html[data-appearance-layout="glass"] .pb-rail-status.is-on .pb-dot {
+  border-color: var(--ok);
+  background: var(--ok);
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+}
+
+/* 深色下选中态要更亮：共享层的 10% 强调底在深底上几乎看不出差别 */
+html[data-theme="dark"] #root .pb-rail-item.is-active,
+html[data-scheme="dark"] #root .pb-rail-item.is-active {
+  border-color: color-mix(in srgb, var(--glass-accent-ink) 38%, transparent);
+  background:
+    linear-gradient(140deg, rgba(255, 255, 255, 0.09), transparent 54%),
+    color-mix(in srgb, var(--glass-accent-ink) 18%, transparent);
+}

@@ -29,7 +29,7 @@ const BUILTIN_IDS = CATEGORIES.filter(item => !item.remote).map(item => item.id)
 const DEFAULT_SETTINGS = {
   copyFormat: 'hex-upper',
   columns: '0',
-  cardHeight: 120,
+  cardHeight: 152,
   rememberCategory: true,
   autoLoadOnline: false,
   lastCategory: ''
@@ -229,7 +229,8 @@ export function App() {
     if (!text) return
     try {
       await api?.clipboard?.writeText?.(text)
-      kitRef.current?.toast(`已复制 ${text}`)
+      // 成功提示交给触发位置自己显示（色值行原位换成「已复制」），
+      // 全局 toast 会跟行内反馈重复，这里只在失败时提示。
     } catch (error) {
       kitRef.current?.toast(`复制失败：${error?.message || error}`, 'error')
     }

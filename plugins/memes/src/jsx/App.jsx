@@ -2,6 +2,7 @@ import * as React from 'react'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
+import { icon } from './widgets.jsx'
 import * as UI from '../ui/index.jsx'
 import { listFavorites } from '../js/favorites.mjs'
 import { HomePage } from './HomePage.jsx'
@@ -23,9 +24,7 @@ const normalizeDisplay = prefs => ({ tileSize: TILE_SIZES.some(([value]) => valu
 
 /** 悬浮钮图标：三横线，表示「收起的功能都在这」。 */
 function MenuIcon() {
-  return React.createElement('svg', { viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
-    React.createElement('path', { d: 'M4 7h16M4 12h16M4 17h16', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }),
-  )
+  return icon('list', 17)
 }
 
 export function App() {

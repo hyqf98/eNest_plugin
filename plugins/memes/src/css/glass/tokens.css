@@ -1,0 +1,41 @@
+/*
+ * glass/tokens.css — 宿主令牌兜底。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+/* 宿主用内联 style 注入 --accent / --surface / --text；浏览器直开预览时宿主不在，
+   共享层的 color-mix 会在定义处计算失败并让整条声明失效。这里给一份中性值，
+   内联 style 的优先级高于任何样式表，真实环境宿主值必然胜出。 */
+html[data-appearance-layout="glass"] {
+  --accent: #3579dd;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --bg: #f3f5f9;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #d9dfe6;
+  --danger: #b44c50;
+  --ok: #298b68;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* kit 的通配圆角规则特异性 (0,5,2) 会清零控件圆角；共享层只兜了 --appearance-control-radius，
+     这里把 kit 自有变量一并指向玻璃阶梯。 */
+  --appearance-control-radius: var(--glass-control-radius);
+  --appearance-card-radius: var(--glass-radius);
+  --appearance-panel-radius: var(--glass-radius);
+  --pk-radius: var(--glass-control-radius);
+  --pk-control-radius: var(--glass-control-radius-sm);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"],
+html[data-appearance-layout="glass"][data-scheme="dark"] {
+  --accent: #6aa6ff;
+  --surface: #1c1f26;
+  --surface-2: #242832;
+  --bg: #12151b;
+  --text: #d6dae2;
+  --text-2: #9aa3af;
+  --text-3: #6f7885;
+  --border: #333845;
+  --line: #333845;
+}

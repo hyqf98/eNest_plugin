@@ -696,6 +696,10 @@ export function App() {
     <TooltipProvider>
     <div className={`wh-app${railCollapsed ? ' rail-collapsed' : ''}`}>
       <nav className="wh-rail" aria-label={t('app.name')}>
+        <div className="wh-rail-brand">
+          <span className="wh-rail-brand-mark" aria-hidden="true"><Icon name="wallpaper" size={15} /></span>
+          <span className="wh-rail-brand-name">{t('app.name')}</span>
+        </div>
         <div className="wh-rail-nav">
           {([
             ['discover', 'nav.discover', 'search'],

@@ -1,0 +1,107 @@
+/*
+ * glass/canvas.css — 宿主令牌兜底与环境光画布。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 这些变量由壳通过内联 style 注入。浏览器直接预览时没有宿主，
+ * 共享层的 color-mix(... var(--surface) ...) 会整条失效，卡片没有底色与描边。
+ * 内联 style 的优先级高于任何样式表，真实环境中宿主值必然胜出。 */
+:root {
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --wash: #f0f2f5;
+  --bg: #f5f7fb;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --line: #e2e6ec;
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --ok: #298b68;
+  --danger: #b44c50;
+  --font: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+html[data-theme="dark"], html[data-scheme="dark"] {
+  --surface: #131823;
+  --surface-2: #1a2030;
+  --wash: #1a2030;
+  --bg: #0c1018;
+  --text: #e8ebf1;
+  --text-2: #a6adbb;
+  --text-3: #78808f;
+  --border: #2a3040;
+  --line: #262c3a;
+  --accent: #5b9bf0;
+  --accent-contrast: #0c1018;
+  --ok: #5cb87e;
+  --danger: #e07a7e;
+}
+
+/* ── 画布：环境光 ─────────────────────────────────────────── */
+
+#root:has(> .wh-app) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg, #f5f7fb) 96%, #ffffff), var(--bg, #eef2f8) 52%, color-mix(in srgb, var(--bg, #eef2f8) 94%, var(--glass-ambient-a) 6%));
+}
+/* 环境光挂在 body 上。挂 #root::before 会被 useAppearanceLayout 的伪元素规则压到 0.16 不透明度。 */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% -4%, color-mix(in srgb, var(--glass-ambient-a) 74%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 56% 110%, color-mix(in srgb, var(--glass-ambient-c) 56%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text) 2.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 2.8%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+  -webkit-mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
+}
+html[data-theme="dark"] #root:has(> .wh-app),
+html[data-scheme="dark"] #root:has(> .wh-app) {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--glass-ambient-a) 18%));
+}
+html[data-theme="dark"] body::before,
+html[data-scheme="dark"] body::before { opacity: 0.86; }
+
+/* 应用本身抬到环境光之上，四周留 12px 画布边距 */
+.wh-app { position: relative; z-index: 1; }
+
+/* ── 启动态与错误态：同样落在玻璃卡里 ─────────────────────── */
+.wh-boot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-space-2);
+  margin: var(--glass-frame-inset);
+  height: calc(100% - var(--glass-frame-inset) * 2);
+  padding: var(--glass-space-5);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 46%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}

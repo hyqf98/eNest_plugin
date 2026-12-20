@@ -12,11 +12,13 @@ type Panel = 'beds' | 'service'
 
 export function SettingsView() {
   const app = useApp()
-  const [panel, setPanel] = useState<Panel>(app.settingsPanel === 'service' ? 'service' : 'beds')
   const [editing, setEditing] = useState<BedView | null>(null)
   const [isNew, setIsNew] = useState(false)
+  const panel: Panel = app.settingsPanel === 'service' ? 'service' : 'beds'
 
-  const close = (): void => app.setNav('gallery')
+  // 从侧栏切到另一个设置分区时收起正在编辑的表单，避免「上传服务」下面挂着图床表单
+  useEffect(() => { setEditing(null); setIsNew(false) }, [panel])
+
   const openBed = (bed: BedView): void => { setEditing(structuredClone(bed)); setIsNew(false) }
   const addBed = (): void => {
     const first = app.definitions[0]
@@ -27,16 +29,6 @@ export function SettingsView() {
 
   return (
     <div className="pb-settings">
-      <header className="pb-nav">
-        <div className="pb-nav-bar">
-          <button type="button" className="pb-back" onClick={close} aria-label="返回"><Glyph icon={ArrowLeft} size={16} /><span>设置</span></button>
-          <div className="pb-seg" role="tablist" aria-label="设置分区">
-            <button type="button" role="tab" aria-selected={panel === 'beds'} className="pb-seg-item" onClick={() => setPanel('beds')}>图床</button>
-            <button type="button" role="tab" aria-selected={panel === 'service'} className="pb-seg-item" onClick={() => setPanel('service')}>上传服务</button>
-          </div>
-        </div>
-      </header>
-
       <div className="pb-settings-body">
         {panel === 'service' ? <ServicePanel /> : editing ? (
           <BedForm bed={editing} isNew={isNew} onDone={() => setEditing(null)} />

@@ -1,0 +1,229 @@
+/*
+ * glass/detail.css — 右栏详情：色值行、和谐色、对比度、色盲模拟、导出与抽屉。
+ */
+
+/* ── 头部 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-detail-head {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-3) var(--glass-space-2) var(--glass-space-3) var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+html[data-appearance-layout="glass"] .cc-detail-name {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+html[data-appearance-layout="glass"] .cc-detail-meta {
+  gap: 0 var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+html[data-appearance-layout="glass"] .cc-detail-meta span + span::before {
+  content: "·";
+  margin-right: var(--glass-space-2);
+  color: var(--text-3);
+}
+html[data-appearance-layout="glass"] .cc-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+/* 空态：居中提示，不占满整栏 */
+html[data-appearance-layout="glass"] .cc-detail-empty {
+  width: min(260px, calc(100% - var(--glass-space-6)));
+  padding: var(--glass-space-5);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  color: var(--text-2);
+}
+html[data-appearance-layout="glass"] .cc-detail-empty-title {
+  margin-bottom: var(--glass-space-1);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--text);
+}
+html[data-appearance-layout="glass"] .cc-detail-empty-body { font-size: var(--glass-text-sm); line-height: 1.55; }
+
+html[data-appearance-layout="glass"] .cc-detail-scroll { padding: 0 var(--glass-space-4) var(--glass-space-4); }
+
+/* ── 分节 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-section {
+  padding: var(--glass-space-3) 0;
+  border-bottom: 1px solid var(--glass-line);
+}
+html[data-appearance-layout="glass"] .cc-section:last-child { border-bottom: 0; }
+html[data-appearance-layout="glass"] .cc-section-title {
+  margin-bottom: var(--glass-space-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.04em;
+  line-height: 26px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+html[data-appearance-layout="glass"] .cc-section-head { margin-bottom: var(--glass-space-2); }
+
+/* ── 色值行 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-swatches { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-swatch {
+  height: 34px;
+  padding: 0 var(--glass-space-2);
+  column-gap: var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .cc-swatch:hover {
+  border-color: var(--glass-line-strong);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+}
+html[data-appearance-layout="glass"] .cc-swatch:active:not(:disabled) { transform: scale(0.97); }
+html[data-appearance-layout="glass"] .cc-swatch-chip {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--glass-radius-3xs);
+}
+html[data-appearance-layout="glass"] .cc-swatch-value {
+  font: var(--glass-text-sm)/1 var(--font-mono);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+/* 复制成功后短暂显示的反馈：色值原位换成「已复制」，不挤占行高。 */
+html[data-appearance-layout="glass"] .cc-swatch.is-copied .cc-swatch-value { color: var(--accent); }
+html[data-appearance-layout="glass"] .cc-swatch-copy { display: grid; place-items: center; font-size: 0; }
+html[data-appearance-layout="glass"] .cc-swatch-copy svg { width: 13px; height: 13px; }
+
+html[data-appearance-layout="glass"] .cc-gradient-row {
+  margin-top: var(--glass-space-2);
+  height: 34px;
+  padding: 0 var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+html[data-appearance-layout="glass"] .cc-gradient-row:hover { border-color: var(--glass-line-strong); }
+html[data-appearance-layout="glass"] .cc-gradient-preview {
+  width: 44px;
+  height: 16px;
+  border-radius: var(--glass-radius-3xs);
+}
+html[data-appearance-layout="glass"] .cc-gradient-code {
+  font: var(--glass-text-sm)/1.4 var(--font-mono);
+  color: var(--text-2);
+}
+
+/* ── 和谐色 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-harmony { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-harmony-chip {
+  height: 32px;
+  padding: var(--glass-space-1);
+  border-radius: var(--glass-radius-xs);
+  font: var(--glass-text-xs)/1 var(--font-mono);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.01em;
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] .cc-harmony-chip:active:not(:disabled) { transform: scale(0.95); }
+html[data-appearance-layout="glass"] .cc-harmony-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── 对比度 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-contrast-ratio {
+  font: var(--glass-text-sm)/1 var(--font-mono);
+  font-weight: var(--glass-weight-semibold);
+}
+html[data-appearance-layout="glass"] .cc-contrast-sample {
+  height: 56px;
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+html[data-appearance-layout="glass"] .cc-contrast-controls { gap: var(--glass-space-2); margin-top: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-field-label {
+  margin-bottom: var(--glass-space-1);
+  font-size: var(--glass-text-sm);
+  line-height: 16px;
+  color: var(--text-3);
+}
+html[data-appearance-layout="glass"] .cc-contrast-list { gap: var(--glass-space-2); margin-top: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-contrast-list li {
+  gap: 3px;
+  padding: var(--glass-space-2);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  font-size: var(--glass-text-sm);
+  line-height: 1.3;
+  text-align: center;
+}
+html[data-appearance-layout="glass"] .cc-contrast-list b {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.3;
+}
+
+/* ── 色盲模拟 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-blind { gap: var(--glass-space-1); }
+html[data-appearance-layout="glass"] .cc-blind + .cc-blind { margin-top: var(--glass-space-1); }
+html[data-appearance-layout="glass"] .cc-blind + .cc-note { margin-top: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-blind-chip {
+  height: 26px;
+  border-radius: var(--glass-radius-2xs);
+}
+html[data-appearance-layout="glass"] .cc-note {
+  font-size: var(--glass-text-sm);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+html[data-appearance-layout="glass"] .cc-note-inline { margin-top: var(--glass-space-2); }
+
+/* ── 导出 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-export { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cc-export .pk-btn { width: 100%; min-height: 32px; justify-content: center; }
+
+/* ── 抽屉模式（<1080px） ──────────────────────────────────── */
+
+@media (max-width: 1080px) {
+  html[data-appearance-layout="glass"] .cc-detail {
+    border-radius: var(--glass-radius) 0 0 var(--glass-radius);
+    border-right: 0;
+    /* 抽屉盖在内容上，底色要更实，否则环境光会从色块后面透出来干扰辨色。 */
+    background:
+      linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+      color-mix(in srgb, var(--surface) 88%, transparent);
+    box-shadow: -18px 0 48px color-mix(in srgb, var(--text) 16%, transparent);
+  }
+}
+/* 窄窗口：抽屉宽度跟着视口收，最窄 296px，给左边的网格留出可点的区域。 */
+@media (max-width: 620px) {
+  html[data-appearance-layout="glass"] .cc-detail {
+    width: min(296px, calc(100vw - 76px));
+  }
+  html[data-appearance-layout="glass"] .cc-detail-scroll { padding: 0 var(--glass-space-3) var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .cc-section-head { flex-wrap: wrap; }
+  html[data-appearance-layout="glass"] .cc-section-head .pk-segmented { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  html[data-appearance-layout="glass"] .cc-section-head .pk-segmented-item { flex: 0 0 auto; padding-inline: var(--glass-space-2); }
+}
+html[data-appearance-layout="glass"] .cc-scrim {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+@media (min-width: 1081px) {
+  html[data-appearance-layout="glass"] .cc-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-appearance-layout="glass"] .cc-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

@@ -7,7 +7,7 @@
  * 这样窗口在两档之间来回拉伸时，状态与布局始终一致。
  * 抽屉的遮罩是 App 里的独立元素 .cc-scrim，不在这里：抽屉带位移，放里面盖不住左侧网格。
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, Segmented, Select } from '../ui/index.jsx'
 import {
@@ -21,6 +21,42 @@ const HARMONY_MODES = [
   { value: 'analogous', label: '类似' },
   { value: 'scale', label: '明度阶' }
 ]
+
+const HEART_OUTLINE = '<path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z"/>'
+const HEART_FILLED = '<path fill="currentColor" d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z"/>'
+const CLOSE_PATH = '<path d="m6 6 12 12M18 6 6 18"/>'
+
+/** 收藏钮与关闭钮共用一个 24 视图框的描边图标。 */
+function Glyph({ path, size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: path }} />
+  )
+}
+
+/**
+ * 单个色值行：点一下写入剪贴板，并把色值原位换成「已复制」。
+ * 反馈时长 1.2 秒，比读一个 HEX 短，比一次眨眼长，不会一直占着位置。
+ */
+function SwatchRow({ color, onCopy }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = setTimeout(() => setCopied(false), 1200)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return (
+    <button
+      type="button"
+      className={`cc-swatch${copied ? ' is-copied' : ''}`}
+      onClick={() => { onCopy(color); setCopied(true) }}
+      title={`复制 ${color.toUpperCase()}`}
+    >
+      <span className="cc-swatch-chip" style={{ background: color }} aria-hidden="true" />
+      <span className="cc-swatch-value">{copied ? '已复制' : color.toUpperCase()}</span>
+      <span className="cc-swatch-copy" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
+    </button>
+  )
+}
 
 export function DetailPanel({
   card, favorites, onCopy, onToggleFavorite, onExport, blindType, onBlindTypeChange, onClose, opened
@@ -103,8 +139,8 @@ export function DetailPanel({
             aria-pressed={favorite}
             title={favorite ? '取消收藏' : '加入收藏'}
             onClick={() => onToggleFavorite(card)}
-          >{favorite ? '♥' : '♡'}</button>
-          <button type="button" className="cc-icon-btn cc-detail-close" aria-label="收起详情" title="收起详情" onClick={onClose}>×</button>
+          ><Glyph path={favorite ? HEART_FILLED : HEART_OUTLINE} /></button>
+          <button type="button" className="cc-icon-btn cc-detail-close" aria-label="收起详情" title="收起详情" onClick={onClose}><Glyph path={CLOSE_PATH} size={14} /></button>
         </div>
       </header>
 
@@ -113,20 +149,7 @@ export function DetailPanel({
           {/* 单色卡只有一个色值，铺满整行，否则右半边空着。 */}
           <ul className={`cc-swatches${card.colors.length === 1 ? ' is-single' : ''}`}>
             {card.colors.map((color, index) => (
-              <li key={`${color}-${index}`}>
-                <button
-                  type="button"
-                  className="cc-swatch"
-                  onClick={() => onCopy(color)}
-                  title={`复制 ${color.toUpperCase()}`}
-                >
-                  <span className="cc-swatch-chip" style={{ background: color }} aria-hidden="true" />
-                  <span className="cc-swatch-value">{color.toUpperCase()}</span>
-                  {/* 悬停提示从「复制」两个字换成共享复制图标：整行本身就是一个复制按钮，
-                      文字在 36px 行里会把色值挤窄，图标不占额外宽度。 */}
-                  <span className="cc-swatch-copy" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
-                </button>
-              </li>
+              <li key={`${color}-${index}`}><SwatchRow color={color} onCopy={onCopy} /></li>
             ))}
           </ul>
           {card.kind === 'gradient' && card.gradient && (

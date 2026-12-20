@@ -1,0 +1,84 @@
+/*
+ * glass/canvas.css — 环境光画布与主区玻璃卡。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 画布 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] body {
+  overflow: hidden;
+  background: var(--bg, #f3f5f9);
+}
+
+html[data-appearance-layout="glass"] #root {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+}
+
+/* 环境光挂 body：kit 会给 #root::before 乘上 --appearance-bg-intensity，
+   透明度被压到 0.16，光斑几乎看不见。 */
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% 0%, color-mix(in srgb, var(--glass-ambient-a) 78%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 66%, transparent), transparent 72%),
+    radial-gradient(ellipse 44% 48% at 58% 108%, color-mix(in srgb, var(--glass-ambient-c) 54%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] body::before,
+html[data-appearance-layout="glass"][data-scheme="dark"] body::before {
+  opacity: 0.82;
+}
+
+/* 浅色下卡片不透明度再降一点，环境光才透得出来；深色由上面那条规则接管 */
+html[data-appearance-layout="glass"]:not([data-theme="dark"]):not([data-scheme="dark"]) .mm-page {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+}
+
+/* ── 应用骨架：四周留白，主区是一张完整玻璃卡 ─────────────── */
+
+html[data-appearance-layout="glass"] .mm-app {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  padding: var(--glass-frame-inset);
+  background: transparent;
+}
+
+/* ── 主区玻璃卡 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .mm-page,
+html[data-appearance-layout="glass"][data-scheme="dark"] .mm-page {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 10%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #1c1f26) 74%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
+}
+
+/* 卡内滚动区：内容直接落在卡里，不再自己留边 */
+html[data-appearance-layout="glass"] .mm-body {
+  padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-5);
+  scrollbar-gutter: stable;
+}

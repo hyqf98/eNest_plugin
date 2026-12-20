@@ -1,0 +1,329 @@
+/*
+ * glass/pages.css — 详情面板、引擎页、设置页与弹窗。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ * 页面都在主区玻璃卡内，所以内部分组只留分隔线，不再套第二层卡。
+ */
+
+/* ── 本地库头部 ───────────────────────────────────────────── */
+.wh-library-head { gap: var(--glass-space-3); padding-bottom: var(--glass-space-2); }
+.wh-library-head p { margin: 0 0 var(--glass-space-1); color: var(--text-2); font-size: var(--glass-text-sm); }
+.wh-path {
+  display: inline-block;
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+}
+
+/* ── 弹窗 ─────────────────────────────────────────────────── */
+#root .wh-app ~ * .pk-dialog-content,
+#root .pk-dialog-content.wh-detail,
+#root .pk-dialog-content.wh-dialog {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background: color-mix(in srgb, var(--surface) 98%, transparent);
+  box-shadow:
+    0 28px 64px color-mix(in srgb, var(--text) 26%, transparent),
+    0 4px 14px color-mix(in srgb, var(--text) 10%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  padding: var(--glass-space-5);
+}
+html[data-theme="dark"] #root .pk-dialog-content.wh-detail,
+html[data-theme="dark"] #root .pk-dialog-content.wh-dialog,
+html[data-scheme="dark"] #root .pk-dialog-content.wh-detail,
+html[data-scheme="dark"] #root .pk-dialog-content.wh-dialog {
+  background: color-mix(in srgb, var(--surface) 98%, transparent);
+}
+.pk-dialog-overlay {
+  background: rgba(12, 18, 30, 0.38);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+html[data-theme="dark"] .pk-dialog-overlay,
+html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); }
+.pk-dialog-title { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
+.pk-dialog-description { font-size: var(--glass-text-sm); line-height: 1.55; }
+.wh-dialog-actions { gap: var(--glass-space-2); margin-top: var(--glass-space-4); }
+
+/* ── 详情面板 ─────────────────────────────────────────────── */
+.wh-detail-head { gap: var(--glass-space-3); }
+/* 上下排布：预览横铺在上方按 16:9 展开，信息与操作在下方两栏。
+   左右分栏在 700px 宽的弹窗里只能给预览留 220px，视频会挤成竖条。 */
+.wh-detail-layout { display: flex; flex-direction: column; gap: var(--glass-space-4); margin-top: var(--glass-space-4); }
+.wh-detail-head { gap: var(--glass-space-3); }
+#root .pk-dialog-content.wh-detail { width: min(760px, calc(100vw - 48px)); max-width: min(760px, calc(100vw - 48px)); max-height: min(86vh, 780px); }
+.wh-detail-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  height: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--glass-surface-2);
+  box-shadow: var(--glass-shadow-soft);
+}
+.wh-detail-media > :is(img, video, .wh-detail-placeholder) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wh-detail-media img, .wh-detail-video { object-fit: contain; background: #000; }
+.wh-detail-placeholder { gap: var(--glass-space-2); padding: var(--glass-space-5); color: var(--text-3); font-size: var(--glass-text-sm); }
+.wh-detail-placeholder svg { opacity: 0.6; }
+.wh-detail-dynamic {
+  position: absolute;
+  left: var(--glass-space-2);
+  bottom: var(--glass-space-2);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--glass-space-1);
+  padding: 3px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, #ffffff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #0b1020 52%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+/* 下方信息区：左列放元信息与说明，右列放设置与操作 */
+.wh-detail-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--glass-space-4);
+  align-items: start;
+}
+.wh-detail-side > .wh-meta { grid-column: 1; grid-row: 1; }
+.wh-detail-side > :is(.wh-detail-description, .wh-tags) { grid-column: 1; grid-row: auto; }
+.wh-detail-side > .wh-detail-controls { grid-column: 2; grid-row: 1; }
+.wh-detail-side > .wh-detail-actions { grid-column: 2; grid-row: 2; align-self: end; margin-top: 0; }
+.wh-detail-side > .wh-hint { grid-column: 1 / -1; }
+
+/* 元信息：卡内的二级表面 */
+.wh-meta {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+}
+.wh-meta div {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: var(--glass-space-2);
+  padding: 3px 0;
+  font-size: var(--glass-text-sm);
+}
+.wh-meta div + div { border-top: 1px solid var(--glass-line); }
+.wh-meta dt { color: var(--text-3); }
+.wh-meta dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.wh-detail-description { margin: 0; color: var(--text-2); font-size: var(--glass-text-sm); line-height: 1.65; max-height: 120px; overflow: auto; }
+.wh-tags { display: flex; flex-wrap: wrap; gap: var(--glass-space-1); }
+.wh-tags span {
+  padding: 2px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+}
+.wh-detail-controls { display: flex; flex-direction: column; gap: var(--glass-space-2); padding-top: 0; }
+.wh-inline-field { display: flex; align-items: center; justify-content: space-between; gap: var(--glass-space-2); font-size: var(--glass-text-sm); color: var(--text-2); }
+.wh-display-picker { display: flex; flex-wrap: wrap; gap: var(--glass-space-1); }
+.wh-detail-actions { display: flex; flex-wrap: wrap; gap: var(--glass-space-2); margin-top: 0; padding-top: 0; }
+.wh-hint { display: flex; align-items: flex-start; gap: var(--glass-space-2); margin: 0; color: var(--text-3); font-size: var(--glass-text-sm); line-height: 1.55; }
+.wh-hint svg { display: block; flex: none; margin-top: 2px; }
+.wh-hint-error { color: var(--danger); }
+.wh-muted { color: var(--text-3); font-size: var(--glass-text-sm); }
+.wh-detail-side > .wh-tags:empty { display: none; }
+
+
+#root .wh-app .wh-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--glass-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-regular);
+  cursor: pointer;
+}
+#root .wh-app .wh-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── 引擎页 ───────────────────────────────────────────────── */
+.wh-engines-view { overflow-y: auto; padding-bottom: var(--glass-space-5); }
+.wh-engine-status {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  margin-bottom: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  font-size: var(--glass-text-sm);
+}
+.wh-engine-status .wh-muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wh-engine-status-actions { margin-left: auto; display: flex; align-items: center; gap: var(--glass-space-2); }
+
+/* 设置分区：卡内用分隔线，不再套卡 */
+.wh-settings-section { max-width: 860px; margin: 0 0 var(--glass-space-5); }
+.wh-settings-section > h2,
+.wh-section-bar h2 {
+  margin: 0 0 var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.02em;
+}
+.wh-section-bar { margin-bottom: var(--glass-space-2); }
+.wh-section-bar h2 { margin-bottom: 0; color: var(--text); font-size: var(--glass-text-md); }
+.wh-setting-list {
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+}
+.wh-setting-row { min-height: 44px; padding: var(--glass-space-2) 0; gap: var(--glass-space-3); }
+.wh-setting-row + .wh-setting-row { border-top: 1px solid var(--glass-line); }
+.wh-setting-label { color: var(--text); font-size: var(--glass-text-base); }
+.wh-setting-row.wide { grid-template-columns: 72px minmax(0, 1fr); }
+.wh-setting-control { gap: var(--glass-space-2); }
+.wh-setting-error { gap: var(--glass-space-2); color: var(--danger); font-size: var(--glass-text-sm); }
+.wh-inline-status { gap: var(--glass-space-2); color: var(--text-2); font-size: var(--glass-text-sm); }
+/* 脚本列表的空态：在设置分区里不需要撑开，收成一行提示 */
+.wh-script-list > .pk-empty-state {
+  flex: none;
+  min-height: 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 设置页 ───────────────────────────────────────────────── */
+/* 设置页用两栏排布：7 个分区单列会拖得很长，两栏能在同一屏看全。
+   CSS 多列按高度自动平衡，短分区不会被拉高。 */
+.wh-settings-view {
+  display: block;
+  columns: 2;
+  column-gap: var(--glass-space-4);
+  padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-6);
+}
+.wh-settings-section {
+  break-inside: avoid;
+  max-width: none;
+  margin: 0 0 var(--glass-space-4);
+}
+.wh-source-settings { gap: 0; padding: 0 var(--glass-space-3); border: 1px solid var(--glass-line); border-radius: var(--glass-radius-sm); background: color-mix(in srgb, var(--surface) 44%, transparent); }
+.wh-source-setting { padding: var(--glass-space-3) 0; gap: var(--glass-space-2); }
+.wh-source-setting + .wh-source-setting { border-top: 1px solid var(--glass-line); }
+.wh-source-setting > header { gap: var(--glass-space-3); }
+.wh-source-setting > p { color: var(--text-3); font-size: var(--glass-text-sm); line-height: 1.55; }
+.wh-source-setting > p:only-child { display: none; }
+.wh-source-title { gap: var(--glass-space-2); }
+.wh-source-title strong { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+.wh-source-title > span:not(.wh-key-state) { color: var(--text-3); font-size: var(--glass-text-xs); }
+.wh-source-kinds { color: var(--text-3); font-size: var(--glass-text-xs); }
+.wh-key-row { gap: var(--glass-space-2); }
+.wh-key-row .pk-input { flex: 1; min-width: 160px; }
+.wh-key-state {
+  padding: 1px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+.wh-key-state.saved {
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+}
+.wh-inline-actions { gap: var(--glass-space-2); }
+
+/* 脚本列表 */
+.wh-script-url { gap: var(--glass-space-2); margin-bottom: var(--glass-space-2); }
+.wh-script-url .pk-input { flex: 1; }
+.wh-script-list { gap: var(--glass-space-1); }
+#root .wh-app .wh-script-row {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+#root .wh-app .wh-script-row:hover { border-color: var(--glass-line); background: color-mix(in srgb, var(--surface) 46%, transparent); }
+.wh-script-row > div { gap: 1px; }
+.wh-script-row strong { font-size: var(--glass-text-sm); font-weight: var(--glass-weight-medium); }
+.wh-script-row span { color: var(--text-3); font-size: var(--glass-text-xs); }
+
+/* 诊断输出 */
+.wh-diagnostics {
+  max-height: 320px;
+  overflow: auto;
+  margin: var(--glass-space-2) 0 0;
+  padding: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.wh-diagnostics-summary { gap: var(--glass-space-1); font-size: var(--glass-text-sm); }
+
+/* ── 通用小组件 ───────────────────────────────────────────── */
+.wh-field { gap: var(--glass-space-1); }
+.wh-field-label { color: var(--text-2); font-size: var(--glass-text-sm); }
+.wh-field-hint { color: var(--text-3); font-size: var(--glass-text-xs); }
+.wh-section-head { gap: var(--glass-space-3); margin-bottom: var(--glass-space-3); }
+.wh-section-head h2 { margin: 0 0 2px; font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
+.wh-section-head p { margin: 0; color: var(--text-2); font-size: var(--glass-text-sm); line-height: 1.55; }
+#root .wh-app .wh-badge {
+  padding: 1px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+}
+#root .wh-app .wh-badge-accent {
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--glass-accent-ink);
+}
+.wh-about p { margin: var(--glass-space-1) 0; color: var(--text-2); font-size: var(--glass-text-sm); line-height: 1.6; }
+.wh-engine-grid { gap: var(--glass-space-3); }
+.wh-engine-caps { gap: var(--glass-space-1); }
+.wh-engine-caps span, .wh-library-badge {
+  padding: 1px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+}
+.wh-progress { height: 5px; border-radius: var(--glass-radius-pill); background: var(--glass-surface-2); overflow: hidden; }
+.wh-progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 200ms ease; }

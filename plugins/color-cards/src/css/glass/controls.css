@@ -1,0 +1,326 @@
+/*
+ * glass/controls.css — 工具条、输入框、分段控件、下拉、按钮与对话框。
+ */
+
+/* ── 工具条 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-toolbar {
+  gap: var(--glass-space-3);
+  padding: 0 var(--glass-space-4);
+  border-bottom: 1px solid var(--glass-line);
+}
+html[data-appearance-layout="glass"] .cc-toolbar .pk-input {
+  flex: 0 1 340px;
+  min-height: 32px;
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+}
+html[data-appearance-layout="glass"] .cc-toolbar .pk-input::placeholder { color: var(--text-3); }
+html[data-appearance-layout="glass"] .cc-toolbar .pk-input:hover {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+html[data-appearance-layout="glass"] .cc-toolbar .pk-input:focus,
+html[data-appearance-layout="glass"] .cc-toolbar .pk-input:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] .cc-count { font: var(--glass-text-sm)/1 var(--font-mono); color: var(--text-3); }
+
+/* ── 通用控件：kit 通配规则特异性 (0,5,2)，这里带 #root 才压得住 ── */
+
+#root .cc-app .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: var(--glass-field-shadow);
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .cc-app .pk-btn:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+#root .cc-app .pk-btn:active:not(:disabled) { transform: scale(0.96); }
+#root .cc-app .pk-btn:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: var(--glass-field-ring);
+}
+#root .cc-app .pk-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  box-shadow: none;
+}
+#root .cc-app .pk-btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+#root .cc-app .pk-btn-primary {
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+#root .cc-app .pk-btn-primary:hover:not(:disabled) { filter: brightness(1.04); }
+#root .cc-app .pk-btn-sm { min-height: 28px; font-size: var(--glass-text-sm); }
+
+/* 设置齿轮：工具条里的图标钮 */
+#root .cc-app .pk-iconbtn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+#root .cc-app .pk-iconbtn svg { width: 16px; height: 16px; }
+#root .cc-app .pk-iconbtn--sm { width: 26px; height: 26px; min-height: 26px; }
+#root .cc-app .pk-iconbtn--sm svg { width: 14px; height: 14px; }
+
+/* ── 开关与滑块 ───────────────────────────────────────────── */
+
+/* kit 的通配圆角规则特异性到 (0,5,2)，开关要变胶囊必须写到更高。 */
+#root .cc-app .pk-switch {
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+#root .cc-app .pk-switch[data-state="checked"] {
+  border-color: color-mix(in srgb, var(--accent) 78%, #ffffff 22%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 46%),
+    var(--accent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+#root .cc-app .pk-switch-thumb {
+  width: 16px;
+  height: 16px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+#root .cc-app .pk-switch[data-state="checked"] .pk-switch-thumb {
+  background: #ffffff;
+  transform: translateX(16px);
+}
+#root .cc-app .pk-switch:focus-visible { outline: none; box-shadow: var(--glass-field-ring); }
+
+#root .cc-app .pk-slider-track {
+  height: 4px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+#root .cc-app .pk-slider-range {
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--accent) 62%, transparent);
+}
+#root .cc-app .pk-slider-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+
+/* ── 分段控件 ─────────────────────────────────────────────── */
+
+#root .cc-app .pk-segmented {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-pill);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+}
+#root .cc-app .pk-segmented-item {
+  min-height: 26px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border-radius: var(--glass-radius-pill);
+  color: var(--text-2);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  transition: color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+#root .cc-app .pk-segmented-item[data-state="on"] {
+  color: var(--glass-accent-ink);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
+    var(--glass-row-selected);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 12%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+#root .cc-app .pk-segmented-item:active:not(:disabled) { transform: scale(0.96); }
+
+/* ── 下拉 ─────────────────────────────────────────────────── */
+
+#root .cc-app .pk-select-trigger {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+  box-shadow: var(--glass-field-shadow);
+}
+#root .cc-app .pk-select-trigger:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+#root .cc-app .pk-select-trigger:focus,
+#root .cc-app .pk-select-trigger:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: var(--glass-field-ring);
+}
+
+/* 浮层：下拉面板、菜单、提示 */
+.pk-select-pop,
+.pk-menu.pk-menu-radix {
+  padding: var(--glass-space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 32%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+.pk-select-option,
+.pk-menu-item {
+  min-height: 30px;
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+}
+.pk-select-option[data-highlighted],
+.pk-menu-item[data-highlighted] { background: var(--glass-row-hover); }
+.pk-select-option[data-state="checked"] { color: var(--accent); }
+.pk-select-check { font-size: var(--glass-text-sm); }
+.pk-tooltip {
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 对话框 ───────────────────────────────────────────────── */
+
+.pk-dialog-overlay {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+.pk-dialog-content,
+.pk-dialog-content.pk-tool-settings {
+  padding: var(--glass-space-5);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 44%),
+    color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 22%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+/* 设置面板自带 padding: 0 和遮罩不模糊，这里按玻璃面板的规格改回来。 */
+.pk-dialog-content.pk-tool-settings {
+  padding: 0;
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 44%),
+    color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.pk-dialog-overlay.pk-tool-settings-overlay {
+  background: color-mix(in srgb, var(--text) 28%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+.pk-dialog-title { font-size: var(--glass-text-lg); font-weight: var(--glass-weight-bold); letter-spacing: -0.02em; }
+.pk-dialog-description { font-size: var(--glass-text-base); color: var(--text-2); }
+
+/* 设置面板内部：分组之间用细线分隔，标题用说明字色。 */
+.pk-tool-settings .pk-set-group + .pk-set-group {
+  margin-block-start: var(--glass-space-3);
+  padding-block-start: var(--glass-space-3);
+  border-color: var(--glass-line);
+}
+.pk-tool-settings .pk-set-group-title {
+  margin: 0 0 var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: 0.04em;
+}
+.pk-tool-settings .pk-set-row { padding: var(--glass-space-2) 0; border-color: var(--glass-line); }
+.pk-tool-settings .pk-set-label {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+}
+.pk-tool-settings .pk-set-note { font-size: var(--glass-text-sm); color: var(--text-3); }
+.pk-tool-settings .pk-set-value { font: var(--glass-text-sm)/1 var(--font-mono); color: var(--text-2); }
+.pk-tool-settings .pk-tool-settings-head { border-color: var(--glass-line); }
+.pk-tool-settings .pk-dialog-title {
+  font-size: var(--glass-text-lg);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+/* ── 滚动条 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .cc-scroll::-webkit-scrollbar { width: 8px; }
+html[data-appearance-layout="glass"] .cc-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  background-clip: padding-box;
+}
+html[data-appearance-layout="glass"] .cc-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text) 28%, transparent);
+  background-clip: padding-box;
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.cc-nav, .cc-main, .cc-detail, .cc-state, .pk-dialog-content, .pk-select-pop) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.cc-nav, .cc-main, .cc-detail, .cc-state, .pk-dialog-content, .pk-select-pop) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-appearance-layout="glass"] .cc-app * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  html[data-appearance-layout="glass"] .cc-card:hover { transform: none; }
+}
+html[data-anim="low"] .cc-app * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-anim="low"] .cc-card:hover { transform: none; }
+@media (forced-colors: active) {
+  html[data-appearance-layout="glass"] .cc-card.is-active { outline: 1px solid Highlight; }
+  html[data-appearance-layout="glass"] .cc-nav-item.is-active { outline: 1px solid Highlight; }
+}

@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { icon } from './widgets.jsx'
 import { copyImage, localFiles } from '../js/api.mjs'
 import { listFavorites, removeFavorite, clearFavorites, importLocal, favoriteDataUrlCached } from '../js/favorites.mjs'
 import { useMasonry } from '../js/useMasonry.js'
@@ -170,13 +171,15 @@ export function FavoritesPage({ showToast, syncFavorites }) {
                 createElement('button', {
                   type: 'button', className: 'mm-act mm-act-danger', title: '删除',
                   onClick: e => { e.stopPropagation(); handleRemove([entry.id]) },
-                }, '🗑'),
+                  'aria-label': '删除',
+                }, icon('trash', 13)),
                 createElement('button', {
                   type: 'button', className: 'mm-act', title: '放大',
                   onClick: e => { e.stopPropagation(); setZoom({ entry, dataUrl, index: visible.indexOf(entry) }) },
-                }, '⤢'),
+                  'aria-label': '放大',
+                }, icon('expand', 13)),
               ),
-              selectMode && createElement('span', { className: `mm-check${isSel ? ' is-on' : ''}` }, isSel ? '✓' : ''),
+              selectMode && createElement('span', { className: `mm-check${isSel ? ' is-on' : ''}` }, isSel ? icon('check', 11) : null),
             )
           }),
         )),

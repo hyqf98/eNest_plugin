@@ -1,0 +1,253 @@
+/*
+ * glass/controls.css — 输入框、按钮、筛选芯片、色板与开关。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ * 统一带 #root 前缀：kit 的通用 button/input 规则特异性是 (0,5,0)，
+ * 会把控件圆角设成空的 --appearance-control-radius 导致归零。
+ */
+
+/* ── 输入框 ───────────────────────────────────────────────── */
+#root .wh-app .pk-input,
+#root .wh-app .wh-search {
+  min-height: 30px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  box-shadow: var(--glass-field-shadow);
+  color: var(--text);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+#root .wh-app .pk-input {
+  padding: var(--glass-space-1) 11px;
+  font-size: var(--glass-text-base);
+  line-height: 1.4;
+}
+#root .wh-app .pk-input:hover,
+#root .wh-app .wh-search:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+#root .wh-app .pk-input:focus-visible,
+#root .wh-app .wh-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+#root .wh-app .pk-input::placeholder { color: var(--text-3); }
+
+/* ── 顶栏搜索框 ───────────────────────────────────────────── */
+.wh-search { min-width: 200px; max-width: 320px; padding: 0 var(--glass-space-2); gap: var(--glass-space-2); color: var(--text-3); }
+.wh-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  outline: none;
+}
+.wh-search input::placeholder { color: var(--text-3); }
+#root .wh-app .wh-search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text-3);
+  cursor: pointer;
+}
+#root .wh-app .wh-search-clear:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+
+/* ── 按钮 ─────────────────────────────────────────────────── */
+#root .wh-app .pk-btn {
+  min-height: 30px;
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .wh-app .pk-btn:hover:not(:disabled) { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+#root .wh-app .pk-btn:active:not(:disabled) { transform: scale(0.96); }
+#root .wh-app .pk-btn-primary {
+  color: var(--accent-contrast, #fff);
+  border-color: color-mix(in srgb, var(--accent) 76%, #fff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+#root .wh-app .pk-btn-primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 70%, #fff 30%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.3), transparent 45%),
+    var(--accent);
+}
+#root .wh-app .pk-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  box-shadow: none;
+}
+#root .wh-app .pk-btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+#root .wh-app .pk-btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 34%, var(--glass-border));
+  background: color-mix(in srgb, var(--danger) 7%, var(--glass-field-bg));
+  color: var(--danger);
+  box-shadow: none;
+}
+#root .wh-app .pk-btn-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 52%, var(--glass-border));
+  background: color-mix(in srgb, var(--danger) 11%, var(--glass-field-bg));
+}
+#root .wh-app .pk-btn-sm { min-height: 26px; padding: 2px var(--glass-space-2); font-size: var(--glass-text-sm); }
+
+/* ── 图标按钮 ─────────────────────────────────────────────── */
+#root .wh-app .wh-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+  box-shadow: none;
+}
+#root .wh-app .wh-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+
+/* ── 筛选条：玻璃胶囊 ─────────────────────────────────────── */
+.wh-facets {
+  align-items: center;
+  gap: var(--glass-space-2) var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  margin-bottom: var(--glass-space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+}
+.wh-facets-label {
+  gap: var(--glass-space-1);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.wh-facets-label svg { display: block; }
+.wh-facet { gap: var(--glass-space-2); color: var(--text-2); font-size: var(--glass-text-sm); }
+.wh-facets-reset { margin-left: auto; }
+
+/* 选项芯片 */
+#root .wh-app .wh-chip {
+  min-height: 24px;
+  padding: 2px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-regular);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#root .wh-app .wh-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--glass-border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--glass-surface-1));
+  color: var(--text);
+}
+#root .wh-app .wh-chip.active {
+  color: var(--glass-accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--glass-surface-1));
+  font-weight: var(--glass-weight-semibold);
+}
+#root .wh-app .wh-chip:active:not(:disabled) { transform: scale(0.95); }
+.wh-chip small { opacity: 0.7; font-size: var(--glass-text-xs); }
+
+/* 色板 */
+.wh-colors { gap: var(--glass-space-1); }
+#root .wh-app .wh-color {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--glass-line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 140ms ease;
+}
+#root .wh-app .wh-color:hover { transform: scale(1.12); }
+#root .wh-app .wh-color.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  transform: scale(1.08);
+}
+
+/* ── 开关：关闭态也要看得清 ──────────────────────────────── */
+.wh-app .pk-switch,
+#root .wh-app .pk-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  flex: 0 0 auto;
+  padding: 2px;
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 16%, var(--glass-surface-2));
+  border-color: var(--glass-line-strong);
+}
+#root .wh-app .pk-switch[data-state='checked'] { background: var(--accent); border-color: transparent; }
+#root .wh-app .pk-switch .pk-switch-thumb {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+#root .wh-app .pk-switch[data-state='checked'] .pk-switch-thumb { background: var(--accent-contrast, #fff); transform: translateX(16px); }
+
+/* ── 下拉触发器 ───────────────────────────────────────────── */
+#root .wh-app .pk-select-trigger {
+  min-height: 28px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-sm);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  box-shadow: var(--glass-field-shadow);
+}
+#root .wh-app .pk-select-trigger:hover:not(:disabled) { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+
+/* ── 提示条与加载 ─────────────────────────────────────────── */
+.wh-notices { gap: var(--glass-space-1); margin: 0 0 var(--glass-space-2); }
+.wh-notices p { gap: var(--glass-space-1); color: var(--text-3); font-size: var(--glass-text-sm); }
+.wh-notices svg { display: block; flex: none; }
+.wh-download-pill {
+  gap: var(--glass-space-2);
+  max-width: 220px;
+  padding: 3px var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.wh-download-pill b { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
+.wh-spinner { gap: var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-sm); }
+.wh-spinner-ring {
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-top-color: var(--accent);
+}

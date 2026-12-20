@@ -1,0 +1,227 @@
+/*
+ * glass/cards.css — 壁纸卡片：图片铺满、底部渐变叠字、悬停上浮。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 网格滚动区 ───────────────────────────────────────────── */
+.wh-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--glass-space-3) var(--glass-space-2) var(--glass-space-5) 0;
+  scrollbar-width: thin;
+}
+
+/* ── 卡片：圆角 14px，与主区卡同心（22 − 12 内边距 = 10，卡与卡间距 12 时取 14 档） ── */
+#root .wh-app .wh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* 行高由虚拟列表按 16:10 给出，卡片自身也要撑满这一行 */
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-2);
+  box-shadow: var(--glass-shadow-soft);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(.2, .7, .3, 1), box-shadow 220ms ease, border-color 220ms ease;
+}
+#root .wh-app .wh-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-border));
+  box-shadow:
+    0 16px 34px color-mix(in srgb, var(--text) 14%, transparent),
+    0 3px 8px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.wh-card-busy { opacity: 0.55; pointer-events: none; }
+.wh-card-open {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.wh-card-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ── 媒体区：铺满卡片 ─────────────────────────────────────── */
+.wh-card-media {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  overflow: hidden;
+  background: var(--glass-surface-2);
+}
+.wh-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 420ms cubic-bezier(.2, .7, .3, 1);
+}
+.wh-card:hover .wh-card-media img { transform: scale(1.02); }
+.wh-card-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  background: linear-gradient(135deg, var(--glass-surface-2), color-mix(in srgb, var(--glass-ambient-a) 14%, var(--surface)));
+}
+.wh-card-placeholder svg { width: 24px; height: 24px; opacity: 0.7; }
+.wh-card-placeholder.wh-loading { animation: wh-pulse 1.2s ease-in-out infinite; }
+
+/* ── 卡内文字：压在底部渐变上 ──────────────────────────────── */
+/* 虚拟列表按 16:10 加 66px 文字区估高。文字区改为绝对定位后，图片会向上填满
+   多出来的高度，行高不变，不需要改 WallpaperGrid 的估算。 */
+.wh-card-body {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--glass-space-5) var(--glass-space-3) var(--glass-space-2);
+  min-width: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, #0b1020 68%, transparent) 12%, color-mix(in srgb, #0b1020 28%, transparent) 44%, transparent);
+}
+.wh-card-title {
+  color: #ffffff;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.wh-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: color-mix(in srgb, #ffffff 82%, transparent);
+  font-size: var(--glass-text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.wh-card-author {
+  color: color-mix(in srgb, #ffffff 68%, transparent);
+  font-size: var(--glass-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 角标 ─────────────────────────────────────────────────── */
+.wh-card-badges { top: var(--glass-space-2); left: var(--glass-space-2); gap: var(--glass-space-1); }
+.wh-media-badge {
+  gap: 3px;
+  padding: 2px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, #ffffff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #0b1020 46%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  line-height: 1.4;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+.wh-media-badge svg { width: 11px; height: 11px; }
+.wh-media-video, .wh-media-gif, .wh-media-web { background: color-mix(in srgb, #0b1020 46%, transparent); }
+.wh-card-dynamic {
+  padding: 2px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, #ffffff 26%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #0b1020 46%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+.wh-card-duration {
+  right: var(--glass-space-2);
+  bottom: var(--glass-space-2);
+  padding: 2px var(--glass-space-2);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, #0b1020 52%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ── 悬停出现的操作按钮：右上角浮起 ──────────────────────── */
+.wh-card-actions {
+  right: var(--glass-space-2);
+  top: var(--glass-space-2);
+  gap: var(--glass-space-1);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.wh-card:hover .wh-card-actions, .wh-card:focus-within .wh-card-actions { opacity: 1; transform: none; }
+.wh-card-actions .pk-btn {
+  min-height: 26px;
+  padding: 2px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, #ffffff 34%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, #0b1020 52%, transparent);
+  color: #ffffff;
+  font-size: var(--glass-text-xs);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+}
+.wh-card-actions .pk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, #ffffff 56%, transparent); }
+.wh-card-actions .pk-btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: color-mix(in srgb, var(--accent) 70%, #ffffff 30%); }
+
+/* ── 骨架与错误条 ─────────────────────────────────────────── */
+.wh-skeleton-grid { gap: var(--glass-space-3); }
+.wh-skeleton-card {
+  aspect-ratio: 16 / 12;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background: linear-gradient(100deg, var(--glass-surface-2) 20%, color-mix(in srgb, var(--surface) 46%, var(--glass-ambient-a) 8%) 40%, var(--glass-surface-2) 60%);
+  background-size: 200% 100%;
+  animation: wh-shimmer 1.3s linear infinite;
+}
+.wh-grid-tail {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+}
+.wh-grid-error { color: var(--danger); }
+
+.wh-error {
+  display: flex;
+  align-items: center;
+  gap: var(--glass-space-2);
+  margin: var(--glass-space-2) 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--glass-border));
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--danger) 8%, var(--glass-surface-1));
+  color: var(--danger);
+  font-size: var(--glass-text-sm);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.wh-error span { flex: 1; min-width: 0; }

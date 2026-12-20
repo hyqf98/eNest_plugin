@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import { SOURCES, getSource } from '../js/sources/index.mjs'
 import { useMasonry } from '../js/useMasonry.js'
 import { MemeCard } from './MemeCard.jsx'
@@ -122,12 +123,21 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = '
           className: 'mm-search-input', type: 'search', value: keyword, placeholder: '搜索表情包，回车确认', 'aria-label': '搜索表情包',
           onChange: e => setKeyword(e.target.value),
         }),
-        keyword && createElement('button', { type: 'button', className: 'mm-search-clear', onClick: () => { setKeyword(''); setSearchWord('') }, title: '清除' }, '×'),
-        createElement('button', { type: 'submit', className: 'mm-search-go', title: '搜索' }, '🔍'),
+        keyword && createElement('button', {
+          type: 'button', className: 'mm-search-clear', onClick: () => { setKeyword(''); setSearchWord('') },
+          title: '清除', 'aria-label': '清除搜索词',
+          dangerouslySetInnerHTML: { __html: pkIcon('close', 15) },
+        }),
+        createElement('button', {
+          type: 'submit', className: 'mm-search-go', title: '搜索', 'aria-label': '搜索',
+          dangerouslySetInnerHTML: { __html: pkIcon('search', 15) },
+        }),
       ),
       createElement('button', {
         type: 'button', className: 'mm-icon-btn', title: '刷新数据源', onClick: handleRefresh, disabled: refreshing,
-      }, refreshing ? createElement('span', { className: 'mm-spinner' }) : '⟳'),
+      }, refreshing ? createElement('span', { className: 'mm-spinner' }) : createElement('span', {
+        dangerouslySetInnerHTML: { __html: pkIcon('refresh', 15) },
+      })),
     ),
 
     filters.length > 0 && createElement('div', { className: 'mm-filters' },

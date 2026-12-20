@@ -66,7 +66,8 @@ export function WallpaperGrid({
   }, [minCardWidth])
 
   const cardWidth = Math.max(120, (width - GAP * (columns - 1)) / columns)
-  const rowHeight = Math.round(cardWidth * 0.625 + 66)
+  // 文字区压在图片底部，卡片高度只由 16:10 的图片决定
+  const rowHeight = Math.round(cardWidth * 0.625)
   const rowCount = Math.ceil(items.length / columns)
   const virtualizer = useVirtualizer({
     count: rowCount,

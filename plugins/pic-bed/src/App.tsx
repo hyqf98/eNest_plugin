@@ -3,9 +3,36 @@ import { UploadView } from './views/UploadView'
 import { GalleryView } from './views/GalleryView'
 import { SettingsView } from './views/SettingsView'
 import { Spinner, Empty } from './components/base'
-import { GearSix, CloudArrowUp } from '@phosphor-icons/react'
+import { GearSix, CloudArrowUp, Images, UploadSimple } from '@phosphor-icons/react'
 import { Glyph } from './components/Glyph'
 import { TooltipProvider } from './ui'
+
+const PAGE_ICONS = { upload: UploadSimple, gallery: Images } as const
+const SETTINGS_SECTIONS = [
+  { id: 'beds', label: '图床' },
+  { id: 'service', label: '上传服务' },
+] as const
+
+/** 服务状态条：和导航项同高，一眼能看出本机上传服务开没开 */
+function ServiceStatus() {
+  const app = useApp()
+  const state = app.service?.state
+  const running = state === 'running'
+  const label = running
+    ? `上传服务运行中 · ${app.service?.address}`
+    : state === 'starting' ? '上传服务启动中' : state === 'failed' ? '上传服务启动失败' : '上传服务未开启'
+  return (
+    <button
+      type="button"
+      className={running ? 'pb-rail-status is-on' : 'pb-rail-status'}
+      title={label}
+      onClick={() => { app.setSettingsPanel('service'); app.setNav('settings') }}
+    >
+      <span className="pb-dot" aria-hidden="true" />
+      <span className="pb-rail-label">{running ? '服务运行中' : '服务未开启'}</span>
+    </button>
+  )
+}
 
 export function App() {
   // Tooltip 必须在 Provider 内使用；全插件只在这里挂一次
@@ -17,71 +44,68 @@ export function App() {
 }
 
 /*
- * 外壳布局对齐壳的工作区首页：没有左侧菜单列，也不在左上角重复标题（壳的标签栏已经标明当前插件）。
- * 导航只有一层：上传 / 相册；右侧是服务状态与设置入口。
- * 设置是独立的一页：进入后整块内容区都是设置，导航不渲染，返回才回到上一页。
+ * 外壳是一侧栏加一主区：侧栏贴画布左缘、与主区等高，装导航、服务状态与设置入口；
+ * 主区是一张完整的玻璃卡，视图内容直接落在卡内。
+ * 设置不再替换整个外壳，而是侧栏的第三组导航，进入后主区换成设置内容，返回靠侧栏切回页面。
  */
 function Shell() {
   const app = useApp()
   if (!app.ready) {
     return <div className="pb-boot">{app.bootError ? <Empty title="启动失败" body={app.bootError} /> : <Spinner label="正在连接后端…" />}</div>
   }
-  if (app.nav === 'settings') return <SettingsView />
   return (
     <div className="pb-app">
-      <div className="pb-page">
-        <NavBar />
-        <main className="pb-view" key={app.nav}>
-          {app.nav === 'gallery' ? <GalleryView /> : <UploadView />}
-        </main>
-      </div>
+      <Rail />
+      <main className="pb-main" key={app.nav}>
+        {app.nav === 'settings' ? <SettingsView /> : app.nav === 'gallery' ? <GalleryView /> : <UploadView />}
+      </main>
     </div>
   )
 }
 
-function NavBar() {
+function Rail() {
   const app = useApp()
-  const running = app.service?.state === 'running'
-  const serviceLabel = running ? `上传服务运行中 · ${app.service?.address}` : '上传服务未开启'
   return (
-    <header className="pb-nav" role="navigation" aria-label="图床管理导航">
-      <div className="pb-nav-bar">
-        <div className="pb-seg" role="tablist" aria-label="页面">
-          {PAGES.map(page => (
-            <button
-              key={page.id}
-              type="button"
-              role="tab"
-              aria-selected={page.id === app.nav}
-              className="pb-seg-item"
-              onClick={() => { if (page.id !== app.nav) app.setNav(page.id) }}
-            >
-              {page.label}
-            </button>
-          ))}
-        </div>
+    <header className="pb-rail" role="navigation" aria-label="图床管理导航">
+      <div className="pb-rail-brand">
+        <span className="pb-rail-mark" aria-hidden="true"><Glyph icon={Images} size={16} /></span>
+        <span className="pb-rail-name">图床</span>
+      </div>
 
-        <div className="pb-nav-tools">
+      <nav className="pb-rail-group" aria-label="页面">
+        {PAGES.map(page => (
           <button
+            key={page.id}
             type="button"
-            className="pb-nav-tool"
-            aria-label={serviceLabel}
-            title={serviceLabel}
-            onClick={() => { app.setSettingsPanel('service'); app.setNav('settings') }}
+            className={page.id === app.nav ? 'pb-rail-item is-active' : 'pb-rail-item'}
+            aria-current={page.id === app.nav ? 'page' : undefined}
+            onClick={() => { if (page.id !== app.nav) app.setNav(page.id) }}
           >
-            <Glyph icon={CloudArrowUp} size={16} />
-            <span className={`pb-dot ${running ? 'is-on' : ''}`} aria-hidden="true" />
+            <span className="pb-rail-glyph"><Glyph icon={PAGE_ICONS[page.id as keyof typeof PAGE_ICONS]} size={16} /></span>
+            <span className="pb-rail-label">{page.label}</span>
           </button>
+        ))}
+      </nav>
+
+      <div className="pb-rail-group pb-rail-group--settings">
+        <span className="pb-rail-heading">设置</span>
+        {SETTINGS_SECTIONS.map(section => (
           <button
+            key={section.id}
             type="button"
-            className="pb-nav-tool"
-            aria-label="设置"
-            title="设置"
-            onClick={() => { app.setSettingsPanel('beds'); app.setNav('settings') }}
+            className={app.nav === 'settings' && app.settingsPanel === section.id ? 'pb-rail-item is-active' : 'pb-rail-item'}
+            onClick={() => { app.setSettingsPanel(section.id); app.setNav('settings') }}
           >
-            <Glyph icon={GearSix} size={16} />
+            <span className="pb-rail-glyph">
+              <Glyph icon={section.id === 'service' ? CloudArrowUp : GearSix} size={16} />
+            </span>
+            <span className="pb-rail-label">{section.label}</span>
           </button>
-        </div>
+        ))}
+      </div>
+
+      <div className="pb-rail-foot">
+        <ServiceStatus />
       </div>
     </header>
   )

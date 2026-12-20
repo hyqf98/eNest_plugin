@@ -5,11 +5,22 @@
  * 单击选中、双击复制主色；键盘用方向键在网格里移动、Enter 选中、空格收藏。
  * 卡片颜色全部来自数据，只有排版在这层负责；不使用模板字符串写样式表。
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { readableTextColor } from '../js/color.js'
 import { cardLabel, cardTitle } from '../js/title.js'
 
 const COLUMN_CLASS_BY_KEY = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }
+
+/** 收藏钮的心形：空心与实心两种状态，24 视图框、1.7 描边。 */
+const HEART_OUTLINE = '<path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z"/>'
+const HEART_FILLED = '<path fill="currentColor" d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z"/>'
+
+/** 收藏钮与关闭钮共用一个 24 视图框的描边图标。 */
+function Glyph({ path, size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: path }} />
+  )
+}
 
 export function CardGrid({
   cards, activeId, favoriteIds, loading, error, onSelect, onCopy, onToggleFavorite, columns, cardHeight, sentinelRef
@@ -100,6 +111,12 @@ export function CardGrid({
 }
 
 function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = setTimeout(() => setCopied(false), 1200)
+    return () => clearTimeout(timer)
+  }, [copied])
   const single = card.kind === 'solid'
   const gradient = card.kind === 'gradient' && card.colors.length >= 2
   const textColor = single ? readableTextColor(card.colors[0]) : '#ffffff'
@@ -107,13 +124,13 @@ function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
   const label = cardLabel(card)
   return (
     <div
-      className={`cc-card${active ? ' is-active' : ''}${single ? ' is-solid' : ''}`}
+      className={`cc-card${active ? ' is-active' : ''}${single ? ' is-solid' : ''}${copied ? ' is-copied' : ''}`}
       data-card-id={card.id}
       role="listitem"
       aria-current={active ? 'true' : undefined}
       tabIndex={active ? 0 : -1}
       onClick={onSelect}
-      onDoubleClick={onCopy}
+      onDoubleClick={() => { onCopy(); setCopied(true) }}
       title={`${title}${single ? ` · ${card.colors[0].toUpperCase()}` : ''}`}
     >
       <div
@@ -136,7 +153,7 @@ function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
         )}
       </div>
       <div className="cc-card-foot">
-        <span className="cc-card-name">{label}</span>
+        <span className="cc-card-name">{copied ? '已复制' : label}</span>
         <button
           type="button"
           className={`cc-card-fav${favorite ? ' is-on' : ''}`}
@@ -147,7 +164,7 @@ function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
             event.stopPropagation()
             onToggleFavorite()
           }}
-        >{favorite ? '♥' : '♡'}</button>
+        ><Glyph path={favorite ? HEART_FILLED : HEART_OUTLINE} /></button>
       </div>
     </div>
   )

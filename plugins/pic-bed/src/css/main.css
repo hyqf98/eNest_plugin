@@ -1,9 +1,8 @@
 /*
  * 图床管理布局样式。约定：
  * - 颜色、圆角、间距、字体、阴影全部读宿主主题变量，只有与宿主默认主题一致的兜底值；
- * - 外壳对齐壳的工作区首页：没有左侧菜单列，也不重复左上角标题（壳的标签栏已标明当前插件）；
- *   内容区顶部一条工具栏（下划线式页面分段），下面是撑满剩余高度的视图；
- * - 设置是独立的一页，不经过工具栏；
+ * - 外壳是一侧栏加一主区：侧栏装导航与服务状态，主区承载当前视图；
+ * - 视觉主体由 src/css/glass/ 下的玻璃层提供，这里只留结构骨架与兜底值；
  * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局与少量组件外观。
  */
 
@@ -82,26 +81,7 @@ html, body, #root {
   overflow: hidden;
 }
 
-.pb-app {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-}
-
-/* 一页（工具栏 + 视图）：纵向排布，视图占满剩余高度 */
-.pb-page {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  padding: 10px 20px 0;
-}
-
-.pb-view {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+.pb-app { min-width: 0; }
 
 .pb-boot {
   display: grid;
@@ -110,105 +90,17 @@ html, body, #root {
   height: 100%;
 }
 
-/* ---------------- 页头导航 ---------------- */
-/*
- * 对齐壳的工作区首页：页头在内容区里面，透明底，下面一条细线，与下方视图间隔 16px。
- * 只有一层页面导航（上传 / 相册），用下划线式分段；右侧是服务状态与设置入口。
- */
-
-.pb-nav {
+/* 视图内的整页容器：空态靠它撑满主区再居中 */
+.pb-view-inner {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  margin: 0 0 16px;
+  min-height: 0;
 }
-
-/* 底线画在页面分段这一块上：分段撑满第一行的剩余宽度，线从左贯通到右 */
-.pb-nav-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 24px;
-  min-width: 0;
-  min-height: 36px;
-}
-
-.pb-seg {
-  display: flex;
-  align-items: stretch;
-  gap: 18px;
-  flex: 1 1 auto;
-  min-width: 0;
-  border-bottom: 1px solid var(--border, rgba(41, 44, 46, .08));
-}
-
-.pb-seg-item {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-3, #82888b);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--pk-speed, 120ms) ease;
-}
-
-.pb-seg-item:hover { color: var(--text, #292c2e); }
-.pb-seg-item[aria-selected="true"] { color: var(--text, #292c2e); font-weight: 650; }
-
-.pb-seg-item[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent, #bd542b);
-}
-
-.pb-seg-item:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: -2px; border-radius: 6px; }
-
-.pb-nav-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.pb-nav-tool {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--pb-ctl-radius);
-  background: transparent;
-  color: var(--text-2, #666c70);
-  cursor: pointer;
-  transition: background var(--pk-speed, 120ms) ease, color var(--pk-speed, 120ms) ease;
-}
-
-.pb-nav-tool:hover { background: var(--surface-2, #eeefed); color: var(--text, #292c2e); }
-.pb-nav-tool:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
 
 /* 服务状态指示点：运行中才点亮 */
 .pb-dot {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
   width: 8px;
   height: 8px;
   border-radius: 50%;

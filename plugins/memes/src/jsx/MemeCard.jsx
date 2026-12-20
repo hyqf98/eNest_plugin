@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react'
+import { icon } from './widgets.jsx'
 import { cachedImageDataUrl, loadImageBytes, copyImage } from '../js/api.mjs'
 import { addFavorite, removeFavorite } from '../js/favorites.mjs'
 
@@ -88,19 +89,21 @@ export function MemeCard({ item, isFavorite, onFavoriteChange, onZoom, showToast
             imgState === 'error' ? '加载失败' : createElement('span', { className: 'mm-spinner' }),
           ),
       item.animated && createElement('span', { className: 'mm-badge mm-badge-gif' }, 'GIF'),
-      isFavorite && createElement('span', { className: 'mm-badge mm-badge-star' }, '★'),
+      isFavorite && createElement('span', { className: 'mm-badge mm-badge-star' }, icon('star', 11)),
     ),
     createElement('div', { className: 'mm-card-actions' },
       createElement('button', {
         type: 'button', className: `mm-act${isFavorite ? ' is-on' : ''}`, title: isFavorite ? '取消收藏' : '收藏',
         onClick: handleFavorite, disabled: favBusy,
-      }, isFavorite ? '★' : '☆'),
+        'aria-label': isFavorite ? '取消收藏' : '收藏',
+      }, icon(isFavorite ? 'heartFill' : 'heart', 13)),
       createElement('button', {
         type: 'button', className: 'mm-act', title: '放大',
         onClick: e => { e.stopPropagation(); onZoom(item) },
-      }, '⤢'),
+        'aria-label': '放大',
+      }, icon('expand', 13)),
     ),
-    copyState === 'done' && createElement('div', { className: 'mm-copied-badge' }, '已复制 ✓'),
+    copyState === 'done' && createElement('div', { className: 'mm-copied-badge' }, '已复制'),
     copyState === 'busy' && createElement('div', { className: 'mm-copied-badge is-busy' }, createElement('span', { className: 'mm-spinner' })),
     copyState === 'fail' && createElement('div', { className: 'mm-copied-badge is-fail' }, '复制失败'),
   )

@@ -1,4 +1,28 @@
 import { createElement, useState } from 'react'
+import { pkIcon } from '@enest/plugin-kit/icons'
+
+/** 表情包本地图标：共享表没有的（实心心形），按同规格补在本地。
+ *  24×24 视图框、1.7 描边、圆头圆角、currentColor。 */
+const LOCAL_ICONS = {
+  heartFill: '<path d="M12 20.2 4.9 13a4.4 4.4 0 0 1 6.2-6.2l.9.9.9-.9a4.4 4.4 0 0 1 6.2 6.2L12 20.2Z" fill="currentColor"/>',
+}
+
+/** 图标：返回可直接放进 React children 的 span 元素。
+ *  优先走共享表，共享表没有的走本地补充。 */
+function icon(name, size = 16) {
+  const shared = pkIcon(name, size)
+  if (shared) return createElement('span', { className: 'mm-glyph', dangerouslySetInnerHTML: { __html: shared } })
+  const content = LOCAL_ICONS[name]
+  if (!content) return null
+  return createElement('span', {
+    className: 'mm-glyph',
+    dangerouslySetInnerHTML: {
+      __html: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`,
+    },
+  })
+}
+
+export { icon }
 
 /** 骨架屏行：masonry 占位 + 底部转圈提示条（长等待必须有转圈，用户硬性偏好）。
     占位块要和真实卡片一样分列，否则加载完会看到整块重排。 */
@@ -46,7 +70,7 @@ export function ErrorState({ message, onRetry }) {
 
 /** 空态 */
 export function EmptyState({ text, hint }) {
-  return createElement('div', { className: 'pk-empty-state' },
+  return createElement('div', { className: 'pk-empty-state glass-empty-card' },
     createElement('strong', { className: 'pk-empty-title' }, text || '没有找到表情包'),
     hint && createElement('p', { className: 'pk-empty-hint' }, hint),
   )

@@ -1,4 +1,5 @@
 import { createElement, useEffect, useState } from 'react'
+import { icon } from './widgets.jsx'
 import { loadImageBytes, copyImage } from '../js/api.mjs'
 import { addFavorite, removeFavorite } from '../js/favorites.mjs'
 
@@ -73,7 +74,10 @@ export function Lightbox({ item, isFavorite, onFavoriteChange, onClose, showToas
 
   return createElement('div', { className: 'mm-lightbox', onClick: onClose },
     createElement('div', { className: 'mm-lightbox-stage', onClick: e => e.stopPropagation() },
-      createElement('button', { type: 'button', className: 'mm-lightbox-close', onClick: onClose, title: '关闭 (Esc)' }, '×'),
+      createElement('button', {
+        type: 'button', className: 'mm-lightbox-close', onClick: onClose,
+        title: '关闭 (Esc)', 'aria-label': '关闭',
+      }, icon('close', 14)),
       state === 'loading' && createElement('div', { className: 'mm-lightbox-loading' },
         createElement('span', { className: 'mm-spinner mm-spinner-lg' }), createElement('span', null, '加载原图…')),
       state === 'error' && createElement('div', { className: 'mm-lightbox-error' }, '原图加载失败'),
@@ -85,14 +89,20 @@ export function Lightbox({ item, isFavorite, onFavoriteChange, onClose, showToas
             [item.width && item.height ? `${item.width}×${item.height}` : '', item.animated ? '动图' : ''].filter(Boolean).join(' · ')),
         ),
         createElement('div', { className: 'mm-lightbox-actions' },
-          onNav && createElement('button', { type: 'button', className: 'mm-lightbox-nav', onClick: () => onNav(-1), title: '上一张 (←)' }, '‹'),
-          onNav && createElement('button', { type: 'button', className: 'mm-lightbox-nav', onClick: () => onNav(1), title: '下一张 (→)' }, '›'),
+          onNav && createElement('button', {
+            type: 'button', className: 'mm-lightbox-nav', onClick: () => onNav(-1),
+            title: '上一张 (←)', 'aria-label': '上一张',
+          }, icon('chevronLeft', 15)),
+          onNav && createElement('button', {
+            type: 'button', className: 'mm-lightbox-nav', onClick: () => onNav(1),
+            title: '下一张 (→)', 'aria-label': '下一张',
+          }, icon('chevronRight', 15)),
           createElement('button', {
             type: 'button', className: `mm-btn${isFavorite ? ' is-on' : ''}`, onClick: handleFavorite,
-          }, isFavorite ? '★ 已收藏' : '☆ 收藏'),
+          }, icon(isFavorite ? 'heartFill' : 'heart', 13), isFavorite ? '已收藏' : '收藏'),
           createElement('button', {
             type: 'button', className: 'mm-btn mm-btn-primary', onClick: handleCopy, disabled: state !== 'done' || copyState === 'busy',
-          }, copyState === 'busy' ? '复制中…' : copyState === 'done' ? '已复制 ✓' : copyState === 'fail' ? '复制失败' : '复制'),
+          }, copyState === 'busy' ? '复制中…' : copyState === 'done' ? '已复制' : copyState === 'fail' ? '复制失败' : '复制'),
         ),
       ),
     ),

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { MediaType, WallpaperFit, EngineState, DownloadPhase, EngineInstallPhase } from '../shared/contracts'
 import { formatBytes } from '../shared/contracts'
+import { pkIconPaths } from '@enest/plugin-kit/icons'
 import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Tooltip } from '../ui'
 import type { I18nKey } from '../i18n'
 
@@ -9,51 +10,42 @@ export type IconName =
   | 'chevron-left' | 'chevron-right'
   | 'refresh' | 'external' | 'trash' | 'close' | 'chevron' | 'check' | 'info'
   | 'image' | 'video' | 'gif' | 'web' | 'alert' | 'engine' | 'upload' | 'link' | 'stop' | 'menu'
+  | 'wallpaper'
 
-const paths: Record<IconName, ReactNode> = {
-  search: <><circle cx="7" cy="7" r="4.2" /><path d="m10.2 10.2 3.3 3.3" /></>,
-  download: <><path d="M8 2v8" /><path d="m5 7 3 3 3-3" /><path d="M3 12.5v1.2h10v-1.2" /></>,
-  star: <path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8L2.5 6.4l3.8-.5Z" />,
-  monitor: <><rect x="2" y="3" width="12" height="8" rx="1.2" /><path d="M6 14h4M8 11v3" /></>,
-  play: <path d="M5 3.5v9l7-4.5Z" />,
-  settings: <><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1" /></>,
-  folder: <path d="M2 4.5h4l1.2 1.5H14v7H2Z" />,
-  refresh: <><path d="M13 6.5A5 5 0 1 0 13 10" /><path d="M13 2.5v4H9" /></>,
-  external: <><path d="M9 3h4v4" /><path d="m13 3-5 5" /><path d="M12 10.5V13H3V4h2.5" /></>,
-  trash: <><path d="M3 4.5h10" /><path d="M6 4.5V3h4v1.5" /><path d="m4.5 4.5.6 9h5.8l.6-9" /></>,
-  close: <path d="m4 4 8 8M12 4l-8 8" />,
-  chevron: <path d="m4 6 4 4 4-4" />,
-  'chevron-left': <path d="m10 3-5 5 5 5" />,
-  'chevron-right': <path d="m6 3 5 5-5 5" />,
-  check: <path d="m3 8 3 3 7-7" />,
-  info: <><circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 5.2v.2" /></>,
-  image: <><rect x="2" y="3" width="12" height="10" rx="1.2" /><path d="m3.5 11 3-3 2.2 2.2 1.8-1.8 2 2" /><circle cx="5.6" cy="6" r=".8" /></>,
-  video: <><rect x="2" y="4" width="8" height="8" rx="1.2" /><path d="m10 6.5 4-2v7l-4-2Z" /></>,
-  gif: <><rect x="2" y="4" width="12" height="8" rx="1.2" /><path d="M5 8h2M6 7v2M9 9V7h2M9 9h1.5" /></>,
-  web: <><circle cx="8" cy="8" r="6" /><path d="M2.5 8h11M8 2c1.8 2 2.6 4 2.6 6S9.8 12 8 14M8 2C6.2 4 5.4 6 5.4 8S6.2 12 8 14" /></>,
-  alert: <><path d="M8 2.2 14 13H2Z" /><path d="M8 6v3.2M8 11.2v.2" /></>,
-  engine: <><path d="M4 6h8v6H4Z" /><path d="M6 6V3.5h4V6M6 12v2.5M10 12v2.5M12 7.5h2.5M12 10.5h2.5" /></>,
-  upload: <><path d="M8 12V3" /><path d="m5 6 3-3 3 3" /><path d="M3 13h10" /></>,
-  link: <><path d="M6.5 9.5 9.5 6.5" /><path d="M7.5 4.8 9 3.3a2.4 2.4 0 0 1 3.4 3.4L10.9 8" /><path d="M8.5 11.2 7 12.7a2.4 2.4 0 0 1-3.4-3.4L5.1 8" /></>,
-  stop: <rect x="4" y="4" width="8" height="8" rx="1" />,
-  menu: <><circle cx="3.5" cy="8" r=".8" /><circle cx="8" cy="8" r=".8" /><circle cx="12.5" cy="8" r=".8" /></>,
+/* 图标统一走共享表：24 视图框、1.7 描边、圆头圆角。
+   共享表里没有的三个（视频、动态网页、引擎）按同规格补在本地。 */
+const localPaths: Partial<Record<IconName, ReactNode>> = {
+  video: <><rect x="3" y="6" width="12.5" height="12" rx="2.5" /><path d="m15.5 10.5 5.5-3v9l-5.5-3Z" /></>,
+  web: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.7 5.5 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.5-3.7-8.5s1.2-5.9 3.7-8.5Z" /></>,
+  engine: <><rect x="3.5" y="7.5" width="12" height="9" rx="2" /><path d="M7.5 7.5V4h5v3.5M7.5 16.5V20h5v-3.5M15.5 10H20M15.5 14H20" /></>,
+  // 侧栏品牌标记：一张带山形与太阳的风景图
+  wallpaper: <><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="9.5" r="1.6" /><path d="m3.5 17 5-5 3.5 3.5 2.5-2.5 6 6" /></>,
+}
+
+const alias: Partial<Record<IconName, keyof typeof pkIconPaths>> = {
+  search: 'search', download: 'download', star: 'star', play: 'play', settings: 'settings', folder: 'folder',
+  refresh: 'refresh', external: 'external', trash: 'trash', close: 'close', 'chevron-left': 'chevronLeft',
+  'chevron-right': 'chevronRight', check: 'check', info: 'info', image: 'image', upload: 'upload', link: 'link',
+  stop: 'stop', menu: 'more', alert: 'warn', gif: 'gif', monitor: 'monitor',
 }
 
 export function Icon({ name, size = 16, className = '', filled = false }: { name: IconName; size?: number; className?: string; filled?: boolean }) {
+  const shared = alias[name]
+  const content = shared ? pkIconPaths[shared] : undefined
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       className={className}
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={filled ? 0 : 1.4}
+      strokeWidth={filled ? 0 : 1.7}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {paths[name]}
+      {content ? <g dangerouslySetInnerHTML={{ __html: content }} /> : localPaths[name]}
     </svg>
   )
 }

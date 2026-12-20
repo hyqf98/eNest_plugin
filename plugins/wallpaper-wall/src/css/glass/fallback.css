@@ -1,0 +1,80 @@
+/*
+ * glass/fallback.css — 窄屏布局与透明度、动效、高对比度降级。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 窄屏：侧栏转为顶部横条 ───────────────────────────────── */
+
+@media (max-width: 860px) {
+  .wh-app { flex-direction: column; padding: var(--glass-space-2); gap: var(--glass-space-2); }
+  .wh-rail {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--glass-space-2);
+    padding: var(--glass-space-2) var(--glass-space-3);
+    overflow-x: auto;
+    border-radius: var(--glass-radius-md);
+  }
+  .wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-item { justify-content: center; padding-inline: 0; }
+  .wh-rail-nav { flex-direction: row; gap: var(--glass-space-1); }
+  #root .wh-app .wh-rail-item { min-height: 32px; padding: var(--glass-space-1) var(--glass-space-3); }
+  #root .wh-app .wh-rail-item span { display: inline; }
+  .wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-item span { display: none; }
+  .wh-rail-foot { margin-top: 0; margin-left: auto; padding-top: 0; border-top: 0; flex: none; }
+  .wh-rail-nav { flex: 0 1 auto; gap: var(--glass-space-1); }
+  .wh-rail-foot { margin-left: 0; }
+  .wh-rail > .wh-rail-brand { flex: 0 0 auto; }
+  .wh-search { flex: 0 1 260px; min-width: 180px; }
+  .wh-rail-collapse { display: none; }
+  .wh-main { border-radius: var(--glass-radius-md); }
+  .wh-topbar { min-height: 46px; padding: var(--glass-space-2) var(--glass-space-3); flex-wrap: nowrap; }
+  .wh-topbar:has(.wh-search) .wh-topbar-title { flex: 0 1 auto; max-width: 40%; }
+  .wh-topbar:has(.wh-search) .wh-page-title { overflow: hidden; font-size: var(--glass-text-md); text-overflow: ellipsis; white-space: nowrap; }
+  .wh-topbar-actions:has(.wh-search) { flex: 1; min-width: 0; }
+  .wh-search { flex: 1; min-width: 0; max-width: none; }
+  .wh-source-bar { padding-inline: var(--glass-space-3); }
+  .wh-view { padding: var(--glass-space-2) var(--glass-space-3) 0; }
+  .wh-detail { width: calc(100vw - 24px); }
+  .wh-detail-side { grid-template-columns: 1fr; }
+  .wh-detail-side > * { grid-column: 1; grid-row: auto; }
+  .wh-detail-media { aspect-ratio: auto; min-height: 200px; max-height: 38vh; }
+  .wh-settings-view { columns: 1; }
+}
+
+@media (max-width: 520px) {
+  .wh-facets { gap: var(--glass-space-2); }
+  .wh-facet { font-size: var(--glass-text-xs); }
+  .wh-setting-row.wide { grid-template-columns: 1fr; gap: var(--glass-space-1); }
+  .wh-setting-row.wide .wh-setting-control { justify-content: flex-start; }
+  .wh-engine-grid { grid-template-columns: 1fr; }
+  .wh-settings-grid { grid-template-columns: 1fr; }
+  .wh-rail-item span { display: none; }
+  #root .wh-app .wh-rail-item { justify-content: center; padding-inline: var(--glass-space-2); }
+}
+
+/* ── 触屏：悬停操作常显 ───────────────────────────────────── */
+
+@media (hover: none) {
+  .wh-card-actions { opacity: 1; transform: none; }
+}
+
+/* ── 降级 ─────────────────────────────────────────────────── */
+
+html[data-transparency="opaque"] :is(.wh-rail, .wh-main, .wh-boot, .wh-card, .wh-facets) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.wh-rail, .wh-main, .wh-boot, .wh-card, .wh-facets) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .wh-card:hover { transform: none; }
+  .wh-card:hover .wh-card-media img { transform: none; }
+}
+html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+@media (forced-colors: active) {
+  .wh-rail-item.active, .wh-source-chip.active, .wh-chip.active { outline: 1px solid Highlight; }
+}

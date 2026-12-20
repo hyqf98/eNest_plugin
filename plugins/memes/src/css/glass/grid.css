@@ -1,0 +1,222 @@
+/*
+ * glass/grid.css — 表情卡片、骨架屏、角标、悬停动作。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 瀑布流列 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-columns { gap: var(--glass-space-3); }
+html[data-appearance-layout="glass"] .mm-column { gap: var(--glass-space-3); }
+
+/* ── 表情卡片：与主区同心（主区 22 → 卡片 14 → 图片 10） ────── */
+
+html[data-appearance-layout="glass"] .mm-card {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 46%, transparent), transparent 56%),
+    color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--text) 7%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 82%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 220ms cubic-bezier(.2, .8, .25, 1);
+}
+
+html[data-appearance-layout="glass"] .mm-card:hover {
+  border-color: color-mix(in srgb, var(--accent, #3579dd) 38%, var(--glass-border));
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--text) 13%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  transform: translateY(-2px);
+}
+
+html[data-appearance-layout="glass"] .mm-card:active { transform: translateY(0) scale(0.985); }
+
+html[data-appearance-layout="glass"] .mm-card.is-copied {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+html[data-appearance-layout="glass"] .mm-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* 图片铺满卡片：卡片 14px 圆角、无内边距 → 图片继承同圆角 */
+html[data-appearance-layout="glass"] .mm-card-media { inset: 0; }
+
+html[data-appearance-layout="glass"] .mm-card-media img {
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* 图片加载占位：淡底 + 转圈，不留白块 */
+/* 占位改成骨架材质：细描边 + 微光扫过，与 .mm-skel-card 同语言。
+   不放转圈——一屏几十个转圈很吵，骨架的稳定感更像系统在加载。 */
+html[data-appearance-layout="glass"] .mm-card-ph {
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--text) 4%, transparent) 40%,
+      color-mix(in srgb, var(--text) 8%, transparent) 50%,
+      color-mix(in srgb, var(--text) 4%, transparent) 60%
+    ),
+    color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
+  background-size: 200% 100%, 100% 100%;
+  animation: mm-shimmer 1.4s infinite;
+  color: var(--text-3);
+}
+
+html[data-appearance-layout="glass"] .mm-card-ph.is-error {
+  animation: none;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 8px,
+      color-mix(in srgb, var(--text) 4%, transparent) 8px,
+      color-mix(in srgb, var(--text) 4%, transparent) 16px
+    ),
+    color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* 占位里的转圈只在错误态需要文字时出现，正常加载态由骨架扫光承担 */
+html[data-appearance-layout="glass"] .mm-card-ph .mm-spinner { display: none; }
+
+/* ── 角标：小胶囊，贴卡片圆角内缩 6px ────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-badge {
+  top: 6px;
+  padding: 2px var(--glass-space-2);
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: var(--glass-radius-pill);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-bold);
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+
+html[data-appearance-layout="glass"] .mm-badge-gif { left: 6px; background: color-mix(in srgb, #ff6b35 88%, transparent); color: #fff; }
+html[data-appearance-layout="glass"] .mm-badge-star { right: 6px; background: color-mix(in srgb, #e9a23b 90%, transparent); color: #fff; }
+html[data-appearance-layout="glass"] .mm-badge-local { right: 6px; background: color-mix(in srgb, var(--text) 78%, transparent); color: var(--bg, #fff); }
+
+/* ── 悬停快捷动作 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-card-actions {
+  right: 6px;
+  bottom: 6px;
+  gap: var(--glass-space-1);
+}
+
+html[data-appearance-layout="glass"] .mm-act {
+  display: grid;
+  place-items: center;
+  width: var(--glass-control-sm);
+  height: var(--glass-control-sm);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, #000000 48%, transparent);
+  color: #ffffff;
+  line-height: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+
+html[data-appearance-layout="glass"] .mm-act:hover {
+  background: color-mix(in srgb, var(--accent, #3579dd) 88%, transparent);
+}
+
+html[data-appearance-layout="glass"] .mm-act.is-on { color: #ffd775; }
+html[data-appearance-layout="glass"] .mm-act-danger:hover { background: #d9534f; }
+html[data-appearance-layout="glass"] .mm-act:active:not(:disabled) { transform: scale(0.92); }
+html[data-appearance-layout="glass"] .mm-act svg { width: 13px; height: 13px; }
+
+/* ── 复制反馈遮罩 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-copied-badge {
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 76%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .mm-copied-badge.is-fail { background: color-mix(in srgb, #d9534f 84%, transparent); }
+html[data-appearance-layout="glass"] .mm-copied-badge.is-busy { background: color-mix(in srgb, var(--bg, #fff) 70%, transparent); color: var(--text); }
+
+/* ── 多选勾选圈 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-check {
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, #ffffff 70%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, #000000 42%, transparent);
+  color: var(--accent-contrast, #fff);
+  font-size: 11px;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+html[data-appearance-layout="glass"] .mm-check.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+html[data-appearance-layout="glass"] .mm-check svg { width: 11px; height: 11px; }
+
+/* ── 拖拽导入高亮 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-columns.is-drag::after {
+  border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--glass-radius-md);
+  background: color-mix(in srgb, var(--surface, #ffffff) 76%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  color: var(--glass-accent-ink);
+}
+
+/* ── 骨架屏：与真实卡片同形状 ────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-skel-card {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--text) 5%, transparent) 40%,
+      color-mix(in srgb, var(--text) 10%, transparent) 50%,
+      color-mix(in srgb, var(--text) 5%, transparent) 60%
+    ),
+    color-mix(in srgb, var(--surface, #ffffff) 40%, transparent);
+  background-size: 200% 100%, 100% 100%;
+}
+
+html[data-appearance-layout="glass"] .mm-loading-row {
+  gap: var(--glass-space-2);
+  padding: var(--glass-space-4) 0 var(--glass-space-1);
+  font-size: var(--glass-text-base);
+  color: var(--text-2);
+}
+
+html[data-appearance-layout="glass"] .mm-loading-row.is-more { padding: var(--glass-space-3) 0 var(--glass-space-1); }
+
+html[data-appearance-layout="glass"] .mm-end {
+  padding: var(--glass-space-4) 0 var(--glass-space-1);
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}

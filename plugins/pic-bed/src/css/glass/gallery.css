@@ -1,0 +1,252 @@
+/*
+ * glass/gallery.css — 相册工具条、批量条、网格瓦片与大图预览。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 相册：工具条 ─────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pb-toolbar {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-2);
+  margin-bottom: var(--glass-space-3);
+  min-height: var(--glass-control-lg);
+}
+
+/* 搜索框占满 chips 左侧的剩余宽度，与图标钮同排等高 */
+html[data-appearance-layout="glass"] #root .pb-search {
+  flex: 1 1 180px;
+  max-width: 280px;
+  min-width: 0;
+}
+
+/* 图床筛选胶囊：26px 行内档，和搜索框底对齐 */
+html[data-appearance-layout="glass"] #root .pb-chip-row {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--glass-space-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+html[data-appearance-layout="glass"] #root .pb-chip-row::-webkit-scrollbar { display: none; }
+
+html[data-appearance-layout="glass"] #root .pb-chip {
+  height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-pill) !important;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pb-chip:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+html[data-appearance-layout="glass"] #root .pb-chip:active:not(:disabled) { transform: scale(0.96); }
+html[data-appearance-layout="glass"] #root .pb-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 54%),
+    var(--glass-row-selected);
+  color: var(--glass-accent-ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 46%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pb-chip:focus-visible { outline: none; box-shadow: var(--glass-field-ring); }
+
+html[data-appearance-layout="glass"] #root .pb-toolbar-end {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--glass-space-1);
+  margin-left: auto;
+}
+html[data-appearance-layout="glass"] #root .pb-toolbar-count {
+  padding-inline: var(--glass-space-2);
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── 相册：批量条与确认条 ─────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pb-bulkbar {
+  gap: var(--glass-space-1);
+  align-self: flex-start;
+  margin-bottom: var(--glass-space-2);
+  padding: 4px 6px 4px var(--glass-space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--glass-radius-pill);
+  background:
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 56%),
+    color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+html[data-appearance-layout="glass"] #root .pb-bulkbar-count {
+  padding-inline: var(--glass-space-1);
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+}
+
+html[data-appearance-layout="glass"] #root .pb-confirmbar {
+  gap: var(--glass-space-2) var(--glass-space-3);
+  margin-bottom: var(--glass-space-2);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 50%),
+    color-mix(in srgb, var(--danger) 11%, transparent);
+  box-shadow: var(--glass-shadow-soft);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+html[data-appearance-layout="glass"] #root .pb-confirmbar-title {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+html[data-appearance-layout="glass"] #root .pb-confirmbar-body,
+html[data-appearance-layout="glass"] #root .pb-confirmbar-switch {
+  font-size: var(--glass-text-sm);
+}
+
+/* ── 相册：网格 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pb-gallery-body { padding-bottom: var(--glass-space-1); }
+
+/* 瓦片：卡片 10px，图片 8px，同心差 2px 等于卡内边距 */
+html[data-appearance-layout="glass"] #root .pb-grid {
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--glass-space-3);
+}
+html[data-appearance-layout="glass"] #root .pb-tile {
+  padding: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-sm);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 42%, transparent);
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pb-tile:hover {
+  border-color: var(--glass-line-strong);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--text) 9%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
+  transform: translateY(-1px);
+}
+html[data-appearance-layout="glass"] #root .pb-tile.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 52%, transparent),
+    0 8px 22px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* 图片：上圆角与卡片同心（10 − 2 = 8），下沿是直角与说明行相接 */
+html[data-appearance-layout="glass"] #root .pb-tile-image {
+  border-radius: var(--glass-radius-xs) var(--glass-radius-xs) 0 0;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* 说明行：文件名与大小分层——名称 13px 半粗，大小 10px 常规 */
+html[data-appearance-layout="glass"] #root .pb-tile-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-2);
+}
+html[data-appearance-layout="glass"] #root .pb-tile-name {
+  color: var(--text);
+  font-size: var(--glass-text-sm);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: -0.005em;
+}
+html[data-appearance-layout="glass"] #root .pb-tile-meta {
+  color: var(--text-3);
+  font-size: var(--glass-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+/* 悬浮操作钮：玻璃小条，按钮 24px 落在行内档 */
+html[data-appearance-layout="glass"] #root .pb-tile-tools {
+  top: 5px;
+  right: 5px;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 12%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pb-tile .pb-icon-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: var(--glass-radius-3xs);
+}
+html[data-appearance-layout="glass"] #root .pb-tile .pb-icon-btn svg { width: 13px; height: 13px; }
+
+html[data-appearance-layout="glass"] #root .pb-tile-check {
+  top: 5px;
+  left: 5px;
+  padding: 2px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-2xs);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 12%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] #root .pb-gallery-more {
+  margin: var(--glass-space-3) 0 0;
+  color: var(--text-3);
+  font-size: var(--glass-text-sm);
+  text-align: center;
+}
+
+/* ── 大图预览 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pb-lightbox {
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-5);
+  background: color-mix(in srgb, #06080d 76%, transparent);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+html[data-appearance-layout="glass"] #root .pb-lightbox-image {
+  max-height: calc(100% - 76px);
+  border-radius: var(--glass-radius-md);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+html[data-appearance-layout="glass"] #root .pb-lightbox-bar {
+  flex: none;
+  gap: var(--glass-space-2);
+  margin-top: 0;
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-pill);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.2), transparent 48%),
+    rgba(20, 24, 32, 0.72);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  color: #f2f4f8;
+  font-size: var(--glass-text-sm);
+}
+html[data-appearance-layout="glass"] #root .pb-lightbox-name { font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] #root .pb-lightbox-meta { color: rgba(242, 244, 248, 0.62); font-size: var(--glass-text-xs); }
+/* 深底上的图标钮与幽灵钮要换成浅色 */
+html[data-appearance-layout="glass"] #root .pb-lightbox :is(.pk-iconbtn, .pk-btn-ghost) { color: rgba(242, 244, 248, 0.72); }
+html[data-appearance-layout="glass"] #root .pb-lightbox :is(.pk-iconbtn, .pk-btn-ghost):hover { color: #ffffff; background: rgba(255, 255, 255, 0.14); }
+

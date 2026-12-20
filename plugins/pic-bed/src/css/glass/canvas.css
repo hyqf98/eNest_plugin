@@ -1,0 +1,156 @@
+/*
+ * glass/canvas.css — 宿主令牌兜底、环境光画布、主区玻璃卡。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 宿主令牌兜底 ───────────────────────────────────────────
+ * 这些变量由壳通过内联 style 注入。直接用浏览器预览时没有宿主，共享层的
+ * color-mix(... var(--surface) ...) 会整条失效。这里给出同一套中性值；
+ * 内联 style 的优先级高于任何样式表，真实环境中宿主值必然胜出。 */
+:root {
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --bg: #f5f7fb;
+  --text: #252a32;
+  --text-2: #747c88;
+  --text-3: #9aa3af;
+  --border: #d9dfe6;
+  --border-strong: #c4ccd6;
+  --accent: #3579dd;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(53, 121, 221, 0.12);
+  --ok: #298b68;
+  --danger: #b44c50;
+  --danger-soft: rgba(180, 76, 80, 0.12);
+}
+html[data-theme="dark"],
+html[data-scheme="dark"] {
+  --surface: #131823;
+  --surface-2: #1a2030;
+  --bg: #0c1018;
+  --text: #e8ebf1;
+  --text-2: #a6adbb;
+  --text-3: #78808f;
+  --border: #2a3040;
+  --border-strong: #3a4252;
+  --accent: #5b9bf0;
+  --accent-contrast: #0c1018;
+  --accent-soft: rgba(91, 155, 240, 0.18);
+  --ok: #4fbf98;
+  --danger: #e07075;
+  --danger-soft: rgba(224, 112, 117, 0.18);
+  /* 宿主的强调色可能很暗（墨绿 #122420 在深底上几乎看不见）。选中态、主按钮和
+     链接都读 --glass-accent-ink，这里统一提到够亮的层次。宿主内联注入的 --accent
+     不动，只调整玻璃层派生出的墨色。 */
+  --glass-accent-ink: color-mix(in srgb, var(--accent) 62%, #7fb2ff 38%);
+}
+
+/* ── 画布：环境光 ───────────────────────────────────────────
+ * 三处径向渐变铺在画布上，透过半透明卡片形成玻璃的通透感。
+ * kit 给 #root 伪元素压了透明度，这里挂 body 才能拿到完整强度。 */
+
+html[data-appearance-layout="glass"] body {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg) 96%, #ffffff), var(--bg) 52%, color-mix(in srgb, var(--bg) 94%, var(--glass-ambient-a) 6%));
+}
+html[data-appearance-layout="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 58% at 4% -4%, color-mix(in srgb, var(--glass-ambient-a) 74%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 50% at 96% 8%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 56% 110%, color-mix(in srgb, var(--glass-ambient-c) 56%, transparent), transparent 74%);
+  filter: blur(3px) saturate(1.1);
+}
+html[data-theme="dark"][data-appearance-layout="glass"] body,
+html[data-scheme="dark"][data-appearance-layout="glass"] body {
+  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--glass-ambient-a) 18%));
+}
+html[data-theme="dark"][data-appearance-layout="glass"] body::before,
+html[data-scheme="dark"][data-appearance-layout="glass"] body::before { opacity: 0.86; }
+
+/* ── 外壳：侧栏 + 主区，四周留 12px ──────────────────────── */
+
+html[data-appearance-layout="glass"] #root { background: transparent; }
+
+html[data-appearance-layout="glass"] .pb-app {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--glass-frame-gap);
+  padding: var(--glass-frame-inset);
+}
+
+/* ── 主区：一张完整玻璃卡 ─────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface) 72%, transparent);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 卡内各视图统一内边距：上下 16/20，左右 20，四个视图一致 */
+html[data-appearance-layout="glass"] .pb-gallery,
+html[data-appearance-layout="glass"] .pb-upload,
+html[data-appearance-layout="glass"] .pb-settings {
+  padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-5);
+}
+
+/* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(460px, calc(100% - 48px));
+  margin: auto;
+  padding: var(--glass-space-5) var(--glass-space-6);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    var(--glass-surface-2);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  text-align: center;
+}
+html[data-appearance-layout="glass"] .pb-empty-icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: var(--glass-space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, #ffffff 55%, transparent), transparent 52%),
+    color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  color: var(--glass-accent-ink);
+}
+html[data-appearance-layout="glass"] .pb-empty-title {
+  margin: 0 0 var(--glass-space-2);
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+  letter-spacing: -0.02em;
+}
+html[data-appearance-layout="glass"] .pb-empty-body {
+  margin: 0;
+  font-size: var(--glass-text-base);
+  line-height: 1.55;
+}
+html[data-appearance-layout="glass"] .pb-empty-action { margin-top: var(--glass-space-4); }

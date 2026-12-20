@@ -1,0 +1,201 @@
+/*
+ * glass/overlays.css — 灯箱、提示条、设置面板、菜单。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 灯箱遮罩 ─────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-lightbox {
+  background: color-mix(in srgb, #000000 58%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* ── 灯箱舞台：浮起的玻璃卡 ───────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-lightbox-stage {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 22%, transparent), transparent 48%),
+    color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
+  box-shadow: 0 24px 64px color-mix(in srgb, #000000 42%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 82%, transparent);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .mm-lightbox-stage,
+html[data-appearance-layout="glass"][data-scheme="dark"] .mm-lightbox-stage {
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 48%),
+    color-mix(in srgb, var(--surface, #1c1f26) 92%, transparent);
+}
+
+/* 关闭钮固定 30×30 */
+html[data-appearance-layout="glass"] .mm-lightbox-close {
+  top: var(--glass-space-2);
+  right: var(--glass-space-2);
+  display: grid;
+  place-items: center;
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
+  border-radius: var(--glass-radius-xs);
+  background: color-mix(in srgb, #000000 48%, transparent);
+  color: #ffffff;
+  line-height: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-close:hover { background: #d9534f; }
+html[data-appearance-layout="glass"] .mm-lightbox-close:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] .mm-lightbox-close svg { width: 14px; height: 14px; }
+
+/* 图片区四角收进舞台圆角 */
+html[data-appearance-layout="glass"] .mm-lightbox-img {
+  border-radius: calc(var(--glass-radius-lg) - 1px) calc(var(--glass-radius-lg) - 1px) 0 0;
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-loading,
+html[data-appearance-layout="glass"] .mm-lightbox-error {
+  gap: var(--glass-space-3);
+  font-size: var(--glass-text-base);
+  color: var(--text-2);
+}
+
+/* ── 灯箱信息条 ───────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-lightbox-bar {
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  border-top: 1px solid var(--glass-line);
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-info { gap: 1px; }
+
+html[data-appearance-layout="glass"] .mm-lightbox-label {
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-meta {
+  font-size: var(--glass-text-sm);
+  color: var(--text-3);
+}
+
+/* 动作区分两组：左右翻页靠在一起，收藏与复制是另一组，中间留一档大间距 */
+html[data-appearance-layout="glass"] .mm-lightbox-actions { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .mm-lightbox-actions > :first-child { margin-right: 0; }
+html[data-appearance-layout="glass"] .mm-lightbox-actions > .mm-btn:not(.mm-btn-primary) { margin-left: var(--glass-space-2); }
+
+html[data-appearance-layout="glass"] .mm-lightbox-nav {
+  display: grid;
+  place-items: center;
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  padding: 0;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-radius-xs);
+  background: var(--glass-field-bg);
+  color: var(--text-2);
+  line-height: 0;
+  box-shadow: var(--glass-field-shadow);
+  cursor: pointer;
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-nav:hover {
+  color: var(--text);
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+
+html[data-appearance-layout="glass"] .mm-lightbox-nav:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] .mm-lightbox-nav svg { width: 15px; height: 15px; }
+
+/* ── 提示条：居中浮起的玻璃胶囊 ───────────────────────────── */
+
+html[data-appearance-layout="glass"] .mm-toast {
+  bottom: 28px;
+  padding: 0 var(--glass-space-4);
+  min-height: var(--glass-control-lg);
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-pill);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 48%),
+    color-mix(in srgb, var(--accent, #3579dd) 90%, transparent);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  color: #ffffff;
+}
+
+html[data-appearance-layout="glass"] .mm-toast-fail {
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 28%, transparent), transparent 48%),
+    color-mix(in srgb, #d9534f 92%, transparent);
+}
+
+/* ── 设置面板：玻璃弹窗 ───────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-dialog-overlay.pk-tool-settings-overlay {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-appearance-layout="glass"] .pk-dialog-content.pk-tool-settings {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-dialog-radius);
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 40%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #ffffff) 92%, transparent);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 24%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-appearance-layout="glass"][data-theme="dark"] .pk-dialog-content.pk-tool-settings,
+html[data-appearance-layout="glass"][data-scheme="dark"] .pk-dialog-content.pk-tool-settings {
+  background:
+    linear-gradient(155deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface, #1c1f26) 94%, transparent);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
+  font-size: var(--glass-text-md);
+  font-weight: var(--glass-weight-semibold);
+}
+
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head { border-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group + .pk-set-group { border-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-row { border-color: var(--glass-line); }
+html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-status { border-color: var(--glass-line); }
+
+/* ── 悬浮菜单：玻璃浮层 ───────────────────────────────────── */
+
+html[data-appearance-layout="glass"] .pk-menu-radix {
+  padding: var(--glass-space-1);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+
+html[data-appearance-layout="glass"] .pk-menu-radix .pk-menu-item {
+  min-height: var(--glass-control-md);
+  border-radius: var(--glass-radius-xs);
+  font-size: var(--glass-text-base);
+}
+
+html[data-appearance-layout="glass"] .pk-menu-radix .pk-menu-sep { border-color: var(--glass-line); }

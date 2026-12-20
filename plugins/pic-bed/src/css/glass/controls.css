@@ -1,0 +1,259 @@
+/*
+ * glass/controls.css — 输入框、按钮、图标钮、徽标、开关。
+ * 所有控件落到三档高度：行内小动作 26 / 工具条与次级按钮 30 / 主按钮与输入框 34。
+ * 由 glass.css 聚合，级联顺序不可调换。
+ */
+
+/* ── 输入类控件 ─────────────────────────────────────────────
+ * kit 的通配规则特异性是 (0,5,2)，会把圆角清成空值。这里带 #root 抬特异性。 */
+
+html[data-appearance-layout="glass"] #root .pk-input,
+html[data-appearance-layout="glass"] #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+  box-sizing: border-box;
+  min-height: var(--glass-control-lg);
+  padding: 0 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--glass-text-base);
+  line-height: 1.4;
+  box-shadow: var(--glass-field-shadow);
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+html[data-appearance-layout="glass"] #root .pk-input:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+html[data-appearance-layout="glass"] #root .pk-input:focus,
+html[data-appearance-layout="glass"] #root .pk-input:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: var(--glass-field-bg-focus);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+  outline: none;
+}
+html[data-appearance-layout="glass"] #root .pk-input::placeholder { color: var(--text-3); }
+
+/* 下拉触发器与输入框同高同宽 */
+html[data-appearance-layout="glass"] #root .pk-select-trigger {
+  min-height: var(--glass-control-lg);
+  padding: 0 11px;
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-size: var(--glass-text-base);
+  box-shadow: var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] #root .pk-select-trigger:hover { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
+html[data-appearance-layout="glass"] #root .pk-select-trigger[data-state="open"] {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
+}
+html[data-appearance-layout="glass"] #root .pk-select-content {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
+    var(--glass-surface-strong);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+}
+html[data-appearance-layout="glass"] #root .pk-select-item {
+  min-height: var(--glass-control-md);
+  border-radius: var(--glass-radius-2xs);
+  font-size: var(--glass-text-base);
+}
+
+/* ── 按钮 ───────────────────────────────────────────────────
+ * 高度由 min-height 决定，不靠 padding 撑；内边距统一 0 12px。 */
+
+html[data-appearance-layout="glass"] #root .pk-btn {
+  min-height: var(--glass-control-md);
+  padding: 0 var(--glass-space-3);
+  border: 1px solid var(--glass-field-border);
+  border-radius: var(--glass-control-radius);
+  background: var(--glass-field-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--glass-text-base);
+  font-weight: var(--glass-weight-medium);
+  box-shadow: var(--glass-field-shadow);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pk-btn:hover:not(:disabled) {
+  border-color: var(--glass-field-border-hover);
+  background: var(--glass-field-bg-hover);
+}
+html[data-appearance-layout="glass"] #root .pk-btn:active:not(:disabled) { transform: scale(0.96); }
+html[data-appearance-layout="glass"] #root .pk-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--glass-field-ring);
+}
+
+/* 主按钮 34px：强调色实底加高光 */
+html[data-appearance-layout="glass"] #root .pk-btn-primary {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-4);
+  border: 1px solid color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
+  border-radius: var(--glass-radius-sm);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    var(--accent);
+  color: var(--accent-contrast, #fff);
+  font-weight: var(--glass-weight-semibold);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+html[data-appearance-layout="glass"] #root .pk-btn-primary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
+    color-mix(in srgb, var(--accent) 92%, #ffffff 8%);
+}
+
+/* 危险与幽灵变体 */
+html[data-appearance-layout="glass"] #root .pk-btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+html[data-appearance-layout="glass"] #root .pk-btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pk-btn-ghost {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text-2);
+  box-shadow: none;
+}
+html[data-appearance-layout="glass"] #root .pk-btn-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+}
+
+/* 小号按钮：行内动作，26px，字号收到说明档 */
+html[data-appearance-layout="glass"] #root .pk-btn-sm {
+  min-height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border-radius: var(--glass-control-radius-sm);
+  font-size: var(--glass-text-sm);
+}
+
+/* 并排按钮组：主按钮是 34px，同组的次级按钮跟着抬到 34px，否则两个并排时一高一矮。
+   单独出现的次级按钮仍是 30px。 */
+html[data-appearance-layout="glass"] #root :is(.pb-dropzone-actions, .pb-form-actions) .pk-btn {
+  min-height: var(--glass-control-lg);
+  padding: 0 var(--glass-space-4);
+  border-radius: var(--glass-radius-sm);
+}
+
+/* ── 图标按钮：固定 30×30 ─────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pk-iconbtn,
+html[data-appearance-layout="glass"] #root .pb-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--glass-control-md);
+  height: var(--glass-control-md);
+  min-width: var(--glass-control-md);
+  min-height: var(--glass-control-md);
+  padding: 0;
+  /* 图标钮没有文字，但浏览器默认字号会漏到 SVG 的 em 计算里 */
+  font-size: var(--glass-text-base);
+  border: 1px solid transparent;
+  border-radius: var(--glass-radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+}
+html[data-appearance-layout="glass"] #root .pk-iconbtn:hover:not(:disabled),
+html[data-appearance-layout="glass"] #root .pb-icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pk-iconbtn:active:not(:disabled),
+html[data-appearance-layout="glass"] #root .pb-icon-btn:active:not(:disabled) { transform: scale(0.94); }
+html[data-appearance-layout="glass"] #root .pk-iconbtn:focus-visible,
+html[data-appearance-layout="glass"] #root .pb-icon-btn:focus-visible { outline: none; box-shadow: var(--glass-field-ring); }
+html[data-appearance-layout="glass"] #root .pb-icon-btn.is-danger:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* 图标钮里的 SVG 统一 16px，不随文字尺寸变化 */
+html[data-appearance-layout="glass"] #root :is(.pk-iconbtn, .pb-icon-btn, .pb-rail-glyph) svg { width: 16px; height: 16px; }
+
+/* 瓦片的图片按钮、复选框、SVG 一律继承正文字号，不让浏览器默认 13.33px 漏进来 */
+html[data-appearance-layout="glass"] #root :is(.pb-tile-image, .pk-checkbox, .pb-tile-tools svg, .pb-tile-check svg) {
+  font-size: var(--glass-text-base);
+}
+html[data-appearance-layout="glass"] #root .pb-tile-image { line-height: 0; }
+
+/* ── 徽标 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pb-badge {
+  height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-medium);
+  letter-spacing: 0.01em;
+}
+/* 「默认」这类需要一眼认出的徽标才用强调色 */
+html[data-appearance-layout="glass"] #root .pb-bed-row .pb-badge {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--glass-accent-ink);
+}
+html[data-appearance-layout="glass"] #root .pb-state {
+  height: var(--glass-control-sm);
+  padding: 0 var(--glass-space-2);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-pill);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+  font-weight: var(--glass-weight-semibold);
+}
+html[data-appearance-layout="glass"] #root .pb-state.is-on {
+  border-color: color-mix(in srgb, var(--ok) 28%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+/* ── 开关 ─────────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pk-switch {
+  border-color: var(--glass-field-border);
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pk-switch[data-state="checked"] {
+  border-color: transparent;
+  background: var(--accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pk-switch-thumb { background: #ffffff; }
+
+/* ── 复选框 ───────────────────────────────────────────────── */
+
+html[data-appearance-layout="glass"] #root .pk-checkbox {
+  width: 17px;
+  height: 17px;
+  border-color: color-mix(in srgb, var(--text) 26%, transparent);
+  border-radius: var(--glass-radius-3xs);
+  background: color-mix(in srgb, #ffffff 76%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+}
+html[data-appearance-layout="glass"] #root .pk-checkbox[data-state="checked"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 32%, transparent);
+}
