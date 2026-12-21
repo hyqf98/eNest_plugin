@@ -62,6 +62,12 @@ export function App() {
   const pageRef = useRef(null)
   const queryTimer = useRef(0)
   const touched = useRef(false)
+  /** 复位进行中：从调用 resetToLatest 到复位结果渲染完成为止。
+   *  setQuery/setType/setCurrent 是异步的，提交结果那一刻 stateRef 还是旧值，
+   * 期间到达的后台推送或模式变化必须继续沿用复位参数，否则旧筛选会把首行顶掉。 */
+  const resetting = useRef(false)
+  /** 复位拉取已返回：结果渲染到位后由 useEffect 放开 resetting。 */
+  const resetApplied = useRef(false)
   const images = useRef(new Map())
   const pendingImages = useRef(new Map())
   const observer = useRef(null)
@@ -165,11 +171,13 @@ export function App() {
 
   const refresh = useCallback(
     async (append = false, overrides = {}) => {
-      const view = { ...stateRef.current, ...overrides }
+      // 复位未提交前，任何刷新都沿用复位参数，保证结果一定是「全部」的最新一页。
+      const resettingNow = overrides.reset || resetting.current
+      const view = { ...stateRef.current, ...(resettingNow ? { query: '', type: 'all', current: '' } : {}), ...overrides }
       const previous = pageRef.current
       if (append && (!previous || previous.loading || previous.cursor === null ||
         previous.query !== view.query || previous.type !== view.type)) return
-      const page = { query: view.query, type: view.type, cursor: append ? previous.cursor : null, loading: true }
+      const page = { query: view.query, type: view.type, cursor: append ? previous.cursor : null, loading: true, reset: resettingNow }
       pageRef.current = page
       setLoadingMore(append)
       try {
@@ -183,12 +191,21 @@ export function App() {
         setHasLoaded(true)
         setHasCursor(result.nextCursor !== null)
         if (result.nextCursor === null && document.activeElement?.id === 'more') listRef.current?.focus({ preventScroll: true })
-        setCurrent((previousId) => merged.some((item) => item.id === previousId) ? previousId : merged[0]?.id || '')
+        // 复位拉取一律落到首行；普通刷新才保留仍然存在的旧选中项。
+        // resetting 等本次结果渲染完成后再放开（见下方 useEffect），否则紧跟的刷新会读到旧 stateRef。
+        if (resettingNow) resetApplied.current = true
+        setCurrent((previousId) => {
+          if (resettingNow) return merged[0]?.id || ''
+          const keep = merged.some((item) => item.id === previousId) ? previousId : view.current
+          return merged.some((item) => item.id === keep) ? keep : merged[0]?.id || ''
+        })
         setMonitoring(kitRef.current?.settings.monitoring !== false)
         setEmptyReason(null)
         setEmptyError('')
       } catch (error) {
         if (page === pageRef.current) {
+          resetting.current = false
+          resetApplied.current = false
           const message = error?.message || String(error)
           if (!append) setHasCursor(false)
           // Capability gaps get a persistent empty state with an action; real read failures stay a retry.
@@ -203,12 +220,43 @@ export function App() {
           page.loading = false
           setLoadingMore(false)
         }
+        // 本次拉取已被更新的拉取取代。若它是复位拉取且结果没回来就断了，
+        // 必须放开标记，否则 resetting 会永远为真，后续搜索和分类切换都会被当成复位。
+        // 仍有更晚的复位拉取在途时不动它：那次呼出还要落到首行。
+        else if (resettingNow && resetting.current && !resetApplied.current && !pageRef.current?.reset) resetting.current = false
       }
     },
     [api, historySupported],
   )
   const refreshRef = useRef(refresh)
   refreshRef.current = refresh
+
+  /**
+   * 回到最新一条：清搜索词、切回「全部」、清选中、滚回顶部并重新拉首页。
+   *
+   * 每次 Quick 呼出都走这里，上一次呼出里用上下键选到的位置不跨呼出保留。
+   * 拉取提交前 resetting 一直为真，期间到达的后台推送或模式变化都沿用复位参数。
+   */
+  const resetToLatest = useCallback(() => {
+    resetting.current = true
+    resetApplied.current = false
+    setQuery('')
+    setType('all')
+    setCurrent('')
+    touched.current = true
+    if (searchRef.current) searchRef.current.value = ''
+    kitRef.current?.setQuery('')
+    if (listRef.current) listRef.current.scrollTop = 0
+    void refreshRef.current(false, { query: '', type: 'all', current: '', reset: true })
+  }, [])
+
+  // 复位结果渲染完成后才放开标记：此时 stateRef 已是新值，后续刷新读到的是「全部 + 首行」。
+  useEffect(() => {
+    if (!resetting.current || !resetApplied.current) return
+    if (query.trim() || type !== 'all') return
+    resetting.current = false
+    resetApplied.current = false
+  }, [hasLoaded, items, query, type])
 
   const choose = useCallback(
     (id, scroll = false) => {
@@ -391,11 +439,14 @@ export function App() {
     kit.onMode(() => {
       setMode(kit.mode)
       void initialized.current.then(() => {
-        void refreshRef.current()
+        // 小窗的刷新统一由 onEnter 的复位负责；这里再拉一次会用旧筛选把复位结果盖掉。
+        if (kit.mode !== 'quick') void refreshRef.current()
         void run(capabilities)
       })
     })
 
+    // 后台历史变化只做普通刷新。复位拉取在途时它带的是旧筛选，refresh 会把它
+    // 并入复位参数，不会用旧筛选盖掉首行。
     const release = api?.clipboard?.history?.onChange?.(() => void refreshRef.current())
     api?.onDestroy?.(() => {
       pageRef.current = null
@@ -420,15 +471,7 @@ export function App() {
       // 小窗每次呼出都回到最新一条：上一次呼出里的上下键选择、滚动位置和搜索词都不跨呼出保留。
       // 主窗口与独立窗口的 enter 只是切回前台，搜索到一半的状态要留着，不重置。
       if ((event.mode || modeRef.current) === 'quick') {
-        // 先清空选中项再拉取：refresh 默认保留仍然存在的旧选中项，清空后它会落到首行。
-        // 搜索框文字由宿主拥有，呼出时不一定被清掉，所以这里主动清一次，保证首行就是最新记录。
-        setQuery(''); setType('all')
-        if (searchRef.current) searchRef.current.value = ''
-        kit.setQuery('')
-        setCurrent('')
-        touched.current = true
-        if (listRef.current) listRef.current.scrollTop = 0
-        void refreshRef.current(false, { query: '', type: 'all' })
+        resetToLatest()
         void run(capabilities)
         return
       }
