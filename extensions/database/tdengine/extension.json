@@ -4,7 +4,7 @@
   "descriptor": {
     "label": "TDengine", "family": "tdengine", "language": "sql", "transport": "websocket", "defaultPort": 6041,
     "capabilities": {
-      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}
+      "connect": {"state":"available"}, "query": {"state":"available"}, "schema": {"state":"available"}, "completion": {"state":"available"}, "ddl": {"state":"available"}, "cancel": {"state":"available"}, "inspect": {"state":"available"}, "timeSeries": {"state":"available"}
     },
     "connectionFields": [{"key":"uri","label":"WebSocket 地址","placeholder":"ws://host:6041"},{"key":"ssl","label":"TLS 加密连接","type":"checkbox"}],
     "queryTemplates": [

@@ -39,9 +39,10 @@ jobs:
       - name: Resolve and validate immutable release source
         id: source
         run: |
-          node <<'NODE'
-          const { execFileSync } = require('node:child_process')
-          const { appendFileSync } = require('node:fs')
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process'
+          import { appendFileSync } from 'node:fs'
+          import { compareVersions } from './scripts/release-changes.mjs'
           const ref = `refs/tags/${process.env.RELEASE_TAG}`
           if (process.env.RELEASE_TAG.startsWith('extensions-')) throw new Error('Workbench driver tags belong to release-workbench-extensions, not the primary plugin marketplace')
           execFileSync('git', ['check-ref-format', ref])
@@ -61,6 +62,18 @@ jobs:
           }
           if (/^v\d/.test(process.env.RELEASE_TAG) && process.env.RELEASE_TAG !== `v${pkg.version}`) {
             throw new Error(`Release tag does not match package version ${pkg.version}`)
+          }
+          // 版本只能往前走。市场索引从 releases/latest 取，latest 认最近一次发布、不比版本号大小。
+          // 先发高版本再发低版本，latest 会指到低的那个，所有用户被引到旧版本。
+          if (/^v\d/.test(process.env.RELEASE_TAG)) {
+            const remoteTags = execFileSync('git', ['ls-remote', '--tags', 'origin', 'refs/tags/v*'], { encoding: 'utf8' })
+              .split(/\r?\n/).map(line => line.split(/\s+/)[1]).filter(Boolean)
+              .map(name => name.replace(/^refs\/tags\//, '').replace(/\^\{\}$/, ''))
+            const highest = remoteTags.filter(tag => tag !== process.env.RELEASE_TAG).sort(compareVersions).at(-1)
+            if (highest && compareVersions(pkg.version, highest.replace(/^v/, '')) <= 0) {
+              throw new Error(`Version ${pkg.version} is not higher than published tag ${highest}; releases/latest would point at the older release`)
+            }
+            console.log(`Version ${pkg.version} is higher than every published tag${highest ? ` (previous: ${highest})` : ''}`)
           }
           appendFileSync(process.env.GITHUB_OUTPUT, `sha=${head}\n`)
           console.log(`Resolved ${ref} to ${head}`)
