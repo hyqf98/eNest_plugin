@@ -3,7 +3,8 @@ import { helpDisclosure } from '@db/helpDisclosure.js'
 import { esc } from './html.js'
 
 export function requestDialogMarkup({ title, message, value, preview, confirm }) {
-  return `<p>${esc(message)}</p>${value !== undefined ? `<input class="wb-search" data-value value="${esc(value)}" aria-label="${esc(title)}">` : ''}${preview !== undefined ? `<textarea class="wb-sql-preview" readonly aria-label="SQL 预览">${esc(preview)}</textarea>` : ''}<div class="form-actions"><button class="btn" data-cancel>取消</button><button class="btn primary" data-confirm>${esc(confirm)}</button></div>`
+  const danger = /危险|生产环境|删除/.test(title) || /删除|执行/.test(confirm)
+  return `<p>${esc(message)}</p>${value !== undefined ? `<input class="wb-search" data-value value="${esc(value)}" aria-label="${esc(title)}">` : ''}${preview !== undefined ? `<textarea class="wb-sql-preview" readonly aria-label="SQL 预览">${esc(preview)}</textarea>` : ''}<div class="form-actions"><button class="btn" data-cancel>取消</button><button class="btn ${danger ? 'danger' : 'primary'}" data-confirm>${esc(confirm)}</button></div>`
 }
 
 export function batchChangesMarkup({ context, counts, message, preview, active, transactional }) {

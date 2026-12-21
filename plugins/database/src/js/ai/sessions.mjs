@@ -5,8 +5,11 @@
 /*
  * 索引：KV db.ai.sessions.v1 = [{ id, title, updatedAt }]（FIFO 50，超出删最旧分键）
  * 内容：KV db.ai.session.<id> = { id, title, createdAt, messages }
- * 消息类型：user{role,content,at} / assistant{role,content,at,a2ui?,surfaces?} /
+ * 消息类型：user{role,content,at,context?,contexts?} / assistant{role,content,at,a2ui?,surfaces?} /
  *   turn{role:'assistant-turn', toolCalls:[{tool,args,status,text,structured,ms}], content, ms, a2ui?, surfaces?, at}
+ * context/contexts = 工作台显式附带的已清洗 JSON（sql/error/resultSelection/cell/object/changes/diff/import）；
+ * connectionId = 会话绑定的连接；切换必须由用户明确确认，未绑定的旧会话在首次发送时补记。
+ * 正文只保留用户问题，回放和大数据展示不重复拼接附件内容。
  * a2ui = 该轮 A2UI 线报（AgentToRendererMessage[]，切会话时 host.replay 重放恢复界面）；
  * surfaces = 线报产出的 surfaceId 顺序列表（React 消息区按消息归属渲染）。
  * 旧格式消息（无 a2ui）走 markdown 兼容路径（含 ```mermaid/```echarts 围栏降级）。
@@ -70,11 +73,26 @@ export async function getSession(id) {
   return remember(id, data)
 }
 
-export async function createSession(title = '新会话') {
+export async function createSession(title = '新会话', { connectionId = null, database = '', schema = '' } = {}) {
   await loadSessions()
-  const session = { id: uid(), title, createdAt: Date.now(), messages: [] }
+  const session = {
+    id: uid(),
+    title,
+    createdAt: Date.now(),
+    messages: [],
+    ...(connectionId ? { connectionId } : {}),
+    ...(database ? { database } : {}),
+    ...(schema ? { schema } : {})
+  }
   remember(session.id, session)
-  indexCache = [{ id: session.id, title, updatedAt: Date.now() }, ...(indexCache || [])]
+  indexCache = [{
+    id: session.id,
+    title,
+    updatedAt: Date.now(),
+    ...(connectionId ? { connectionId } : {}),
+    ...(database ? { database } : {}),
+    ...(schema ? { schema } : {})
+  }, ...(indexCache || [])]
   schedulePersist(session.id, true)
   return session
 }
@@ -88,6 +106,9 @@ function schedulePersist(id, writeIndex = false) {
   if (entry) {
     entry.title = session.title
     entry.updatedAt = Date.now()
+    entry.connectionId = session.connectionId || null
+    entry.database = session.database || ''
+    entry.schema = session.schema || ''
     indexCache.sort((left, right) => right.updatedAt - left.updatedAt)
   }
   clearTimeout(timers.get(id))

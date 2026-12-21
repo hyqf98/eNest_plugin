@@ -11,12 +11,13 @@ function uid(prefix) {
 
 export const state = {
   connections: [],
+  connectionGroups: [],
   sessions: [],
   activeSessionId: null,
   queryHistory: [],
   completionUsage: {},
   ui: {
-    leftWidth: 240,
+    leftWidth: 272,
     rightWidth: 280,
     rightOpen: false,
     bottomHeight: 300,
@@ -25,10 +26,10 @@ export const state = {
     learnUsage: true,
     exportBom: true,
     autoAliasAfterTable: false,
-    paper: 'auto', // auto | paper | cream | dark | board（纸感手绘主题；替代旧 workbenchTheme 材质变体）
     railTool: 'connections', // 左竖条当前工具窗口：connections | sessions | drivers
     rightTool: 'changes', // 右竖条上次打开的工具窗口
     bottomHidden: false, // 底部工具窗口被用户隐藏
+    statusBarVisible: true,
     // AI 助手偏好（随 db.ui 一并持久化）；面板停靠在右工具窗口，不再有位置记忆
     aiConfirmWrites: true, // AI 写操作执行前弹确认卡
     aiReasoningEffort: undefined // 思考程度：undefined=网关默认 | low | medium | high
@@ -103,15 +104,19 @@ export async function flushPendingPersist() {
 }
 
 export async function loadAll() {
-  const [connections, sessions, activeId, history, usage, ui] = await Promise.all([
+  const [connections, sessions, activeId, history, usage, ui, connectionGroups] = await Promise.all([
     databaseLaunchIndex.readRecords(),
     storageGet(StorageKeys.sessions, []),
     storageGet(StorageKeys.activeSessionId, null),
     storageGet(StorageKeys.queryHistory, []),
     storageGet(StorageKeys.completionUsage, {}),
-    storageGet(StorageKeys.ui, {})
+    storageGet(StorageKeys.ui, {}),
+    storageGet(StorageKeys.connectionGroups, [])
   ])
   state.connections = connections
+  state.connectionGroups = Array.isArray(connectionGroups)
+    ? connectionGroups.filter((group) => group && typeof group.id === 'string' && typeof group.name === 'string')
+    : []
   connectionsLoaded = true
   try {
     state.sessions = Array.isArray(sessions) ? sessions.map((session) => ({ ...session, transactionActive: false })) : []
@@ -136,6 +141,52 @@ export async function loadAll() {
 
 export function getConnection(id) {
   return state.connections.find((c) => c.id === id) || null
+}
+
+export function getConnectionGroup(id) {
+  return state.connectionGroups.find((group) => group.id === id) || null
+}
+
+/** 分组名只做展示，不参与连接身份；同名校验不区分大小写。 */
+export async function createConnectionGroup(name) {
+  const label = String(name ?? '').trim().slice(0, 40)
+  if (!label) throw new Error('请填写分组名称')
+  if (state.connectionGroups.some((group) => group.name.toLocaleLowerCase() === label.toLocaleLowerCase())) throw new Error('已有同名分组')
+  const group = { id: uid('cgroup'), name: label, createdAt: Date.now() }
+  state.connectionGroups = [...state.connectionGroups, group]
+  await persistNow(StorageKeys.connectionGroups, state.connectionGroups)
+  return group
+}
+
+export async function renameConnectionGroup(id, name) {
+  const group = getConnectionGroup(id)
+  const label = String(name ?? '').trim().slice(0, 40)
+  if (!group) throw new Error('分组已删除')
+  if (!label) throw new Error('请填写分组名称')
+  if (state.connectionGroups.some((item) => item.id !== id && item.name.toLocaleLowerCase() === label.toLocaleLowerCase())) throw new Error('已有同名分组')
+  state.connectionGroups = state.connectionGroups.map((item) => item.id === id ? { ...item, name: label, updatedAt: Date.now() } : item)
+  await persistNow(StorageKeys.connectionGroups, state.connectionGroups)
+  return getConnectionGroup(id)
+}
+
+/** 删除分组只解除归类，不删除连接。 */
+export async function removeConnectionGroup(id) {
+  if (!getConnectionGroup(id)) return false
+  state.connectionGroups = state.connectionGroups.filter((group) => group.id !== id)
+  const connections = state.connections.map((connection) => connection.groupId === id ? { ...connection, groupId: undefined } : connection)
+  await Promise.all([persistNow(StorageKeys.connectionGroups, state.connectionGroups), persistNow(StorageKeys.connections, connections)])
+  state.connections = connections
+  return true
+}
+
+export async function setConnectionGroup(connectionId, groupId) {
+  if (!getConnection(connectionId)) throw new Error('连接已删除')
+  const nextGroupId = groupId || undefined
+  if (nextGroupId && !getConnectionGroup(nextGroupId)) throw new Error('分组已删除')
+  const connections = state.connections.map((item) => item.id === connectionId ? { ...item, groupId: nextGroupId } : item)
+  await persistNow(StorageKeys.connections, connections)
+  state.connections = connections
+  return getConnection(connectionId)
 }
 
 export function upsertConnection(conn) {

@@ -45,6 +45,8 @@ export interface DbInspection {
   note?: string
 }
 export interface DbCompareInput {
+  /** Optional one-use run identifier used to cancel the two isolated read connections. */
+  comparisonId?: string
   left: { sessionKey: string; sql: string }
   right: { sessionKey: string; sql: string }
   keyColumns: string[]
@@ -53,11 +55,29 @@ export interface DbCompareInput {
   defaultRule?: DbCompareValueRule
   maxRows?: number
 }
+export interface DbCompareStructureInput {
+  comparisonId?: string
+  left: { sessionKey: string; table: string }
+  right: { sessionKey: string; table: string }
+}
+export interface DbCompareStructureResult {
+  left: unknown
+  right: unknown
+  snapshot: 'independent-query-snapshots'
+  comparedAt: number
+}
 export type DbCompareValueRule = 'strict' | 'text' | 'numeric' | 'json'
 export interface DbCompareResult {
   left: QueryResult
   right: QueryResult
-  rows: Array<{ key: string; status: 'equal' | 'left-only' | 'right-only' | 'different' | 'ambiguous'; left?: unknown[]; right?: unknown[] }>
+  rows: Array<{
+    key: string
+    status: 'equal' | 'left-only' | 'right-only' | 'different' | 'ambiguous'
+    left?: unknown[]
+    right?: unknown[]
+    /** Left-side mapped column names whose values differ under the active rule. */
+    differentColumns?: string[]
+  }>
   partial: boolean
   snapshot: 'independent-query-snapshots'
   comparedAt: number
@@ -88,10 +108,11 @@ export type DbWorkbenchRequest =
   | { action: 'objects.describe'; input: DbObjectScope & { sessionKey: string; name: string } }
   | { action: 'table.page'; input: DbTablePage & { sessionKey: string; surface?: 'quick' | 'shell' } }
   | { action: 'table.design.preview'; input: { sessionKey: string; design: DbTableDesign } }
-  | { action: 'table.design.apply'; input: { sessionKey: string; design: DbTableDesign; confirmed?: boolean } }
+  | { action: 'table.design.apply'; input: { sessionKey: string; design: DbTableDesign; previewToken?: string; confirmed?: boolean } }
   | { action: 'execute'; input: DbWorkbenchExecuteInput }
-  | { action: 'cancel'; input: { sessionKey: string; executionId?: string } }
+  | { action: 'cancel'; input: { sessionKey?: string; executionId?: string; comparisonId?: string } }
   | { action: 'transaction'; input: { sessionKey: string; operation: 'begin' | 'commit' | 'rollback' } }
   | { action: 'inspect'; input: { sessionKey: string; kind: DbInspectionKind } }
   | { action: 'compare'; input: DbCompareInput }
+  | { action: 'compare.structure'; input: DbCompareStructureInput }
   | { action: 'test'; input: DbConnectionConfig }

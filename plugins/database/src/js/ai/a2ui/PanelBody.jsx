@@ -11,12 +11,16 @@
  * MarkdownBlock 同时用于实时回答和历史回放，保留旧图表围栏支持。
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { A2uiSurface } from '@a2ui/react'
 import { MarkdownBlock } from './MarkdownBlock.jsx'
-import { InteractionContext } from './InteractionCards.jsx'
+import {
+  A2uiSurfaceList,
+  createA2uiInteraction,
+  questionStatusesFromMessages
+} from './A2uiSurfaceView.jsx'
 import { summarizeArgs } from '../confirm.mjs'
+import { contextDetailRows, contextKindLabel, contextSummary } from '../context.mjs'
 import '../../../css/ai/content.css'
 
 /* ── 工具轮次块 ── */
@@ -115,21 +119,6 @@ function TurnBlock({ message, liveEntry }) {
   )
 }
 
-/* ── surfaces 渲染 ── */
-
-function SurfaceList({ host, ids }) {
-  const [revision, force] = useState(0)
-  useEffect(() => host.subscribe(() => force((n) => n + 1)), [host])
-  // revision 进 state：host.notify 触发重渲染时重算 surfaces；普通父级重渲染不重复建数组
-  const surfaces = useMemo(() => {
-    const all = host.getSurfaces()
-    const byId = new Map(all.map((s) => [s.id, s]))
-    return (ids || []).map((id) => byId.get(id)).filter(Boolean)
-  }, [host, ids, revision])
-  if (!surfaces.length) return null
-  return <div className="dbai-surfaces">{surfaces.map((s) => <A2uiSurface key={s.id} surface={s} />)}</div>
-}
-
 /* ── 思考行（对齐 DSH ReasoningRow）── */
 
 /**
@@ -176,32 +165,77 @@ function EmptyState({ connection, onSuggest }) {
   )
 }
 
+function ContextBadge({ contexts, resolveConnection }) {
+  const [openId, setOpenId] = useState(null)
+  const baseId = useId()
+  if (!contexts.length) return null
+  return (
+    <div className="dbai-context-badges">
+      {contexts.map((context, index) => {
+        const id = `${baseId}-${index}`
+        const label = contextKindLabel(context)
+        const summary = contextSummary(context)
+        const open = openId === index
+        const connection = resolveConnection?.(context.connectionId) || null
+        return (
+          <div key={id} className={`dbai-context-badge${open ? ' open' : ''}`}>
+            <button
+              type="button"
+              className="dbai-conn-chip dbai-context-badge-toggle"
+              aria-expanded={open}
+              aria-controls={`${id}-detail`}
+              title="展开查看实际发送的来源、字段、行数与截断说明"
+              onClick={() => setOpenId(open ? null : index)}
+            >
+              <span className="dbai-conn-label">{label} · {summary}</span>
+              <span className="dbai-context-chevron" aria-hidden="true">⌄</span>
+            </button>
+            {open ? (
+              <dl id={`${id}-detail`} className="dbai-context-detail-list">
+                {contextDetailRows(context, { connection }).map((row, rowIndex) => (
+                  <div key={rowIndex} className="dbai-context-detail-row">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /* ── 主组件 ── */
 
 /**
  * live：agent 循环推送的当前轮实时状态（panel 命令式侧 setLive 更新）：
  *   { phase: 'streaming'|'idle', text, turnEntries?: toolCall[], surfaces?: string[] }
  */
-export function PanelBody({ host, session, live, connection, onSuggest, onOpenInEditor, messagesRevision }) {
+export function PanelBody({ host, session, live, connection, resolveConnection, onSuggest, onOpenInEditor, messagesRevision }) {
   const messages = session?.messages || []
-  const questionStatuses = useMemo(() => {
-    const receipts = (session?.messages || []).map((message) => message.questionReceipt).filter(Boolean)
-    return new Map(receipts.map(({ surfaceId, componentId, status }) => [JSON.stringify([surfaceId, componentId]), status]))
-  }, [session, messagesRevision])
+  const questionStatuses = useMemo(
+    () => questionStatusesFromMessages(session?.messages),
+    [session, messagesRevision]
+  )
   const busy = live?.busy ?? (live?.phase === 'streaming' || !!live?.turnEntries?.length)
-  const interaction = useMemo(() => ({
-    busy, getApproval: host.getApproval, submitQuestion: host.submitQuestion,
-    questionStatus: (surfaceId, componentId) => questionStatuses.get(JSON.stringify([surfaceId, componentId]))
-  }), [host, busy, questionStatuses])
+  const interaction = useMemo(
+    () => createA2uiInteraction({ host, busy, questionStatuses }),
+    [host, busy, questionStatuses]
+  )
 
   return (
-    <InteractionContext.Provider value={interaction}>
     <div className="dbai-body-inner" key={session?.id}>
       {!messages.length && !live?.text ? <EmptyState connection={connection} onSuggest={onSuggest} /> : null}
       {messages.map((message, i) => {
         if (message.role === 'user') {
+          const contexts = Array.isArray(message.contexts) && message.contexts.length
+            ? message.contexts
+            : message.context ? [message.context] : []
           return (
             <div key={i} className="dbai-msg user">
+              <ContextBadge contexts={contexts} resolveConnection={resolveConnection} />
               <div className="dbai-bubble">{message.content}</div>
             </div>
           )
@@ -211,7 +245,9 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
             <div key={i} className="dbai-msg assistant">
               {message.reasoning ? <ReasoningRow text={message.reasoning} /> : null}
               {message.content ? <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} charts /> : null}
-              {message.surfaces?.length ? <SurfaceList host={host} ids={message.surfaces} /> : null}
+              {message.surfaces?.length ? (
+                <A2uiSurfaceList host={host} ids={message.surfaces} interaction={interaction} />
+              ) : null}
             </div>
           )
         }
@@ -219,7 +255,9 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
           return (
             <div key={i}>
               <TurnBlock message={message} />
-              {message.surfaces?.length ? <SurfaceList host={host} ids={message.surfaces} /> : null}
+              {message.surfaces?.length ? (
+                <A2uiSurfaceList host={host} ids={message.surfaces} interaction={interaction} />
+              ) : null}
               {message.content ? (
                 <div className="dbai-msg assistant">
                   <MarkdownBlock source={message.content} onOpenInEditor={onOpenInEditor} charts />
@@ -239,12 +277,13 @@ export function PanelBody({ host, session, live, connection, onSuggest, onOpenIn
               <MarkdownBlock source={live.text} onOpenInEditor={onOpenInEditor} streaming />
             </div>
           ) : null}
-          {live.surfaces?.length ? <SurfaceList host={host} ids={live.surfaces} /> : null}
+          {live.surfaces?.length ? (
+            <A2uiSurfaceList host={host} ids={live.surfaces} interaction={interaction} />
+          ) : null}
         </div>
       ) : null}
       {live?.notice ? <div className="dbai-msg assistant"><div className="dbai-error-notice">{live.notice}</div></div> : null}
     </div>
-    </InteractionContext.Provider>
   )
 }
 

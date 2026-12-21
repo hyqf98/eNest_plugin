@@ -232,6 +232,7 @@ export function createA2uiHost({ onAction } = {}) {
     injectToolResult,
     createConfirmSurface,
     getApproval: (surfaceId) => approvals.get(surfaceId),
+    hasPendingApprovals: () => approvals.size > 0,
     stopPendingApprovals() {
       const pending = approvals.size > 0
       for (const approval of approvals.values()) approval.stop()

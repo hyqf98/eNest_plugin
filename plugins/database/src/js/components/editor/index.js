@@ -6,7 +6,8 @@
 import { SqlEditor as LightweightEditor, completionPresentation, filterCompletionSources, completionTriggerCharacters } from './lightweight.js'
 import { resolveExecutionRange } from '../../executionRange.js'
 import { requestCompletion, requestSignatureHelp, completionContextKey, getCompletionBehavior } from '../../completion.js'
-import { api, toast } from '../../api.js'
+import { api, toast, clipboardWrite } from '../../api.js'
+import { openCtxMenu } from '../../ctxMenu.js'
 import { loadMonaco as loadRuntime } from '@enest/plugin-kit/workbench'
 
 import { driverDescriptor, driverEditorMode, driverUsesSqlCompletion } from '../../driverDirectory.js'
@@ -19,9 +20,23 @@ const modelLanguage = driver => {
 export class SqlEditor extends LightweightEditor {
   constructor(root, options) {
     super(root, options)
+    this.onAssistantContext = options?.onAssistantContext || null
     this.models = new Map(); this.viewStates = new Map(); this.surface = 'quick'; this.documentId = 'draft'; this.disposables = []
     this.monacoHost = document.createElement('div'); this.monacoHost.className = 'monaco-host'; this.monacoHost.hidden = true; root.append(this.monacoHost)
     this.el.ta.setAttribute('aria-label', '查询编辑器')
+    this.el.aiBar.addEventListener('mousedown', (event) => event.preventDefault())
+    this.el.aiBar.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-editor-ai]')?.dataset.editorAi
+      if (action) void this.triggerAssistant(action)
+    })
+    this.el.ta.addEventListener('contextmenu', (event) => this.openEditorContextMenu(event))
+    for (const type of ['select', 'mouseup', 'keyup', 'input']) {
+      this.el.ta.addEventListener(type, () => this._syncAiBar())
+    }
+    this.el.ta.addEventListener('blur', () => setTimeout(() => {
+      if (!this.el.aiBar.contains(document.activeElement)) this.hideAiBar()
+    }, 0))
+    window.addEventListener('pagehide', () => this.hideAiBar(), { once: true })
   }
   get usingMonaco() { return !!this.instance }
   get fontSize() { return this._fontSize || 13 }
@@ -78,6 +93,22 @@ export class SqlEditor extends LightweightEditor {
       this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null
     }))
     this.disposables.push(this.instance.onDidBlurEditorText(() => { this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null }))
+    this.disposables.push(this.instance.onDidChangeCursorSelection(() => this._syncAiBar()))
+    this.disposables.push(this.instance.onDidBlurEditorText(() => setTimeout(() => {
+      if (!this.el.aiBar.contains(document.activeElement)) this.hideAiBar()
+    }, 0)))
+    this.disposables.push(this.instance.addAction({
+      id: 'enest.ai.explain', label: '解释这段 SQL', contextMenuGroupId: '9_enest', contextMenuOrder: 1,
+      run: () => this.triggerAssistant('explain')
+    }))
+    this.disposables.push(this.instance.addAction({
+      id: 'enest.ai.optimize', label: '检查并优化查询', contextMenuGroupId: '9_enest', contextMenuOrder: 2,
+      run: () => this.triggerAssistant('optimize')
+    }))
+    this.disposables.push(this.instance.addAction({
+      id: 'enest.ai.ask', label: '发送选区到 AI 助手', contextMenuGroupId: '9_enest', contextMenuOrder: 3,
+      run: () => this.triggerAssistant('ask')
+    }))
     this.disposables.push(this.instance.onDidChangeCursorPosition(() => { this.invalidateCompletionAcceptance(); this.completionWanted = false; this.completionSources = null }))
     this.disposables.push(this.instance.onDidChangeModelContent(() => {
       if (this.syncing) return
@@ -197,7 +228,7 @@ export class SqlEditor extends LightweightEditor {
     }
     syncTheme()
     this.themeObserver = new MutationObserver(syncTheme)
-    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme', 'data-paper', 'style'] })
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme', 'style'] })
     document.addEventListener('database-workbench-theme', syncTheme)
     this.disposables.push({ dispose: () => document.removeEventListener('database-workbench-theme', syncTheme) })
     this.activateModel()
@@ -289,6 +320,131 @@ export class SqlEditor extends LightweightEditor {
     this.scheduleDiagnostics()
   }
   focus() { if (this.usingMonaco) this.instance.focus(); else super.focus() }
+  getSelectedText() {
+    if (this.usingMonaco) {
+      const model = this.instance?.getModel(), selection = this.instance?.getSelection()
+      return model && selection ? model.getValueInRange(selection) : ''
+    }
+    const { selectionStart, selectionEnd, value } = this.el.ta
+    return selectionStart === selectionEnd ? '' : value.slice(selectionStart, selectionEnd)
+  }
+  getAssistantContext() {
+    const documentId = this.documentId
+    const source = this.getValue()
+    const mo = this.instance, model = mo?.getModel()
+    let sql = '', selected = false, start = 0, end = 0
+    if (model) {
+      const selection = mo.getSelection()
+      start = model.getOffsetAt(selection.getStartPosition())
+      end = model.getOffsetAt(selection.getEndPosition())
+      selected = start !== end
+      if (selected) sql = model.getValueInRange(selection)
+      else {
+        const range = resolveExecutionRange(source, { start, end, cursor: model.getOffsetAt(mo.getPosition()), mode: 'current', dialect: this.getDialect?.() || this.dialect })
+        start = range.start
+        end = range.end
+        sql = range.sql
+      }
+    } else {
+      const ta = this.el.ta
+      start = ta.selectionStart
+      end = ta.selectionEnd
+      selected = start !== end
+      if (selected) sql = source.slice(start, end)
+      else {
+        const range = resolveExecutionRange(source, { start, end, cursor: start, mode: 'current', dialect: this.getDialect?.() || this.dialect })
+        start = range.start
+        end = range.end
+        sql = range.sql
+      }
+    }
+    if (!sql.trim()) throw new Error('当前没有可发送的 SQL，请先选择一段查询或把光标放在语句中')
+    const at = (offset) => model ? model.getPositionAt(offset) : this.getLineCh(offset)
+    const from = at(start), to = at(end), scope = this.getCompletionScope?.() || {}
+    const cursor = model ? mo.getPosition() : this.getCursor()
+    return {
+      sql,
+      dialect: this.getDialect?.() || this.dialect,
+      documentId,
+      taskId: scope.tabId,
+      editorId: documentId,
+      selection: {
+        start, end, text: selected,
+        from: { line: from.lineNumber ?? from.line + 1, column: from.column ?? from.ch + 1 },
+        to: { line: to.lineNumber ?? to.line + 1, column: to.column ?? to.ch + 1 },
+        cursor: { line: cursor.lineNumber ?? cursor.line + 1, column: cursor.column ?? cursor.ch + 1 }
+      },
+      database: scope.database || '',
+      schema: scope.schema || '',
+      connectionId: scope.connectionId || '',
+      sessionKey: scope.sessionKey || ''
+    }
+  }
+  async triggerAssistant(action = 'ask') {
+    try {
+      const context = this.getAssistantContext()
+      const modes = {
+        explain: { mode: 'send', prompt: '请解释这段 SQL 的目标、执行步骤和潜在风险。' },
+        optimize: { mode: 'send', prompt: '请检查并优化这段 SQL，说明修改理由和影响。' },
+        ask: { mode: 'compose', prompt: '' }
+      }
+      const choice = modes[action] || modes.ask
+      if (typeof this.onAssistantContext !== 'function') throw new Error('AI 助手尚未就绪')
+      this.hideAiBar()
+      await this.onAssistantContext(context, choice)
+    } catch (error) {
+      toast(error?.message || String(error), 'warn')
+    }
+  }
+  hideAiBar() {
+    if (this.el.aiBar) this.el.aiBar.hidden = true
+  }
+  _syncAiBar() {
+    const selected = !!this.getSelectedText()
+    if (!selected || this.surface === 'quick') return this.hideAiBar()
+    if (document.activeElement !== this.el.ta && !(this.usingMonaco && document.activeElement?.closest?.('.monaco-editor'))) return this.hideAiBar()
+    this.el.aiBar.hidden = false
+    const bar = this.el.aiBar, root = this.root.getBoundingClientRect()
+    if (this.usingMonaco && this.instance) {
+      const selection = this.instance.getSelection(), end = selection.getEndPosition()
+      const point = this.instance.getScrolledVisiblePosition(end)
+      if (point) {
+        const left = Math.max(56, Math.min(root.width - bar.offsetWidth - 14, point.left + 24))
+        const top = Math.max(8, Math.min(root.height - bar.offsetHeight - 8, point.top + point.height + 8))
+        bar.style.left = `${Math.round(left)}px`
+        bar.style.top = `${Math.round(top)}px`
+        return
+      }
+    }
+    bar.style.left = `${Math.max(56, root.width - bar.offsetWidth - 18)}px`
+    bar.style.top = '10px'
+  }
+  openEditorContextMenu(event) {
+    event.preventDefault()
+    const items = [
+      ['ai-explain', '解释这段 SQL'],
+      ['ai-optimize', '检查并优化查询'],
+      ['ai-ask', '发送到 AI 助手'],
+      'sep',
+      ['save', '保存会话'],
+      ['execute', '执行当前语句'],
+      ['format', '格式化'],
+      ['comment', '注释或取消注释'],
+      ['complete', '代码提示'],
+      ['copy', '复制 SQL']
+    ]
+    openCtxMenu(event, items, async (action) => {
+      if (action === 'ai-explain') return this.triggerAssistant('explain')
+      if (action === 'ai-optimize') return this.triggerAssistant('optimize')
+      if (action === 'ai-ask') return this.triggerAssistant('ask')
+      if (action === 'save') return this.onSave()
+      if (action === 'execute') return this.onExecute({ mode: 'selection' })
+      if (action === 'format') return this.formatDocument(this.getSelectedText() !== '')
+      if (action === 'comment') return this.toggleComment()
+      if (action === 'complete') return this.triggerCompletion(true)
+      if (action === 'copy') return clipboardWrite(this.getAssistantContext().sql)
+    })
+  }
   toggleComment() { if (driverEditorMode(this.getDialect()) !== 'sql') return; if (this.usingMonaco) this.instance.getAction('editor.action.commentLine').run(); else super.toggleComment() }
   showCompletionStatus(message) {
     if (!this.usingMonaco) return super.showCompletionStatus(message)

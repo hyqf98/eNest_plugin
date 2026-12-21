@@ -292,12 +292,23 @@ export interface QueryResultColumn {
   primaryKey?: boolean
 }
 
+export interface QueryResultFormatMeta {
+  version?: number
+  defaultView?: 'table' | 'key-value' | 'document' | 'time-series'
+  keyType?: string
+  timeColumn?: string
+  metricColumns?: string[]
+  documentIdColumn?: string
+}
+
 export interface QueryResult {
   editable?: boolean
   transactionActive?: boolean
   executionId?: string
   results?: QueryResult[]
-  format?: 'table' | 'document' | 'key-value'
+  format?: 'table' | 'document' | 'documents' | 'key-value' | 'time-series'
+  /** Pure data hints for choosing a result presentation; never component names or executable code. */
+  formatMeta?: QueryResultFormatMeta
   columns: QueryResultColumn[]
   rows: unknown[][]
   rowCount: number
@@ -458,6 +469,7 @@ export interface DbImportPreviewResult {
   totalRowsEstimate: number
   mappedColumns: Array<{ source: string; target: string }>
   sqlPreview: string[]
+  previewToken: string
 }
 
 export interface DbImportRunInput {
@@ -470,9 +482,10 @@ export interface DbImportRunInput {
     delimiter?: string
     hasHeader?: boolean
     columns?: string[]
-    conflict?: 'insert' | 'upsert' | 'skip'
+    conflict?: 'insert'
     sampleRows?: number
   }
+  previewToken?: string
   /** prod / 保护连接写入确认 */
   confirmed?: boolean
 }
@@ -481,6 +494,9 @@ export interface DbImportRunResult {
   ok: boolean
   inserted: number
   failed: number
+  skipped?: number
+  processed?: number
+  cancelled?: boolean
   errors?: string[]
   durationMs: number
 }

@@ -9,9 +9,21 @@ import { ROW_H } from './model.js'
 export function columnLayout(grid) {
   const viewportWidth = grid.el.viewport?.clientWidth || 0, scale = grid.rowHeight / ROW_H
   const cache = grid._layoutCache
-  if (cache && cache.columns === grid.columns && cache.rows === grid.rows && cache.overrides === grid.columnWidths && cache.viewportWidth === viewportWidth && cache.scale === scale) return cache.layout
-  const layout = createGridLayout(grid.columns, grid.rows, { viewportWidth, scale, widths: grid.columnWidths })
-  grid._layoutCache = { columns: grid.columns, rows: grid.rows, overrides: grid.columnWidths, viewportWidth, scale, layout }
+  if (cache && cache.columns === grid.columns && cache.rows === grid.rows && cache.overrides === grid.columnWidths
+    && cache.hidden === grid.hiddenColumns && cache.pinned === grid.pinnedColumns
+    && cache.viewportWidth === viewportWidth && cache.scale === scale) return cache.layout
+  const layout = createGridLayout(grid.columns, grid.rows, {
+    viewportWidth,
+    scale,
+    widths: grid.columnWidths,
+    hidden: grid.hiddenColumns,
+    pinned: grid.pinnedColumns
+  })
+  grid._layoutCache = {
+    columns: grid.columns, rows: grid.rows, overrides: grid.columnWidths,
+    hidden: grid.hiddenColumns, pinned: grid.pinnedColumns,
+    viewportWidth, scale, layout
+  }
   return layout
 }
 
@@ -42,6 +54,13 @@ export function applyColumnLayout(grid) {
     row.style.width = `${layout.totalWidth}px`
     row.style.minWidth = `${layout.totalWidth}px`
   }
+  for (const cell of grid.root.querySelectorAll('.grid-head [data-c], .grid-head [data-fc], .grid-canvas [data-c]')) {
+    const column = Number(cell.dataset.c ?? cell.dataset.fc)
+    const pinnedLeft = layout.pinnedLeft.get(column)
+    cell.classList.toggle('is-pinned', pinnedLeft != null)
+    if (pinnedLeft != null) cell.style.setProperty('--pin-left', `${pinnedLeft}px`)
+    else cell.style.removeProperty('--pin-left')
+  }
   grid.el.head.querySelectorAll('[data-resize-column]').forEach(handle => handle.setAttribute('aria-valuenow', Math.round(layout.widths[Number(handle.dataset.resizeColumn)])))
   grid._positionCellEditor()
   grid._syncHorizontalScroll()
@@ -49,6 +68,7 @@ export function applyColumnLayout(grid) {
 
 export function setColumnWidth(grid, column, width) {
   const layout = grid._columnLayout(), scale = grid.rowHeight / ROW_H
+  if (!layout.visible[column]) return
   // Freeze the other displayed widths at drag start so the pointer maps 1:1 to grid boundary.
   grid.columnWidths = { ...Object.fromEntries(layout.widths.map((value, index) => [index, value])), [column]: Math.max(Math.round(96 * scale), Math.min(Math.round(960 * scale), Math.round(width))) }
   grid._applyColumnLayout()
@@ -88,6 +108,7 @@ export function positionCellEditor(grid) {
 
 export function revealColumn(grid, column) {
   const layout = grid._columnLayout(), viewport = grid.el.viewport
+  if (!layout.visible[column] || layout.pinnedLeft.has(column)) return
   const start = layout.leadingWidth + layout.widths.slice(0, column).reduce((sum, width) => sum + width, 0)
   const end = start + layout.widths[column]
   const visible = viewport.clientWidth - layout.leadingWidth - layout.statusWidth

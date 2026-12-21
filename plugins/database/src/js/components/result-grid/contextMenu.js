@@ -7,6 +7,31 @@ import { clipboardWrite } from '../../api.js'
 import { openValueInspector } from '../../documentInspector.js'
 import { openCtxMenu } from '../../ctxMenu.js'
 import { gridTsv } from '../../gridProductivity.js'
+import { openAssistantWithContext } from '../../ai/launcher.mjs'
+
+export async function askAssistantForSelection(grid, mode = 'compose') {
+  const selected = grid.getSelectionContext('selected')
+  const cell = grid.cellSel
+  const row = cell ? grid._sortRow(cell.row) : null
+  const useCell = !!cell && !grid.selectedRows.size && grid.viewId === 'table'
+  const column = cell ? grid._colLabel(grid.columns[Number(cell.col)]) : ''
+  const value = cell && row ? row[Number(cell.col)] : null
+  const connectionId = selected?.connectionId || grid.viewContext?.connectionId
+  if (!connectionId) throw new Error('当前结果没有可用的来源连接')
+  const attachment = useCell
+    ? {
+        kind: 'cell', connectionId, taskId: grid.viewContext?.tabId, editorId: grid.viewContext?.editorId,
+        resultId: grid.viewContext?.resultId, prompt: mode === 'send' ? '请解释这个单元格的值，以及它可能代表的数据含义。' : '',
+        payload: { column, value, row: row || [], columns: grid.columns.map((item) => ({ ...item })), sql: grid.data?.sql || '' },
+      }
+    : {
+        kind: 'resultSelection', connectionId, taskId: selected?.tabId || grid.viewContext?.tabId,
+        editorId: selected?.editorId || grid.viewContext?.editorId, resultId: selected?.resultId || grid.viewContext?.resultId,
+        prompt: mode === 'send' ? '请分析当前选中的结果，指出数据特征、异常或下一步查询思路。' : '',
+        payload: selected,
+      }
+  return openAssistantWithContext(attachment, { mode })
+}
 
 export function openOverflowMenu(grid, event) { grid.openCellContextMenu(event) }
 
@@ -16,6 +41,7 @@ export function openCellContextMenu(grid, event) {
     ['inspect-cell', '查看内容 / JSON 树'], ['copy-cell', '复制单元格'],
     ['copy-rows', `复制 ${indices.length || ''} 行 TSV`], ['copy-row-json', '复制选中行 JSON'],
     ['copy-name', '复制字段名'], ['filter-value', grid.serverPage ? '按此值筛选服务器' : '按此值筛选已加载结果'],
+    'sep', ['ai-compose', '发送到助手草稿'], ['ai-send', '让助手分析选择'],
     'sep', ['export-selected', '导出选中行…'], ['export-page', '导出当前页…'], ['export', '导出全部已加载…']
   ]
   if (canWrite) {
@@ -27,7 +53,19 @@ export function openCellContextMenu(grid, event) {
   }
   items.push(['dml', '预览变更 SQL'], ['refresh', '刷新结果'])
   const menu = openCtxMenu(event, items, (action) => {
-    if (action === 'inspect-cell' && cell) openValueInspector(grid._sortRow(cell.row)?.[Number(cell.col)], grid._colLabel(grid.columns[Number(cell.col)]))
+    if (action === 'inspect-cell' && cell) {
+      const column = grid._colLabel(grid.columns[Number(cell.col)])
+      openValueInspector(grid._sortRow(cell.row)?.[Number(cell.col)], column, {
+        connectionId: grid.viewContext?.connectionId,
+        taskId: grid.viewContext?.tabId,
+        editorId: grid.viewContext?.editorId,
+        resultId: grid.viewContext?.resultId,
+        column,
+        row: grid._sortRow(cell.row),
+        columns: grid.columns,
+        sql: grid.data?.sql || ''
+      })
+    }
     else if (action === 'copy-cell') grid.copyActiveCell()
     else if (action === 'copy-rows') grid.copyRows()
     else if (action === 'copy-row-json') grid.copyRows('json')
@@ -52,6 +90,7 @@ export function openCellContextMenu(grid, event) {
     else if (action === 'revert') grid.revertAll()
     else if (action === 'import') grid.onImport()
     else if (action === 'dml') grid.onGenerateSql('preview')
+    else if (action === 'ai-compose' || action === 'ai-send') return askAssistantForSelection(grid, action === 'ai-send' ? 'send' : 'compose')
   })
   const disabled = [...(!cell ? ['inspect-cell', 'copy-cell', 'copy-name', 'filter-value', 'edit', 'null'] : []), ...(!indices.length ? ['copy-rows', 'copy-row-json', 'batch', 'dup', 'delete', 'revert-selected'] : []), ...(!grid.selectedRows.size ? ['export-selected'] : [])]
   disabled.forEach(action => { const button = menu.querySelector(`[data-k="${action}"]`); if (button) button.disabled = true })
@@ -64,7 +103,13 @@ export function sortColumn(grid, column, direction) {
 }
 
 export function openColumnContextMenu(grid, event, column) {
-  const label = grid._colLabel(grid.columns[column]), items = [['copy-name', '复制字段名'], ['copy-column', '复制此列当前页'], ['asc', '升序排列'], ['desc', '降序排列'], ['sort-clear', '取消排序']]
+  const label = grid._colLabel(grid.columns[column])
+  const pinned = grid.pinnedColumns.has(column)
+  const items = [
+    ['copy-name', '复制字段名'], ['copy-column', '复制此列当前页'], ['ai', '发送字段到助手'], 'sep',
+    ['asc', '升序排列'], ['desc', '降序排列'], ['sort-clear', '取消排序'], 'sep',
+    [pinned ? 'unpin-column' : 'pin-column', pinned ? '取消固定列' : '固定此列'], ['hide-column', '隐藏此列'], ['column-settings', '列设置…']
+  ]
   if (!grid.serverPage) items.push('sep', ['filter', '筛选此列已加载值'], ['filter-clear', '清除此列筛选'])
   if (grid.selectedRows.size && grid.editable && !grid.readOnly) items.push('sep', ['batch', '批量编辑选中行的此字段…'])
   openCtxMenu(event, items, (action) => {
@@ -72,8 +117,27 @@ export function openColumnContextMenu(grid, event, column) {
     else if (action === 'copy-column') void clipboardWrite(gridTsv(grid.viewIdxs.map(index => [grid._sortRow(index)?.[column]])))
     else if (action === 'asc' || action === 'desc') grid.sortColumn(column, action)
     else if (action === 'sort-clear') grid.sortColumn(column, null)
+    else if (action === 'pin-column' || action === 'unpin-column') grid._toggleColumnPinned(column)
+    else if (action === 'hide-column') grid._setColumnHidden(column, true)
+    else if (action === 'column-settings') grid.openColumnSettings(event, { returnFocus: event?.target })
     else if (action === 'filter') { grid.filterOpen = true; grid._renderHead(); grid.el.head.querySelector(`[data-filter-c="${column}"]`)?.focus() }
     else if (action === 'filter-clear') { delete grid.filters[column]; grid._renderHead(); grid._applyView({ resetScroll: true }) }
     else if (action === 'batch') grid.openBatchEditor(column)
+    else if (action === 'ai') {
+      const connectionId = grid.viewContext?.connectionId
+      if (!connectionId) throw new Error('当前结果没有可用的来源连接')
+      return openAssistantWithContext({
+        kind: 'cell', connectionId, taskId: grid.viewContext?.tabId, editorId: grid.viewContext?.editorId, resultId: grid.viewContext?.resultId,
+        prompt: `请分析字段 ${label} 的含义和值分布。`,
+        payload: {
+          column: label,
+          columnInfo: grid.columns[column],
+          values: grid.viewIdxs.slice(0, 200).map((index) => grid._sortRow(index)?.[column]),
+          totalRows: grid.viewIdxs.length,
+          truncated: grid.viewIdxs.length > 200,
+          sql: grid.data?.sql || '',
+        },
+      }, { mode: 'compose' })
+    }
   })
 }

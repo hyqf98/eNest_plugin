@@ -4,6 +4,7 @@
  */
 
 import { selectionBarMarkup, gridHeadMarkup, gridRowMarkup, pagerMarkup } from './templates.js'
+import { resultViewLabel } from '../result-views/registry.js'
 
 export function renderSelbar(grid) {
   const bar = grid.el.selbar
@@ -30,15 +31,21 @@ export function renderBadge(grid) {
     b.className = 'badge'
     return
   }
+  if (grid.viewId !== 'table') {
+    b.innerHTML = `<svg class="nav-icon" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2"/></svg><span>${resultViewLabel(grid.viewId)} · 只读</span>`
+    b.title = '此驱动结果使用专用分析视图；写入命令仍在查询编辑器中确认后执行'
+    b.className = 'badge'
+    return
+  }
   if (grid.readOnly) {
-    b.textContent = '只读'
+    b.innerHTML = '<svg class="nav-icon" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2"/></svg><span>只读</span>'
     b.title = '当前连接、控制台或运行中的任务不允许修改此结果'
     b.className = 'badge warn'
     return
   }
   if (!grid.editable) {
     const noKey = grid.driverUpdatable && grid.rows.length && !grid.rowIdentity?.keyColumns?.length
-    b.textContent = noKey ? '无主键 · 只读' : '只读'
+    b.innerHTML = `<svg class="nav-icon" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2"/></svg><span>${noKey ? '无主键 · 只读' : '只读'}</span>`
     b.title = noKey ? '结果没有可靠的行主键。请从连接面板打开表数据后编辑；仅指定表名不会获得修改权限。' : '宿主或数据库驱动将此结果标记为只读'
     b.className = 'badge warn'
     return
@@ -55,10 +62,12 @@ export function renderHead(grid) {
     primaryColumns: cols.map((_, i) => grid._isPrimaryColumn(i)),
     labels: cols.map(c => grid._colLabel(c)),
     sortCol: grid.sortCol, sortDir: grid.sortDir, serverPage: !!grid.serverPage,
-    rowHeight: grid.rowHeight, filterOpen: grid.filterOpen, filters: grid.filters
+    rowHeight: grid.rowHeight, filterOpen: grid.filterOpen, filters: grid.filters,
+    hiddenColumns: grid.hiddenColumns, pinnedColumns: grid.pinnedColumns
   })
   grid._applyColumnLayout()
-  grid.el.filterToggle.hidden = !cols.length || !!grid.serverPage
+  grid.el.columnSettings.hidden = !cols.length || grid.viewId !== 'table'
+  grid.el.filterToggle.hidden = !cols.length || !!grid.serverPage || grid.viewId !== 'table'
   grid.el.filterToggle.title = '仅筛选已加载结果'
   grid.el.filterToggle.classList.toggle('active', grid.filterOpen)
   grid.el.filterToggle.style.color = grid.filterOpen ? 'var(--accent)' : ''
@@ -76,6 +85,10 @@ export function allRowIndices(grid) {
 }
 
 export function renderRows(grid, { preserveEditor = false } = {}) {
+  if (grid.viewId !== 'table') {
+    grid._syncSemanticView()
+    return
+  }
   const editor = grid.el.cellEditor
   const retainEditor = preserveEditor && editor && !editor.hidden
   const editorSelection = retainEditor ? { focused: document.activeElement === editor, start: editor.selectionStart, end: editor.selectionEnd, direction: editor.selectionDirection } : null
@@ -122,7 +135,8 @@ export function renderRows(grid, { preserveEditor = false } = {}) {
     tr.innerHTML = gridRowMarkup({
       i, row, st, rowNo: grid.page * grid.pageSize + vi + 1,
       selected: grid.selectedRows.has(i), columns: grid.columns,
-      primaryColumns: grid.columns.map((_, ci) => grid._isPrimaryColumn(ci)), cellSel: grid.cellSel
+      primaryColumns: grid.columns.map((_, ci) => grid._isPrimaryColumn(ci)), cellSel: grid.cellSel,
+      hiddenColumns: grid.hiddenColumns, pinnedColumns: grid.pinnedColumns
     })
     frag.appendChild(tr)
   }

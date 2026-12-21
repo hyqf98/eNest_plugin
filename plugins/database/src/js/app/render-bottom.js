@@ -1,5 +1,5 @@
 /**
- * render-bottom.js — 底部工具窗口渲染：结果 Tab 与「消息」页切换、窗口标题栏（含服务器分页器槽位）、消息摘要、窗口可见性、Quick 结果条、服务器分页器。
+ * render-bottom.js — 底部工具窗口渲染：结果 Tab 切换、窗口标题栏（含服务器分页器槽位）、窗口可见性、Quick 结果条、服务器分页器。
  * 跨文件的 UI 回调经 rt.ui 注入（由 app/wire.js 汇合）。
  */
 
@@ -7,6 +7,8 @@ import { rt } from '@db/runtime.js'
 import { state, getResultState, setUiPref } from '@db/store.js'
 import { exportResult } from '@db/importExport.js'
 import { clipboardWrite } from '@db/api.js'
+import { svgIcon } from '@db/icons.js'
+import { openAssistantWithContext } from '@db/ai/launcher.mjs'
 import { currentEditor, currentConnection, quickDesktopPreview } from '@db/services/context.js'
 import { captureVisibleGrid, loadResultIntoGrid, fetchTablePage } from '@db/services/results.js'
 import { activeWorkspaceTab } from '@db/workspaceState.js'
@@ -18,7 +20,7 @@ export function renderResultTabs() {
   const rs = ed ? getResultState(ed.id) : null
   const tabs = rs?.tabs || []
   const hasData = tabs.length > 0
-  // 「消息」视图是单个编辑器的查看状态：切到别的编辑器 / 新一轮执行时回到网格
+  // 底部窗口状态：残留的「消息」视图直接回到结果网格。
   if (rs && rs.bottomView !== rt.bottomView) { if (rs.bottomView === undefined) rt.bottomView = 'results'; else rt.bottomView = rs.bottomView }
   // 结果列表：执行并拿到数据后才显示底部工具窗口
   setResultsVisible(hasData)
@@ -38,6 +40,11 @@ export function renderBottomHead() {
   if (rt.dom.bottom?.hidden) { head.innerHTML = ''; return }
   const ed = currentEditor()
   const rs = ed ? getResultState(ed.id) : null
+  // 顶部不再提供「消息」切换，消息视图不再从标题栏进入；任何残留状态直接回到结果网格。
+  if (rt.bottomView === 'messages') {
+    rt.bottomView = 'results'
+    if (rs) rs.bottomView = 'results'
+  }
   const tabs = rs?.tabs || []
   const active = tabs[rs?.activeTab || 0]
   // 窗口标题栏只放窗口级信息：未提交变更数、截断提示。行数 / 耗时 / 表名由网格自己的 grid-bar 显示，不重复。
@@ -45,7 +52,19 @@ export function renderBottomHead() {
   if (active?.result?.truncated) meta.push(`<span class="ide-meta-warn">已达行数上限</span>`)
   const dirty = rt.grid?.pendingChanges?.().length || 0
   if (dirty) meta.push(`<span class="ide-meta-warn">${dirty} 项未提交</span>`)
-  head.innerHTML = bottomHeadMarkup({ tabs, activeTab: rs.activeTab, bottomView: rt.bottomView, meta, objectData: rt.workbench?.page === 'object' && activeWorkspaceTab()?.kind === 'object' })
+  const task = state.runtime.activeQuery
+  const running = state.runtime.executing && task?.kind === 'query'
+    && (task.editorId === ed?.id || task.tabId === activeWorkspaceTab()?.id)
+  const canCancel = running && !!task?.sessionKey && task.tabId === activeWorkspaceTab()?.id
+  head.innerHTML = bottomHeadMarkup({
+    tabs,
+    activeTab: rs.activeTab,
+    bottomView: rt.bottomView,
+    meta,
+    objectData: rt.workbench?.page === 'object' && activeWorkspaceTab()?.kind === 'object',
+    running,
+    canCancel
+  })
   // 标题栏重建后把服务器分页器填回槽位（renderServerPager 自己会找这个槽位）
   if (tabs[rs.activeTab]?.browse) renderServerPager(tabs[rs.activeTab])
   // 「消息」视图：网格 / 分页器隐藏，只显示执行摘要与错误
@@ -56,6 +75,14 @@ export function renderBottomHead() {
       rt.dom.results.append(panel)
     }
     rt.dom.results.querySelector('.ide-messages').innerHTML = renderMessages(rs, ed)
+    rt.dom.results.querySelectorAll('[data-message-ai]').forEach((button) => {
+      button.onclick = () => {
+        const connection = currentConnection()
+        const error = button.closest('.ide-msg')?.querySelector('pre')?.textContent || ''
+        if (!connection || !error) return rt.ui.showLocalToast('当前没有可分析的错误', 'warn')
+        void openAssistantWithContext({ kind: 'error', connectionId: connection.id, prompt: '请分析这个错误，并给出可行的修改建议。', payload: error }, { mode: 'send' }).catch((cause) => rt.ui.showLocalToast(cause.message, 'error'))
+      }
+    })
     rt.dom.results.classList.add('ide-showing-messages')
   } else {
     rt.dom.results.classList.remove('ide-showing-messages')
@@ -69,10 +96,28 @@ export function renderBottomHead() {
     renderResultTabs()
   }))
   head.querySelector('[data-bottom=hide]')?.addEventListener('click', () => {
+    rt.bottomMaximized = false
     state.ui.bottomHidden = true
     setUiPref('bottomHidden', true)
     applyBottomVisibility()
   })
+  head.querySelector('[data-bottom=cancel]')?.addEventListener('click', () => {
+    const current = state.runtime.activeQuery
+    if (current?.kind === 'query') void rt.workbench?.ctx?.cancel?.()
+  })
+  const maximize = head.querySelector('[data-bottom=maximize]')
+  if (maximize) {
+    const active = !!rt.bottomMaximized
+    maximize.title = active ? '还原查询和结果比例' : '放大结果'
+    maximize.setAttribute('aria-label', maximize.title)
+    maximize.setAttribute('aria-pressed', String(active))
+    maximize.innerHTML = `${svgIcon(active ? 'minimize' : 'maximize')}<span>${active ? '还原' : '放大'}</span>`
+    maximize.onclick = () => {
+      rt.bottomMaximized = !rt.bottomMaximized
+      applyBottomVisibility()
+      rt.editor?.instance?.layout?.()
+    }
+  }
 }
 
 export function applyBottomVisibility() {
@@ -88,6 +133,7 @@ export function applyBottomVisibility() {
   const objectData = tab?.kind === 'object' && page === 'object'
   const show = hasData && (objectData || (page === 'query' && !state.ui.bottomHidden))
   if (!show || rt.workbench?.mode !== 'quick') document.querySelector('#app').dataset.quickResults = ''
+  document.querySelector('#app')?.classList.toggle('bottom-maximized', !!rt.bottomMaximized && show && page === 'query')
   if (rt.dom.bottom) rt.dom.bottom.hidden = !show
   if (rt.dom.resizerBottom) rt.dom.resizerBottom.hidden = !show
   renderBottomHead()

@@ -11,15 +11,14 @@ import { api, applyShellTheme, registerPluginSettings, DbHost, setTitle, toConne
 import { bindDockResize } from '@enest/plugin-kit/workbench'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { bindIconTips } from '@db/tips.js'
-import { bindRailTips } from '@db/railTips.js'
 import { createStatusBar } from '@db/statusBar.js'
-import { initAiLauncher } from '@db/ai/launcher.mjs'
+import { initAiLauncher, openAssistantWithContext } from '@db/ai/launcher.mjs'
 import { SqlEditor } from '@db/components/editor/index.js'
 import { ResultGrid } from '@db/components/result-grid/index.js'
 import { SidePanel } from '@db/components/side-panel/index.js'
 import { DatabaseWorkbench } from '@db/components/workbench/index.js'
 import { initWorkspace, activeWorkspaceTab } from '@db/workspaceState.js'
-import { applyPaper, mountPaper, watchPaperChanges } from '@db/paper-theme.js'
+import { initShellController } from '@db/redesign/shell.js'
 import { configureCompletionRuntime, disposeCompletionRuntime } from '@db/completion.js'
 import { createCatalogReader } from '@db/sql-intelligence/metadata/CatalogReader.js'
 import { databaseIndexedView, databaseLaunchIndex, savedConnectionId } from '@db/launch-index.js'
@@ -39,20 +38,44 @@ export function refreshDom() {
 }
 
 export function bindChrome() {
-  rt.dom.topMore?.addEventListener('click', (e) => rt.ui.openChromeMenu(e))
+  // 顶部“更多操作”已收进各页与右键菜单；绑定入口保留为空实现，避免旧调用方报错。
 }
 
 export function bindResizers() {
+  const workspace = rt.dom.bottom?.closest('.ide-workspace')
+  const applyBottomSize = (size, persist = true) => {
+    const available = Math.max(220, (workspace?.clientHeight || 600) - 8)
+    const bounded = Math.round(Math.max(120, Math.min(available * 0.78, size)))
+    rt.dom.bottom.style.height = `${bounded}px`
+    if (persist) { setUiPref('bottomHeight', bounded); setUiPref('bottomRatio', bounded / available) }
+    applyBottomVisibilityAfterResize()
+    return bounded
+  }
+  const applyBottomVisibilityAfterResize = () => {
+    rt.editor?.instance?.layout?.()
+    rt.ui.syncDockFromGrid?.()
+  }
   // 底部工具窗口高度：拖分隔条改 #ide-bottom 的高度（它包着 results）
-  bindDockResize(rt.dom.resizerBottom, rt.dom.bottom, { axis: 'y', min: 120, max: 650, invert: true, onChange: (v) => setUiPref('bottomHeight', v) })
+  bindDockResize(rt.dom.resizerBottom, rt.dom.bottom, { axis: 'y', min: 120, max: 650, invert: true, onChange: (v) => { setUiPref('bottomHeight', v); const available = Math.max(220, (workspace?.clientHeight || 600) - 8); setUiPref('bottomRatio', v / available) } })
+  rt.dom.resizerBottom?.addEventListener('keydown', (event) => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault(); event.stopImmediatePropagation()
+    const available = Math.max(220, (workspace?.clientHeight || 600) - 8)
+    const current = rt.dom.bottom.getBoundingClientRect().height
+    const step = Math.max(12, Math.round(available * 0.03))
+    applyBottomSize(event.key === 'Home' ? available * 0.25 : event.key === 'End' ? available * 0.72 : current + (event.key === 'ArrowUp' ? step : -step))
+  }, true)
+  rt.dom.resizerBottom?.addEventListener('dblclick', () => applyBottomSize(Math.max(220, (workspace?.clientHeight || 600) - 8) * 0.44))
   bindDockResize(rt.dom.resizerRight, rt.dom.rightPanel, { min: 220, max: 600, invert: true, onChange: (v) => setUiPref('rightWidth', v) })
 }
 
 export async function boot() {
   refreshDom()
+  document.addEventListener('database-action-error', (event) => {
+    rt.ui.showLocalToast?.(event.detail?.message || '操作失败', 'error')
+  })
   // 先把所有跨文件 UI 回调注入 rt.ui，再创建控件（控件回调里会直接引用 rt.ui.xxx）
   wireUi()
-  applyPaper('auto')
   bindIconTips()
   let schemaTaskConnectionId = null
   document.addEventListener('database-task-changed', () => {
@@ -62,7 +85,7 @@ export async function boot() {
       invalidateConnectionCompletion(schemaTaskConnectionId, '表结构设计已完成，请重新读取元数据')
       schemaTaskConnectionId = null
     }
-    rt.ui.renderToolbar(); refreshResultSurface()
+    rt.ui.renderToolbar(); refreshResultSurface(); rt.ui.renderBottomHead?.()
   })
   await registerPluginSettings()
   await applyShellTheme()
@@ -96,7 +119,27 @@ export async function boot() {
     onSave: () => void saveSessionNow(),
     getSessionKey: () => currentSessionKey(),
     getDialect: () => currentDialect(),
-    getCompletionScope: () => completionScopeFor()
+    getCompletionScope: () => completionScopeFor(),
+    onAssistantContext: async (selection, choice) => {
+      const connection = currentConnection()
+      const connectionId = selection.connectionId || connection?.id
+      if (!connectionId) throw new Error('请先连接数据库，再把 SQL 发送到助手')
+      return openAssistantWithContext({
+        kind: 'sql',
+        connectionId,
+        taskId: activeWorkspaceTab()?.id,
+        editorId: selection.editorId,
+        prompt: choice.prompt || `请查看这段来自 ${connection?.name || '当前连接'} 的 SQL。`,
+        payload: {
+          sql: selection.sql,
+          dialect: selection.dialect,
+          scope: selection.selection.text ? 'selection' : 'statement',
+          range: selection.selection,
+          database: selection.database,
+          schema: selection.schema
+        }
+      }, { mode: choice.mode })
+    }
   })
 
   rt.grid = new ResultGrid(rt.dom.results, {
@@ -131,6 +174,7 @@ export async function boot() {
 
   rt.side = new SidePanel(rt.dom.side, {
     onNewConnection: () => rt.ui.openConnectionForm(),
+    onRequestDialog: (options) => rt.ui.requestDialog(options),
     onSelectSession: (id) => selectSession(id),
     onSessionAction: (id, act) => void onSessionAction(id, act),
     onSelectConnection: (id) => {
@@ -213,8 +257,6 @@ export async function boot() {
     }
   })
   rt.ui.renderRightRail()
-  // 右竖条的名称提示：按钮每次重渲染都会换掉，事件挂在竖条容器上做委托。
-  bindRailTips(rt.dom.railRight, { side: 'left' })
   // AI 面板的「隐藏」钮：关掉整个右工具窗口
   document.addEventListener('database-ai-hide', () => {
     state.ui.rightOpen = false
@@ -227,8 +269,6 @@ export async function boot() {
 
   await loadAll()
   initWorkspace()
-  mountPaper(() => state.ui.paper)
-  watchPaperChanges(() => state.ui.paper)
   await loadDialects()
   rt.workbench = new DatabaseWorkbench({
     editor: () => rt.editor, connection: currentConnection, session: currentSession, sessionKey: currentSessionKey,
@@ -236,7 +276,7 @@ export async function boot() {
     execute, canCancelQuery, cancel: cancelQuery, save: saveSessionNow, export: rt.ui.openExportMenu, message: rt.ui.showLocalToast,
     newConnection: rt.ui.openConnectionForm, openDriverSettings: rt.ui.showDriverSettings, openDriverMarket: rt.ui.showDriverMarket,
     refreshDriverDirectory,
-    onPageChange: (page) => { rt.side?.setPage(page); rt.ui.applyBottomVisibility(); rt.ui.renderPrimaryAction() },
+    onPageChange: (page) => { rt.side?.setPage(page); rt.ui.applyBottomVisibility(); rt.ui.renderPrimaryAction(); if (rt.shell?.onPageChanged) rt.shell.onPageChanged(page); else rt.shell?.update?.() },
     browse: (node, connection, view = 'data', forceRefresh = false) => openTableData(node, connection || currentConnection(), view, forceRefresh),
     surfaceChanged: refreshResultSurface,
     newQuery: rt.ui.newQueryDocument,
@@ -259,9 +299,14 @@ export async function boot() {
     connect: () => toggleConnect(false),
     selectConnection: async (id) => { await onConnectionAction(id, 'connect'); if (!currentConnected()) throw new Error('连接未成功，请检查连接配置') },
     switchDatabase,
-    resetLayout: () => { rt.ui.applySidebarCollapsed(false); rt.dom.side.style.width = '240px'; rt.dom.rightPanel.style.width = '280px'; rt.dom.bottom.style.height = '300px'; state.ui.bottomHidden = false; setUiPref('bottomHidden', false); rt.ui.applyBottomVisibility() }
+    resetLayout: () => { rt.ui.applySidebarCollapsed(false); rt.dom.side.style.width = '272px'; rt.dom.rightPanel.style.width = '280px'; rt.dom.bottom.style.height = '300px'; state.ui.bottomHidden = false; setUiPref('bottomHidden', false); setUiPref('bottomRatio', null); rt.ui.applyBottomVisibility() }
   })
   await rt.workbench.initialize()
+  if (rt.workbench.mode === 'shell' && state.ui.rightOpen && ['ai', 'resources', 'library'].includes(rt.rightMode)) {
+    state.ui.rightOpen = false
+    setUiPref('rightOpen', false)
+  }
+  rt.shell = initShellController()
   await registerPluginSettings()
   // loadAll 已完成、业务初始化后注册一次 MCP 工具面（MCP 冷启动页面隐藏，不能等 onEnter）
   void registerDatabaseMcp().catch(() => { /* 宿主不支持 MCP 或注册握手失败：静默降级为纯手操作 */ })
@@ -269,9 +314,13 @@ export async function boot() {
 
   rt.ui.applySidebarCollapsed(!!state.ui.sidebarCollapsed)
   rt.dom.rightPanel.style.width = `${state.ui.rightWidth || 280}px`
-  if (state.ui.bottomHeight) rt.dom.bottom.style.height = `${state.ui.bottomHeight}px`
+  if (state.ui.bottomRatio) {
+    const workspace = rt.dom.bottom.closest('.ide-workspace')
+    const available = Math.max(220, (workspace?.clientHeight || 600) - 8)
+    rt.dom.bottom.style.height = `${Math.round(Math.max(120, Math.min(available * 0.78, available * state.ui.bottomRatio)))}px`
+  } else if (state.ui.bottomHeight) rt.dom.bottom.style.height = `${state.ui.bottomHeight}px`
   if (!state.ui.sidebarCollapsed) {
-    rt.dom.side.style.width = `${state.ui.leftWidth || 240}px`
+    rt.dom.side.style.width = `${state.ui.leftWidth || 272}px`
   }
 
   rt.ui.renderAll()

@@ -5,6 +5,7 @@ import type { HostDbConnectionConfig as DbConnectionConfig } from '@backend/host
 import type { DbDriverId, DbSessionInfo } from '@backend/contracts/ssh-db'
 import { invalidateCatalog } from '@backend/completion'
 import type { DbDriver, DriverHandle } from '@backend/drivers'
+import { revokeTableDesignPreviews } from '@backend/tableDesignPreviews'
 
 export interface DbSession {
   sessionKey: string
@@ -18,6 +19,8 @@ export interface DbSession {
   readOnly: boolean
   openedAt: number
   busyOperation?: string
+  /** 可在当前批次边界停止的耗时任务（例如导入），不会关闭整个会话。 */
+  busyCancel?: { cancel(): void; finished: Promise<void> }
   /** 进行中的查询（cancel 用） */
   running: Map<string, { aborted: boolean; controller: AbortController; finished: Promise<void>; finish: () => void }>
 }
@@ -64,6 +67,7 @@ export function toSessionInfo(s: DbSession): DbSessionInfo {
 
 export async function closeSession(s: DbSession): Promise<void> {
   if (sessions.get(s.sessionKey) === s) sessions.delete(s.sessionKey)
+  revokeTableDesignPreviews(s.sessionKey)
   s.handle.controller?.abort(new Error('database session closed'))
   for (const active of s.running.values()) { active.aborted = true; active.controller.abort(new Error('database session closed')) }
   invalidateCatalog(s.sessionKey)

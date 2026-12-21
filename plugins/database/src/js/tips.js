@@ -5,6 +5,24 @@
 let tipEl = null
 let hideTimer = null
 const tooltipExcluded = '.monaco-editor, .sql-editor, [data-dialog-close]'
+function isTruncated(element) {
+  const label = element.matches('[data-truncate], .wb-tab-title, .nav-connection-name, .nav-object-label')
+    ? element
+    : element.querySelector('.wb-tab-title, .nav-connection-name, .nav-object-label')
+  if (!label) return false
+  // 单行省略：可滚动宽度大于可视宽度才算截断。
+  return label.scrollWidth - label.clientWidth > 1
+}
+
+function hasIconOnly(element) {
+  return !(element.textContent || '').trim()
+}
+
+function needsTip(element) {
+  if (element.matches('[data-tip-full], [data-tip-always]')) return true
+  if (hasIconOnly(element)) return true
+  return isTruncated(element)
+}
 
 function ensureTipEl() {
   if (tipEl && document.body.contains(tipEl)) return tipEl
@@ -77,6 +95,16 @@ function onOver(ev) {
   if (!el || !document.contains(el)) return
   const text = tipText(el)
   if (!text) return
+  // 名称完整可见时不再弹提示；只有图标按钮或被截断的文字才需要。
+  if (!needsTip(el)) {
+    // 自定义提示不弹时，原生 title 也不能漏出来；移开后恢复，供辅助技术读取。
+    if (el.hasAttribute('title') && !el.hasAttribute('data-orig-title')) {
+      el.setAttribute('data-orig-title', el.getAttribute('title'))
+      el.removeAttribute('title')
+    }
+    dismissTip()
+    return
+  }
   clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
     if (el.isConnected && (!document.querySelector('dialog:modal') || el.closest('dialog:modal'))) placeTip(el, text)

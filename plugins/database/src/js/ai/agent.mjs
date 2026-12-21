@@ -22,6 +22,11 @@ import { execTool } from '../tools/dbTools.mjs'
 import { isWriteCall } from './confirm.mjs'
 import { getConnection, state } from '../store.js'
 import { autoTitle, persistSession } from './sessions.mjs'
+import {
+  contextConversationLine,
+  contextModelBlock,
+  normalizeAiContext
+} from './context.mjs'
 
 const MAX_ROUNDS = 12
 const TOOL_RESULT_CAP = 24 * 1024
@@ -34,23 +39,38 @@ const aiSessions = new Map()
 
 /** 当前绑定连接（工作台活动连接；连接 chip 随切换更新 system 上下文） */
 let boundConnectionId = null
+let boundScope = { database: '', schema: '' }
 
-export function setBoundConnection(id) {
+export function setBoundConnection(id, scope = null) {
   boundConnectionId = id || null
+  boundScope = {
+    database: id && typeof scope?.database === 'string' ? scope.database : '',
+    schema: id && typeof scope?.schema === 'string' ? scope.schema : ''
+  }
 }
 
 export function getBoundConnection() {
   return boundConnectionId ? getConnection(boundConnectionId) : null
 }
 
+export function getBoundScope() {
+  return boundConnectionId ? { connectionId: boundConnectionId, ...boundScope } : null
+}
+
 /** 组装 system 提示：角色 + 环境 + 守则 + A2UI 目录片段 */
-function systemPrompt(connection, promptSnippet) {
+function systemPrompt(connection, promptSnippet, context = null, scope = null) {
+  const database = scope?.database || connection?.database || ''
+  const schema = scope?.schema || connection?.schema || ''
   const env = connection
-    ? `当前绑定连接：「${connection.name}」(${connection.driver}${connection.env ? ` · ${connection.env}` : ''}${connection.readOnly ? ' · 只读' : ''})，connectionId=${connection.id}`
+    ? `当前绑定连接：「${connection.name}」(${connection.driver}${connection.env ? ` · ${connection.env}` : ''}${connection.readOnly ? ' · 只读' : ''})，connectionId=${connection.id}${database ? `；当前数据库=${database}` : ''}${schema ? `；当前模式=${schema}` : ''}`
     : '当前未绑定连接；需要数据库信息时先调用 db_connections_list，再 db_connection_open。'
+  const binding = context
+    ? `本轮上下文绑定连接 ${context.connectionId}；工具调用只能访问该连接，不能改用其他连接或临时切换数据源。`
+    : ''
   return [
     '你是数据库工作台里的 AI 助手，帮助用户查询与理解数据库。',
     `环境：${env}`,
+    ...(binding ? [binding] : []),
     '守则：',
     '- 默认只读：优先用 SELECT/EXPLAIN/schema 工具；执行写操作前先用一句话说明意图。',
     '- 大结果先 COUNT 评估规模，再决定取多少行；工具结果每个结果集最多 400 行。',
@@ -68,10 +88,32 @@ function systemPrompt(connection, promptSnippet) {
 }
 
 /** 历史压缩：turn 压缩为「[调用 db_query(摘要) → text 摘要]」，最近 2 轮保留 structured */
+function userTurnContent(message, activeUserMessage, latestContextMessage) {
+  const text = String(message.content || '')
+  const contexts = Array.isArray(message.contexts) && message.contexts.length
+    ? message.contexts
+    : message.context ? [message.context] : []
+  if (!contexts.length) return text
+  if (message === activeUserMessage || message === latestContextMessage) {
+    return [
+      text,
+      ...contexts.map((context) => contextModelBlock(context, getConnection(context.connectionId)))
+    ].filter(Boolean).join('\n\n')
+  }
+  return [
+    text,
+    ...contexts.map((context) => contextConversationLine(context, getConnection(context.connectionId)))
+  ].filter(Boolean).join('\n')
+}
+
 function historyMessages(session) {
   const out = []
+  const activeUserMessage = [...session.messages].reverse().find((message) => message.role === 'user') || null
+  const latestContextMessage = [...session.messages].reverse().find((message) => (
+    message.role === 'user' && (message.context || message.contexts?.length)
+  )) || null
   for (const message of session.messages) {
-    if (message.role === 'user') out.push({ role: 'user', content: String(message.content || '') })
+    if (message.role === 'user') out.push({ role: 'user', content: userTurnContent(message, activeUserMessage, latestContextMessage) })
     else if (message.role === 'assistant' && message.content) out.push({ role: 'assistant', content: String(message.content).slice(0, 4000) })
   }
   const turns = session.messages.filter((message) => message.role === 'assistant-turn')
@@ -116,12 +158,15 @@ function isAbort(error) {
 }
 
 /** 单个工具执行（含自动 open ::ai 会话重试）；返回 { text, structured } 或 throw */
-async function execWithAutoOpen(toolId, args, connection) {
+async function execWithAutoOpen(toolId, args, connection, scope = null) {
   try {
     return await execTool(toolId, args, AI_CTX())
   } catch (error) {
     if (/尚未打开/.test(String(error?.message || '')) && connection && args.connectionId) {
-      await execTool('connection.open', { connectionId: args.connectionId }, AI_CTX())
+      await execTool('connection.open', {
+        connectionId: args.connectionId,
+        ...(scope?.database && args.connectionId === connection.id ? { database: scope.database } : {})
+      }, AI_CTX())
       return execTool(toolId, args, AI_CTX())
     }
     throw error
@@ -167,13 +212,55 @@ function namespaceSurfaces() {
 export function createAgent(ui) {
   let running = false
   let controller = null
+  let generation = 0
 
-  async function run(session, input, { questionReceipt } = {}) {
+  function runUi(runGeneration) {
+    return new Proxy(ui, {
+      get(target, key) {
+        const value = target[key]
+        if (typeof value !== 'function') return value
+        return (...args) => {
+          if (key !== 'done' && generation !== runGeneration) return undefined
+          return value.apply(target, args)
+        }
+      }
+    })
+  }
+
+  async function run(session, input, { questionReceipt, context, contexts } = {}) {
     if (running) return false
+    const runGeneration = ++generation
+    const ui = runUi(runGeneration)
+    let contextAttachments = []
+    try {
+      const rawContexts = Array.isArray(contexts) ? contexts : context ? [context] : []
+      contextAttachments = rawContexts.map((entry) => normalizeAiContext(entry))
+      const connectionIds = new Set(contextAttachments.map((entry) => entry.connectionId))
+      if (connectionIds.size > 1) throw new Error('同一条消息的上下文必须来自同一连接，请分别发送')
+    } catch (error) {
+      ui.notice?.(error?.message || '上下文格式无效')
+      ui.done?.()
+      return false
+    }
+    const contextAttachment = contextAttachments[0] || null
+    const contextConnectionId = contextAttachment?.connectionId || null
+    const contextConnection = contextConnectionId ? getConnection(contextConnectionId) : null
+    if (contextConnectionId && !contextConnection) {
+      ui.notice?.('上下文来源连接已删除，请重新打开来源后再发送')
+      ui.done?.()
+      return false
+    }
     running = true
     controller = new AbortController()
     const signal = controller.signal
-    session.messages.push({ role: 'user', content: String(input || ''), at: Date.now(), ...(questionReceipt ? { questionReceipt } : {}) })
+    session.messages.push({
+      role: 'user',
+      content: String(input || ''),
+      at: Date.now(),
+      ...(questionReceipt ? { questionReceipt } : {}),
+      ...(contextAttachments.length === 1 ? { context: contextAttachment } : {}),
+      ...(contextAttachments.length > 1 ? { contexts: contextAttachments } : {})
+    })
     autoTitle(session, input)
     persistSession(session.id)
 
@@ -185,11 +272,15 @@ export function createAgent(ui) {
         return true
       }
       const reasoningEffort = activeReasoningEffort(provider)
-      const connection = getBoundConnection()
+      const connection = contextConnection || getBoundConnection()
+      const runScope = getBoundScope()
       let a2uiProcessor = null
       try { a2uiProcessor = ui.a2uiProcessor?.() || null } catch { /* 仅文本模式 */ }
       const scopeMessages = namespaceSurfaces()
-      const conversation = [{ role: 'system', content: systemPrompt(connection, a2uiProcessor?.promptSnippet || '') }, ...historyMessages(session)]
+      const conversation = [{
+        role: 'system',
+        content: systemPrompt(connection, a2uiProcessor?.promptSnippet || '', contextAttachment, runScope)
+      }, ...historyMessages(session)]
 
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
         // 1) streaming：文本经解析器进气泡（不闪 <a2ui 标记）；线报落渲染器
@@ -232,6 +323,7 @@ export function createAgent(ui) {
           if (stream) {
             try { for (const part of stream.close()) consumePart(part) } catch { /* 收尾坏块：丢弃 */ }
           }
+          if (generation !== runGeneration) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
         } catch (error) {
           ui.endStream?.()
           throw error
@@ -279,13 +371,38 @@ export function createAgent(ui) {
           const call = result.toolCalls[i]
           const toolId = toolIdOf(call.name)
           const args = { ...(call.args || {}) }
-          // 会话键自动注入：绑定连接优先（显式 sessionKey/ connectionId 不覆盖）
-          if (connection && args.connectionId === undefined && args.sessionKey === undefined) args.connectionId = connection.id
-          delete args.confirmed
           const started = Date.now()
 
           try {
             if (signal.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
+            // 带上下文的轮次锁定附件连接；普通轮次继续使用当前绑定连接。
+            if (contextConnectionId) {
+              if (args.connectionId !== undefined && String(args.connectionId) !== contextConnectionId) {
+                throw new Error('本轮助手上下文只允许访问来源连接，已拒绝切换到其他连接')
+              }
+              if (args.sessionKey !== undefined) {
+                const mappedConnectionId = [...aiSessions].find(([, key]) => key === args.sessionKey)?.[0]
+                if (mappedConnectionId !== contextConnectionId) {
+                  throw new Error('本轮助手上下文只允许访问来源连接的会话')
+                }
+              } else {
+                args.connectionId = contextConnectionId
+              }
+            } else if (connection && args.connectionId === undefined && args.sessionKey === undefined) {
+              args.connectionId = connection.id
+            }
+            const boundConnectionMatches = !runScope?.connectionId
+              || args.connectionId === undefined
+              || args.connectionId === runScope.connectionId
+            if (runScope?.database && boundConnectionMatches && args.sessionKey === undefined && args.database === undefined && args.table === undefined) {
+              const tool = TOOL_DEFS.find((entry) => entry.name === call.name)
+              if (tool?.parameters?.properties?.database) args.database = runScope.database
+            }
+            if (runScope?.schema && boundConnectionMatches && args.sessionKey === undefined && args.schema === undefined && args.table === undefined) {
+              const tool = TOOL_DEFS.find((entry) => entry.name === call.name)
+              if (tool?.parameters?.properties?.schema) args.schema = runScope.schema
+            }
+            delete args.confirmed
 
             // awaiting-confirm：写操作确认（app 生成 SqlConfirm surface）
             const targetId = args.sessionKey
@@ -307,7 +424,8 @@ export function createAgent(ui) {
               args.confirmed = true
             }
 
-            const outcome = await execWithAutoOpen(toolId, args, connection)
+            const outcome = await execWithAutoOpen(toolId, args, connection, runScope)
+            if (generation !== runGeneration) throw Object.assign(new Error('已停止'), { name: 'AbortError' })
             entry.status = 'ok'
             entry.text = outcome.text
             entry.structured = outcome.structured
@@ -369,7 +487,8 @@ export function createAgent(ui) {
   return {
     run,
     isRunning: () => running,
-    stop() {
+    stop({ invalidate = false } = {}) {
+      if (invalidate) generation += 1
       controller?.abort()
     }
   }

@@ -43,4 +43,6 @@ export interface DbDdlPreview {
   sql: string
   destructive: boolean
   warnings: string[]
+  /** 服务端签发的一次性预览凭证，执行时绑定当前会话、设计摘要与 SQL。 */
+  previewToken: string
 }

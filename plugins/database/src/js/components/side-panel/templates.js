@@ -8,25 +8,51 @@ export function esc(value) {
 }
 
 export function railMarkup() {
-  return `<button type="button" class="ide-rail-button" data-nav="connections" aria-label="连接" title="连接">${svg('connection')}</button><button type="button" class="ide-rail-button" data-nav="sessions" aria-label="会话" title="会话">${svg('console')}</button><button type="button" class="ide-rail-button" data-nav="drivers" aria-label="驱动" title="驱动">${svg('resources')}</button><div class="ide-rail-spacer"></div><button type="button" class="ide-rail-button" data-nav-collapse aria-label="收起侧栏" title="收起侧栏">${svg('chevron')}</button>`
+  return `<div class="ide-rail-logo" aria-hidden="true">${svg('connection')}</div><button type="button" class="ide-rail-button" data-shell-nav="home" data-tip="工作入口" aria-label="工作入口" title="工作入口">${svg('home')}</button><button type="button" class="ide-rail-button" data-shell-nav="connections" data-tip="连接与对象" aria-label="连接与对象" title="连接与对象">${svg('connection')}</button><button type="button" class="ide-rail-button" data-shell-nav="queries" data-tip="工作标签" aria-label="工作标签" title="工作标签">${svg('console')}</button><button type="button" class="ide-rail-button" data-shell-nav="assistant" data-tip="助手与历史" aria-label="助手与历史" title="助手与历史">${svg('sparkles')}</button><button type="button" class="ide-rail-button" data-shell-nav="resources" data-tip="资源中心" aria-label="资源中心" title="资源中心">${svg('resources')}</button><div class="ide-rail-spacer"></div><div class="ide-rail-divider"></div><button type="button" class="ide-rail-button" data-shell-nav="settings" data-tip="设置" aria-label="设置" title="设置">${svg('settings')}</button><button type="button" class="ide-rail-button rail-collapse" data-nav-collapse data-tip="收起当前工具列" aria-label="收起当前工具列" title="收起当前工具列">${svg('chevron')}</button>`
 }
 
 export function sidePanelMarkup() {
+  const settingMeta = {
+    'settings-appearance': ['外观', '跟随 eNest', 'settings'],
+    'settings-editor': ['编辑器与查询', '字号、换行、执行', 'console'],
+    'settings-layout': ['布局与数据', '分栏、表格、行数', 'table'],
+    'settings-drivers': ['数据库驱动', '已安装驱动', 'connection'],
+    'settings-shortcuts': ['快捷键', '录制与冲突', 'edit'],
+    'settings-ai': ['AI 助手', '连接、写入确认', 'sparkles'],
+    'settings-completion': ['SQL 补全', '表与字段提示', 'function'],
+  }
   return `<div class="nav-shell">
       <div class="nav-browser">
-        <div class="nav-toolbar"><input class="nav-search" data-el="search" type="search" placeholder="搜索连接或对象" aria-label="搜索连接或已加载对象" autocomplete="off"><button type="button" class="nav-icon-button" data-new aria-label="新建连接">${svg('plus')}<span>新建连接</span></button></div>
+        <div class="nav-toolbar"><label class="nav-search-box">${svg('search')}<input class="nav-search" data-el="search" type="search" placeholder="搜索连接或对象" aria-label="搜索连接或已加载对象" autocomplete="off"></label><button type="button" class="nav-icon-button" data-new-group aria-label="新建分组" title="新建分组">${svg('folder')}</button><button type="button" class="nav-icon-button" data-new aria-label="新建连接" title="新建连接">${svg('plus')}<span>新建连接</span></button></div>
         <div class="nav-connections" data-el="list" role="tree" aria-label="数据库连接与对象"></div>
       </div>
       <div class="ide-side-pane" data-el="sessionsPanel" hidden></div>
       <div class="ide-side-pane" data-el="driversPanel" hidden></div>
       <div class="nav-settings" data-el="settingsPanel" hidden>
-        <nav class="nav-settings-list wb-prefs-nav" aria-label="数据库设置目录">${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => `<button type="button" data-settings-jump="${id}" aria-controls="${id}">${title}</button>`).join('')}</nav>
+        <header class="settings-context-head"><div><span>数据库插件</span><h2>设置</h2></div><span class="settings-save-pill">自动保存</span></header>
+        <nav class="nav-settings-list wb-prefs-nav" aria-label="数据库设置目录">${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => {
+          const [label, meta, icon] = settingMeta[id] || [title, '', 'settings']
+          return `<button type="button" data-settings-jump="${id}" aria-controls="${id}"><span class="row-icon">${svg(icon)}</span><span class="row-copy"><strong>${esc(label)}</strong><span>${esc(meta)}</span></span></button>`
+        }).join('')}</nav>
+        <footer class="settings-context-foot"><span>设置自动保存</span><span>仅影响本插件</span></footer>
       </div>
     </div>`
 }
 
-export function connectionGroupsMarkup({ searchHtml, groups, searchQuery, connectionCount }) {
-  return searchHtml + (groups.length ? groups.map(({ group, connectionsHtml }) => `<section class="nav-group" role="group" aria-label="${esc(group === 'favorite' ? '收藏' : ENV_LABEL[group] || group)}"><div class="nav-group-label">${group === 'favorite' ? '收藏' : esc(ENV_LABEL[group] || group)}</div>${connectionsHtml}</section>`).join('') : (searchQuery ? '' : `<div class="pk-empty-state"><strong class="pk-empty-title" role="status">${connectionCount ? '未匹配连接或已加载对象' : '暂无连接'}</strong>${connectionCount ? '' : '<button type="button" class="nav-small-button" data-driver-market>打开驱动市场</button>'}</div>`))
+export function connectionGroupsMarkup({ searchHtml, groups, searchQuery, connectionCount, collapsedGroups = new Set() }) {
+  return searchHtml + (groups.length
+    ? groups.map(({ group, groupId, groupLabel, connectionsHtml }) => {
+      const count = (connectionsHtml.match(/class="nav-connection[" ]/g) || []).length
+      const label = groupLabel || (group === 'favorite' ? '收藏' : ENV_LABEL[group] || group)
+      const collapsible = !!groupId && !searchQuery
+      const collapsed = collapsible && collapsedGroups.has(groupId)
+      return `<section class="nav-group${collapsed ? ' is-collapsed' : ''}" role="group" aria-label="${esc(label)}"${groupId ? ` data-connection-group="${esc(groupId)}"` : ''}><div class="nav-group-label"${collapsible ? ` data-group-label tabindex="0" role="button" aria-expanded="${!collapsed}"` : groupId ? ' data-group-label tabindex="0"' : ''}>${collapsible ? `<span class="nav-disclosure${collapsed ? '' : ' open'}" aria-hidden="true">${svg('chevron')}</span>` : ''}<span>${esc(label)}</span><span class="nav-count">${count}</span></div>${collapsed ? '' : connectionsHtml}</section>`
+    }).join('')
+    : searchQuery
+      ? ''
+      : connectionCount
+        ? '<div class="nav-tree-state" role="status">未匹配连接或已加载对象</div>'
+        : `<div class="empty-mini"><div class="empty-icon">${svg('connection')}</div><strong>还没有保存连接</strong><p>建立连接后即可浏览对象和运行查询。</p><div class="empty-mini-actions"><button type="button" class="btn sm primary" data-new>${svg('plus')}<span>新建连接</span></button><button type="button" class="btn sm" data-driver-market>浏览数据库驱动</button></div></div>`)
 }
 
 export function sessionsMarkup(tabs, activeId) {

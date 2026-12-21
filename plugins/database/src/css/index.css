@@ -3,7 +3,7 @@
    ide-shell.css 拆成 shell/grid → rail → tabs → tool-window → statusbar → welcome；
    每个分片都是原文件的连续区段，拼接后与原 main.css / ide-shell.css 逐行等价。
    本文件由 view.js 在 plugin-kit 的样式之前 import（kit 的 button{font:inherit} 等需能覆盖业务基础样式）；
-   kit 之后的 pk-ui.css / ai/index.css / paper-theme.css 仍由 view.js 显式 import。 */
+   kit 之后的 pk-ui.css / ai/index.css / redesign.css 仍由 view.js 显式 import。 */
 @import './base.css';
 @import './layout.css';
 @import './controls.css';

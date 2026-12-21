@@ -78,6 +78,7 @@ export const StorageKeys = {
   activeSessionId: 'db.activeSessionId',
   queryHistory: 'db.queryHistory',
   completionUsage: 'db.completionUsage',
+  connectionGroups: 'db.connectionGroups',
   ui: 'db.ui',
   followShellTheme: 'db.followShellTheme'
 }

@@ -85,7 +85,13 @@ export function compareResults(left: QueryResult, right: QueryResult, options: s
     const a = l.get(key) || [], b = r.get(key) || []
     const equal = a.length === 1 && b.length === 1 && prepared.every(mapping => mapping.leftIndex >= 0 && mapping.rightIndex >= 0 && comparisonValue(a[0]![mapping.leftIndex], mapping.rule) === comparisonValue(b[0]![mapping.rightIndex], mapping.rule))
     const status = a.length > 1 || b.length > 1 ? 'ambiguous' : !a.length ? 'right-only' : !b.length ? 'left-only' : equal ? 'equal' : 'different'
-    return { key, status, left: a[0], right: b[0] }
+    const differentColumns = status === 'ambiguous'
+      ? []
+      : prepared.filter(mapping => {
+          if (!a[0] || !b[0] || mapping.leftIndex < 0 || mapping.rightIndex < 0) return true
+          return comparisonValue(a[0]![mapping.leftIndex], mapping.rule) !== comparisonValue(b[0]![mapping.rightIndex], mapping.rule)
+        }).map(mapping => mapping.left)
+    return { key, status, left: a[0], right: b[0], differentColumns }
   })
   return { left, right, rows, partial: !!left.truncated || !!right.truncated, snapshot: 'independent-query-snapshots', comparedAt: Date.now(),
     columnMappings: prepared.map(({ left, right, rule }) => ({ left, right, rule })),

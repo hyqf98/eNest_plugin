@@ -18,6 +18,7 @@ import { activeWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { DbHost } from '@db/api.js'
 import { rightToolHeadMarkup, changesMarkup, completionDocMarkup, ddlMarkup, rightRailMarkup } from '@db/app/templates/right-panel.js'
+import { openAssistantWithContext } from '@db/ai/launcher.mjs'
 
 export function renderAll() {
   renderEditorTabs()
@@ -27,6 +28,7 @@ export function renderAll() {
   renderRightPanel()
   rt.side?.render()
   rt.workbench?.update()
+  rt.shell?.update?.()
 }
 
 export function renderEditorTabs() {
@@ -54,6 +56,7 @@ export function renderToolbar() {
   const s = currentSession()
   const open = currentConnected()
   const busy = !!state.runtime.executing
+  rt.dom.app?.classList.toggle('statusbar-hidden', state.ui.statusBarVisible === false)
   rt.statusBar?.render({
     connection: conn ? { name: conn.name || '连接', driverLabel: driverLabel(conn.driver) } : null,
     connected: open, busy,
@@ -67,6 +70,7 @@ export function renderToolbar() {
   })
   renderPrimaryAction()
   rt.workbench?.update()
+  rt.shell?.update?.()
 }
 
 /** Tab 条右侧主操作：查询 Tab = 执行当前语句；对象 Tab = 重新读取；其他 Tab 不显示 */
@@ -77,6 +81,11 @@ export function renderPrimaryAction() {
   const kind = tab?.kind
   const busy = !!state.runtime.executing
   const quick = rt.workbench?.mode === 'quick'
+  const format = document.getElementById('ide-format-action')
+  if (format) {
+    format.hidden = kind !== 'query'
+    format.disabled = kind !== 'query'
+  }
   if (!['query', 'object'].includes(kind) || (quick && (kind !== 'query' || quickDesktopPreview()))) { button.hidden = true; return }
   button.hidden = false
   if (kind === 'query') {
@@ -97,6 +106,7 @@ export function renderPrimaryAction() {
 }
 
 export function renderRightPanel() {
+  if (rt.rightClosing) return
   const open = !!state.ui.rightOpen
   rt.dom.rightPanel.hidden = !open
   rt.dom.resizerRight.hidden = !open
@@ -110,9 +120,7 @@ export function renderRightPanel() {
   // 右竖条 + 单窗口：头是当前窗口标题 + 关闭钮，body 由各窗口自己填
   rt.dom.rightHead.innerHTML = rightToolHeadMarkup(RIGHT_TOOLS[tool].label, rt.rightMode === 'changes' ? changes.length : 0)
   rt.dom.rightHead.querySelector('[data-rp=close]').addEventListener('click', () => {
-    state.ui.rightOpen = false
-    setUiPref('rightOpen', false)
-    renderRightPanel()
+    closeRightTool()
   })
   const body = rt.dom.rightBody
   // AI 面板是常驻 React 实例：离开 AI 窗口前先把它摘下来暂存（否则 innerHTML 覆盖会销毁会话），
@@ -134,6 +142,16 @@ export function renderRightPanel() {
       renderRightPanel()
     })
     body.querySelector('[data-c=sql]')?.addEventListener('click', () => rt.ui.showSqlPreview('preview'))
+    body.querySelector('[data-c=ai]')?.addEventListener('click', () => {
+      const connection = currentConnection(), changes = rt.grid?.pendingChanges?.() || []
+      if (!connection) return showLocalToast('请先选择连接', 'warn')
+      void openAssistantWithContext({
+        kind: 'changes',
+        connectionId: connection.id,
+        prompt: '请检查这些待提交变更，指出风险、缺失条件和可能的写入影响。',
+        payload: { changes, preview: rt.grid?.sqlPreview?.() || '' },
+      }, { mode: 'compose' }).catch((error) => showLocalToast(error.message, 'error'))
+    })
     body.querySelectorAll('.change-item').forEach((el) => {
       el.addEventListener('contextmenu', (e) => {
         e.preventDefault()
@@ -145,7 +163,8 @@ export function renderRightPanel() {
             ['revert', '放弃全部'],
             'sep',
             ['discard', '放弃该项', { danger: true }],
-            ['script', '生成到编辑器']
+            ['script', '生成到编辑器'],
+            ['ai', '发送到助手']
           ],
           (k) => {
             if (k === 'commit') void commitChanges()
@@ -158,6 +177,14 @@ export function renderRightPanel() {
               syncDockFromGrid()
               renderRightPanel()
             } else if (k === 'script') rt.ui.showSqlPreview('editor')
+            else if (k === 'ai' && currentConnection()) {
+              const change = changes.find((item) => item.idx === idx)
+              void openAssistantWithContext({
+                kind: 'changes', connectionId: currentConnection().id,
+                prompt: '请检查这条待提交变更。',
+                payload: { changes: change ? [change] : [], preview: rt.grid?.sqlPreview?.() || '' },
+              }, { mode: 'compose' })
+            }
           }
         )
       })
@@ -173,6 +200,15 @@ export function renderRightPanel() {
     // 优先显示右键「查看 DDL」读到的对象；否则回落到当前编辑器上次看过的 DDL
     const source = rt.ddlState || (rs?.ddl ? { title: '', ddl: rs.ddl, loading: false, error: '' } : null)
     body.innerHTML = ddlMarkup(source)
+    body.querySelector('[data-ddl-ai]')?.addEventListener('click', () => {
+      const connection = currentConnection()
+      if (!connection || !source?.ddl) return showLocalToast('当前没有可发送的 DDL', 'warn')
+      void openAssistantWithContext({
+        kind: 'object', connectionId: connection.id,
+        prompt: '请解释这份对象定义，并指出键、索引或依赖上的注意事项。',
+        payload: { name: source.title || 'DDL', ddl: source.ddl, columns: [], indexes: [], relations: [] },
+      }, { mode: 'compose' }).catch((error) => showLocalToast(error.message, 'error'))
+    })
   } else if (rt.rightMode === 'resources' || rt.rightMode === 'library') {
     // 资源中心 / 文档与历史：内容由 workbench 渲染进右窗口（不再占主 Tab）
     rt.workbench?.renderRightTool(rt.rightMode, body)
@@ -203,10 +239,49 @@ export function renderRightRail() {
 
 export function openRightTool(id) {
   if (!RIGHT_TOOLS[id]) return
+  if (rt.rightClosing) {
+    clearTimeout(rt.rightCloseTimer)
+    rt.rightClosing = false
+    rt.dom.rightPanel?.classList.remove('is-leaving')
+  }
+  if (rt.workbench?.mode === 'shell') {
+    if (id === 'ai') { void rt.ui.openAssistantTask?.(); return }
+    if (id === 'library') { void rt.workbench.navigate?.('history'); return }
+    if (id === 'resources') { void rt.workbench.navigate?.('resources'); return }
+  }
+  if (!state.ui.rightOpen) rt.rightReturnFocus = document.activeElement
   rt.rightMode = id
   state.ui.rightOpen = true
   setUiPref('rightOpen', true); setUiPref('rightTool', id)
   renderRightPanel()
+  rt.shell?.onRightToolOpened?.(id)
+}
+
+export function closeRightTool() {
+  if (!state.ui.rightOpen) return
+  const target = rt.rightReturnFocus
+  state.ui.rightOpen = false
+  setUiPref('rightOpen', false)
+  const panel = rt.dom.rightPanel
+  const reduced = document.documentElement.dataset.anim === 'low'
+    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const finish = () => {
+    if (!rt.rightClosing) return
+    clearTimeout(rt.rightCloseTimer)
+    rt.rightClosing = false
+    panel?.classList.remove('is-leaving')
+    renderRightPanel()
+    if (target?.isConnected) requestAnimationFrame(() => target.focus?.({ preventScroll: true }))
+  }
+  if (!panel || panel.hidden || reduced) {
+    rt.rightClosing = true
+    finish()
+    return
+  }
+  rt.rightClosing = true
+  panel.classList.add('is-leaving')
+  rt.rightCloseTimer = setTimeout(finish, 210)
+  rt.rightReturnFocus = null
 }
 
 /** 读取对象 DDL 并在右窗口显示。走导航的只读浏览会话，不借控制台事务。 */
@@ -224,9 +299,8 @@ export async function openDdlTool(node, connection) {
 }
 
 export function toggleRightPanel() {
-  state.ui.rightOpen = !state.ui.rightOpen
-  setUiPref('rightOpen', state.ui.rightOpen)
-  renderRightPanel()
+  if (state.ui.rightOpen) closeRightTool()
+  else openRightTool(rt.rightMode)
 }
 
 export function changeSummary(c) {
@@ -263,7 +337,7 @@ export function applySidebarCollapsed(collapsed) {
   state.ui.sidebarCollapsed = !!collapsed
   rt.dom.app?.classList.toggle('sidebar-collapsed', !!collapsed)
   if (!collapsed) {
-    rt.dom.side.style.width = `${state.ui.leftWidth || 240}px`
+    rt.dom.side.style.width = `${state.ui.leftWidth || 272}px`
   } else {
     rt.dom.side.style.width = ''
   }

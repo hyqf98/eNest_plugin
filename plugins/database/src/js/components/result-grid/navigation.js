@@ -16,12 +16,25 @@ export function selectRow(grid, index, range = false, selected = true) {
 }
 
 export function moveCell(grid, rows, columns, range = false, wrap = false) {
-  if (!grid.viewIdxs.length || !grid.columns.length) return
-  let position = Math.max(0, grid.viewIdxs.indexOf(grid.cellSel?.row)), column = Number(grid.cellSel?.col || 0) + columns
-  if (wrap && column >= grid.columns.length) { position++; column = 0 }
-  else if (wrap && column < 0) { position--; column = grid.columns.length - 1 }
-  position = Math.min(grid.viewIdxs.length - 1, Math.max(0, position + rows))
-  column = Math.min(grid.columns.length - 1, Math.max(0, column))
+  const visibleColumns = grid._visibleColumnIndices()
+  if (!grid.viewIdxs.length || !visibleColumns.length) return
+  const currentPosition = Math.max(0, grid.viewIdxs.indexOf(grid.cellSel?.row))
+  const currentColumn = visibleColumns.indexOf(Number(grid.cellSel?.col))
+  let position = currentPosition
+  let columnPosition = Math.max(0, currentColumn)
+  if (wrap) {
+    const direction = Math.sign(columns) || 1
+    columnPosition += direction
+    if (columnPosition >= visibleColumns.length) { position++; columnPosition = 0 }
+    else if (columnPosition < 0) { position--; columnPosition = visibleColumns.length - 1 }
+  } else {
+    position += rows
+    if (Math.abs(columns) > 1) columnPosition = columns < 0 ? 0 : visibleColumns.length - 1
+    else if (columns) columnPosition += Math.sign(columns)
+  }
+  position = Math.min(grid.viewIdxs.length - 1, Math.max(0, position))
+  columnPosition = Math.min(visibleColumns.length - 1, Math.max(0, columnPosition))
+  const column = visibleColumns[columnPosition]
   const index = grid.viewIdxs[position]
   if (range) grid._selectRow(index, true, true)
   else grid.selectionAnchor = index
@@ -41,6 +54,18 @@ export function gridKey(grid, event) {
   const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase()
   let handled = true
   if (mod && key === 'a') grid.selectAllVisible()
+  else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    const visibleColumns = grid._visibleColumnIndices()
+    if (!grid.cellSel && grid.viewIdxs.length && visibleColumns.length) {
+      grid.cellSel = { row: grid.viewIdxs[0], col: String(visibleColumns[0]) }
+      grid._renderRows()
+    }
+    if (grid.cellSel) {
+      const cell = grid.el.canvas.querySelector(`[data-r="${grid.cellSel.row}"][data-c="${grid.cellSel.col}"]`)
+      const rect = (cell || grid.el.viewport).getBoundingClientRect()
+      grid.openCellContextMenu({ target: cell || grid.el.viewport, clientX: rect.left + 24, clientY: rect.top + Math.min(28, rect.height) })
+    } else handled = false
+  }
   else if (mod && key === 'c') grid.selectedRows.size ? grid.copyRows('tsv') : grid.copyActiveCell()
   else if (mod && key === 'z') grid.undoLocal(event.shiftKey)
   else if (mod && key === 'y') grid.undoLocal(true)

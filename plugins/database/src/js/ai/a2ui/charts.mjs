@@ -16,7 +16,7 @@ const chartPool = new Map() // container -> instance
 
 export function isDarkTheme() {
   const root = document.documentElement
-  return root.dataset.theme === 'dark' || root.dataset.scheme === 'dark' || root.dataset.paper === 'dark' || root.dataset.paper === 'board'
+  return root.dataset.theme === 'dark' || root.dataset.scheme === 'dark'
 }
 
 function esc(text) {
@@ -116,7 +116,9 @@ export async function renderEChartOption(option, container) {
     container.__echartsOption = option
     const dark = isDarkTheme()
     const instance = echarts.init(container, null, { renderer: 'canvas' })
+    const reduceMotion = document.documentElement.dataset.anim === 'low' || matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const appearance = dark ? darkChartOption(option) : { backgroundColor: 'transparent', ...option }
+    if (reduceMotion) appearance.animation = false
     instance.setOption({
       ...safeChartOption(appearance),
       ...(option.baseOption ? { baseOption: safeChartOption(option.baseOption) } : {}),
@@ -136,7 +138,13 @@ export async function renderEChartOption(option, container) {
     if (!container.isConnected) return
     container.classList.add('dbai-chart-error')
     const message = error instanceof Error ? error.message : String(error)
-    container.innerHTML = `<div class="dbai-chart-error-card"><span class="dbai-chart-error-title">ECharts 渲染失败</span><pre>${esc(message)}</pre></div>`
+    const source = JSON.stringify(option, null, 2) ?? ''
+    container.innerHTML = `<div class="dbai-chart-error-card"><header><span class="dbai-chart-error-title">ECharts 渲染失败</span><button type="button" data-copy-chart-source>复制源码</button></header><pre>${esc(message)}</pre><pre class="dbai-chart-source">${esc(source)}</pre></div>`
+    container.querySelector('[data-copy-chart-source]')?.addEventListener('click', async (event) => {
+      const { clipboardWrite } = await import('../../api.js')
+      await clipboardWrite(source)
+      event.currentTarget.textContent = '已复制'
+    })
   }
 }
 
@@ -170,6 +178,6 @@ export function refreshCharts(root = document) {
 /** 主题变化监听（panel 初始化时挂一次） */
 export function watchThemeChanges(onChange) {
   const observer = new MutationObserver(() => onChange?.())
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme', 'data-paper'] })
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme'] })
   return () => observer.disconnect()
 }

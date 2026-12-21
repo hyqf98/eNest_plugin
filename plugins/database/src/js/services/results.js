@@ -7,7 +7,7 @@
 import { rt } from '@db/runtime.js'
 import { state, getResultState, createSession, setActiveSession, schedulePersistSessions, flushPendingPersist, uid } from '@db/store.js'
 import { DbHost } from '@db/api.js'
-import { getWorkspace, objectTabId } from '@db/workspaceState.js'
+import { getWorkspace, activeWorkspaceTab, objectTabId } from '@db/workspaceState.js'
 import { runDatabaseTask } from '@db/operationTask.js'
 import { objectPolicy } from '@db/databaseObjectDetails.js'
 import { objectQuery } from '@db/queryTemplates.js'
@@ -18,7 +18,31 @@ import { invalidateConnectionCompletion } from './completion-context.js'
 
 export function captureVisibleGrid() {
   // display:none collapses scroll offsets; keep the snapshot captured before hiding.
-  if (rt.displayedResult && rt.grid?.el.viewport.getClientRects().length) rt.displayedResult.gridSnapshot = rt.grid.captureState()
+  if (rt.displayedResult && (rt.grid?.viewId !== 'table' || rt.grid?.el.viewport.getClientRects().length)) rt.displayedResult.gridSnapshot = rt.grid.captureState()
+}
+
+export function currentResultSelectionContext(scope = 'selected') {
+  if (!rt.grid?.data) return null
+  return rt.grid.getSelectionContext?.(scope) || null
+}
+
+function buildResultViewContext({ ed, tab, rs, conn }) {
+  const descriptor = state.runtime.dialects.find((driver) => driver.id === conn?.driver)
+  const activeTab = activeWorkspaceTab()
+  const ownerTab = activeTab?.editorId === ed?.id ? activeTab : getWorkspace().tabs.find(item => item.editorId === ed?.id)
+  return {
+    surface: rt.workbench?.mode || 'shell',
+    driver: conn?.driver || '',
+    capabilities: descriptor?.capabilities || {},
+    connectionId: conn?.id || '',
+    sessionId: currentSession()?.id || '',
+    editorId: ed?.id || '',
+    tabId: ownerTab?.id || '',
+    objectType: ownerTab?.objectType || '',
+    resultId: tab?.id || '',
+    tableRef: tab?.tableRef || rs?.tableRefOverride || tab?.result?.tableRef || null,
+    sql: tab?.result?.sql || ''
+  }
 }
 
 export async function closeWorkspaceDocument(tab) {
@@ -75,14 +99,16 @@ export function loadResultIntoGrid() {
   const tab = rs?.tabs?.[rs.activeTab], conn = currentConnection()
   const descriptor = state.runtime.dialects.find((driver) => driver.id === conn?.driver)
   const capability = descriptor?.capabilities?.edit || descriptor?.capabilities?.crud
+  const viewContext = buildResultViewContext({ ed, tab, rs, conn })
   const options = {
     readOnly: rt.workbench?.mode === 'quick' || currentSession()?.origin === 'quick' || !!conn?.readOnly || !!tab?.result?.readOnly || ['applyChanges', 'browse', 'transaction'].includes(state.runtime.activeQuery?.kind) && state.runtime.activeQuery?.editorId === ed?.id,
     serverPage: quickDesktopPreview() ? undefined : tab?.browse?.request,
-    pageSize: ed?.gridState?.pageSize
+    pageSize: ed?.gridState?.pageSize,
+    viewContext
   }
   if (rt.displayedResult !== tab || rt.displayedResultData !== tab?.result) {
     captureVisibleGrid()
-    if (tab?.gridSnapshot && tab.gridSnapshot.data === tab.result) rt.grid.restoreState(tab.gridSnapshot)
+    if (tab?.gridSnapshot && tab.gridSnapshot.data === tab.result) rt.grid.restoreState(tab.gridSnapshot, { viewContext })
     else rt.grid.setResult({ ...options, result: tab?.result || null, tableRef: tab?.tableRef || rs?.tableRefOverride || null, driverUpdatable: capability ? capability.state === 'available' : !/influx|tdengine|redis/.test(conn?.driver || '') })
     rt.displayedResult = tab || null; rt.displayedResultData = tab?.result || null
   }
@@ -126,11 +152,14 @@ export async function hydrateResultMetadata(context, tab) {
 
 export function refreshResultSurface() {
   const rs = currentResultState(), tab = rs?.tabs?.[rs.activeTab]
+  const ed = currentEditor(), conn = currentConnection()
+  const viewContext = buildResultViewContext({ ed, tab, rs, conn })
   // Change presentation without reloading results or dropping uncommitted cell edits.
   rt.grid.setViewOptions({
     readOnly: rt.workbench?.mode === 'quick' || currentSession()?.origin === 'quick' || !!currentConnection()?.readOnly || !!tab?.result?.readOnly || ['applyChanges', 'browse', 'transaction'].includes(state.runtime.activeQuery?.kind) && state.runtime.activeQuery?.editorId === currentEditor()?.id,
     serverPage: quickDesktopPreview() ? undefined : tab?.browse?.request,
-    pageSize: currentEditor()?.gridState?.pageSize
+    pageSize: currentEditor()?.gridState?.pageSize,
+    viewContext
   })
   rt.ui.renderServerPager(tab); rt.ui.renderQuickResultBar(tab)
 }

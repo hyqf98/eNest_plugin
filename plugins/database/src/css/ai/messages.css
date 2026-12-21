@@ -15,6 +15,48 @@
 
 .dbai-msg { display: flex; flex-direction: column; max-width: 100%; }
 .dbai-msg.user { align-items: flex-end; }
+.dbai-context-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(82%, 640px);
+}
+.dbai-context-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+.dbai-context-badge-toggle {
+  flex: none;
+  max-width: 100%;
+  gap: 6px;
+  padding: 3px 9px 3px 11px;
+  border: 1px solid color-mix(in srgb, var(--dbai-brand) 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dbai-brand) 8%, transparent);
+  color: var(--dbai-text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dbai-context-badge-toggle:hover { background: color-mix(in srgb, var(--dbai-brand) 13%, transparent); }
+.dbai-context-chevron {
+  flex: none;
+  font-size: 12px;
+  transition: transform 140ms ease;
+}
+.dbai-context-badge.open .dbai-context-chevron { transform: rotate(180deg); }
+.dbai-context-badge > .dbai-context-detail-list {
+  width: min(520px, 100%);
+  padding: 9px 11px;
+  border: 1px solid var(--dbai-border);
+  border-radius: 12px;
+  background: var(--dbai-bg-2);
+}
 .dbai-bubble {
   max-width: 82%;
   background: var(--dbai-bubble);

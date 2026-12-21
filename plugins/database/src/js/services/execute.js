@@ -109,6 +109,7 @@ export async function execute({ mode = 'current', explain = false } = {}) {
   state.runtime.activeQuery = { sessionKey: '', executionId, editorId: ed.id, consoleId: s.id, tabId: context.tabId, kind: 'query', invalidatesResults: rollsBack }
   state.runtime.executing = true
   rt.ui.renderToolbar()
+  document.dispatchEvent(new Event('database-task-changed'))
   const rs = getResultState(ed.id)
   const started = Date.now()
   let sessionKey = ''
@@ -117,6 +118,7 @@ export async function execute({ mode = 'current', explain = false } = {}) {
     if (!contextValid(context)) throw new Error('查询上下文已失效')
     state.runtime.activeQuery.sessionKey = sessionKey
     rt.ui.renderPrimaryAction()
+    document.dispatchEvent(new Event('database-task-changed'))
     const req = {
       sessionKey,
       executionId,
@@ -190,6 +192,7 @@ export async function execute({ mode = 'current', explain = false } = {}) {
   } finally {
     state.runtime.executing = false
     state.runtime.activeQuery = null
+    document.dispatchEvent(new Event('database-task-changed'))
     rs.revealOnActivate = state.ui.bottomHidden && !!rs.tabs.length
     rt.ui.renderToolbar()
     if (currentEditor()?.id === ed.id) { rt.ui.renderResultTabs(); rt.ui.syncDockFromGrid(); rt.ui.renderRightPanel() }

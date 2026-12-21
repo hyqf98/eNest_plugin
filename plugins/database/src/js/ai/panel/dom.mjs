@@ -36,7 +36,8 @@ sessionsBtn.setAttribute('aria-label', sessionsBtn.title)
 sessionsBtn.setAttribute('aria-expanded', 'false')
 sessionsBtn.innerHTML = SESSIONS_ICON
 
-const connectionChip = el('div', 'dbai-conn-chip')
+const connectionChip = el('button', 'dbai-conn-chip dbai-connection-trigger')
+connectionChip.type = 'button'
 const connectionLabel = el('span', 'dbai-conn-label')
 connectionChip.innerHTML = CONNECTION_ICON
 connectionChip.append(connectionLabel)
@@ -49,6 +50,12 @@ const body = el('div', 'dbai-body')
 
 const composer = el('form', 'dbai-composer')
 const composerCard = el('div', 'dbai-composer-card')
+const contextRow = el('div', 'dbai-composer-tools dbai-context-row')
+contextRow.hidden = true
+const contextList = el('div', 'dbai-context-list')
+const contextDetails = el('div', 'dbai-context-details')
+contextDetails.hidden = true
+contextRow.append(contextList, contextDetails)
 const input = el('textarea', 'dbai-input')
 input.rows = 1
 input.placeholder = '问点什么，例如：这个库有哪些表？'
@@ -73,11 +80,14 @@ sendBtn.innerHTML = SEND_ICON
 
 toolsRight.append(modelSeat, stopBtn, sendBtn)
 toolRow.append(connectionChip, toolsRight)
-composerCard.append(input, toolRow)
+composerCard.append(contextRow, input, toolRow)
 composer.append(composerCard)
 
 panel.append(header, body, composer)
 
 
-  return { panel, titleBtn, sessionsBtn, connectionChip, connectionLabel, body, composer, input, modelSeat, stopBtn, sendBtn }
+  return {
+    panel, titleBtn, sessionsBtn, connectionChip, connectionLabel, body, composer, input,
+    contextRow, contextList, contextDetails, modelSeat, stopBtn, sendBtn
+  }
 }

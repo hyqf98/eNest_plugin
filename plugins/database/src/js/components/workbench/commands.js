@@ -4,6 +4,7 @@
  */
 
 import { createDialog } from '@enest/plugin-kit/workbench'
+import { rt } from '../../runtime.js'
 import { state, setUiPref } from '../../store.js'
 import { activeWorkspaceTab } from '../../workspaceState.js'
 import { normalizeShortcut } from './shared.js'
@@ -34,6 +35,11 @@ export function makeCommands(wb) {
   register('find', '查找查询文本', 'Mod+F', () => wb.ctx.editor().openFind(), query, '编辑器', 'editor')
   register('replace', '查找与替换', 'Mod+Alt+H', () => wb.ctx.editor().openFind(true), query, '编辑器', 'editor')
   register('export', '导出当前结果', 'Mod+Shift+E', () => wb.ctx.export(), hasResults, '结果')
+  register('toggleResults', '放大或还原结果', 'Mod+Alt+R', () => {
+    const button = document.querySelector('[data-bottom=maximize]')
+    if (!button) throw new Error('当前没有可放大的结果')
+    button.click()
+  }, hasResults, '结果')
   const gridCommands = [
     ['selectAll', '选择当前结果全部行', 'Mod+A'], ['insertRow', '插入一行', 'Mod+Alt+N'],
     ['duplicateRow', '复制选中行', 'Mod+D'], ['deleteRows', '标记删除选中行', 'Delete'],
@@ -129,7 +135,12 @@ export function bindShortcutSettings(wb) {
     })
   }
   search.oninput = render; group.onchange = render; render()
-  root.querySelector('[data-reset-keys]').onclick = () => { wb.registry.bindings = {}; save(); render(); setStatus('全部快捷键已恢复默认。') }
+  root.querySelector('[data-reset-keys]').onclick = async () => {
+    if (!await rt.ui.requestDialog({ title: '恢复全部默认快捷键', message: '将清除本插件保存的全部自定义快捷键，恢复默认绑定。', confirm: '恢复默认' })) return
+    wb.registry.bindings = {}; save(); render(); setStatus('全部快捷键已恢复默认。')
+    const title = root.querySelector('.wb-prefs-cardhead h2')
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }) }
+  }
 }
 
 export function updateCommandLabels(wb) {

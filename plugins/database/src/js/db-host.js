@@ -35,6 +35,7 @@ export const DbHost = {
   inspect(input) { return DbHost.workbench('inspect', input) },
   transaction(input) { return DbHost.workbench('transaction', input) },
   compare(input) { return DbHost.workbench('compare', input) },
+  compareStructure(input) { return DbHost.workbench('compare.structure', input) },
   browse(input) { return DbHost.workbench('browse', input) },
   dialectsList() {
     return DbHost.workbench('drivers.list')

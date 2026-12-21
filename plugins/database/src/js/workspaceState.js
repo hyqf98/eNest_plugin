@@ -4,8 +4,8 @@
 import { state, setUiPref } from './store.js'
 
 /** Only serializable navigation descriptors belong here; sessions, results and models stay runtime-owned. */
-const kinds = new Set(['query', 'object', 'structure', 'resources', 'compare', 'documents', 'history', 'settings'])
-const fields = ['id', 'kind', 'title', 'connectionId', 'consoleId', 'editorId', 'database', 'schema', 'objectType', 'objectName', 'view', 'origin']
+const kinds = new Set(['home', 'query', 'object', 'structure', 'resources', 'compare', 'documents', 'history', 'settings', 'connection', 'import', 'assistant', 'drivers', 'tableDesign'])
+const fields = ['id', 'kind', 'title', 'connectionId', 'consoleId', 'editorId', 'database', 'schema', 'objectType', 'objectName', 'view', 'origin', 'tableName', 'driverView']
 const descriptor = (input) => Object.fromEntries(fields.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]))
 
 export function initWorkspace() {
@@ -13,6 +13,7 @@ export function initWorkspace() {
   const valid = saved?.version === 1 && Array.isArray(saved.tabs)
   const tabs = valid ? saved.tabs.filter((tab) => {
     if (!tab || !kinds.has(tab.kind) || typeof tab.id !== 'string') return false
+    if (['tableDesign', 'import'].includes(tab.kind)) return false
     if (tab.consoleId && !state.sessions.some((session) => session.id === tab.consoleId)) return false
     if (tab.connectionId && !state.connections.some((conn) => conn.id === tab.connectionId)) return false
     if (['query', 'object'].includes(tab.kind)) return state.sessions.some((session) => session.id === tab.consoleId && session.editors.some((editor) => editor.id === tab.editorId))

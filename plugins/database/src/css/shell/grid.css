@@ -2,7 +2,7 @@
    ide-shell.css 按原级联顺序切成 grid → rail → tabs → tool-window → statusbar → welcome，拼起来与原文件逐行等价；所有颜色走壳子 token。 */
 
 /* IDE 四区壳子：左工具条 + 树 / 主区（Tab 条 · 编辑区 · 底部窗口）/ 右竖条 + 工具窗口 / 状态栏。
-   所有颜色走壳子 token，深浅色随 data-paper / data-theme 自动切换；密度走 --db-type-unit。 */
+   所有颜色走壳子 token；新版布局与材质由 redesign.css 统一覆盖。 */
 :root {
   --ide-rail-w: 40px;
   --ide-tabbar-h: calc(var(--db-type-unit, 13px) * 2.77);
@@ -41,9 +41,10 @@
   isolation: isolate;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius, 10px);
+  /* 新版外壳里主区只是栅格容器，卡片由工具栏和内容区各自绘制。 */
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 .mid-col.ide-main > .ide-tabbar { flex: none; }
 .mid-col.ide-main > .ide-editor-area { flex: 1; }

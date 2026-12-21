@@ -21,7 +21,13 @@ export class NavigationMotion {
     this.handle.addEventListener('pointermove', (event) => { if (this.drag) this.setWidth(this.drag.width + event.clientX - this.drag.x, false) })
     const release = () => { if (!this.drag) return; this.drag = null; this.root.classList.remove('is-resizing'); setUiPref('leftWidth', this.width) }
     this.handle.addEventListener('pointerup', release); this.handle.addEventListener('pointercancel', release); this.handle.addEventListener('lostpointercapture', release)
-    this.handle.addEventListener('keydown', (event) => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); this.setWidth(event.key === 'Home' ? 220 : event.key === 'End' ? 360 : this.width + (event.key === 'ArrowRight' ? 10 : -10)) })
+    this.handle.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      const step = Math.max(10, Math.round(window.innerWidth * 0.03))
+      this.setWidth(event.key === 'Home' ? 220 : event.key === 'End' ? 360 : this.width + (event.key === 'ArrowRight' ? step : -step))
+    })
+    this.handle.addEventListener('dblclick', () => this.setWidth(272))
     this.flyouts = []
     if (items && window.PluginKit?.hoverFlyout) {
       const bindFlyout = (anchor, enabled) => window.PluginKit.hoverFlyout(anchor, items, {
@@ -32,9 +38,9 @@ export class NavigationMotion {
     }
     this.onResize = () => this.update(); window.addEventListener('resize', this.onResize); this.update()
   }
-  isCompact() { return this.root.dataset.surface === 'quick' || window.innerWidth < 720 }
+  isCompact() { return this.root.dataset.surface === 'quick' || window.innerWidth < 760 }
   isOpen() { return this.isCompact() && this.opened }
-  setWidth(value, persist = true) { this.width = Math.round(Math.max(220, Math.min(360, value || 240))); this.root.style.setProperty('--side-w', `${this.width}px`); this.side.style.width = `${this.width}px`; this.handle.setAttribute('aria-valuenow', this.width); if (persist) setUiPref('leftWidth', this.width) }
+  setWidth(value, persist = true) { this.width = Math.round(Math.max(220, Math.min(360, value || 272))); this.root.style.setProperty('--side-w', `${this.width}px`); this.side.style.width = `${this.width}px`; this.handle.setAttribute('aria-valuenow', this.width); if (persist) setUiPref('leftWidth', this.width) }
   collapse(value) { setUiPref('sidebarCollapsed', value); this.update() }
   update() {
     this.setWidth(state.ui.leftWidth, false)

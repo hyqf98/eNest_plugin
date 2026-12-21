@@ -3,7 +3,7 @@
 .dbai-body-inner > *,
 .dbai-body-inner .dbai-surfaces,
 .dbai-body-inner .dbai-surfaces > *,
-.dbai-body-inner :is(a2ui-react-askuser, a2ui-react-sqlconfirm) {
+:is(a2ui-react-askuser, a2ui-react-sqlconfirm) {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -110,17 +110,13 @@
   font-family: inherit;
 }
 
-.dbai-body-inner .dbai-surfaces > :is(a2ui-react-askuser, a2ui-react-sqlconfirm),
-.dbai-body-inner .dbai-surfaces > :has(:is(a2ui-react-askuser, a2ui-react-sqlconfirm)) {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  overflow: visible;
+:is(a2ui-react-askuser, a2ui-react-sqlconfirm) {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
-.dbai-body-inner :is(a2ui-react-askuser, a2ui-react-sqlconfirm) { display: block; }
-
-.dbai-body-inner .dbai-question {
+.dbai-question {
   display: grid;
   gap: 9px;
   min-inline-size: 0;
@@ -132,7 +128,8 @@
   overflow-wrap: anywhere;
 }
 
-.dbai-body-inner .dbai-card-eyebrow {
+.dbai-question .dbai-card-eyebrow,
+.dbai-confirm .dbai-card-eyebrow {
   display: block;
   margin-block-end: 3px;
   color: var(--dbai-text-2);
@@ -140,16 +137,16 @@
   line-height: 1.45;
 }
 
-.dbai-body-inner .dbai-question-head p {
+.dbai-question-head p {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.45;
 }
 
-.dbai-body-inner .dbai-question-detail .dbai-rich-message { color: var(--dbai-text-2); font-size: 12px; }
-.dbai-body-inner .dbai-question-fields { display: grid; gap: 5px; min-inline-size: 0; padding: 0; margin: 0; border: 0; }
-.dbai-body-inner .dbai-question-option {
+.dbai-question-detail .dbai-rich-message { color: var(--dbai-text-2); font-size: 12px; }
+.dbai-question-fields { display: grid; gap: 5px; min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.dbai-question-option {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -164,18 +161,18 @@
   line-height: 1.5;
 }
 
-.dbai-body-inner .dbai-question-option:has(input:checked) {
+.dbai-question-option:has(input:checked) {
   background: var(--dbai-brand-soft);
   border-color: color-mix(in srgb, var(--dbai-brand) 55%, var(--dbai-border));
 }
 
-.dbai-body-inner .dbai-question-option:has(input:disabled) { cursor: default; }
-.dbai-body-inner .dbai-question-option input { flex: none; margin: 3px 0 0; accent-color: var(--dbai-brand); }
-.dbai-body-inner .dbai-question-option-copy { min-inline-size: 0; }
-.dbai-body-inner .dbai-question-option-copy small { display: block; color: var(--dbai-text-2); font-size: 11px; }
-.dbai-body-inner .dbai-question-recommended { margin-inline-start: 6px; color: var(--dbai-text-2); font-size: 10px; white-space: nowrap; }
-.dbai-body-inner .dbai-question-text { display: grid; gap: 4px; color: var(--dbai-text-2); font-size: 12px; }
-.dbai-body-inner .dbai-question-text textarea {
+.dbai-question-option:has(input:disabled) { cursor: default; }
+.dbai-question-option input { flex: none; margin: 3px 0 0; accent-color: var(--dbai-brand); }
+.dbai-question-option-copy { min-inline-size: 0; }
+.dbai-question-option-copy small { display: block; color: var(--dbai-text-2); font-size: 11px; }
+.dbai-question-recommended { margin-inline-start: 6px; color: var(--dbai-text-2); font-size: 10px; white-space: nowrap; }
+.dbai-question-text { display: grid; gap: 4px; color: var(--dbai-text-2); font-size: 12px; }
+.dbai-question-text textarea {
   box-sizing: border-box;
   inline-size: 100%;
   resize: vertical;
@@ -190,28 +187,28 @@
   line-height: 1.5;
 }
 
-.dbai-body-inner :is(.dbai-question-actions, .dbai-confirm-actions) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
-.dbai-body-inner :is(.dbai-question-actions, .dbai-confirm-actions) .dbai-btn { min-block-size: 28px; }
-.dbai-body-inner .dbai-question-error { color: var(--dbai-danger); }
-.dbai-body-inner :is(.dbai-question-wait, .dbai-question-status) { color: var(--dbai-text-2); }
-.dbai-body-inner :is(.dbai-question-error, .dbai-question-wait, .dbai-question-status) { font-size: 12px; }
-.dbai-body-inner :is(.dbai-question-error, .dbai-question-wait) { margin-inline-end: auto; }
-.dbai-body-inner .dbai-question-status { border-block-start: 1px solid var(--dbai-border); padding-block-start: 8px; }
+:is(.dbai-question-actions, .dbai-confirm-actions) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+:is(.dbai-question-actions, .dbai-confirm-actions) .dbai-btn { min-block-size: 28px; }
+.dbai-question-error { color: var(--dbai-danger); }
+:is(.dbai-question-wait, .dbai-question-status) { color: var(--dbai-text-2); }
+:is(.dbai-question-error, .dbai-question-wait, .dbai-question-status) { font-size: 12px; }
+:is(.dbai-question-error, .dbai-question-wait) { margin-inline-end: auto; }
+.dbai-question-status { border-block-start: 1px solid var(--dbai-border); padding-block-start: 8px; }
 
-.dbai-body-inner .dbai-confirm { overflow: hidden; }
-.dbai-body-inner .dbai-confirm .dbai-confirm-head { flex-wrap: wrap; gap: 4px 8px; color: var(--dbai-text); }
-.dbai-body-inner .dbai-confirm .dbai-confirm-badge::before { background: var(--dbai-warn); }
-.dbai-body-inner .dbai-confirm.done .dbai-confirm-badge::before { background: var(--dbai-ok); }
-.dbai-body-inner .dbai-confirm.cancelled .dbai-confirm-badge::before { background: var(--dbai-text-2); }
-.dbai-body-inner .dbai-confirm.cancelled { opacity: 1; }
-.dbai-body-inner .dbai-confirm-tool { min-inline-size: 0; color: var(--dbai-text-2); }
-.dbai-body-inner .dbai-confirm-body { padding-block-end: 10px; }
-.dbai-body-inner .dbai-confirm-target { margin: 0; color: var(--dbai-text-2); font-size: 12px; overflow-wrap: anywhere; }
-.dbai-body-inner .dbai-confirm .dbai-confirm-source { margin: 3px 0 0; }
-.dbai-body-inner .dbai-confirm .dbai-code-body { max-block-size: 180px; }
-.dbai-body-inner .dbai-confirm-actions { padding-block-start: 2px; }
+.dbai-confirm { overflow: hidden; }
+.dbai-confirm .dbai-confirm-head { flex-wrap: wrap; gap: 4px 8px; color: var(--dbai-text); }
+.dbai-confirm .dbai-confirm-badge::before { background: var(--dbai-warn); }
+.dbai-confirm.done .dbai-confirm-badge::before { background: var(--dbai-ok); }
+.dbai-confirm.cancelled .dbai-confirm-badge::before { background: var(--dbai-text-2); }
+.dbai-confirm.cancelled { opacity: 1; }
+.dbai-confirm-tool { min-inline-size: 0; color: var(--dbai-text-2); }
+.dbai-confirm-body { padding-block-end: 10px; }
+.dbai-confirm-target { margin: 0; color: var(--dbai-text-2); font-size: 12px; overflow-wrap: anywhere; }
+.dbai-confirm .dbai-confirm-source { margin: 3px 0 0; }
+.dbai-confirm .dbai-code-body { max-block-size: 180px; }
+.dbai-confirm-actions { padding-block-start: 2px; }
 
-.dbai-body-inner :is(button, textarea, input, .dbai-md-table, .dbai-code-body):focus-visible {
+:is(.dbai-body-inner, .dbai-surfaces, [data-a2ui-host]) :is(button, textarea, input, .dbai-md-table, .dbai-code-body):focus-visible {
   outline: 2px solid var(--dbai-brand);
   outline-offset: -2px;
 }

@@ -44,7 +44,8 @@ export class SqlEditor {
       hl: this.root.querySelector('[data-el=hl]'),
       ta: this.root.querySelector('[data-el=ta]'),
       curline: this.root.querySelector('[data-el=curline]'),
-      popup: this.root.querySelector('[data-el=popup]')
+      popup: this.root.querySelector('[data-el=popup]'),
+      aiBar: this.root.querySelector('[data-el=aiBar]')
     }
   }
 

@@ -10,15 +10,17 @@ import * as renderBottom from './render-bottom.js'
 import * as handlers from './handlers.js'
 import * as dialogs from './dialogs.js'
 import * as connectionForm from './connection-form.js'
+import { openAssistantTask as openAssistantTaskInWorkbench } from '../ai/assistant-task.mjs'
 
 /** 需要跨文件回调的 app 层函数名（与各模块中 rt.ui.xxx 的引用一一对应） */
 const UI_NAMES = [
   // render.js
-  'renderAll', 'renderEditorTabs', 'renderEditorValue', 'renderToolbar', 'renderPrimaryAction', 'renderRightPanel', 'renderRightRail', 'openRightTool', 'openDdlTool', 'toggleRightPanel', 'syncDockFromGrid', 'applySidebarCollapsed', 'setSidebarCollapsed', 'showLocalToast',
+  'renderAll', 'renderEditorTabs', 'renderEditorValue', 'renderToolbar', 'renderPrimaryAction', 'renderRightPanel', 'renderRightRail', 'openRightTool', 'closeRightTool', 'openDdlTool', 'toggleRightPanel', 'syncDockFromGrid', 'applySidebarCollapsed', 'setSidebarCollapsed', 'showLocalToast',
   // render-bottom.js
   'renderResultTabs', 'renderBottomHead', 'applyBottomVisibility', 'renderQuickResultBar', 'renderServerPager',
   // handlers.js
   'openChromeMenu', 'treeContext', 'editorTabContext', 'insertHistory', 'gridAction', 'newQueryDocument', 'openDocument', 'openSqlFile', 'activateTabContext', 'showDriverMarket', 'showDriverSettings', 'offerDriverMarket', 'importRedisConnection',
+  'openAssistantTask',
   // dialogs.js
   'requestDialog', 'confirmBatchChanges', 'showSqlPreview', 'openExportMenu', 'openImportWizard', 'openServerFilters',
   // connection-form.js
@@ -26,7 +28,14 @@ const UI_NAMES = [
 ]
 
 export function wireUi() {
-  const sources = { ...render, ...renderBottom, ...handlers, ...dialogs, ...connectionForm }
+  const sources = {
+    ...render,
+    ...renderBottom,
+    ...handlers,
+    ...dialogs,
+    ...connectionForm,
+    openAssistantTask: (options = {}) => openAssistantTaskInWorkbench(rt.workbench, options)
+  }
   const callbacks = Object.fromEntries(UI_NAMES.map(name => {
     if (typeof sources[name] !== 'function') throw new Error(`rt.ui.${name} 未找到实现`)
     return [name, sources[name]]

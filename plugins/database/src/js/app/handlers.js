@@ -20,15 +20,47 @@ import { execute, commitChanges } from '@db/services/execute.js'
 import { newSession, saveSessionNow, refreshDriverDirectory, setDriverDirectory, updateDriverViews } from '@db/services/connections.js'
 import { ensureConsoleConnected } from '@db/services/console-session.js'
 import { driverLabel } from '@db/components/side-panel/treeModel.js'
+import { openAssistantWithContext } from '@db/ai/launcher.mjs'
+
+async function ensureObjectTaskContext(node, connection) {
+  const origin = rt.workbench?.mode === 'quick' ? 'quick' : 'shell'
+  const matchesOrigin = (item) => (item.origin || 'shell') === origin
+  let session = state.sessions.find((item) => item.connectionId === connection.id && matchesOrigin(item) && state.runtime.consoleSessionKeys.has(item.id))
+    || state.sessions.find((item) => item.connectionId === connection.id && matchesOrigin(item))
+  if (!session) {
+    session = createSession({
+      connectionId: connection.id,
+      database: node.database || connection.database,
+      schema: node.schema || connection.schema,
+    })
+    if (!session) throw new Error('控制台数量已达上限，请关闭不再使用的控制台')
+    session.origin = origin
+  }
+  setActiveSession(session.id)
+  state.selectedConnectionId = connection.id
+  const editor = session.editors.find((item) => item.id === session.activeEditorId) || session.editors[0]
+  const sessionKey = await ensureConsoleConnected({ session, connection })
+  return {
+    session,
+    editor,
+    connection,
+    sessionKey,
+    generation: rt.consoleGenerations.get(session.id) || 0,
+    surface: session.origin === 'quick' ? 'quick' : rt.workbench?.mode || 'shell',
+  }
+}
 
 /** Tab 条 ⋯：次要操作（执行 / 连接 / 事务 / 工具窗口已归位到主操作钮、状态栏、右竖条） */
 export function openChromeMenu(ev) {
   if (!['query', 'object'].includes(activeWorkspaceTab()?.kind)) {
-    openCtxMenu(ev, [['console', '查询控制台'], ['new-connection', '新建连接'], ['driver-market', '驱动市场'], ['new-query', '新建查询'], 'sep', ['library', '文档与历史'], ['settings', '设置与快捷键']], (action) => {
+    openCtxMenu(ev, [['console', '查询控制台'], ['new-connection', '新建连接'], ['driver-market', '驱动市场'], ['new-query', '新建查询'], 'sep', ['ai', 'AI 助手'], ['resources', '资源中心'], ['library', '文档与历史'], ['changes', '待提交变更'], ['ddl', 'DDL 预览'], ['docs', '代码提示'], 'sep', ['settings', '设置与快捷键']], (action) => {
       if (action === 'new-connection') void rt.ui.openConnectionForm()
       else if (action === 'driver-market') void showDriverMarket()
       else if (action === 'new-query') void newQueryDocument()
-      else if (action === 'library') rt.ui.openRightTool('library')
+      else if (action === 'resources') void rt.workbench.navigate('resources')
+      else if (action === 'library') void rt.workbench.navigate('history')
+      else if (action === 'ai') void rt.workbench.navigate('assistant')
+      else if (['changes', 'ddl', 'docs'].includes(action)) rt.ui.openRightTool(action)
       else void rt.workbench.navigate(action)
     })
     return
@@ -40,6 +72,12 @@ export function openChromeMenu(ev) {
     ['save', '保存会话'],
     ['format', '注释'],
     ['complete', '代码提示'],
+    'sep',
+    ['ai', 'AI 助手'],
+    ['resources', '资源中心'],
+    ['changes', dirty ? `待提交变更（${rt.grid.pendingChanges().length}）` : '待提交变更'],
+    ['ddl', 'DDL 预览'],
+    ['docs', '代码提示'],
     'sep',
     hasDriverSettings(descriptor) ? ['driver-settings', `${descriptor.label} 驱动设置`] : null,
     ...(descriptor?.views || []).filter(view => view.type === 'view').map(view => [`driver-view:${view.id}`, view.title]),
@@ -53,6 +91,9 @@ export function openChromeMenu(ev) {
   ])
   openCtxMenu(ev, items, (k) => {
     if (k === 'new-session') void newSession()
+    else if (k === 'resources') void rt.workbench.navigate('resources')
+    else if (k === 'ai') void rt.workbench.navigate('assistant')
+    else if (['changes', 'ddl', 'docs'].includes(k)) rt.ui.openRightTool(k)
     else if (k === 'driver-settings') void showDriverSettings(conn?.driver)
     else if (k.startsWith('driver-view:')) void showDriverView(k.slice('driver-view:'.length))
     else if (k === 'save') void saveSessionNow()
@@ -74,17 +115,26 @@ export async function treeContext(node, conn, ev) {
   const table = node.name || node.label
   const policy = objectPolicy(node.type)
   const isObject = ['table', 'view', 'materialized_view', 'measurement', 'collection', 'supertable', 'key', 'other'].includes(policy.type)
+  const designCapability = state.runtime.dialects.find((driver) => driver.id === conn?.driver)?.capabilities?.tableDesign
+  const designAvailable = !!policy.design && designCapability?.state === 'available' && conn
   const items = isObject
     ? [
         ['data', '打开数据'],
+        ['structure', '查看结构'],
+        designAvailable ? ['design', '设计表'] : null,
         ['select', '生成读取语句'],
         ['count', '生成计数语句'],
+        conn && !conn.readOnly ? ['import', '导入到此对象'] : null,
+        ['compare', '比较对象数据'],
+        'sep',
+        ['ai-compose', '发送对象到助手'],
+        ['ai-explain', '让助手分析对象'],
+        'sep',
         ['copy', '复制名称'],
         ['copy-qualified', '复制完整名称'],
         ['ddl', '查看 DDL'],
-        'sep',
         ['refresh', '刷新']
-      ]
+      ].filter((item) => item !== null)
     : policy.special ? [
         ['ddl', `查看${policy.label}定义`],
         ['copy', '复制名称'],
@@ -96,6 +146,33 @@ export async function treeContext(node, conn, ev) {
       ]
   openCtxMenu(ev, items, async (k) => {
     if (k === 'data') await openTableData(node, conn)
+    else if (k === 'structure') await openTableData(node, conn, 'structure')
+    else if (k === 'design') {
+      const context = await ensureObjectTaskContext(node, conn)
+      const target = { database: node.database || context.session.database || conn.database, schema: node.schema || context.session.schema, table }
+      const detail = await rt.side.describeForResult(conn, target, rt.workbench?.mode || 'shell')
+      rt.workbench.createTableDesigner(table, detail, context)
+    } else if (k === 'import') {
+      const context = await ensureObjectTaskContext(node, conn)
+      rt.workbench.openImportTask({ ...context, resultTab: { tableRef: { database: node.database || context.session.database, schema: node.schema || context.session.schema, table } } })
+    } else if (k === 'compare') {
+      await openTableData(node, conn)
+      rt.workbench.openComparison()
+    } else if (k === 'ai-compose' || k === 'ai-explain') {
+      const target = { name: table, type: policy.type, database: node.database || conn.database, schema: node.schema || conn.schema }
+      const detail = await rt.side.describeForResult(conn, target, rt.workbench?.mode || 'shell')
+      await openAssistantWithContext({
+        kind: 'object',
+        connectionId: conn.id,
+        prompt: k === 'ai-explain' ? `请分析 ${table} 的结构、键和可能的使用注意事项。` : `我选中了对象 ${table}，请结合它回答。`,
+        payload: {
+          object: target,
+          columns: detail?.columns || [],
+          indexes: detail?.indexes || [],
+          relations: detail?.foreignKeys || detail?.relations || [],
+        },
+      }, { mode: k === 'ai-explain' ? 'send' : 'compose' })
+    }
     else if (k === 'select' || k === 'count') {
       captureVisibleGrid()
       const session = createSession({ connectionId: conn.id, database: node.database || conn.database, schema: node.schema })

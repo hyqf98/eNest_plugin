@@ -157,6 +157,11 @@ export async function dbCancel(pluginId: string, input: string | { sessionKey?: 
   const s = sessions.get(key)
   if (!s) return true
   if (s.pluginId !== pluginId) throw new Error('session does not belong to this plugin')
+  if (!s.running.size && s.busyCancel) {
+    s.busyCancel.cancel()
+    await s.busyCancel.finished
+    return true
+  }
   const executionId = typeof input === 'string' ? undefined : input.executionId
   const running = [...s.running.entries()].filter(([id]) => !executionId || executionId === id)
   if (!running.length) { if (s.busyOperation) await dbClose(pluginId, key); return true }

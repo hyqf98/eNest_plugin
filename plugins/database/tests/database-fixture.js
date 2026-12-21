@@ -92,6 +92,10 @@ export async function fixture(page, mode = 'shell', { connectionDriver, drivers 
           if (action === 'table.design.apply') return { state: 'completed', results: [result] }
           if (action === 'inspect') return { kind: input.kind, state: input.kind === 'locks' ? 'permission-denied' : 'available', source: input.kind === 'client' ? 'enest-client' : 'database-server', sampledAt: Date.now(), columns: [{ name: 'active' }, { name: 'idle' }], rows: [[1, 0]], reason: '当前用户没有读取锁信息的权限' }
           if (action === 'compare') return { columnMappings: input.columnMappings, left: result, right: { ...result, rows: [[1, '阿尔法'], [2, '更新']] }, rows: [{ key: '1', status: 'equal', left: [1, '阿尔法'], right: [1, '阿尔法'] }, { key: '2', status: 'different', left: [2, '贝塔'], right: [2, '更新'] }], partial: false, comparedAt: Date.now() }
+          if (action === 'compare.structure') {
+            const describe = (side) => ({ name: side.table || 'customers', columns: [{ name: 'id', type: 'INT', primaryKey: true }, { name: 'name', type: 'VARCHAR(255)', nullable: true }], indexes: [], foreignKeys: [] })
+            return { left: describe(input.left), right: describe(input.right), comparedAt: Date.now(), snapshot: 'independent-query-snapshots' }
+          }
           if (action === 'transaction') return { ok: true, active: input.operation === 'begin' }
           if (action === 'cancel') { window.__pendingExecutions.splice(0).forEach(item => item.reject(new Error('查询已取消'))); return { ok: true } }
           return { items: [] }

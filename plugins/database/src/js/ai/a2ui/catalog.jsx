@@ -122,8 +122,9 @@ const DbTableImpl = createComponentImplementation(
       typeof col === 'string' ? { name: col, label: col } : { name: col?.name || '', label: col?.label || col?.name || '' }
     ), [props.columns])
     const [sort, setSort] = useState({ key: null, dir: 1 })
+    const allRows = useMemo(() => (Array.isArray(props.rows) ? [...props.rows] : []), [props.rows])
     const rows = useMemo(() => {
-      const list = Array.isArray(props.rows) ? [...props.rows] : []
+      const list = allRows.slice(0, 8)
       if (sort.key) {
         list.sort((a, b) => {
           const av = a?.[sort.key]
@@ -138,8 +139,11 @@ const DbTableImpl = createComponentImplementation(
         })
       }
       return list
-    }, [props.rows, sort])
-    const total = typeof props.total === 'number' ? props.total : rows.length
+    }, [allRows, sort])
+    const total = typeof props.total === 'number' ? props.total : allRows.length
+    const toggleSort = (key) => setSort((current) => (
+      current.key === key ? { key, dir: -current.dir } : { key, dir: 1 }
+    ))
     return (
       <div className="dbai-dbtable">
         {props.caption ? <div className="dbai-dbtable-caption">{String(props.caption)}</div> : null}
@@ -148,7 +152,19 @@ const DbTableImpl = createComponentImplementation(
             <thead>
               <tr>
                 {columns.map((col) => (
-                  <th key={col.name} onClick={() => setSort((s) => (s.key === col.name ? { key: col.name, dir: -s.dir } : { key: col.name, dir: 1 }))} className={sort.key === col.name ? `sorted ${sort.dir > 0 ? 'asc' : 'desc'}` : ''}>
+                  <th
+                    key={col.name}
+                    scope="col"
+                    tabIndex={0}
+                    aria-sort={sort.key === col.name ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
+                    onClick={() => toggleSort(col.name)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      event.preventDefault()
+                      toggleSort(col.name)
+                    }}
+                    className={sort.key === col.name ? `sorted ${sort.dir > 0 ? 'asc' : 'desc'}` : ''}
+                  >
                     {String(col.label)}{sort.key === col.name ? <span className="dbai-dbtable-arrow">{sort.dir > 0 ? '↑' : '↓'}</span> : null}
                   </th>
                 ))}
@@ -166,7 +182,7 @@ const DbTableImpl = createComponentImplementation(
             </tbody>
           </table>
         </div>
-        <div className="dbai-dbtable-foot">{total > rows.length ? `共 ${total} 行，已显示 ${rows.length} 行` : `共 ${rows.length} 行`}</div>
+        <div className="dbai-dbtable-foot">{total > rows.length ? `共 ${total} 行，已显示 ${rows.length} 行 · 完整数据请在结果区查看` : `共 ${rows.length} 行`}</div>
       </div>
     )
   }
@@ -188,7 +204,7 @@ function useThemeKey() {
   const [key, setKey] = useState(() => (isDarkTheme() ? 'dark' : 'light'))
   useEffect(() => {
     const observer = new MutationObserver(() => setKey(isDarkTheme() ? 'dark' : 'light'))
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme', 'data-paper'] })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme'] })
     return () => observer.disconnect()
   }, [])
   return key

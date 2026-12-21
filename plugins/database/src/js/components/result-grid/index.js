@@ -12,8 +12,11 @@ import { gridMarkup } from './templates.js'
 import * as navigation from './navigation.js'
 import * as editing from './editing.js'
 import * as contextMenu from './contextMenu.js'
+import * as columns from './columns.js'
 import * as view from './view.js'
 import * as exportData from './export.js'
+import { openValueInspector } from '../../documentInspector.js'
+import { createResultView, resolveResultView } from '../result-views/registry.js'
 
 export class ResultGrid {
   constructor(root, opts = {}) {
@@ -49,6 +52,10 @@ export class ResultGrid {
     this.undoStack = []
     this.redoStack = []
     this.dialect = opts.dialect || 'mysql'
+    this.viewId = 'table'
+    this.viewContext = {}
+    this.semanticView = null
+    this._pendingSemanticState = null
     // —— 视图层（排序 / 筛选 / 分页）：仅决定展示顺序，模型行索引（rows/rowState/selectedRows 键）不变 ——
     this.sortCol = null // 列索引 | null
     this.sortDir = null // 'asc' | 'desc' | null（三态：none → asc → desc → none）
@@ -60,6 +67,9 @@ export class ResultGrid {
     this.viewIdxs = [] // 当前页切片 + 新增行，_renderRows 按此渲染
     this.rowHeight = ROW_H
     this.columnWidths = {}
+    this.hiddenColumns = new Set()
+    this.pinnedColumns = new Set()
+    this._columnPopover = null
     this._build()
     this._bind()
   }
@@ -69,6 +79,7 @@ export class ResultGrid {
     this.el = {
       badge: this.root.querySelector('[data-el=badge]'),
       selbar: this.root.querySelector('[data-el=selbar]'),
+      columnSettings: this.root.querySelector('[data-el=columnSettings]'),
       filterToggle: this.root.querySelector('[data-el=filterToggle]'),
       head: this.root.querySelector('[data-el=head]'),
       viewport: this.root.querySelector('[data-el=viewport]'),
@@ -77,13 +88,15 @@ export class ResultGrid {
       status: this.root.querySelector('[data-el=status]'),
       cellEditor: this.root.querySelector('[data-el=cellEditor]'),
       pager: this.root.querySelector('[data-el=pager]'),
-      cellview: this.root.querySelector('[data-el=cellview]')
+      cellview: this.root.querySelector('[data-el=cellview]'),
+      resultView: this.root.querySelector('[data-el=resultView]')
     }
     this.el.rowMetric = this.root.querySelector('[data-el=rowMetric]')
     this.el.body = this.root.querySelector('[data-el=body]')
   }
 
   _setRowHeight(height) {
+    if (this.viewId !== 'table') return
     if (!Number.isFinite(height) || height <= 0 || Math.abs(height - this.rowHeight) < 0.01) return
     this._commitEdit()
     const anchor = this.el.viewport.scrollTop / this.rowHeight
@@ -117,12 +130,17 @@ export class ResultGrid {
     return true
   }
 
-  setResult({ result, tableRef, readOnly, driverUpdatable, pageSize, serverPage }) {
+  setResult({ result, tableRef, readOnly, driverUpdatable, pageSize, serverPage, viewContext }) {
+    this._closeColumnSettings()
+    this._disposeSemanticView()
     this._cancelEdit()
+    this._pendingSemanticState = null
     this.serverPage = serverPage || null
     this.data = result || null
     this.columns = result?.columns || []
     this.columnWidths = {}
+    this.hiddenColumns = new Set()
+    this.pinnedColumns = new Set()
     this._layoutCache = null
     this.rows = Array.isArray(result?.rows) ? result.rows : []
     this.rowIdentity = result?.rowIdentity || null
@@ -145,12 +163,10 @@ export class ResultGrid {
     this.tableRef = tableRef || result?.tableRef || null
     this.readOnly = !!readOnly
     this.driverUpdatable = !!driverUpdatable
-    this.editable =
-      !readOnly &&
-      !!driverUpdatable &&
-      result?.editable !== false &&
-      !!(this.rowIdentity?.keyColumns?.length || !this.rows.length && this.tableRef) &&
-      !this.readOnly
+    this.viewContext = viewContext && typeof viewContext === 'object' ? { ...viewContext } : {}
+    this.viewId = resolveResultView({ result, columns: this.columns, rows: this.rows, viewContext: this.viewContext })
+    this._refreshEditable()
+    this._syncResultDomMode()
     if (result?.tableRef && !this.tableRef) this.tableRef = result.tableRef
     this.rowState.clear()
     this.insertedRows = []
@@ -171,8 +187,42 @@ export class ResultGrid {
     this.filterOpen = false
     this.el.viewport.scrollTop = 0
     this.el.viewport.scrollLeft = 0
+    if (this.el.resultView) this.el.resultView.replaceChildren()
     this._renderHead()
     this._applyView()
+  }
+
+  _syncResultDomMode() {
+    const semantic = this.viewId !== 'table'
+    this.root.classList.toggle('result-grid--semantic', semantic)
+    this.root.dataset.resultView = this.viewId
+    if (this.el.resultView) this.el.resultView.hidden = !semantic
+    if (this.el.head) this.el.head.hidden = semantic
+    if (this.el.viewport) this.el.viewport.hidden = semantic
+    if (semantic) {
+      if (this.el.empty) this.el.empty.hidden = true
+      if (this.el.filterToggle) this.el.filterToggle.hidden = true
+      if (this.el.columnSettings) this.el.columnSettings.hidden = true
+    }
+  }
+
+  _refreshEditable() {
+    this.editable = this.viewId === 'table'
+      && !this.readOnly
+      && this.driverUpdatable
+      && this.data?.editable !== false
+      && !!(this.rowIdentity?.keyColumns?.length || !this.rows.length && this.tableRef)
+    return this.editable
+  }
+
+  _setResultView(viewId) {
+    if (viewId === this.viewId) return false
+    this._disposeSemanticView()
+    this._pendingSemanticState = null
+    this.viewId = viewId
+    this._refreshEditable()
+    this._syncResultDomMode()
+    return true
   }
 
   /** Runtime-only tab state. Results remain immutable; only editable buffers are copied. */
@@ -186,20 +236,37 @@ export class ResultGrid {
       ...buffers, selectedRows: new Set(this.selectedRows), cellSel: this.cellSel ? { ...this.cellSel } : null,
       selectionAnchor: this.selectionAnchor, dialect: this.dialect,
       columnWidths: { ...this.columnWidths },
+      hiddenColumns: [...this.hiddenColumns],
+      pinnedColumns: [...this.pinnedColumns],
       undoStack: structuredClone(this.undoStack), redoStack: structuredClone(this.redoStack),
       sortCol: this.sortCol, sortDir: this.sortDir, filterOpen: this.filterOpen,
       filters: { ...this.filters }, page: this.page, pageSize: this.pageSize,
       lastChangeIdxs: this._lastChangeIdxs?.slice() || null,
-      scrollTop: this.el.viewport.scrollTop, scrollLeft: this.el.viewport.scrollLeft, rowHeight: this.rowHeight
+      scrollTop: this.el.viewport.scrollTop, scrollLeft: this.el.viewport.scrollLeft, rowHeight: this.rowHeight,
+      viewId: this.viewId, viewContext: structuredClone(this.viewContext || {}),
+      semanticState: this.semanticView?.captureState?.() || null
     }
   }
 
   /** Restore a retained result without setResult(), which intentionally clears pending edits. */
-  restoreState(snapshot) {
+  restoreState(snapshot, options = {}) {
     if (!snapshot) return false
+    this._closeColumnSettings()
+    this._disposeSemanticView()
     this._cancelEdit()
     const buffers = structuredClone({ rowState: snapshot.rowState, insertedRows: snapshot.insertedRows, committedDeletedRows: snapshot.committedDeletedRows || new Set() })
-    for (const key of ['data', 'columns', 'rows', 'rowIdentity', 'tableRef', 'readOnly', 'editable', 'driverUpdatable', 'sortCol', 'sortDir', 'filterOpen', 'page', 'pageSize']) this[key] = snapshot[key]
+    for (const key of ['data', 'columns', 'rows', 'rowIdentity', 'tableRef', 'readOnly', 'driverUpdatable', 'sortCol', 'sortDir', 'filterOpen', 'page', 'pageSize']) this[key] = snapshot[key]
+    const savedContext = snapshot.viewContext && typeof snapshot.viewContext === 'object'
+      ? structuredClone(snapshot.viewContext)
+      : { ...this.viewContext }
+    const latestContext = options.viewContext && typeof options.viewContext === 'object' ? options.viewContext : {}
+    this.viewContext = { ...savedContext, ...latestContext }
+    this.viewId = resolveResultView({ result: this.data, columns: this.columns, rows: this.rows, viewContext: this.viewContext })
+    this._pendingSemanticState = this.viewId !== 'table' && snapshot.viewId === this.viewId
+      ? snapshot.semanticState || null
+      : null
+    this._refreshEditable()
+    this._syncResultDomMode()
     this.serverPage = structuredClone(snapshot.serverPage || null)
     this.rowState = buffers.rowState
     this.insertedRows = buffers.insertedRows
@@ -209,12 +276,16 @@ export class ResultGrid {
     this.selectionAnchor = snapshot.selectionAnchor ?? null
     this.dialect = snapshot.dialect || 'mysql'
     this.columnWidths = { ...snapshot.columnWidths }
+    const hiddenColumns = new Set((snapshot.hiddenColumns || []).filter(index => Number.isInteger(index) && index >= 0 && index < this.columns.length))
+    this.hiddenColumns = hiddenColumns.size >= this.columns.length ? new Set() : hiddenColumns
+    this.pinnedColumns = new Set((snapshot.pinnedColumns || []).filter(index => Number.isInteger(index) && index >= 0 && index < this.columns.length && !this.hiddenColumns.has(index)))
     this._layoutCache = null
     this.undoStack = structuredClone(snapshot.undoStack || []); this.redoStack = structuredClone(snapshot.redoStack || [])
     this.filters = { ...snapshot.filters }
     this._lastChangeIdxs = snapshot.lastChangeIdxs?.slice() || null
     this._renderHead()
     this._applyView()
+    if (this.viewId !== 'table') return true
     // Apply after the canvas receives its height, otherwise the browser clamps the old scroll offset.
     this.el.viewport.scrollTop = (snapshot.scrollTop || 0) * this.rowHeight / (snapshot.rowHeight || this.rowHeight)
     this.el.viewport.scrollLeft = snapshot.scrollLeft || 0
@@ -231,7 +302,7 @@ export class ResultGrid {
 
   setTableRef(tableRef) {
     this.tableRef = tableRef
-    if (tableRef && this.rowIdentity?.keyColumns?.length) this.editable = this.driverUpdatable && this.data?.editable !== false && !this.readOnly
+    this._refreshEditable()
     this._renderBadge()
   }
 
@@ -245,7 +316,114 @@ export class ResultGrid {
       cell.classList.add(`align-${columnAlignment(columns[Number(cell.dataset.c)])}`)
     })
     if (this.el.cellEditor && !this.el.cellEditor.hidden) this.el.cellEditor.dataset.alignment = columnAlignment(columns[Number(this.el.cellEditor.dataset.c)])
+    if (this.viewId !== 'table') this._syncSemanticView()
     return true
+  }
+
+  _mountSemanticView() {
+    const host = this.el.resultView
+    if (!host) return false
+    const controller = createResultView(this.viewId, host, this)
+    if (!controller) return false
+    this.semanticView = controller
+    try {
+      host.replaceChildren()
+      controller.mount?.()
+      controller.update?.()
+      if (this._pendingSemanticState) {
+        controller.restoreState?.(this._pendingSemanticState)
+        this._pendingSemanticState = null
+      }
+      return true
+    } catch {
+      controller.dispose?.()
+      this.semanticView = null
+      host.replaceChildren()
+      return false
+    }
+  }
+
+  _syncSemanticView() {
+    if (this.viewId === 'table') return
+    let mountedNow = false
+    if (!this.semanticView) {
+      mountedNow = this._mountSemanticView()
+    }
+    if (!this.semanticView) {
+      this.viewId = 'table'
+      this._syncResultDomMode()
+      this._renderHead()
+      this._renderRows()
+      return
+    }
+    this._syncResultDomMode()
+    if (!mountedNow) this.semanticView.update?.()
+    this.semanticView.syncSelection?.()
+    this._renderPager()
+    this._renderStatus()
+    this._renderBadge()
+    this._renderSelbar()
+  }
+
+  _disposeSemanticView() {
+    this.semanticView?.dispose?.()
+    this.semanticView = null
+    if (this.el?.resultView) this.el.resultView.replaceChildren()
+  }
+
+  getVisibleRowsData() {
+    return this.viewIdxs.map(index => ({ index, row: this._getRow(index) || [] })).filter(entry => entry.row.length)
+  }
+
+  setSemanticSelection(indices, { active = null, range = false } = {}) {
+    let next = [...new Set(indices || [])].filter(index => this._getRow(index))
+    const activeIndex = active == null ? next[0] : active
+    if (range && active != null && this.selectionAnchor != null) {
+      const anchor = this.viewIdxs.indexOf(this.selectionAnchor), end = this.viewIdxs.indexOf(active)
+      if (anchor >= 0 && end >= 0) next = this.viewIdxs.slice(Math.min(anchor, end), Math.max(anchor, end) + 1)
+    }
+    this.selectedRows = new Set(next)
+    if (activeIndex != null && this._getRow(activeIndex)) {
+      this.cellSel = { row: activeIndex, col: '0' }
+      this.selectionAnchor = activeIndex
+    } else if (!next.length) {
+      this.cellSel = null
+      this.selectionAnchor = null
+    }
+    this.semanticView?.syncSelection?.()
+    this._renderSelbar()
+    this.onSelectionChange(new Set(this.selectedRows))
+  }
+
+  openSemanticValue(value, title = '结果详情') {
+    const selectedRow = this.selectedRows.size ? this._sortRow([...this.selectedRows][0]) : this.cellSel ? this._sortRow(this.cellSel.row) : null
+    return openValueInspector(value, title, {
+      connectionId: this.viewContext?.connectionId,
+      taskId: this.viewContext?.tabId,
+      editorId: this.viewContext?.editorId,
+      resultId: this.viewContext?.resultId,
+      column: this.cellSel ? this.columns[Number(this.cellSel.col)]?.name : title,
+      row: selectedRow,
+      columns: this.columns,
+      sql: this.data?.sql || ''
+    })
+  }
+
+  getSelectionContext(scope = 'selected') {
+    if (this.semanticView?.getSelectionContext) return this.semanticView.getSelectionContext(scope)
+    const indices = scope === 'selected'
+      ? [...this.selectedRows]
+      : scope === 'page' ? this.viewIdxs : [...this.viewAllIdxs, ...this.insertedRows.map(row => row._idx)]
+    const rows = indices.filter(index => this._getRow(index)).map(index => (this._sortRow(index) || []).slice())
+    return {
+      ...this.viewContext,
+      view: 'table',
+      format: this.data?.format || 'table',
+      scope,
+      sql: this.data?.sql || '',
+      columns: this.columns.map(column => ({ ...column })),
+      rows
+    }
   }
 
   /**
@@ -279,7 +457,13 @@ export class ResultGrid {
   applyCellEdits(...args) { return editing.applyCellEdits(this, ...args) }
   pasteCells(...args) { return editing.pasteCells(this, ...args) }
   openBatchEditor(...args) { return editing.openBatchEditor(this, ...args) }
-  selectAllVisible(...args) { return navigation.selectAllVisible(this, ...args) }
+  selectAllVisible(...args) {
+    if (this.viewId !== 'table') {
+      this.setSemanticSelection([...this.viewIdxs], { active: this.viewIdxs[0] })
+      return
+    }
+    return navigation.selectAllVisible(this, ...args)
+  }
   duplicateSelectedRows(...args) { return editing.duplicateSelectedRows(this, ...args) }
   revertSelectedRows(...args) { return editing.revertSelectedRows(this, ...args) }
   openBulkEdit(...args) { return editing.openBulkEdit(this, ...args) }
@@ -296,10 +480,20 @@ export class ResultGrid {
   _applyView(...args) { return view.applyView(this, ...args) }
   _sortRow(...args) { return view.sortRow(this, ...args) }
   _renderSelbar(...args) { return render.renderSelbar(this, ...args) }
-  openOverflowMenu(...args) { return contextMenu.openOverflowMenu(this, ...args) }
+  openOverflowMenu(event) {
+    if (this.viewId !== 'table' && this.semanticView?.openOverflowMenu) return this.semanticView.openOverflowMenu(event)
+    return contextMenu.openOverflowMenu(this, event)
+  }
   openCellContextMenu(...args) { return contextMenu.openCellContextMenu(this, ...args) }
+  askAssistant(...args) { return contextMenu.askAssistantForSelection(this, ...args) }
   sortColumn(...args) { return contextMenu.sortColumn(this, ...args) }
   openColumnContextMenu(...args) { return contextMenu.openColumnContextMenu(this, ...args) }
+  _visibleColumnIndices(...args) { return columns.visibleColumnIndices(this, ...args) }
+  _setColumnHidden(...args) { return columns.setColumnHidden(this, ...args) }
+  _toggleColumnPinned(...args) { return columns.toggleColumnPinned(this, ...args) }
+  resetColumnSettings(...args) { return columns.resetColumnSettings(this, ...args) }
+  openColumnSettings(...args) { return columns.openColumnSettings(this, ...args) }
+  _closeColumnSettings(...args) { return columns.closeColumnSettings(this, ...args) }
   copyActiveCell(...args) { return editing.copyActiveCell(this, ...args) }
   copyRowJson(...args) { return editing.copyRowJson(this, ...args) }
   discardChange(...args) { return editing.discardChange(this, ...args) }

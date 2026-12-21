@@ -2,9 +2,15 @@ import { randomUUID } from 'node:crypto'
 import type { DbInspection, DbInspectionKind, DbWorkbenchRequest } from '@backend/contracts/db-workbench'
 import type { QueryResult, TableRef } from '@backend/contracts/ssh-db'
 import { driverDescriptors } from '@backend/driverRuntime'
-import { dbOpen, dbClose, dbExecute, dbCancel, dbTransaction, dbTest, dbScanKeys, dbObjectsList, dbObjectDetails, dbSchemaDescribe, requireSession } from '@backend/dbService'
-import { isReadQuery, normalizeLimit, splitSql } from '@backend/queryPolicy'
-import { compareResults } from '@backend/compare'
+import { dbClose, dbExecute, dbCancel, dbTransaction, dbTest, dbScanKeys, dbObjectsList, dbObjectDetails, dbSchemaDescribe, requireSession } from '@backend/dbService'
+import { normalizeLimit } from '@backend/queryPolicy'
+import { cancelComparison, dbCompare, dbCompareStructure } from '@backend/compareRuntime'
+import {
+  deleteTableDesignPreview,
+  hashTableDesign,
+  issueTableDesignPreview,
+  tableDesignPreview
+} from '@backend/tableDesignPreviews'
 
 async function inspect(pluginId: string, sessionKey: string, kind: DbInspectionKind): Promise<DbInspection> {
   if (!['client','sessions','resources','locks','queries','jobs'].includes(kind)) throw new Error('Unknown inspection kind')
@@ -69,16 +75,40 @@ export async function dbWorkbenchService(pluginId: string, request: DbWorkbenchR
     case 'table.design.preview': {
       const session = requireSession(pluginId, request.input.sessionKey)
       if (!session.driver.tableDesign) throw new Error('This driver does not provide a table designer')
-      return session.driver.tableDesign(session.handle, request.input.design)
+      const preview = session.driver.tableDesign(session.handle, request.input.design)
+      return {
+        ...preview,
+        previewToken: issueTableDesignPreview(pluginId, request.input.sessionKey, request.input.design, preview.sql)
+      }
     }
     case 'table.design.apply': {
       const session = requireSession(pluginId, request.input.sessionKey)
       if (session.readOnly) throw new Error('Read-only connections cannot change table design')
       if (!session.driver.tableDesign) throw new Error('This driver does not provide a table designer')
       if (session.handle.runtime?.transaction) throw new Error('Finish the current transaction before applying table design')
+      if (session.running.size || session.busyOperation) throw new Error('Wait for the active query before changing table design')
       if (request.input.confirmed !== true) throw new Error('Review the generated SQL and confirm before applying table design')
-      const preview = session.driver.tableDesign(session.handle, request.input.design), started = Date.now(), executionId = randomUUID()
-      const result = await dbExecute(pluginId, { sessionKey: request.input.sessionKey, sql: preview.sql, confirmed: true, executionId })
+      const previewToken = typeof request.input.previewToken === 'string' ? request.input.previewToken : ''
+      if (!previewToken) throw new Error('请先预览表设计，再确认执行')
+      const grant = tableDesignPreview(previewToken)
+      if (!grant || grant.pluginId !== pluginId || grant.sessionKey !== request.input.sessionKey || grant.expiresAt <= Date.now()) {
+        deleteTableDesignPreview(previewToken)
+        throw new Error('表设计预览已失效，请重新预览后再执行')
+      }
+      const designHash = hashTableDesign(request.input.design)
+      if (grant.designHash !== designHash) {
+        deleteTableDesignPreview(previewToken)
+        throw new Error('表设计内容已在预览后发生变化，请重新预览')
+      }
+      const preview = session.driver.tableDesign(session.handle, request.input.design)
+      if (preview.sql !== grant.sql) {
+        deleteTableDesignPreview(previewToken)
+        throw new Error('生成的 DDL 已发生变化，请重新预览')
+      }
+      // 预览凭证只能用一次；校验后立即作废，失败也不会被重复提交。
+      deleteTableDesignPreview(previewToken)
+      const started = Date.now(), executionId = randomUUID()
+      const result = await dbExecute(pluginId, { sessionKey: request.input.sessionKey, sql: grant.sql, confirmed: true, executionId })
       return { executionId, results: result.results || [result], durationMs: Date.now() - started, state: 'completed', transactionActive: result.transactionActive }
     }
     case 'execute': {
@@ -86,24 +116,13 @@ export async function dbWorkbenchService(pluginId: string, request: DbWorkbenchR
       const result = await dbExecute(pluginId, { ...request.input, executionId })
       return { executionId, results: result.results || [result], durationMs: Date.now() - started, state: 'completed', transactionActive: result.transactionActive }
     }
-    case 'cancel': return dbCancel(pluginId, request.input)
+    case 'cancel':
+      if (request.input.comparisonId) return cancelComparison(pluginId, request.input.comparisonId)
+      return request.input.sessionKey ? dbCancel(pluginId, request.input) : false
     case 'transaction': return dbTransaction(pluginId, request.input)
     case 'inspect': return inspect(pluginId, request.input.sessionKey, request.input.kind)
-    case 'compare': {
-      const readSide = async (side: { sessionKey: string; sql: string }) => {
-        const original = requireSession(pluginId, side.sessionKey)
-        if (!original.driver.isolatedReadOnly) throw new Error('This driver cannot open an isolated read-only comparison connection')
-        if (original.driver.canCloneReadOnly?.(original.handle) === false) throw new Error('The database cannot be compared through an independent connection; choose a persistent database first')
-        if (!original.driver.isStructuredRead && splitSql(side.sql, original.driver.dialect).length !== 1) throw new Error('Compare one read-only statement per side')
-        if (!(original.driver.isStructuredRead?.(side.sql) ?? isReadQuery(side.sql, original.driver.dialect))) throw new Error('Data comparison only accepts read queries')
-        const clone = await dbOpen(pluginId, { config: { ...original.config, readOnly: true, ephemeralSecret: original.handle.password || original.config.ephemeralSecret, options: { ...original.config.options, readOnly: true } } })
-        try { return await dbExecute(pluginId, { sessionKey: clone.sessionKey, sql: side.sql, maxRows: normalizeLimit(request.input.maxRows) }) }
-        finally { await dbClose(pluginId, clone.sessionKey) }
-      }
-      const sides = await Promise.allSettled([readSide(request.input.left), readSide(request.input.right)])
-      const failed = sides.find(side => side.status === 'rejected'); if (failed?.status === 'rejected') throw failed.reason
-      return compareResults((sides[0] as PromiseFulfilledResult<QueryResult>).value, (sides[1] as PromiseFulfilledResult<QueryResult>).value, request.input)
-    }
+    case 'compare': return dbCompare(pluginId, request.input)
+    case 'compare.structure': return dbCompareStructure(pluginId, request.input)
     default: throw new Error('Unknown database workbench action')
   }
 }

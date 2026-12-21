@@ -1,6 +1,6 @@
 /* ai/tokens.css — AI 助手设计 token（--dbai-* 前缀，不污染插件变量）：
    色板复刻 deepseek-harness design-platform.css（neutral-bluish static 阶 + DeepSeek 蓝阶 + 状态色），
-   :root 浅色 / data-theme=dark、data-scheme=dark、data-paper=dark|board 切深色。
+   :root 浅色 / data-theme=dark、data-scheme=dark 切深色。
    dsh.css 按原级联顺序切成 tokens → panel → messages → composer → dropdowns → charts，由 ai/index.css 聚合。 */
 
 /* ── static 色板（浅深同源，alias 分层切换）── */
@@ -73,10 +73,8 @@
   --dbai-menu: var(--dbai-bg);
 }
 
-:root:not([data-paper])[data-theme='dark'],
-:root:not([data-paper])[data-scheme='dark'],
-:root[data-paper='dark'],
-:root[data-paper='board'] {
+:root[data-theme='dark'],
+:root[data-scheme='dark'] {
   --dbai-bg: var(--dbai-neutral-950);
   --dbai-bg-2: var(--dbai-neutral-850);
   --dbai-bg-3: var(--dbai-neutral-800);

@@ -36,7 +36,7 @@ export function workbenchPermission(action: string): Permission | null {
     case 'test': return 'net.database'
     case 'keys.scan': case 'redis.scan': case 'inspect': case 'objects.list': case 'objects.describe': case 'table.design.preview': return 'net.database.schema'
     case 'table.page': case 'table.design.apply': case 'execute': case 'browse':
-    case 'cancel': case 'transaction': case 'compare': return 'net.database.query'
+    case 'cancel': case 'transaction': case 'compare': case 'compare.structure': return 'net.database.query'
     default: throw new Error(`Unknown database workbench action: ${String(action)}`)
   }
 }

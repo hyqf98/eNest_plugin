@@ -1,3 +1,5 @@
+@import './resultViews.css';
+
 /* results.css — 结果网格：grid-bar / 表头 / 虚拟行 / 单元格状态色 / 行内编辑器。 */
 
 /* ── result grid: continuous surface ── */
@@ -58,6 +60,8 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   font-family: var(--font-mono);
   font-size: 12px;
+  --rg-row-bg: var(--surface);
+  background-color: var(--rg-row-bg);
 }
 .head-row {
   min-height: 34px;
@@ -83,27 +87,64 @@
 .th.sel .row-check, .td.sel .row-check { flex-shrink: 0; margin: 0; width: 14px; height: 14px; }
 .th .col-type { color: var(--text-3); font-family: var(--font-mono); font-weight: 400; font-size: 10px; }
 .pk { color: var(--warn); font-size: 10px; font-weight: 700; }
-.row-clean { background: transparent; }
+.row-clean { --rg-row-bg: var(--surface); background-color: var(--rg-row-bg); }
 .row-dirty {
-  background: var(--warn-soft);
+  --rg-row-bg: var(--warn-soft);
+  background-color: var(--rg-row-bg);
   box-shadow: inset 3px 0 0 var(--warn);
 }
 .row-inserted {
-  background: var(--ok-soft);
+  --rg-row-bg: var(--ok-soft);
+  background-color: var(--rg-row-bg);
   box-shadow: inset 3px 0 0 var(--ok);
 }
 .row-deleted {
-  background: var(--danger-soft);
+  --rg-row-bg: var(--danger-soft);
+  background-color: var(--rg-row-bg);
   box-shadow: inset 3px 0 0 var(--danger);
   text-decoration: line-through;
   color: var(--text-3);
 }
 .row-failed {
-  background: var(--danger-soft);
+  --rg-row-bg: var(--danger-soft);
+  background-color: var(--rg-row-bg);
   box-shadow: inset 3px 0 0 var(--danger);
 }
-.tr.selected { background: var(--row-sel); }
-.tr:hover { background-color: var(--row-hover); }
+.tr.selected { --rg-row-bg: var(--row-sel); background-color: var(--rg-row-bg); }
+.tr:hover { --rg-row-bg: var(--row-hover); background-color: var(--rg-row-bg); }
+.grid-head > .tr { --rg-row-bg: var(--surface-2); }
+.grid-head > .tr > .sel,
+.grid-head > .tr > .idx,
+.grid-canvas > .tr > .sel,
+.grid-canvas > .tr > .idx {
+  position: sticky;
+  z-index: 3;
+  background-color: var(--rg-row-bg);
+  background-clip: padding-box;
+}
+.grid-head > .tr > .sel,
+.grid-canvas > .tr > .sel { left: 0; box-shadow: 1px 0 0 var(--border); }
+.grid-head > .tr > .idx,
+.grid-canvas > .tr > .idx { left: var(--rg-selection-width, 36px); box-shadow: 1px 0 0 var(--border); }
+.grid-head > .tr > .is-pinned,
+.grid-canvas > .tr > .is-pinned {
+  position: sticky;
+  left: var(--pin-left, 0px);
+  z-index: 4;
+  background-color: var(--rg-row-bg);
+  background-clip: padding-box;
+  box-shadow: 1px 0 0 var(--border), 8px 0 12px -12px rgba(0, 0, 0, 0.35);
+}
+.grid-head > .tr > .is-column-hidden,
+.grid-canvas > .tr > .is-column-hidden {
+  visibility: hidden;
+  pointer-events: none;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  max-width: 0;
+  overflow: hidden;
+}
 .null-cell { color: var(--text-3); font-style: italic; opacity: 0.75; }
 .dirty-cell { background: var(--warn-soft); border-radius: 3px; }
 .pk-cell { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }

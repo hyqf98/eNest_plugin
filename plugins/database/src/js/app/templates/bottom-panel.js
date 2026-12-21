@@ -2,13 +2,14 @@
 import { svgIcon } from '@db/icons.js'
 import { esc } from './html.js'
 
-export function bottomHeadMarkup({ tabs, activeTab, bottomView, meta, objectData }) {
+export function bottomHeadMarkup({ tabs, activeTab, bottomView, meta, objectData, running, canCancel }) {
   return `
     ${tabs.map((t, i) => `<button type="button" class="ide-tool-tab${bottomView === 'results' && i === activeTab ? ' active' : ''}" data-rt="${i}">${esc(t.label || `结果 ${i + 1}`)}</button>`).join('')}
-    <button type="button" class="ide-tool-tab${bottomView === 'messages' ? ' active' : ''}" data-rt="messages">消息</button>
     <span class="spacer"></span>
+    ${running ? `<span class="db-result-running" role="status">${svgIcon('running')}<span>${canCancel ? '正在执行' : '正在连接'}</span></span>${canCancel ? `<button type="button" class="btn sm danger db-result-cancel" data-bottom="cancel" title="只取消当前查询，不影响已显示的结果" aria-label="取消查询">${svgIcon('close')}<span>取消查询</span></button>` : ''}` : ''}
     <span class="ide-tool-meta" data-el="meta">${meta.join(' · ')}</span>
     <span data-el="pager"></span>
+    ${objectData ? '' : `<button type="button" class="ide-tool-btn" data-bottom="maximize" title="放大结果" aria-label="放大结果">${svgIcon('maximize')}</button>`}
     ${objectData ? '' : `<button type="button" class="ide-tool-btn" data-bottom="hide" title="隐藏底部工具窗口" aria-label="隐藏底部工具窗口">${svgIcon('close')}</button>`}
   `
 }
@@ -17,7 +18,7 @@ export function bottomHeadMarkup({ tabs, activeTab, bottomView, meta, objectData
 export function renderMessages(rs, ed) {
   const lines = []
   const seenErrors = new Set()
-  const pushError = (text) => { if (!text || seenErrors.has(text)) return; seenErrors.add(text); lines.push(`<div class="ide-msg error"><strong>错误</strong><pre>${esc(text)}</pre></div>`) }
+  const pushError = (text) => { if (!text || seenErrors.has(text)) return; seenErrors.add(text); lines.push(`<div class="ide-msg error"><div class="ide-msg-head"><strong>错误</strong><button type="button" class="btn sm" data-message-ai>让助手分析错误</button></div><pre>${esc(text)}</pre></div>`) }
   const tabs = rs?.tabs || []
   for (const t of tabs) if (t.label === '错误') pushError(t.result?.rows?.[0]?.[0] || '')
   if (rs?.error) pushError(typeof rs.error === 'string' ? rs.error : rs.error.message || String(rs.error))

@@ -122,6 +122,29 @@ export async function onConnectionAction(id, act) {
     openCurrentQuery()
     rt.ui.renderAll()
     await toggleConnect(true, s)
+  } else if (['structure', 'new-table', 'import', 'compare'].includes(act)) {
+    let session = state.sessions.find((item) => item.connectionId === id && !item.objectContext && (item.origin || 'shell') === (rt.workbench?.mode || 'shell'))
+    if (!session) {
+      session = createSession({ connectionId: id }); if (!session) return
+      session.origin = rt.workbench?.mode || 'shell'; schedulePersistSessions()
+    }
+    setActiveSession(session.id)
+    const connection = getConnection(id)
+    try {
+      const sessionKey = await ensureConsoleConnected({ session, connection })
+      const context = {
+        session, connection, sessionKey,
+        editor: session.editors.find((item) => item.id === session.activeEditorId) || session.editors[0],
+        generation: rt.consoleGenerations.get(session.id) || 0,
+        surface: rt.workbench?.mode || 'shell'
+      }
+      if (act === 'structure') await rt.workbench?.navigate('structure')
+      else if (act === 'new-table') await rt.workbench?.createTableDesigner(undefined, undefined, context)
+      else if (act === 'import') await rt.workbench?.openImportTask(context)
+      else await rt.workbench?.openComparison()
+    } catch (error) {
+      rt.ui.showLocalToast(error.message || String(error), 'warn')
+    }
   } else if (act === 'disconnect') {
     try { const sessions = state.sessions.filter((item) => item.connectionId === id); if (sessions.some((session) => session.transactionActive)) throw new Error('此连接仍有事务，请先提交或回滚'); if (sessions.some((session) => state.runtime.activeQuery?.consoleId === session.id || state.runtime.activeQuery?.consoleIds?.includes(session.id))) throw new Error('此连接仍有任务，请先取消或等待完成'); for (const session of sessions) await closeConsole(session); invalidateConnectionCompletion(id, '连接已断开'); await rt.side?.invalidateConnection?.(id); rt.ui.renderAll() } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
   } else if (act === 'favorite') {

@@ -1,6 +1,7 @@
 /**
  * ctxMenu.js — 自定义右键菜单（键盘导航、Esc / 点击外部关闭）
  */
+import { rt } from './runtime.js'
 
 let activeMenu = null
 let activeCleanup = null
@@ -98,7 +99,11 @@ export function openCtxMenu(ev, items, onPick) {
     button.addEventListener('click', () => {
       const key = button.dataset.k
       closeCtxMenu()
-      onPick?.(key)
+      Promise.resolve().then(() => onPick?.(key)).catch((error) => {
+        const message = error?.message || String(error)
+        if (typeof rt.ui.showLocalToast === 'function') rt.ui.showLocalToast(message, 'error')
+        else document.dispatchEvent(new CustomEvent('database-action-error', { detail: { message, error } }))
+      })
     })
   }
   focusItem(0)

@@ -54,7 +54,7 @@ export interface DbDriver {
   browseQuery?(h: DriverHandle, table: TableRef, limit: number): Promise<string> | string
   scanKeys?(h: DriverHandle, input: Omit<DbKeyScanInput, 'sessionKey' | 'count'> & { count: number }, signal: AbortSignal): Promise<DbKeyScanResult>
   tablePage?(h: DriverHandle, input: DbTablePage, columns: string[], primaryKey: string[]): { sql: string; params: DbScalar[]; limit: number; offset: number; stableOrder: boolean }
-  tableDesign?(h: DriverHandle, input: DbTableDesign): DbDdlPreview
+  tableDesign?(h: DriverHandle, input: DbTableDesign): Omit<DbDdlPreview, 'previewToken'>
   importPreview?(h: DriverHandle, change: Extract<RowChange, { type: 'insert' }>): string
   capabilities: {
     multiStatement: boolean

@@ -15,7 +15,7 @@ export function bindGridEvents(grid) {
     if (grid._renderedHeight !== grid.el.viewport.clientHeight) grid._renderRows({ preserveEditor: true })
   })
   grid.viewportObserver.observe(grid.el.viewport)
-  window.addEventListener('pagehide', () => { grid.rowHeightObserver.disconnect(); grid.viewportObserver.disconnect() }, { once: true })
+  window.addEventListener('pagehide', () => { grid._closeColumnSettings?.(); grid.rowHeightObserver.disconnect(); grid.viewportObserver.disconnect() }, { once: true })
   grid.el.selbar.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sel]')
     if (!btn) return
@@ -26,6 +26,9 @@ export function bindGridEvents(grid) {
     else if (k === 'batch') grid.openBatchEditor()
     else if (k === 'delete') grid.markDeleteSelected()
     else if (k === 'undo') grid.undoLocal()
+    else if (k === 'ai') {
+      Promise.resolve(grid.askAssistant()).catch((error) => document.dispatchEvent(new CustomEvent('database-action-error', { detail: { message: error?.message || String(error), error } })))
+    }
     else if (k === 'more') grid.openOverflowMenu(e)
   })
 
@@ -63,7 +66,19 @@ export function bindGridEvents(grid) {
     const cell = e.target.closest('[data-r][data-c]')
     if (!cell) return
     const value = grid._sortRow(Number(cell.dataset.r))?.[Number(cell.dataset.c)]
-    if (structuredValue(value) || !grid.editable) openValueInspector(value, grid.columns[Number(cell.dataset.c)]?.name || '单元格详情')
+    if (structuredValue(value) || !grid.editable) {
+      const column = grid.columns[Number(cell.dataset.c)]?.name || '单元格详情'
+      openValueInspector(value, column, {
+        connectionId: grid.viewContext?.connectionId,
+        taskId: grid.viewContext?.tabId,
+        editorId: grid.viewContext?.editorId,
+        resultId: grid.viewContext?.resultId,
+        column,
+        row: grid._sortRow(Number(cell.dataset.r)),
+        columns: grid.columns,
+        sql: grid.data?.sql || ''
+      })
+    }
     else grid._beginEdit(cell.dataset.r, cell.dataset.c)
   })
   grid.el.viewport.addEventListener('click', (e) => {
@@ -138,6 +153,12 @@ export function bindGridEvents(grid) {
       return
     }
     const cell = event.target.closest('.th[data-c]'); if (!cell) return
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault(); event.stopPropagation()
+      const rect = cell.getBoundingClientRect()
+      grid.openColumnContextMenu({ target: cell, clientX: rect.left + 24, clientY: rect.bottom }, Number(cell.dataset.c))
+      return
+    }
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); grid._cycleSort(Number(cell.dataset.c)) }
   })
   grid.el.head.addEventListener('input', (e) => {
@@ -152,6 +173,9 @@ export function bindGridEvents(grid) {
     if (!grid.filterOpen) grid.filters = {}
     grid._renderHead()
     grid._applyView({ resetScroll: true })
+  })
+  grid.el.columnSettings.addEventListener('click', (event) => {
+    grid.openColumnSettings(event, { returnFocus: grid.el.columnSettings, anchor: grid.el.columnSettings })
   })
 
   grid.el.pager.addEventListener('click', (e) => {

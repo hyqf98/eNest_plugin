@@ -5,6 +5,9 @@
 
 /** 图标路径表：名字 → SVG 内部片段（不带 <svg> 外壳） */
 export const ICON = {
+  home: '<path d="M3 9.5 10 3l7 6.5"/><path d="M5 8.5V17h10V8.5"/><path d="M8.2 17v-4.5h3.6V17"/>',
+  sparkles: '<path d="m10 2.5 1.1 3.1L14.2 6.7l-3.1 1.1L10 10.9 8.9 7.8 5.8 6.7l3.1-1.1L10 2.5Z"/><path d="m15.4 12 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/><path d="m4.8 11.2.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/>',
+  layers: '<path d="m10 2.5 7.5 4.1L10 10.7 2.5 6.6 10 2.5Z"/><path d="m2.8 10 7.2 4 7.2-4"/><path d="m2.8 13.7 7.2 4 7.2-4"/>',
   connection: '<ellipse cx="10" cy="4.5" rx="6" ry="2.5"/><path d="M4 4.5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-10M4 9.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
   table: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M3 8h14M8 8v9"/>',
   view: '<path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z"/><circle cx="10" cy="10" r="2.5"/>',
@@ -29,6 +32,7 @@ export const ICON = {
   copy: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>',
   trash: '<path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/><path d="M9 9v5M11 9v5"/>',
   filter: '<path d="M3 5h14l-5.5 6.5V16l-3 1.5v-6L3 5z"/>',
+  search: '<circle cx="8.5" cy="8.5" r="4.8"/><path d="m12.2 12.2 4 4"/>',
   edit: '<path d="m5 15 .8-3.2L14.2 3.4a1.6 1.6 0 0 1 2.3 2.3L8.1 14.2 5 15z"/><path d="m13 5 2 2"/>',
   undo: '<path d="M8 6 4 10l4 4"/><path d="M4 10h7.5a4.5 4.5 0 0 1 0 9H9"/>',
   list: '<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="4" cy="5" r=".9"/><circle cx="4" cy="10" r=".9"/><circle cx="4" cy="15" r=".9"/>',
@@ -39,6 +43,8 @@ export const ICON = {
   /* 壳子专用形状（原 main.js / statusBar.js 内联） */
   play: '<path d="M6 4.5v11l9-5.5z"/>',
   refresh: '<path d="M16 10a6 6 0 1 1-1.8-4.3M16 3v4h-4"/>',
+  maximize: '<path d="M7 3H3v4m10-4h4v4M7 17H3v-4m10 4h4v-4"/>',
+  minimize: '<path d="M3 7h4V3m10 4h-4V3M3 13h4v4m10-4h-4v4"/>',
   close: '<path d="m5 5 10 10M15 5 5 15"/>',
   gear: '<path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.3 4.3l1.4 1.4m8.6 8.6 1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/>',
   pinRight: '<path d="M3 4h14M3 12h14M13 8v8"/>'

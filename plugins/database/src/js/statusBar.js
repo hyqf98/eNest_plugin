@@ -14,7 +14,6 @@ export function createStatusBar(root, ctx) {
     <button type="button" class="ide-status-item optional" data-sb="database" aria-haspopup="dialog"><span data-el="db">未选择库</span></button>
     <button type="button" class="ide-status-item optional" data-sb="limit" aria-haspopup="dialog"><span data-el="limit"></span></button>
     <span class="ide-status-spacer"></span>
-    <button type="button" class="ide-status-item ide-status-icon" data-sb="toggleRight" title="显示或隐藏工具窗口" aria-label="显示或隐藏工具窗口">${svgIcon('pinRight', { size: 14 })}</button>
     <button type="button" class="ide-status-item ide-status-icon" data-sb="settings" title="设置" aria-label="设置">${svgIcon('gear', { size: 14 })}</button>
   `
   const el = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((node) => [node.dataset.el, node]))
@@ -25,7 +24,6 @@ export function createStatusBar(root, ctx) {
     if (!target) return
     const action = target.dataset.sb
     if (action === 'settings') return ctx.openSettings?.()
-    if (action === 'toggleRight') return ctx.toggleRight?.()
     if (action === 'database') return ctx.chooseDatabase?.()
     if (action === 'limit') return ctx.openLimit?.()
     if (action === 'connection') return ctx.connectionMenu?.(target)
@@ -56,7 +54,6 @@ export function createStatusBar(root, ctx) {
     el.db.textContent = database || '未选择库'
     el.limit.textContent = `上限 ${maxRows || 1000} 行`
     item('limit').title = '工作台最大返回行数，点击修改'
-    item('toggleRight').setAttribute('aria-pressed', String(!!rightOpen))
   }
 
   return { render, el, root }

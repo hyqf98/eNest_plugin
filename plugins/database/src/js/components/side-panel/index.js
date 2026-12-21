@@ -5,7 +5,7 @@
  * 元数据读取永远走只读浏览会话，不借用控制台事务。
  */
 import { toast } from '../../api.js'
-import { state, getConnection, setUiPref, saveConnection } from '../../store.js'
+import { state, getConnection, getConnectionGroup, setUiPref, saveConnection, createConnectionGroup, renameConnectionGroup, removeConnectionGroup, setConnectionGroup } from '../../store.js'
 import { railMarkup, sidePanelMarkup } from './templates.js'
 import { DATABASE_SETTINGS_SECTIONS } from '../../constants.js'
 import { openCtxMenu } from '../../ctxMenu.js'
@@ -96,6 +96,13 @@ export class SidePanel {
       if (row) { const node = this.nodes.get(row.dataset.nodeKey); if (node?.expandable) void this.toggleNode(node.key) }
     })
     this.el.list.addEventListener('contextmenu', (event) => {
+      const groupLabel = event.target.closest('[data-group-label]')
+      if (groupLabel) {
+        event.preventDefault()
+        const groupElement = groupLabel.closest('[data-connection-group]')
+        if (groupElement) this._groupMenu(groupElement.dataset.connectionGroup, event)
+        return
+      }
       const row = event.target.closest('[data-node-key], [data-connection-id]')
       if (!row) return
       event.preventDefault()
@@ -103,6 +110,44 @@ export class SidePanel {
       else this._connectionMenu(row.dataset.connectionId, event)
     })
     this.el.list.addEventListener('keydown', (event) => this._onKeydown(event))
+    this.el.list.addEventListener('click', (event) => {
+      const groupHeader = event.target.closest('[data-group-label]')
+      if (!groupHeader || event.detail !== 0) return
+      // 键盘触发等价于右键；鼠标点击由 _onClick 处理折叠。
+      this._groupMenu(groupHeader.closest('[data-connection-group]')?.dataset.connectionGroup, this._menuAnchor(groupHeader))
+    })
+  }
+
+  _groupMenu(id, event) {
+    const group = getConnectionGroup(id)
+    if (!group) return
+    openCtxMenu(event, [
+      ['add-connection', '把连接移入分组'],
+      ['rename', '重命名分组'],
+      'sep',
+      ['delete', '删除分组', { danger: true }]
+    ], (action) => {
+      if (action === 'add-connection') {
+        const candidates = state.connections.filter((connection) => connection.groupId !== group.id)
+        if (!candidates.length) return toast('没有可移入的连接', 'info')
+        openCtxMenu(this._menuAnchor(this.el.list.querySelector(`[data-connection-group="${CSS.escape(group.id)}"] .nav-group-label`) || this.el.list),
+          candidates.map((connection) => [`move:${connection.id}`, connection.name || connection.id]),
+          (key) => {
+            if (!key.startsWith('move:')) return
+            void setConnectionGroup(key.slice(5), group.id).then(() => this.render()).catch((error) => toast(error.message, 'error'))
+          })
+      } else if (action === 'rename') {
+        this.h.onRequestDialog?.({ title: '重命名分组', value: group.name, confirm: '保存' })
+          .then((name) => name != null && renameConnectionGroup(group.id, name))
+          .then((saved) => { if (saved) this.render() })
+          .catch((error) => toast(error.message, 'error'))
+      } else if (action === 'delete') {
+        this.h.onRequestDialog?.({ title: `删除分组「${group.name}」？`, message: '分组里的连接会保留，只是移出分组。', confirm: '删除分组' })
+          .then((confirmed) => confirmed && removeConnectionGroup(group.id))
+          .then((removed) => { if (removed) this.render() })
+          .catch((error) => toast(error.message, 'error'))
+      }
+    })
   }
 
   /** 切换左工具条当前窗口：connections（树）/ sessions / drivers */
@@ -114,10 +159,30 @@ export class SidePanel {
   }
 
   async _onClick(event) {
+    // 分组标题本身是 div，点击先于按钮分支处理，避免被“不是按钮”提前返回。
+    const groupHeader = event.target.closest('[data-group-label]')
+    if (groupHeader) {
+      const groupId = groupHeader.closest('[data-connection-group]')?.dataset.connectionGroup
+      if (!groupId) return
+      const collapsed = new Set(state.ui.collapsedGroups || [])
+      if (collapsed.has(groupId)) collapsed.delete(groupId)
+      else collapsed.add(groupId)
+      state.ui.collapsedGroups = [...collapsed]
+      setUiPref('collapsedGroups', state.ui.collapsedGroups)
+      this.render()
+      return
+    }
     const button = event.target.closest('button')
     if (!button || button.disabled) return
     const data = button.dataset
     if ('new' in data) return this.h.onNewConnection?.()
+    if ('newGroup' in data) {
+      this.h.onRequestDialog?.({ title: '新建连接分组', message: '分组只用于整理连接，例如“开发环境”“客户数据”。', value: '', confirm: '创建分组' })
+        .then((name) => name != null && createConnectionGroup(name))
+        .then((group) => { if (group) this.render() })
+        .catch((error) => toast(error.message, 'error'))
+      return
+    }
     if ('driverMarket' in data) return this.h.onOpenDriverMarket?.()
     if (data.settingsJump) return this.h.onSettingsJump?.(data.settingsJump, event.detail === 0)
     if (data.sessionRow) return this.h.onActivateTab?.(data.sessionRow)
@@ -169,12 +234,25 @@ export class SidePanel {
     const driver = driverDescriptor(conn.driver)
     const connected = state.runtime.sessionKeys.has(id) || [...this.metadataSessions.values()].some((entry) => entry.connectionId === id)
     openCtxMenu(event, [
-      ['connect', '打开查询'], ...(connected ? [['disconnect', '断开连接']] : []), ['edit', '编辑连接'], ['test', '测试连接'], ['favorite', conn.favorite ? '取消收藏' : '收藏连接'],
+      ['connect', '打开查询'], ['structure', '查看结构与对象'], ['new-table', '设计新表'], ...(!conn.readOnly ? [['import', '导入数据']] : []), ['compare', '比较数据'], 'sep',
+      ...(connected ? [['disconnect', '断开连接']] : []), ['edit', '编辑连接'], ['test', '测试连接'],
+      ['favorite', conn.favorite ? '取消收藏' : '收藏连接'],
+      ...(state.connectionGroups.length ? [['move-to-group', conn.groupId ? '更换分组' : '移入分组']] : []),
       ...(hasDriverSettings(driver) ? [['driver-settings', `${driver.label} 驱动设置`]] : driver ? [] : [['driver-market', '打开驱动市场']]),
-      ['readonly', conn.readOnly ? '取消只读' : '设为只读'], ['refresh', '刷新对象'], ['dup', '复制连接'], ['export', '导出配置'], 'sep', ['del', '删除连接', { danger: true }]
+      ['readonly', conn.readOnly ? '取消只读' : '设为只读'], ['refresh', '刷新对象'], ['dup', '复制连接'], ['export', '导出配置'],
+      'sep', ['del', '删除连接', { danger: true }]
     ], (action) => {
       if (action === 'favorite') void saveConnection({ ...conn, favorite: !conn.favorite }).then(() => this.render()).catch(() => {})
       else if (action === 'refresh') void this.refreshTree(conn)
+      else if (action === 'move-to-group') {
+        openCtxMenu(this._menuAnchor(this.el.list.querySelector(`[data-connection-id="${CSS.escape(conn.id)}"]`) || this.el.list),
+          [...state.connectionGroups.map((group) => [`group:${group.id}`, group.name]), ['sep'], ['group:none', '移出分组']],
+          (key) => {
+            void setConnectionGroup(conn.id, key === 'group:none' ? '' : key.slice(6))
+              .then(() => this.render())
+              .catch((error) => toast(error.message, 'error'))
+          })
+      }
       else if (action === 'driver-settings') this.h.onOpenDriverSettings?.(conn.driver)
       else if (action === 'driver-market') this.h.onOpenDriverMarket?.()
       else void this.h.onConnectionAction?.(id, action)

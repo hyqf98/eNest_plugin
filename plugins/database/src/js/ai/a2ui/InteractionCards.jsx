@@ -1,7 +1,7 @@
 /**
  * InteractionCards.jsx — A2UI 交互卡片组件：向用户追问（AskUser）与 SQL 写操作确认（SqlConfirm），确认结果回传 agent。
  */
-import { createContext, useContext, useId, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createComponentImplementation, useA2uiSurface } from '@a2ui/react'
 import { z } from 'zod'
 import { CodeBlock, MarkdownBlock } from './MarkdownBlock.jsx'
@@ -37,7 +37,8 @@ export const AskUserImpl = createComponentImplementation({
   const choice = selected.filter((value) => options.some((option) => option.value === value))
   const hasTextField = !options.length || props.allowCustom !== false
   const freeText = hasTextField ? answer.trim() : ''
-  const disabled = !interaction || !!status || interaction.busy
+  const previewOnly = interaction?.previewOnly === true
+  const disabled = !interaction || !!status || interaction.busy || previewOnly
 
   function send(skipped) {
     if (disabled || (!skipped && !choice.length && !freeText)) return
@@ -91,7 +92,9 @@ export const AskUserImpl = createComponentImplementation({
           }} />
         </label>}
       </fieldset>}
-      {status ? <div className="dbai-question-status" role="status">{status === 'skipped' ? '已跳过' : '已提交回复'}</div> : (
+      {status ? <div className="dbai-question-status" role="status">{status === 'skipped' ? '已跳过' : '已提交回复'}</div> : previewOnly ? (
+        <div className="dbai-question-status dbai-question-preview" role="status">请在助手会话中回复</div>
+      ) : (
         <footer className="dbai-question-actions">
           {error ? <span className="dbai-question-error" role="alert">{error}</span> : null}
           {interaction?.busy ? <span className="dbai-question-wait" role="status">等待当前轮结束</span> : null}
@@ -119,9 +122,19 @@ export const SqlConfirmImpl = createComponentImplementation({
   const interaction = useContext(InteractionContext)
   const surface = useA2uiSurface()
   const id = useId()
-  const approval = interaction?.getApproval(surface?.id)
-  const settled = props.settled || (approval ? '' : 'expired')
-  const state = approvalLabels[settled] || (settled ? approvalLabels.expired : '写操作确认')
+  const cancelRef = useRef(null)
+  const previewOnly = interaction?.previewOnly === true
+  const approval = previewOnly ? undefined : interaction?.getApproval(surface?.id)
+  const pending = previewOnly
+    ? !!interaction?.hasPendingApproval?.(surface?.id)
+    : !!approval
+  const settled = props.settled || (pending ? '' : 'expired')
+  const state = settled
+    ? approvalLabels[settled] || approvalLabels.expired
+    : previewOnly ? '等待在助手会话中确认' : '写操作确认'
+  useEffect(() => {
+    if (!settled && !previewOnly) cancelRef.current?.focus({ preventScroll: true })
+  }, [settled, previewOnly, surface?.id])
   return (
     <section className={`dbai-confirm ${settled ? (settled === 'done' ? 'done' : 'cancelled') : ''}`} aria-labelledby={`${id}-title`}>
       <header className="dbai-confirm-head">
@@ -131,12 +144,16 @@ export const SqlConfirmImpl = createComponentImplementation({
       <div className="dbai-confirm-body">
         <p id={`${id}-title`} className="dbai-confirm-summary">{props.title || (props.sql ? '执行 SQL 写入' : props.summary)}</p>
         {props.target && <p className="dbai-confirm-target">目标：{props.target}</p>}
-        {!settled && <p className="dbai-confirm-target">确认后仅执行本次请求，请先核对操作内容。</p>}
+        {!settled && (
+          <p className="dbai-confirm-target">
+            {previewOnly ? '写操作需要在助手会话中核对并确认。' : '确认后仅执行本次请求，请先核对操作内容。'}
+          </p>
+        )}
         {!props.sql && props.title && props.summary && <p className="dbai-confirm-target">{props.summary}</p>}
         {props.sql && <CodeBlock language="sql" code={props.sql} onOpenInEditor={approval?.openInEditor} className="dbai-confirm-source" />}
       </div>
-      {!settled && <footer className="dbai-confirm-actions">
-        <button type="button" className="dbai-btn" onClick={approval?.reject}>取消</button>
+      {!settled && !previewOnly && <footer className="dbai-confirm-actions">
+        <button ref={cancelRef} type="button" className="dbai-btn" onClick={approval?.reject}>取消</button>
         <button type="button" className="dbai-btn primary" onClick={approval?.approve}>确认执行</button>
       </footer>}
     </section>

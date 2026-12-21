@@ -33,11 +33,10 @@ const SHELL_TOKEN_KEYS = [
   '--mono'
 ]
 
-let followShellTheme = true
+const followShellTheme = true
 
-export function setFollowShellTheme(v) {
-  followShellTheme = v !== false
-  return followShellTheme
+export function setFollowShellTheme() {
+  return true
 }
 
 export function getFollowShellTheme() {
@@ -46,21 +45,11 @@ export function getFollowShellTheme() {
 
 /** 插件内自存跟随壳主题（storage KV），不再注册壳设置页；旧值来自宿主 settings 的单向迁移 */
 export async function registerPluginSettings() {
-  const stored = await storageGet(StorageKeys.followShellTheme, null)
-  if (stored === null) {
-    let legacy = null
-    try { legacy = await api?.settings?.get?.('followShellTheme') } catch { legacy = null }
-    const value = legacy === undefined || legacy === null ? true : legacy !== false
-    setFollowShellTheme(value)
-    try { await api?.storage?.set?.(StorageKeys.followShellTheme, value) } catch { /* 下次启动重试 */ }
-    return
-  }
-  setFollowShellTheme(stored !== false)
+  // 外观只跟随 eNest；旧偏好值保留但不参与渲染。
 }
 
 export async function applyShellTheme() {
   const apply = (tokens, mode) => {
-    if (!followShellTheme) return
     if (!tokens || typeof tokens !== 'object') return
     const root = document.documentElement
     const pick = (...keys) => {
@@ -98,6 +87,10 @@ export async function applyShellTheme() {
     }
     const accentSoft = pick('--accent-soft', 'accentSoft')
     if (accentSoft) root.style.setProperty('--brand-soft', accentSoft)
+    const warn = pick('--warning', '--warn', 'warning')
+    if (warn) root.style.setProperty('--warn', warn)
+    const warnSoft = pick('--warning-soft', '--warn-soft', 'warningSoft')
+    if (warnSoft) root.style.setProperty('--warning-soft', warnSoft)
 
     const m = mode || tokens.__mode || tokens.mode
     if (m === 'light' || m === 'dark') {
@@ -106,19 +99,7 @@ export async function applyShellTheme() {
     }
   }
 
-  const restoreLocal = () => {
-    // 关闭跟随主题时清掉 inline token，回落 CSS :root / data-theme
-    const root = document.documentElement
-    for (const key of [...SHELL_TOKEN_KEYS, '--font-mono', '--brand', '--brand-strong', '--brand-soft']) {
-      root.style.removeProperty(key)
-    }
-  }
-
   const handle = (payload) => {
-    if (!followShellTheme) {
-      restoreLocal()
-      return
-    }
     if (!payload) return
     const tokens = payload.tokens || payload
     apply(tokens, payload.mode)

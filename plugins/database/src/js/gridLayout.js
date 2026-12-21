@@ -66,16 +66,27 @@ export function estimateColumnWidth(column, sampleValues = [], scale = 1) {
  * `widths` contains user-resized column widths in actual pixels, keyed by index.
  * Explicit widths never absorb spare viewport space, so dragging stays direct.
  */
-export function createGridLayout(columns = [], rows = [], { viewportWidth = 0, scale = 1, widths: overrides = {} } = {}) {
+export function createGridLayout(columns = [], rows = [], {
+  viewportWidth = 0,
+  scale = 1,
+  widths: overrides = {},
+  hidden = null,
+  pinned = null
+} = {}) {
   scale = validScale(scale)
   const selectionWidth = pixels(32, scale)
   const indexWidth = pixels(44, scale)
   const statusWidth = pixels(80, scale)
   const leadingWidth = selectionWidth + indexWidth
   const minimum = pixels(96, scale)
+  const hiddenColumns = hidden instanceof Set ? hidden : new Set(Array.isArray(hidden) ? hidden : [])
+  const pinnedColumns = pinned instanceof Set ? pinned : new Set(Array.isArray(pinned) ? pinned : [])
+  const visible = columns.map((_, index) => !hiddenColumns.has(index))
+  const visibleIndices = visible.flatMap((isVisible, index) => isVisible ? [index] : [])
   const flexible = []
   const sample = rows.slice(0, SAMPLE_LIMIT)
   const widths = columns.map((column, index) => {
+    if (!visible[index]) return 0
     const override = overrides instanceof Map ? overrides.get(index) ?? overrides.get(String(index)) : overrides?.[index]
     if (typeof override === 'number' && Number.isFinite(override) && override > 0) return Math.max(minimum, Math.round(override))
     flexible.push(index)
@@ -89,6 +100,24 @@ export function createGridLayout(columns = [], rows = [], { viewportWidth = 0, s
     flexible.forEach((index, order) => { widths[index] += share + (order < remainder ? 1 : 0) })
   }
   const totalWidth = leadingWidth + statusWidth + widths.reduce((sum, width) => sum + width, 0)
+  const pinnedLeft = new Map()
+  let pinnedOffset = leadingWidth
+  for (const index of visibleIndices) {
+    if (!pinnedColumns.has(index)) continue
+    pinnedLeft.set(index, pinnedOffset)
+    pinnedOffset += widths[index]
+  }
   const template = [selectionWidth, indexWidth, ...widths, statusWidth].map(width => `${width}px`).join(' ')
-  return { widths, template, totalWidth, leadingWidth, selectionWidth, indexWidth, statusWidth }
+  return {
+    widths,
+    template,
+    totalWidth,
+    leadingWidth,
+    selectionWidth,
+    indexWidth,
+    statusWidth,
+    visible,
+    visibleIndices,
+    pinnedLeft
+  }
 }

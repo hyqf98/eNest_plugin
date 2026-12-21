@@ -4,13 +4,16 @@
  */
 
 import { createDialog } from '@enest/plugin-kit/workbench'
-import { DbHost } from '../../api.js'
+import { rt } from '../../runtime.js'
+import { DbHost, clipboardWrite } from '../../api.js'
 import { state, getConnection } from '../../store.js'
 import { activeWorkspaceTab, persistWorkspace } from '../../workspaceState.js'
 import { queryTemplates } from '../../queryTemplates.js'
 import { objectPolicy } from '../../databaseObjectDetails.js'
 import { driverUsesSqlCompletion } from '../../driverDirectory.js'
 import { driverLabel } from '../side-panel/treeModel.js'
+import { openCtxMenu } from '../../ctxMenu.js'
+import { openAssistantWithContext } from '../../ai/launcher.mjs'
 import { objectBarMarkup, objectStateMarkup, quickSessionMarkup, welcomeMarkup, libraryMarkup, libraryRowsMarkup, databaseLoadingMarkup, databaseOptionsMarkup, queryTemplatesMarkup } from './pages-markup.js'
 
 /** 对象 Tab 顶部一行：桌面展示数据 / 结构分段，快捷窗只允许独立会话刷新数据。
@@ -53,14 +56,35 @@ export function renderEmpty(wb) {
   const title = hasConnections ? '数据库工作台' : '暂无数据库连接'
   const description = hasConnections ? '从最近连接开始，或新建一个查询。' : '添加数据库后，可以在这里运行查询和查看结果。'
   const recent = [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0) || (a.name || '').localeCompare(b.name || '')).slice(0, 6)
-  wb.pageRoot.innerHTML = welcomeMarkup({ hasConnections, title, description, recent: recent.map(conn => ({ ...conn, driverLabel: driverLabel(conn.driver) })), mode: wb.mode })
+  const history = [...state.queryHistory].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 4)
+  wb.pageRoot.innerHTML = welcomeMarkup({
+    hasConnections,
+    title,
+    description,
+    recent: recent.map(conn => ({ ...conn, driverLabel: driverLabel(conn.driver) })),
+    history: history.map((item) => ({
+      ...item,
+      title: (item.sql || '').trim().split('\n')[0]?.slice(0, 72) || '未命名查询',
+      dateLabel: item.ts ? new Date(item.ts).toLocaleString() : '',
+    })),
+    mode: wb.mode,
+  })
   const create = wb.pageRoot.querySelector('[data-empty-new]')
   if (create) create.onclick = () => wb.newConnection()
+  const driverMarket = wb.pageRoot.querySelector('[data-empty-driver]')
+  if (driverMarket) driverMarket.onclick = () => void rt.ui.showDriverMarket()
   const query = wb.pageRoot.querySelector('[data-empty-query]')
   if (query) query.onclick = () => void wb.ctx.newQuery()
   const library = wb.pageRoot.querySelector('[data-empty-library]')
-  if (library) library.onclick = () => wb.ctx.openRightTool?.('library')
+  if (library) library.onclick = () => wb.navigate('history')
+  const importButton = wb.pageRoot.querySelector('[data-empty-import]')
+  if (importButton) importButton.onclick = () => rt.ui.openImportWizard?.()
+  const compareButton = wb.pageRoot.querySelector('[data-empty-compare]')
+  if (compareButton) compareButton.onclick = () => wb.openComparison()
   wb.pageRoot.querySelectorAll('[data-recent-connection]').forEach((button) => button.onclick = () => void wb.ctx.connectFromTree?.(button.dataset.recentConnection))
+  wb.pageRoot.querySelectorAll('[data-home-history]').forEach((button) => button.onclick = () => wb.navigate('history'))
+  wb.pageRoot.querySelector('[data-home-all-history]')?.addEventListener('click', () => wb.navigate('history'))
+  wb.pageRoot.querySelector('[data-home-connections]')?.addEventListener('click', () => wb.navigate('connections'))
 }
 
 /** 文档与历史：住在右工具窗口里，子标签 文档 | 历史 */
@@ -89,11 +113,47 @@ export function renderLibrary(wb, kind, host = wb.pageRoot) {
   const results = host.querySelector('.wb-library')
   const render = (query = '') => {
     const filtered = items.filter((item) => `${item.title} ${item.sql} ${getConnection(item.connectionId)?.name || ''}`.toLowerCase().includes(query.toLowerCase()))
-    results.innerHTML = libraryRowsMarkup({ filtered: filtered.map(item => ({ ...item, connectionName: getConnection(item.connectionId)?.name || '连接已删除', dateLabel: item.date ? new Date(item.date).toLocaleString() : '' })), hasItems: !!items.length, labels })
+    results.innerHTML = libraryRowsMarkup({ filtered: filtered.map(item => ({ ...item, connectionName: getConnection(item.connectionId)?.name || '连接已删除', dateLabel: item.date ? new Date(item.date).toLocaleString() : '' })), hasItems: !!items.length, labels, sub })
     results.querySelectorAll('[data-open-document]').forEach((button) => button.onclick = async () => {
       const item = items.find((entry) => entry.id === button.dataset.openDocument)
       if (sub === 'documents') await wb.ctx.openDocument?.(item.session.id, item.id)
       else await wb.ctx.historyAction?.(item.id, 'insert')
+    })
+    results.querySelectorAll('[data-library-item]').forEach((row) => {
+      const openMenu = (event) => {
+        event.preventDefault(); event.stopPropagation()
+        const item = items.find((entry) => entry.id === row.dataset.libraryItem)
+        if (!item) return
+        const rect = row.getBoundingClientRect()
+        const menuEvent = event.type === 'keydown'
+          ? { target: row, clientX: rect.left + 24, clientY: rect.top + Math.min(36, rect.height) }
+          : event
+        const itemsMenu = sub === 'documents'
+          ? [['open', '打开查询文档'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手']]
+          : [['open', '重新打开并带入草稿'], ['copy', '复制 SQL'], ['ai', '发送到 AI 助手'], 'sep', ['export', '导出这条历史']]
+        openCtxMenu(menuEvent, itemsMenu, async (action) => {
+          if (action === 'open') {
+            if (sub === 'documents') await wb.ctx.openDocument?.(item.session.id, item.id)
+            else await wb.ctx.historyAction?.(item.id, 'insert')
+          } else if (action === 'copy') {
+            if (sub === 'documents') await clipboardWrite(item.sql || '')
+            else await wb.ctx.historyAction?.(item.id, 'copy')
+            wb.ctx.message?.('已复制 SQL', 'success')
+          } else if (action === 'export') {
+            await wb.ctx.historyAction?.(item.id, 'export')
+          } else if (action === 'ai') {
+            if (!item.connectionId || !getConnection(item.connectionId)) throw new Error('原连接已删除，请先把 SQL 带入新查询')
+            await openAssistantWithContext({
+              kind: 'sql', connectionId: item.connectionId, prompt: '请检查这条历史 SQL，说明用途、风险和可优化之处。',
+              payload: { sql: item.sql || '', scope: 'statement', database: getConnection(item.connectionId)?.database || '' }
+            }, { mode: 'compose' })
+          }
+        })
+      }
+      row.addEventListener('contextmenu', openMenu)
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) openMenu(event)
+      })
     })
   }
   render(); host.querySelector('.wb-search').oninput = (event) => render(event.target.value.trim())

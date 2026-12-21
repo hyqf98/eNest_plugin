@@ -12,6 +12,7 @@ export function changesMarkup(changes) {
         <button type="button" class="btn primary sm" data-c="commit">提交</button>
         <button type="button" class="btn sm" data-c="revert">放弃</button>
         <button type="button" class="btn sm" data-c="sql">SQL</button>
+        <button type="button" class="btn sm" data-c="ai">问助手</button>
       </div>
       <div class="changes-list">
         ${changes.map(c => `<div class="change-item ${esc(c.status)}" data-idx="${c.idx}">
@@ -35,7 +36,7 @@ export function completionDocMarkup(lastItem, meta) {
 
 export function ddlMarkup(source) {
   return source
-    ? `${source.title ? `<div class="ddl-title">${esc(source.title)}</div>` : ''}${source.loading ? '<div class="pk-empty-state" role="status">正在读取 DDL…</div>' : source.error ? `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">无法读取 DDL</strong><p class="pk-empty-hint">${esc(source.error)}</p></div>` : `<pre class="ddl">${esc(source.ddl || '（服务器未返回定义）')}</pre>`}`
+    ? `${source.title ? `<div class="ddl-title"><span>${esc(source.title)}</span>${!source.loading && !source.error && source.ddl ? '<button type="button" class="btn sm" data-ddl-ai>发送到助手</button>' : ''}</div>` : ''}${source.loading ? '<div class="pk-empty-state" role="status">正在读取 DDL…</div>' : source.error ? `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">无法读取 DDL</strong><p class="pk-empty-hint">${esc(source.error)}</p></div>` : `<pre class="ddl">${esc(source.ddl || '（服务器未返回定义）')}</pre>`}`
     : '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">暂无 DDL</strong><p class="pk-empty-hint">在左侧树里右键表 → 查看 DDL</p></div>'
 }
 

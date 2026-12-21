@@ -13,6 +13,11 @@ export function editorMarkup() {
           <div class="current-line" data-el="curline"></div>
         </div>
         <div class="completion-popup" data-el="popup" role="listbox" aria-label="查询补全" hidden></div>
+        <div class="editor-ai-bar" data-el="aiBar" role="toolbar" aria-label="选中 SQL 的助手操作" hidden>
+          <button type="button" data-editor-ai="explain">解释</button>
+          <button type="button" data-editor-ai="optimize">优化</button>
+          <button type="button" data-editor-ai="ask">问助手</button>
+        </div>
       </div>
     `
 }

@@ -15,6 +15,8 @@ import * as pages from './pages.js'
 import * as settings from './settings.js'
 import * as transactions from './transactions.js'
 import * as inspect from './inspect.js'
+import * as taskPages from './task-pages.js'
+import { closeSideSheets } from '../../sideSheet.js'
 
 export { normalizeShortcut } from './shared.js'
 
@@ -25,6 +27,9 @@ export class DatabaseWorkbench {
     this.header = this.root.querySelector('.ide-tabbar'); this.tabList = this.root.querySelector('#workspace-tabs')
     this.pageHost = document.createElement('div'); this.pageHost.className = 'wb-page-host'; this.root.querySelector('.ide-editor-area').append(this.pageHost)
     this.pages = new Map(); this.pageRoot = document.createElement('section'); this.pageRoot.className = 'wb-page'; this.pageHost.append(this.pageRoot)
+    this.connectionSeeds = new Map()
+    this.importContexts = new Map()
+    this.tableDesignTasks = new Map()
     this.navigation = new NavigationMotion(this.root, {
       items: () => this.navigationItems(),
       onPick: (key) => {
@@ -53,7 +58,8 @@ export class DatabaseWorkbench {
   bind() {
     document.addEventListener('keydown', (event) => {
       if (event.target.matches?.('[data-key]')) return
-      if (document.querySelector('dialog[open]') || document.querySelector('#modal-root .modal') || event.target.closest?.('.ctx-menu')) return
+      if (document.querySelector('dialog[open], .db-side-sheet, .db-column-popover, #modal-root .modal') || event.target.closest?.('.ctx-menu')) return
+      if (event.key === 'Escape' && state.ui.rightOpen) { event.preventDefault(); rt.ui.closeRightTool?.(); return }
       if (event.key === 'Escape' && this.navigation.isOpen()) { event.preventDefault(); this.navigation.close(); return }
       this.handleShortcut(event)
     }, true)
@@ -68,6 +74,7 @@ export class DatabaseWorkbench {
       else if (action === 'openShell') void this.openShellAnd(null)
       else if (action === 'palette') this.openPalette()
       else if (action === 'tabs') this.openTabList()
+      else if (action === 'format') this.ctx.editor().formatDocument()
     })
     this.tabList.addEventListener('click', (event) => {
       const close = event.target.closest('[data-close-tab]')
@@ -79,9 +86,9 @@ export class DatabaseWorkbench {
       const button = event.target.closest('[role=tab]'); if (!button) return
       const tabs = getWorkspace().tabs, index = tabs.findIndex((tab) => tab.id === button.dataset.workspaceTab)
       if (event.key === 'Delete') { event.preventDefault(); void this.closeTab(button.dataset.workspaceTab); return }
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length
       if (event.altKey) { const reordered = [...tabs]; const [item] = reordered.splice(index, 1); reordered.splice(next, 0, item); moveWorkspaceTab(item.id, reordered[next + 1]?.id || null); this.renderTabs() }
       else void this.activateTab(tabs[next].id).then(() => this.tabList.querySelector('[aria-selected=true]')?.focus())
     })
@@ -103,6 +110,7 @@ export class DatabaseWorkbench {
   }
   async activateTab(id) {
     const tab = getWorkspace().tabs.find((item) => item.id === id); if (!tab) return
+    if (activeWorkspaceTab()?.id !== id) closeSideSheets()
     if (this.mode === 'quick' && !this.canPreviewTab(tab)) return this.openShellAnd(null, () => this.activateTab(tab.id))
     const sequence = this.activationSequence = (this.activationSequence || 0) + 1
     this.ctx.beforeNavigate?.(); activateWorkspaceTab(id)
@@ -115,9 +123,22 @@ export class DatabaseWorkbench {
   }
   async closeTab(id) {
     const tab = getWorkspace().tabs.find((item) => item.id === id); if (!tab) return
-    if (await this.ctx.closeTab?.(tab) === false) return
+    const existingPage = this.pages.get(id)
+    if (existingPage?.__dbBeforeClose && await existingPage.__dbBeforeClose() === false) return
+    if (['query', 'object'].includes(tab.kind)) {
+      if (await this.ctx.closeTab?.(tab) === false) return
+    } else if (state.runtime.activeQuery?.tabId === tab.id) {
+      this.ctx.message('请先取消或等待此标签的任务完成', 'warn')
+      return
+    }
+    if (activeWorkspaceTab()?.id === id) closeSideSheets()
     if (tab.kind === 'settings') { this.completionSettingsTicket = (this.completionSettingsTicket || 0) + 1; this.completionSettings?.destroy(); this.completionSettings = null; this.unbindSettingsScroll?.(); this.unbindSettingsScroll = null }
-    this.pages.get(id)?.remove(); this.pages.delete(id); removeWorkspaceTab(id)
+    const page = this.pages.get(id)
+    page?.__dbDispose?.()
+    page?.remove(); this.pages.delete(id); removeWorkspaceTab(id)
+    this.connectionSeeds.delete(id)
+    this.importContexts.delete(id)
+    this.tableDesignTasks.delete(id)
     const active = activeWorkspaceTab(); if (active) await this.activateTab(active.id); else { this.page = 'empty'; this.render() }
   }
   openQuery(session, editor) {
@@ -131,10 +152,10 @@ export class DatabaseWorkbench {
   }
   navigationItems() {
     const hint = this.mode === 'quick' ? '桌面继续' : undefined
-    // 设置入口只留状态栏齿轮、右键菜单和 Mod+, 快捷键；左栏不再重复一项
     return [
-      { key: 'connections', label: '查询控制台', hint: `${state.connections.length} 个连接`, checked: ['query', 'object', 'empty'].includes(this.page) },
-      { key: 'query', label: '返回当前查询', disabled: !this.currentQueryTab() },
+      { key: 'home', label: '工作入口' },
+      { key: 'connections', label: '连接与对象', hint: `${state.connections.length} 个连接`, checked: ['query', 'object', 'empty'].includes(this.page) },
+      { key: 'query', label: '工作标签', disabled: !this.currentQueryTab() },
       { key: 'newQuery', label: '新建查询', disabled: !state.connections.length },
       'sep',
       { key: 'history', label: '文档与历史', checked: false, hint },
@@ -165,17 +186,24 @@ export class DatabaseWorkbench {
     else this.ctx.editor().focus()
   }
   navigate(page) {
+    closeSideSheets()
     if (page === 'console' || page === 'connections') return this.showConsole(true)
     if (page === 'query') return this.showConsole(false)
+    if (page === 'home') {
+      this.ctx.beforeNavigate?.()
+      const tab = openWorkspaceTab({ kind: 'home', title: '工作入口' }, { activate: true })
+      this.page = 'home'; this.render(); this.navigation.close(false); return tab
+    }
     this.ctx.beforeNavigate?.()
     if (page === 'compare') return this.openComparison()
     if (this.mode === 'quick' && !['query', 'object'].includes(page)) return this.openShellAnd(page)
-    // 文档 / 历史 / 资源中心是右工具窗口，不占主 Tab
-    if (page === 'documents' || page === 'history') { this.ctx.openRightTool?.('library', page); return }
-    if (page === 'resources') { this.ctx.openRightTool?.('resources'); return }
-    const titles = { structure: '结构', settings: '设置' }
+    const titles = { structure: '结构', settings: '设置', documents: '查询文档', history: '查询历史', resources: '资源中心', assistant: 'AI 助手' }
     const session = this.ctx.session(), connection = this.ctx.connection()
-    const tab = openWorkspaceTab({ kind: page, title: titles[page] || page, ...(page === 'structure' ? { connectionId: connection?.id, consoleId: session?.id, database: session?.database, schema: session?.schema } : {}) }, { activate: true })
+    const tab = openWorkspaceTab({
+      kind: page,
+      title: titles[page] || page,
+      ...(page === 'structure' || page === 'resources' || page === 'assistant' ? { connectionId: connection?.id, consoleId: session?.id, database: session?.database, schema: session?.schema } : {}),
+    }, { activate: true })
     this.page = page; this.render(); this.navigation.close(false); return tab
   }
   async openShellAnd(page, run) {
@@ -199,8 +227,10 @@ export class DatabaseWorkbench {
     const transaction = session?.transactionActive ? this.transactionLabel(session) : ''
     const icon = TAB_KIND_ICON[tab.kind] || 'documents'
     const title = tab.kind === 'query' ? editor?.title || tab.title || '查询' : tab.title
-    const subtitle = tab.kind === 'settings' ? '' : [connection?.name, tab.database].filter(Boolean).join(' · ') || (tab.kind === 'object' ? '对象' : '')
-    const context = [connection?.name, tab.database, tab.schema, title].filter(Boolean).join(' / ')
+    const taskLabel = { connection: '连接配置', tableDesign: '表设计', import: '导入', history: '历史', documents: '文档', resources: '资源', assistant: '助手' }[tab.kind] || ''
+    const readOnly = tab.kind === 'query' && (connection?.readOnly || session?.origin === 'quick')
+    const subtitle = tab.kind === 'settings' ? '' : [connection?.name, tab.database, readOnly ? '只读' : ''].filter(Boolean).join(' · ') || taskLabel || (tab.kind === 'object' ? '对象' : '')
+    const context = [connection?.name, tab.database, tab.schema, readOnly ? '只读' : '', title].filter(Boolean).join(' / ')
     return { icon, title, subtitle, running, transaction, description: [context, running ? '任务执行中' : '', transaction].filter(Boolean).join(' · ') }
   }
   /** 左栏「会话」工具窗口的数据源 */
@@ -228,8 +258,11 @@ export class DatabaseWorkbench {
       const fresh = !page
       if (!page) { page = document.createElement('section'); page.className = 'wb-page'; page.id = `page-${key}`; page.setAttribute('role', 'tabpanel'); this.pages.set(key, page); this.pageHost.append(page) }
       this.pageHost.replaceChildren(page); this.pageRoot = page
-      page.classList.toggle('wb-library-page', false)
-      if (this.page === 'empty') this.renderEmpty()
+      page.classList.toggle('wb-library-page', this.page === 'history' || this.page === 'documents')
+      if (this.page === 'empty' || this.page === 'home') this.renderEmpty()
+      else if (['connection', 'tableDesign', 'import', 'assistant'].includes(this.page)) taskPages.renderTaskPage(this, active, page)
+      else if (this.page === 'history' || this.page === 'documents') { if (fresh) this.renderLibrary(this.page, page) }
+      else if (this.page === 'resources') void this.renderResources(page)
       else if (this.page === 'settings') {
         if (fresh) this.renderSettings()
         else this.renderDriverSettings()
@@ -242,7 +275,7 @@ export class DatabaseWorkbench {
   update() {
     this.renderTabs()
     if (['query', 'object'].includes(this.page)) this.renderObjectBar()
-    else if (this.page === 'empty' && this.pageRoot && this.emptyHasConnections !== (state.connections.length > 0)) this.renderEmpty()
+    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && this.emptyHasConnections !== (state.connections.length > 0)) this.renderEmpty()
     this.navigation.update()
     void this.ctx.editor().setSurface(this.mode, this.ctx.isConnected() && this.page === 'query')
   }
@@ -279,4 +312,6 @@ export class DatabaseWorkbench {
   createTableDesigner(...args) { return inspect.createTableDesigner(this, ...args) }
   openComparison(...args) { return inspect.openComparison(this, ...args) }
   renderComparison(...args) { return inspect.renderComparison(this, ...args) }
+  openConnectionTask(...args) { return taskPages.openConnectionTask(this, ...args) }
+  openImportTask(...args) { return taskPages.openImportTask(this, ...args) }
 }

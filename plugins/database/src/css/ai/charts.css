@@ -39,7 +39,8 @@
    width:100% 的子容器塌成 0 宽（echarts 零宽 init 会触发内部循环重试） */
 .dbai-surfaces a2ui-react-echart,
 .dbai-surfaces a2ui-react-mermaid,
-.dbai-surfaces a2ui-react-dbtable { display: block; width: 100%; }
+.dbai-surfaces a2ui-react-dbtable,
+.dbai-surfaces > :is(a2ui-react-askuser, a2ui-react-sqlconfirm) { display: block; width: 100%; }
 .dbai-echarts { width: 100%; height: 260px; }
 .dbai-mermaid {
   min-height: 60px;
@@ -68,17 +69,28 @@
 .dbai-chart-evicted { display: none; }
 
 /* ── A2UI surface 层（DSH 配色接管 --a2ui-* 变量）── */
-.dbai-panel {
-  --a2ui-color-primary: var(--dbai-brand);
-  --a2ui-color-on-primary: var(--dbai-on-brand);
-  --a2ui-color-surface: var(--dbai-bg-2);
-  --a2ui-color-surface-variant: var(--dbai-bg-3);
-  --a2ui-color-on-surface: var(--dbai-text);
-  --a2ui-color-on-surface-variant: var(--dbai-text-2);
-  --a2ui-color-outline: var(--dbai-border-strong);
-  --a2ui-color-outline-variant: var(--dbai-border);
-  --a2ui-color-error: var(--dbai-danger);
-  --a2ui-border-radius: var(--dbai-r-sm);
+/* 变量挂在可复用 surface 根上，不依赖助手面板容器，主区与浮层可共享同一渲染层。 */
+:is(
+  .dbai-panel,
+  .dbai-body-inner,
+  .dbai-surfaces,
+  [data-a2ui-host],
+  a2ui-react-echart,
+  a2ui-react-mermaid,
+  a2ui-react-dbtable,
+  a2ui-react-askuser,
+  a2ui-react-sqlconfirm
+) {
+  --a2ui-color-primary: var(--dbai-brand, var(--db-accent, var(--accent, #006fe6)));
+  --a2ui-color-on-primary: var(--dbai-on-brand, var(--accent-contrast, #ffffff));
+  --a2ui-color-surface: var(--dbai-bg-2, var(--surface-2, var(--surface, #ffffff)));
+  --a2ui-color-surface-variant: var(--dbai-bg-3, var(--surface, #ffffff));
+  --a2ui-color-on-surface: var(--dbai-text, var(--text, #101521));
+  --a2ui-color-on-surface-variant: var(--dbai-text-2, var(--text-2, #586276));
+  --a2ui-color-outline: var(--dbai-border-strong, var(--border-strong, #7c8698));
+  --a2ui-color-outline-variant: var(--dbai-border, var(--border, #cfd5df));
+  --a2ui-color-error: var(--dbai-danger, var(--danger, #c62d43));
+  --a2ui-border-radius: var(--dbai-r-sm, 8px);
   --a2ui-font-family: inherit;
 }
 .dbai-body-inner {
@@ -90,37 +102,64 @@
 .dbai-surfaces {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.dbai-surfaces-more {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--a2ui-color-outline-variant);
+  background: transparent;
+  color: var(--a2ui-color-on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dbai-surfaces-more:hover,
+.dbai-surfaces-more:focus-visible {
+  color: var(--a2ui-color-on-surface);
+  background: var(--dbai-hover, color-mix(in srgb, currentColor 6%, transparent));
 }
 .dbai-surfaces > * {
-  border: 1px solid var(--dbai-border);
-  border-radius: var(--dbai-r-md);
-  background: var(--dbai-bg);
-  padding: 8px;
-  overflow: hidden;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: visible;
 }
 
-/* DbTable（A2UI 自定义组件） */
-.dbai-dbtable { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.dbai-dbtable-caption { font-size: 11px; color: var(--dbai-text-3); }
-.dbai-dbtable-scroll { overflow: auto; max-height: 300px; border: 1px solid var(--dbai-border); border-radius: var(--dbai-r-sm); }
-.dbai-dbtable-table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+/* DbTable（A2UI 自定义组件）：直接落在消息底面上，只保留表格需要的滚动边界 */
+.dbai-dbtable { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dbai-dbtable-caption { font-size: 12px; color: var(--dbai-text-2); }
+.dbai-dbtable-scroll {
+  overflow: auto;
+  max-height: 360px;
+  border: 1px solid var(--dbai-border);
+  border-radius: var(--dbai-r-sm);
+  background: transparent;
+}
+.dbai-dbtable-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
 .dbai-dbtable-table th {
   position: sticky;
   top: 0;
-  background: var(--dbai-bg-3);
+  z-index: 1;
+  height: 36px;
+  background: var(--dbai-bg-2);
   color: var(--dbai-text-2);
   font-weight: 600;
   text-align: left;
-  padding: 5px 8px;
+  padding: 7px 10px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
   border-bottom: 1px solid var(--dbai-border);
 }
 .dbai-dbtable-arrow { margin-left: 3px; color: var(--dbai-brand); }
+.dbai-dbtable-table th:focus-visible { outline: 2px solid var(--dbai-brand); outline-offset: -2px; }
 .dbai-dbtable-table td {
-  padding: 4px 8px;
+  height: 36px;
+  padding: 7px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--dbai-border) 40%, transparent);
   white-space: nowrap;
   max-width: 220px;
@@ -129,7 +168,8 @@
   color: var(--dbai-text);
 }
 .dbai-dbtable-table tbody tr:hover { background: var(--dbai-hover); }
-.dbai-dbtable-foot { font-size: 10px; color: var(--dbai-text-3); }
+.dbai-dbtable-table tbody tr:last-child td { border-bottom: 0; }
+.dbai-dbtable-foot { font-size: 12px; color: var(--dbai-text-3); }
 
 /* shimmer（流式生成中的面板头部微光，弱装饰） */
 .dbai-panel .dbai-header { position: relative; }

@@ -120,7 +120,7 @@ function columnDefinition(column: DbDesignColumn, flavor: Flavor, primaryKey: st
   return sql
 }
 
-export function previewTableDesign(driver: string, design: DbTableDesign): DbDdlPreview {
+export function previewTableDesign(driver: string, design: DbTableDesign): Omit<DbDdlPreview, 'previewToken'> {
   const flavor = flavorOf(driver), table = tableName(design.table, flavor), warnings: string[] = []
   const quote = (name: string): string => identifier(name, flavor)
   let statement: string

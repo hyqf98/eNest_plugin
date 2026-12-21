@@ -12,6 +12,7 @@ import { currentSession, openCurrentQuery, operationContext, contextValid, curre
 import { fetchTablePage } from '@db/services/results.js'
 import { FILTER_OPERATORS } from '@db/constants.js'
 import { requestDialogMarkup, batchChangesMarkup, exportDialogMarkup, serverFiltersMarkup, serverFilterRowsMarkup } from '@db/app/templates/dialogs.js'
+import { openAdaptivePanel } from '@db/sideSheet.js'
 
 export function requestDialog({ title, message = '', value, preview, confirm = '确认' }) {
   return new Promise((resolve) => {
@@ -22,7 +23,9 @@ export function requestDialog({ title, message = '', value, preview, confirm = '
     modal.body.querySelector('[data-confirm]').onclick = accept
     modal.body.querySelector('[data-cancel]').onclick = modal.close
     modal.body.querySelector('[data-value]')?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); accept() } })
-    const input = modal.body.querySelector('[data-value]'); input?.focus(); input?.select()
+    const input = modal.body.querySelector('[data-value]')
+    const initial = input || modal.body.querySelector('[data-cancel]')
+    initial?.focus(); input?.select()
   })
 }
 
@@ -38,6 +41,7 @@ export function confirmBatchChanges(context, changes, preview) {
     const modal = createDialog({ title: active ? '写入当前事务' : '批量提交数据变更', className: 'db-batch-dialog', content: batchChangesMarkup({ context, counts, message, preview, active, transactional }), onClose: () => done(false) })
     modal.body.querySelector('[data-confirm]').onclick = () => { done(true); modal.close() }
     modal.body.querySelector('[data-cancel]').onclick = () => modal.close()
+    modal.body.querySelector('[data-cancel]')?.focus()
   })
 }
 
@@ -65,7 +69,7 @@ export function openExportMenu(initialScope = 'all') {
     { title: '导出为文件', formats: [['csv', 'CSV 文件'], ['tsv-file', 'TSV 文件'], ['json', 'JSON 文件'], ['sql', 'SQL INSERT 文件'], ['md', 'Markdown 文件']] },
     { title: '复制到剪贴板', formats: [['tsv-copy', '复制 TSV（Excel）'], ['json-copy', '复制 JSON'], ['sql-copy', '复制 SQL'], ['md-copy', '复制 Markdown']] }
   ]
-  const modal = createDialog({ title: '导出结果', className: 'wb-export-dialog', content: exportDialogMarkup({ remote, scopes, tableRef, hasPending, columns, exportBom: state.ui.exportBom, groups }) })
+  const modal = openAdaptivePanel({ title: '导出结果', className: 'wb-export-dialog', content: exportDialogMarkup({ remote, scopes, tableRef, hasPending, columns, exportBom: state.ui.exportBom, groups }) })
   const root = modal.body, select = root.querySelector('[data-export-scope]')
   select.value = initialScope in scopes ? initialScope : 'all'
   const update = () => {
@@ -94,11 +98,12 @@ export function openExportMenu(initialScope = 'all') {
 export function openImportWizard() {
   const context = operationContext()
   if (context.connection?.readOnly || context.surface === 'quick' || context.session?.origin === 'quick') { rt.ui.showLocalToast('此控制台只读，不能导入', 'warn'); return }
+  if (rt.workbench?.mode === 'shell' && rt.workbench.openImportTask) return rt.workbench.openImportTask(context)
   const tableRef = rt.grid?.tableRef || currentResultState()?.tableRefOverride || null
   const defaultTable = tableRef
     ? [tableRef.schema, tableRef.table].filter(Boolean).join('.')
     : ''
-  createImportWizard(rt.dom.modalRoot, {
+  return createImportWizard(rt.dom.modalRoot, {
     sessionKey: context.sessionKey,
     consoleId: context.session?.id, editorId: context.editor?.id, tabId: context.tabId,
     isCurrent: () => contextValid(context),
@@ -112,13 +117,21 @@ export function openServerFilters(tab) {
   let rows = structuredClone(tab.browse.request.filters || [])
   const names = tab.result.columns.map((col) => col.name)
   const operators = FILTER_OPERATORS
-  const modal = createDialog({ title: '服务器筛选', content: serverFiltersMarkup() })
+  const resultOpen = () => [...state.results.values()].some((result) => result.tabs?.includes(tab))
+  const modal = openAdaptivePanel({ title: '服务器筛选', className: 'wb-filter-sheet', content: serverFiltersMarkup() })
   const render = () => {
     modal.body.querySelector('[data-filters]').innerHTML = serverFilterRowsMarkup(rows, names, operators)
     modal.body.querySelectorAll('[data-prop]').forEach((input) => input.oninput = () => { let value = input.value; if (input.dataset.prop === 'value') { try { value = JSON.parse(value) } catch { /* text value */ } } rows[input.closest('[data-filter-index]').dataset.filterIndex][input.dataset.prop] = value })
     modal.body.querySelectorAll('[data-remove-filter]').forEach((button) => button.onclick = () => { rows.splice(Number(button.dataset.removeFilter), 1); render() })
   }
   modal.body.querySelector('[data-add-filter]').onclick = () => { rows.push({ column: names[0], operator: 'eq', value: '' }); render() }
-  modal.body.querySelector('[data-apply-filter]').onclick = async () => { const invalid = rows.find((row) => row.operator === 'in' && !Array.isArray(row.value)); if (invalid) { modal.body.querySelector('[data-error]').textContent = '属于列表的值需要填写 JSON 数组，例如 [1,2,3]'; return } if (await fetchTablePage(tab, { filters: rows, offset: 0 })) modal.close() }
+  modal.body.querySelector('[data-apply-filter]').onclick = async () => {
+    if (!resultOpen()) { modal.body.querySelector('[data-error]').textContent = '来源结果已关闭，请从当前结果重新打开筛选'; return }
+    const invalid = rows.find((row) => row.operator === 'in' && !Array.isArray(row.value))
+    if (invalid) { modal.body.querySelector('[data-error]').textContent = '属于列表的值需要填写 JSON 数组，例如 [1,2,3]'; return }
+    const applied = await fetchTablePage(tab, { filters: rows, offset: 0 })
+    if (!resultOpen()) { modal.close(); return }
+    if (applied) modal.close()
+  }
   render()
 }

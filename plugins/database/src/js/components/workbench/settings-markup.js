@@ -4,17 +4,18 @@ import { svgIcon } from '@db/icons.js'
 import { DATABASE_SETTINGS_SECTIONS, SHORTCUT_GROUPS } from '../../constants.js'
 import { helpDisclosure } from '../../helpDisclosure.js'
 
-export function settingsMarkup({ ui, followShellTheme }) {
+export function settingsMarkup({ ui, appearance = {} }) {
   return `<div class="wb-prefs-stack">
     <header class="db-settings-header">
       <h1>数据库设置</h1>
-      <select class="db-settings-index" aria-label="设置分区" data-settings-index>${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => `<option value="${id}">${title}</option>`).join('')}</select>
+      <nav class="db-settings-tabs" role="tablist" aria-label="设置分区" data-settings-tabs>${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => `<button type="button" role="tab" data-settings-tab="${id}" aria-selected="false" title="${title}">${title}</button>`).join('')}</nav>
       <button type="button" class="btn icon" data-back title="返回查询" aria-label="返回查询">${svgIcon('back')}</button>
     </header>
       <section class="wb-settings-section wb-prefs-card" id="settings-appearance">
-        <header class="wb-prefs-cardhead"><h2>界面主题</h2></header>
-        <div data-paper-choices></div>
-        <div class="wb-prefs-row"><span>自动明暗</span><label class="wb-setting-check"><input type="checkbox" data-follow-theme ${followShellTheme ? 'checked' : ''}> 跟随 eNest（关闭时跟随系统）</label></div>
+        <header class="wb-prefs-cardhead"><h2>外观</h2></header>
+        <div class="db-appearance-follow"><span class="db-appearance-swatch" aria-hidden="true"></span><div><strong>跟随 eNest</strong><p>浅色、深色和强调色由 eNest 统一管理。数据库插件不再单独保存纸面主题，玻璃、动效和对比度也会跟随宿主与系统偏好。</p></div><span class="db-appearance-badge">当前生效</span></div>
+        <div class="wb-prefs-row"><span>当前宿主外观</span><div class="db-appearance-statuses"><span>${esc(appearance.mode || '浅色')}</span><span>${esc(appearance.accent || '宿主强调色')}</span><span>${esc(appearance.motion || '正常动态')}</span><span>${esc(appearance.transparency || '明显玻璃')}</span><span>${esc(appearance.contrast || '标准对比')}</span></div></div>
+        <div class="wb-prefs-row"><span>显示底部状态栏</span><label class="wb-setting-check"><input type="checkbox" data-pref="statusBarVisible" ${ui.statusBarVisible !== false ? 'checked' : ''}> 连接、事务、运行状态与返回上限</label></div>
       </section>
       <section class="wb-settings-section wb-prefs-card" id="settings-editor">
         <header class="wb-prefs-cardhead"><h2>编辑器与查询</h2></header>

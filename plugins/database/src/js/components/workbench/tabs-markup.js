@@ -2,11 +2,19 @@
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { svg as navIcon } from '../../icons.js'
 
+/** 数据库对象 / SQL 执行的工作 Tab（query、object、structure）与纯菜单功能页 Tab 区分。 */
+const isWorkTab = (kind) => kind === 'query' || kind === 'object' || kind === 'structure'
+
 export function tabsMarkup({ tabs, activeId, focusableId }) {
+  let previousGroup = null
   return tabs.map((tab) => {
       const summary = tab.summary
       const running = summary.running
-      return `<div class="wb-tab ${activeId === tab.id ? 'active' : ''}" draggable="true" data-workspace-tab="${esc(tab.id)}"><button type="button" role="tab" id="tab-${esc(tab.id)}" aria-selected="${activeId === tab.id}" aria-controls="${['query', 'object'].includes(tab.kind) ? 'query-surface' : `page-${esc(tab.id)}`}" tabindex="${focusableId === tab.id ? '0' : '-1'}" data-workspace-tab="${esc(tab.id)}" title="${esc(summary.description)}"><span class="wb-tab-icon ${running ? 'running' : ''}">${navIcon(running ? 'running' : summary.icon)}</span><span class="wb-tab-title">${esc(summary.title)}</span><span class="wb-tab-sub">${esc(summary.subtitle)}</span>${summary.transaction ? '<span class="wb-tab-transaction" aria-label="事务中"></span>' : ''}</button><button type="button" class="wb-tab-close" data-close-tab="${esc(tab.id)}" aria-label="关闭 ${esc(summary.title)}" title="关闭标签">×</button></div>`
+      const work = isWorkTab(tab.kind)
+      const group = work ? 'work' : 'menu'
+      const separator = previousGroup !== null && previousGroup !== group ? '<span class="wb-tab-sep" aria-hidden="true"></span>' : ''
+      previousGroup = group
+      return `${separator}<div class="wb-tab ${work ? 'wb-tab--work' : 'wb-tab--menu'} ${activeId === tab.id ? 'active' : ''}" draggable="true" data-workspace-tab="${esc(tab.id)}"><button type="button" role="tab" id="tab-${esc(tab.id)}" aria-selected="${activeId === tab.id}" aria-controls="${['query', 'object'].includes(tab.kind) ? 'query-surface' : `page-${esc(tab.id)}`}" tabindex="${focusableId === tab.id ? '0' : '-1'}" data-workspace-tab="${esc(tab.id)}" title="${esc(summary.description)}"><span class="wb-tab-icon ${running ? 'running' : ''}">${navIcon(running ? 'running' : summary.icon)}</span><span class="wb-tab-text"><span class="wb-tab-title">${esc(summary.title)}</span>${work ? `<span class="wb-tab-sub">${esc(summary.subtitle)}</span>` : ''}</span>${summary.transaction ? '<span class="wb-tab-transaction" aria-label="事务中"></span>' : ''}</button><button type="button" class="wb-tab-close" data-close-tab="${esc(tab.id)}" aria-label="关闭 ${esc(summary.title)}" title="关闭标签">×</button></div>`
     }).join('')
 }
 

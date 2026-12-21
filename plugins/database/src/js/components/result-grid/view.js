@@ -4,6 +4,7 @@
  */
 
 import { hasBufferedValues } from './model.js'
+import { resolveResultView } from '../result-views/registry.js'
 
 /** 排序比较：NULL 最小，数字/日期可比则数值比较，否则字符串本地化比较 */
 export function cmpRows(grid, ci) {
@@ -62,11 +63,23 @@ export function filterLoaded(grid, column, text) {
   grid._applyView({ resetScroll: true })
 }
 
-export function setViewOptions(grid, { readOnly, serverPage, pageSize }) {
+export function setViewOptions(grid, { readOnly, serverPage, pageSize, viewContext }) {
+  if (viewContext && typeof viewContext === 'object') {
+    grid.viewContext = { ...(grid.viewContext || {}), ...viewContext }
+  }
   grid.readOnly = !!readOnly
   grid.serverPage = serverPage
   grid.pageSize = serverPage ? Math.max(1, grid.rows.length) : Math.max(1, Number(pageSize) || 200)
   if (serverPage) grid.filters = {}
+  const resolvedView = resolveResultView({
+    result: grid.data,
+    columns: grid.columns,
+    rows: grid.rows,
+    viewContext: grid.viewContext || {}
+  })
+  grid._setResultView(resolvedView)
+  grid._refreshEditable()
+  grid._syncResultDomMode()
   grid._renderHead()
   grid._applyView()
 }
@@ -95,6 +108,10 @@ export function applyView(grid, { resetScroll = false } = {}) {
   if (grid.page < 0) grid.page = 0
   const start = grid.page * grid.pageSize
   grid.viewIdxs = idxs.slice(start, start + grid.pageSize).concat(grid.insertedRows.map((r) => r._idx))
+  if (grid.viewId !== 'table') {
+    grid._syncSemanticView()
+    return
+  }
   if (resetScroll) grid.el.viewport.scrollTop = 0
   grid._renderRows()
 }

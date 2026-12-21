@@ -18,11 +18,11 @@ export function observeEmptyMarkup(title, desc, actions = []) {
 }
 
 export function objectStructureMarkup(policy) {
-  return `<div class="wb-structure-toolbar">${policy.design ? '<button class="btn" data-create-table>设计新表</button>' : ''}</div><section data-definition></section>`
+  return `<section data-definition></section>`
 }
 
 export function structureMarkup() {
-  return `<div class="wb-page-title"><h1>结构与关系</h1><button class="btn" data-create-table>设计新表</button></div><div class="wb-structure-layout"><aside data-objects><div class="wb-empty">读取对象…</div></aside><section data-definition><div class="wb-empty">未选择对象</div></section></div>`
+  return `<div class="wb-page-title"><h1>结构与关系</h1></div><div class="wb-structure-layout"><aside data-objects><div class="wb-empty">读取对象…</div></aside><section data-definition><div class="wb-empty">未选择对象</div></section></div>`
 }
 
 export function structureObjectsMarkup(objects) {
@@ -54,7 +54,19 @@ export function keyDefinitionMarkup({ table, metadata, ttl }) {
 }
 
 export function tableDefinitionMarkup(table, detail) {
-  return `<div class="wb-section-heading"><h2>${esc(table)}</h2><button class="btn" data-browse>打开数据</button><button class="btn" data-design>表设计</button><button class="btn icon" data-ddl title="在编辑器打开 DDL" aria-label="在编辑器打开 DDL">${svgIcon('edit')}</button></div><h3>字段</h3>${tableHtml([{ name: '名称' }, { name: '类型' }, { name: '可空' }, { name: '默认值' }, { name: '主键' }], (detail.columns || []).map((col) => [col.name, col.dataType || col.type, col.nullable === undefined ? '未知' : col.nullable ? '是' : '否', col.defaultValue ?? col.default, col.primaryKey || col.pk ? 'PK' : '']))}<h3>索引</h3>${tableHtml([{ name: '名称' }, { name: '列' }, { name: '唯一' }], (detail.indexes || []).map((index) => [index.name, index.columns, index.unique ? '是' : '否']), '当前对象没有返回索引信息')}<h3>关系图</h3><div class="wb-er"><article><strong>${esc(table)}</strong>${(detail.columns || []).map((col) => `<div>${col.primaryKey || col.pk ? 'PK · ' : ''}${esc(col.name)}<small>${esc(col.dataType || col.type)}</small></div>`).join('')}</article>${(detail.foreignKeys || []).map((fk) => `<div class="wb-er-edge"><span>${esc((fk.columns || []).join(', '))} → ${esc((fk.referencedColumns || []).join(', '))}</span><span class="wb-er-line"></span></div><article><strong>${esc(fk.referencedTable || fk.targetTable || '引用表')}</strong><p>${esc(fk.name || '外键关系')}</p></article>`).join('')}</div>${!detail.foreignKeys?.length ? '<p class="muted">没有返回外键关系；不会按字段名称推测关系。</p>' : ''}`
+  const columns = detail.columns || []
+  const indexes = detail.indexes || []
+  const foreignKeys = detail.foreignKeys || []
+  const columnRows = columns.map((col, index) => {
+    const primary = Boolean(col.primaryKey || col.pk)
+    const nullable = col.nullable === true
+    const type = col.dataType || col.type || '未知类型'
+    const note = [col.comment || col.description || '', col.defaultValue ?? col.default ? `默认 ${col.defaultValue ?? col.default}` : ''].filter(Boolean).join(' · ')
+    return `<tr class="db-field-row" tabindex="0" data-field-index="${index}" data-field-name="${esc(col.name)}" data-field-type="${esc(type)}" data-field-nullable="${nullable}" data-field-primary="${primary}" data-field-note="${esc(note)}" aria-label="字段 ${esc(col.name)}"><td><span class="db-field-name">${primary ? `<span class="db-field-key">${navIcon('key')}</span>` : ''}${esc(col.name)}</span></td><td><span class="db-field-type">${esc(type)}</span></td><td><span class="db-field-constraint ${primary ? 'key' : nullable ? 'nullable' : ''}">${primary ? '主键' : nullable ? '可空' : '非空'}</span></td><td title="${esc(note)}">${esc(note || '—')}</td></tr>`
+  }).join('')
+  const indexRows = indexes.map((index, idx) => `<div class="db-index-row" tabindex="0" role="button" data-index="${idx}" data-index-name="${esc(index.name || '')}" data-index-definition="${esc(`${index.unique ? 'UNIQUE ' : ''}INDEX (${Array.isArray(index.columns) ? index.columns.join(', ') : index.columns || ''})`)}"><strong>${esc(index.name || `索引 ${idx + 1}`)}</strong><span>${esc(Array.isArray(index.columns) ? index.columns.join(', ') : index.columns || '')}${index.unique ? ' · 唯一' : ''}</span></div>`).join('')
+  const relations = foreignKeys.map((fk, idx) => `<div class="db-relation-row" tabindex="0" role="button" data-relation="${idx}" data-target="${esc(fk.referencedTable || fk.targetTable || '引用表')}" data-source-columns="${esc((fk.columns || []).join(', '))}" data-target-columns="${esc((fk.referencedColumns || []).join(', '))}"><strong>${esc(fk.referencedTable || fk.targetTable || '引用表')}</strong><span>${esc((fk.columns || []).join(', '))} → ${esc((fk.referencedColumns || []).join(', '))}</span></div>`).join('')
+  return `<div class="db-structure-head"><div class="db-structure-title"><span class="db-structure-icon">${navIcon('table')}</span><div><h2>${esc(table)}</h2><p>${columns.length} 个字段 · ${indexes.length} 项索引${foreignKeys.length ? ` · ${foreignKeys.length} 个外键` : ''}</p></div></div></div><div class="db-structure-grid"><section class="db-field-section"><div class="db-section-head"><h3>字段</h3><span class="db-section-count">${columns.length}</span></div><div class="db-field-table-wrap"><table class="db-field-table"><colgroup><col style="width:32%"><col style="width:24%"><col style="width:16%"><col style="width:28%"></colgroup><thead><tr><th>字段名</th><th>类型</th><th>约束</th><th>说明</th></tr></thead><tbody>${columnRows || '<tr><td colspan="4">当前对象没有返回字段信息</td></tr>'}</tbody></table></div><details class="db-constraints-section"><summary><span><strong>索引与约束</strong><small>${indexes.length} 项</small></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-index-list">${indexRows || '<p class="muted">当前对象没有返回索引信息</p>'}</div></details><details class="db-constraints-section db-relations-section"><summary><span><strong>关系</strong><small>${foreignKeys.length} 项</small></span><span class="db-disclosure-icon">${navIcon('chevron')}</span></summary><div class="db-relation-list">${relations || '<p class="muted">没有返回外键关系</p>'}</div></details></section></div>`
 }
 
 export function definitionTagsMarkup(tags) {

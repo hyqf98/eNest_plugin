@@ -6,7 +6,7 @@
 import { ICON } from '../../icons.js'
 import { connectionGroupsMarkup, sessionsMarkup, driversMarkup, searchResultsMarkup, connectionMarkup, treeStateMarkup, treeRowMarkup } from './templates.js'
 import { CONNECTION_GROUP_ORDER, OBJECT_TYPES } from '../../constants.js'
-import { state, getConnection, setUiPref } from '../../store.js'
+import { state, getConnection, getConnectionGroup, setUiPref } from '../../store.js'
 import { driverDescriptor } from '../../driverDirectory.js'
 import { toast } from '../../api.js'
 import { navIconSafe, rootKey, driverMeta } from './treeModel.js'
@@ -22,7 +22,7 @@ export function renderTree(panel) {
   const focus = focused?.dataset.focusKey || (focusedConnection ? rootKey(focusedConnection) : null)
   const scrollTop = panel.el.list.scrollTop || (!panel.restoredScroll ? Number(state.ui.treeScroll) || 0 : 0)
   const query = panel.surface === 'quick' ? '' : panel.el.search.value.trim().toLocaleLowerCase()
-  // 分组固定顺序：收藏 → 开发 → 预发 → 生产 → 测试 → 其它；未列出的 env 按名称排在最后
+  // 自定义分组优先，其后是收藏 → 开发 → 预发 → 生产 → 测试 → 其它。
   const groupOrder = CONNECTION_GROUP_ORDER
   const groups = new Map()
   // Number(undefined) 是 NaN 会让比较器整体失效，收藏优先要用 !! 转布尔
@@ -30,16 +30,32 @@ export function renderTree(panel) {
     const matches = `${conn.name} ${conn.host || ''} ${conn.database || ''} ${conn.driver} ${conn.fileLabel || ''}`.toLocaleLowerCase().includes(query)
     // 远程搜索已命中对象时，连接本身不再按名称过滤（否则连接列表会整体消失，树只剩结果组）
     if (query && !matches && !panel.search?.items?.length && !panel._subtreeMatches(rootKey(conn.id), query)) continue
-    const group = conn.favorite ? 'favorite' : conn.env || 'default'
+    const group = conn.groupId && getConnectionGroup(conn.groupId)
+      ? `custom:${conn.groupId}`
+      : conn.favorite ? 'favorite' : conn.env || 'default'
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group).push({ conn, matches })
   }
-  const orderedGroups = [...groups].sort(([a], [b]) => { const ia = groupOrder.indexOf(a), ib = groupOrder.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b) })
+  const orderedGroups = [...groups].sort(([a], [b]) => {
+    const customA = a.startsWith('custom:'), customB = b.startsWith('custom:')
+    if (customA !== customB) return customA ? -1 : 1
+    if (customA && customB) {
+      const indexA = state.connectionGroups.findIndex((group) => group.id === a.slice(7))
+      const indexB = state.connectionGroups.findIndex((group) => group.id === b.slice(7))
+      return indexA - indexB
+    }
+    const ia = groupOrder.indexOf(a), ib = groupOrder.indexOf(b)
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
+  })
   panel.el.list.innerHTML = connectionGroupsMarkup({
     searchHtml: panel._renderSearchResults() || '', searchQuery: panel.search?.query,
     connectionCount: state.connections.length,
+    collapsedGroups: new Set(state.ui.collapsedGroups || []),
     groups: orderedGroups.map(([group, conns]) => ({
-      group, connectionsHtml: conns.map(({ conn, matches }) => panel._renderConnection(conn, matches ? '' : query)).join('')
+      group,
+      groupId: group.startsWith('custom:') ? group.slice(7) : '',
+      groupLabel: group.startsWith('custom:') ? getConnectionGroup(group.slice(7))?.name || '未命名分组' : '',
+      connectionsHtml: conns.map(({ conn, matches }) => panel._renderConnection(conn, matches ? '' : query)).join('')
     }))
   })
   // 搜索命中节点注册进 nodes，双击 / 右键 / _openObject 才能解析
@@ -155,6 +171,14 @@ export function onKeydown(panel, event) {
     event.preventDefault()
     panel._connectionMenu(item.dataset.selectConnection, panel._menuAnchor(item))
     return
+  }
+  if (item.dataset.nodeKey && (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) {
+    const node = panel.nodes.get(item.dataset.nodeKey)
+    if (node) {
+      event.preventDefault()
+      panel.h.onTreeContext?.(node, getConnection(node.connectionId), panel._menuAnchor(item))
+      return
+    }
   }
   const items = [...panel.el.list.querySelectorAll('[role=treeitem]')], index = items.indexOf(item), key = item.dataset.focusKey
   let next

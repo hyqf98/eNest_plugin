@@ -21,9 +21,40 @@
   background: var(--wb-prefs-canvas, var(--bg));
 }
 .app .db-settings-header h1 { flex: 1; min-inline-size: 0; margin: 0; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.db-settings-header .db-settings-index { display: none; max-inline-size: 42%; }
-.app:is([data-nav-compact=true], [data-nav-collapsed=true]) .db-settings-header .db-settings-index { display: block; }
-.db-settings-header [data-back] { flex: none; }
+/* 分区切换 Tab 条：宽屏显示，窄屏可横向滚动；始终与当前分区高亮同步 */
+.db-settings-header .db-settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: 2px;
+}
+.db-settings-header .db-settings-tabs::-webkit-scrollbar { display: none; }
+.db-settings-header [data-settings-tab] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--db-type-control);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.db-settings-header [data-settings-tab]:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--text); }
+.db-settings-header [data-settings-tab].active { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); font-weight: 600; }
+.db-settings-header [data-settings-tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 宽屏用左侧分类目录切换，返回键只在收起侧栏时出现。 */
+.db-settings-header [data-back] { flex: none; display: none; }
+.app:is([data-nav-compact=true], [data-nav-collapsed=true]) .db-settings-header [data-back] { display: inline-flex; }
 
 .db-settings-page .wb-settings-section { min-inline-size: 0; }
 .db-settings-page .db-prefs-control { inline-size: min(100%, var(--wb-prefs-field, 252px)); min-inline-size: 0; }
@@ -35,7 +66,6 @@
 .db-settings-empty { margin: 0; color: var(--text-2); }
 .wb-setting-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .wb-setting-check input { flex: none; margin: 0; }
-.db-settings-page [data-paper-choices] { margin-block-end: 6px; }
 
 .wb-shortcuts { display: grid; gap: var(--wb-prefs-gap, 12px); }
 .db-shortcut-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -56,7 +86,7 @@
 .db-provider-copy small { display: block; margin-block-start: 2px; font-size: .92em; }
 .db-provider-default { margin-inline-start: 4px; font-size: .85em; color: var(--accent); }
 .db-provider-actions { display: flex; flex-wrap: wrap; gap: 3px; }
-:root[data-paper] .db-provider-actions [data-ai-remove] { color: var(--danger); }
+.db-provider-actions [data-ai-remove] { color: var(--danger); }
 
 .wb-dialog.db-provider-dialog {
   --wb-prefs-label: minmax(108px, 29%);
@@ -78,5 +108,5 @@
   .app .db-settings-header h1 { font-size: 16px; }
   .db-settings-header { gap: 5px; }
   .db-settings-header [data-back] { padding-inline: 6px; }
-  .db-settings-header .db-settings-index { max-inline-size: 43%; }
+  .db-settings-header [data-settings-tab] { padding-inline: 8px; font-size: calc(var(--db-type-control) * .94); }
 }
