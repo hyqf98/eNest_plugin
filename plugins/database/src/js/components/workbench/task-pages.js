@@ -3,6 +3,7 @@
  * 页面只在第一次激活时挂载；切到其他标签时保留原 DOM，关闭标签时释放运行时上下文。
  */
 import { openWorkspaceTab } from '../../workspaceState.js'
+import { mountSyncPage } from './sync-page.js'
 import { getConnection } from '../../store.js'
 import { mountConnectionForm } from '../../app/connection-form.js'
 import { mountTableDesigner } from '../../tableDesigner.js'
@@ -99,6 +100,11 @@ export function renderTaskPage(wb, tab, page) {
       onClose: () => { void wb.closeTab(tab.id) },
     })
     page.__dbDispose = controller.dispose || controller.close
+    page.__dbBeforeClose = controller.beforeClose
+    page.classList.add('db-task-mounted')
+  } else if (tab.kind === 'sync') {
+    const controller = mountSyncPage(page, { seed: tab.syncSeed || {}, onClose: () => { void wb.closeTab(tab.id) } })
+    page.__dbDispose = controller.dispose
     page.__dbBeforeClose = controller.beforeClose
     page.classList.add('db-task-mounted')
   } else if (tab.kind === 'import') {
