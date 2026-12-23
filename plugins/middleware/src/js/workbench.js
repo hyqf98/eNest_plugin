@@ -9,11 +9,12 @@ import api from './api.js'
 import { logError, errorText } from '@enest/plugin-kit/log'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
-import { renderAll, closeTaskTab, disposePanels, openSettings } from './tabs.js'
+import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow } from './tabs.js'
 import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation } from './tree.js'
 import { mountPaper, watchPaperChanges, applyPaper, normalizePaper } from './paper-theme.js'
 import { refreshDrivers } from './extensions.js'
 import { applyMode, currentMode } from './mode.js'
+import { createMiddlewareAssistant, togglePanel, disposeAssistant } from './ai/index.mjs'
 
 let booted = false
 const registry = commands
@@ -82,12 +83,16 @@ async function boot() {
 
   makeCommands()
   bindKeys()
+  watchTabsOverflow()
   api.onModeChange((next) => {
     applyMode(next)
     renderAll()
   })
 
   applyTreeWidth(currentMode()) // store.load() 之前那次用的还是默认宽度，这里以恢复后的 ui.treeWidth 重算
+  // AI 助手：先装配（不加载面板），竖条「助手」格第一次点开时才加载面板模块
+  createMiddlewareAssistant()
+  document.getElementById('mw-ai-rail')?.addEventListener('click', () => { void togglePanel().catch(error => api.toast('AI 助手加载失败：' + (error?.message || error), 'error')) })
   renderAll()
 
   void api.setTitle('中间件控制台').catch(() => {})
@@ -107,6 +112,7 @@ async function boot() {
     document.removeEventListener('mw-drivers-changed', renderAll)
     disposeNavigation()
     disposePanels()
+    disposeAssistant()
     try {
       void store.flush()
     } catch { /* ignore */ }

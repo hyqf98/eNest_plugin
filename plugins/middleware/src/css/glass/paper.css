@@ -5,13 +5,16 @@
 /* ── 纸面主题：保留纸面观感，只沿用几何 ───────────────────── */
 
 /* 纸面主题自带完整配色与材质，这里只把卡片间距、圆角、层级接过来。 */
-:root[data-paper] #root:has(> .app),
-:root[data-paper] #root:has(> .app)::before,
-:root[data-paper] #root:has(> .app)::after {
-  background: transparent;
+:root[data-paper] .app {
+  background: var(--bg);
+  gap: var(--wb-frame-gap, 10px);
+  padding: var(--wb-frame-gap, 10px);
+}
+:root[data-paper] .app::before,
+:root[data-paper] .app::after {
   content: none;
 }
-:root[data-paper] .app > .mw-frame > :is(.mw-side, .content) {
+:root[data-paper] .app :is(.mw-rail, .mw-side) {
   background: var(--surface);
   border: 1px solid var(--wb-rule, var(--border));
   border-radius: var(--wb-card-radius);
@@ -19,18 +22,18 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-:root[data-paper] .app > .mw-frame > .content {
+:root[data-paper] .app :is(.conn-tabs, .page-host, .mw-statusbar) {
+  background: var(--surface);
+  border: 1px solid var(--wb-rule, var(--border));
+  border-radius: var(--wb-card-radius);
+  box-shadow: var(--wb-card-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root[data-paper] .content.is-idle .page-host {
   background: transparent;
   border: 0;
   box-shadow: none;
-}
-:root[data-paper] :is(.conn-tabs, .subnav, .page-host) {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius);
-  box-shadow: var(--wb-card-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 :root[data-paper] .tree-item.on {
   color: var(--accent);
@@ -43,10 +46,13 @@
   border-color: transparent;
   box-shadow: none;
 }
-:root[data-paper] .subnav button.on {
+:root[data-paper] .conn-tab.on::before { content: none; }
+:root[data-paper] .conn-tab.on .conn-tab-icon { color: var(--accent); background: transparent; border-color: transparent; }
+:root[data-paper] .subnav-segmented { background: var(--surface-2); box-shadow: none; }
+:root[data-paper] .subnav-segmented button.on {
   color: var(--accent);
   background: var(--wb-selection, var(--accent-soft));
-  border-color: transparent;
+  box-shadow: none;
 }
 :root[data-paper] .wb-toolrail-button:is(.active, [aria-pressed="true"], [aria-current="page"]) {
   color: var(--accent);

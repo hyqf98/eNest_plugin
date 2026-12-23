@@ -14,6 +14,10 @@ import { closeNavigation } from './navigation.js'
 import { showConnectionMenu } from './menu.js'
 import { createTreeGroup, createTreeHeader, createTreeItem } from './templates.js'
 
+/** 刚被用户展开的分组 kind：下一次重绘给组内的连接行播一次 180ms 淡入上移，画完即清。
+ *  放模块级是因为 renderTree() 重绘是一次全新调用，函数内的局部变量带不过去。 */
+let expandingGroup = null
+
 export function renderTree() {
   const root = document.getElementById('tree')
   if (!root) return
@@ -53,7 +57,9 @@ export function renderTree() {
     const { group, label } = createTreeGroup(kind, kindLabel(kind), conns.length, collapsed)
     label.addEventListener('click', () => {
       const list = store.ui.collapsedGroups ?? []
-      store.setUi('collapsedGroups', list.includes(kind) ? list.filter((k) => k !== kind) : [...list, kind])
+      const willOpen = list.includes(kind)
+      store.setUi('collapsedGroups', willOpen ? list.filter((k) => k !== kind) : [...list, kind])
+      expandingGroup = willOpen ? kind : null
       renderTree()
       root.querySelector(`[data-connection-group="${CSS.escape(kind)}"]`)?.focus()
     })
@@ -61,11 +67,19 @@ export function renderTree() {
 
     if (!collapsed) {
       for (const conn of conns) {
-        group.appendChild(renderTreeItem(conn))
+        const item = renderTreeItem(conn)
+        if (expandingGroup === kind) {
+          item.classList.add('mw-tree-enter')
+          // animationend 摘类；兜底一个定时器，减少动态效果下动画时长被压到 0.01ms 时事件不一定派发
+          item.addEventListener('animationend', () => item.classList.remove('mw-tree-enter'), { once: true })
+          setTimeout(() => item.classList.remove('mw-tree-enter'), 400)
+        }
+        group.appendChild(item)
       }
     }
     scroll.appendChild(group)
   }
+  expandingGroup = null
 
   if (!scroll.childElementCount) {
     const issue = driverCatalogIssue()

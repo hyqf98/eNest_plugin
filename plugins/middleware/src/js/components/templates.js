@@ -5,27 +5,40 @@ import { escapeHtml } from '@enest/plugin-kit/workbench'
 
 import { el, emptyState } from './dom.js'
 
+/* 每列的最小可读宽度：表格按比例自适应容器，容器窄到让某列低于这个值时才横向滚动 */
+const MIN_COL_WIDTH = 72
+
+/* 描述符给的列宽（像素或百分比）在这里只当「比例提示」，不当死值：
+   以前 <col> 直接写像素、min-width 写总和，1106 宽的容器放 1184 宽的表，底部常驻一条横向滚动条。
+   现在按比例算百分比写进 <col>，表格 width:100% 自适应；min-width 只保证每列不低于 MIN_COL_WIDTH。 */
+function columnWeights(columns, hasRowContext) {
+  const weights = columns.map(column => {
+    const text = String(column.width ?? '')
+    const px = text.endsWith('%') ? (column.mono ? 240 : 160) : parseInt(text, 10)
+    return Math.max(MIN_COL_WIDTH, px || (column.mono ? 240 : 150))
+  })
+  if (hasRowContext) weights.push(44)
+  return weights
+}
+
 export function createGridElements(columns, hasRowContext, emptyText) {
   const tbody = el('tbody')
-  const widths = columns.map(column => Math.max(72, (String(column.width).endsWith('%') ? (column.mono ? 240 : 160) : parseInt(column.width, 10)) || (column.mono ? 240 : 150)))
-  if (hasRowContext) widths.push(44)
+  const weights = columnWeights(columns, hasRowContext)
+  const total = weights.reduce((sum, w) => sum + w, 0) || 1
   const table = el('table', { class: 'grid' }, [
-    el('colgroup', {}, widths.map(width => {
+    el('colgroup', {}, weights.map(weight => {
       const col = el('col')
-      col.style.width = `${width}px`
+      col.style.width = `${(weight / total * 100).toFixed(3)}%`
       return col
     })),
     el('thead', {}, [el('tr', {}, [
-      ...columns.map(c => {
-        const th = el('th', { class: c.num ? 'num' : '' }, c.title)
-        if (c.width) th.style.width = c.width
-        return th
-      }),
-      ...(hasRowContext ? [el('th', { class: 'grid-actions-heading', 'aria-label': '行操作' })] : []),
+      ...columns.map(c => el('th', { class: c.num ? 'num' : '' }, c.title)),
+      ...(hasRowContext ? [el('th', { class: 'grid-actions-heading', 'aria-label': '行操作' })] : [])
     ])]),
     tbody
   ])
-  table.style.minWidth = `${widths.reduce((sum, width) => sum + width, 0)}px`
+  // 容器比「每列都缩到下限」还窄时才滚动
+  table.style.minWidth = `${columns.length * MIN_COL_WIDTH + (hasRowContext ? 44 : 0)}px`
   const scroll = el('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': '数据列表，可左右滚动' }, [table])
   const placeholderNode = emptyState(emptyText)
   const wrap = el('div', { class: 'mw-grid-region' }, [scroll, placeholderNode])

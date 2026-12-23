@@ -4,6 +4,7 @@
  */
 import { escapeHtml } from '@enest/plugin-kit/workbench'
 import { el } from './el.js'
+import { svgFilled } from '../icons.js'
 
 export { escapeHtml, el }
 
@@ -42,8 +43,13 @@ export function overviewNotes(overview) {
   ])
 }
 
-export function emptyState(title, { hint, action, ...attrs } = {}) {
+/**
+ * 空态卡：图标块（可选）+ 标题 + 说明 + 按钮，垂直堆叠并整体居中。
+ * icon 传实心图标名（见 icons.js 的 ICON_FILLED）；不传则不出图标块。
+ */
+export function emptyState(title, { hint, action, icon, ...attrs } = {}) {
   return el('div', { class: 'pk-empty-state', role: action ? undefined : 'status', ...attrs }, [
+    icon ? el('div', { class: 'mw-empty-icon', 'aria-hidden': 'true', html: svgFilled(icon) }) : null,
     el('p', { class: 'pk-empty-title' }, title),
     hint ? el('p', { class: 'pk-empty-hint' }, hint) : null,
     action

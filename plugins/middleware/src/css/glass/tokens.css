@@ -1,6 +1,7 @@
 /*
  * glass/tokens.css — 令牌与深色/高对比/不透明降级。
  * 由 glass.css 聚合，级联顺序不可调换。
+ * 材质数值与数据库插件玻璃外壳同一套：卡片 46% 透、边框用文字色 9%、三层光（斜向反光 / 上亮下暗内描边 / 左上边缘高光）。
  */
 /* ── 令牌 ─────────────────────────────────────────────────── */
 
@@ -9,12 +10,20 @@
   --mw-glass-mono: var(--wb-mono-font, "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace);
   --mw-accent: var(--accent, #1a1f2e);
   --mw-accent-ink: color-mix(in srgb, var(--mw-accent) 82%, var(--text, #101521));
+  /* 主操作色：给「新建 / 发送」这类主动作按钮用的带颜色的强调色。
+     不从 --accent 派生：宿主把 --accent 注入成近黑色，实心一块就是黑块。
+     取蓝色一档，和 SSH 首页卡片默认色同一个蓝，冷色在暖画布上一眼能看到。
+     浅色模式墨色加深保证白底可读，深色模式墨色提亮。 */
+  --mw-brand: #4f86f5;
+  --mw-brand-ink: light-dark(#1d4fbf, #b7ceff);
   --mw-glass-line: color-mix(in srgb, var(--text, #101521) 9%, transparent);
   --mw-glass-line-strong: color-mix(in srgb, var(--text, #101521) 17%, transparent);
-  --mw-glass-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
-  --mw-glass-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  /* 主卡 46% 透：环境光能透上来才有玻璃的层次；次级卡 34%；悬停 / 弹窗底 90% */
+  --mw-glass-1: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+  --mw-glass-2: color-mix(in srgb, var(--surface, #ffffff) 34%, transparent);
   --mw-glass-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
-  --mw-glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+  /* 边框用文字色 9%：用白色 80% 在暖底上看不见 */
+  --mw-glass-border: color-mix(in srgb, var(--text, #101521) 9%, transparent);
   --mw-glass-shadow:
     0 10px 28px color-mix(in srgb, var(--text, #101521) 9%, transparent),
     0 2px 6px color-mix(in srgb, var(--text, #101521) 4%, transparent),
@@ -22,6 +31,12 @@
   --mw-glass-soft:
     0 8px 22px color-mix(in srgb, var(--text, #101521) 7%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  /* 三层光：① 左上斜向反光（光源方向最亮）② 上亮下暗两段内描边 ③ 左上角一道更亮的边缘高光 */
+  --mw-glass-highlight:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.18) 22%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(315deg, rgba(255, 255, 255, 0.14) 0%, transparent 30%);
+  --mw-glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.22);
+  --mw-glass-edge: inset 1.5px 1.5px 0 0 rgba(255, 255, 255, 0.7), inset -1px -1px 0 0 rgba(255, 255, 255, 0.12);
   --mw-field-bg: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
   --mw-field-bg-hover: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
   --mw-field-bg-focus: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
@@ -31,6 +46,7 @@
     inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
     0 1px 2px color-mix(in srgb, var(--text, #101521) 4%, transparent);
   --mw-field-ring: 0 0 0 3px color-mix(in srgb, var(--mw-accent) 16%, transparent);
+  --mw-brand-ring: 0 0 0 3px color-mix(in srgb, var(--mw-brand) 22%, transparent);
   /* 圆角遵循同心规则：内层圆角 = 外层圆角 - 两者间距，这样两条曲线始终平行。 */
   --mw-radius-xl: 22px;
   --mw-radius-lg: 20px;
@@ -56,19 +72,28 @@
   --mw-text-base: 13px;
   --mw-text-md: 15px;
   --mw-text-lg: 20px;
-  --mw-content-bg: color-mix(in srgb, var(--surface, #ffffff) 93%, var(--bg, #f5f7fb));
+  /* 内容面底：全透明，内容直接落在玻璃卡上（与数据库基准一致）。93% 实心白在玻璃卡里像贴了一张纸 */
+  --mw-content-bg: transparent;
   --mw-row-hover: color-mix(in srgb, var(--text, #101521) 4.5%, transparent);
   --mw-row-selected: color-mix(in srgb, var(--mw-accent) 10%, transparent);
-  --mw-ambient-a: color-mix(in oklab, var(--mw-accent) 42%, #6ca7ff);
-  --mw-ambient-b: color-mix(in oklab, var(--mw-accent) 36%, #56c9c8);
-  --mw-ambient-c: color-mix(in oklab, var(--mw-accent) 42%, #a58bff);
+  /* 环境光给三个独立的蓝色相，不从强调色派生：天青 / 浅蓝 / 蓝灰，浓度见 canvas.css。
+     与数据库插件同源：一组相近的蓝，饱和度要够，被 46% 的白玻璃卡压过之后还看得出来。 */
+  --mw-ambient-a: #7fb8f0; /* 天青，左上 */
+  --mw-ambient-b: #a5d3f5; /* 浅蓝，右上 */
+  --mw-ambient-c: #8fb0e6; /* 蓝灰，右下 */
+  --mw-ambient-d: #e3ecf7; /* 雾蓝 */
+  /* 骨架：竖条列固定 52；连接列默认 240，范围按视口封顶 28vw */
+  --mw-rail-width: 52px;
+  --mw-side-width: 240px;
+  --mw-statusbar-h: 34px;
 }
 
 html[data-theme="dark"],
 html[data-scheme="dark"] {
-  --mw-glass-1: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
-  --mw-glass-2: color-mix(in srgb, var(--surface, #131823) 60%, transparent);
-  --mw-glass-strong: color-mix(in srgb, var(--surface, #131823) 90%, transparent);
+  /* 深色卡比浅色更透（66% / 46%）：深底上叠太多层白会发灰，透一点才能看见画布的蓝 */
+  --mw-glass-1: color-mix(in srgb, var(--surface, #131823) 66%, transparent);
+  --mw-glass-2: color-mix(in srgb, var(--surface, #131823) 46%, transparent);
+  --mw-glass-strong: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
   --mw-glass-border: color-mix(in srgb, #ffffff 14%, transparent);
   --mw-glass-shadow:
     0 14px 36px rgba(0, 0, 0, 0.36),
@@ -77,13 +102,18 @@ html[data-scheme="dark"] {
   --mw-glass-soft:
     0 10px 26px rgba(0, 0, 0, 0.26),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --mw-glass-highlight:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 22%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(315deg, color-mix(in srgb, var(--mw-ambient-a) 18%, transparent) 0%, transparent 30%);
+  --mw-glass-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --mw-glass-edge: inset 1.5px 1.5px 0 0 rgba(255, 255, 255, 0.18);
   --mw-field-bg: color-mix(in srgb, var(--surface, #131823) 72%, transparent);
   --mw-field-bg-hover: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
   --mw-field-bg-focus: color-mix(in srgb, var(--surface, #131823) 94%, transparent);
   --mw-field-border: color-mix(in srgb, #ffffff 15%, transparent);
   --mw-field-border-hover: color-mix(in srgb, #ffffff 24%, transparent);
   --mw-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --mw-content-bg: color-mix(in srgb, var(--surface, #131823) 94%, #0b0f17);
+  --mw-content-bg: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
 }
 
 html[data-contrast="high"] {
@@ -120,11 +150,12 @@ html[data-transparency="opaque"] {
   --wb-card-radius: 16px;
   --wb-card-nav: color-mix(in srgb, var(--surface) 42%, transparent);
   --wb-card-shadow: var(--mw-glass-soft);
+  /* 外框内边距和卡间距用同一个值，窗口四边留白才均匀 */
   --wb-frame-gap: 10px;
-  --wb-frame-inset: 0px;
+  --wb-frame-inset: var(--wb-frame-gap);
   --wb-frame-canvas: transparent;
-  --wb-toolrail-width: 44px;
-  --wb-toolrail-control: 34px;
+  --wb-toolrail-width: var(--mw-rail-width);
+  --wb-toolrail-control: 42px;
 }
 #app {
   --appearance-control-radius: var(--mw-field-radius);

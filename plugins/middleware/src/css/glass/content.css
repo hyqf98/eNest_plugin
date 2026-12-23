@@ -1,19 +1,20 @@
 /*
- * glass/content.css — 标签条、子导航、页面卡与空态。
+ * glass/content.css — 主区（标签条卡 + 工作区卡）、标签两行结构、iOS 式分段控件、状态栏与空态。
  * 由 glass.css 聚合，级联顺序不可调换。
+ * 主区上方只有一张卡：标签在左、分段控件靠右，同一行；容器宽度 < 900px 时分段控件落到第二行。
  */
-/* ── 内容区：标签条 / 子导航 / 页面 ───────────────────────── */
-
-.content {
-  gap: 10px;
+/* ── 主区容器：透明，自己竖排两张卡 ───────────────────────── */
+#app .mw-frame > .content {
+  gap: 12px;
   padding: 0;
+  border: 0;
   background: transparent;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 0;
-  box-shadow: none;
+  overflow: visible;
 }
-/* 内容区自身不再是卡片，改为透明容器，让标签条 / 子导航 / 页面各自成卡。 */
+/* 内容区自身不再是卡片，改为透明容器，让标签条 / 工作区各自成卡。 */
 .app > .mw-frame > .content {
   border: 0;
   background: transparent;
@@ -22,135 +23,372 @@
   -webkit-backdrop-filter: none;
   overflow: visible;
 }
-.conn-tabs {
-  min-height: 46px;
-  padding: 6px 8px;
-  gap: 4px;
+
+/* ── 玻璃材质（标签条 / 工作区 / 状态栏同一套） ─────────────── */
+#app :is(.conn-tabs, .mw-statusbar),
+#app .content:not(.is-idle) .page-host {
   border: 1px solid var(--mw-glass-border);
   border-radius: var(--mw-radius);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
+    var(--mw-glass-highlight),
     var(--mw-glass-1);
-  box-shadow: var(--mw-glass-shadow);
   backdrop-filter: blur(34px) saturate(190%);
   -webkit-backdrop-filter: blur(34px) saturate(190%);
-  overflow: hidden auto;
 }
+
+/* ── 标签条卡：高 46 ──────────────────────────────────────── */
+/* 两个常驻子节点：.conn-tabs-scroll（可横向滚动的标签容器）和 #subnav（分段控件组，不缩，靠右）。
+   gap 6px 就是两者之间的固定间距；标签条自身只裁切，不滚动。 */
+.conn-tabs {
+  min-height: 46px;
+  height: 46px;
+  padding: 6px 8px 6px 11px;
+  gap: 6px;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  box-shadow: var(--mw-glass-shadow), var(--mw-glass-inset), var(--mw-glass-edge);
+  overflow: hidden;
+  flex: none;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+/* 标签容器：占掉分段组以外的全部宽度；标签先各自缩到 132，再不够就横向滚动，滚动条隐藏 */
+#app .conn-tabs > .conn-tabs-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+#app .conn-tabs > .conn-tabs-scroll::-webkit-scrollbar { display: none; }
+/* 两侧 14px 渐变遮罩，只在标签容器真溢出（.is-overflow，由 tabs.js 打）时显示。
+   左侧的 14px 内边距用负边距抵消，让遮罩贴到标签条的左内边距里，标签起点不跳；
+   右侧不抵消：那 14px 正好落在和分段组之间的缝里，滚动盒不会压到分段组上。 */
+#app .conn-tabs > .conn-tabs-scroll.is-overflow {
+  padding-inline: 14px;
+  margin-inline-start: -14px;
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+
+/* 标签：图标块 + 标题 / 副标题两行；激活态 72% 白底 + 底部居中强调短线。
+   高 28，和分段控件齐平：两行文字 14 + 12，加上下内边距 0 和 2px 边框正好 28。
+   最小宽 132：再窄副标题会顶到右侧的关闭钮上。 */
 .conn-tabs .conn-tab {
-  min-height: 32px;
-  padding: 4px 8px;
+  position: relative;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 132px;
+  max-width: 190px;
+  min-height: 28px;
+  padding: 0 22px 0 6px;
   gap: 6px;
   border: 1px solid transparent;
-  border-radius: var(--mw-radius-sm);
+  border-radius: 11px;
+  color: var(--text-2);
+  line-height: 1;
+  font-size: 13px;
   transition: background 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
 }
-.conn-tabs .conn-tab:hover { background: color-mix(in srgb, var(--surface) 52%, transparent); }
-.conn-tabs .conn-tab:not(.on) .label { color: var(--text-2); font-weight: var(--mw-weight-medium); }
-.conn-tabs .conn-tab.on .label { color: var(--text); font-weight: var(--mw-weight-semibold); }
+.conn-tabs .conn-tab:hover { background: color-mix(in srgb, var(--surface) 46%, transparent); border-color: var(--mw-glass-border); }
 .conn-tabs .conn-tab.on {
   color: var(--text);
   background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 38%, transparent), transparent 52%),
-    color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
-  border-color: color-mix(in srgb, var(--mw-accent) 24%, transparent);
-  box-shadow: 0 7px 20px color-mix(in srgb, var(--mw-accent) 11%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.56);
+    linear-gradient(140deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 54%),
+    color-mix(in srgb, var(--surface) 72%, transparent);
+  border-color: var(--mw-glass-border);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+}
+.conn-tabs .conn-tab.on::before {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--mw-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--mw-accent) 58%, transparent);
+}
+/* 图标块：18×18 的容器（圆角 7、48% 白底、1px 细描边），里面放 12px 实心图。
+   svg 自带 width="20" 的 HTML 属性，选择器带 #app 确保尺寸声明一定赢。 */
+#app .conn-tabs .conn-tab-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 7px;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  border: 1px solid var(--mw-glass-line);
+}
+#app .conn-tabs .conn-tab-icon > svg { inline-size: 12px; block-size: 12px; width: 12px; height: 12px; }
+#app .conn-tabs .conn-tab.on .conn-tab-icon {
+  color: var(--mw-accent-ink);
+  background: color-mix(in srgb, var(--mw-accent) 13%, var(--mw-glass-strong));
+  border-color: color-mix(in srgb, var(--mw-accent) 22%, transparent);
+}
+/* 文字两行：标题 13/600，副标题 10；用 grid 固定两行高度，不被字号撑开。
+   关闭钮是绝对定位（right: 4px，18 宽），由标签自身的 padding-right 22px 给它让位，文字区不再另加。 */
+#app .conn-tabs .conn-tab-text {
+  display: grid;
+  grid-template-rows: 14px 12px;
+  align-content: center;
+  min-inline-size: 0;
+  line-height: 1;
+}
+.conn-tabs .conn-tab .label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: var(--mw-weight-semibold);
+  line-height: 14px;
+  color: var(--text);
+}
+.conn-tabs .conn-tab:not(.on) .label { color: var(--text-2); font-weight: var(--mw-weight-medium); }
+.conn-tabs .conn-tab.on .label { color: var(--text); font-weight: var(--mw-weight-semibold); }
+.conn-tabs .tab-connection {
+  display: block;
+  max-inline-size: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 0;
+  border-left: 0;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: var(--mw-weight-medium);
+  line-height: 12px;
 }
 .conn-tabs .conn-tab .x {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 18px;
   height: 18px;
   border-radius: var(--mw-radius-2xs);
   color: var(--text-3);
+  font-size: 14px;
   opacity: 0;
   transition: opacity 140ms ease, background 140ms ease, color 140ms ease;
 }
 .conn-tabs .conn-tab:is(.on, :hover, :focus-within) .x { opacity: 1; }
 .conn-tabs .conn-tab .x:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
-.conn-tabs .tab-connection {
-  color: color-mix(in srgb, var(--text) 46%, transparent);
-  font-size: 11px;
-  padding-left: 7px;
-  border-left: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-}
 .tabs-placeholder { color: var(--text-3); font-size: 11px; padding-inline: 8px; }
 
-.subnav {
-  min-height: 42px;
-  padding: 5px 10px;
-  gap: 3px;
-  border: 1px solid var(--mw-glass-border);
-  border-radius: var(--mw-radius-md);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
-    var(--mw-glass-2);
-  box-shadow: var(--mw-glass-soft);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+/* ── 子导航：住在标签条右侧，不是独立卡片 ─────────────────── */
+/* 不缩（flex: none），永远完整靠右；空间不够时由左边的标签容器让位（先缩再滚）。
+   和标签容器之间的 6px 由标签条的 gap 保证，这里不再额外加 margin。 */
+#app .conn-tabs > .conn-tabs-context {
+  flex: none;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
 }
-.subnav button {
-  min-height: 30px;
-  padding: 3px 10px;
-  border-radius: var(--mw-radius-xs);
-  color: var(--text-2);
-  font-size: 11px;
+.conn-tabs-context[hidden] { display: none; }
+/* 连接名：可缩，最小 60；左边 3px 内边距，加上标签条的 gap 6px，离最后一个标签至少 9px */
+.conn-tabs-context .context-connection {
+  flex: 0 1 auto;
+  min-inline-size: 60px;
+  max-inline-size: 170px;
+  padding-inline: 3px 8px;
+  margin-inline-end: 0;
+  border: 0;
+  color: var(--text-3);
+  font-size: 12px;
   font-weight: var(--mw-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.subnav button:hover:not(:disabled) { background: color-mix(in srgb, var(--surface) 52%, transparent); color: var(--text); }
-.subnav button.on {
-  color: var(--mw-accent-ink);
-  background: color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
-  border: 1px solid color-mix(in srgb, var(--mw-accent) 22%, transparent);
+/* 分段切换：不画容器，只有一块会滑动的选中块浮在标签条上。
+   以前的容器有描边 + 灰底 + 内阴影，整组看着像嵌在标签条里的一个插槽。
+   选择器带 #app 是为了压过 plugin-kit 外观桥 (0,4,1) 的特异性；
+   带 :root:not([data-paper]) 是因为这个特异性压得过纸感主题自己的分段控件样式（它不带 id），只在玻璃下生效。 */
+:root:not([data-paper]) #app .subnav-segmented {
+  flex: 0 0 auto;
+  min-inline-size: 0;
+  display: inline-flex;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+:root:not([data-paper]) #app .subnav-segmented::-webkit-scrollbar { display: none; }
+:root:not([data-paper]) #app .subnav-segmented button {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 22px;
+  min-width: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: var(--mw-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+/* 未选中项悬停：字色加深 + 一块很淡的底。没有容器后全靠这块底看出哪个能点。 */
+:root:not([data-paper]) #app .subnav-segmented button:hover:not([aria-selected='true']) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+/* 选中块：白底浮起，字用品牌墨色，和主按钮 / 竖条选中块是一家的蓝 */
+:root:not([data-paper]) #app .subnav-segmented button[aria-selected='true'] {
+  color: var(--mw-brand-ink);
   font-weight: var(--mw-weight-semibold);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), color-mix(in srgb, var(--mw-brand) 10%, rgba(255, 255, 255, 0.66)));
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--mw-brand) 16%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
-.subnav .context-connection { color: var(--text-3); font-size: 11px; border-inline-end-color: var(--mw-glass-line); }
-.subnav-right { color: var(--text-3); font-size: 11px; }
-.connection-latency { color: var(--text-2); }
+html[data-theme='dark']:not([data-paper]) #app .subnav-segmented button[aria-selected='true'],
+html[data-scheme='dark']:not([data-paper]) #app .subnav-segmented button[aria-selected='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* 驱动设置 / 扩展视图：分段控件右侧的次级文字钮，28 高圆角 8 */
+.conn-tabs-context .subnav-tools { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+#app .conn-tabs-context .subnav-extra {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: var(--mw-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12);
+}
+#app .conn-tabs-context .subnav-extra:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 52%, transparent); }
+#app .conn-tabs-context .subnav-extra:active { transform: scale(0.96); }
+.conn-tabs-context .subnav-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 2px 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.conn-tabs-context .subnav-right:not(:has(> :not([hidden]))) { display: none; }
+.conn-tabs-context .subnav-readonly { color: var(--text-3); }
+.conn-tabs-context .connection-latency { font-family: var(--mw-glass-mono); color: var(--text-2); }
 
-/* 有工作标签时页面区是一张完整玻璃卡；空闲态它退成透明容器，只留空态卡。 */
-.content:not(.is-idle) .page-host {
+/* 主区容器宽 < 900px 时：分段控件组单独落到第二行，标签条随之长高。
+   容器查询挂在 .content 上（main.css 已声明 container: mw-content），因为元素不能查询自己。
+   第一行只剩标签容器（占满），第二行是分段组，它自己也能换行：放不下的次级钮 / 延迟掉到下一行。 */
+@container mw-content (max-width: 899px) {
+  #app .conn-tabs { height: auto; flex-wrap: wrap; row-gap: 4px; padding-block: 6px; }
+  #app .conn-tabs > .conn-tabs-scroll { flex: 1 0 100%; }
+  #app .conn-tabs > .conn-tabs-context { order: 2; flex: 0 0 100%; flex-wrap: wrap; row-gap: 4px; justify-content: flex-start; }
+  #app .conn-tabs-context .context-connection { margin-inline-end: 2px; }
+  #app .subnav-segmented { flex: 0 0 auto; overflow: visible; }
+}
+
+/* ── 工作区卡 ─────────────────────────────────────────────── */
+#app .content:not(.is-idle) .page-host {
   flex: 1;
   min-height: 0;
-  border: 1px solid var(--mw-glass-border);
-  border-radius: var(--mw-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
-    var(--mw-glass-1);
-  box-shadow: var(--mw-glass-shadow);
-  backdrop-filter: blur(34px) saturate(190%);
-  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
+  box-shadow: var(--mw-glass-shadow), var(--mw-glass-inset), var(--mw-glass-edge);
 }
 .page-host { position: relative; }
-/* 空闲态只留空态卡，不保留标签条与子导航的空壳。 */
-.content.is-idle { gap: 0; }
-.content.is-idle :is(.conn-tabs, .subnav) { display: none; }
-/* 空态在画布中央自成一张欢迎卡。 */
+.page-host > * { position: relative; z-index: 1; }
+/* 空闲态只留空态卡，不保留标签条的空壳。 */
+#app .content.is-idle { gap: 0; }
+#app .content.is-idle > .conn-tabs { display: none; }
+#app .content.is-idle .page-host { border: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ── 空态：图标、标题、说明、按钮垂直堆叠并整体居中 ───────── */
 #workspace-empty {
   flex: none;
   align-self: center;
   width: min(460px, calc(100% - 48px));
   margin: auto;
-  padding: 38px 32px;
+  padding: 38px 32px 34px;
+  gap: 8px;
   border: 1px solid var(--mw-glass-border);
   border-radius: var(--mw-radius);
   background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
+    var(--mw-glass-highlight),
     var(--mw-glass-2);
-  box-shadow: var(--mw-glass-shadow);
+  box-shadow: var(--mw-glass-shadow), var(--mw-glass-inset), var(--mw-glass-edge);
   backdrop-filter: blur(26px) saturate(170%);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
   align-items: center;
   text-align: center;
+  justify-items: center;
 }
-#workspace-empty .pk-empty-title { font-size: clamp(24px, 2.4vw, 30px); font-weight: var(--mw-weight-bold); letter-spacing: -0.035em; }
-#workspace-empty .pk-empty-hint { color: var(--text-2); font-size: 13px; }
-#workspace-empty .btn.primary {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: var(--mw-radius-sm);
-  color: #ffffff;
-  border-color: color-mix(in srgb, var(--mw-accent) 76%, #ffffff 24%);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--mw-accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+#workspace-empty .pk-empty-title { font-size: clamp(24px, 2.4vw, 30px); font-weight: var(--mw-weight-bold); letter-spacing: -0.035em; color: var(--text); }
+#workspace-empty .pk-empty-hint { color: var(--text-2); font-size: 13px; text-wrap: pretty; }
+
+/* ── 状态栏卡：圆角 22、46% 玻璃、高约 34 ─────────────────── */
+.mw-statusbar {
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  height: var(--mw-statusbar-h, 34px);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: var(--mw-radius);
+  box-shadow: var(--mw-glass-soft), var(--mw-glass-inset), var(--mw-glass-edge);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  color: var(--text-2);
+  font-size: 12px;
 }
+.mw-statusbar[hidden] { display: none; }
+.mw-statusbar-left, .mw-statusbar-right { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
+.mw-statusbar-left { flex: 1 1 auto; overflow: hidden; }
+.mw-statusbar-right { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; padding-inline-start: 10px; }
+.mw-statusbar-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-statusbar-connection { color: var(--text); font-weight: var(--mw-weight-medium); }
+.mw-statusbar-dot { color: var(--text-3); flex: none; padding-inline: 2px; }
+.mw-statusbar .is-muted { color: var(--text-3); }
+.mw-statusbar .is-readonly {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--mw-radius-pill);
+  background: color-mix(in srgb, var(--mw-accent) 10%, transparent);
+  color: var(--mw-accent-ink);
+  font-size: 10px;
+  font-weight: var(--mw-weight-semibold);
+  line-height: 16px;
+}
+.mw-statusbar .connection-latency { font-family: var(--mw-glass-mono); color: var(--text-2); }
+.mw-statusbar .connection-latency[hidden] { display: none; }

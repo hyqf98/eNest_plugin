@@ -12,7 +12,7 @@ export const nav = {
   resizeBound: false
 }
 
-export const MIN_TREE_WIDTH = 204
+export const MIN_TREE_WIDTH = 220
 export const MAX_TREE_WIDTH = 398
 export const DEFAULT_TREE_WIDTH = 240
 export const clampTreeWidth = width => Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, Math.round(width)))

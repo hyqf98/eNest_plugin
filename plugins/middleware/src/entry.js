@@ -12,6 +12,8 @@ import './css/workbench.css'
 import './css/settings.css'
 // 玻璃拟态外观层：在业务样式与 kit 之后接管卡片几何与材质。
 import './css/glass.css'
+// AI 助手面板样式（三个插件共用，--dbai-* 前缀）：在玻璃层之后。
+import '@enest/ai-assistant/styles.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'middleware', family: 'workbench', scope: '#root',

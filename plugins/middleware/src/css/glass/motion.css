@@ -1,14 +1,43 @@
 /*
  * glass/motion.css — 动效与无障碍降级。
  * 由 glass.css 聚合，级联顺序不可调换。
+ * 所有动画受 html[data-anim='low'] 和 prefers-reduced-motion 压到 0；
+ * 不透明 / 高对比降级把新加的卡（竖条 / 连接列 / 标签条 / 工作区 / 状态栏 / 空态 / 浮层）一并纳入。
  */
-/* ── 动效与无障碍降级 ─────────────────────────────────────── */
+/* ── 动效 ─────────────────────────────────────────────────── */
 
-html[data-transparency="opaque"] :is(.mw-side, .conn-tabs, .subnav, .page-host, #workspace-empty, .wb-dialog, .ctxmenu, .mw-suggestions) {
+/* 树子节点出现：180ms 淡入 + 上移 4px */
+@keyframes mwTreeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+/* 页面切换：180ms 淡入 + 轻微缩放，不位移（位移会让表格闪一下）。
+   只对刚建出来的面板播一次：类名 .mw-page-enter 由 tabs.js 创建面板时打上，animationend 后摘掉。
+   不能写成 `.page:not([hidden])` 这种状态选择器：中间件的面板留在 DOM 里反复显示 / 隐藏，
+   每次摘掉 hidden 都会重播一次，切回旧标签时整页内容会闪一下淡入。 */
+.page-host > .page.mw-page-enter { animation: mwPageIn 180ms ease-out both; }
+@keyframes mwPageIn {
+  from { opacity: 0; transform: scale(0.995); }
+  to   { opacity: 1; transform: none; }
+}
+/* 空态卡进场 */
+#workspace-empty { animation: mwPageIn 220ms ease-out both; }
+
+/* 按压反馈：所有可点的小控件按下时轻微缩小，松手回弹。 */
+.app :is(.btn, .wb-toolrail-button, .ctxmenu .mi, .subnav-segmented button, .subnav-extra):active:not(:disabled) {
+  transform: scale(0.94);
+}
+.wb-dialog :is(.btn):active:not(:disabled) { transform: scale(0.96); }
+
+/* ── 无障碍降级 ───────────────────────────────────────────── */
+html[data-transparency="opaque"] :is(.mw-rail, .mw-side, .conn-tabs, .page-host, .mw-statusbar, #workspace-empty, .wb-dialog, .ctxmenu, .mw-suggestions) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 html[data-transparency="opaque"] .wb-dialog::backdrop { backdrop-filter: none !important; }
+html[data-transparency="opaque"] .app { background: var(--bg, #f5f7fb); }
+html[data-transparency="opaque"] .app::before,
+html[data-transparency="opaque"] .app::after { content: none; }
 @media (prefers-reduced-transparency: reduce) {
   :root:not([data-paper]) {
     --mw-glass-1: var(--surface, #ffffff);
@@ -16,10 +45,11 @@ html[data-transparency="opaque"] .wb-dialog::backdrop { backdrop-filter: none !i
     --mw-glass-strong: var(--surface, #ffffff);
     --mw-glass-border: var(--border, #d5dae4);
   }
-  :is(.mw-side, .conn-tabs, .subnav, .page-host, #workspace-empty, .wb-dialog, .ctxmenu, .mw-suggestions) {
+  :is(.mw-rail, .mw-side, .conn-tabs, .page-host, .mw-statusbar, #workspace-empty, .wb-dialog, .ctxmenu, .mw-suggestions) {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+  .app::before, .app::after { content: none; }
 }
 html[data-anim="low"] #app *,
 html[data-anim="low"] #app *::before,
@@ -27,23 +57,32 @@ html[data-anim="low"] #app *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
-
-/* 按压反馈：所有可点的小控件按下时轻微缩小，松手回弹。 */
-.app :is(.btn, .wb-toolrail-button, .ctxmenu .mi, .subnav button):active:not(:disabled) {
-  transform: scale(0.94);
-}
-.wb-dialog :is(.btn):active:not(:disabled) { transform: scale(0.96); }
+html[data-anim="low"] .app::before,
+html[data-anim="low"] .app::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #app *,
   #app *::before,
   #app *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .app::before, .app::after { animation: none !important; }
 }
 html[data-contrast="high"] :is(button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--mw-accent) !important;
   outline-offset: 2px;
 }
+html[data-contrast="high"] {
+  --mw-glass-line: color-mix(in srgb, var(--text, #101521) 34%, transparent);
+  --mw-glass-line-strong: color-mix(in srgb, var(--text, #101521) 56%, transparent);
+  --mw-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
+}
+@media (prefers-contrast: more) {
+  :root {
+    --mw-glass-line: color-mix(in srgb, var(--text, #101521) 34%, transparent);
+    --mw-glass-line-strong: color-mix(in srgb, var(--text, #101521) 56%, transparent);
+    --mw-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
+  }
+}
 @media (forced-colors: active) {
-  .app :is(.wb-toolrail-button[aria-current="page"], .conn-tab.on, .tree-item.on, .subnav button.on) {
+  .app :is(.wb-toolrail-button[aria-current="page"], .conn-tab.on, .tree-item.on, .subnav-segmented button.on) {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }

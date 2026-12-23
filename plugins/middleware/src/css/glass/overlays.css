@@ -3,7 +3,7 @@
  * 由 glass.css 聚合，级联顺序不可调换。
  */
 /* ── 浮层 ─────────────────────────────────────────────────── */
-
+/* 右键菜单 / 补全建议 / toast：90% 玻璃底；菜单从点击处 160ms 缩放淡入，悬停琥珀 */
 .ctxmenu,
 .mw-suggestions,
 #local-toast .toast-item {
@@ -16,9 +16,20 @@
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
 }
-.ctxmenu { padding: 6px; }
-.ctxmenu .mi { min-height: 32px; padding: 6px 10px; border-radius: var(--mw-radius-sm); font-size: 13px; }
-.ctxmenu .mi:hover:not(:disabled) { color: var(--mw-accent-ink); background: color-mix(in srgb, var(--mw-accent) 11%, transparent); }
+.ctxmenu {
+  min-inline-size: 188px;
+  padding: 6px;
+  border-radius: 16px;
+  transform-origin: top left;
+  animation: mwMenuIn 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes mwMenuIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+.ctxmenu .mi { min-height: 32px; padding: 6px 10px; border-radius: var(--mw-radius-sm); font-size: 13px; color: var(--text); transition: background 100ms ease, color 100ms ease; }
+.ctxmenu .mi:hover:not(:disabled),
+.ctxmenu .mi:focus-visible:not(:disabled) { color: var(--mw-accent-ink); background: color-mix(in srgb, var(--mw-ambient-b) 30%, transparent); }
 .ctxmenu .mi.danger:hover:not(:disabled) { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .ctxmenu hr { border-block-start-color: var(--mw-glass-line); }
 .mw-suggestions { padding: 6px; }
@@ -26,32 +37,59 @@
 .mw-suggestion:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .mw-suggestion[aria-selected="true"] { background: var(--mw-row-selected); }
 
-/* 对话框：大圆角玻璃面，遮罩轻模糊。 */
-.wb-dialog::backdrop { background: rgb(10 18 20 / 24%); backdrop-filter: blur(6px); }
+/* ── 对话框：22 圆角玻璃面，遮罩暖色蒙版 + blur(14px)；280ms 上浮缩放进场 ── */
 .wb-dialog {
   border: 1px solid var(--mw-glass-border);
-  border-radius: var(--mw-radius-lg);
+  border-radius: var(--mw-radius);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 44%),
-    var(--mw-glass-strong);
-  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 22%, transparent), inset 0 1px 0 var(--mw-glass-border);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
+    var(--mw-glass-highlight),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 74%, transparent), color-mix(in srgb, var(--surface) 62%, transparent));
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 18%, transparent), 0 6px 18px color-mix(in srgb, var(--text) 8%, transparent),
+    var(--mw-glass-inset), var(--mw-glass-edge);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  animation: mwDialogIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
+.wb-dialog::backdrop {
+  background: color-mix(in srgb, var(--mw-ambient-c) 18%, rgba(60, 30, 20, 0.18));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  animation: mwBackdropIn 280ms ease-out both;
+}
+@keyframes mwDialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.975); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mwBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+/* 弹窗标题 36 高；body 不再叠内边距，标题到第一个分区 32px */
+:root .wb-dialog .wb-dialog-head { min-height: 36px; padding: 0 10px 0 18px; border-block-end-color: var(--mw-glass-line); background: transparent; }
+:root .wb-dialog .wb-dialog-head strong { font-size: 15px; font-weight: var(--mw-weight-bold); letter-spacing: -0.01em; }
+:root .wb-dialog .wb-dialog-head [data-dialog-close] { width: 28px; height: 28px; border-radius: var(--mw-radius-xs); font-size: 18px; line-height: 1; color: var(--text-2); }
+:root .wb-dialog .wb-dialog-head [data-dialog-close]:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+:root .wb-dialog .wb-dialog-body { padding: 20px 22px 18px; }
+/* 右侧抽屉（新建 / 编辑连接）：同样玻璃材质，240ms 从右滑入 */
 :root .wb-dialog.drawer {
-  inset: 12px 12px 12px auto;
-  inline-size: min(430px, calc(100vw - 24px));
-  block-size: calc(100dvh - 24px);
-  max-block-size: calc(100dvh - 24px);
+  inset: 10px 10px 10px auto;
+  inline-size: min(430px, calc(100vw - 20px));
+  block-size: calc(100dvh - 20px);
+  max-block-size: calc(100dvh - 20px);
+  padding: 0;
   border-radius: var(--mw-radius);
   border: 1px solid var(--mw-glass-border);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
-    var(--mw-glass-strong);
-  backdrop-filter: blur(32px) saturate(185%);
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
+    var(--mw-glass-highlight),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 80%, transparent), color-mix(in srgb, var(--surface) 66%, transparent));
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 18%, transparent), 0 6px 18px color-mix(in srgb, var(--text) 8%, transparent),
+    var(--mw-glass-inset), var(--mw-glass-edge);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  animation: mwSheetIn 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.wb-dialog-head { border-block-end-color: var(--mw-glass-line); }
+@keyframes mwSheetIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: none; }
+}
+.wb-dialog.drawer .wb-dialog-body { flex: 1; min-block-size: 0; padding: 12px 18px 14px; }
 .mw-dialog-footer { border-block-start-color: var(--mw-glass-line); background: transparent; }
 /* 表单行：标签与控件间距统一，折叠块箭头与文字基线对齐。 */
 .form-row { margin-block-end: 10px; }

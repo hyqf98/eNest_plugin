@@ -12,6 +12,7 @@
     "prod": "node ../../scripts/build-plugin.mjs com.github.eNest.middleware"
   },
   "dependencies": {
+    "@enest/ai-assistant": "0.0.1",
     "@enest/lxgw-font": "0.0.1",
     "@enest/plugin-kit": "0.0.1",
     "@enest/workbench-extensions": "0.0.1",

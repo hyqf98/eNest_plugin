@@ -1,7 +1,9 @@
 /**
- * resize.js — 侧栏宽度调整：#resizer-tree 指针拖拽 + 键盘（方向键 / Home / End）
+ * resize.js — 连接列宽度调整：#resizer-tree 指针拖拽 + 键盘（方向键 / Home / End）
+ * 把手是连接列卡右缘的一条 10px 透明竖带（和卡间距同宽），拖它只改连接列，竖条卡不受影响。
  * Pointer capture 保证指针移出把手仍能拖动；Escape 还原起始宽度。宽度持久化到 store.ui.treeWidth。
- * applyTreeWidth 由 workbench.applyMode 调用，负责首绘/模式切换时把 store 里的宽度写到 --mw-side-width。
+ * applyTreeWidth 由 workbench.applyMode 调用，负责首绘/模式切换时把 store 里的宽度写到 --mw-side-width；
+ * 变量写在 .app 上，网格列宽（连接列）和卡本身都从它取值。
  */
 import store from '@mw/store.js'
 import { nav, MIN_TREE_WIDTH, MAX_TREE_WIDTH, DEFAULT_TREE_WIDTH, clampTreeWidth, isCompact } from './state.js'
@@ -12,12 +14,13 @@ export function bindTreeResize() {
   if (nav.resizeBound) return
   const handle = document.getElementById('resizer-tree')
   const side = document.getElementById('mw-side')
-  if (!handle || !side) return
+  const app = document.getElementById('app')
+  if (!handle || !side || !app) return
   nav.resizeBound = true
   let drag = null
   const apply = width => {
     const value = clampTreeWidth(width)
-    side.style.setProperty('--mw-side-width', `${value}px`)
+    app.style.setProperty('--mw-side-width', `${value}px`)
     handle.setAttribute('aria-valuenow', String(value))
     return value
   }
@@ -28,6 +31,8 @@ export function bindTreeResize() {
     drag = { x: event.clientX, width: side.getBoundingClientRect().width, id: event.pointerId }
     handle.setPointerCapture(event.pointerId)
     handle.classList.add('active')
+    // 拖动过程中列宽要跟手，关掉 220ms 的收起/展开过渡
+    app.classList.add('is-resizing')
     event.preventDefault()
   })
   handle.addEventListener('pointermove', event => { if (drag) apply(drag.width + event.clientX - drag.x) })
@@ -38,6 +43,7 @@ export function bindTreeResize() {
     if (cancelled || isCompact() || side.closest('.navigation-hidden')) apply(current.width)
     else store.setUi('treeWidth', side.getBoundingClientRect().width)
     handle.classList.remove('active')
+    app.classList.remove('is-resizing')
     if (handle.hasPointerCapture(current.id)) handle.releasePointerCapture(current.id)
   }
   handle.addEventListener('pointerup', () => end(false))
@@ -54,10 +60,11 @@ export function bindTreeResize() {
 
 export function applyTreeWidth(mode) {
   nav.navigationMode = mode
+  const app = document.getElementById('app')
   const side = document.getElementById('mw-side')
-  if (!side) return
+  if (!app || !side) return
   const width = clampTreeWidth(Number(store.ui.treeWidth) || DEFAULT_TREE_WIDTH)
-  side.style.setProperty('--mw-side-width', `${width}px`)
+  app.style.setProperty('--mw-side-width', `${width}px`)
   document.getElementById('resizer-tree')?.setAttribute('aria-valuenow', String(width))
   document.getElementById('open-shell').hidden = mode !== 'quick'
   updateNavigation()

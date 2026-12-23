@@ -1,12 +1,27 @@
 /**
  * icons.js — 只读锁及导航图标的静态 SVG 表，所有片段均为本地受控常量。
- * 与 SSH 插件同规格：24×24 视图框、1.7 描边、圆头圆角，视觉重量一致。
+ * 两套规格：
+ * 1. 描边表（24×24 视图框、1.7 描边）：树节点里的锁等小图标，与 SSH 插件同规格。
+ * 2. 实心表（20×20 视图框、fill 填充）：竖条按钮。20px 下描边图标的几条弧会挤在一起出锯齿，
+ *    实心块面更干净。渲染尺寸只能是 20 或 10（视图框的整数倍），否则边缘落在半像素上发虚。
+ * 实心路径与数据库插件图标表同源（SF Symbols 风格）。
  */
 export const ICON = {
   lock: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
-  connections: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="6" rx="2"/><rect x="2.5" y="15.5" width="10" height="6" rx="2"/><rect x="11.5" y="15.5" width="10" height="6" rx="2"/><path d="M12 8.5v3M7.5 15.5v-4h9v4"/></svg>',
-  settings: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8"/><circle cx="10" cy="6" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="12" cy="18" r="2.5"/></svg>',
-  navigation: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M9 3.5v17"/></svg>'
 }
+
+/** 实心图标：20×20 视图框，路径来自数据库插件同名的 ICON_FILLED 条目 */
+export const ICON_FILLED = {
+  sparkles: '<path d="M10.5 2.2c.2 0 .37.12.44.3l1.1 2.86a.9.9 0 0 0 .5.5l2.86 1.1a.47.47 0 0 1 0 .88l-2.86 1.1a.9.9 0 0 0-.5.5l-1.1 2.86a.47.47 0 0 1-.88 0l-1.1-2.86a.9.9 0 0 0-.5-.5L6.1 7.84a.47.47 0 0 1 0-.88l2.86-1.1a.9.9 0 0 0 .5-.5l1.1-2.86a.47.47 0 0 1 .44-.3Zm-5.3 9.3c.14 0 .27.08.32.21l.6 1.5a.5.5 0 0 0 .27.27l1.5.6a.34.34 0 0 1 0 .64l-1.5.6a.5.5 0 0 0-.27.27l-.6 1.5a.34.34 0 0 1-.64 0l-.6-1.5a.5.5 0 0 0-.27-.27l-1.5-.6a.34.34 0 0 1 0-.64l1.5-.6a.5.5 0 0 0 .27-.27l.6-1.5a.34.34 0 0 1 .32-.21Zm9.4 2.2c.12 0 .23.07.28.18l.46 1.15a.4.4 0 0 0 .22.22l1.15.46a.3.3 0 0 1 0 .56l-1.15.46a.4.4 0 0 0-.22.22l-.46 1.15a.3.3 0 0 1-.56 0l-.46-1.15a.4.4 0 0 0-.22-.22l-1.15-.46a.3.3 0 0 1 0-.56l1.15-.46a.4.4 0 0 0 .22-.22l.46-1.15a.3.3 0 0 1 .28-.18Z"/>',
+  connections: '<path d="M10 2C6.1 2 3 3.23 3 4.75v10.5C3 16.77 6.1 18 10 18s7-1.23 7-2.75V4.75C17 3.23 13.9 2 10 2Zm0 1.6c3.3 0 5.4.9 5.4 1.15S13.3 5.9 10 5.9 4.6 5 4.6 4.75 6.7 3.6 10 3.6ZM4.6 7.1c1.2.72 3.2 1.15 5.4 1.15s4.2-.43 5.4-1.15v2.9c0 .25-2.1 1.15-5.4 1.15s-5.4-.9-5.4-1.15V7.1Zm0 5c1.2.72 3.2 1.15 5.4 1.15s4.2-.43 5.4-1.15v3.15c0 .25-2.1 1.15-5.4 1.15s-5.4-.9-5.4-1.15V12.1Z"/>',
+  settings: '<path d="M3.3 4.1h3.2a2.6 2.6 0 0 1 5 0h5.2a.9.9 0 1 1 0 1.8h-5.2a2.6 2.6 0 0 1-5 0H3.3a.9.9 0 1 1 0-1.8Zm5.7 1.7a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7ZM3.3 9.1h5.2a2.6 2.6 0 0 1 5 0h3.2a.9.9 0 1 1 0 1.8h-3.2a2.6 2.6 0 0 1-5 0H3.3a.9.9 0 1 1 0-1.8Zm7.7 1.7a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7ZM3.3 14.1h3.2a2.6 2.6 0 0 1 5 0h5.2a.9.9 0 1 1 0 1.8h-5.2a2.6 2.6 0 0 1-5 0H3.3a.9.9 0 1 1 0-1.8Zm5.7 1.7a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7Z"/>',
+  collapse: '<path d="M7.3 4.3a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 1 1-1.4-1.4L11.6 10 7.3 5.7a1 1 0 0 1 0-1.4Z"/>',
+  overview: '<path d="M3 11.2h2.6l1.7-4.6a1 1 0 0 1 1.9.05l1.9 6.2 1.6-3.4a1 1 0 0 1 .9-.6H17a1 1 0 1 1 0 2h-2.4l-2.5 5.2a1 1 0 0 1-1.86-.08L8.3 9.9l-1 2.8a1 1 0 0 1-.95.68H3a1 1 0 1 1 0-2Z"/>'
+}
+
+/** 实心图标包装器：固定 20×20 渲染；找不到的键回落到空串，不画占位图形 */
+export const svgFilled = name => ICON_FILLED[name]
+  ? `<svg class="nav-icon nav-icon-filled" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" stroke="none" aria-hidden="true">${ICON_FILLED[name]}</svg>`
+  : ''
 
 export const svg = name => ICON[name] ?? ''

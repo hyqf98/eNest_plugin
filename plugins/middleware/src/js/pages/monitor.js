@@ -1,5 +1,6 @@
-/** 监控页：30s 轮询 overview，指标卡从 metricsSpec 描述符渲染；采样存 api.session；quick 模式禁自动轮询 */
-import { fmt, chip, el, emptyState, sparkline, escapeHtml, simpleGrid, fmtMetricValue, overviewNotes } from '@mw/components.js'
+/** 监控页：30s 轮询 overview（自动刷新默认关，用户开了才跑），指标卡从 metricsSpec 描述符渲染并带流体折线（最近 12 个采样）；采样存 api.session；quick 模式禁自动轮询 */
+import { fmt, chip, el, emptyState, escapeHtml, simpleGrid, fmtMetricValue, overviewNotes } from '@mw/components.js'
+import { sparkline } from '@mw/sparkline.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 
 const POLL_MS = 30_000
@@ -81,6 +82,7 @@ export default {
         } else series = {}
         const saved = await api.session.get('monitor.auto')
         if (destroyed) return
+        // 自动刷新默认关：只有用户存过 true 才开；quick 模式一律不自动轮询
         if (saved === true && mode !== 'quick') setAuto(true)
         else renderData(null) // 先画空态
       } catch {
@@ -159,8 +161,8 @@ export default {
             el('div', { class: 'k', title: key }, labelOf(spec, key)),
             el('div', { class: 'v' }, fmtMetric(specMap, key, value))
           ])
-          const spark = sparkline(series[key] ?? [])
-          if (spark) card.appendChild(el('div', { class: 'spark', html: spark }))
+          const spark = sparkline(series[key] ?? [], { id: key.replace(/[^a-zA-Z0-9_-]/g, '') || 'k' })
+          if (spark) card.appendChild(el('div', { class: 'spark', 'aria-hidden': 'true', html: spark }))
           grid.appendChild(card)
         }
         body.appendChild(grid)
@@ -174,8 +176,8 @@ export default {
             el('div', { class: 'k', title: key }, labelOf(spec, key)),
             el('div', { class: 'v' }, fmtMetric(specMap, key, values[values.length - 1]))
           ])
-          const spark = sparkline(values)
-          if (spark) card.appendChild(el('div', { class: 'spark', html: spark }))
+          const spark = sparkline(values, { id: key.replace(/[^a-zA-Z0-9_-]/g, '') || 'k' })
+          if (spark) card.appendChild(el('div', { class: 'spark', 'aria-hidden': 'true', html: spark }))
           grid.appendChild(card)
         }
         body.appendChild(grid)

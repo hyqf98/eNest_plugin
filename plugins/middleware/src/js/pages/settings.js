@@ -1,11 +1,13 @@
 /**
- * settings.js — 插件设置页：驱动管理 / 快捷键录制 / 补全规则编辑，按设置分类目录切换
+ * settings.js — 插件设置页：驱动管理 / 快捷键录制 / 补全规则编辑 / AI 供应商，按设置分类目录切换
  */
 import { el, helpDisclosure } from '@mw/components.js'
 import { COMMANDS, commands, displayShortcut, shortcutFor, shortcutFromEvent, isComposing, validateBindings } from '@mw/commands.js'
 import { RULE_KINDS } from '@mw/completionRules.js'
 import { createPaperChoices, createSettingsNotice } from '@enest/plugin-kit/paper-settings'
 import { exportLegacyRedisConnection, renderDriverSettingsList } from '@enest/workbench-market'
+import { mountProviderSettings } from '@enest/ai-assistant'
+import { confirmDanger } from '@mw/components/dialogs.js'
 import { readProductivity, validateProductivity } from '@mw/preferences.js'
 import { THEME_OPTIONS, applyPaper, normalizePaper } from '@mw/paper-theme.js'
 
@@ -23,7 +25,9 @@ export default {
   render(root, { store, api, drivers, nav }) {
     let draft = structuredClone(readProductivity(store.ui.productivity)), baseline = JSON.stringify(draft)
     let section = 'appearance', selectedRule = draft.completion.rules[0]?.id, saving = false, search = '', refreshingDrivers = false
-    const sections = new Map([['appearance', '界面主题'], ['shortcuts', '快捷键'], ['completion', '输入提示规则'], ['drivers', '驱动']])
+    // AI 供应商区块的控制器（mountProviderSettings 返回），切分区或关页时 destroy
+    let aiSettings = null
+    const sections = new Map([['appearance', '界面主题'], ['shortcuts', '快捷键'], ['completion', '输入提示规则'], ['ai', 'AI 助手'], ['drivers', '驱动']])
     if (store.connections.some(item => item.kind === 'redis')) sections.set('legacy', '迁移旧 Redis 连接')
     const dirty = () => JSON.stringify(draft) !== baseline
     const title = el('h1', { class: 'wb-prefs-title', tabindex: '-1' })
@@ -90,6 +94,7 @@ export default {
     document.addEventListener('mw-drivers-changed', refreshDriverSection)
     this.destroy = () => {
       document.removeEventListener('mw-drivers-changed', refreshDriverSection)
+      aiSettings?.destroy()
       nav.replaceChildren()
     }
 
@@ -113,7 +118,23 @@ export default {
       else if (section === 'shortcuts') renderShortcuts()
       else if (section === 'drivers') renderDrivers()
       else if (section === 'legacy') renderLegacy()
+      else if (section === 'ai') renderAi()
       else renderRules()
+    }
+    /** AI 供应商：列表与表单都由共享包渲染，这里只给容器和删除确认框（confirmDanger 的参数名和 requestDialog 一致）。
+     *  供应商即时保存，不进这份设置的草稿，所以不影响上面的保存 / 放弃按钮。 */
+    function renderAi() {
+      aiSettings?.destroy()
+      const sectionRoot = el('div', { class: 'wb-prefs-card mw-ai-settings' })
+      content.append(sectionRoot)
+      mountProviderSettings(sectionRoot, {
+        requestDialog: args => confirmDanger(args),
+        notify: message => void api.toast(message, 'success'),
+      }).then(controller => {
+        // 切走分区后上一次的挂载才返回：容器已不在页面里，直接关掉不再碰 DOM
+        if (!sectionRoot.isConnected || section !== 'ai') { controller.destroy(); return }
+        aiSettings = controller
+      }).catch(error => feedback(error))
     }
     function renderDrivers() {
       content.append(driversCard)

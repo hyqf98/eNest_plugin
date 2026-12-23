@@ -1,0 +1,73 @@
+/*
+ * glass/ai.css — AI 助手列：.app 网格的第 2 列，和左侧连接列对称的一张独立玻璃卡。
+ * 关时列宽 0，开时 400；grid-template-columns 带过渡，列宽从 0 长到 400 就是面板滑出的动画。
+ * 面板本身的样式（--dbai-* 前缀，三个插件共用）来自 @enest/ai-assistant/styles.css，这里只管外壳和列。
+ * 由 glass.css 聚合，放在 content 之后、motion 之前。
+ */
+:root {
+  --mw-ai-w: 0px;
+}
+
+.app {
+  grid-template-columns: minmax(0, 1fr) var(--mw-ai-w);
+  column-gap: var(--wb-frame-gap, 10px);
+  transition: grid-template-columns 320ms cubic-bezier(.32, .72, 0, 1);
+}
+.app[data-ai-open='true'] { --mw-ai-w: min(400px, 36vw); }
+
+/* 竖条上的「助手」格：打开时和「连接」格一样是品牌蓝实心高亮 */
+.mw-rail-ai[aria-pressed='true'] {
+  color: #ffffff;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
+    var(--mw-brand);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-brand) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+/* 助手列：真实的一列，不是浮层。内壳固定宽度靠右贴齐，列窄时被裁切而不是被压扁 */
+.mw-ai-pane {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--mw-glass-border);
+  border-radius: var(--mw-radius);
+  background:
+    var(--mw-glass-highlight),
+    var(--mw-glass-1);
+  box-shadow: var(--mw-glass-shadow), var(--mw-glass-inset), var(--mw-glass-edge);
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+}
+.mw-ai-pane[hidden] { display: none; }
+.mw-ai-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 窄窗：助手列改成盖在主区上的浮层，不挤压主区 */
+@container mw-frame (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .app[data-ai-open='true'] .mw-ai-pane {
+    position: absolute;
+    top: var(--wb-frame-gap, 10px);
+    right: var(--wb-frame-gap, 10px);
+    bottom: calc(var(--wb-frame-gap, 10px) + 34px + var(--wb-frame-gap, 10px));
+    width: min(400px, calc(100vw - 72px));
+    z-index: 40;
+    box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), var(--mw-glass-inset);
+    animation: mwAiSheetIn 260ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+@keyframes mwAiSheetIn {
+  from { opacity: 0; transform: translateX(20px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+html[data-anim='low'] .app[data-ai-open='true'] .mw-ai-pane { animation: none; }
+
+html[data-transparency='opaque'] .mw-ai-pane { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
