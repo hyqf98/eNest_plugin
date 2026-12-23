@@ -1,9 +1,16 @@
 /**
  * launcher.mjs — AI 助手入口与工作台上下文桥。
  * 面板停靠在右侧工具窗口（openRightTool('ai') → launcher.mount(body)），首次挂载才动态加载
- * panel/index.mjs（A2UI 渲染层不进主 chunk）。工作台通过 openWithContext 显式打开助手。
+ * 面板（A2UI 渲染层不进主 chunk）。工作台通过 openWithContext 显式打开助手。
+ * 通用层来自共享包 @enest/ai-assistant；这里在加载面板前装配一次 createAiAssistant，
+ * 把数据库自己的连接、工具、SQL 确认和偏好交给它。
  */
 import { rt } from '../runtime.js'
+import { storageGet, storageSet, storageRemove, Vault } from '../api.js'
+import { state, setUiPref, getConnection } from '../store.js'
+import { activeWorkspaceTab } from '../workspaceState.js'
+import { maskSql, planSqlScript } from '../executionParser.js'
+import { createAgent, setBoundConnection, getBoundConnection, getBoundScope } from './agent.mjs'
 
 let launcher = null
 
@@ -20,14 +27,58 @@ export function initAiLauncher({ onError } = {}) {
   let errorHandler = onError
   let attachedMode = 'none'
   let taskOpener = null
+  let assistantOptions = null
 
   const dockHideHandler = () => document.dispatchEvent(new CustomEvent('database-ai-hide'))
+
+  /** 当前作用域：活动查询会话所在的连接优先，其次左侧选中的连接（与面板原来读取 state 的顺序一致） */
+  function currentScopes() {
+    const active = state.sessions.find((item) => item.id === state.activeSessionId) || null
+    const connection = active ? getConnection(active.connectionId) : getConnection(state.selectedConnectionId)
+    if (!connection) return []
+    return [{
+      connectionId: connection.id,
+      database: String(active?.database || connection.database || ''),
+      schema: String(active?.schema || connection.schema || '')
+    }]
+  }
+
+  /** 装配通用层：只做一次；之后面板、模型菜单、会话存储都从这一个实例取依赖 */
+  function configureAssistant(createAiAssistant) {
+    if (assistantOptions) return
+    assistantOptions = {
+      // 联网能力取宿主对象（与原 models.mjs 的 window.enest || window.zapi 一致）；存储与密钥沿用 api.js 的
+      // 包装：保留 toStorageJson 校验、STORAGE_WRITE_FAILED / HOST_LAG 错误码，持久化内容与报错和切换前相同
+      host: {
+        ...(window.enest || window.zapi),
+        storage: { get: storageGet, set: storageSet, remove: storageRemove },
+        vault: Vault
+      },
+      namespace: 'db',
+      prefs: { get: (key) => state.ui[key], set: (key, value) => setUiPref(key, value) },
+      agent: { create: createAgent, setBound: setBoundConnection, getBound: getBoundConnection, getBoundScope: getBoundScope },
+      context: {
+        scopes: currentScopes,
+        scopeOf: (id) => (id ? getConnection(id) : null),
+        items: () => [],
+        describe: () => ({ kind: '', title: '', summary: '', detailRows: [] }),
+        systemPrompt: () => ''
+      },
+      confirm: { plan: planSqlScript, mask: maskSql },
+      isVisible: () => activeWorkspaceTab()?.kind === 'assistant'
+    }
+    void createAiAssistant(assistantOptions)
+  }
 
   function ensurePanel() {
     if (panel) return Promise.resolve(panel)
     if (loading) return loading
-    loading = import('./panel/index.mjs')
-      .then(({ initAiPanel }) => initAiPanel({ mountEl, onHide: dockHideHandler }))
+    loading = import('@enest/ai-assistant')
+      .then((assistant) => {
+        // createAiAssistant 由同一个包实例提供，保证面板、模型菜单、会话存储读的是同一份 options
+        configureAssistant(assistant.createAiAssistant)
+        return assistant.initAiPanel({ mountEl, onHide: dockHideHandler })
+      })
       .then((instance) => { panel = instance; return panel })
       .catch((error) => { errorHandler?.(error); return null })
       .finally(() => { loading = null })

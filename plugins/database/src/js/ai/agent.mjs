@@ -16,17 +16,15 @@
  * 停止：abort fetch + 未完成 tool 标 cancelled，历史保留可续答。
  */
 
-import { activeProvider, activeReasoningEffort, chat, listProviders } from './models.mjs'
+import {
+  activeProvider, activeReasoningEffort, chat, listProviders,
+  autoTitle, persistSession,
+  contextConversationLine, contextModelBlock, normalizeAiContext,
+  isWriteCall
+} from '@enest/ai-assistant'
 import { TOOL_DEFS, toolIdOf } from './toolDefs.mjs'
 import { execTool } from '../tools/dbTools.mjs'
-import { isWriteCall } from './confirm.mjs'
 import { getConnection, state } from '../store.js'
-import { autoTitle, persistSession } from './sessions.mjs'
-import {
-  contextConversationLine,
-  contextModelBlock,
-  normalizeAiContext
-} from './context.mjs'
 
 const MAX_ROUNDS = 12
 const TOOL_RESULT_CAP = 24 * 1024

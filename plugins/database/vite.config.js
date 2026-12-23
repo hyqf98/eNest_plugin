@@ -15,7 +15,7 @@ export default defineConfig({
     include: [
       'react', 'react-dom', 'react-dom/client', 'react/jsx-dev-runtime', '@radix-ui/react-toggle-group',
       'sql-formatter', 'markdown-it', 'mermaid', 'echarts', 'lossless-json',
-      '@a2ui/react', '@a2ui/web_core', '@a2ui/agent'
+      '@a2ui/react', '@a2ui/web_core', '@a2ui/agent', '@enest/ai-assistant'
     ]
   },
   esbuild: { jsx: 'automatic' },

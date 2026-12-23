@@ -6,7 +6,7 @@ import { rt } from '../runtime.js'
 import { svgIcon } from '../icons.js'
 import { activeWorkspaceTab, openWorkspaceTab } from '../workspaceState.js'
 import { initAiLauncher } from './launcher.mjs'
-import { relativeTime } from './sessions.mjs'
+import { relativeTime } from '@enest/ai-assistant'
 import '../../css/assistant-task.css'
 
 function el(tag, className, text) {

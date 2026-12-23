@@ -245,7 +245,7 @@ export class TimeSeriesResultView {
     const token = ++this.chartToken
     if (!this.points.length || !this.state.metricIndices.length) return
     try {
-      const echarts = await import('../../ai/a2ui/chartEngine.mjs')
+      const echarts = await import('@enest/ai-assistant/chart-engine')
       if (this.disposed || token !== this.chartToken || !host.isConnected) return
       const palette = themePalette()
       const chart = echarts.init(host, null, { renderer: 'canvas' })

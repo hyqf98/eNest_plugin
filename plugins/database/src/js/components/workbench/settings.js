@@ -11,7 +11,7 @@ import { StorageKeys, storageSet, saveTextFile } from '../../api.js'
 import { state, setUiPref, getConnection } from '../../store.js'
 import { settingsMarkup, aiSettingsMarkup, providerFormMarkup, modelOptionsMarkup } from './settings-markup.js'
 import { getCompletionCatalog, warmCompletionCatalog, ensureCompletionColumns, previewSqlCompletion, completionContextKey, captureCompletionMetadataRead, validateCompletionMetadataRead } from '../../completion.js'
-import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchModels, normalizeBaseUrl } from '../../ai/models.mjs'
+import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchModels, normalizeBaseUrl } from '@enest/ai-assistant'
 
 export function renderSettings(wb) {
   wb.unbindSettingsScroll?.()

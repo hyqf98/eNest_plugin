@@ -2,7 +2,7 @@
  * view.js — 数据库插件视图入口：按固定级联顺序注入样式，渲染 IDE 外壳后启动命令式业务核心。
  * 业务 CSS 先于 plugin-kit 注入（复刻原 <link> 在 head、kit CSS 后置的级联顺序，
  * kit 的 `button{font:inherit}` 等规则需能覆盖业务基础样式——顺序不可调换）：
- * css/index.css（全部 kit 前业务样式）→ kit 样式 → pk-ui.css → css/ai/index.css → redesign.css。
+ * css/index.css（全部 kit 前业务样式）→ kit 样式 → pk-ui.css → @enest/ai-assistant/styles.css → redesign.css。
  */
 import './css/index.css'
 import '@enest/plugin-kit/responsive.css'
@@ -29,6 +29,6 @@ flushSync(() => createRoot(document.getElementById('root')).render(createElement
 // 等 React 渲染出静态外壳后再启动，保证 main.js 的 boot() 能查到全部容器。
 import('./js/main.js').catch(error => databaseIndexedView.fail(error))
 import './ui/pk-ui.css'
-import './css/ai/index.css'
+import '@enest/ai-assistant/styles.css'
 import './css/redesign.css'
 import './css/side-sheets.css'
