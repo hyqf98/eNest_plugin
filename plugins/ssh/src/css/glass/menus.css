@@ -2,26 +2,44 @@
  * glass/menus.css — 右键菜单与浮层材质。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* ── 浮层：菜单 / 抽屉 / 对话框 ───────────────────────────── */
+/* ── 浮层：菜单 ───────────────────────────────────────────── */
 
+/* 右键菜单：更透的玻璃底 + 从点击处缩放淡入（动画在 motion.css，display:none → flex 每次重播）。 */
 .ctx-menu {
   min-width: 188px;
   padding: 6px;
   border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius-lg);
+  border-radius: 16px;
+  transform-origin: top left;
   background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
-    var(--ssh-glass-strong);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--ssh-glass-border);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+    var(--ssh-glass-highlight),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 78%, transparent), color-mix(in srgb, var(--surface) 66%, transparent));
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), var(--ssh-glass-inset), var(--ssh-glass-edge);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
 }
 .ctx-item {
   min-height: 32px;
   padding: 6px 10px;
   border-radius: var(--ssh-radius-xs);
   font-size: 13px;
+  transition: background 100ms ease, color 100ms ease;
 }
-.ctx-item:hover { background: color-mix(in srgb, var(--ssh-accent) 11%, transparent); color: var(--ssh-accent-ink); }
-.ctx-item.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+/* 悬停暖琥珀；危险项仍用 danger 色。 */
+.ctx-item:hover:not(:disabled) { background: color-mix(in srgb, var(--ssh-ambient-b) 30%, transparent); color: var(--text); }
+.ctx-item.primary:hover { background: color-mix(in srgb, var(--ssh-ambient-b) 30%, transparent); color: var(--ssh-accent-ink); }
+.ctx-item.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
 .ctx-sep { margin: 5px 8px; background: var(--ssh-line); }
+.ctx-label { color: var(--text-3, #7c8698); font-weight: var(--ssh-weight-semibold); }
+/* plugin-kit 的悬浮小窗（收起侧栏后悬停「连接」钮弹出的那种）用同一套材质。 */
+.pk-flyout {
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: 16px;
+  background:
+    var(--ssh-glass-highlight),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 78%, transparent), color-mix(in srgb, var(--surface) 66%, transparent));
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), var(--ssh-glass-inset), var(--ssh-glass-edge);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+}
+.pk-flyout .pk-menu-item[data-highlighted] { background: color-mix(in srgb, var(--ssh-ambient-b) 30%, transparent); border-radius: var(--ssh-radius-xs); }

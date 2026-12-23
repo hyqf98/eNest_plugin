@@ -13,7 +13,7 @@ import '@enest/plugin-kit/workbench.css'
 import '@enest/plugin-kit'
 window.PluginKit.useAppearanceLayout({
   plugin: 'ssh', family: 'workbench', scope: '#root',
-  regions: { navigation: '#side-body', toolbar: '.wb-session-context', main: '.workspace', auxiliary: '#panel-sftp', status: '.wb-statusbar' }
+  regions: { navigation: '#side-body', toolbar: '.session-tabs', main: '.workspace', auxiliary: '#panel-sftp', status: '.wb-statusbar' }
 })
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -23,5 +23,7 @@ createRoot(document.getElementById('root')).render(createElement(App))
 import './ui/pk-ui.css'
 // 玻璃拟态外观层：在业务样式与 kit 之后接管三栏几何与材质，纸面主题层之前。
 import './css/glass.css'
+// AI 助手面板样式（三个插件共用，--dbai-* 前缀）：在玻璃层之后、纸面主题之前。
+import '@enest/ai-assistant/styles.css'
 // 纸感手绘主题层最后加载：令牌桥用 !important 接管宿主内联 token。
 import './css/paper-theme.css'

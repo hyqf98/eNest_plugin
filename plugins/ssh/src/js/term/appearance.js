@@ -13,13 +13,16 @@ export function createTerminalAppearance(global) {
   }
 
   function termThemeFromCss() {
-    const appearance = global.document.documentElement.hasAttribute('data-appearance-layout')
+    // 玻璃主题不写 data-paper（见 paper-theme.js），只有纸面主题才写。
+    const appearance = !global.document.documentElement.hasAttribute('data-paper')
     const ansi = (n, fallback) => cssVar(`--ansi-${n}`, fallback)
+    // 外观布局（玻璃主题）下画布透明：让外层玻璃卡（backdrop-filter）的蓝色透上来，毛玻璃效果靠这层
+    const transparent = 'rgba(0, 0, 0, 0)'
     return {
-      background: cssVar(appearance ? '--surface' : '--term-bg', '#0b0f14'),
+      background: appearance ? transparent : cssVar('--term-bg', '#0b0f14'),
       foreground: cssVar(appearance ? '--text' : '--term-fg', '#e8eef7'),
       cursor: cssVar(appearance ? '--accent' : '--term-cursor', '#e8ecf4'),
-      cursorAccent: cssVar(appearance ? '--surface' : '--term-bg', '#0b0f14'),
+      cursorAccent: appearance ? transparent : cssVar('--term-bg', '#0b0f14'),
       selectionBackground: cssVar('--accent-soft', 'rgba(232,236,244,0.22)'),
       black: ansi(0, '#1c2330'),
       red: ansi(1, '#ff6b7a'),

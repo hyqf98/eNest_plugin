@@ -205,13 +205,19 @@
   font-size: 13px;
   cursor: pointer;
 }
-.app[data-workbench] .wb-settings-form button[type="submit"],
-.app[data-workbench] .wb-settings-form > button {
-  color: var(--accent-contrast, #ffffff);
-  border: 1px solid color-mix(in srgb, var(--ssh-accent) 76%, #ffffff 24%);
+/* 设置页的主按钮（保存 / 提交）：不实心，用「品牌墨色字 + 浅蓝玻璃底 + 细描边」，和其他主按钮同一套。
+   带 :root:not([data-paper])：纸感主题有自己的按钮样式，只在玻璃下生效。 */
+:root:not([data-paper]) .app[data-workbench] .wb-settings-form button[type="submit"],
+:root:not([data-paper]) .app[data-workbench] .wb-settings-form > button {
+  color: var(--ssh-brand-ink);
+  border: 1px solid color-mix(in srgb, var(--ssh-brand) 26%, transparent);
   border-radius: var(--ssh-radius-sm);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--ssh-accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--ssh-brand) 18%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--ssh-brand) 14%, transparent);
+}
+:root:not([data-paper]) .app[data-workbench] .wb-settings-form button[type="submit"]:hover:not(:disabled),
+:root:not([data-paper]) .app[data-workbench] .wb-settings-form > button:hover:not(:disabled) {
+  color: var(--ssh-brand-ink);
+  border-color: color-mix(in srgb, var(--ssh-brand) 42%, transparent);
+  background: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
 }

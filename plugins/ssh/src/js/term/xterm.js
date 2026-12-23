@@ -9,10 +9,14 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
     cursorBlink: true,
     cursorInactiveStyle: 'none',
     fontSize,
+    // 行高 1.25：xterm 默认 1.0 的行距太挤，中文回退字形和英文基线会贴在一起
+    lineHeight: 1.25,
     fontFamily,
     scrollback: 5000,
     convertEol: false,
     theme: termThemeFromCss(),
+    // 允许透明画布：玻璃主题下 theme.background 是透明的，外层玻璃卡才能透上来
+    allowTransparency: true,
     allowProposedApi: true,
   })
   let fit = null
@@ -52,7 +56,7 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
     const base = parseFloat(cssVar('--font-size-base', '13'))
     const scale = Number.isFinite(base) ? Math.min(1.3, Math.max(.85, base / 13)) : 1
     const nextFontSize = (Number(global.SshStore?.state?.ui?.fontSize) || fontSize) * scale
-    const key = JSON.stringify(theme) + '\n' + nextFontFamily + '\n' + nextFontSize + '\n' + (global.document.documentElement.hasAttribute('data-appearance-layout') ? 1 : 0)
+    const key = JSON.stringify(theme) + '\n' + nextFontFamily + '\n' + nextFontSize + '\n' + (global.document.documentElement.hasAttribute('data-paper') ? 1 : 0)
     if (key === lastAppearance) return
     lastAppearance = key
     term.options.theme = theme

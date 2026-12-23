@@ -120,7 +120,7 @@ function targetOf(profile) {
   }
 }
 
-export function createServerOverview({ monitor, profiles, hasKeyHandle, trusted, sessionProfileIds = () => new Set(), onChange }) {
+export function createServerOverview({ monitor, profiles, hasKeyHandle, trusted, sessionProfileIds = () => new Set(), monitorDisabled = () => false, onChange }) {
   const rows = new Map()
   let synced = false
 
@@ -169,6 +169,8 @@ export function createServerOverview({ monitor, profiles, hasKeyHandle, trusted,
    * Reconciles the monitored set with the saved profiles. Call after any profile or session change.
    * Servers with a live terminal session are left out: their readings arrive through the session
    * (see applySessionSample), so the overview never opens a second connection to the same host.
+   * Servers whose monitor the user switched off are never handed to the backend either; the row
+   * keeps its last reading so the card can still show it, marked as off.
    */
   async function sync() {
     const list = profiles()
@@ -178,7 +180,9 @@ export function createServerOverview({ monitor, profiles, hasKeyHandle, trusted,
     const targets = []
     for (const profile of list) {
       const row = ensure(profile)
+      row.monitorOff = monitorDisabled(profile.id)
       if (inSession.has(profile.id)) { row.manualReason = undefined; continue }
+      if (row.monitorOff) { row.manualReason = undefined; continue }
       const reason = manualReason(profile, { hasKeyHandle, trusted: trusted() })
       row.manualReason = reason || undefined
       if (!reason) targets.push(targetOf(profile))
@@ -191,7 +195,10 @@ export function createServerOverview({ monitor, profiles, hasKeyHandle, trusted,
 
   function snapshot() {
     return [...rows.values()].map(row => ({
-      profileId: row.profileId, state: row.manualReason ? 'manual' : row.state, manualReason: row.manualReason,
+      profileId: row.profileId,
+      // `off` wins over every other state: the user asked not to watch this server, so the card must not claim it is live.
+      state: row.monitorOff ? 'off' : row.manualReason ? 'manual' : row.state,
+      manualReason: row.manualReason, monitorOff: row.monitorOff,
       error: row.error, sample: row.sample, sampledAt: row.sampledAt, series: row.series, attempts: row.attempts, nextRetryAt: row.nextRetryAt,
     }))
   }

@@ -1,0 +1,24 @@
+/*
+ * glass/ai.css — 右栏的「AI 助手」视图：data-view=ai 时独占右栏（文件面板、资源条、工具坞都让位）。
+ * 面板本身的样式（--dbai-* 前缀，三个插件共用）来自 @enest/ai-assistant/styles.css，这里只管它在右栏里的占位。
+ * 由 glass.css 聚合，放在 right-column 之后。
+ */
+.wb-ai-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+.wb-ai-body[hidden] { display: none; }
+/* 助手视图下右栏只留 AI 容器 */
+.app[data-workbench][data-view='ai'] .wb-right > :is(.wb-files, .wb-resource-strip, .wb-dock, .wb-local-explorer, .wb-editor-pane) { display: none !important; }
+.app[data-workbench][data-view='ai'] .wb-right > .wb-ai-body { display: flex; }
+/* 进场：面板从右滑入，和右栏自己的开合动画一致 */
+.app[data-workbench][data-view='ai'] .wb-right > .wb-ai-body { animation: sshAiIn 240ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sshAiIn {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+html[data-anim='low'] .app[data-workbench][data-view='ai'] .wb-right > .wb-ai-body { animation: none; }

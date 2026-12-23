@@ -10,7 +10,6 @@
 .wb-tool-tabs button { font-size: calc(var(--ssh-ui-size) * 0.846154); padding: 5px 9px; }
 .wb-tool-toolbar { display: flex; align-items: center; padding: 5px 9px; gap: 10px; border-bottom: 1px solid var(--wb-rule, var(--border)); }
 .wb-tool-toolbar input { border: 1px solid var(--wb-field-border, var(--border)); background: var(--surface); border-radius: var(--radius-sm); width: 220px; padding: 5px 8px; font-size: calc(var(--ssh-ui-size) * 0.846154); }
-.wb-tool-status { margin-left: auto; color: var(--text-3); font-size: calc(var(--ssh-ui-size) * 0.769231); }
 .wb-tool-toolbar button { border: 1px solid transparent; background: none; cursor: pointer; font-size: calc(var(--ssh-ui-size) * 0.846154); border-radius: 4px; min-height: 24px; padding: 3px 8px; transition: background-color .12s ease, border-color .12s ease; }
 .wb-tool-toolbar button:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 12%, transparent); }
 .wb-tool-body { flex: 1; min-height: 0; overflow: auto; }

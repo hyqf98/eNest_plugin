@@ -76,6 +76,8 @@ import { sshLaunchIndex } from './launch-index.js'
     dangerThreshold: 95,
     autoReconnect: false,
     dangerExempt: {},
+    /* 首页上被用户关掉实时性能的连接：profileId → true。只增不减地记「关掉的」，新连接默认开着 */
+    monitorOff: {},
     maskHistory: true,
     openFileCommands: false,
     /* UI chrome */
@@ -97,6 +99,11 @@ import { sshLaunchIndex } from './launch-index.js'
 
   function mergeUi(raw) {
     const next = { ...defaultUi(), ...(raw && typeof raw === 'object' ? raw : {}) }
+    // 按连接存的开关表必须是纯对象：存回来一个数组或 null 时整个总览的对账都会读错
+    for (const key of ['dangerExempt', 'monitorOff']) {
+      const value = next[key]
+      next[key] = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+    }
     return next
   }
 

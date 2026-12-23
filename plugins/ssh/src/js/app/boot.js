@@ -13,7 +13,7 @@ import {
   promptDialog, confirmDialog,
 } from './core.js'
 import {
-  renderRight, renderCenterTabs, renderSessionTabs, renderTopStatus, renderHintMeta, updateFab,
+  renderRight, renderCenterTabs, renderSessionTabs, attachSessionBarExtras, renderTopStatus, renderHintMeta, updateFab,
 } from './render.js'
 import { renderLeft } from './render-tree.js'
 import { renderMetrics } from './render-metrics.js'
@@ -56,14 +56,18 @@ function bindSshEvents() {
     const sid = d.sessionId || d.id
     const data = d.data != null ? d.data : d.chunk != null ? d.chunk : d.output
     if (!sid || data == null) return
-    for (const s of sessions.values()) {
-      if (s.sessionId === sid) {
-        const text = decodeTerminalData(s, data)
-        s.buffer += text
-        if (s.buffer.length > SESSION_BUFFER_MAX) s.buffer = s.buffer.slice(-SESSION_BUFFER_MAX)
-        if (s.term) s.term.write(text)
+      for (const s of sessions.values()) {
+        if (s.sessionId === sid) {
+          const text = decodeTerminalData(s, data)
+          s.buffer += text
+          if (s.buffer.length > SESSION_BUFFER_MAX) s.buffer = s.buffer.slice(-SESSION_BUFFER_MAX)
+          if (s.term) s.term.write(text)
+          // 结算「按键 → 回显」延迟：sendInput 在屏幕安静后才打的点，第一段回到的输出就是这次按键的回显。
+          const now = performance.now()
+          if (s.pendingEchoAt) { s.lastEchoMs = Math.round(now - s.pendingEchoAt); s.pendingEchoAt = 0 }
+          s.lastDataAt = now
+        }
       }
-    }
   })
 
   api.on('ssh.exit', (payload) => {
@@ -378,7 +382,7 @@ export async function boot() {
     }
     await actions.connectProfileById(id)
   })
-  window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, setTerminalLayout, canMergeTerminalSplit, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: showRailMore, toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return state.followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
+  window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, attachSessionBarExtras, setTerminalLayout, canMergeTerminalSplit, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: showRailMore, toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return state.followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
   Object.assign(window.SshWorkbenchBridge,{ openLocal, library })
   window.dispatchEvent(new Event('ssh-workbench-ready'))
   setInterval(renderTopStatus, 30000)

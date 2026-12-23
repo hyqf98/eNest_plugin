@@ -32,6 +32,7 @@ export function createOverview(ctx) {
     trusted: () => trustedHosts,
     // A server with a live terminal is sampled through that session, never through a monitor too.
     sessionProfileIds: () => new Set([...bridge.sessions.values()].filter(session => session.kind !== 'local' && session.sessionId && session.status === 'connected').map(session => session.profileId)),
+    monitorDisabled: id => store.state.ui.monitorOff?.[id] === true,
     onChange: () => paintOverview(),
   })
   const overviewView = createServerOverviewView(overview, {
@@ -39,7 +40,22 @@ export function createOverview(ctx) {
     onTerminal: id => void openTerminalFromOverview(id),
     onSignin: id => void openTerminalFromOverview(id),
     onRetry: id => void overviewData.refresh([id]).catch(ctx.error),
+    onToggleMonitor: id => void toggleMonitor(id),
   })
+
+  /**
+   * Switches live monitoring for one server. The preference is stored per profile and survives
+   * restarts; turning it back on re-reconciles immediately so the card fills in without a reload.
+   * A server that cannot sign in unattended stays `manual` either way: the switch only decides
+   * whether the backend is allowed to try, it never grants credentials.
+   */
+  async function toggleMonitor(profileId) {
+    const table = { ...(store.state.ui.monitorOff || {}) }
+    if (table[profileId]) delete table[profileId]
+    else table[profileId] = true
+    store.setUi({ monitorOff: table })
+    await overviewData.sync().then(paintOverview).catch(ctx.error)
+  }
 
   function paintOverview() {
     if (!overviewShown) return
@@ -50,14 +66,48 @@ export function createOverview(ctx) {
       const title = hasProfiles ? '没有匹配的服务器' : '暂无服务器连接'
       if (overviewTitle.textContent !== title) overviewTitle.textContent = title
     }
-    overview.querySelector('[data-overview-refresh]').disabled = !rows.length
-    overviewView.render(rows, id => byId[id] || { id })
+    // 骨架节点用可选链：任何一个挂点缺失都不该让整页重绘中断（监控每次推送都会走到这里）
+    const refreshButton = overview.querySelector('[data-overview-refresh]')
+    if (refreshButton) refreshButton.disabled = !rows.length
+    overviewView.render(rows, id => byId[id] || { id }, () => byId)
     const warn = Number(store.state.ui.warnThreshold) || WARN_THRESHOLD
     const live = rows.filter(row => row.state === 'live').length
     const alert = rows.filter(row => row.sample && rowAlertLevel(row.sample, warn) !== '').length
     const manual = rows.filter(row => row.state === 'manual').length
     const failed = rows.filter(row => row.state === 'failed').length
-    overview.querySelector('.sov-summary').innerHTML = `<span><i class="sov-dot" data-level="${alert ? 'danger' : live ? '' : 'off'}"></i><strong>${rows.length}</strong> 台服务器</span>${live ? `<span><strong>${live}</strong> 台在线</span>` : ''}${alert ? `<span><strong>${alert}</strong> 台告警</span>` : ''}${manual ? `<span><strong>${manual}</strong> 台待登录</span>` : ''}${failed ? `<span><strong>${failed}</strong> 台连接失败</span>` : ''}`
+    const off = rows.filter(row => row.monitorOff).length
+    const stats = [
+      ['在线', live, ''], ['告警', alert, 'danger'], ['待登录', manual, 'warn'], ['连接失败', failed, 'danger'], ['已关闭', off, 'off'],
+    ].filter(([, count]) => count > 0).map(([label, count, level]) => `<span class="sov-stat" data-level="${level}"><i class="sov-dot" aria-hidden="true"></i><strong>${count}</strong>${label}</span>`).join('')
+    const summary = overview.querySelector('.sov-summary')
+    const summaryHtml = stats || `<span class="sov-stat"><i class="sov-dot" data-level="off" aria-hidden="true"></i>尚无状态</span>`
+    if (summary.dataset.html !== summaryHtml) { summary.innerHTML = summaryHtml; summary.dataset.html = summaryHtml }
+    const hero = overview.querySelector('.sov-hero-copy')
+    if (hero) {
+      const total = rows.length
+      const alertNames = rows.filter(row => row.sample && rowAlertLevel(row.sample, warn) !== '').map(row => store.findProfile(row.profileId)?.name || row.profileId)
+      const greeting = hourGreeting()
+      const lead = alertNames.length ? `<strong>${alertNames.length}</strong> 台超过告警线：${alertNames.slice(0, 3).map(escapeText).join('、')}${alertNames.length > 3 ? ` 等 ${alertNames.length} 台` : ''}`
+        : live ? `全部正常，<strong>${live}</strong> 台正在采集实时性能`
+        : manual ? `<strong>${manual}</strong> 台等你登录后开始采集`
+        : off ? '实时性能都已关闭' : '登录一台服务器开始'
+      const heroHtml = `<p class="sov-greeting">${escapeText(greeting)}</p><p class="sov-lead">${lead}</p>`
+      if (hero.dataset.html !== heroHtml) { hero.innerHTML = heroHtml; hero.dataset.html = heroHtml }
+      const totalNode = overview.querySelector('.sov-hero-total')
+      if (totalNode) {
+        const html = `${total}<small>台服务器</small>`
+        if (totalNode.dataset.html !== html) { totalNode.innerHTML = html; totalNode.dataset.html = html }
+      }
+    }
+  }
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
+  function hourGreeting() {
+    const hour = new Date().getHours()
+    if (hour < 6) return '夜深了'
+    if (hour < 12) return '早上好'
+    if (hour < 14) return '中午好'
+    if (hour < 18) return '下午好'
+    return '晚上好'
   }
   /** Highest threshold any headline metric crossed in a sample; '' when everything is under the warn line. */
   function rowAlertLevel(sample, warn) {
@@ -169,5 +219,5 @@ export function createOverview(ctx) {
     void overviewData.stop().catch(() => {})
   }
 
-  return { paintOverview, syncOverviewVisibility, ensureOverview, toggleOverview, releasePin, handleAction, applySessionSample: (profileId, sample) => overviewData.applySessionSample(profileId, sample), startSampler, applyInterval, dispose }
+  return { paintOverview, syncOverviewVisibility, ensureOverview, toggleOverview, releasePin, handleAction, toggleMonitor, applySessionSample: (profileId, sample) => overviewData.applySessionSample(profileId, sample), startSampler, applyInterval, dispose }
 }

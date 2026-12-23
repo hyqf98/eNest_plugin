@@ -65,7 +65,6 @@ export function createDock(ctx) {
   function renderTool() {
     const body = dock.querySelector('.wb-tool-body'), q = query(), data = q ? ctx.toolData.filter(item => JSON.stringify(item).toLowerCase().includes(q)) : ctx.toolData
     const noMatches = !!(ctx.toolData.length && q)
-    dock.querySelector('.wb-tool-status').textContent = `${data.length} 项${ctx.lastSample?.platform ? ' · ' + platformLabel(ctx.lastSample.platform) : ''}`
     if (ctx.tool === 'tunnels') {
       body.innerHTML = `<div class="wb-table-actions"><button data-create-tunnel ${connected() ? '' : 'disabled'}>新建隧道</button></div>` + (data.length ? table(['方向', '本地端口', '目标', '操作'], data.map(x => `<tr><td>${x.direction === 'local' ? '本地转发' : '远程转发'}</td><td>${x.localPort}</td><td>${esc(x.remoteHost)}:${x.remotePort}</td><td><button class="wb-icon-action" data-close-tunnel="${esc(x.id)}" title="关闭隧道" aria-label="关闭">${icon('close', { size: 14 })}</button></td></tr>`)) : `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的隧道' : '暂无隧道'}</strong></div>`)
       body.querySelector('[data-create-tunnel]').onclick = newTunnel

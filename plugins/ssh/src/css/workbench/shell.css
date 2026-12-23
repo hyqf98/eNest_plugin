@@ -5,7 +5,7 @@
  */
 /* Dense tool surfaces use the shell tokens. Motion is restricted to focus and hover. */
 :root { --ssh-ui-size: var(--font-size-base, 13px); --ssh-control-size: var(--wb-control-size, 30px); --ssh-muted: color-mix(in srgb, var(--text) 40%, var(--text-3)); --ssh-focus: var(--accent); --radius-md: 8px; --radius-sm: 6px; --radius-lg: 12px; }
-:root body :is(.app,.modal,.wb-dialog,.ctx-menu,.cs-dropdown) :is(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible:where(:not(.term-host *,.ssh-inline-draft [contenteditable],.wb-editor-host *,[role=separator])) {
+:root body :is(.app,.modal,.wb-dialog,.ctx-menu,.cs-dropdown) :is(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible:where(:not(.term-host *,.ssh-inline-draft [contenteditable],.wb-editor-host *,.wb-field input,.wb-path-line input,[role=separator])) {
   outline: 2px solid var(--ssh-focus);
   outline-offset: -2px;
   box-shadow: none;
@@ -37,7 +37,7 @@
 .wb-tool-toolbar .wb-icon-action,
 .wb-file-path .wb-icon-action,
 .wb-table-actions .wb-icon-action,
-.sov-toolbar-end .wb-icon-action {
+.sov-hero-actions .wb-icon-action {
   width: 26px;
   min-width: 26px;
   height: 26px;

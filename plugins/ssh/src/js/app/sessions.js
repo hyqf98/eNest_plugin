@@ -206,6 +206,12 @@ export async function sendInput(data) {
   getCompletion().input(data, s)
   s.term?.noteInput?.(data)
   try {
+    // 记下按键发出的时刻；下一次收到该会话的输出时在 boot.js 的 ssh.data 里结算，
+    // 得到的「按键 → 回显」间隔才是用户感知到的链路延迟，底部状态栏显示它。
+    // 只在屏幕已经安静 150ms 以上后才打点：上一条命令还在持续输出（比如 top）时，
+    // 下一段输出立刻就到，量出来的会是接近 0 的假值。
+    if (!s.lastDataAt || performance.now() - s.lastDataAt > 150) s.pendingEchoAt = performance.now()
+    else s.pendingEchoAt = 0
     await terminalWrite(s.sessionId, data)
     if (data === '\r' || data === '\n') {
       if (snapshot?.text.trim()) recordCommand(snapshot.text,s)

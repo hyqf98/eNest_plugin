@@ -40,7 +40,8 @@
 }
 .term-host {
   position: absolute;
-  inset: 8px 10px 4px;
+  /* 四边各 8：外层 #panel-term 距卡边 4 + 卡边框 1 + 8 = 13，和标签条 / 状态栏的内容左边线对齐 */
+  inset: 8px;
 }
 .term-wrap .xterm { height: 100%; }
 .term-fallback-input {

@@ -9,7 +9,10 @@
 :root[data-paper] .ssh-workbench-surface:has(#app[data-workbench]) { background: transparent; }
 :root[data-paper] .ssh-workbench-surface:has(#app[data-workbench])::before,
 :root[data-paper] .ssh-workbench-surface:has(#app[data-workbench])::after { content: none; }
-:root[data-paper] .app[data-workbench] > .sidebar,
+/* 左栏拆成两张独立卡后，竖条和连接列各自成卡。这两条带 #app：navigation.css 里给它们上玻璃材质的
+   规则是 (0,5,1)，不加压不过，纸面主题下会露出 46% 的玻璃。 */
+:root[data-paper] #app[data-workbench] > .sidebar > .side-rail,
+:root[data-paper] #app[data-workbench] > .sidebar > .side-body,
 :root[data-paper] .app[data-workbench] > .main > .session-tabs,
 :root[data-paper] .app[data-workbench] .wb-session-context,
 :root[data-paper] .app[data-workbench] .workspace,
@@ -22,8 +25,10 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-:root[data-paper] .app[data-workbench] .side-rail { border-right: 1px solid var(--wb-rule, var(--border)); background: transparent; }
-:root[data-paper] .app[data-workbench] .side-body { background: var(--surface); }
+/* 纸面主题下侧栏本身只是网格，不画卡；两张小卡的边框和底色由上面的规则给。 */
+:root[data-paper] #app[data-workbench] > .sidebar { background: transparent; border: 0; box-shadow: none; transition: none; }
+:root[data-paper] #app[data-workbench] > .sidebar > .side-rail { border-right: 0; }
+:root[data-paper] #app[data-workbench] > .sidebar > .side-body { background: var(--surface); }
 :root[data-paper] .app[data-workbench] #panel-term,
 :root[data-paper] .app[data-workbench] .term-wrap,
 :root[data-paper] .app[data-workbench] .term-host { background: var(--term-bg); }

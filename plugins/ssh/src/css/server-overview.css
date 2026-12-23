@@ -1,4 +1,7 @@
-/* server-overview.css — 工作台「服务器总览」卡片列表：每台已保存服务器一张卡，CPU / 内存 / 磁盘 / 网络一行 */
+/* server-overview.css — SSH 入口首页：横幅 / 服务器卡片网格 / 最近连接。
+   每台已保存服务器一张卡：彩色图标块 + 三个环形进度（CPU / 内存 / 磁盘）+ 底部 GPU / 网络 / 运行时长，
+   右上角一枚开关单独控制这台的实时性能。颜色只在图标块、环境标签和状态点上出现，数字和文字保持中性。 */
+
 .sov {
   display: flex;
   flex-direction: column;
@@ -6,7 +9,9 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--surface);
+  background: transparent;
+  /* 横幅和网格按主区的实际宽度响应（侧栏收起 / 右栏打开都会改它），不看窗口宽度 */
+  container: sov / inline-size;
 }
 /* `display: flex` above outranks the hidden attribute, so it is restated with the same specificity. */
 .sov[hidden] { display: none; }
@@ -16,306 +21,358 @@
 .app[data-workbench] .workspace.has-overview > .sov { position: absolute; inset: 0; z-index: 8; }
 .app[data-workbench] .workspace.has-overview > #panel-term { visibility: hidden; }
 
-.sov-toolbar {
+/* ── 色板：每种环境一个色相 ──────────────────────────────────
+   图标块底色、环境标签、最近连接的小圆点都从这两个变量取色；卡片其他部分不染色。 */
+.sov-card, .sov-chip-dot {
+  --tint: #5b8cff; --tint-ink: light-dark(#2f56c9, #b9ceff); --tint-soft: color-mix(in srgb, #5b8cff 14%, transparent);
+}
+.sov-card[data-tint='rose'], .sov-chip-dot[data-tint='rose'] { --tint: #f2637e; --tint-ink: light-dark(#b92d4b, #ffb3c2); --tint-soft: color-mix(in srgb, #f2637e 14%, transparent); }
+.sov-card[data-tint='amber'], .sov-chip-dot[data-tint='amber'] { --tint: #f0a03a; --tint-ink: light-dark(#a8620a, #ffd08a); --tint-soft: color-mix(in srgb, #f0a03a 16%, transparent); }
+.sov-card[data-tint='sky'], .sov-chip-dot[data-tint='sky'] { --tint: #3ea8e8; --tint-ink: light-dark(#1466a8, #9fd6ff); --tint-soft: color-mix(in srgb, #3ea8e8 14%, transparent); }
+.sov-card[data-tint='violet'], .sov-chip-dot[data-tint='violet'] { --tint: #8b6cf6; --tint-ink: light-dark(#5836cc, #cdbcff); --tint-soft: color-mix(in srgb, #8b6cf6 14%, transparent); }
+.sov-card[data-tint='teal'], .sov-chip-dot[data-tint='teal'] { --tint: #2bb5a5; --tint-ink: light-dark(#0c6f66, #9ee8dd); --tint-soft: color-mix(in srgb, #2bb5a5 14%, transparent); }
+.sov-card[data-tint='lime'], .sov-chip-dot[data-tint='lime'] { --tint: #6fb832; --tint-ink: light-dark(#3f7514, #c6ee9a); --tint-soft: color-mix(in srgb, #6fb832 16%, transparent); }
+.sov-card[data-tint='indigo'], .sov-chip-dot[data-tint='indigo'] { --tint: #5d6de8; --tint-ink: light-dark(#303ec2, #bdc4ff); --tint-soft: color-mix(in srgb, #5d6de8 14%, transparent); }
+.sov-card[data-tint='fuchsia'], .sov-chip-dot[data-tint='fuchsia'] { --tint: #d25ad6; --tint-ink: light-dark(#96299b, #f3b3f5); --tint-soft: color-mix(in srgb, #d25ad6 14%, transparent); }
+/* 三个环各一个指标色；超过告警线整环换成暖色，比只换数字醒目 */
+.sov-card {
+  --ring-cpu: #3ea8e8; --ring-mem: #8b6cf6; --ring-disk: #f0a03a;
+}
+
+/* ── 横幅 ─────────────────────────────────────────────────── */
+.sov-hero {
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: none;
-  min-height: 36px;
-  padding: 4px 12px;
-  color: var(--text-2);
-  font-size: calc(var(--ssh-ui-size) * 0.846154);
+  gap: 18px;
+  margin: 14px 16px 6px;
+  padding: 18px 22px 18px 20px;
+  border: 1px solid var(--ssh-glass-border, var(--wb-rule, var(--border)));
+  border-radius: 20px;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--ssh-ambient-a) 22%, transparent) 0%, transparent 46%),
+    linear-gradient(300deg, color-mix(in srgb, var(--ssh-ambient-b) 24%, transparent) 0%, transparent 52%),
+    color-mix(in srgb, var(--surface, #ffffff) 38%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
+  overflow: hidden;
 }
-.sov-toolbar strong { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
-.sov-summary { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.sov-summary > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sov-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sov-greeting { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; color: var(--text); }
+.sov-lead { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sov-lead strong { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.sov-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.sov-stat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sov-stat strong { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .sov-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
 .sov-dot[data-level='warn'] { background: var(--warn); }
 .sov-dot[data-level='danger'] { background: var(--danger); }
 .sov-dot[data-level='off'] { background: var(--text-3); }
-.sov-toolbar-end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.sov-toolbar button {
-  border: 1px solid var(--wb-button-border, var(--border));
-  background: var(--wb-button-bg, var(--surface));
-  color: var(--text-2);
-  border-radius: var(--wb-button-radius, var(--radius-sm));
-  min-height: 24px;
-  padding: 3px 9px;
-  font-family: inherit;
-  font-size: calc(var(--ssh-ui-size) * 0.769231);
-  line-height: 1.4;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+.sov-stat[data-level='danger'] strong, .sov-stat[data-level='warn'] strong { color: var(--danger); }
+.sov-hero-total {
+  flex: none;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  padding: 0 6px 0 18px;
+  font: 700 40px/1 var(--ssh-glass-mono, var(--mono));
+  letter-spacing: -.04em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-.sov-toolbar button:hover:not(:disabled) { background: var(--wb-button-hover, var(--surface-2)); color: var(--text); }
-.sov-toolbar button:disabled { opacity: .45; cursor: default; }
-.sov-toolbar [data-overview-widget] { display: inline-flex; align-items: center; gap: 5px; }
-.sov-toolbar [data-overview-widget] svg { flex: none; }
+.sov-hero-total small { margin-top: 6px; font: 600 12px/1 var(--font); letter-spacing: 0; color: var(--text-3); }
+.sov-hero-actions { flex: none; display: flex; align-items: center; gap: 8px; padding-left: 18px; border-left: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
+.sov-hero-actions .wb-icon-action { color: var(--text-3); }
 
+/* ── 卡片网格 ─────────────────────────────────────────────── */
 .sov-scroller {
-  display: flex;
-  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 0 12px 12px;
+  padding: 12px 16px 16px;
 }
-.sov-list { display: flex; flex: none; flex-direction: column; }
+.sov-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(318px, 1fr));
+  gap: 12px;
+  align-content: start;
+}
 .sov-list[hidden] { display: none; }
 
 .sov-card {
-  --m: var(--accent);
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) repeat(5, minmax(96px, 1fr)) minmax(112px, auto) auto;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  flex: none;
-  padding: 9px 10px 9px 14px;
-  background: var(--surface);
-  border-block-end: 1px solid var(--wb-rule, var(--border));
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--ssh-glass-border, var(--wb-rule, var(--border)));
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 46%),
+    var(--ssh-glass-2, var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 62%, transparent);
   outline: none;
   content-visibility: auto;
-  contain-intrinsic-size: auto 66px;
-  transition: background-color .12s ease;
+  contain-intrinsic-size: auto 262px;
+  transition: transform 200ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms ease, border-color 200ms ease;
+  animation: sovCardIn 360ms cubic-bezier(.2,.8,.2,1) both;
 }
-.sov-card:first-child { border-block-start: 1px solid var(--wb-rule, var(--border)); }
 .sov-card[hidden] { display: none; }
-.sov-card:hover { background: var(--wb-row-hover, var(--surface-2)); }
+.sov-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tint) 36%, var(--ssh-glass-border, var(--border))); box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 9%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent); }
 .sov-card:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: -2px; }
+/* 六张卡错峰进场：每张比前一张晚 40ms */
+.sov-card:nth-child(2) { animation-delay: 40ms; }
+.sov-card:nth-child(3) { animation-delay: 80ms; }
+.sov-card:nth-child(4) { animation-delay: 120ms; }
+.sov-card:nth-child(5) { animation-delay: 160ms; }
+.sov-card:nth-child(6) { animation-delay: 200ms; }
+.sov-card:nth-child(n+7) { animation-delay: 240ms; }
+@keyframes sovCardIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 
-/* The sentinel must stay laid out while rows are still hidden: a display:none element never
-   intersects, so hiding it there would deadlock paging. It only disappears once it has no text. */
-
-/* Status rail: the one place a server's health is summarised by colour. */
-.sov-rail {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--text-3);
-  opacity: .5;
-  transition: background-color .2s ease, opacity .2s ease;
+/* 卡头：彩色图标块 / 名称 + 地址 / 监控开关 */
+.sov-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.sov-mark {
+  flex: none;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border-radius: 14px;
+  color: var(--tint-ink);
+  background: linear-gradient(145deg, color-mix(in srgb, #ffffff 55%, transparent), transparent 52%), var(--tint-soft);
+  border: 1px solid color-mix(in srgb, var(--tint) 34%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent), 0 6px 16px color-mix(in srgb, var(--tint) 16%, transparent);
 }
-.sov-card.is-live .sov-rail { background: var(--ok); opacity: 1; }
-.sov-card.is-stale .sov-rail { background: var(--warn); opacity: .85; }
-.sov-card.is-failed .sov-rail { background: var(--danger); opacity: .9; }
-.sov-card[data-state='manual'] .sov-rail, .sov-card[data-state='connecting'] .sov-rail { background: var(--text-3); opacity: .4; }
-.sov-card[data-state='connecting'] .sov-rail { background: var(--accent); opacity: .7; }
-.sov-card:has([data-level='danger']) .sov-rail { background: var(--danger); opacity: 1; }
-.sov-card:has([data-level='warn']):not(:has([data-level='danger'])) .sov-rail { background: var(--warn); opacity: 1; }
-
-.sov-identity { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sov-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.sov-name {
-  font-size: calc(var(--ssh-ui-size) * 1.076923);
-  font-weight: 600;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
+.sov-mark svg { display: block; }
+/* 在线时图标块右上角一枚呼吸的光点，一眼看出哪几台正在采集 */
+.sov-mark::after { content: ''; position: absolute; width: 8px; height: 8px; margin: 3px 0 0 33px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); opacity: 0; }
+.sov-card.is-live .sov-mark::after { opacity: 1; animation: sovLive 2.2s ease-out infinite; }
+.sov-card:has([data-level='danger']).is-live .sov-mark::after { background: var(--danger); animation-name: sovLiveDanger; }
+.sov-card:has([data-level='warn']):not(:has([data-level='danger'])).is-live .sov-mark::after { background: var(--warn); animation-name: sovLiveWarn; }
+@keyframes sovLive { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes sovLiveDanger { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes sovLiveWarn { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.sov-identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-top: 2px; }
+.sov-name-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.sov-name { font-size: 14.5px; font-weight: 650; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sov-env {
   flex: none;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: calc(var(--ssh-ui-size) * 0.692308);
-  line-height: 1.5;
-  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  font-weight: 650;
   letter-spacing: .02em;
-  color: var(--text-2);
-  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--tint-ink);
+  background: var(--tint-soft);
 }
-.sov-env[data-env='prod'] { color: var(--danger); background: var(--danger-soft); }
-.sov-env[data-env='staging'] { color: var(--warn); background: var(--warn-soft); }
-.sov-env[data-env='dev'] { color: var(--ok); background: var(--ok-soft); }
-.sov-platform { flex: none; color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); }
-.sov-platform:empty { display: none; }
-.sov-target {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  font-family: var(--wb-mono-font, var(--mono));
-  font-size: calc(var(--ssh-ui-size) * 0.769231);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-/* The username shrinks first: the host is what identifies a server, and the full target is in the title. */
+.sov-env:empty { display: none; }
+.sov-target { display: flex; align-items: baseline; min-width: 0; font-family: var(--ssh-glass-mono, var(--mono)); font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
 .sov-target-user { flex: 0 1 auto; min-width: 3ch; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .sov-target-host { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sov-target-port { flex: none; }
-/* user@host:port is read as one token, so the separators get room and the host colour; faded to
-   --text-3 the "@" vanished and "deploy@gw" looked like "deploygw". */
 .sov-at { color: var(--text); padding: 0 1px; font-weight: 600; }
 
-.sov-metric { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--m); }
-.sov-icon { width: 15px; height: 15px; flex: none; opacity: .85; }
-/* The body does not stretch to fill a wide column: a value parked at the far edge of a wide cell
-   reads as detached from its label, so extra room is left as breathing space instead. */
-.sov-metric-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 0 1 148px; }
-/* Label and value share one line. At the 96px column floor "网络 2.1 MB/s" does not fit, and as
-   plain inline content the value would drop to a second line and make that row taller than the rest. */
-.sov-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
-.sov-metric-label { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; }
-.sov-metric-value {
+/* 监控开关：关着时灰、开着时绿；是一枚胶囊，不是裸图标，免得和「关闭」按钮混 */
+.sov-monitor {
   flex: none;
-  color: var(--text);
-  font-family: var(--wb-mono-font, var(--mono));
-  font-size: calc(var(--ssh-ui-size) * 1.076923);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin-top: 2px;
+  padding: 0 9px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+  color: var(--ok);
+  font: inherit;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(.18,.9,.24,1.12);
+}
+.sov-monitor:hover { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.sov-monitor:active { transform: scale(.95); }
+.sov-monitor:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
+.sov-monitor-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transition: background 160ms ease; }
+.sov-monitor.is-off { border-color: var(--ssh-line, var(--wb-rule, var(--border))); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text-3); }
+.sov-monitor.is-off:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.sov-card[data-state='manual'] .sov-monitor { border-color: var(--ssh-line, var(--wb-rule, var(--border))); background: transparent; color: var(--text-3); }
+.sov-card[data-state='manual'] .sov-monitor-dot { background: var(--warn); }
+
+/* 三个环形进度 */
+.sov-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 0 0; }
+.sov-ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 4px 2px 6px; border-radius: 12px; transition: background 160ms ease; }
+.sov-ring:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.sov-ring svg { width: 64px; height: 64px; display: block; }
+.sov-ring-track { fill: none; stroke: color-mix(in srgb, var(--text) 8%, transparent); stroke-width: 5; }
+.sov-ring[data-metric='cpu'] .sov-ring-fill { stroke: var(--ring-cpu); }
+.sov-ring[data-metric='memory'] .sov-ring-fill { stroke: var(--ring-mem); }
+.sov-ring[data-metric='disk'] .sov-ring-fill { stroke: var(--ring-disk); }
+.sov-ring-fill {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 119.38;
+  stroke-dashoffset: 119.38;
+  /* 从 12 点方向顺时针画 */
+  transform: rotate(-90deg);
+  transform-origin: 24px 24px;
+  transition: stroke-dashoffset 600ms cubic-bezier(.2,.8,.2,1), stroke 240ms ease;
+}
+.sov-ring-value {
+  position: absolute;
+  top: 4px;
+  left: 0; right: 0;
+  height: 64px;
+  display: grid; place-items: center;
+  font: 700 16px/1 var(--ssh-glass-mono, var(--mono));
   letter-spacing: -.02em;
-  white-space: nowrap;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  transition: color 240ms ease;
 }
-.sov-track { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.sov-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--m); transition: width .5s cubic-bezier(.2,.8,.2,1), background-color .2s ease; }
-.sov-spark { width: 100%; height: 16px; display: block; flex: none; }
-.sov-metric-sub {
-  color: var(--text-2);
-  font-size: calc(var(--ssh-ui-size) * 0.769231);
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-height: 1.35em;
-}
-.sov-metric-sub:empty { visibility: hidden; }
-.sov-metric[data-level='warn'] .sov-fill { background: var(--warn); }
-.sov-metric[data-level='danger'] .sov-fill { background: var(--danger); }
-.sov-metric[data-level='warn'] .sov-metric-value { color: var(--warn); }
-.sov-metric[data-level='danger'] .sov-metric-value { color: var(--danger); }
-/* An empty cell keeps every slot (value, bar, sparkline, subtitle) so an unsampled server is exactly
-   as tall as a sampled one and the list stays even. */
-.sov-metric.is-empty .sov-spark { visibility: hidden; }
-.sov-metric.is-empty .sov-metric-value { color: var(--text-3); font-weight: 500; }
+.sov-ring-label { font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
+.sov-ring[data-level='warn'] .sov-ring-fill { stroke: var(--warn); }
+.sov-ring[data-level='danger'] .sov-ring-fill { stroke: var(--danger); }
+.sov-ring[data-level='warn'] .sov-ring-value { color: var(--warn); }
+.sov-ring[data-level='danger'] .sov-ring-value { color: var(--danger); }
+.sov-ring.is-empty .sov-ring-fill { stroke-dashoffset: 119.38; }
+.sov-ring.is-empty .sov-ring-value { color: var(--text-3); font-weight: 500; }
 
-/* Facts never wrap and never grow the row: the column is capped, so on a narrow window the
-   later facts are clipped (the title attribute on each value keeps them reachable). */
-.sov-facts {
-  display: grid;
-  grid-auto-flow: column;
-  gap: 12px;
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.sov-facts > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.sov-facts dt { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); line-height: 1.3; }
-.sov-facts dd { margin: 0; color: var(--text-2); font-family: var(--wb-mono-font, var(--mono)); font-size: calc(var(--ssh-ui-size) * 0.846154); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 底部一行：GPU / 网络 / 运行时长 */
+.sov-foot { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
+.sov-foot-item { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sov-foot-item b { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.sov-icon { width: 14px; height: 14px; flex: none; opacity: .8; }
 
-.sov-actions { display: flex; align-items: center; gap: 6px; justify-self: end; }
+.sov-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+/* 「打开终端」撑满剩余宽度，同一行卡片的按钮才等宽 */
+.sov-actions .sov-btn[data-act='terminal'] { flex: 1; justify-content: center; }
 .sov-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 26px;
-  padding: 3px 10px;
-  border-radius: var(--wb-button-radius, var(--radius-sm));
-  border: 1px solid var(--wb-button-border, var(--border));
-  background: var(--wb-button-bg, var(--surface));
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
   color: var(--text-2);
   font-family: inherit;
-  font-size: calc(var(--ssh-ui-size) * 0.769231);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 140ms cubic-bezier(.18,.9,.24,1.12);
 }
-.sov-btn:hover { background: var(--wb-button-hover, var(--surface-2)); border-color: var(--wb-field-border, var(--border-strong)); color: var(--text); }
+.sov-btn:hover { background: var(--ssh-glass-strong, var(--surface)); border-color: var(--ssh-line-strong, var(--border-strong)); color: var(--text); }
+.sov-btn:active { transform: scale(.96); }
+.sov-btn:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
 .sov-btn[hidden] { display: none; }
-.sov-btn[data-act='signin'] { color: var(--accent); }
-.sov-btn[data-act='signin']:hover { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); }
+.sov-btn .sov-icon { width: 15px; height: 15px; }
+/* 主操作钮不实心：宿主把 --accent 注入成近黑色，实心一块在玻璃上就是黑块。
+   改成「品牌墨色字 + 浅蓝玻璃底 + 细描边」，和中间件插件的主按钮同一套 */
+.sov-btn-primary {
+  color: var(--ssh-brand-ink);
+  border-color: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
+  background: color-mix(in srgb, var(--ssh-brand) 18%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--ssh-brand) 14%, transparent);
+  font-weight: var(--ssh-weight-semibold, 600);
+}
+.sov-btn-primary:hover {
+  color: var(--ssh-brand-ink);
+  background: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
+  border-color: color-mix(in srgb, var(--ssh-brand) 42%, transparent);
+}
+.sov-btn[data-act='signin'] { color: var(--tint-ink); border-color: color-mix(in srgb, var(--tint) 32%, transparent); background: var(--tint-soft); }
+.sov-btn[data-act='signin']:hover { background: color-mix(in srgb, var(--tint) 20%, transparent); color: var(--tint-ink); }
 
-/* The note is the reason a server needs attention, so it is set like body text, not like a caption. */
+
 .sov-note {
   margin: 0;
   color: var(--text-2);
-  font-size: calc(var(--ssh-ui-size) * 0.769231);
-  line-height: 1.35;
-  min-height: 1.35em;
+  font-size: 11.5px;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0;
-  transition: opacity .16s ease;
+  /* 始终占一行高度：有说明的卡（待登录 / 失败）和没说明的卡底边才齐 */
+  min-height: 1.4em;
+  visibility: hidden;
 }
-.sov-card.has-note .sov-note { opacity: 1; }
+.sov-card.has-note .sov-note { visibility: visible; }
 .sov-card.is-failed .sov-note { color: var(--danger); }
 .sov-card.is-stale .sov-note { color: var(--warn); }
-/* 「待登录」是常态而非异常：用中性色 + 前置圆点，和告警的暖色区分开。 */
 .sov-card[data-state='manual'] .sov-note { color: var(--text-3); }
-.sov-card[data-state='manual'] .sov-note::before {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 1px;
-}
+.sov-card[data-state='off'] .sov-note { color: var(--text-3); }
+.sov-card.is-off .sov-rings, .sov-card.is-off .sov-foot { opacity: .55; }
 
-.sov-sentinel { flex: none; padding: 10px 0 4px; text-align: center; color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); }
+.sov-sentinel { grid-column: 1 / -1; padding: 10px 0 4px; text-align: center; color: var(--text-3); font-size: 12px; }
 .sov-sentinel:empty { display: none; }
 
-
-/* The first reading arrives after two samples; a quiet placeholder keeps the row's shape. */
-.sov-card[data-state='connecting'] .sov-metric-value { color: var(--text-3); font-weight: 500; }
-
-/* Eight columns only fit without clipping from roughly 1400px up (measured: at 1360px the memory
-   subtitle and the uptime are already cut). Below that the two-row layout is used, which leaves
-   every value intact down to the narrowest supported window. */
-@media (max-width: 1399px) {
-  .sov-card {
-    /* Three fixed-width metric columns, then the leftover: splitting the full row three ways would
-       park each value ~300px away from its label. */
-    grid-template-columns: repeat(3, minmax(0, 170px)) minmax(0, 1fr);
-    grid-template-areas:
-      'identity identity identity actions'
-      'cpu memory disk facts';
-    column-gap: 20px;
-    row-gap: 8px;
-    padding-block: 10px;
-  }
-  .sov-identity { grid-area: identity; }
-  .sov-actions { grid-area: actions; align-self: start; }
-  .sov-metric[data-metric='cpu'] { grid-area: cpu; }
-  .sov-metric[data-metric='memory'] { grid-area: memory; }
-  .sov-metric[data-metric='disk'] { grid-area: disk; }
-  /* The facts take the leftover of the second row instead of being dropped. */
-  .sov-facts { grid-area: facts; align-self: center; justify-self: end; overflow: visible; }
-  .sov-metric[data-metric='gpu'], .sov-metric[data-metric='net'] { display: none; }
+/* ── 最近连接 ─────────────────────────────────────────────── */
+.sov-recent {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px 12px;
+  border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
 }
-@media (max-width: 900px) {
-  .sov-card {
-    grid-template-columns: repeat(2, minmax(0, 170px)) minmax(0, 1fr);
-    grid-template-areas:
-      'identity identity actions'
-      'cpu memory facts';
-  }
-  .sov-metric[data-metric='disk'] { display: none; }
+.sov-recent[hidden] { display: none; }
+.sov-recent-title { flex: none; font-size: 12px; font-weight: 650; color: var(--text-3); letter-spacing: .02em; }
+.sov-recent-list { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.sov-recent-list[hidden] { display: none; }
+.sov-recent-list::-webkit-scrollbar { display: none; }
+.sov-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, transform 160ms cubic-bezier(.2,.8,.2,1);
 }
-
-@media (max-width: 560px) {
-  .sov-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'identity actions' 'cpu memory' 'facts facts';
-    column-gap: 12px;
-  }
-  .sov-facts { justify-self: start; display: flex; flex-wrap: wrap; }
-  .sov-facts:empty { display: none; }
-}
+.sov-chip:hover { background: var(--ssh-glass-strong, var(--surface)); border-color: color-mix(in srgb, var(--tint) 40%, transparent); transform: translateY(-1px); }
+.sov-chip:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
+.sov-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
+.sov-chip small { font-size: 11px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
 
 /* Layout change must not read as motion, and no motion at all when the user asks for less. */
 @media (prefers-reduced-motion: reduce) {
-  .sov * , .sov *::before, .sov *::after { animation: none !important; transition-duration: 0s !important; }
+  .sov *, .sov *::before, .sov *::after { animation: none !important; transition-duration: 0s !important; }
 }
 :root[data-anim='low'] .sov *, :root[data-anim='low'] .sov *::before, :root[data-anim='low'] .sov *::after { animation: none !important; transition-duration: 0s !important; }
+
+/* ── 主区变窄时（侧栏展开 + 右栏打开 + 窗口本身窄，三种情况都算） ── */
+@container sov (max-width: 720px) {
+  .sov-hero { flex-wrap: wrap; gap: 12px 14px; margin: 10px 10px 4px; padding: 14px 16px; }
+  .sov-hero-copy { flex-basis: 100%; }
+  .sov-hero-total { display: none; }
+  .sov-summary { margin-top: 2px; }
+  .sov-hero-actions { width: 100%; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
+  .sov-scroller { padding: 10px 10px 12px; }
+  .sov-recent { padding: 8px 14px 10px; }
+  .sov-recent-title { display: none; }
+}
+@container sov (max-width: 640px) {
+  .sov-list { grid-template-columns: minmax(0, 1fr); }
+  /* 单列时卡片很宽，三个环不要摊开：限宽居中 */
+  .sov-rings { max-width: 360px; margin: 0 auto; width: 100%; }
+}
+@container sov (min-width: 721px) and (max-width: 900px) {
+  .sov-greeting { font-size: 21px; }
+  .sov-hero-total { font-size: 32px; }
+}

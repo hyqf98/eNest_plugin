@@ -15,6 +15,14 @@ let chromeActions
 export function bindChromeActions(actions) {
   chromeActions = actions
 }
+
+/** 工作台挂在标签条右端的动作组（服务器 / 右侧面板 / ⋯）。
+    renderSessionTabs 每次都重写 innerHTML，渲染完要把它挂回去，否则按钮会消失。 */
+let sessionBarExtras = null
+/** 由 workbench/layout.js 在创建动作组后调用。 */
+export function attachSessionBarExtras(node) {
+  sessionBarExtras = node
+}
 /* ========== top status ========== */
 export function renderTopStatus() {
   const s = activeSession()
@@ -191,9 +199,10 @@ export function renderSessionTabs() {
     const p = store.findProfile(s.profileId)
     const local = s.kind === 'local'
     const title = s.title || (local ? '本机 Mac' : p ? profileTitle(p) : s.profileId || 'SSH 会话')
-    const details = [title, p && !local ? p.username + '@' + p.host : null, statusLabel(s.status)].filter(Boolean).join(' · ')
+    const target = local ? '本机终端' : p ? p.username + '@' + p.host : ''
+    const details = [title, target, statusLabel(s.status)].filter(Boolean).join(' · ')
     html +=
-      sessionTabHtml(s, title, details, state.activeSessionId)
+      sessionTabHtml(s, title, details, state.activeSessionId, target)
   }
   // 分屏命令作用于活动会话：没有会话时不渲染，避免空态留下一条只有分屏按钮的空白条。
   if (sessions.size) html += sessionActionsHtml(chromeActions.canMergeTerminalSplit())
@@ -201,6 +210,9 @@ export function renderSessionTabs() {
   el.innerHTML = sessions.size
     ? html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
     : '<div class="wb-tabs-empty"><button type="button" class="wb-add-terminal wb-add-terminal-hero" data-add-terminal aria-label="新增终端" title="新增终端"><span class="wb-add-terminal-plus" aria-hidden="true">＋</span><span><strong>新建终端</strong><small>本机终端或已保存的 SSH 连接</small></span></button></div>'
+  // 上面的 innerHTML 会把工作台挂在标签条右端的动作组（服务器 / 右侧面板 / ⋯）一起清掉，重渲染后挂回去。
+  // 判断「不是标签条的子节点」而不是 isConnected：节点被 innerHTML 清掉后 isConnected 已经是 false。
+  if (sessionBarExtras && sessionBarExtras.parentElement !== el) el.append(sessionBarExtras)
   el.querySelectorAll('[data-tab]').forEach(tab => {
     tab.onkeydown = event => {
       if (event.target !== tab) return

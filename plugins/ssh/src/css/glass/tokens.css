@@ -9,12 +9,18 @@
   --ssh-glass-mono: var(--wb-mono-font, "SFMono-Regular", "SF Mono", ui-monospace, Menlo, Consolas, monospace);
   --ssh-accent: var(--accent, #1a1f2e);
   --ssh-accent-ink: color-mix(in srgb, var(--ssh-accent) 82%, var(--text, #101521));
+  /* 主操作色：给主动作按钮、竖条选中块用的带颜色的强调色。
+     不从 --accent 派生：宿主把 --accent 注入成近黑色，实心一块就是黑块。和中间件插件同一个蓝。 */
+  --ssh-brand: #4f86f5;
+  --ssh-brand-ink: light-dark(#1d4fbf, #b7ceff);
   --ssh-line: color-mix(in srgb, var(--text, #101521) 9%, transparent);
   --ssh-line-strong: color-mix(in srgb, var(--text, #101521) 17%, transparent);
-  --ssh-glass-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
-  --ssh-glass-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+  /* 主卡 46% 透：环境光能透上来才有玻璃的层次，再高就被白底压没。
+     边框用文字色 9%：白色边框在暖色底上看不见。 */
+  --ssh-glass-1: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+  --ssh-glass-2: color-mix(in srgb, var(--surface, #ffffff) 34%, transparent);
   --ssh-glass-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
-  --ssh-glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+  --ssh-glass-border: color-mix(in srgb, var(--text, #101521) 9%, transparent);
   --ssh-glass-shadow:
     0 10px 28px color-mix(in srgb, var(--text, #101521) 9%, transparent),
     0 2px 6px color-mix(in srgb, var(--text, #101521) 4%, transparent),
@@ -22,6 +28,12 @@
   --ssh-glass-soft:
     0 8px 22px color-mix(in srgb, var(--text, #101521) 7%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 86%, transparent);
+  /* 玻璃卡的三层光：① 左上斜向反光（光源方向最亮）② 四周上亮下暗的内描边 ③ 左上角一道更亮的边缘高光。 */
+  --ssh-glass-highlight:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.18) 22%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(315deg, rgba(255, 255, 255, 0.14) 0%, transparent 30%);
+  --ssh-glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.22);
+  --ssh-glass-edge: inset 1.5px 1.5px 0 0 rgba(255, 255, 255, 0.7), inset -1px -1px 0 0 rgba(255, 255, 255, 0.12);
   --ssh-field-bg: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
   --ssh-field-bg-hover: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
   --ssh-field-bg-focus: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
@@ -59,19 +71,27 @@
   --ssh-text-base: 13px;
   --ssh-text-md: 15px;
   --ssh-text-lg: 20px;
-  --ssh-content-bg: color-mix(in srgb, var(--surface, #ffffff) 93%, var(--bg, #f5f7fb));
+  /* 内容面底：全透明，内容直接落在玻璃卡上（与数据库基准一致）。终端文字底由 xterm 自己的画布铺实心色，不受影响 */
+  --ssh-content-bg: transparent;
   --ssh-row-hover: color-mix(in srgb, var(--text, #101521) 4.5%, transparent);
   --ssh-row-selected: color-mix(in srgb, var(--ssh-accent) 10%, transparent);
-  --ssh-ambient-a: color-mix(in oklab, var(--ssh-accent) 42%, #6ca7ff);
-  --ssh-ambient-b: color-mix(in oklab, var(--ssh-accent) 36%, #56c9c8);
-  --ssh-ambient-c: color-mix(in oklab, var(--ssh-accent) 42%, #a58bff);
+  /* 环境光给三个独立的蓝色相，不从强调色派生：天青 / 浅蓝 / 蓝灰，浓度见 shell.css。
+     与数据库插件同源：一组相近的蓝，饱和度要够，被 46% 的白玻璃卡压过之后还看得出来。 */
+  --ssh-ambient-a: #7fb8f0; /* 天青 */
+  --ssh-ambient-b: #a5d3f5; /* 浅蓝 */
+  --ssh-ambient-c: #8fb0e6; /* 蓝灰 */
+  --ssh-ambient-d: #e3ecf7; /* 雾蓝 */
+  /* 悬停、选中用环境光的淡底：表格、文件列表、右键菜单共用这两档。 */
+  --ssh-hover-tint: color-mix(in srgb, var(--ssh-ambient-a) 16%, transparent);
+  --ssh-selected-tint: color-mix(in srgb, var(--ssh-ambient-a) 26%, transparent);
 }
 
 html[data-theme="dark"],
 html[data-scheme="dark"] {
-  --ssh-glass-1: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
-  --ssh-glass-2: color-mix(in srgb, var(--surface, #131823) 60%, transparent);
-  --ssh-glass-strong: color-mix(in srgb, var(--surface, #131823) 90%, transparent);
+  /* 深色卡比浅色更透（66% / 46%）：深底上叠太多层白会发灰，透一点才能看见画布的蓝 */
+  --ssh-glass-1: color-mix(in srgb, var(--surface, #131823) 66%, transparent);
+  --ssh-glass-2: color-mix(in srgb, var(--surface, #131823) 46%, transparent);
+  --ssh-glass-strong: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
   --ssh-glass-border: color-mix(in srgb, #ffffff 14%, transparent);
   --ssh-glass-shadow:
     0 14px 36px rgba(0, 0, 0, 0.36),
@@ -80,13 +100,18 @@ html[data-scheme="dark"] {
   --ssh-glass-soft:
     0 10px 26px rgba(0, 0, 0, 0.26),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --ssh-glass-highlight:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 22%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(315deg, color-mix(in srgb, var(--ssh-ambient-a) 18%, transparent) 0%, transparent 30%);
+  --ssh-glass-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --ssh-glass-edge: inset 1.5px 1.5px 0 0 rgba(255, 255, 255, 0.18);
   --ssh-field-bg: color-mix(in srgb, var(--surface, #131823) 72%, transparent);
   --ssh-field-bg-hover: color-mix(in srgb, var(--surface, #131823) 86%, transparent);
   --ssh-field-bg-focus: color-mix(in srgb, var(--surface, #131823) 94%, transparent);
   --ssh-field-border: color-mix(in srgb, #ffffff 15%, transparent);
   --ssh-field-border-hover: color-mix(in srgb, #ffffff 24%, transparent);
   --ssh-field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --ssh-content-bg: color-mix(in srgb, var(--surface, #131823) 94%, #0b0f17);
+  --ssh-content-bg: color-mix(in srgb, var(--surface, #131823) 78%, transparent);
 }
 
 html[data-contrast="high"] {
@@ -94,11 +119,20 @@ html[data-contrast="high"] {
   --ssh-line-strong: color-mix(in srgb, var(--text, #101521) 56%, transparent);
   --ssh-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
 }
+@media (prefers-contrast: more) {
+  :root {
+    --ssh-line: color-mix(in srgb, var(--text, #101521) 42%, transparent);
+    --ssh-line-strong: color-mix(in srgb, var(--text, #101521) 64%, transparent);
+    --ssh-glass-border: color-mix(in srgb, var(--text, #101521) 48%, transparent);
+  }
+}
 html[data-transparency="opaque"] {
   --ssh-glass-1: var(--surface, #ffffff);
   --ssh-glass-2: var(--surface-2, #f6f8fb);
   --ssh-glass-strong: var(--surface, #ffffff);
   --ssh-glass-border: var(--border, #d5dae4);
+  --ssh-glass-highlight: none;
+  --ssh-content-bg: var(--surface, #ffffff);
 }
 
 :root:not([data-paper]) #app {
@@ -115,11 +149,12 @@ html[data-transparency="opaque"] {
   --wb-card-radius: 16px;
   --wb-card-nav: color-mix(in srgb, var(--surface) 42%, transparent);
   --wb-card-shadow: var(--ssh-glass-soft);
+  /* 外框内边距和区块间距用同一个值，窗口四边留白才均匀。 */
   --wb-frame-gap: 10px;
-  --wb-frame-inset: 0px;
+  --wb-frame-inset: var(--wb-frame-gap);
   --wb-frame-canvas: transparent;
-  --wb-toolrail-width: 44px;
-  --wb-toolrail-control: 34px;
+  --wb-toolrail-width: 52px;
+  --wb-toolrail-control: 42px;
 }
 #app {
   --appearance-control-radius: var(--ssh-field-radius);

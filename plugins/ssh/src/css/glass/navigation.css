@@ -2,64 +2,100 @@
  * glass/navigation.css — 工具轨与连接列表。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* ── 左侧工具轨 ───────────────────────────────────────────── */
+/* ── 左侧竖条与连接列：两张独立的玻璃卡 ───────────────────── */
 
-/* 侧栏整列是一张玻璃卡：轨道与连接列表共用同一张面，中间只用细线分隔。 */
+/* 竖条轨道宽 52，和数据库基准一致。 */
+:root { --ssh-rail: 52px; }
+
+/* 侧栏本身只是一条三列网格：竖条卡 | 10px 缝 | 连接列卡。它自己不带边框和底色，
+   缝里透出画布的暖色。列宽带 220ms 过渡，收起 / 展开时连接列卡平滑收到 0。 */
 :root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar {
-  border-radius: var(--ssh-radius);
+  grid-template-columns: var(--ssh-rail) var(--wb-frame-gap, 10px) minmax(0, 1fr);
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar > .side-rail,
+:root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar > .side-body {
   border: 1px solid var(--ssh-glass-border);
-  overflow: hidden;
+  border-radius: var(--ssh-radius);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--ssh-glass-highlight),
     var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow);
+  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
   backdrop-filter: blur(34px) saturate(190%);
   -webkit-backdrop-filter: blur(34px) saturate(190%);
 }
-:root:not([data-launch-mode="quick"]) .app[data-workbench] .side-rail {
+:root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar > .side-rail {
+  grid-column: 1;
   z-index: 52;
-  gap: 5px;
+  gap: 7px;
   padding: 10px 0 8px;
-  border-right: 1px solid var(--ssh-line);
-  background: color-mix(in srgb, var(--surface) 18%, transparent);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
 }
-:root:not([data-launch-mode="quick"]) .app[data-workbench] .side-body {
-  grid-column: 2;
+:root:not([data-launch-mode="quick"]) .app[data-workbench] > .sidebar > .side-body {
+  grid-column: 3;
   min-width: 0;
   padding: 12px 10px 10px;
-  background: transparent;
+  overflow: hidden;
 }
-/* 侧栏收起后只剩工具轨一张窄卡，连接列不再留位。 */
+/* 收起后连接列所在的第 3 列收到 0，第 2 列的缝也收到 0，只剩竖条一张窄卡。
+   连接列不 display:none（那样列宽过渡就没有动画），改为裁掉内容并不可见。 */
 :root:not([data-launch-mode="quick"]) .app[data-workbench]:is(.side-collapsed, [data-compact-navigation="true"]) > .sidebar {
-  grid-template-columns: var(--ssh-rail);
+  grid-template-columns: var(--ssh-rail) 0 minmax(0, 1fr);
 }
-:root:not([data-launch-mode="quick"]) .app[data-workbench]:is(.side-collapsed, [data-compact-navigation="true"]) .side-body {
-  display: none;
+:root:not([data-launch-mode="quick"]) .app[data-workbench]:is(.side-collapsed, [data-compact-navigation="true"]) > .sidebar > .side-body {
+  opacity: 0;
+  visibility: hidden;
+  padding: 0;
+  border-width: 0;
+  pointer-events: none;
 }
+/* 拖宽把手贴在连接列卡的右缘。 */
+:root:not([data-launch-mode="quick"]) .app[data-workbench] .wb-sidebar-resize { right: -4px; }
 
-.app[data-workbench] .rail-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--ssh-radius-sm);
+/* 竖条按钮 42×42 圆角 14，图标固定 20px 实心。
+   整组选择器都带 #app：外观桥 `.pk-appearance :is(button…)` 的特异性是 (0,4,1)，两条 class 压不过它；
+   悬停 / 激活态也必须带 #app，否则会被上面这条基础规则 (1,2,0) 压掉（激活钮曾因此是灰图标）。 */
+#app[data-workbench] .rail-btn {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 14px;
   color: var(--text-2, #586276);
   transition: color 160ms ease, background 160ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 180ms ease;
 }
-.app[data-workbench] .rail-btn:hover:where(:not(:disabled, [aria-disabled="true"])) {
+#app[data-workbench] .rail-btn:hover:where(:not(:disabled, [aria-disabled="true"], .active)) {
   color: var(--text);
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.24), transparent 52%),
     color-mix(in srgb, var(--surface) 58%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46);
 }
-.app[data-workbench] .rail-btn:active:where(:not(:disabled, [aria-disabled="true"])) { transform: scale(0.94); }
-.app[data-workbench] .rail-btn.active {
+#app[data-workbench] .rail-btn:active:where(:not(:disabled, [aria-disabled="true"])) { transform: scale(0.94); }
+/* 激活态：品牌蓝实心块 + 白图标。用 --ssh-brand 不用 --ssh-accent（后者是宿主注入的近黑色，是一块黑方块）。
+   aria-pressed 是 AI 助手格打开时的状态，和当前页同样算激活。
+   带 :root:not([data-paper])：这条特异性带 id，纸感主题自己的竖条样式压不过它，所以只在玻璃下生效。 */
+:root:not([data-paper]) #app[data-workbench] .rail-btn.active,
+:root:not([data-paper]) #app[data-workbench] .rail-btn[aria-current="true"],
+:root:not([data-paper]) #app[data-workbench] .rail-btn[aria-pressed="true"] {
   color: #ffffff;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
-    var(--ssh-accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    var(--ssh-brand);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-brand) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
 }
-.app[data-workbench] .rail-btn svg { width: 19px; height: 19px; }
+/* 不可用的按钮只变淡，不换色。 */
+#app[data-workbench] .rail-btn[aria-disabled="true"] { opacity: 0.48; cursor: not-allowed; }
+#app[data-workbench] .rail-btn svg { width: 20px; height: 20px; display: block; }
+#app[data-workbench] .rail-spacer { flex: 1; min-height: 8px; }
 
 /* 连接搜索行：玻璃字段档，新建钮与输入框同高。 */
 .app[data-workbench] .side-tools { padding: 0 2px 12px; }
@@ -134,19 +170,66 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 连接卡片：扁平行，选中用强调底 + 左侧光条。 */
+/* 连接卡片：扁平行，选中用强调底 + 左侧光条；悬停/选中时一圈流光（和数据库插件的行高亮同一套）。
+   流光的实现：::after 是以行为中心的大正方形，画 conic-gradient（大半圈品牌蓝 + 一段白光），
+   整体旋转白光绕边框跑；两层 mask 相减只留 1.5px 边圈，行自身 overflow: clip 裁掉多余部分。 */
 .app[data-workbench] .profile-card {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   margin: 2px 0;
   padding: 8px 9px;
   border-radius: var(--ssh-radius-sm);
-  transition: background 140ms ease, box-shadow 180ms ease;
+  transition: background 140ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2, .8, .2, 1);
 }
-.app[data-workbench] .profile-card:hover { background: color-mix(in srgb, var(--surface) 52%, transparent); }
+.app[data-workbench] .profile-card:hover {
+  background: color-mix(in srgb, var(--ssh-brand) 8%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ssh-brand) 16%, transparent);
+  transform: translateX(2px);
+}
 .app[data-workbench] .profile-card.selected {
   background:
     linear-gradient(140deg, color-mix(in srgb, #ffffff 32%, transparent), transparent 52%),
-    color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
-  box-shadow: inset 3px 0 0 var(--ssh-accent), 0 6px 18px color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+    color-mix(in srgb, var(--ssh-brand) 9%, var(--ssh-glass-strong));
+  box-shadow: inset 3px 0 0 var(--ssh-brand), 0 6px 18px color-mix(in srgb, var(--ssh-brand) 12%, transparent);
+}
+/* 流光只在玻璃主题下亮：纸感主题是复古的实色行，不加旋转光 */
+:root:not([data-paper]) .app[data-workbench] .profile-card::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  transform-origin: center;
+  border-radius: var(--ssh-radius-sm);
+  background: conic-gradient(from 0deg,
+    color-mix(in srgb, var(--ssh-brand) 78%, transparent) 0 64%,
+    color-mix(in srgb, #ffffff 96%, transparent) 80%,
+    color-mix(in srgb, var(--ssh-brand) 78%, transparent) 96%,
+    color-mix(in srgb, var(--ssh-brand) 78%, transparent) 100%);
+  padding: 1.5px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+  z-index: 3;
+  animation: sshRowBorderFlow 2.8s linear infinite paused;
+}
+@keyframes sshRowBorderFlow { to { transform: translate(-50%, -50%) rotate(360deg); } }
+:root:not([data-paper]) .app[data-workbench] .profile-card:hover::after,
+:root:not([data-paper]) .app[data-workbench] .profile-card:focus-within::after,
+:root:not([data-paper]) .app[data-workbench] .profile-card.selected::after { opacity: 1; animation-play-state: running; }
+/* 减少动态效果：光不跑、行不位移，边框静态亮着 */
+html[data-anim="low"] .app[data-workbench] .profile-card::after { animation: none !important; }
+html[data-anim="low"] .app[data-workbench] .profile-card:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .app[data-workbench] .profile-card::after { animation: none; }
+  .app[data-workbench] .profile-card:hover { transform: none; }
 }
 .app[data-workbench] .profile-card .row1 { font-size: 13px; font-weight: var(--ssh-weight-semibold); }
 .app[data-workbench] .profile-card .host { font-size: 11px; color: var(--text-3, #7c8698); }

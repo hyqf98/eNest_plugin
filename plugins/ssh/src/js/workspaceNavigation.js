@@ -1,5 +1,5 @@
 /** Navigation owns only presentation. Collapsing a pane never changes a live SSH session. */
-import { icon } from './icons.js'
+import { icon, iconFilled } from './icons.js'
 
 export const sidebarWidth = value => Math.max(220, Math.min(360, Number(value) || 240))
 
@@ -12,8 +12,9 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
   let overlayPosition = -1, overlayVelocity = 0, overlayTarget = -1, overlayFrame = 0, overlayTime = 0
   let width = sidebarWidth(store.state.ui.sidebarWidth)
   rail.setAttribute('role', 'navigation'); rail.setAttribute('aria-label', 'SSH 工作区导航')
-  const railButton = ([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${icon(id === 'library' ? 'snippets' : id)}</button>`
-  rail.innerHTML = [['connections','连接'],['terminal','终端'],['files','文件'],['resources','资源'],['library','命令库']].map(railButton).join('') + '<div class="rail-spacer"></div>' + [['history','历史与常用'],['settings','设置']].map(railButton).join('') + `<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">${icon('more')}</button>`
+  // 竖条按钮用实心图标（渲染 20px）；描边版在 20px 下会发虚。
+  const railButton = ([id,label]) => `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${iconFilled(id === 'library' ? 'snippets' : id === 'ai' ? 'sparkles' : id)}</button>`
+  rail.innerHTML = [['connections','连接'],['terminal','终端'],['files','文件'],['resources','资源'],['library','命令库']].map(railButton).join('') + '<div class="rail-spacer"></div>' + [['ai','AI 助手'],['history','历史与常用'],['settings','设置']].map(railButton).join('') + `<button type="button" class="rail-btn" id="rail-more" data-more aria-label="更多操作" data-tip="更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false">${iconFilled('more')}</button>`
   rail.querySelector('[data-more]').onclick = event => { hideFlyouts(); bridge.showMoreMenu(event.currentTarget) }
   const navButtons = [...rail.querySelectorAll('[data-navigation]')], drawer = app.querySelector('#drawer'), historyButton = rail.querySelector('[data-navigation="history"]')
   historyButton.setAttribute('aria-controls', 'drawer')
@@ -45,6 +46,9 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
       const label = button.getAttribute('aria-label'); button.dataset.tip = reason ? `${label} · ${reason}` : label
     }
     historyButton.setAttribute('aria-expanded', String(collectionOpen()))
+    // 连接钮兼作展开 / 收起：面板收起时换成实心向右箭头，提示「点这里展开侧栏」。
+    const connectionGlyph = app.dataset.sidebarOpen === 'true' ? iconFilled('connections') : iconFilled('chevronRight')
+    if (connectionButton.dataset.glyph !== connectionGlyph) { connectionButton.innerHTML = connectionGlyph; connectionButton.dataset.glyph = connectionGlyph }
   }
   function paintOverlay() {
     sideBody.style.transform = `translateX(${overlayPosition * 100}%)`

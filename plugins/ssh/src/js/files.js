@@ -45,7 +45,7 @@ export class RemoteFiles {
   get exportId(){return this.state.exportId||null} set exportId(id){this.state.exportId=id}
   get state() {
     const key = this.session?.sessionId || 'none'
-    if (!this.states.has(key)) this.states.set(key, { path: '.', entries: [], expanded: new Set(), children: new Map(), selection: new SelectionModel(), view: 'tree', hidden: false, history: [], scrollTop: 0, filter: '', loading: false, error: '' })
+    if (!this.states.has(key)) this.states.set(key, { path: '.', entries: [], expanded: new Set(), children: new Map(), selection: new SelectionModel(), view: 'tree', hidden: false, history: [], scrollTop: 0, filter: '', loading: false })
     return this.states.get(key)
   }
   request(action, values = {}) { return this.ctx.request(action, values) }
@@ -53,15 +53,23 @@ export class RemoteFiles {
   async refresh(path, record = true) {
     const session = this.session, state = this.state, sequence = ++this.sequence
     if (!session?.sessionId) { this.render(); return }
-    if (path !== undefined && path !== state.path) { if(record) state.history.push(state.path); state.path = path; state.scrollTop = 0; state.filter = ''; state.expanded.clear(); state.children.clear(); state.selection.clear() }
-    state.loading = true; state.error = ''; this.render()
+    // 切目录失败要能退回原目录：先留一份现场，失败时恢复并只发通知，不把报错画进文件列表
+    const navigating = path !== undefined && path !== state.path
+    const previous = navigating ? { path: state.path, entries: state.entries, expanded: new Set(state.expanded), children: new Map(state.children), history: [...state.history], scrollTop: state.scrollTop, filter: state.filter } : null
+    if (navigating) { if(record) state.history.push(state.path); state.path = path; state.scrollTop = 0; state.filter = ''; state.expanded.clear(); state.children.clear() }
+    state.loading = true; this.render()
     state.requestSequence = sequence
     try {
       const result = await host.ssh.sftp.list({ sessionId: session.sessionId, path: state.path })
       if (sequence !== state.requestSequence) return
       state.entries = result.map(x => ({ ...x, path: x.path || join(state.path, x.name) }))
       state.children.clear(); state.expanded.clear(); state.selection.retain(state.entries.map(x => x.path))
-    } catch (error) { if (sequence === state.requestSequence) state.error = error.message }
+    } catch (error) {
+      if (sequence === state.requestSequence) {
+        if (previous) Object.assign(state, previous)
+        this.ctx.error(error)
+      }
+    }
     finally { if (sequence === state.requestSequence) { state.loading = false; if (this.state === state) this.render() } }
   }
   rows(entries = this.state.entries, depth = 0) {
@@ -78,8 +86,41 @@ export class RemoteFiles {
   paintSelection() {
     const selection=this.state.selection.selected, count=selection.size
     for(const row of this.el.querySelectorAll('[data-path]')) { const active=selection.has(row.dataset.path); row.classList.toggle('selected',active);row.setAttribute('aria-selected',String(active)) }
-    this.el.querySelector('.wb-pane-title span').textContent=count?`${count} 项已选`:''
-    const download=this.el.querySelector('[data-act="download"]');download.disabled=!count;download.textContent=count>1?`下载 (${count})`:'下载'
+    const countEl = this.el.querySelector('.wb-pane-count'); if (countEl) countEl.textContent = count ? `${count} 项已选` : ''
+  }
+  /** 行尾悬停动作：文件 = 下载 / 重命名 / 删除；文件夹多一个「上传到此文件夹」。超过 3 个时其余并入「更多」。 */
+  rowActions(entry) {
+    const actions = []
+    if (entry.type === 'dir') actions.push({ kind: 'upload', icon: 'upload', label: '上传文件到此文件夹' })
+    actions.push({ kind: 'download', icon: 'download', label: entry.type === 'dir' ? '下载整个文件夹' : '下载' })
+    actions.push({ kind: 'rename', icon: 'edit', label: '重命名' })
+    actions.push({ kind: 'delete', icon: 'trash', label: '删除' })
+    return actions
+  }
+  rowActionsMarkup(entry) {
+    const all = this.rowActions(entry), inline = all.slice(0, 3), overflow = all.slice(3)
+    const button = (kind, glyph, label) => `<button type="button" class="wb-row-act" data-row-act="${kind}" title="${label}" aria-label="${label}" draggable="false">${icon(glyph, { size: 14 })}</button>`
+    return `<span class="wb-file-row-actions" role="group" aria-label="文件操作">${inline.map(a => button(a.kind, a.icon, a.label)).join('')}${overflow.length ? `<button type="button" class="wb-row-act" data-row-act="more" title="更多操作" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false" draggable="false">${icon('more', { size: 14 })}</button>` : ''}</span>`
+  }
+  rowSnapshot(entry) {
+    const state = this.state
+    return { state, selected: [entry], directory: state.path, destination: entry.type === 'dir' ? entry.path : state.path }
+  }
+  async rowAction(kind, entry, anchor) {
+    const snapshot = this.rowSnapshot(entry)
+    if (kind !== 'more') return this.action(kind, snapshot)
+    const overflow = this.rowActions(entry).slice(3)
+    const item = (label, action, extra = {}) => ({ label, ...extra, onAct: () => this.action(action, snapshot).catch(error => this.ctx.error(error)) })
+    const entries = []
+    if (overflow.length) {
+      for (const a of overflow) entries.push(item(a.kind === 'delete' ? '删除…' : a.label, a.kind, a.kind === 'delete' ? { danger: true } : {}))
+      entries.push({ sep: true })
+    }
+    entries.push(entry.type === 'dir' ? item('进入文件夹', 'open') : item('打开 / 编辑', 'open'))
+    if (entry.type !== 'dir') entries.push(item('只读预览', 'preview'))
+    entries.push(item('准备拖到桌面', 'drag'), { sep: true }, item('复制', 'copy'), item('剪切', 'cut'), item('复制路径', 'path'), item('权限…', 'permissions'), item('属性', 'properties'))
+    const bounds = anchor.getBoundingClientRect()
+    this.ctx.menu(Math.max(8, bounds.right - 200), bounds.bottom + 4, entries, anchor)
   }
   render() {
     const state = this.state, connected = !!this.session?.sessionId, rows = this.rows();state.selection.retain(rows.map(row=>row.path));const selected=state.selection.selected
@@ -87,13 +128,13 @@ export class RemoteFiles {
     const start = rows.length > 250 ? Math.max(0, Math.floor((state.scrollTop || 0) / 29) - 12) : 0, end = rows.length > 250 ? Math.min(rows.length, start + 100) : rows.length
     const visibleRows = rows.slice(start, end)
     const empty = `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${showFilter && state.filter.trim() ? '没有匹配的文件' : '目录为空'}</strong></div>`
-    this.el.innerHTML = `<div class="wb-pane-title"><strong>远程文件</strong><span>${selected.size ? selected.size + ' 项已选' : ''}</span><button data-act="local" title="本地 / 远程双栏">双栏</button><button data-act="view">${state.view === 'tree' ? '列表' : '树形'}</button></div>
-      <div class="wb-file-path"><button data-act="back" title="返回">←</button><button data-act="up" title="上一级">↑</button><input aria-label="远程路径" value="${escape(state.path)}"><button data-act="refresh" title="刷新">↻</button></div>
-      <div class="wb-file-actions"><button data-act="upload" ${connected ? '' : 'disabled'}>上传文件</button><button data-act="download" ${selected.size ? '' : 'disabled'}>下载${selected.size > 1 ? ' (' + selected.size + ')' : ''}</button>${showFilter ? `<input type="search" data-file-filter placeholder="过滤目录" aria-label="过滤远程文件" value="${escape(state.filter)}">` : ''}<button type="button" data-file-more title="远程文件更多操作" aria-label="远程文件更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false" ${connected ? '' : 'disabled'}>${icon('more', { size: 15 })}</button></div>
-      <div class="wb-file-list" role="tree" aria-label="远程目录" aria-multiselectable="true">${!connected ? '<div class="pk-empty-state"><strong class="pk-empty-title">尚未连接服务器</strong></div>' : state.loading ? '<div class="pk-empty-state" role="status">正在读取目录…</div>' : state.error ? `<div class="wb-inline-error">${escape(state.error)}<button data-act="refresh">重试</button></div>` : rows.length ? `<div style="height:${start * 29}px"></div>` + visibleRows.map(row => `<div class="wb-file-row ${selected.has(row.path) ? 'selected' : ''}" role="treeitem" tabindex="-1" aria-selected="${selected.has(row.path)}" ${row.type === 'dir' ? `aria-expanded="${state.expanded.has(row.path)}"` : ''} draggable="true" data-path="${escape(row.path)}" style="--depth:${row.depth}">${row.type === 'dir' ? `<button class="wb-file-expand" aria-label="展开目录" tabindex="-1">${icon(state.expanded.has(row.path) ? 'chevronDown' : 'chevronRight', { size: 12 })}</button>` : '<span class="wb-file-expand wb-file-leaf" aria-hidden="true"></span>'}<span class="wb-file-name" data-file-kind="${row.type}">${escape(row.name)}</span><span class="wb-file-size">${row.type === 'dir' ? '目录' : size(row.size)}</span><span class="wb-file-time">${row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span></div>`).join('') + `<div style="height:${(rows.length - end) * 29}px"></div>` : empty}</div>
+    this.el.innerHTML = `<div class="wb-pane-title"><strong>远程文件</strong><span class="wb-pane-count">${selected.size ? selected.size + ' 项已选' : ''}</span><div class="wb-pane-tools"><button type="button" class="wb-icon-action" data-act="local" aria-pressed="${this.local ? 'true' : 'false'}" title="本地 / 远程双栏" aria-label="本地 / 远程双栏">${icon('splitHorizontal', { size: 15 })}</button><div class="wb-seg" role="group" aria-label="文件视图"><button type="button" data-act="view" data-view="tree" aria-pressed="${state.view === 'tree'}">树形</button><button type="button" data-act="view" data-view="list" aria-pressed="${state.view === 'list'}">列表</button></div></div></div>
+      <div class="wb-file-path"><div class="wb-path-line"><button type="button" class="wb-icon-action" data-act="back" title="返回" aria-label="返回">${icon('back', { size: 14 })}</button><button type="button" class="wb-icon-action" data-act="up" title="上一级" aria-label="上一级">${icon('chevronUp', { size: 14 })}</button><span class="wb-path-icon" aria-hidden="true">${icon('files', { size: 13 })}</span><input aria-label="远程路径" placeholder="远程路径" title="当前远程路径，输入后回车跳转" spellcheck="false" autocomplete="off" value="${escape(state.path)}"><button type="button" class="wb-icon-action" data-act="refresh" title="刷新" aria-label="刷新">${icon('refresh', { size: 14 })}</button></div></div>
+      <div class="wb-file-actions">${showFilter ? `<div class="wb-field wb-filter-field">${icon('search', { size: 13 })}<input type="search" data-file-filter placeholder="过滤目录" aria-label="过滤远程文件" value="${escape(state.filter)}"><button type="button" class="wb-icon-action" data-file-more title="远程文件更多操作" aria-label="远程文件更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false" ${connected ? '' : 'disabled'}>${icon('more', { size: 15 })}</button></div>` : `<button type="button" class="wb-icon-action wb-more-standalone" data-file-more title="远程文件更多操作" aria-label="远程文件更多操作" aria-haspopup="menu" aria-controls="ctx-menu" aria-expanded="false" ${connected ? '' : 'disabled'}>${icon('more', { size: 15 })}</button>`}</div>
+      <div class="wb-file-list" role="tree" aria-label="远程目录" aria-multiselectable="true">${!connected ? '<div class="pk-empty-state"><strong class="pk-empty-title">尚未连接服务器</strong></div>' : state.loading ? '<div class="pk-empty-state" role="status">正在读取目录…</div>' : rows.length ? `<div style="height:${start * 29}px"></div>` + visibleRows.map(row => `<div class="wb-file-row ${selected.has(row.path) ? 'selected' : ''}" role="treeitem" tabindex="-1" aria-selected="${selected.has(row.path)}" ${row.type === 'dir' ? `aria-expanded="${state.expanded.has(row.path)}"` : ''} draggable="true" data-path="${escape(row.path)}" style="--depth:${row.depth}">${row.type === 'dir' ? `<button class="wb-file-expand" aria-label="展开目录" tabindex="-1">${icon(state.expanded.has(row.path) ? 'chevronDown' : 'chevronRight', { size: 12 })}</button>` : '<span class="wb-file-expand wb-file-leaf" aria-hidden="true"></span>'}<span class="wb-file-name" data-file-kind="${row.type}">${escape(row.name)}</span><span class="wb-file-size">${row.type === 'dir' ? '目录' : size(row.size)}</span><span class="wb-file-time">${row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span>${this.rowActionsMarkup(row)}</div>`).join('') + `<div style="height:${(rows.length - end) * 29}px"></div>` : empty}</div>
       ${this.exportId ? '<div class="wb-export" draggable="true">文件已准备好 · 从这里拖到桌面<button data-act="export-dismiss">×</button></div>' : ''}
       ${this.local ? `<div class="wb-local-title"><strong>本地目录</strong><button data-act="local">更换</button><button data-act="local-close">×</button></div><div class="wb-local-path">${escape(this.local.displayPath)}</div><div class="wb-local-list" tabindex="0"><span>将远程所选文件拖到这里下载</span></div>` : ''}`
-    this.el.querySelectorAll('[data-act]').forEach(button => button.onclick = () => void this.action(button.dataset.act).catch(error => this.ctx.error(error)))
+    this.el.querySelectorAll('[data-act]').forEach(button => button.onclick = () => { if (button.dataset.view) { state.view = button.dataset.view; this.render(); return } void this.action(button.dataset.act).catch(error => this.ctx.error(error)) })
     const more = this.el.querySelector('[data-file-more]'); more.onclick = () => this.directoryMenu(more)
     const list = this.el.querySelector('.wb-file-list'); list.scrollTop = state.scrollTop || 0; list.scrollLeft = state.scrollLeft || 0
     list.querySelectorAll('[data-path]').forEach(row => { row.title = row.dataset.path })
@@ -103,7 +144,7 @@ export class RemoteFiles {
     const rendered = new Map(visibleRows.map(entry=>[entry.path,entry])), sessionId=this.session?.sessionId
     for (const row of this.el.querySelectorAll('[data-path]')) {
       const entry=rendered.get(row.dataset.path)
-      row.onclick = event => { if (event.target.closest('button.wb-file-expand')) { void this.expand(entry.path); return }; state.selection.select(entry.path,event.shiftKey ? rows.map(item=>item.path) : [], { additive: event.ctrlKey || event.metaKey, range: event.shiftKey }); this.paintSelection(); row.focus({preventScroll:true}) }
+      row.onclick = event => { if (event.target.closest('button.wb-file-expand')) { void this.expand(entry.path); return }; const act=event.target.closest('[data-row-act]'); if (act) { void this.rowAction(act.dataset.rowAct, entry, act).catch(error => this.ctx.error(error)); return }; state.selection.select(entry.path,event.shiftKey ? rows.map(item=>item.path) : [], { additive: event.ctrlKey || event.metaKey, range: event.shiftKey }); this.paintSelection(); row.focus({preventScroll:true}) }
       row.ondblclick = event => { if (!event.target.closest('button,input') && this.session?.sessionId===sessionId) { if (entry.type === 'dir') void this.refresh(entry.path); else void this.ctx.edit(entry.path,{sessionId}) } }
       row.ondragstart = event => { if (!state.selection.selected.has(entry.path)) {state.selection.select(entry.path,[]);this.paintSelection()} event.dataTransfer.setData('application/x-enest-remote', JSON.stringify({ sessionId, paths:topLevelPaths([...state.selection.selected]) })); event.dataTransfer.effectAllowed = 'copyMove' }
     }

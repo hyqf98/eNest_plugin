@@ -22,6 +22,7 @@ import { createWorkbenchCommands } from './commands.js'
 import { createDock, formatBytes, platformLabel } from './dock.js'
 import { createSettings } from './settings.js'
 import { createOverview } from './overview.js'
+import { createSshAssistant, togglePanel, isPanelOpen as isAiOpen, disposeAssistant } from '../ai/index.mjs'
 
 export { isSshCompositionEvent, canRouteSshShortcut } from './commands.js'
 
@@ -38,7 +39,7 @@ async function boot() {
   const state = { mode: host?.getLaunchMode?.() || 'shell', view: 'terminal', tool: 'processes', toolRevision: 0, activeKey: '', lastSample: null, toolData: [], sampleBusy: false, disposed: false, rightOpen: store.state.ui.rightOpen !== false, settingsOpen: false, focusOnly: false, focusReturn: 'terminal', layoutFrame: 0 }
   const prefs = { shortcuts: {}, monitorInterval: MONITOR_INTERVAL_DEFAULT, ...await host?.storage?.get(PREFERENCES) }
   const registry = new CommandRegistry()
-  let sampleTimer = null
+  let sampleTimer = null, statusTimer = null
   // filePane 提前用 let 声明。changeView 是函数声明会提升，而 createWorkbenchCommands
   // 在它下面几行就注册了 ssh-activate-terminal 监听器；该事件若在 filePane 赋值前到达，
   // 读取未初始化的 const 会抛「Cannot access before initialization」。
@@ -77,6 +78,8 @@ async function boot() {
     onResourceWidget: () => sshResourceWidget.open(),
     onOverviewAction: event => overview.handleAction(event),
     onOverviewToggle: () => overview.toggleOverview(),
+    onOverviewNew: () => void bridge.openProfileForm(null),
+    onOverviewLocal: () => void bridge.openLocal(),
     onFocusToggle: () => toggleFocus(),
     onSideToggle: () => { if (layout.nodes.right.hidden) { state.focusOnly = false; changeView('files') } else closeToolView() },
     onRightResized: () => requestAnimationFrame(() => bridge.activeSession()?.term?.fit()),
@@ -90,6 +93,8 @@ async function boot() {
   /* —— 子模块装配（ctx 上的 getter 延迟取值，解决相互引用）—— */
   const commands = createWorkbenchCommands({ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, sshIndexedView, navigation, changeView: (...a) => changeView(...a), openTool: id => dock.openTool(id), settings: (...a) => settings(...a), openCommandFile: (...a) => openCommandFile(...a), selectionCommand: (...a) => selectionCommand(...a), fillCommand: (...a) => commands.fillCommand(...a), toggleFocus: () => toggleFocus() })
   const overview = createOverview({ bridge, store, host, workspace, nodes, contextActions: nodes.contextActions, prefs, isDisposed: () => state.disposed, error, snapshotSession, get mode() { return state.mode } })
+  // AI 助手：装配即可，面板模块在用户第一次切到「助手」视图时才加载
+  createSshAssistant(host)
   const releaseWidgetSources = sshResourceWidget.bindWorkbench({
     profiles: () => store.state.profiles,
     session: profileId => {
@@ -103,6 +108,9 @@ async function boot() {
   })
   const dock = createDock({ bridge, store, host, dock: nodes.dock, request, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
   const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v }, paintRight })
+  // AI 助手的「配置供应商」要按分区打开设置页。settings 在这个闭包里，AI 模块拿不到；
+  // 挂到桥上（和上面的 bridge.navigate 同一种做法），AI 那边经 globalBridge() 调用，避免两边互相 import
+  bridge.openSettingsPage = section => void settings(section)
 
   /* —— 文件面板 —— */
   const files = new RemoteFiles(nodes.filesElement, { session: remoteSession, mode: () => state.mode, request, error, message: toast, prompt: bridge.promptDialog, confirm: bridge.confirmDialog, menu: bridge.showContextMenu, copy: bridge.api.copyText, edit: (path,options) => safe(openFile)(path,options), inspect, transfers: () => dock.openTool('transfers') })
@@ -152,6 +160,14 @@ async function boot() {
       else if (!files.state.entries.length) void files.refresh(); else files.render()
     }
     if (next === 'resources') { if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true); nodes.dock.classList.add('open'); void dock.loadTool(); nodes.dock.scrollIntoView({ block: 'nearest' }) }
+    // AI 助手：右栏的第三个视图，和文件 / 资源并列；面板模块在第一次切过来时才加载
+    if (next === 'ai') {
+      if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true)
+      nodes.dock.classList.remove('open')
+      void togglePanel(true).catch(error => toast('AI 助手加载失败：' + (error?.message || error), 'error'))
+    } else if (isAiOpen()) {
+      void togglePanel(false).catch(() => {})
+    }
     if (next === 'terminal') {
       nodes.editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active')
       const opener = document.activeElement
@@ -221,21 +237,47 @@ async function boot() {
       if (!state.disposed && connected() && bridge.activeSession()?.sessionId !== sessionId) void sample()
     }
   }
+  /** 底部状态栏：左＝连接名 · user@host · 状态点 + 文案；右＝延迟 · 当前目录或最后一条命令。
+      没有会话时整条隐藏（服务器总览页不需要「未连接」这种噪音）。 */
+  function paintStatusbar(session, profile) {
+    const bar = nodes.statusbar, q = selector => bar.querySelector(selector)
+    const has = !!session
+    bar.hidden = !has
+    // 标签条右端的动作组只在有会话时出现；服务器总览开关的显隐由 overview.syncOverviewVisibility 单独管。
+    nodes.context.hidden = !has
+    if (!has) return
+    const name = session.title || profile?.name || session.profileId
+    const target = session.kind === 'local' ? '本机终端' : profile ? `${profile.username}@${profile.host}` : ''
+    const statusText = ({ connected: '已连接', connecting: '连接中', disconnected: '未连接', exited: '已退出' })[session?.status] || '未连接'
+    const setText = (selector, value, withTitle = false) => { const node = q(selector); if (node.textContent !== value) node.textContent = value; if (withTitle) node.title = value }
+    setText('.wb-conn-name', name, true)
+    setText('.wb-conn-target', target, true)
+    q('.wb-conn-target').hidden = !target
+    const dot = q('.wb-conn-status .status-dot')
+    const dotClass = `status-dot ${session.status === 'connected' ? 'connected' : session.status === 'connecting' ? 'connecting' : ''}`
+    if (dot.className !== dotClass) dot.className = dotClass
+    setText('.wb-conn-status-text', statusText)
+    // 右侧：延迟（按键 → 回显，只在量到过才显示），当前目录优先，没有目录时退回这个会话最后执行的一条命令。
+    // 「最后一条命令」取自历史记录（store.pushHistory 写入，新条目在最前），受「记录历史」开关控制；
+    // 不能用 session.lastCommand：那是编辑中的草稿位，每次回车后就被清空。
+    const latency = Number.isFinite(session.lastEchoMs) ? session.lastEchoMs : null
+    const latencyNode = q('.wb-latency')
+    latencyNode.hidden = latency == null || session.status !== 'connected'
+    setText('.wb-latency', latency == null ? '' : `延迟 ${latency} ms`)
+    const cwd = session.term?.getCwd?.() || ''
+    const owner = session.kind === 'local' ? 'local:mac' : session.profileId
+    // 固定的历史条目会被排到数组最前，所以按时间戳取最新的，不能直接取第一条。
+    const latest = store.state.history.reduce((best, entry) => entry.profileId === owner && (!best || (entry.ts || 0) > (best.ts || 0)) ? entry : best, null)
+    const metaText = cwd || latest?.command || ''
+    setText('.wb-last-command', metaText, true)
+  }
   function onWorkspaceChange(event) {
     const session = bridge.activeSession(), key = session?.sessionId || session?.tabId || ''
     const profile = store.findProfile(session?.profileId)
-    // 没选中连接时这一条不显示：空状态圆点、「SSH 工作区」占位标题和「从左侧选择连接」
-    // 引导语都是重复信息（插件名已在壳标题栏）。
-    nodes.context.dataset.idle = profile ? 'false' : 'true'
-    nodes.context.querySelector('strong').textContent = session?.title || profile?.name || 'SSH 工作区'
-    nodes.context.querySelector('.wb-session-target').textContent = profile ? `${profile.username}@${profile.host}:${profile.port || 22}` : '从左侧选择连接'
-    nodes.context.querySelector('.wb-session-target').title = nodes.context.querySelector('.wb-session-target').textContent
-    nodes.context.querySelector('.status-dot').className = `status-dot ${session?.status || ''}`
-    nodes.context.querySelector('.wb-session-status').textContent = ({ connected: '已连接', connecting: '连接中', disconnected: '尚未重新连接', exited: '已退出' })[session?.status] || ''
-    nodes.context.querySelector('[data-connect]').hidden = !!session?.sessionId || session?.status === 'connecting'
-    nodes.statusbar.querySelector('.wb-connection-state').textContent = session ? `${session.title || profile?.name || session.profileId} · ${session.status === 'connected' ? (session.target?.shell || '已连接') : session.status === 'connecting' ? '连接中' : '未连接'}` : '未连接'
-    nodes.statusbar.querySelector('.wb-connection-state').title = nodes.statusbar.querySelector('.wb-connection-state').textContent
     const changed = key !== state.activeKey
+    // 连接名、user@host、连接状态都落在底部状态栏（原「会话上下文条」已并进标签条）。
+    // 没有任何会话时状态栏和标签条右端的动作组都不显示：空状态圆点、「SSH 工作区」占位名都是重复信息。
+    paintStatusbar(session, profile)
     if ((state.view === 'resources' && !connected()) || (state.view === 'files' && !terminalReady())) {
       if (state.settingsOpen) { state.view = 'terminal'; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view }
       else changeView('terminal', false)
@@ -266,6 +308,8 @@ async function boot() {
   onWorkspaceChange()
   bridge.refreshResources = sample
   sampleTimer = setInterval(() => void sample(), Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
+  // 状态栏右侧的延迟 / 当前目录跟着按键走，会话本身没变时 onWorkspaceChange 不会跑，这里低频补刷。
+  statusTimer = setInterval(() => { if (!state.disposed && connected() && !nodes.statusbar.hidden) paintStatusbar(bridge.activeSession(), store.findProfile(bridge.activeSession()?.profileId)) }, 1000)
   /** One interval drives the active strip, the other open sessions and the background monitors together. */
   function applyMonitorInterval(ms) {
     const value = Math.max(MONITOR_INTERVAL_MIN, Number(ms) || MONITOR_INTERVAL_DEFAULT)
@@ -278,7 +322,7 @@ async function boot() {
   host?.onOut?.(()=>filePane.hide())
   const onHide = () => { if (document.hidden) filePane.hide() }
   document.addEventListener('visibilitychange', onHide)
-  host?.onDestroy?.(() => { state.disposed = true; releaseWidgetSources(); delete bridge.refreshResources; clearInterval(sampleTimer); clearInterval(transferTimer); layoutObserver.disconnect();syntaxTheme.disconnect();cancelAnimationFrame(state.layoutFrame);navigation.dispose(); overview.dispose(); filePane.dispose(); document.removeEventListener('visibilitychange', onHide) })
+  host?.onDestroy?.(() => { state.disposed = true; releaseWidgetSources(); disposeAssistant(); delete bridge.refreshResources; clearInterval(sampleTimer); clearInterval(statusTimer); clearInterval(transferTimer); layoutObserver.disconnect();syntaxTheme.disconnect();cancelAnimationFrame(state.layoutFrame);navigation.dispose(); overview.dispose(); filePane.dispose(); document.removeEventListener('visibilitychange', onHide) })
 
   /* —— 打开文件（含命令意图）—— */
   async function openFile(path, options={}) {

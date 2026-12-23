@@ -1,11 +1,12 @@
 /**
  * workbench/settings.js — 设置页（左导航 + 内容区）：界面主题 / 终端与历史 / 命令高亮 / 命令提示 /
- * 命令库 / 快捷键 / 资源监控 / 可信服务器
+ * 命令库 / 快捷键 / 资源监控 / 可信服务器 / AI 助手
  *
  * 页面节点挂在 .main 下，由 index 的 changeView 负责隐藏；本模块只管渲染与表单提交。
  */
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { createPaperChoices } from '@enest/plugin-kit/paper-settings'
+import { mountProviderSettings } from '@enest/ai-assistant'
 import { icon } from '../icons.js'
 import { PAPER_CHOICES, applyPaper, normalizePaper } from '../paper-theme.js'
 import { renderHighlightSettings } from '../highlightSettings.js'
@@ -14,7 +15,7 @@ import { renderPackLibrary } from '../packs/page.js'
 import { displaySshShortcut, isReservedSshShortcut } from '../shortcutPolicy.js'
 import { table } from './dock.js'
 
-const SECTIONS = [['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器']]
+const SECTIONS = [['appearance','界面主题'],['terminal','终端与历史'],['highlight','命令高亮'],['completion','命令提示'],['library','命令库'],['shortcuts','快捷键'],['monitor','资源监控'],['trust','可信服务器'],['ai','AI 助手']]
 const INTERVAL_OPTIONS = [2000,5000,10000,30000]
 
 /**
@@ -24,6 +25,9 @@ const INTERVAL_OPTIONS = [2000,5000,10000,30000]
 export function createSettings(ctx) {
   const { bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES } = ctx
   let settingsReturnFocus = null
+  // AI 供应商区块的控制器（mountProviderSettings 返回）；换分区或关页时 destroy，避免它关掉还开着的表单时再碰页面
+  let aiSettings = null
+  const releaseAiSettings = () => { aiSettings?.destroy(); aiSettings = null }
 
   async function settings(section = 'terminal') {
     navigation.dismissOverlays(); ctx.filePane.hide()
@@ -33,7 +37,7 @@ export function createSettings(ctx) {
     const page = document.createElement('section'); page.className = 'wb-settings-page'; page.setAttribute('aria-label', 'SSH 设置'); main.append(page); navigation.setView('settings')
     page.innerHTML = `<header><button data-back class="wb-icon-action" title="返回工作区" aria-label="返回工作区">${icon('back', { size: 15 })}</button><strong>SSH 设置</strong></header><div class="wb-settings-layout"><nav>${SECTIONS.map(([id,label]) => `<button data-section="${id}">${label}</button>`).join('')}</nav><div class="wb-settings-content"></div></div>`
     const content = page.querySelector('.wb-settings-content')
-    const close = () => { page.hidden = true;ctx.settingsOpen=false;ctx.paintRight(); navigation.setView(ctx.view); if (settingsReturnFocus?.isConnected && settingsReturnFocus.checkVisibility()) settingsReturnFocus.focus({preventScroll:true}); else bridge.termFocus() }
+    const close = () => { releaseAiSettings(); page.hidden = true;ctx.settingsOpen=false;ctx.paintRight(); navigation.setView(ctx.view); if (settingsReturnFocus?.isConnected && settingsReturnFocus.checkVisibility()) settingsReturnFocus.focus({preventScroll:true}); else bridge.termFocus() }
     page.querySelector('[data-back]').onclick = close
     page.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } })
     async function show(next) {
@@ -74,6 +78,24 @@ export function createSettings(ctx) {
       if (next === 'trust') {
         content.innerHTML = '<h2>可信服务器</h2><details class="ssh-inline-help"><summary>指纹校验说明</summary><p>首次信任时记录服务器指纹，后续指纹变化会阻止连接。</p></details>'
         try { const hosts = await request('trust.list'); content.insertAdjacentHTML('beforeend', hosts.length ? table(['主机','指纹','首次连接','操作'], hosts.map((x,i) => `<tr><td>${esc(x.host)}:${x.port}</td><td><code>${esc(x.fingerprint)}</code></td><td>${new Date(x.firstSeen).toLocaleString()}</td><td><button data-forget="${i}" class="wb-icon-action" title="移除已保存指纹" aria-label="移除">${icon('trash', { size: 14 })}</button></td></tr>`)) : '<div class="wb-empty">尚无信任记录</div>'); content.querySelectorAll('[data-forget]').forEach(button => button.onclick = safe(async () => { const item = hosts[Number(button.dataset.forget)]; if (!await bridge.confirmDialog(`移除 ${item.host}:${item.port} 的已保存指纹？请先通过其他渠道核实服务器身份。下次连接将重新建立信任。`, { title: '移除服务器信任', danger: true })) return; await request('trust.remove', { name: `${item.host}:${item.port}`, confirmed: true }); await show('trust') })) } catch (e) { content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`) }
+      }
+      if (next === 'ai') {
+        // 供应商列表与表单由共享包渲染；即时保存，不走别的分区那种「保存」按钮。
+        // 其他分区是直接改 content 的内容，这里要先清空，否则会和上一个分区叠在一起
+        releaseAiSettings()
+        content.innerHTML = ''
+        // 不套 .wb-settings-form：那套规则会给容器加卡片外观并把 label 改成两列网格，和区块自带的样式打架。
+        // 标题与卡片样式包里自带，这里只给一个普通容器
+        const sectionRoot = document.createElement('div'); sectionRoot.className = 'ssh-ai-settings'; content.append(sectionRoot)
+        mountProviderSettings(sectionRoot, {
+          // 本插件的确认框是 confirmDialog(message, { title, okText, danger })，这里翻成共享包要的形状
+          requestDialog: ({ title, message, confirmLabel }) => bridge.confirmDialog(message, { title, okText: confirmLabel, danger: true }),
+          notify: message => toast(message),
+        }).then(controller => {
+          // 用户在挂载完成前已经换到别的分区：容器还在但内容被改写，直接关掉不再碰页面
+          if (!sectionRoot.isConnected || section !== 'ai') { controller.destroy(); return }
+          aiSettings = controller
+        }).catch(e => content.insertAdjacentHTML('beforeend', `<p class="wb-inline-error">${esc(e.message)}</p>`))
       }
     }
     page.querySelectorAll('[data-section]').forEach(button => button.onclick = () => void show(button.dataset.section))

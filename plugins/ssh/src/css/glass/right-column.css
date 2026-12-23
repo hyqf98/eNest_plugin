@@ -11,20 +11,19 @@
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
+    var(--ssh-glass-highlight),
     var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow);
+  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
   backdrop-filter: blur(34px) saturate(190%);
   -webkit-backdrop-filter: blur(34px) saturate(190%);
   overflow: hidden;
 }
 .app[data-workbench][data-right-overlay="true"] > .wb-right {
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
   border-radius: var(--ssh-radius);
   box-shadow: -18px 0 60px rgba(15, 25, 45, 0.24), 0 22px 56px rgba(15, 25, 45, 0.18), inset 0 1px 0 var(--ssh-glass-border);
-  animation: sshSheetIn 260ms cubic-bezier(.18, .9, .24, 1.12) both;
 }
 /* 右列内的错误态与空态：直接落在玻璃面上，不再套白底块。 */
 .app[data-workbench] .wb-right :is(.wb-inline-error, .wb-empty) {
@@ -49,17 +48,22 @@
   background: transparent;
 }
 .app[data-workbench] .wb-right-resize { width: var(--wb-frame-gap, 6px); }
-/* 资源概览：两列小卡改成贴面网格，分隔线极细。 */
+/* 资源概览：两列独立小卡，各自带圆角和细描边，卡间留 4px。 */
 .app[data-workbench] .wb-right .wb-resource-strip {
-  gap: 1px;
-  background: var(--ssh-line);
+  gap: 4px;
+  padding: 8px 8px 6px;
+  background: transparent;
+  border-bottom: 1px solid var(--ssh-line);
 }
 .app[data-workbench] .wb-right .wb-resource-strip > button {
   min-height: 62px;
   padding: 9px 11px 10px;
   align-content: center;
   gap: 2px;
-  background: color-mix(in srgb, var(--surface) 36%, transparent);
+  border: 1px solid var(--ssh-line);
+  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  border-radius: var(--ssh-radius-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: background 140ms ease;
 }
 .app[data-workbench] .wb-right .wb-resource-strip > button > span {
@@ -68,7 +72,7 @@
   line-height: 1.3;
   white-space: nowrap;
 }
-.app[data-workbench] .wb-right .wb-resource-strip > button:hover { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.app[data-workbench] .wb-right .wb-resource-strip > button:hover { background: var(--ssh-hover-tint); }
 .app[data-workbench] .wb-right .wb-resource-strip strong {
   font-size: 15px;
   font-weight: var(--ssh-weight-semibold);
@@ -101,35 +105,198 @@
   border-bottom: 1px solid var(--ssh-line);
   background: transparent;
 }
+/* ── 文件面板头部：标题 + 双栏开关 + 树形/列表分段 ── */
+.app[data-workbench] .wb-pane-title { gap: 6px; padding: 6px 8px 6px 10px; }
 .app[data-workbench] .wb-pane-title strong { font-size: 13px; font-weight: var(--ssh-weight-semibold); }
-.app[data-workbench] .wb-pane-title span,
+.app[data-workbench] .wb-pane-count,
 .app[data-workbench] .wb-file-size,
-.app[data-workbench] .wb-file-time { color: var(--text-3, #7c8698); }
-.app[data-workbench] .wb-file-path input,
-.app[data-workbench] .wb-file-actions input,
-.app[data-workbench] .wb-tool-toolbar input {
-  min-height: 30px;
+.app[data-workbench] .wb-file-time { color: var(--text-3, #7c8698); font-size: 11px; }
+.app[data-workbench] .wb-pane-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.app[data-workbench] .wb-pane-title .wb-pane-tools > button.wb-icon-action {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2, #586276);
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.app[data-workbench] .wb-pane-title .wb-pane-tools > button.wb-icon-action:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+/* 双栏打开时图标钮亮成品牌蓝淡底；纸感主题有自己的一套按钮样式，不插手。 */
+:root:not([data-paper]) .app[data-workbench] .wb-pane-title .wb-pane-tools > button[aria-pressed="true"] {
+  color: var(--ssh-brand-ink);
+  background: color-mix(in srgb, var(--ssh-brand) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ssh-brand) 24%, transparent);
+}
+/* 树形 / 列表分段：和数据库对象条同一套，不画容器，选中的那块是浮起的白玻璃药丸。 */
+.app[data-workbench] .wb-seg { display: inline-flex; align-items: center; gap: 1px; padding: 2px; }
+.app[data-workbench] .wb-seg button {
+  height: 22px;
+  min-height: 22px;
   padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2, #586276);
+  font-size: 11px;
+  font-weight: var(--ssh-weight-medium);
+  line-height: 1;
+  transition: color 140ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+.app[data-workbench] .wb-seg button:hover:not([aria-pressed="true"]) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.app[data-workbench] .wb-seg button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: var(--ssh-weight-semibold);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.64));
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+html[data-theme="dark"] .app[data-workbench] .wb-seg button[aria-pressed="true"],
+html[data-scheme="dark"] .app[data-workbench] .wb-seg button[aria-pressed="true"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* ── 列表头部：位置行（返回/上级/路径/刷新）贴在上面，用面包屑行的样子而不是第二个输入框；
+      过滤框 = 搜索图标 + 输入 + 更多/刷新。 ── */
+.app[data-workbench] .wb-file-path { padding: 6px 8px 2px; border-bottom: 0; }
+.app[data-workbench] .wb-file-actions { padding: 4px 8px 6px; align-items: center; gap: 6px; }
+.app[data-workbench] .wb-path-line { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; min-height: 30px; }
+.app[data-workbench] .wb-path-line .wb-path-icon { flex: none; margin-left: 3px; display: inline-flex; color: var(--text-3, #7c8698); }
+.app[data-workbench] .wb-path-line .wb-icon-action {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2, #586276);
+  transition: background 140ms ease, color 140ms ease;
+}
+.app[data-workbench] .wb-path-line .wb-icon-action:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.app[data-workbench] .wb-path-line input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: 11.5px/1.4 var(--ssh-glass-mono);
+  outline: none;
+  text-overflow: ellipsis;
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.app[data-workbench] .wb-path-line input::placeholder { color: var(--text-3, #7c8698); }
+.app[data-workbench] .wb-path-line input:hover { background: color-mix(in srgb, var(--surface) 48%, transparent); }
+/* 聚焦时只留一层：浅玻璃底 + 1px 蓝边，不再叠全站那圈 2px 深色 outline */
+.app[data-workbench] .wb-path-line input:focus,
+.app[data-workbench] .wb-path-line input:focus-visible {
+  outline: none;
+  border: 0;
+  background: var(--ssh-field-bg-focus);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ssh-accent) 55%, transparent);
+}
+.app[data-workbench] .wb-right .wb-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 32px;
+  padding: 2px 3px;
   border: 1px solid var(--ssh-field-border);
-  border-radius: var(--ssh-radius-xs);
+  border-radius: var(--ssh-field-radius-sm);
   background: var(--ssh-field-bg);
   box-shadow: var(--ssh-field-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.app[data-workbench] .wb-right .wb-field:hover { border-color: var(--ssh-field-border-hover); background: var(--ssh-field-bg-hover); }
+/* 聚焦只留「蓝边 + 一圈柔光」，里面的 input 不再冒第二层框（input 的 outline 已在 shell.css 里排除） */
+.app[data-workbench] .wb-right .wb-field:focus-within {
+  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
+  background: var(--ssh-field-bg-focus);
+  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+}
+.app[data-workbench] .wb-right .wb-field > svg { flex: none; margin-left: 6px; color: var(--text-3, #7c8698); }
+.app[data-workbench] .wb-right .wb-field input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--text);
   font: 12px/1.4 var(--ssh-glass-font);
   outline: none;
 }
-.app[data-workbench] .wb-file-path input:focus-visible,
-.app[data-workbench] .wb-file-actions input:focus-visible,
-.app[data-workbench] .wb-tool-toolbar input:focus-visible {
-  border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
-  box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);
+.app[data-workbench] .wb-right .wb-field input:focus-visible { border: 0; box-shadow: none; outline: none; }
+.app[data-workbench] .wb-right .wb-field .wb-icon-action {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2, #586276);
+  transition: background 140ms ease, color 140ms ease;
 }
+.app[data-workbench] .wb-right .wb-field .wb-icon-action:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.app[data-workbench] .wb-right .wb-field .wb-icon-action:disabled { opacity: 0.42; cursor: not-allowed; }
+/* quick 小窗没有过滤框：整行只剩一枚「更多」，做成和字段同高的方形按钮 */
+.app[data-workbench] .wb-file-actions > .wb-icon-action.wb-more-standalone {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ssh-field-border);
+  border-radius: var(--ssh-field-radius-sm);
+  background: var(--ssh-field-bg);
+  box-shadow: var(--ssh-field-shadow);
+  color: var(--text-2, #586276);
+}
+/* 文件行高 34；悬停暖琥珀，选中桃橙 + 左侧 2px 强调条。 */
 .app[data-workbench] .wb-file-row {
-  height: 31px;
+  height: 34px;
   border-radius: var(--ssh-radius-xs);
   margin: 0 4px;
   padding-left: calc(6px + var(--depth, 0) * 14px);
   gap: 6px;
+  transition: background 120ms ease, box-shadow 140ms ease;
 }
 .app[data-workbench] .wb-file-expand {
   display: grid;
@@ -181,39 +348,85 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.app[data-workbench] .wb-file-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.app[data-workbench] .wb-file-row:hover { background: var(--ssh-hover-tint); }
 .app[data-workbench] .wb-file-row.selected {
-  background: var(--ssh-row-selected);
+  background: var(--ssh-selected-tint);
   color: var(--text);
   box-shadow: inset 2px 0 var(--ssh-accent);
 }
+/* 行尾悬停动作：默认不占位（大小列照常显示），鼠标移上或键盘聚焦到行内时
+   大小列让位给「下载 / 重命名 / 删除（文件夹多一个上传）+ 更多」。 */
+.app[data-workbench] .wb-file-row-actions { display: none; flex: none; align-items: center; gap: 1px; }
+.app[data-workbench] .wb-file-row:hover .wb-file-row-actions,
+.app[data-workbench] .wb-file-row:focus-within .wb-file-row-actions { display: inline-flex; }
+.app[data-workbench] .wb-file-row:hover .wb-file-size,
+.app[data-workbench] .wb-file-row:focus-within .wb-file-size { display: none; }
+.app[data-workbench] .wb-row-act {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2, #586276);
+  transition: background 120ms ease, color 120ms ease;
+}
+.app[data-workbench] .wb-row-act svg { display: block; pointer-events: none; }
+.app[data-workbench] .wb-row-act:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.app[data-workbench] .wb-row-act[data-row-act="delete"]:hover { color: var(--danger, #c62d43); background: color-mix(in srgb, var(--danger, #c62d43) 11%, transparent); }
 .app[data-workbench] .wb-dock { border-top: 1px solid var(--ssh-line); background: transparent; }
+/* 工具坞标签：一排小药丸，选中的那枚是品牌蓝淡底 + 墨蓝字，和左侧竖条、数据库侧栏同一套高亮。 */
 .app[data-workbench] .wb-tool-tabs {
   min-height: 0;
-  padding: 8px 10px;
+  padding: 8px 8px 6px 10px;
   gap: 4px;
   border-bottom: 1px solid var(--ssh-line);
 }
 .app[data-workbench] .wb-tool-tabs nav {
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 2px;
   overflow: visible;
 }
-.app[data-workbench] .wb-tool-tabs button {
-  min-height: 26px;
-  padding: 3px 8px;
-  border-radius: var(--ssh-radius-xs);
+.app[data-workbench] .wb-tool-tabs nav button {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
   color: var(--text-2, #586276);
-  font-size: 10px;
-  line-height: 1.3;
+  font-size: 11px;
+  font-weight: var(--ssh-weight-medium);
+  line-height: 1;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
-.app[data-workbench] .wb-tool-tabs button.active {
-  color: var(--ssh-accent-ink);
-  background: color-mix(in srgb, var(--ssh-accent) 10%, transparent);
-  box-shadow: none;
+.app[data-workbench] .wb-tool-tabs nav button:hover:not(.active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-.app[data-workbench] .wb-tool-toolbar { border-bottom: 1px solid var(--ssh-line); padding: 6px 9px; }
-.app[data-workbench] .wb-tool-status { color: var(--text-3, #7c8698); font-size: 11px; }
+.app[data-workbench] .wb-tool-tabs nav button.active {
+  color: var(--ssh-brand-ink);
+  font-weight: var(--ssh-weight-semibold);
+  background: color-mix(in srgb, var(--ssh-brand) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ssh-brand) 24%, transparent);
+}
+.app[data-workbench] .wb-tool-tabs [data-tool-close] {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--text-3, #7c8698);
+}
+.app[data-workbench] .wb-tool-tabs [data-tool-close]:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.app[data-workbench] .wb-tool-toolbar { border-bottom: 1px solid var(--ssh-line); padding: 6px 8px; gap: 8px; }
+.app[data-workbench] .wb-tool-toolbar .wb-field { min-height: 30px; }
+.app[data-workbench] .wb-tool-toolbar .wb-field input { min-height: 24px; }
 .app[data-workbench] .wb-data-table th {
   background: color-mix(in srgb, var(--surface) 46%, transparent);
   color: var(--text-3, #7c8698);
@@ -221,4 +434,4 @@
   font-weight: var(--ssh-weight-semibold);
 }
 .app[data-workbench] .wb-data-table :is(td, th) { border-bottom-color: var(--ssh-line); }
-.app[data-workbench] .wb-data-table tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.app[data-workbench] .wb-data-table tr:hover td { background: var(--ssh-hover-tint); }
