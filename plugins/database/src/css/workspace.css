@@ -2,8 +2,11 @@
 :root {
   --db-scrim: light-dark(var(--text), var(--bg));
 }
-#app > .workspace { gap: 0; padding: var(--wb-frame-inset, 6px); overflow: hidden; background: var(--wb-frame-canvas, var(--bg)); }
-#app > .workspace > :is(.side, .mid-col, .right-panel) { border: 1px solid var(--wb-rule, var(--border)); border-radius: var(--wb-card-radius, 10px); box-shadow: var(--wb-card-shadow, none); overflow: hidden; }
+/* 底色交给 #app 的浅蓝渐变；这里铺实心 --bg 会把卡片之间的缝隙填成一块灰 */
+#app > .workspace { gap: 0; padding: var(--wb-frame-inset, 6px); overflow: hidden; background: transparent; }
+/* .mid-col 不在这里：它只是个透明容器，里面 tab 条和主区是两张独立的卡，
+   给容器加边框/圆角/阴影会把两张卡包成一张大卡，中间的 gap 变成大卡的内部（一块灰）。 */
+#app > .workspace > :is(.side, .right-panel) { border: 1px solid var(--wb-rule, var(--border)); border-radius: var(--wb-card-radius, 10px); box-shadow: var(--wb-card-shadow, none); overflow: hidden; }
 .app .workspace > :is(.resizer.left, .resizer.right) { width: var(--wb-frame-gap, 6px); }
 .app[data-nav-collapsed='true'] .side { margin-inline-end: var(--wb-frame-gap, 6px); }
 .app .side { display: flex !important; flex: none; min-width: 220px; max-width: 360px; background: var(--wb-card-nav, var(--surface-2)); }
@@ -12,7 +15,7 @@
 .app #resizer-left:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .app.is-resizing { cursor: col-resize; user-select: none; }
 .app.is-resizing iframe { pointer-events: none; }
-.app .mid-col { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); min-width: 0; }
+.app .mid-col { display: flex; flex-direction: column; overflow: hidden; background: transparent; min-width: 0; }
 .workspace-tabs { flex: 1; align-self: stretch; display: flex; align-items: stretch; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .workspace-tabs::-webkit-scrollbar { display: none; }
 .wb-tab { display: flex; position: relative; align-items: stretch; flex: 0 1 auto; min-width: 90px; max-width: 210px; margin-block: 4px; border-radius: 6px; }
@@ -49,7 +52,10 @@
 .app[data-surface=quick] .nav-toolbar .nav-search { display: none; }
 .app[data-surface=quick] .nav-toolbar [data-new] { width: auto; gap: 4px; padding-inline: 8px; }
 .app[data-surface=quick] .nav-toolbar [data-new] > span { display: inline; }
-.nav-connections { flex: 1; min-height: 0; overflow: auto; padding: 0 2px; scrollbar-width: thin; scrollbar-gutter: stable; }
+/* 只纵向滚动：横向用 hidden 而不是 clip（一个方向 auto、另一个方向 clip 时 clip 会被降级成 auto），
+   连接行悬位移、流光多出的 1px 不会再顶出底部横向滚动条。
+   不预留滚动条槽（scrollbar-gutter）：stable 会在右边永久留一条 11px 空白带，右侧看着像空了一块。 */
+.nav-connections { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 2px; scrollbar-width: thin; }
 /* 设置页的侧栏目录：与 .nav-browser 互斥（schemaTree.setPage 切换 [hidden]）。
    两者都是 .nav-shell（row flex）的子节点，紧邻左侧 .nav-toolrail，所以必须 flex:1
    才能占满工具栏右侧的剩余宽度。
@@ -134,7 +140,8 @@ body:has(.app) dialog::backdrop { background: color-mix(in srgb, var(--db-scrim)
 .nav-connection-heading { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .nav-connection-name { color: var(--text); font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
 .nav-connection-detail { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
-.nav-readonly { font-size: var(--db-type-control); color: var(--text-3); flex: none; }
+/* 只读标：和首页最近连接的只读标同一套小药丸（11px、淡底、中灰字），不再是一行小到看不清的灰字 */
+.nav-readonly { flex: none; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 500; line-height: 1.35; color: var(--text-2, #586276); background: color-mix(in srgb, var(--text) 7%, transparent); }
 .nav-status-dot { display: inline-block; width: 6px; height: 6px; border: 1px solid var(--text-3); border-radius: 50%; flex: none; }
 .nav-status-dot.online { background: var(--ok); border-color: var(--ok); }
 .nav-status-dot.browsing { background: var(--accent); border-color: var(--accent); }
@@ -145,13 +152,40 @@ body:has(.app) dialog::backdrop { background: color-mix(in srgb, var(--db-scrim)
 .nav-disclosure.open > svg { transform: rotate(90deg); }
 .nav-disclosure-placeholder { width: 22px; flex: none; }
 .nav-tree-row { gap: 0; }
-.nav-object-main > .nav-icon { width: 13px; height: 13px; color: var(--text-3); }
+/* 图标按对象语义分组配色：同类同色系，跨页面含义一致。
+   结构类用青绿、数据类用琥珀、逻辑类用紫粉、时序类用青蓝、字段类用中性灰。
+   颜色同时写到容器和 SVG 的 stroke：SVG 的 stroke 属性优先级高于继承的 color。 */
+.nav-object-main > .nav-icon { width: 13px; height: 13px; }
+/* 尺寸取偶数并对齐像素网格：15px 在 2x 屏会落到半像素，描边发虚像锯齿 */
+.nav-object-main > .nav-object-icon { width: 16px; height: 16px; color: var(--text-3); flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.nav-object-main > .nav-object-icon > .nav-icon { width: 16px; height: 16px; shape-rendering: geometricPrecision; }
+/* 结构类：库与模式是容器，用青绿 */
+.nav-object-icon.nav-kind-database, .nav-object-icon.nav-kind-database > .nav-icon { color: #0d9488; stroke: #0d9488; }
+.nav-object-icon.nav-kind-schema, .nav-object-icon.nav-kind-schema > .nav-icon { color: #14b8a6; stroke: #14b8a6; }
+/* 数据类：表、视图、集合都是存数据的地方，用琥珀；视图比表浅一档 */
+.nav-object-icon.nav-kind-table, .nav-object-icon.nav-kind-table > .nav-icon { color: #d97706; stroke: #d97706; }
+.nav-object-icon.nav-kind-view, .nav-object-icon.nav-kind-view > .nav-icon,
+.nav-object-icon.nav-kind-materialized_view, .nav-object-icon.nav-kind-materialized_view > .nav-icon { color: #f59e0b; stroke: #f59e0b; }
+.nav-object-icon.nav-kind-collection, .nav-object-icon.nav-kind-collection > .nav-icon { color: #ea580c; stroke: #ea580c; }
+/* 逻辑类：函数、过程、触发器是可执行的东西，用紫粉 */
+.nav-object-icon.nav-kind-function, .nav-object-icon.nav-kind-function > .nav-icon { color: #8b5cf6; stroke: #8b5cf6; }
+.nav-object-icon.nav-kind-procedure, .nav-object-icon.nav-kind-procedure > .nav-icon { color: #a855f7; stroke: #a855f7; }
+.nav-object-icon.nav-kind-trigger, .nav-object-icon.nav-kind-trigger > .nav-icon,
+.nav-object-icon.nav-kind-event, .nav-object-icon.nav-kind-event > .nav-icon { color: #ec4899; stroke: #ec4899; }
+/* 时序类：测量值、超级表按时间走，用青蓝 */
+.nav-object-icon.nav-kind-measurement, .nav-object-icon.nav-kind-measurement > .nav-icon,
+.nav-object-icon.nav-kind-supertable, .nav-object-icon.nav-kind-supertable > .nav-icon { color: #0891b2; stroke: #0891b2; }
+/* 字段类：列和键是明细，用中性灰，不跟父级抢视线 */
+.nav-object-icon.nav-kind-column, .nav-object-icon.nav-kind-column > .nav-icon,
+.nav-object-icon.nav-kind-key, .nav-object-icon.nav-kind-key > .nav-icon { color: #64748b; stroke: #64748b; }
+/* 分组节点：只是折叠容器，用最浅的灰 */
+.nav-object-icon.nav-kind-group, .nav-object-icon.nav-kind-group > .nav-icon { color: #94a3b8; stroke: #94a3b8; }
 .nav-object-label { overflow: hidden; text-overflow: ellipsis; }
 .nav-object-type { margin-left: auto; font-size: var(--db-type-control); color: var(--text-3); }
 .nav-object-actions { display: none; gap: 1px; flex: none; }
 .nav-tree-row:hover .nav-object-actions, .nav-tree-row:focus-within .nav-object-actions { display: flex; }
 .nav-tree-row:hover .nav-object-type, .nav-tree-row:focus-within .nav-object-type { display: none; }
-.nav-connection-children { padding-left: 8px; }
+.nav-connection-children { padding-left: 8px; padding-top: 3px; }
 .nav-tree-children { padding-left: 13px; }
 .nav-scan-more { margin: 5px 0 5px 25px; border: 0; background: none; color: var(--text-2); font-size: var(--db-type-control); padding: 5px; cursor: pointer; }
 /* Quick uses the same drawer; override the former Quick-only hidden navigation. */
@@ -175,15 +209,20 @@ body:has(.app) .ctx-menu button:disabled { opacity: .45; cursor: default; }
 .app .wb-server-pager select { min-height: 25px; padding: 2px 5px; font-size: 11px; }
 /* Host text-size preferences scale chrome as well as content, without resizing SQL glyphs. */
 body:has(.app) { font-size: var(--font-size-base, 13px); }
-.app { --db-type-unit: var(--font-size-base, 13px); --db-type-control: calc(var(--db-type-unit) * .9231); }
+/* 插件整体缩放系数：宿主字号偏好照常生效，这里只把工作台的字号和控件一起收小一档。
+   0.92 是基准 13px 下的可读下限，再小会影响 SQL 编辑区。 */
+/* 定义在 :root 而不是 .app：弹窗、右键菜单挂在 #modal-root 下，不在 .app 里面，
+   定义在 .app 上时这些浮层里的 calc(var(--db-type-unit) * …) 会整条失效（间距变 0、序号圆点塌成几像素）。 */
+:root { --db-scale: 0.92; --db-type-unit: calc(var(--font-size-base, 13px) * var(--db-scale)); --db-type-control: calc(var(--db-type-unit) * .9231); }
 .app .nav-tree-row, .app .nav-connection-row, .app .nav-connection-row > button, .app .nav-tree-row > button { font-size: var(--db-type-control); }
 .app :is(.nav-connection-name, .nav-connection-detail, .nav-search, .nav-tree-state, .nav-group-label, .nav-group-heading, .nav-section-title) { font-size: var(--db-type-control); }
 .app .wb-segmented button { font-size: var(--db-type-control); }
 .app .wb-table th, .app .wb-table td, .app .wb-object-identity strong { font-size: calc(var(--db-type-unit) * .8462); }
 .app .wb-tab > [role=tab], .app .wb-library-row strong, .app .wb-page-title p { font-size: var(--db-type-control); }
 .app .nav-tree-state .btn { font-size: var(--db-type-control); }
+/* 连接行与树节点行同高：一高一低会让选中块看起来忽宽忽窄 */
 .app .nav-tree-row { min-height: calc(var(--db-type-unit) * 2.154); }
-.app .nav-connection-row, .app .nav-connection-main { min-height: max(36px, calc(var(--db-type-unit) * 2.77)); }
+.app .nav-connection-row, .app .nav-connection-main { min-height: calc(var(--db-type-unit) * 2.46); }
 .app .wb-page h1 { font-size: calc(var(--db-type-unit) * 1.5385); }
 .app .wb-page:not(.db-settings-page) h2:not(.wb-prefs-title) { font-size: calc(var(--db-type-unit) * 1.0769); }
 .app .wb-page:not(.db-settings-page) h3, .app .wb-page { font-size: calc(var(--db-type-unit) * .9231); }

@@ -25,22 +25,28 @@ export function renderSelbar(grid) {
 export function renderBadge(grid) {
   const b = grid.el.badge
   if (!b) return
+  // 徽标默认隐藏：标题行已经显示表名，重复一遍只是占地方
+  // 只在只读或专用视图时显示，提醒用户当前不能编辑
+  const shouldHide = !grid.readOnly && grid.viewId === 'table'
   if (!grid.data && !grid.insertedRows.length) {
     b.textContent = '—'
     b.title = ''
     b.className = 'badge'
+    b.hidden = shouldHide
     return
   }
   if (grid.viewId !== 'table') {
     b.innerHTML = `<svg class="nav-icon" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2"/></svg><span>${resultViewLabel(grid.viewId)} · 只读</span>`
     b.title = '此驱动结果使用专用分析视图；写入命令仍在查询编辑器中确认后执行'
     b.className = 'badge'
+    b.hidden = false
     return
   }
   if (grid.readOnly) {
     b.innerHTML = '<svg class="nav-icon" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2"/></svg><span>只读</span>'
     b.title = '当前连接、控制台或运行中的任务不允许修改此结果'
     b.className = 'badge warn'
+    b.hidden = false
     return
   }
   if (!grid.editable) {
@@ -53,6 +59,7 @@ export function renderBadge(grid) {
   b.textContent = '可编辑'
   b.title = '修改先保存在本地，确认提交后才写入数据库'
   b.className = 'badge ok'
+  b.hidden = false
 }
 
 export function renderHead(grid) {

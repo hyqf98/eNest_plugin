@@ -5,7 +5,7 @@ export const DOM_SELECTORS = {
   app: '#app', side: '#side', topMore: '#top-more', primaryAction: '#ide-primary-action',
   editorHost: '#editor-host', results: '#results', bottom: '#ide-bottom', bottomHead: '#ide-bottom-head',
   resizerBottom: '#resizer-bottom', resizerRight: '#resizer-right', rightPanel: '#right-panel',
-  rightHead: '#ide-right-head', rightBody: '#ide-right-body',
+  rightHead: '#ide-right-head', rightBody: '#ide-right-body', railRight: '#ide-rail-right',
   statusbar: '#ide-statusbar', editorArea: '#ide-editor-area',
   modalRoot: '#modal-root', toastLocal: '#local-toast'
 }

@@ -6,7 +6,7 @@
 
 import { rt } from '@db/runtime.js'
 import { RIGHT_TOOLS, CHANGE_STATUS_LABEL } from '@db/constants.js'
-import { svgIcon } from '@db/icons.js'
+import { svgIcon, svgFilled } from '@db/icons.js'
 import { state, getResultState, setUiPref } from '@db/store.js'
 import { driverLabel } from '@db/components/side-panel/treeModel.js'
 import { kindMeta } from '@db/completion.js'
@@ -17,7 +17,7 @@ import { execute, canCancelQuery, cancelQuery, commitChanges } from '@db/service
 import { activeWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { DbHost } from '@db/api.js'
-import { rightToolHeadMarkup, changesMarkup, completionDocMarkup, ddlMarkup, rightRailMarkup } from '@db/app/templates/right-panel.js'
+import { rightToolHeadMarkup, changesMarkup, completionDocMarkup, ddlMarkup } from '@db/app/templates/right-panel.js'
 import { openAssistantWithContext } from '@db/ai/launcher.mjs'
 
 export function renderAll() {
@@ -81,11 +81,6 @@ export function renderPrimaryAction() {
   const kind = tab?.kind
   const busy = !!state.runtime.executing
   const quick = rt.workbench?.mode === 'quick'
-  const format = document.getElementById('ide-format-action')
-  if (format) {
-    format.hidden = kind !== 'query'
-    format.disabled = kind !== 'query'
-  }
   if (!['query', 'object'].includes(kind) || (quick && (kind !== 'query' || quickDesktopPreview()))) { button.hidden = true; return }
   button.hidden = false
   if (kind === 'query') {
@@ -97,9 +92,11 @@ export function renderPrimaryAction() {
     button.onclick = () => running ? void cancelQuery() : void execute({ mode: 'selection' })
   } else {
     const results = tab && state.results.get(tab.editorId)
-    button.innerHTML = `${svgIcon('refresh', { strokeWidth: 1.6 })}<span>${results?.loading ? '读取中…' : '重新读取'}</span>`
-    button.className = 'btn ide-primary-action'
-    button.title = '重新读取当前对象数据'
+    // 只留图标：这一排已经有连接名和「数据 / 结构」切换，再放一个带字的按钮会把工具栏撑高
+    button.innerHTML = svgIcon('refresh', { strokeWidth: 1.6 })
+    button.className = `btn icon ide-primary-action${results?.loading ? ' running' : ''}`
+    button.title = results?.loading ? '读取中…' : '重新读取当前对象数据'
+    button.setAttribute('aria-label', results?.loading ? '读取中' : '重新读取当前对象数据')
     button.disabled = !!results?.loading
     button.onclick = () => { const c = currentConnection(); if (tab && c) void openTableData({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, c, tab.view || 'data', true) }
   }
@@ -111,17 +108,26 @@ export function renderRightPanel() {
   rt.dom.rightPanel.hidden = !open
   rt.dom.resizerRight.hidden = !open
   renderRightRail()
-  if (!open) return
+  // 关着：列宽立刻收到 0（hidden 后看不到过程，直接清）
+  if (!open) { rt.dom.app?.removeAttribute('data-perf-open'); return }
   const changes = rt.grid?.pendingChanges?.() || []
   const ed = currentEditor()
   const rs = ed ? getResultState(ed.id) : null
   const lastItem = rs?.lastCompletion
   const tool = RIGHT_TOOLS[rt.rightMode] ? rt.rightMode : 'changes'
-  // 右竖条 + 单窗口：头是当前窗口标题 + 关闭钮，body 由各窗口自己填
-  rt.dom.rightHead.innerHTML = rightToolHeadMarkup(RIGHT_TOOLS[tool].label, rt.rightMode === 'changes' ? changes.length : 0)
-  rt.dom.rightHead.querySelector('[data-rp=close]').addEventListener('click', () => {
-    closeRightTool()
-  })
+  // 性能浮层自带标题栏（标题 + 自动刷新 + 关闭钮），外层标题栏不再重复一层
+  const perf = tool === 'resources'
+  rt.dom.rightPanel.toggleAttribute('data-perf', perf)
+  // 性能浮层是定宽的独立卡片，不吃 rightWidth 的内联宽度；其他窗口照旧
+  rt.dom.rightPanel.style.width = perf ? '' : `${state.ui.rightWidth || 280}px`
+  rt.dom.rightHead.hidden = perf
+  if (!perf) {
+    // 右竖条 + 单窗口：头是当前窗口标题 + 关闭钮，body 由各窗口自己填
+    rt.dom.rightHead.innerHTML = rightToolHeadMarkup(RIGHT_TOOLS[tool].label, rt.rightMode === 'changes' ? changes.length : 0)
+    rt.dom.rightHead.querySelector('[data-rp=close]').addEventListener('click', () => {
+      closeRightTool()
+    })
+  }
   const body = rt.dom.rightBody
   // AI 面板是常驻 React 实例：离开 AI 窗口前先把它摘下来暂存（否则 innerHTML 覆盖会销毁会话），
   // 其他窗口的 body 内容每次重建。
@@ -225,16 +231,17 @@ export function detachAiPanel() {
   rt.aiPanelDetached = panel
 }
 
+/** 右竖条：和左侧连接列对称的一张独立卡，只放一个「性能」按钮，垂直居中。
+    点它 = 性能卡在它左边展开 / 收起（网格列从 0 长出来，主区同时让位）。 */
 export function renderRightRail() {
   const rail = rt.dom.railRight
   if (!rail) return
-  const changes = rt.grid?.pendingChanges?.().length || 0
-  rail.innerHTML = rightRailMarkup(RIGHT_TOOLS, state.ui.rightOpen, rt.rightMode, changes)
-  rail.querySelectorAll('[data-rt]').forEach((button) => button.addEventListener('click', () => {
-    const id = button.dataset.rt
-    if (state.ui.rightOpen && rt.rightMode === id) { state.ui.rightOpen = false; setUiPref('rightOpen', false); renderRightPanel(); return }
-    openRightTool(id)
-  }))
+  const open = !!state.ui.rightOpen && rt.rightMode === 'resources'
+  rail.innerHTML = `<button type="button" class="ide-rail-button rail-perf${open ? ' active' : ''}" data-rt="resources" aria-label="${open ? '收起性能面板' : '展开性能面板'}" title="${open ? '收起性能面板' : '展开性能面板'}" aria-pressed="${open}" aria-expanded="${open}">${svgFilled('chevronRight')}</button>`
+  rail.querySelector('[data-rt]').addEventListener('click', () => {
+    if (open) rt.ui.closeRightTool?.()
+    else openRightTool('resources')
+  })
 }
 
 export function openRightTool(id) {
@@ -247,7 +254,7 @@ export function openRightTool(id) {
   if (rt.workbench?.mode === 'shell') {
     if (id === 'ai') { void rt.ui.openAssistantTask?.(); return }
     if (id === 'library') { void rt.workbench.navigate?.('history'); return }
-    if (id === 'resources') { void rt.workbench.navigate?.('resources'); return }
+    // resources 不再转成整页：它就是右侧隐藏式浮层本身，走到下面正常打开
   }
   if (!state.ui.rightOpen) rt.rightReturnFocus = document.activeElement
   rt.rightMode = id
@@ -255,6 +262,12 @@ export function openRightTool(id) {
   setUiPref('rightOpen', true); setUiPref('rightTool', id)
   renderRightPanel()
   rt.shell?.onRightToolOpened?.(id)
+  // 性能浮层：打开就排采样定时器（打开不改 page，workbench.render 不会跑到）
+  if (id === 'resources') { void rt.workbench?.renderResources?.(); rt.workbench?.scheduleRefresh?.() }
+  // 列宽撑开：先让面板以 0 宽挂上 DOM，强制一次重排记下起点，再设属性过渡到目标宽度。
+  // 不用 requestAnimationFrame：页面在后台时回调不跑，面板会一直停在 0 宽。
+  void rt.dom.rightPanel.getBoundingClientRect()
+  rt.dom.app?.setAttribute('data-perf-open', 'true')
 }
 
 export function closeRightTool() {
@@ -265,12 +278,15 @@ export function closeRightTool() {
   const panel = rt.dom.rightPanel
   const reduced = document.documentElement.dataset.anim === 'low'
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  // 先把列宽收回 0（主区同时让回来），过渡完再真正 hidden
+  rt.dom.app?.removeAttribute('data-perf-open')
   const finish = () => {
     if (!rt.rightClosing) return
     clearTimeout(rt.rightCloseTimer)
     rt.rightClosing = false
     panel?.classList.remove('is-leaving')
     renderRightPanel()
+    rt.shell?.onRightToolClosed?.()
     if (target?.isConnected) requestAnimationFrame(() => target.focus?.({ preventScroll: true }))
   }
   if (!panel || panel.hidden || reduced) {
@@ -280,8 +296,9 @@ export function closeRightTool() {
   }
   rt.rightClosing = true
   panel.classList.add('is-leaving')
-  rt.rightCloseTimer = setTimeout(finish, 210)
+  rt.rightCloseTimer = setTimeout(finish, 340)
   rt.rightReturnFocus = null
+  rt.shell?.onRightToolClosed?.()
 }
 
 /** 读取对象 DDL 并在右窗口显示。走导航的只读浏览会话，不借控制台事务。 */
@@ -336,11 +353,8 @@ export function syncDockFromGrid() {
 export function applySidebarCollapsed(collapsed) {
   state.ui.sidebarCollapsed = !!collapsed
   rt.dom.app?.classList.toggle('sidebar-collapsed', !!collapsed)
-  if (!collapsed) {
-    rt.dom.side.style.width = `${state.ui.leftWidth || 272}px`
-  } else {
-    rt.dom.side.style.width = ''
-  }
+  // 侧栏宽度只通过 --side-w 交给网格列，不再直接写 style.width：网格列装不下时会溢出盖住主区
+  rt.dom.app?.style.setProperty('--side-w', `${state.ui.leftWidth || 272}px`)
   rt.side?.setCollapsed(!!collapsed)
   setUiPref('sidebarCollapsed', !!collapsed)
   // 收起钮在左竖条上，由 NavigationMotion 维护 aria；这里只同步提示文案

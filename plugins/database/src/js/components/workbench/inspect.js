@@ -7,61 +7,106 @@ import { DbHost, saveTextFile, clipboardWrite } from '../../api.js'
 import { openCtxMenu } from '../../ctxMenu.js'
 import { rt } from '../../runtime.js'
 import { qualifiedName, objectQuery } from '../../queryTemplates.js'
-import { state, getConnection } from '../../store.js'
-import { hasExtendedDetails, objectPolicy, readDatabaseObject, renderDatabaseObjectDetails } from '../../databaseObjectDetails.js'
+import { INSPECT_TABS } from '../../constants.js'
+import { state, getConnection, setUiPref } from '../../store.js'
+import { hasExtendedDetails, objectPolicy, readDatabaseObject, renderDatabaseObjectDetails, serializeMetadata } from '../../databaseObjectDetails.js'
 import { activeWorkspaceTab } from '../../workspaceState.js'
 import { driverDescriptor } from '../../driverDirectory.js'
 import { openTableDesignTask } from './task-pages.js'
 import { openAssistantWithContext } from '../../ai/launcher.mjs'
-import { observeKpiHtml, inspectTableHtml } from './shared.js'
+import { inspectTableHtml } from './shared.js'
+import { perfPanelMarkup, seriesFor, recordSample, bindRangeCursor } from '../perf-panel/perf-panel.js'
 import { resourcesMarkup, observationMarkup, observeEmptyMarkup, objectStructureMarkup, structureMarkup, structureObjectsMarkup, keyScannerMarkup, scannedKeysMarkup, definitionLoadingMarkup, definitionConnectMarkup, extendedDefinitionMarkup, keyDefinitionMarkup, tableDefinitionMarkup, definitionTagsMarkup } from './inspection-markup.js'
 
 export { openComparison, renderComparison } from './comparison-page.js'
 
+/** 资源中心（右侧性能浮层）的采样节奏：面板开着且没切到后台时每 5 秒读一次 */
 export function scheduleRefresh(wb) {
   clearTimeout(wb.refreshTimer)
-  const pageOpen = wb.page === 'resources'
-  const panelOpen = wb.ctx.isRightToolOpen?.('resources')
-  const body = pageOpen ? wb.pageRoot : document.getElementById('ide-right-body')
-  if ((pageOpen || panelOpen) && !document.hidden && state.ui.resourceAutoRefresh) wb.refreshTimer = setTimeout(async () => {
-    if ((wb.page === 'resources' || wb.ctx.isRightToolOpen?.('resources')) && body?.isConnected) await wb.renderResources(body)
+  const panelOpen = isPerfPanelOpen()
+  if (panelOpen && !document.hidden && state.ui.resourceAutoRefresh) wb.refreshTimer = setTimeout(async () => {
+    if (isPerfPanelOpen()) await renderPerfPanel(wb)
     wb.scheduleRefresh()
   }, 5000)
 }
 
-export async function renderResources(wb, host = wb.pageRoot) {
-  wb.resourceKind = wb.resourceKind || 'client'
+function isPerfPanelOpen() { return !!state.ui.rightOpen && rt.rightMode === 'resources' }
+
+/** 当前性能浮层应该跟着哪个连接：活动 Tab 的连接 > 当前控制台的连接 > 左侧选中的连接 */
+export function perfTarget(wb) {
+  const tab = activeWorkspaceTab()
+  const context = wb.ctx.contextForTab?.(tab)
+  const connection = context?.connection || wb.ctx.connection() || getConnection(state.selectedConnectionId)
+  return { tab, context, connection, sessionKey: context?.sessionKey || '' }
+}
+
+/**
+ * 右侧性能浮层的唯一渲染入口：面板已关就不画。
+ * 一屏组合：6 个分类一次全部采样（同一会话一次只接一个操作，所以串行发），每个分类一个分区。
+ * 每次结果都记进采样历史，再由历史画折线卡；换连接会自动落到那条连接自己的历史上。
+ */
+export const PERF_KINDS = Object.keys(INSPECT_TABS)
+
+export async function renderPerfPanel(wb) {
+  if (!isPerfPanelOpen()) return
+  const host = document.getElementById('ide-right-body')
+  if (!host) return
   const ticket = wb.resourceTicket = (wb.resourceTicket || 0) + 1
+  const { context, connection, sessionKey } = perfTarget(wb)
   const auto = !!state.ui.resourceAutoRefresh
-  const connectionName = wb.ctx.connection()?.name
-  host.innerHTML = resourcesMarkup({ auto, connectionName, resourceKind: wb.resourceKind })
-  host.querySelector('[data-resource-tab]')?.remove()
-  host.querySelector('[data-refresh]').onclick = () => void wb.renderResources(host)
-  host.querySelectorAll('[data-kind]').forEach((button) => button.onclick = () => { wb.resourceKind = button.dataset.kind; void wb.renderResources(host) })
+  const paint = (extra = {}) => {
+    if (ticket !== wb.resourceTicket || !host.isConnected || !isPerfPanelOpen()) return
+    const scroll = document.querySelector('.perf-panel')?.scrollTop || 0
+    host.innerHTML = perfPanelMarkup({ connectionName: connection?.name, auto, ...extra })
+    bindPerfPanel(wb, host, { context })
+    bindRangeCursor(host)
+    const panel = host.querySelector('.perf-panel')
+    if (panel && scroll) panel.scrollTop = scroll
+  }
+  const snapshot = () => PERF_KINDS.map((kind) => {
+    const series = sessionKey ? seriesFor(connection?.id, kind) : null
+    return { kind, series: series?.samples.length ? series : null, state: series?.samples.length ? 'available' : sessionKey ? 'loading' : 'idle' }
+  })
+  // 先用已有历史把画面撑起来（不闪空态），再去取新采样
+  paint({ sections: snapshot(), canConnect: !!context?.session && !!context?.connection })
+  if (!sessionKey) return
   try {
-    const context = wb.ctx.contextForTab?.(activeWorkspaceTab()), requestKind = wb.resourceKind
-    let sessionKey = context?.sessionKey
-    if (!sessionKey) {
-      const target = host.querySelector('[data-inspection]')
-      const canConnect = !!context?.session && !!context?.connection
-      target.innerHTML = wb.observeEmptyCard('尚未连接数据库', '连接后读取本插件连接池、服务器会话和运行指标。当前不会自动连接。', [{ label: canConnect ? '连接并读取' : '打开连接', action: 'connect' }])
-      target.querySelector('[data-observe-connect]')?.addEventListener('click', async () => {
-        if (!canConnect) { wb.navigate('connections'); return }
-        try {
-          await wb.ctx.ensureConnected(context)
-          if (target.isConnected && ticket === wb.resourceTicket) await wb.renderResources(host)
-        } catch (error) { wb.ctx.message(error.message, 'error') }
-      })
-      return
-    }
-    const result = await DbHost.inspect({ sessionKey, kind: requestKind })
+    const results = await serializeMetadata(sessionKey, async () => {
+      const out = new Map()
+      for (const kind of PERF_KINDS) {
+        try { out.set(kind, await DbHost.inspect({ sessionKey, kind })) }
+        catch (error) { out.set(kind, { state: 'error', reason: error.message, columns: [], rows: [] }) }
+      }
+      return out
+    })
     if (ticket !== wb.resourceTicket || !host.isConnected) return
-    const target = host.querySelector('[data-inspection]')
-    target.innerHTML = result.state === 'available'
-      ? observationMarkup({ result, sampledTime: new Date(result.sampledAt).toLocaleTimeString(), metricsHtml: observeKpiHtml(requestKind, result.columns, result.rows), rowsHtml: inspectTableHtml(result.columns, result.rows) })
-      : wb.observeEmptyCard(result.state === 'permission-denied' ? '权限不足' : '当前指标不可用', result.reason || '当前驱动未提供此能力')
-    target.querySelector('[data-export-inspection]')?.addEventListener('click', () => void saveTextFile(`database-${wb.resourceKind}.json`, JSON.stringify(result, null, 2)))
-  } catch (error) { if (ticket === wb.resourceTicket && host.isConnected) host.querySelector('[data-inspection]').innerHTML = wb.observeEmptyCard('无法读取资源', error.message) }
+    const sections = PERF_KINDS.map((kind) => {
+      const result = results.get(kind)
+      const previous = seriesFor(connection?.id, kind)
+      if (result?.state !== 'available') return { kind, series: previous.samples.length ? previous : null, state: result?.state || 'error', reason: result?.reason }
+      const series = recordSample(connection?.id, kind, result.columns, result.rows)
+      return { kind, series, state: 'available', tableHtml: inspectTableHtml(result.columns, result.rows) }
+    })
+    paint({ sections, canConnect: false })
+  } catch (error) {
+    if (ticket === wb.resourceTicket && host.isConnected) paint({ sections: snapshot().map((s) => ({ ...s, state: 'error', reason: error.message, series: null })), canConnect: false })
+  }
+}
+
+function bindPerfPanel(wb, host, { context }) {
+  host.querySelector('[data-perf-close]')?.addEventListener('click', () => rt.ui.closeRightTool?.())
+  host.querySelector('[data-perf-auto]')?.addEventListener('change', (event) => { setUiPref('resourceAutoRefresh', event.target.checked); wb.scheduleRefresh() })
+  host.querySelectorAll('[data-observe-connect]').forEach((button) => button.addEventListener('click', async () => {
+    if (!context?.session || !context?.connection) { wb.navigate('connections'); return }
+    try { await wb.ctx.ensureConnected(context); await renderPerfPanel(wb) } catch (error) { wb.ctx.message(error.message, 'error') }
+  }))
+}
+
+/** 连接 / 库 / Tab 变了：清掉旧请求的票据，按新连接立刻重画一次（历史按连接分开存，不用清） */
+export function refreshPerfPanel(wb) {
+  if (!isPerfPanelOpen()) return
+  wb.resourceTicket = (wb.resourceTicket || 0) + 1
+  void renderPerfPanel(wb)
 }
 
 export function observeEmptyCard(wb, title, desc, actions = []) {

@@ -34,7 +34,17 @@ export function renderObjectBar(wb) {
     bar.innerHTML = objectBarMarkup({ tab, connectionName: conn?.name, loading: results?.loading, browse: policy.browse && !preview, quick })
     if (!policy.browse) return
     // 数据视图且尚无结果：对象条下方给一张空态卡（有结果时数据在底部工具窗口里）
-    if (tab.view !== 'structure' && !hasData) { const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status'); const error = results?.error?.message || results?.error; empty.innerHTML = objectStateMarkup({ loading: results?.loading, error }); bar.after(empty) }
+    if (tab.view !== 'structure' && !hasData) {
+      const empty = document.createElement('div'); empty.className = 'wb-object-state pk-empty-state'; empty.setAttribute('role', 'status')
+      const error = results?.error?.message || results?.error
+      empty.innerHTML = objectStateMarkup({ loading: results?.loading, error })
+      bar.after(empty)
+      // 首次打开对象页自动读取：单击树节点只开标签页不拉数据，用户会一直看到「尚未读取数据」
+      if (!results?.loading && !error && !empty.dataset.autoLoaded) {
+        empty.dataset.autoLoaded = '1'
+        queueMicrotask(() => { if (activeWorkspaceTab()?.id === tab.id) void wb.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', false) })
+      }
+    }
     bar.querySelectorAll('[data-object-view]').forEach((button) => button.onclick = () => { tab.view = button.dataset.objectView; void persistWorkspace(); wb.page = tab.view === 'structure' ? 'structure' : 'object'; wb.render() })
     bar.querySelector('[data-object-refresh]')?.addEventListener('click', () => void wb.ctx.browse({ name: tab.objectName, type: tab.objectType, origin: tab.origin, database: tab.database, schema: tab.schema }, conn, 'data', true))
     return
@@ -79,9 +89,35 @@ export function renderEmpty(wb) {
   if (library) library.onclick = () => wb.navigate('history')
   const importButton = wb.pageRoot.querySelector('[data-empty-import]')
   if (importButton) importButton.onclick = () => rt.ui.openImportWizard?.()
+  wb.pageRoot.querySelector('[data-empty-sync]')?.addEventListener('click', () => wb.openSync())
+  // 功能卡一行放不下时：按容器宽度算能放几张，多出来的收进「更多」，点一下展开 / 收起
+  const grid = wb.pageRoot.querySelector('[data-action-grid]')
+  const more = wb.pageRoot.querySelector('[data-empty-more]')
+  if (grid && more) {
+    const cards = [...grid.querySelectorAll('.ide-home-action:not(.ide-home-action-more)')]
+    const MIN_CARD = 172 // 一张卡最窄多宽，放得下才算一格
+    let expanded = false
+    const layout = () => {
+      const fit = Math.max(1, Math.floor((grid.clientWidth + 10) / (MIN_CARD + 10)))
+      const visible = expanded ? cards.length : fit
+      cards.forEach((card, i) => card.classList.toggle('is-more', i >= visible))
+      more.hidden = expanded || cards.length <= fit
+      more.setAttribute('aria-expanded', String(expanded))
+      grid.classList.toggle('is-expanded', expanded)
+    }
+    more.onclick = () => { expanded = !expanded; layout() }
+    layout()
+    wb.homeGridResize?.disconnect()
+    wb.homeGridResize = new ResizeObserver(() => { if (!expanded) layout() })
+    wb.homeGridResize.observe(grid)
+  }
   const compareButton = wb.pageRoot.querySelector('[data-empty-compare]')
   if (compareButton) compareButton.onclick = () => wb.openComparison()
-  wb.pageRoot.querySelectorAll('[data-recent-connection]').forEach((button) => button.onclick = () => void wb.ctx.connectFromTree?.(button.dataset.recentConnection))
+  // 最近连接：点正文连接；右键弹和左栏一样的连接菜单（编辑 / 复制 / 删除 / 刷新…）
+  wb.pageRoot.querySelectorAll('[data-recent-connection]').forEach((button) => {
+    button.onclick = () => void wb.ctx.connectFromTree?.(button.dataset.recentConnection)
+    button.oncontextmenu = (event) => { event.preventDefault(); rt.side?.connectionMenuAt?.(button.dataset.recentConnection, button) }
+  })
   wb.pageRoot.querySelectorAll('[data-home-history]').forEach((button) => button.onclick = () => wb.navigate('history'))
   wb.pageRoot.querySelector('[data-home-all-history]')?.addEventListener('click', () => wb.navigate('history'))
   wb.pageRoot.querySelector('[data-home-connections]')?.addEventListener('click', () => wb.navigate('connections'))
@@ -162,7 +198,6 @@ export function renderLibrary(wb, kind, host = wb.pageRoot) {
 /** 右工具窗口的内容入口：library（文档与历史）/ resources（资源中心） */
 export function renderRightTool(wb, tool, body) {
   if (tool === 'library') { wb.renderLibrary(wb.librarySub || 'documents', body); return }
-  if (tool === 'resources') { wb.renderResources(body); return }
 }
 
 export async function chooseDatabase(wb) {

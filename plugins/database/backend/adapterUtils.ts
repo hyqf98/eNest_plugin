@@ -29,7 +29,7 @@ export function adapterBase(id: DbDriverId, label: string, dialect: string, defa
     async describeTable() { return unsupported('Object description') },
     async completionCatalog(h, scope) {
       const tables = await driver.listTables(h, scope)
-      return { dialect, databases: await driver.listDatabases(h), schemas: await driver.listSchemas(h, scope.database), tables: tables.map((t: SchemaObject) => ({ name: t.name, schema: t.schema, type: t.type, columns: [] })) }
+      return { dialect, databases: (await driver.listDatabases(h)).map((d) => typeof d === 'string' ? d : d.name), schemas: await driver.listSchemas(h, scope.database), tables: tables.map((t: SchemaObject) => ({ name: t.name, schema: t.schema, type: t.type, columns: [] })) }
     }
   }
   return driver

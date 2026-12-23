@@ -77,7 +77,7 @@ export interface DbDriver {
   cancel?(h: DriverHandle, executionId?: string): Promise<boolean>
   transaction?(h: DriverHandle, operation: 'begin' | 'commit' | 'rollback', signal?: AbortSignal): Promise<void>
   explain?(h: DriverHandle, sql: string, options?: DriverExecuteOptions): Promise<QueryResult>
-  listDatabases(h: DriverHandle): Promise<string[]>
+  listDatabases(h: DriverHandle): Promise<(string | { name: string; comment?: string })[]>
   listSchemas(h: DriverHandle, database?: string): Promise<string[]>
   listTables(h: DriverHandle, scope: { database?: string; schema?: string }): Promise<SchemaObject[]>
   listObjects?(h: DriverHandle, scope: DbObjectScope, signal: AbortSignal): Promise<SchemaObject[]>

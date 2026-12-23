@@ -30,6 +30,7 @@ export const state = {
     rightTool: 'changes', // 右竖条上次打开的工具窗口
     bottomHidden: false, // 底部工具窗口被用户隐藏
     statusBarVisible: true,
+    resourceAutoRefresh: true, // 性能浮层每 5 秒采样一次
     // AI 助手偏好（随 db.ui 一并持久化）；面板停靠在右工具窗口，不再有位置记忆
     aiConfirmWrites: true, // AI 写操作执行前弹确认卡
     aiReasoningEffort: undefined // 思考程度：undefined=网关默认 | low | medium | high
@@ -148,11 +149,11 @@ export function getConnectionGroup(id) {
 }
 
 /** 分组名只做展示，不参与连接身份；同名校验不区分大小写。 */
-export async function createConnectionGroup(name) {
+export async function createConnectionGroup(name, icon = '') {
   const label = String(name ?? '').trim().slice(0, 40)
   if (!label) throw new Error('请填写分组名称')
   if (state.connectionGroups.some((group) => group.name.toLocaleLowerCase() === label.toLocaleLowerCase())) throw new Error('已有同名分组')
-  const group = { id: uid('cgroup'), name: label, createdAt: Date.now() }
+  const group = { id: uid('cgroup'), name: label, ...(icon ? { icon } : {}), createdAt: Date.now() }
   state.connectionGroups = [...state.connectionGroups, group]
   await persistNow(StorageKeys.connectionGroups, state.connectionGroups)
   return group

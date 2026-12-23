@@ -4,6 +4,7 @@
  */
 import { CommandRegistry, createDialog } from '@enest/plugin-kit/workbench'
 import { api } from '../../api.js'
+import { rt } from '../../runtime.js'
 import { state, getConnection } from '../../store.js'
 import { objectPolicy } from '../../databaseObjectDetails.js'
 import { getWorkspace, activeWorkspaceTab, openWorkspaceTab, activateWorkspaceTab, removeWorkspaceTab, moveWorkspaceTab, ensureQueryTab } from '../../workspaceState.js'
@@ -218,6 +219,8 @@ export class DatabaseWorkbench {
     const focusableId = active?.id ?? workspace.tabs[0]?.id
     this.tabList.innerHTML = tabsMarkup({ tabs: workspace.tabs.map(tab => ({ ...tab, summary: this.tabSummary(tab) })), activeId: active?.id, focusableId })
     this.tabList.querySelector('.wb-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // 只有真的溢出才给两侧渐变，否则内容没超出也会有被切掉的感觉
+    this.tabList.toggleAttribute('data-overflow', this.tabList.scrollWidth > this.tabList.clientWidth + 1)
   }
   /** 单个 Tab 的展示信息：图标 / 标题 / 副标题（连接名 · 库）/ 是否运行中 / 事务 */
   tabSummary(tab) {
@@ -229,7 +232,10 @@ export class DatabaseWorkbench {
     const title = tab.kind === 'query' ? editor?.title || tab.title || '查询' : tab.title
     const taskLabel = { connection: '连接配置', tableDesign: '表设计', import: '导入', history: '历史', documents: '文档', resources: '资源', assistant: '助手' }[tab.kind] || ''
     const readOnly = tab.kind === 'query' && (connection?.readOnly || session?.origin === 'quick')
-    const subtitle = tab.kind === 'settings' ? '' : [connection?.name, tab.database, readOnly ? '只读' : ''].filter(Boolean).join(' · ') || taskLabel || (tab.kind === 'object' ? '对象' : '')
+    // 副标题只放「库名 · 表名」：连接名在状态栏和标题里已经有了，再放一次会把标签撑得很宽
+    const subtitle = tab.kind === 'settings' ? ''
+      : [tab.database, tab.schema && tab.schema !== tab.database ? tab.schema : '', readOnly ? '只读' : ''].filter(Boolean).join(' · ')
+        || taskLabel || (tab.kind === 'object' ? '对象' : '')
     const context = [connection?.name, tab.database, tab.schema, readOnly ? '只读' : '', title].filter(Boolean).join(' / ')
     return { icon, title, subtitle, running, transaction, description: [context, running ? '任务执行中' : '', transaction].filter(Boolean).join(' · ') }
   }
@@ -260,9 +266,8 @@ export class DatabaseWorkbench {
       this.pageHost.replaceChildren(page); this.pageRoot = page
       page.classList.toggle('wb-library-page', this.page === 'history' || this.page === 'documents')
       if (this.page === 'empty' || this.page === 'home') this.renderEmpty()
-      else if (['connection', 'tableDesign', 'import', 'assistant'].includes(this.page)) taskPages.renderTaskPage(this, active, page)
+      else if (['connection', 'tableDesign', 'import', 'assistant', 'sync'].includes(this.page)) taskPages.renderTaskPage(this, active, page)
       else if (this.page === 'history' || this.page === 'documents') { if (fresh) this.renderLibrary(this.page, page) }
-      else if (this.page === 'resources') void this.renderResources(page)
       else if (this.page === 'settings') {
         if (fresh) this.renderSettings()
         else this.renderDriverSettings()
@@ -271,6 +276,9 @@ export class DatabaseWorkbench {
       else if (this.page === 'compare' && fresh) this.renderComparison()
     }
     void this.ctx.editor().setSurface(this.mode, connected && this.page === 'query'); this.scheduleRefresh()
+    // 右侧性能浮层跟着「当前连接 + 会话 + 分类」走：任何一个变了（切连接 / 切库 / 断开 / 连上 / 切 Tab）就立刻重画
+    const target = inspect.perfTarget(this), signature = `${target.connection?.id || ''}|${target.sessionKey}|${this.resourceKind || 'client'}`
+    if (this.perfSignature !== signature) { this.perfSignature = signature; this.refreshPerfPanel() }
   }
   update() {
     this.renderTabs()
@@ -288,7 +296,7 @@ export class DatabaseWorkbench {
   renderObjectBar(...args) { return pages.renderObjectBar(this, ...args) }
   renderEmpty(...args) { return pages.renderEmpty(this, ...args) }
   renderLibrary(...args) { return pages.renderLibrary(this, ...args) }
-  renderRightTool(...args) { return pages.renderRightTool(this, ...args) }
+  renderRightTool(...args) { return rt.rightMode === 'resources' ? inspect.renderPerfPanel(this) : pages.renderRightTool(this, ...args) }
   transactionLabel(...args) { return transactions.transactionLabel(this, ...args) }
   openTransactionMenu(...args) { return transactions.openTransactionMenu(this, ...args) }
   async chooseDatabase(...args) { return pages.chooseDatabase(this, ...args) }
@@ -304,13 +312,23 @@ export class DatabaseWorkbench {
   bindShortcutSettings(...args) { return commands.bindShortcutSettings(this, ...args) }
   updateCommandLabels(...args) { return commands.updateCommandLabels(this, ...args) }
   scheduleRefresh(...args) { return inspect.scheduleRefresh(this, ...args) }
-  async renderResources(...args) { return inspect.renderResources(this, ...args) }
+  async renderResources(...args) { return inspect.renderPerfPanel(this, ...args) }
+  refreshPerfPanel(...args) { return inspect.refreshPerfPanel(this, ...args) }
   observeEmptyCard(...args) { return inspect.observeEmptyCard(this, ...args) }
   async renderStructure(...args) { return inspect.renderStructure(this, ...args) }
   async renderScannableKeys(...args) { return inspect.renderScannableKeys(this, ...args) }
   async showDefinition(...args) { return inspect.showDefinition(this, ...args) }
   createTableDesigner(...args) { return inspect.createTableDesigner(this, ...args) }
   openComparison(...args) { return inspect.openComparison(this, ...args) }
+  /** 数据同步：独立任务页，源表可以预填 */
+  openSync(seed = {}) {
+    if (this.mode === 'quick') return this.ctx.message('请在桌面里做数据同步', 'warn')
+    this.ctx.beforeNavigate?.()
+    openWorkspaceTab({ kind: 'sync', title: '数据同步', syncSeed: seed }, { activate: true })
+    this.page = 'sync'
+    this.render()
+    this.navigation.close(false)
+  }
   renderComparison(...args) { return inspect.renderComparison(this, ...args) }
   openConnectionTask(...args) { return taskPages.openConnectionTask(this, ...args) }
   openImportTask(...args) { return taskPages.openImportTask(this, ...args) }

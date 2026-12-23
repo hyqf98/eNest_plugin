@@ -22,7 +22,7 @@ const UI_NAMES = [
   'openChromeMenu', 'treeContext', 'editorTabContext', 'insertHistory', 'gridAction', 'newQueryDocument', 'openDocument', 'openSqlFile', 'activateTabContext', 'showDriverMarket', 'showDriverSettings', 'offerDriverMarket', 'importRedisConnection',
   'openAssistantTask',
   // dialogs.js
-  'requestDialog', 'confirmBatchChanges', 'showSqlPreview', 'openExportMenu', 'openImportWizard', 'openServerFilters',
+  'requestDialog', 'requestGroupDialog', 'confirmBatchChanges', 'showSqlPreview', 'openExportMenu', 'openImportWizard', 'openServerFilters',
   // connection-form.js
   'openConnectionForm',
 ]

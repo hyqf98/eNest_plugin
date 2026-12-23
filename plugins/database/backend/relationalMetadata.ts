@@ -5,12 +5,12 @@ import { quoteIdentifier } from '@backend/queryPolicy'
 /** Metadata uses the same bounded execution path and transaction connection as the console. */
 export function attachRelationalMetadata(driver: DbDriver, flavor: 'mysql' | 'postgres'): void {
   const q = (value: string) => quoteIdentifier(value, flavor)
-  driver.listDatabases = async h => (await driver.execute(h, flavor === 'mysql' ? 'SHOW DATABASES' : 'SELECT datname FROM pg_database WHERE datistemplate=false', { maxRows: 10000 })).rows.map(row => String(row[0]))
+  driver.listDatabases = async h => (await driver.execute(h, flavor === 'mysql' ? 'SHOW DATABASES' : "SELECT datname, obj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datistemplate=false", { maxRows: 10000 })).rows.map(row => flavor === 'mysql' ? String(row[0]) : { name: String(row[0]), comment: row[1] == null ? undefined : String(row[1]) })
   driver.listSchemas = async h => flavor === 'mysql' ? [] : (await driver.execute(h, "SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN ('pg_catalog','information_schema','pg_toast') ORDER BY schema_name", { maxRows: 10000 })).rows.map(row => String(row[0]))
   driver.listTables = async (h, scope) => {
     const schema = (flavor === 'mysql' ? scope.database || h.database : scope.schema || 'public')!
-    const result = await driver.execute(h, flavor === 'mysql' ? 'SELECT TABLE_NAME,TABLE_TYPE,TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME' : 'SELECT table_name,table_type,NULL FROM information_schema.tables WHERE table_schema=$1 ORDER BY table_name', { params: [schema], maxRows: 10000 })
-    return result.rows.map(row => ({ name: String(row[0]), type: String(row[1]).includes('VIEW') ? 'view' : 'table', schema: flavor === 'postgres' ? schema : undefined, database: flavor === 'mysql' ? schema : h.database, comment: row[2] == null ? undefined : String(row[2]) }))
+    const result = await driver.execute(h, flavor === 'mysql' ? 'SELECT TABLE_NAME,TABLE_TYPE,TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME' : "SELECT c.relname, c.relkind, obj_description(c.oid, 'pg_class') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','v') ORDER BY c.relname", { params: [schema], maxRows: 10000 })
+    return result.rows.map(row => ({ name: String(row[0]), type: String(row[1]).includes('VIEW') || row[1] === 'v' ? 'view' : 'table', schema: flavor === 'postgres' ? schema : undefined, database: flavor === 'mysql' ? schema : h.database, comment: row[2] == null ? undefined : String(row[2]) }))
   }
   driver.describeTable = async (h, scope, table) => {
     const schema = (flavor === 'mysql' ? scope.database || h.database : scope.schema || 'public')!

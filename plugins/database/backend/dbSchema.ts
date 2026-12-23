@@ -51,20 +51,24 @@ async function schemaTree(
   if (!parent || parent === 'root') {
     // 连接层：库列表 +（无 schemas 的驱动直接表）
     const databases = await driver.listDatabases(s.handle)
+    const dbName = (d: string | { name?: string; comment?: string }) => typeof d === 'string' ? d : String(d?.name || '')
+    const dbComment = (d: string | { name?: string; comment?: string }) => typeof d === 'object' && d && typeof d.comment === 'string' ? d.comment : undefined
     if (!driver.capabilities.schemas && databases.length <= 1) {
       const tables = await driver.listTables(s.handle, scope)
       const filtered = filter ? tables.filter((t) => t.name.toLowerCase().includes(filter)) : tables
+      const first = databases[0]
       return [
         {
-          name: databases[0] ?? scope.database ?? 'main',
+          name: first ? dbName(first) : scope.database ?? 'main',
           type: 'database',
+          comment: first ? dbComment(first) : undefined,
           children: filtered
         }
       ]
     }
     return databases
-      .filter((d) => !filter || d.toLowerCase().includes(filter))
-      .map((d) => ({ name: d, type: 'database' as const, database: d }))
+      .filter((d) => !filter || dbName(d).toLowerCase().includes(filter))
+      .map((d) => ({ name: dbName(d), type: 'database' as const, database: dbName(d), comment: dbComment(d) }))
   }
 
   if (parent === 'database') {

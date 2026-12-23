@@ -6,14 +6,15 @@
   align-items: center;
   height: var(--ide-tabbar-h);
   min-height: 36px;
-  padding: 0 4px 0 6px;
-  gap: 2px;
+  /* 与外框、内容区用同一套间距，不要一处 2px 一处 6px */
+  padding: 0 var(--wb-frame-gap) 0 calc(var(--wb-frame-gap) + 2px);
+  gap: var(--wb-frame-gap);
   border-bottom: 1px solid var(--wb-rule, var(--border));
   background: var(--wb-card-nav, var(--surface-2));
   overflow: hidden;
 }
 .ide-tabbar > .workspace-tabs { flex: 1; }
-.ide-tabbar-actions { display: flex; align-items: center; gap: 1px; flex: none; padding-inline: 4px; }
+.ide-tabbar-actions { display: flex; align-items: center; gap: calc(var(--wb-frame-gap) * .6); flex: none; padding-inline: 2px; }
 .ide-tabbar-actions > .btn.icon { width: 26px; height: 26px; padding: 0; color: var(--text-2); }
 .ide-tabbar-actions > .btn.icon:hover { background: var(--wb-row-hover, var(--row-hover)); color: var(--text); }
 .ide-primary-action {

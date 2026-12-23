@@ -11,7 +11,8 @@ import { exportResult, copyResult, createImportWizard } from '@db/importExport.j
 import { currentSession, openCurrentQuery, operationContext, contextValid, currentResultState } from '@db/services/context.js'
 import { fetchTablePage } from '@db/services/results.js'
 import { FILTER_OPERATORS } from '@db/constants.js'
-import { requestDialogMarkup, batchChangesMarkup, exportDialogMarkup, serverFiltersMarkup, serverFilterRowsMarkup } from '@db/app/templates/dialogs.js'
+import { requestDialogMarkup, groupDialogMarkup, batchChangesMarkup, exportDialogMarkup, serverFiltersMarkup, serverFilterRowsMarkup } from '@db/app/templates/dialogs.js'
+import { pickIconDataUrl } from '@db/iconUpload.js'
 import { openAdaptivePanel } from '@db/sideSheet.js'
 
 export function requestDialog({ title, message = '', value, preview, confirm = '确认' }) {
@@ -26,6 +27,35 @@ export function requestDialog({ title, message = '', value, preview, confirm = '
     const input = modal.body.querySelector('[data-value]')
     const initial = input || modal.body.querySelector('[data-cancel]')
     initial?.focus(); input?.select()
+  })
+}
+
+/** 新建分组：名称 + 可选上传图标，返回 { name, icon } 或 null */
+export function requestGroupDialog({ title = '新建连接分组', message = '', value = '', icon = '', confirm = '创建分组' } = {}) {
+  return new Promise((resolve) => {
+    let pickedIcon = icon || ''
+    let resolved = false
+    const done = (result) => { if (!resolved) { resolved = true; resolve(result) } }
+    const modal = createDialog({ title, content: groupDialogMarkup({ title, message, value, icon: pickedIcon, confirm }), onClose: () => done(null) })
+    const preview = modal.body.querySelector('[data-group-icon-preview]')
+    const paint = () => {
+      const safe = /^data:image\/(png|jpeg|webp|gif);base64,/.test(pickedIcon)
+      preview.innerHTML = safe ? `<img class="nav-icon nav-icon-custom" src="${pickedIcon.replace(/"/g, '&quot;')}" alt="">` : ''
+    }
+    paint()
+    modal.body.querySelector('[data-pick-group-icon]').onclick = async () => {
+      const data = await pickIconDataUrl()
+      if (!data) return
+      pickedIcon = data
+      paint()
+    }
+    modal.body.querySelector('[data-clear-group-icon]').onclick = () => { pickedIcon = ''; paint() }
+    const accept = () => { done({ name: modal.body.querySelector('[data-value]').value, icon: pickedIcon || undefined }); modal.close() }
+    modal.body.querySelector('[data-confirm]').onclick = accept
+    modal.body.querySelector('[data-cancel]').onclick = modal.close
+    const input = modal.body.querySelector('[data-value]')
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); accept() } })
+    input.focus()
   })
 }
 

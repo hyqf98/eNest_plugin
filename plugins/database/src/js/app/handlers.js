@@ -8,7 +8,7 @@ import { rt } from '@db/runtime.js'
 import { LIMITS } from '@db/constants.js'
 import { state, createSession, createEditorTab, setActiveSession, schedulePersistSessions, activeEditor, getConnection } from '@db/store.js'
 import { getWorkspace, activeWorkspaceTab, persistWorkspace } from '@db/workspaceState.js'
-import { api, DbHost, clipboardWrite } from '@db/api.js'
+import { api, DbHost, clipboardWrite, sessionKeyOf } from '@db/api.js'
 import { openCtxMenu } from '@db/ctxMenu.js'
 import { objectPolicy } from '@db/databaseObjectDetails.js'
 import { qualifiedName, objectQuery } from '@db/queryTemplates.js'
@@ -119,30 +119,34 @@ export async function treeContext(node, conn, ev) {
   const designAvailable = !!policy.design && designCapability?.state === 'available' && conn
   const items = isObject
     ? [
-        ['data', '打开数据'],
-        ['structure', '查看结构'],
-        designAvailable ? ['design', '设计表'] : null,
-        ['select', '生成读取语句'],
-        ['count', '生成计数语句'],
-        conn && !conn.readOnly ? ['import', '导入到此对象'] : null,
-        ['compare', '比较对象数据'],
+        ['data', '打开数据', { icon: 'table' }],
+        ['structure', '查看结构', { icon: 'layers' }],
+        designAvailable ? ['design', '设计表', { icon: 'edit' }] : null,
+        ['select', '生成读取语句', { icon: 'documents' }],
+        ['count', '生成计数语句', { icon: 'documents' }],
+        conn && !conn.readOnly ? ['import', '导入到此对象', { icon: 'documents' }] : null,
+        ['sync', '同步此表到其他库', { icon: 'swap' }],
+        ['compare', '比较对象数据', { icon: 'compare' }],
         'sep',
-        ['ai-compose', '发送对象到助手'],
-        ['ai-explain', '让助手分析对象'],
+        ['ai-compose', '发送对象到助手', { icon: 'sparkles' }],
+        ['ai-explain', '让助手分析对象', { icon: 'sparkles' }],
         'sep',
-        ['copy', '复制名称'],
-        ['copy-qualified', '复制完整名称'],
-        ['ddl', '查看 DDL'],
-        ['refresh', '刷新']
+        ['copy', '复制名称', { icon: 'copy' }],
+        ['copy-qualified', '复制完整名称', { icon: 'copy' }],
+        ['ddl', '查看 DDL', { icon: 'documents' }],
+        ['refresh', '刷新', { icon: 'refresh' }],
+        ...(!conn?.readOnly ? ['sep', ['drop', '删除对象', { icon: 'trash', danger: true }]] : [])
       ].filter((item) => item !== null)
     : policy.special ? [
-        ['ddl', `查看${policy.label}定义`],
-        ['copy', '复制名称'],
-        ['copy-qualified', '复制完整名称'],
-        'sep', ['refresh', '刷新']
+        ['ddl', `查看${policy.label}定义`, { icon: 'documents' }],
+        ['copy', '复制名称', { icon: 'copy' }],
+        ['copy-qualified', '复制完整名称', { icon: 'copy' }],
+        'sep', ['refresh', '刷新', { icon: 'refresh' }]
       ] : [
-        ['refresh', '刷新'],
-        ['copy', '复制名称']
+        ['refresh', '刷新', { icon: 'refresh' }],
+        ['copy', '复制名称', { icon: 'copy' }],
+        // 库、模式这类容器节点也能删：单独走一条，避免和表视图的 DROP 混在一起
+        ...(node.type === 'database' && !conn?.readOnly ? ['sep', ['drop', '删除数据库', { icon: 'trash', danger: true }]] : [])
       ]
   openCtxMenu(ev, items, async (k) => {
     if (k === 'data') await openTableData(node, conn)
@@ -155,6 +159,8 @@ export async function treeContext(node, conn, ev) {
     } else if (k === 'import') {
       const context = await ensureObjectTaskContext(node, conn)
       rt.workbench.openImportTask({ ...context, resultTab: { tableRef: { database: node.database || context.session.database, schema: node.schema || context.session.schema, table } } })
+    } else if (k === 'sync') {
+      rt.workbench.openSync({ connectionId: conn.id, table })
     } else if (k === 'compare') {
       await openTableData(node, conn)
       rt.workbench.openComparison()
@@ -186,6 +192,8 @@ export async function treeContext(node, conn, ev) {
     } else if (k === 'copy-qualified') {
       await clipboardWrite(qualifiedName(conn.driver, { database: node.database || conn.database, schema: node.schema, table }))
       rt.ui.showLocalToast('已复制完整名称', 'success')
+    } else if (k === 'drop') {
+      await dropDatabaseObject(node, conn)
     } else if (k === 'ddl') {
       // IDEA 语义：查看 DDL 直接在右工具窗口里显示（按需读取），不开结构页
       await rt.ui.openDdlTool(node, conn)
@@ -378,4 +386,40 @@ export async function importRedisConnection() {
     const record = await importLegacyRedisConnection()
     if (record) await rt.ui.openConnectionForm(null, record)
   } catch (error) { rt.ui.showLocalToast(error.message, 'warn') }
+}
+
+/**
+ * 删除数据库对象：表 / 视图 / 库都走这里。
+ *
+ * 删除不可撤销，所以先弹确认框写清对象全名；只读连接直接拒绝。
+ * 库用 DROP DATABASE，表和视图用各自的关键字，其余类型不提供删除。
+ */
+export async function dropDatabaseObject(node, conn) {
+  if (!conn || !node) return
+  if (conn.readOnly) { rt.ui.showLocalToast('只读连接不能删除对象', 'warn'); return }
+  const type = String(node.type || '').toLowerCase()
+  const isDatabase = type === 'database'
+  const keyword = isDatabase ? 'DATABASE'
+    : type === 'view' || type === 'materialized_view' ? 'VIEW'
+      : ['table', 'collection', 'measurement', 'supertable'].includes(type) ? 'TABLE' : ''
+  if (!keyword) { rt.ui.showLocalToast('这种对象不支持删除', 'warn'); return }
+  const name = isDatabase
+    ? qualifiedName(conn.driver, { database: node.name, table: '' }).replace(/\.$/, '')
+    : qualifiedName(conn.driver, { database: node.database || conn.database, schema: node.schema, table: node.name })
+  const label = isDatabase ? '数据库' : keyword === 'VIEW' ? '视图' : '表'
+  const confirmed = await rt.ui.requestDialog({
+    title: `删除${label} ${node.name}？`,
+    message: `将执行 DROP ${keyword}，数据无法恢复。${isDatabase ? '库里的所有表会一起删除。' : ''}`,
+    confirm: `删除${label}`,
+  })
+  if (!confirmed) return
+  // 直接按目标库构造会话键：删除是一次性操作，不需要在侧栏留下一个空控制台
+  const sessionKey = sessionKeyOf(conn.id, isDatabase ? undefined : node.database || conn.database)
+  try {
+    await DbHost.execute({ sessionKey, sql: `DROP ${keyword} ${name}` })
+    rt.ui.showLocalToast(`已删除${label} ${node.name}`, 'success')
+    await rt.side.refreshTree(conn)
+  } catch (error) {
+    rt.ui.showLocalToast(error?.message || String(error), 'error')
+  }
 }

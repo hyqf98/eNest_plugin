@@ -34,10 +34,29 @@ export function renderResultTabs() {
   renderBottomHead()
 }
 
+/** 对象数据页：把网格条（只读 / 行数 / 表名 / 列设置）挪到底部状态栏；其他页面留在结果区。 */
+function syncObjectStatusBar() {
+  const host = document.querySelector('#ide-statusbar [data-el=objectBar]')
+  if (!host) return
+  const tab = activeWorkspaceTab()
+  const objectData = tab?.kind === 'object' && rt.workbench?.page === 'object' && !rt.dom.bottom?.hidden
+  const bar = rt.dom.results?.querySelector(':scope > .grid-bar') || host.querySelector('.grid-bar')
+  if (objectData) {
+    if (bar && bar.parentElement !== host) host.prepend(bar)
+    return
+  }
+  if (bar && bar.parentElement === host) {
+    const body = rt.dom.results?.querySelector(':scope > .grid-body')
+    if (body) rt.dom.results.insertBefore(bar, body)
+    else rt.dom.results?.append(bar)
+  }
+  host.querySelectorAll('.wb-server-pager').forEach((node) => node.remove())
+}
+
 export function renderBottomHead() {
   const head = rt.dom.bottomHead
   if (!head) return
-  if (rt.dom.bottom?.hidden) { head.innerHTML = ''; return }
+  if (rt.dom.bottom?.hidden) { head.innerHTML = ''; syncObjectStatusBar(); return }
   const ed = currentEditor()
   const rs = ed ? getResultState(ed.id) : null
   // 顶部不再提供「消息」切换，消息视图不再从标题栏进入；任何残留状态直接回到结果网格。
@@ -67,6 +86,7 @@ export function renderBottomHead() {
   })
   // 标题栏重建后把服务器分页器填回槽位（renderServerPager 自己会找这个槽位）
   if (tabs[rs.activeTab]?.browse) renderServerPager(tabs[rs.activeTab])
+  syncObjectStatusBar()
   // 「消息」视图：网格 / 分页器隐藏，只显示执行摘要与错误
   const messages = rt.dom.results.querySelector('.ide-messages')
   if (rt.bottomView === 'messages') {
@@ -189,9 +209,12 @@ export function renderQuickResultBar(tab) {
 export function renderServerPager(tab) {
   rt.dom.bottomHead?.querySelector('.wb-server-pager')?.remove()
   rt.dom.results?.querySelector('.wb-server-pager')?.remove()
+  document.querySelector('#ide-statusbar .wb-server-pager')?.remove()
   if (!tab?.browse || quickDesktopPreview()) return
-  // 分页器住在底部窗口标题栏的槽位里；标题栏尚未渲染时先落到 results，由 renderBottomHead 搬走
-  const host = rt.dom.bottomHead?.querySelector('[data-el=pager]') || rt.dom.results
+  // 对象数据页：分页器进底部状态栏；其他页面仍住在底部窗口标题栏槽位里
+  const objectData = activeWorkspaceTab()?.kind === 'object' && rt.workbench?.page === 'object'
+  const statusHost = objectData ? document.querySelector('#ide-statusbar [data-el=objectBar]') : null
+  const host = statusHost || rt.dom.bottomHead?.querySelector('[data-el=pager]') || rt.dom.results
   if (!host) return
   const bar = document.createElement('div'); bar.className = 'wb-server-pager'
   const paging = tab.result.page || {}, request = tab.browse.request, rows = tab.result.rows?.length || 0

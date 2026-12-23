@@ -84,7 +84,8 @@
   --db-driver-influxdb: #9333ea;
   --db-driver-tdengine: #ea580c;
 
-  --side-w: 240px;
+  /* 默认 272，与 store.js 的 leftWidth 一致；首帧 JS 还没写入时不先闪一下窄侧栏 */
+  --side-w: 272px;
   --right-w: 280px;
   --chrome-h: 40px;
 }
@@ -156,7 +157,7 @@ body {
 
 .side {
   width: var(--side-w);
-  min-width: 220px;
+  min-width: 150px;
   max-width: 280px;
   display: flex;
   flex-direction: column;

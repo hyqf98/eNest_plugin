@@ -1,7 +1,13 @@
 /**
- * ctxMenu.js — 自定义右键菜单（键盘导航、Esc / 点击外部关闭）
+ * ctxMenu.js — 自定义右键菜单：图标、二级子菜单、键盘导航、Esc / 点击外部关闭。
+ *
+ * 菜单项写法：
+ *   'sep'                                  分隔线
+ *   [key, label, { icon, danger }]         普通项
+ *   { label, icon, children: [...] }       子菜单，悬停或右方向键展开
  */
 import { rt } from './runtime.js'
+import { svg } from './icons.js'
 
 let activeMenu = null
 let activeCleanup = null
@@ -16,16 +22,9 @@ export function closeCtxMenu({ restoreFocus = true } = {}) {
   activeCleanup = null
   cleanup?.()
   menu?.remove()
-  // Restore before a selection callback opens its next surface, never after it.
   if (restoreFocus && ownedFocus && target?.isConnected) target.focus({ preventScroll: true })
 }
 
-/**
- * @param {MouseEvent|{clientX:number,clientY:number}} ev
- * @param {Array<[string,string,{danger?:boolean}|string]|{sep:true}|string>} items
- *   支持：'sep' | [key,label] | [key,label,{danger}] | {key,label,danger}
- * @param {(key:string)=>void} onPick
- */
 export function openCtxMenu(ev, items, onPick) {
   closeCtxMenu()
   const trigger = ev.target?.closest?.('button, [href], input, select, textarea, [tabindex]')
@@ -34,22 +33,7 @@ export function openCtxMenu(ev, items, onPick) {
   menu.className = 'ctx-menu'
   menu.setAttribute('role', 'menu')
   menu.tabIndex = -1
-
-  const list = (items || []).map((it) => {
-    if (it === 'sep' || it?.sep) return { sep: true }
-    if (Array.isArray(it)) {
-      return { key: it[0], label: it[1], danger: !!(it[2] && typeof it[2] === 'object' && it[2].danger) }
-    }
-    return { key: it.key, label: it.label, danger: !!it.danger }
-  })
-
-  menu.innerHTML = list
-    .map((it) =>
-      it.sep
-        ? '<div class="menu-sep" role="separator"></div>'
-        : `<button type="button" role="menuitem" tabindex="-1" data-k="${escapeHtml(it.key)}" class="${it.danger ? 'danger' : ''}">${escapeHtml(it.label)}</button>`
-    )
-    .join('')
+  menu.innerHTML = (items || []).map(normalizeItem).map(renderItem).join('')
 
   document.body.appendChild(menu)
   const rect = menu.getBoundingClientRect()
@@ -59,15 +43,15 @@ export function openCtxMenu(ev, items, onPick) {
   menu.style.top = `${Math.max(4, y)}px`
   activeMenu = menu
 
+  bindSubmenus(menu)
   const buttons = [...menu.querySelectorAll('button[data-k]')]
-  const enabledButtons = () => buttons.filter((button) => !button.disabled)
   const focusItem = (index) => {
-    const target = enabledButtons()[index] || menu
+    const target = buttons.filter((button) => !button.disabled)[index] || menu
     buttons.forEach((button) => { button.tabIndex = button === target ? 0 : -1 })
     target.focus({ preventScroll: true })
   }
+
   const onDocPointer = (event) => {
-    // The pointer's destination owns focus; restoring here would steal it.
     if (!menu.contains(event.target)) closeCtxMenu({ restoreFocus: false })
   }
   const onKey = (event) => {
@@ -79,11 +63,17 @@ export function openCtxMenu(ev, items, onPick) {
     if (event.key === 'Tab') { closeCtxMenu(); return }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     event.preventDefault(); event.stopPropagation()
-    const enabled = enabledButtons(), index = enabled.indexOf(document.activeElement)
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1 : event.key === 'ArrowDown' ? (index + 1) % enabled.length : (index - 1 + enabled.length) % enabled.length
-    focusItem(next)
+    // 子菜单内的上下键只在自己面板里循环，不跳回主菜单
+    const scope = event.target.closest('.ctx-submenu') || menu
+    const scoped = [...scope.querySelectorAll('button[data-k]')].filter((button) => !button.disabled)
+    if (!scoped.length) return
+    const at = scoped.indexOf(document.activeElement)
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? scoped.length - 1
+      : event.key === 'ArrowDown' ? (at + 1) % scoped.length
+      : (at - 1 + scoped.length) % scoped.length
+    scoped[next].focus()
   }
-  // Delay only pointer binding so the opening gesture cannot dismiss the menu.
   const pointerTimer = setTimeout(() => {
     if (activeMenu === menu) document.addEventListener('pointerdown', onDocPointer, true)
   }, 0)
@@ -95,7 +85,10 @@ export function openCtxMenu(ev, items, onPick) {
   }
 
   for (const button of buttons) {
-    button.addEventListener('focus', () => buttons.forEach((item) => { item.tabIndex = item === button ? 0 : -1 }))
+    button.addEventListener('focus', () => {
+      buttons.forEach((item) => { item.tabIndex = item === button ? 0 : -1 })
+      button.closest('.ctx-branch')?.classList.add('open')
+    })
     button.addEventListener('click', () => {
       const key = button.dataset.k
       closeCtxMenu()
@@ -107,15 +100,82 @@ export function openCtxMenu(ev, items, onPick) {
     })
   }
   focusItem(0)
-  // Callers may disable capability-dependent actions immediately after opening.
   queueMicrotask(() => {
-    if (activeMenu === menu && (document.activeElement === document.body || document.activeElement === menu || buttons.includes(document.activeElement) && document.activeElement.disabled)) focusItem(0)
+    if (activeMenu === menu && (document.activeElement === document.body || document.activeElement === menu
+      || buttons.includes(document.activeElement) && document.activeElement.disabled)) focusItem(0)
   })
   return menu
 }
 
-function escapeHtml(s) {
-  return String(s ?? '')
+function normalizeItem(item) {
+  if (item === 'sep' || item?.sep) return { sep: true }
+  if (Array.isArray(item)) {
+    const options = item[2] && typeof item[2] === 'object' ? item[2] : {}
+    return { key: item[0], label: item[1], icon: options.icon || '', danger: !!options.danger }
+  }
+  return {
+    key: item.key, label: item.label, icon: item.icon || '', danger: !!item.danger,
+    children: Array.isArray(item.children) ? item.children.map(normalizeItem) : null
+  }
+}
+
+function renderItem(item) {
+  if (item.sep) return '<div class="menu-sep" role="separator"></div>'
+  const icon = item.icon ? `<span class="ctx-menu-icon">${svg(item.icon)}</span>` : '<span class="ctx-menu-icon ctx-menu-icon--empty"></span>'
+  if (item.children) {
+    return `<div class="ctx-branch" data-submenu><button type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="-1">${icon}<span class="ctx-menu-label">${escapeHtml(item.label)}</span><span class="ctx-menu-arrow">${svg('chevron')}</span></button><div class="ctx-submenu" role="menu">${item.children.map(renderItem).join('')}</div></div>`
+  }
+  return `<button type="button" role="menuitem" tabindex="-1" data-k="${escapeHtml(item.key)}" class="${item.danger ? 'danger' : ''}" title="${escapeHtml(item.label)}">${icon}<span class="ctx-menu-label">${escapeHtml(item.label)}</span></button>`
+}
+
+/** 子菜单：悬停展开、移开收起；右侧放不下就翻到左边。 */
+function bindSubmenus(menu) {
+  for (const branch of menu.querySelectorAll('.ctx-branch')) {
+    const trigger = branch.querySelector(':scope > button')
+    const panel = branch.querySelector(':scope > .ctx-submenu')
+    if (!trigger || !panel) continue
+    let timer = 0
+    const open = () => {
+      clearTimeout(timer)
+      for (const other of menu.querySelectorAll('.ctx-branch.open')) {
+        if (other === branch) continue
+        other.classList.remove('open')
+        other.querySelector(':scope > button')?.setAttribute('aria-expanded', 'false')
+      }
+      branch.classList.add('open')
+      trigger.setAttribute('aria-expanded', 'true')
+      const rect = panel.getBoundingClientRect()
+      branch.classList.toggle('flip', rect.right > window.innerWidth - 8)
+    }
+    const close = () => {
+      clearTimeout(timer)
+      branch.classList.remove('open')
+      trigger.setAttribute('aria-expanded', 'false')
+    }
+    branch.addEventListener('pointerenter', open)
+    branch.addEventListener('pointerleave', () => { timer = setTimeout(close, 200) })
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation()
+      // 悬停已经展开了，点击只需保持展开；toggle 会让单击看起来像没反应
+      open()
+    })
+    trigger.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight') return
+      event.preventDefault(); event.stopPropagation()
+      open()
+      panel.querySelector('button[data-k]')?.focus()
+    })
+    panel.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft') return
+      event.preventDefault(); event.stopPropagation()
+      close()
+      trigger.focus()
+    })
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

@@ -7,10 +7,12 @@ const isWorkTab = (kind) => kind === 'query' || kind === 'object' || kind === 's
 
 export function tabsMarkup({ tabs, activeId, focusableId }) {
   let previousGroup = null
-  return tabs.map((tab) => {
+  // 标签栏只放真正打开的工作区（查询控制台、数据库对象）；「新建连接」「工作入口」
+  // 这类菜单页不占标签位，否则一排里混着入口和文档，看不出哪些是正在用的。
+  return tabs.filter((tab) => isWorkTab(tab.kind)).map((tab) => {
       const summary = tab.summary
       const running = summary.running
-      const work = isWorkTab(tab.kind)
+      const work = true
       const group = work ? 'work' : 'menu'
       const separator = previousGroup !== null && previousGroup !== group ? '<span class="wb-tab-sep" aria-hidden="true"></span>' : ''
       previousGroup = group

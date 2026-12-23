@@ -8,10 +8,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
+  /* 只留一行状态文字：徽标已隐藏，不需要上下 5px 的内边距 */
+  padding: 2px 10px;
   flex-wrap: wrap;
   flex-shrink: 0;
-  min-height: 32px;
+  min-height: 24px;
   border-bottom: 0;
   background: transparent;
 }
@@ -146,7 +147,8 @@
   overflow: hidden;
 }
 .null-cell { color: var(--text-3); font-style: italic; opacity: 0.75; }
-.dirty-cell { background: var(--warn-soft); border-radius: 3px; }
+/* 改动过的单元格直角铺满：圆角会在网格里留出缺口，看起来像贴纸 */
+.dirty-cell { background: var(--warn-soft); border-radius: 0; }
 .pk-cell { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
 .cell-active { outline: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: -1px; }
 .td.status.dirty { color: var(--warn); }
@@ -167,12 +169,14 @@
   position: absolute;
   z-index: 10;
   background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  /* 单元格编辑器跟表格网格对齐：直角 + 强调色描边。
+     圆角会和直角的单元格边缘错位，看起来像贴歪了。 */
+  border: 2px solid var(--accent);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 0 4px;
   outline: none;
   min-width: 80px;
-  border-radius: 4px;
+  border-radius: 0;
 }

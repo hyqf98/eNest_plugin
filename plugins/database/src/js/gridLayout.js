@@ -51,14 +51,15 @@ export function estimateColumnWidth(column, sampleValues = [], scale = 1) {
   const temporal = TEMPORAL_TYPE.test(type)
   const structured = /^(?:jsonb?|object|array|map)(?:\b|\()/i.test(type)
   const minimum = alignment === 'text' ? temporal ? 180 : structured ? 220 : 160 : 120
-  const nameWidth = textWidth(column?.name || '')
-  const comment = column?.comment || column?.description || ''
-  // A comment is a useful hint, with its full content available in the tooltip.
-  // It should not dictate an arbitrarily wide default column.
-  const headerWidth = Math.min(224, nameWidth + (comment ? 18 + Math.min(100, textWidth(comment)) : 0)) + 36
+  const comment = column?.comment || column?.remarks || column?.description || ''
+  // 表头按完整「字段（备注）」估宽：默认列宽要能装下整段备注，用户拖窄后才会出现省略号。
+  // 表头字号固定（单元格才随行高缩放），所以表头宽度不跟 scale 缩，否则紧凑行高下备注必被截断。
+  const headerText = comment ? `${column?.name || ''}（${comment}）` : column?.name || ''
+  const headerWidth = Math.min(420, textWidth(headerText) + 36)
   let dataWidth = 0
   for (const value of sampleValues.slice(0, SAMPLE_LIMIT)) dataWidth = Math.max(dataWidth, textWidth(displayText(value)) + 24)
-  return pixels(Math.min(280, Math.max(minimum, headerWidth, dataWidth)), scale)
+  const fitted = pixels(Math.min(420, Math.max(minimum, dataWidth)), scale)
+  return Math.min(420, Math.max(headerWidth, fitted))
 }
 
 /**

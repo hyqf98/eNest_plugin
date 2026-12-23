@@ -10,7 +10,7 @@
   min-width: 0;
   min-height: 0;
   position: relative;
-  background: var(--bg);
+  background: transparent;
 }
 
 /* 驱动类型色：连接/顶栏一眼区分 MySQL / SQLite / 时序等

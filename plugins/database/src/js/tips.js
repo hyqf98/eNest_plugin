@@ -4,7 +4,8 @@
  */
 let tipEl = null
 let hideTimer = null
-const tooltipExcluded = '.monaco-editor, .sql-editor, [data-dialog-close]'
+// 展开箭头不弹提示：箭头方向已经说明用途，再弹一个「展开 xx」只是打扰
+const tooltipExcluded = '.monaco-editor, .sql-editor, [data-dialog-close], .nav-disclosure, [data-toggle]'
 function isTruncated(element) {
   const label = element.matches('[data-truncate], .wb-tab-title, .nav-connection-name, .nav-object-label')
     ? element
@@ -92,9 +93,9 @@ function scanTips(root) {
 function onOver(ev) {
   if (ev.target?.closest?.(tooltipExcluded)) { dismissTip(); return }
   const el = ev.target?.closest?.('[data-tip], button[title], [role="button"][title]')
-  if (!el || !document.contains(el)) return
+  if (!el || !document.contains(el)) { dismissTip(); return }
   const text = tipText(el)
-  if (!text) return
+  if (!text) { dismissTip(); return }
   // 名称完整可见时不再弹提示；只有图标按钮或被截断的文字才需要。
   if (!needsTip(el)) {
     // 自定义提示不弹时，原生 title 也不能漏出来；移开后恢复，供辅助技术读取。

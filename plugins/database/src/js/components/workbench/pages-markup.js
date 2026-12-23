@@ -1,6 +1,19 @@
 /** Pure HTML builders. Callers provide display data; storage, events and async work stay in controllers. */
+
 import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
-import { svgIcon } from '@db/icons.js'
+import { svgIcon, svgFilled, connectionIcon } from '@db/icons.js'
+import { connectionColor } from '@db/palette.js'
+
+/** 上次连接的相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前；没连过显示空 */
+function relativeTime(ts) {
+  if (!ts) return '未连接'
+  const diff = Date.now() - ts
+  if (diff < 60e3) return '刚刚'
+  if (diff < 3600e3) return `${Math.floor(diff / 60e3)} 分钟前`
+  if (diff < 86400e3) return `${Math.floor(diff / 3600e3)} 小时前`
+  if (diff < 30 * 86400e3) return `${Math.floor(diff / 86400e3)} 天前`
+  return new Date(ts).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
+}
 
 export function databaseLoadingMarkup() {
   return '<p class="muted">正在读取数据库…</p>'
@@ -42,7 +55,7 @@ export function welcomeMarkup({ hasConnections, title, description, recent, hist
     </section>`
   }
   const recentHtml = recent.length
-    ? recent.map((conn) => `<button type="button" class="ide-recent-card" data-recent-connection="${esc(conn.id)}"><span class="ide-recent-mark">${esc((conn.driver || 'DB').slice(0, 2).toUpperCase())}</span><span class="ide-recent-main"><strong>${esc(conn.name || conn.id)}</strong><small>${esc([conn.driverLabel, conn.env === 'prod' ? '生产' : conn.env === 'staging' ? '预发' : conn.env === 'test' ? '测试' : '开发', conn.host || conn.database || ''].filter(Boolean).join(' · '))}</small></span><span class="ide-recent-arrow">›</span></button>`).join('')
+    ? recent.map((conn) => `<button type="button" class="ide-recent-card" data-recent-connection="${esc(conn.id)}" style="--engine:${esc(connectionColor(conn))}"><span class="ide-recent-mark">${connectionIcon(conn.driver, conn.icon)}</span><span class="ide-recent-main"><strong>${esc(conn.name || conn.id)}${conn.readOnly ? '<em class="ide-recent-tag">只读</em>' : ''}</strong><small>${esc([conn.driverLabel, conn.env === 'prod' ? '生产' : conn.env === 'staging' ? '预发' : conn.env === 'test' ? '测试' : '开发', conn.host || conn.database || ''].filter(Boolean).join(' · '))}</small></span><time class="ide-recent-time">${esc(relativeTime(conn.lastConnectedAt))}</time><span class="ide-recent-arrow">›</span></button>`).join('')
     : '<div class="ide-home-section-empty">还没有保存的连接</div>'
   const historyHtml = history.length
     ? history.map((item) => `<button type="button" class="ide-history-mini" data-home-history="${esc(item.id)}"><i class="${item.error ? 'danger' : 'ok'}"></i><span><strong>${esc(item.title)}</strong><small>${esc([item.error ? '执行失败' : item.rowCount != null ? `${item.rowCount} 行` : '', item.dateLabel].filter(Boolean).join(' · '))}</small></span><time>${esc(item.dateLabel?.split(' ')[0] || '')}</time></button>`).join('')
@@ -52,10 +65,15 @@ export function welcomeMarkup({ hasConnections, title, description, recent, hist
       <div><span class="ide-welcome-eyebrow">工作入口</span><h1>${title}</h1><p>${description} 连接只会在你选择后打开。</p></div>
       <span class="ide-home-shortcut"><span>命令面板</span><kbd>⌘ ⇧ P</kbd></span>
     </header>
-    <div class="ide-home-action-grid">
-      <button type="button" class="ide-home-action primary" data-empty-query><span class="ide-home-action-icon">${svgIcon('plus', { size: 18 })}</span><span><strong>新建查询</strong><small>从当前连接开始编辑</small></span></button>
-      <button type="button" class="ide-home-action" data-empty-new><span class="ide-home-action-icon">${svgIcon('connection', { size: 18 })}</span><span><strong>建立连接</strong><small>在完整工作区完成配置</small></span></button>
-      ${mode === 'shell' ? `<button type="button" class="ide-home-action" data-empty-import><span class="ide-home-action-icon">${svgIcon('documents', { size: 18 })}</span><span><strong>导入数据</strong><small>在主区完成 CSV 导入</small></span></button><button type="button" class="ide-home-action" data-empty-compare><span class="ide-home-action-icon">${svgIcon('compare', { size: 18 })}</span><span><strong>数据比较</strong><small>对照结构与数据的差异</small></span></button>` : ''}
+    <div class="ide-home-action-grid" data-action-grid>
+      ${[
+        { key: 'query', icon: 'plus', title: '新建查询', sub: '打开一个新查询页', attrs: 'data-empty-query', primary: true, color: '#1d6fd1' },
+        { key: 'new', icon: 'connection', title: '建立连接', sub: '配置并保存连接', attrs: 'data-empty-new', color: '#0e8a9c' },
+        { key: 'import', icon: 'import', title: '导入数据', sub: '把 CSV 导入到表', attrs: 'data-empty-import', shell: true, color: '#3b5bdb' },
+        { key: 'sync', icon: 'swap', title: '数据同步', sub: '多表增量或覆盖', attrs: 'data-empty-sync', shell: true, color: '#2b6f8f' },
+        { key: 'compare', icon: 'compare', title: '数据比较', sub: '对照结构和数据', attrs: 'data-empty-compare', shell: true, color: '#5b6b7c' },
+      ].filter((c) => mode === 'shell' || !c.shell).map((c, i) => `<button type="button" class="ide-home-action${c.primary ? ' primary' : ''}${i >= 4 ? ' is-more' : ''}" ${c.attrs} data-index="${i}" style="--card-c:${c.color || '#64748b'}"><span class="ide-home-action-icon">${svgFilled(c.icon)}</span><span class="ide-home-action-glow" aria-hidden="true"></span><span class="ide-home-action-copy"><strong>${c.title}</strong><small>${c.sub}</small></span></button>`).join('')}
+      <button type="button" class="ide-home-action ide-home-action-more" data-empty-more aria-haspopup="menu" aria-expanded="false" hidden><span class="ide-home-action-icon">${svgIcon('more', { size: 22 })}</span><span class="ide-home-action-copy"><strong>更多</strong><small>其余入口</small></span></button>
     </div>
     <div class="ide-home-columns">
       <section class="ide-home-section"><div class="ide-welcome-section-head"><h2>最近连接</h2><button type="button" class="btn ghost sm" data-home-connections>全部连接 ›</button></div><div class="ide-recent-list">${recentHtml}</div></section>

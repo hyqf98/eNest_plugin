@@ -30,12 +30,14 @@ export function renderTree(panel) {
     const matches = `${conn.name} ${conn.host || ''} ${conn.database || ''} ${conn.driver} ${conn.fileLabel || ''}`.toLocaleLowerCase().includes(query)
     // 远程搜索已命中对象时，连接本身不再按名称过滤（否则连接列表会整体消失，树只剩结果组）
     if (query && !matches && !panel.search?.items?.length && !panel._subtreeMatches(rootKey(conn.id), query)) continue
-    const group = conn.groupId && getConnectionGroup(conn.groupId)
-      ? `custom:${conn.groupId}`
-      : conn.favorite ? 'favorite' : conn.env || 'default'
+    // 只有用户自建的分组才成组；环境标签（开发/预发/生产）不再分组，
+    // 默认连接直接平铺在列表里，和自定义分组混排。
+    const group = conn.groupId && getConnectionGroup(conn.groupId) ? `custom:${conn.groupId}` : 'default'
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group).push({ conn, matches })
   }
+  // 自建的空分组也要出现在列表里（只在无搜索时显示），建完分组立刻能看到标题
+  if (!query) for (const g of state.connectionGroups) { const key = `custom:${g.id}`; if (!groups.has(key)) groups.set(key, []) }
   const orderedGroups = [...groups].sort(([a], [b]) => {
     const customA = a.startsWith('custom:'), customB = b.startsWith('custom:')
     if (customA !== customB) return customA ? -1 : 1
@@ -47,7 +49,7 @@ export function renderTree(panel) {
     const ia = groupOrder.indexOf(a), ib = groupOrder.indexOf(b)
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
   })
-  panel.el.list.innerHTML = connectionGroupsMarkup({
+  const markup = connectionGroupsMarkup({
     searchHtml: panel._renderSearchResults() || '', searchQuery: panel.search?.query,
     connectionCount: state.connections.length,
     collapsedGroups: new Set(state.ui.collapsedGroups || []),
@@ -55,10 +57,20 @@ export function renderTree(panel) {
       group,
       groupId: group.startsWith('custom:') ? group.slice(7) : '',
       groupLabel: group.startsWith('custom:') ? getConnectionGroup(group.slice(7))?.name || '未命名分组' : '',
+      groupIcon: group.startsWith('custom:') ? getConnectionGroup(group.slice(7))?.icon || '' : '',
       connectionsHtml: conns.map(({ conn, matches }) => panel._renderConnection(conn, matches ? '' : query)).join('')
     }))
   })
-  // 搜索命中节点注册进 nodes，双击 / 右键 / _openObject 才能解析
+  // 内容没变就复用现有 DOM：避免每次选中/刷新都整棵重建，触发闪烁。
+  if (panel._lastListMarkup !== markup) {
+    panel.el.list.innerHTML = markup
+    panel._lastListMarkup = markup
+  }
+  if (panel.pendingOpenKey) {
+    panel.el.list.querySelector(`[data-children-key="${CSS.escape(panel.pendingOpenKey)}"]`)?.classList.add('is-opening')
+    panel.pendingOpenKey = ''
+  }
+  // 搜索命中节点注册进 nodes，单击 / 右键 / _openObject 才能解析
   for (const { node } of panel.search?.items || []) panel.nodes.set(node.key, node)
   const items = [...panel.el.list.querySelectorAll('[role=treeitem]')]
   const current = items.find((item) => item.dataset.focusKey === focus) || items.find((item) => item.getAttribute('aria-selected') === 'true') || items[0]
@@ -153,7 +165,7 @@ export function renderChildren(panel, key, conn, query, depth) {
   if (!panel.treeData.has(key)) return treeStateMarkup('unloaded', { key })
   const nodes = panel.treeData.get(key).filter((node) => !query || `${node.label} ${node.detail}`.toLocaleLowerCase().includes(query) || panel._subtreeMatches(node.key, query))
   if (!nodes.length) return treeStateMarkup('empty', { query })
-  // IDEA 式树行：图标 + 名称 + 右侧灰字类型；操作只在右键菜单和双击，不放行内按钮
+  // IDEA 式树行：图标 + 名称 + 右侧灰字类型；操作只在右键菜单和单击，不放行内按钮（展开箭头除外）
   return nodes.map((node) => {
     const open = panel.expanded.has(node.key), selected = panel.selectedKey === node.key
     const icon = ['database', 'schema', 'group'].includes(node.type) ? 'folder' : node.type === 'materialized_view' ? 'view' : ICON[node.type] ? node.type : 'table'

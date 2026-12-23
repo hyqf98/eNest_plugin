@@ -16,7 +16,7 @@ export class NavigationMotion {
     this.handle.tabIndex = 0; this.handle.setAttribute('role', 'separator'); this.handle.setAttribute('aria-label', '调整连接面板宽度'); this.handle.setAttribute('aria-orientation', 'vertical'); this.handle.setAttribute('aria-valuemin', '220'); this.handle.setAttribute('aria-valuemax', '360')
     this.handle.addEventListener('pointerdown', (event) => {
       if (this.isCompact()) return
-      event.preventDefault(); this.handle.setPointerCapture(event.pointerId); this.drag = { x: event.clientX, width: this.side.getBoundingClientRect().width }; this.root.classList.add('is-resizing')
+      event.preventDefault(); this.handle.setPointerCapture(event.pointerId); this.drag = { x: event.clientX, width: this.width }; this.root.classList.add('is-resizing')
     })
     this.handle.addEventListener('pointermove', (event) => { if (this.drag) this.setWidth(this.drag.width + event.clientX - this.drag.x, false) })
     const release = () => { if (!this.drag) return; this.drag = null; this.root.classList.remove('is-resizing'); setUiPref('leftWidth', this.width) }
@@ -40,7 +40,7 @@ export class NavigationMotion {
   }
   isCompact() { return this.root.dataset.surface === 'quick' || window.innerWidth < 760 }
   isOpen() { return this.isCompact() && this.opened }
-  setWidth(value, persist = true) { this.width = Math.round(Math.max(220, Math.min(360, value || 272))); this.root.style.setProperty('--side-w', `${this.width}px`); this.side.style.width = `${this.width}px`; this.handle.setAttribute('aria-valuenow', this.width); if (persist) setUiPref('leftWidth', this.width) }
+  setWidth(value, persist = true) { this.width = Math.round(Math.max(220, Math.min(360, value || 272))); this.root.style.setProperty('--side-w', `${this.width}px`); this.handle.setAttribute('aria-valuenow', this.width); if (persist) setUiPref('leftWidth', this.width) }
   collapse(value) { setUiPref('sidebarCollapsed', value); this.update() }
   update() {
     this.setWidth(state.ui.leftWidth, false)

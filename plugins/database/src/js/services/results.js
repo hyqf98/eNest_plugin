@@ -235,6 +235,12 @@ export async function openTableData(node, conn, view = 'data', forceRefresh = fa
     rs.tabs = [{ id: uid('result'), label: table, result, tableRef, browse: paged ? { sessionKey, request, consoleId: session.id, generation: context.generation, surface: origin } : null }]
     rs.activeTab = 0; rs.bottomView = 'results'; rs.tableRefOverride = tableRef; rs.error = ''; schedulePersistSessions()
     void hydrateResultMetadata(context, rs.tabs[0])
-  } catch (error) { rs.error = error.message; rt.ui.showLocalToast(error.message, 'error') }
+  } catch (error) {
+    rs.error = error.message
+    // 失败也要立刻重绘：否则界面停在「尚未读取数据」，看不出是出错了
+    rt.ui.showLocalToast(error.message, 'error')
+    if (currentEditor()?.id === doc.id) rt.ui.renderAll()
+    else rt.workbench.update()
+  }
   finally { rs.loading = false; if (currentEditor()?.id === doc.id) rt.ui.renderAll(); else rt.workbench.update() }
 }

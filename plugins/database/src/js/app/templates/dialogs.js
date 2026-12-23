@@ -29,3 +29,10 @@ export function serverFiltersMarkup() {
 export function serverFilterRowsMarkup(rows, names, operators) {
   return rows.map((row, i) => `<div class="wb-filter-row" data-filter-index="${i}"><select data-prop="column" aria-label="筛选字段">${names.map((name) => `<option ${name === row.column ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select><select data-prop="operator" aria-label="条件">${Object.entries(operators).map(([id, label]) => `<option value="${id}" ${id === row.operator ? 'selected' : ''}>${label}</option>`).join('')}</select><input data-prop="value" aria-label="筛选值" value="${esc(typeof row.value === 'string' ? row.value : JSON.stringify(row.value ?? ''))}"><button class="btn" data-remove-filter="${i}" aria-label="删除条件">×</button></div>`).join('')
 }
+
+export function groupDialogMarkup({ title, message, value, icon, confirm }) {
+  return `<p>${esc(message)}</p><div class="group-form">
+    <div class="form-icon-row"><span class="form-color-label">图标</span><span class="form-icon-preview" data-group-icon-preview>${icon ? `<img class="nav-icon nav-icon-custom" src="${esc(icon)}" alt="">` : ''}</span><button type="button" class="btn" data-pick-group-icon>上传图标</button><button type="button" class="btn" data-clear-group-icon>清除</button></div>
+    <label>分组名称<input class="wb-search" data-value value="${esc(value)}" aria-label="${esc(title)}"></label>
+  </div><div class="form-actions"><button class="btn" data-cancel>取消</button><button class="btn primary" data-confirm>${esc(confirm)}</button></div>`
+}

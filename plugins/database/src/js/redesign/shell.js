@@ -62,7 +62,10 @@ function syncContext() {
 function renderRail() {
   if (!rail) return
   rail.querySelectorAll('[data-shell-nav]').forEach((button) => {
-    const active = button.dataset.shellNav === currentNav
+    // 资源中心那格的高亮跟随右侧浮层的开合，不跟随 currentNav
+    const active = button.dataset.shellNav === 'resources'
+      ? !!state.ui.rightOpen && rt.rightMode === 'resources'
+      : button.dataset.shellNav === currentNav
     button.classList.toggle('active', active)
     button.setAttribute('aria-pressed', String(active))
   })
@@ -159,6 +162,8 @@ export function updateShell() {
 
 export function setShellNav(nav, { silent = false } = {}) {
   if (!NAV_LABELS[nav]) return
+  // 资源中心是浮层开关，不参与导航：currentNav 保持原值，竖条高亮由面板开合单独标
+  if (nav === 'resources') { if (!silent) toggleResourcePanel(); return }
   currentNav = nav
   if (compact()) applyMobileContext(false, { restore: false })
   if (!silent) {
@@ -177,12 +182,16 @@ export function setShellNav(nav, { silent = false } = {}) {
       if (!['query', 'object', 'structure', 'compare', 'connection'].includes(rt.workbench?.page)) rt.workbench?.navigate('query')
     } else if (nav === 'assistant') {
       rt.workbench?.navigate('assistant')
-    } else if (nav === 'resources') {
-      rt.workbench?.navigate('resources')
     }
   }
   updateShell()
   requestAnimationFrame(() => rail?.querySelector(`[data-shell-nav="${nav}"]`)?.focus({ preventScroll: true }))
+}
+
+/** 右侧性能浮层的开关：已开 → 收起；未开 → 从右侧滑出并立刻按当前连接读一次 */
+function toggleResourcePanel() {
+  if (state.ui.rightOpen && rt.rightMode === 'resources') { rt.ui.closeRightTool?.(); return }
+  rt.ui.openRightTool?.('resources')
 }
 
 function toggleContext() {
@@ -226,16 +235,14 @@ export function onRightToolOpened(id) {
   if (id === 'ai' && currentNav !== 'assistant') {
     currentNav = 'assistant'
     updateShell()
-  } else if (id === 'resources' && currentNav !== 'resources') {
-    currentNav = 'resources'
-    updateShell()
-  }
+  } else updateShell()
 }
+
+export function onRightToolClosed() { updateShell() }
 
 export function onShellPageChanged(page) {
   if (!root) return
   if (page === 'assistant') currentNav = 'assistant'
-  else if (page === 'resources') currentNav = 'resources'
   else if (page === 'settings') currentNav = 'settings'
   else if (page === 'home' || page === 'empty') currentNav = 'home'
   else if (['query', 'object', 'structure', 'compare'].includes(page)) currentNav = 'queries'

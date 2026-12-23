@@ -6,14 +6,15 @@
   grid-row: 2;
   display: flex;
   align-items: center;
-  height: var(--ide-status-h);
-  min-height: var(--ide-status-h);
+  /* 高度由网格行控制；再写死会撑破行高，把外框的上下内边距挤没 */
+  height: auto;
+  min-height: 0;
   padding: 0 6px 0 4px;
   gap: 2px;
   background: var(--wb-card-nav, var(--surface-2));
   border: 1px solid var(--wb-rule, var(--border));
   border-radius: var(--wb-card-radius, 10px);
-  margin-top: var(--wb-frame-gap, 6px);
+  /* 与上方内容的间距由网格 row-gap 统一给，这里不再加 margin，避免间距翻倍 */
   font-size: calc(var(--db-type-control) * .92);
   color: var(--text-2);
   overflow: hidden;

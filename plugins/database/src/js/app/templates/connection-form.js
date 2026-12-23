@@ -2,6 +2,7 @@
 import { CONNECTION_ENV_OPTIONS } from '@db/constants.js'
 import { helpDisclosure } from '@db/helpDisclosure.js'
 import { esc } from './html.js'
+import { connectionIcon } from '../../icons.js'
 
 export function connectionFormMarkup(c, dialects, locked, { embedded = false, groups = [] } = {}) {
   const value = (key) => esc(c.options?.[key] ?? c[key] ?? '')
@@ -22,9 +23,15 @@ export function connectionFormMarkup(c, dialects, locked, { embedded = false, gr
           <div class="form-grid">
             <label>名称<input data-k="name" value="${value('name')}"></label>
             <label>环境<select data-k="env">${Object.entries(CONNECTION_ENV_OPTIONS).map(([id, label]) => `<option value="${id}" ${c.env === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-            <label data-f="net" class="span2">主机<input data-k="host" value="${value('host')}"></label>
+            <label data-f="net">主机<input data-k="host" value="${value('host')}"></label>
             <label data-f="net">数据库 / Keyspace<input data-k="database" value="${value('database')}"></label>
             <label>分组<select data-k="groupId"><option value="">不放入分组</option>${groupOptions}</select></label>
+            <div class="span2 form-icon-row">
+              <span class="form-color-label">图标</span>
+              <span class="form-icon-preview" data-el="icon-preview">${connectionIcon(c.driver, c.icon)}</span>
+              <button type="button" class="btn" data-act="pick-icon">上传图标</button>
+              <button type="button" class="btn" data-act="reset-icon">用驱动图标</button>
+            </div>
             <div class="span2 form-inline-row">
               <label data-f="net" class="form-inline-port">端口<input data-k="port" type="number" min="1" max="65535" value="${value('port')}"></label>
               <label data-f="net" class="form-inline-user">用户名<input data-k="username" value="${value('username')}" autocomplete="off"></label>

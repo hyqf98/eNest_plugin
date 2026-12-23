@@ -27,7 +27,8 @@
 /* 结构子视图：顶部一行只放「设计新表」（右对齐），下面是定义区 */
 .wb-structure-toolbar { display: flex; justify-content: flex-end; flex: none; padding: 8px 0 4px; }
 .wb-structure-toolbar:empty { display: none; }
-.wb-object-state { flex: 1; }
+/* 对象栏下方留白：分割线、按钮、数据区三者贴在一起会挤成一团 */
+.wb-object-state { flex: 1; padding-top: 10px; }
 
 /* 对象数据 Tab：没有编辑器，只留顶部的对象条（名称 / 数据·结构分段 / 重新读取），底部窗口占满剩余主区；
    尚无结果时对象条下方的空态卡撑满 */

@@ -14,6 +14,7 @@ export function createStatusBar(root, ctx) {
     <button type="button" class="ide-status-item optional" data-sb="database" aria-haspopup="dialog"><span data-el="db">未选择库</span></button>
     <button type="button" class="ide-status-item optional" data-sb="limit" aria-haspopup="dialog"><span data-el="limit"></span></button>
     <span class="ide-status-spacer"></span>
+    <span class="ide-status-object" data-el="objectBar"></span>
     <button type="button" class="ide-status-item ide-status-icon" data-sb="settings" title="设置" aria-label="设置">${svgIcon('gear', { size: 14 })}</button>
   `
   const el = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((node) => [node.dataset.el, node]))

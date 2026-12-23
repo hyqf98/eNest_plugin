@@ -78,7 +78,10 @@
   margin-top: 12px;
   align-items: center;
   flex-wrap: wrap;
+  /* 操作按钮统一靠右下：提示信息占满左侧，按钮贴右 */
+  justify-content: flex-end;
 }
+.form-actions > .hint { margin-right: auto; }
 .form-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
 .form-row label { color: var(--text-2); font-size: 12px; }
 /* 行内复选框（如 CSV 导入向导）：☑ 与文字同行 */

@@ -35,7 +35,6 @@ export function App() {
               <div className="ide-tabbar-actions">
                 <ToolbarAction label="新建查询" data-wb="newQuery"><path d="M8 3v10M3 8h10" /></ToolbarAction>
                 <button type="button" className="btn ide-primary-action" id="ide-primary-action" data-tip="执行" hidden></button>
-                <ToolbarAction label="格式化查询" id="ide-format-action" data-wb="format" data-tip="格式化查询"><path d="M2.5 4h11M4.5 8h9M2.5 12h11" /></ToolbarAction>
                 <ToolbarAction label="所有标签" data-wb="tabs" aria-haspopup="dialog"><path d="m3.5 5.75 4.5 4.5 4.5-4.5" /></ToolbarAction>
                 <button type="button" className="btn" data-wb="openShell" hidden>桌面继续</button>
               </div>
@@ -64,6 +63,7 @@ export function App() {
             <header className="ide-tool-head" id="ide-right-head"></header>
             <div className="ide-tool-body" id="ide-right-body"></div>
           </aside>
+          <nav className="ide-rail right" id="ide-rail-right" aria-label="性能面板"></nav>
 
           <footer className="ide-statusbar" id="ide-statusbar" aria-label="状态栏"></footer>
         </div>

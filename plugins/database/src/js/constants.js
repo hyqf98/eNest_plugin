@@ -48,7 +48,7 @@ export const RIGHT_TOOLS = {
 }
 
 /** 工作区 Tab kind → 图标名（Tab 条与左栏「会话」面板共用） */
-export const TAB_KIND_ICON = { home: 'home', query: 'console', object: 'table', structure: 'table', compare: 'compare', settings: 'settings', history: 'history', documents: 'documents', connection: 'edit', import: 'documents', assistant: 'sparkles', drivers: 'resources' }
+export const TAB_KIND_ICON = { home: 'home', query: 'console', object: 'table', structure: 'table', compare: 'compare', settings: 'settings', history: 'history', documents: 'documents', connection: 'edit', import: 'documents', sync: 'swap', assistant: 'sparkles', drivers: 'resources' }
 
 /** 结果网格变更项状态 → 中文名（右窗口「变更」列表） */
 export const CHANGE_STATUS_LABEL = { dirty: '已修改', inserted: '新增', deleted: '删除', failed: '失败', clean: '干净' }

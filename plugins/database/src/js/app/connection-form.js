@@ -8,6 +8,8 @@ import { state, getConnection, saveConnection, uid } from '@db/store.js'
 import { DbHost, Vault, toast, toConnectionInput } from '@db/api.js'
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { driverDescriptor } from '@db/driverDirectory.js'
+import { connectionIcon } from '@db/icons.js'
+import { pickIconDataUrl } from '@db/iconUpload.js'
 import { closeConsole } from '@db/services/console-session.js'
 import { invalidateConnectionCompletion } from '@db/services/completion-context.js'
 import { connectionFormMarkup, connectionOptionsMarkup, connectionDriverFieldMarkup } from '@db/app/templates/connection-form.js'
@@ -34,6 +36,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
   let dialects = state.runtime.dialects
   const driver = existing?.driver || seed?.driver || dialects[0]?.id
   const c = existing ? structuredClone(existing) : { id: uid('conn'), name: '', env: 'dev', options: {}, ...seed, driver, port: seed?.port ?? driverDescriptor(driver)?.defaultPort }
+  let pickedIcon = c.icon || ''
   const getFields = id => {
     const declared = driverDescriptor(id)?.connectionFields
     return Array.isArray(declared) ? declared.filter(field => /^[a-z][a-zA-Z0-9_]{0,63}$/.test(field.key) && !/password|secret|token|api.?key|^(file|readOnly|requireConfirm)/i.test(field.key) && typeof field.label === 'string') : []
@@ -105,7 +108,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
       else if (field.value.trim()) options[field.dataset.driverOption] = field.type === 'number' ? Number(field.value) : field.value.trim()
     }
     const groupId = get('groupId')?.value || undefined
-    return { ...c, driver, dialect: driver, name: get('name').value.trim(), host: file ? '' : get('host').value.trim(), port: file ? undefined : Number(get('port').value) || undefined, database: file ? '' : get('database').value.trim(), username: file ? '' : get('username').value.trim(), fileHandleId: file ? c.fileHandleId : undefined, fileLabel: file ? get('fileLabel').value : undefined, env: get('env').value, groupId, readOnly: get('readOnly').checked, favorite: get('favorite').checked, note: get('note').value.trim(), options }
+    return { ...c, driver, dialect: driver, icon: pickedIcon || undefined, name: get('name').value.trim(), host: file ? '' : get('host').value.trim(), port: file ? undefined : Number(get('port').value) || undefined, database: file ? '' : get('database').value.trim(), username: file ? '' : get('username').value.trim(), fileHandleId: file ? c.fileHandleId : undefined, fileLabel: file ? get('fileLabel').value : undefined, env: get('env').value, groupId, readOnly: get('readOnly').checked, favorite: get('favorite').checked, note: get('note').value.trim(), options }
   }
   const validate = (form) => {
     if (!form.name) return ['name', '请填写连接名称']
@@ -161,6 +164,25 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
     const draft = driverDrafts.get(selectedDriver)
     get('port').value = draft?.port ?? driverDescriptor(selectedDriver)?.defaultPort ?? ''
     sync(draft?.options)
+    syncIconPreview()
+  }
+  // 图标：上传自定义图标或恢复驱动内置图标
+  const syncIconPreview = () => {
+    const preview = root.querySelector('[data-el=icon-preview]')
+    if (preview) preview.innerHTML = connectionIcon(get('driver').value, pickedIcon)
+  }
+  root.querySelector('[data-act=pick-icon]').onclick = async () => {
+    const data = await pickIconDataUrl()
+    if (!data) return
+    pickedIcon = data
+    syncIconPreview()
+    dirty = true
+  }
+  root.querySelector('[data-act=reset-icon]').onclick = () => {
+    if (!pickedIcon) return
+    pickedIcon = ''
+    syncIconPreview()
+    dirty = true
   }
   get('readOnly').onchange = () => {
     if (!c.fileHandleId && !get('fileLabel').value) return

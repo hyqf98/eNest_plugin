@@ -18,9 +18,9 @@
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
   grid-template-rows: minmax(0, 1fr) auto;
-  column-gap: 0;
-  row-gap: 0;
-  gap: 0;
+  /* 横向间距由各区块自带的 margin 控制（左竖条和树要贴成一整块），
+     这里只统一行间距，让状态栏和内容区之间留出同样的空隙。 */
+  row-gap: var(--wb-frame-gap, 10px);
   padding: var(--wb-frame-inset, 6px);
   overflow: hidden;
   background: var(--wb-frame-canvas, var(--bg));

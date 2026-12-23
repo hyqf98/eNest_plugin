@@ -38,7 +38,7 @@ export async function runSearch(panel, query) {
       const databases = await serializeMetadata(sessionKey, () => DbHost.schema.tree({ sessionKey, connectionId: conn.id, parent: 'root', node: { type: 'root' }, filter: query }))
       const targets = Array.isArray(databases) && databases.length && typeof databases[0] === 'object' && 'children' in databases[0]
         ? databases // 无 schema 的驱动直接把表塞在 children 里
-        : (databases || []).map((db) => ({ name: db.name || db, type: 'database', children: undefined }))
+        : (databases || []).map((db) => db && typeof db === 'object' ? { ...db, type: 'database' } : { name: db, type: 'database', children: undefined })
       for (const db of targets) {
         if (db.children) { for (const child of db.children) items.push({ conn, database: db.name, node: normalizeTreeNodes([child], conn, { key: rootKey(conn.id), type: 'root', database: db.name })[0] }); continue }
         const tables = await serializeMetadata(sessionKey, () => DbHost.schema.tree({ sessionKey, connectionId: conn.id, parent: 'database', database: db.name, node: { type: 'database', database: db.name }, filter: query }))
@@ -72,6 +72,7 @@ export async function toggleNode(panel, key, conn, force) {
   if (!open) { panel.expanded.delete(key); panel._persistExpanded(); panel.render(); return }
   panel.expanded.add(key); panel._persistExpanded()
   if (conn) panel.h.onSelectConnection?.(conn.id)
+  panel.pendingOpenKey = key
   panel.render()
   if (panel._nodeFor(key)?.data?.unsupportedReason) return
   if (!panel.treeData.has(key) || panel.errors.has(key)) await panel.loadNode(key)
@@ -135,7 +136,9 @@ export async function loadNode(panel, key, { more = false } = {}) {
             result = await DbHost.schema.tree({ sessionKey, connectionId: conn.id, database: node.database, schema: node.schema, node: { type: node.type, database: node.database, schema: node.schema, table: node.name, data: node.data } })
           } catch (error) {
             if (!valid()) return
-            if (node.type === 'root') result = await DbHost.schema.tables({ sessionKey, connectionId: conn.id, database: node.database, schema: node.schema })
+            // 库节点展开失败时直接拉表列表：schema.tree 对部分驱动不接受 database 类型，
+            // 不兜底就会一直停在「读取对象」，用户点不动。
+            if (node.type === 'root' || node.type === 'database') result = await DbHost.schema.tables({ sessionKey, connectionId: conn.id, database: node.name || node.database, schema: node.schema })
             else if (OBJECT_TYPES.has(node.type) && !objectPolicy(node.type).special && node.type !== 'key') {
               const columns = await DbHost.schema.columns({ sessionKey, connectionId: conn.id, database: node.database, schema: node.schema, table: node.name })
               result = (Array.isArray(columns) ? columns : columns?.columns || []).map((column) => ({ name: column.name, type: 'column', column, expandable: false }))

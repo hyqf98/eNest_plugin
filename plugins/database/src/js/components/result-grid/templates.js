@@ -6,7 +6,7 @@ import { ROW_H, hasBufferedValues, formatCell, escape } from './model.js'
 export function gridMarkup() {
   return `
       <div class="grid-bar">
-        <span class="badge" data-el="badge">—</span>
+        <span class="badge" data-el="badge" hidden>—</span>
         <div class="grid-selbar" data-el="selbar" hidden></div>
         <div class="spacer"></div>
         <button type="button" class="btn sm icon rg-column-settings" data-el="columnSettings" title="列设置：显示、固定与重置" aria-label="列设置" aria-haspopup="dialog" hidden>${svgIcon('column')}</button>
@@ -64,9 +64,8 @@ export function gridHeadMarkup({ cols, tpl, rowWidth, primaryColumns, labels, so
         const arrow = sorted
           ? `<span class="sort-ind">${sortDir === 'asc' ? '▲' : '▼'}</span>`
           : ''
-        const title = [label, comment, typeName, `${serverPage ? '服务器排序' : '仅排序已加载结果'}（升序 → 降序 → 取消）`].filter(Boolean).join(' · ')
         const tip = [typeName ? `类型：${typeName}` : '', comment ? `说明：${comment}` : ''].filter(Boolean).join(' · ')
-        return `<div class="th align-${columnAlignment(c)}${sorted ? ' sorted' : ''}${hidden ? ' is-column-hidden' : ''}${pinned ? ' is-pinned' : ''}" data-c="${i}" role="columnheader" ${hidden ? 'aria-hidden="true"' : ''} tabindex="${hidden ? '-1' : '0'}" aria-sort="${sorted ? sortDir === 'asc' ? 'ascending' : 'descending' : 'none'}" title="${escape(title)}"><span class="rg-header-content"><span class="rg-column-label"><span class="rg-column-name">${escape(label)}</span>${comment ? `<span class="rg-column-comment">${escape(comment)}</span>` : ''}${arrow}</span><span class="rg-column-meta">${type}${pk}</span>${tip ? `<span class="rg-column-tip" aria-hidden="true">${escape(tip)}</span>` : ''}</span><span class="rg-column-resize" data-resize-column="${i}" role="separator" aria-orientation="vertical" tabindex="${hidden ? '-1' : '0'}" aria-label="调整 ${escape(label)} 列宽" aria-valuemin="${Math.round(96 * rowHeight / ROW_H)}" aria-valuemax="${Math.round(960 * rowHeight / ROW_H)}" title="拖动调整列宽；双击自动适应。方向键微调，Home 自动适应。"></span></div>`
+        return `<div class="th align-${columnAlignment(c)}${sorted ? ' sorted' : ''}${hidden ? ' is-column-hidden' : ''}${pinned ? ' is-pinned' : ''}" data-c="${i}" role="columnheader" ${hidden ? 'aria-hidden="true"' : ''} tabindex="${hidden ? '-1' : '0'}" aria-sort="${sorted ? sortDir === 'asc' ? 'ascending' : 'descending' : 'none'}"${tip ? ` data-tip="${escape(tip)}" data-tip-always` : ''}><span class="rg-header-content"><span class="rg-column-label"><span class="rg-column-name">${escape(label)}</span>${comment ? `<span class="rg-column-comment">（${escape(comment)}）</span>` : ''}${arrow}</span><span class="rg-column-meta">${type}${pk}</span></span><span class="rg-column-resize" data-resize-column="${i}" role="separator" aria-orientation="vertical" tabindex="${hidden ? '-1' : '0'}" aria-label="调整 ${escape(label)} 列宽" aria-valuemin="${Math.round(96 * rowHeight / ROW_H)}" aria-valuemax="${Math.round(960 * rowHeight / ROW_H)}" title="拖动调整列宽；双击自动适应。方向键微调，Home 自动适应。"></span></div>`
       })
     )
     .concat('<div class="th status" title="本地行变更状态">状态</div>').join('')
