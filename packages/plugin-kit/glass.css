@@ -76,9 +76,10 @@
   /* 材质：半透明白底 + 背景模糊 + 顶部内高光。深色与不透明降级见下。 */
   --glass-line: color-mix(in srgb, var(--text, #1d2126) 9%, transparent);
   --glass-line-strong: color-mix(in srgb, var(--text, #1d2126) 17%, transparent);
-  --glass-surface-1: color-mix(in srgb, var(--surface, #ffffff) 78%, transparent);
-  --glass-surface-2: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
-  --glass-surface-strong: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
+  /* 表面白度压低：以前 78% 白，画布再好看也被挡成一块灰白板。现在透出一半以上的底色。 */
+  --glass-surface-1: color-mix(in srgb, var(--surface, #ffffff) 52%, transparent);
+  --glass-surface-2: color-mix(in srgb, var(--surface, #ffffff) 34%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
   --glass-border: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
   --glass-shadow:
     0 10px 28px color-mix(in srgb, var(--text, #1d2126) 9%, transparent),
@@ -102,12 +103,11 @@
   --glass-field-ring: 0 0 0 3px color-mix(in srgb, var(--accent, #3579dd) 16%, transparent);
 
   /* 环境光：三个色斑铺在画布上，透过半透明卡片形成玻璃的通透感。 */
-  /* 环境光与强调色都从 --accent 派生。独立预览或宿主未注入时 --accent 为空，
-     color-mix 会在定义处计算失败并让整个变量变成空值，连带把引用它的 background 声明废掉。
-     这里在每个 color-mix 里直接写回退值（不能用 var(--accent, x) 自引用，那是循环依赖）。 */
-  --glass-ambient-a: color-mix(in oklab, var(--accent, #3579dd) 42%, #6ca7ff);
-  --glass-ambient-b: color-mix(in oklab, var(--accent, #3579dd) 36%, #56c9c8);
-  --glass-ambient-c: color-mix(in oklab, var(--accent, #3579dd) 42%, #a58bff);
+  /* 用固定的暖中性三色（杏 / 奶油 / 浅驼），不再从 --accent 派生：
+     宿主会把 --accent 注入成近黑色，派生出来的环境光没有颜色，整屏就是灰的。 */
+  --glass-ambient-a: #ffcfb3;
+  --glass-ambient-b: #ffe3bf;
+  --glass-ambient-c: #f6d5b8;
   --glass-accent-ink: color-mix(in srgb, var(--accent, #3579dd) 82%, var(--text, #1d2126));
 
   /* 行与选中态。 */
@@ -117,9 +117,9 @@
 
 html[data-theme="dark"],
 html[data-scheme="dark"] {
-  --glass-surface-1: color-mix(in srgb, var(--surface, #1b2029) 78%, transparent);
-  --glass-surface-2: color-mix(in srgb, var(--surface, #1b2029) 60%, transparent);
-  --glass-surface-strong: color-mix(in srgb, var(--surface, #1b2029) 90%, transparent);
+  --glass-surface-1: color-mix(in srgb, var(--surface, #1b2029) 66%, transparent);
+  --glass-surface-2: color-mix(in srgb, var(--surface, #1b2029) 46%, transparent);
+  --glass-surface-strong: color-mix(in srgb, var(--surface, #1b2029) 86%, transparent);
   --glass-border: color-mix(in srgb, #fff 14%, transparent);
   --glass-shadow:
     0 14px 36px rgba(0, 0, 0, 0.36),
