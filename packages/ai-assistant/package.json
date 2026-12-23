@@ -1,0 +1,23 @@
+{
+  "name": "@enest/ai-assistant",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "工作台 AI 助手的通用层：供应商与流式对话、会话存储、模型菜单、确认流程、A2UI 渲染与面板。业务插件只提供工具、上下文和作用域解释。",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./styles.css": "./styles/index.css",
+    "./chart-engine": "./src/a2ui/chartEngine.mjs"
+  },
+  "dependencies": {
+    "@a2ui/agent": "^0.1.0",
+    "@a2ui/react": "^0.15.0",
+    "@a2ui/web_core": "^0.15.0",
+    "echarts": "^5.6.0",
+    "markdown-it": "^14.2.0",
+    "mermaid": "^11.6.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.25.76"
+  }
+}

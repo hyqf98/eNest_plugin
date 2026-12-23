@@ -1,0 +1,151 @@
+/* ai/providers.css — AI 供应商设置区块（mountProviderSettings 渲染）：
+   列表卡片 + 添加/编辑用的原生 <dialog> 表单。只用 --dbai-* 变量，
+   不依赖插件设置页的 .wb-prefs-* 和 .btn，所以三个插件里长得一样。
+   由 styles/index.css 聚合。 */
+
+/* ── 列表区块：挂在插件设置页的内容区里，宽度随容器 ── */
+.dbai-provider-settings {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-inline-size: 0;
+  color: var(--dbai-text);
+  font-family: var(--wb-ui-font, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dbai-provider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-inline-size: 0;
+}
+.dbai-provider-title { margin: 0; color: var(--dbai-text); font-size: 15px; font-weight: 620; line-height: 1.4; }
+.dbai-provider-help { margin: 0; color: var(--dbai-text-2); font-size: 0.92em; }
+
+.dbai-provider-list { list-style: none; margin: 0; padding: 0; }
+.dbai-provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-block-size: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--dbai-border);
+  border-radius: var(--dbai-r-md);
+  background: var(--dbai-bg);
+}
+.dbai-provider-row + .dbai-provider-row { margin-block-start: 6px; }
+.dbai-provider-copy { flex: 1 1 16rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.dbai-provider-copy strong { font-weight: 600; }
+.dbai-provider-copy small { display: block; margin-block-start: 2px; color: var(--dbai-text-2); font-size: 0.92em; }
+.dbai-provider-default { margin-inline-start: 4px; color: var(--dbai-brand); font-size: 0.85em; }
+.dbai-provider-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dbai-provider-danger { color: var(--dbai-danger); }
+.dbai-provider-danger:hover { background: color-mix(in srgb, var(--dbai-danger) 12%, transparent); }
+
+.dbai-provider-empty { margin: 0; padding: 14px 10px; color: var(--dbai-text-2); border: 1px dashed var(--dbai-border-strong); border-radius: var(--dbai-r-md); }
+.dbai-provider-status { margin: 0; color: var(--dbai-text-2); overflow-wrap: anywhere; }
+.dbai-provider-status:empty { display: none; }
+.dbai-provider-status[data-state='error'] { color: var(--dbai-danger); }
+
+/* ── 按钮：包内自带一套，不借插件的 .btn ── */
+.dbai-provider-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-block-size: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--dbai-border-strong);
+  border-radius: var(--dbai-r-sm);
+  background: var(--dbai-bg);
+  color: var(--dbai-text);
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+.dbai-provider-btn:hover:not(:disabled) { background: var(--dbai-hover); }
+.dbai-provider-btn:disabled { opacity: 0.5; cursor: default; }
+.dbai-provider-btn.dbai-provider-primary { border-color: var(--dbai-brand); background: var(--dbai-brand); color: var(--dbai-on-brand); }
+.dbai-provider-btn.dbai-provider-primary:hover:not(:disabled) { background: var(--dbai-brand-hover); border-color: var(--dbai-brand-hover); }
+.dbai-provider-btn.dbai-provider-icon { inline-size: 28px; padding: 0; border-color: transparent; background: transparent; font-size: 16px; line-height: 1; }
+.dbai-provider-btn.dbai-provider-icon:hover:not(:disabled) { background: var(--dbai-hover); border-color: transparent; }
+.dbai-provider-icon .nav-icon { inline-size: 15px; block-size: 15px; }
+
+/* ── 添加 / 编辑表单弹窗：原生 <dialog>，挂在 body 上 ── */
+.dbai-provider-dialog {
+  box-sizing: border-box;
+  inline-size: min(540px, calc(100vw - 24px));
+  max-block-size: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--dbai-border-strong);
+  border-radius: var(--dbai-r-lg);
+  background: var(--dbai-bg);
+  color: var(--dbai-text);
+  box-shadow: var(--dbai-shadow);
+  font-family: var(--wb-ui-font, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.dbai-provider-dialog[open] { display: flex; flex-direction: column; }
+.dbai-provider-dialog::backdrop { background: rgb(16 21 27 / 0.35); backdrop-filter: blur(2px); }
+.dbai-provider-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 10px 10px 6px 16px;
+}
+.dbai-provider-dialog-head strong { font-size: 15px; font-weight: 600; }
+.dbai-provider-dialog-body { min-block-size: 0; padding: 8px 16px 14px; overflow: auto; overscroll-behavior: contain; }
+
+.dbai-provider-form { display: grid; gap: 6px; }
+.dbai-provider-field {
+  display: grid;
+  grid-template-columns: minmax(96px, 27%) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  min-block-size: 36px;
+}
+.dbai-provider-field > span, .dbai-provider-field > label { color: var(--dbai-text-2); }
+.dbai-provider-form input:not([type='checkbox']) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--dbai-border-strong);
+  border-radius: var(--dbai-r-sm);
+  background: var(--dbai-composer-bg);
+  color: var(--dbai-text);
+  font: inherit;
+  caret-color: var(--dbai-brand);
+}
+.dbai-provider-form input::placeholder { color: var(--dbai-text-3); }
+.dbai-provider-model { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-inline-size: 0; }
+.dbai-provider-model input { flex: 1 1 10rem; }
+.dbai-provider-model button { flex: none; }
+.dbai-provider-check { display: flex; align-items: center; gap: 8px; min-block-size: 32px; cursor: pointer; }
+.dbai-provider-check input { flex: none; inline-size: 15px; block-size: 15px; margin: 0; accent-color: var(--dbai-brand); }
+.dbai-provider-hint { margin: 8px 0 0; color: var(--dbai-text-2); overflow-wrap: anywhere; }
+.dbai-provider-hint:empty { display: none; }
+.dbai-provider-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-block-start: 12px; }
+
+/* 键盘焦点圈：和面板其他控件一致 */
+.dbai-provider-settings :is(button, input):focus-visible,
+.dbai-provider-dialog :is(button, input):focus-visible {
+  outline: 2px solid var(--dbai-brand);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* 窄容器：标签折到输入框上方 */
+@container (max-width: 360px) {
+  .dbai-provider-field { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-block: 4px; }
+}
