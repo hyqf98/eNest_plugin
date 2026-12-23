@@ -145,6 +145,21 @@ body {
 .tm-proc-exe { font-size: 11px; color: var(--text-3, #82888b); max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .tm-row-actions { display: flex; align-items: center; gap: 4px; justify-content: flex-end; white-space: nowrap; }
 
+/* 端口视图：分段切换沿用页签的圆角与选中态，不另造一套控件 */
+.tm-segment { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 2px; border-radius: var(--tm-radius-control); background: var(--surface-2, #eeefed); }
+.tm-segment button { height: 24px; padding: 0 12px; border: 0; border-radius: calc(var(--tm-radius-control) - 1px); background: transparent; color: var(--text-2, #666c70); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.tm-segment button:hover { color: var(--text, #292c2e); }
+.tm-segment button.active { background: var(--surface, #fff); color: var(--text, #292c2e); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text, #292c2e) 10%, transparent); }
+
+/* 一个端口上可能有多个进程，竖排铺开；行高由内容撑开，不用固定行高截断 */
+.tm-table.tm-ports tbody tr { height: auto; }
+.tm-table.tm-ports tbody td { padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+.tm-port-processes { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tm-port-process { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tm-port-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-port-pid { flex: 0 0 auto; font-size: 12px; color: var(--text-3, #82888b); }
+.tm-port-process .tm-btn { flex: 0 0 auto; height: 24px; padding: 0 8px; font-size: 12px; margin-left: auto; }
+
 /* 本机配置 */
 .tm-specs { display: flex; flex-direction: column; gap: 14px; padding: 12px; }
 .tm-spec { display: flex; gap: 10px; align-items: flex-start; }

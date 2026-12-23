@@ -183,7 +183,8 @@ async function readPlist(path: string): Promise<Record<string, unknown> | null> 
 /* ------------------------------------------------------------------ */
 
 export async function readConnections(): Promise<ConnectionInfo[]> {
-  const result = await run('lsof', ['-nP', '-iTCP', '-iUDP', '-FpnT'], { timeoutMs: 3_000, maxBuffer: 16 * 1024 * 1024 })
+  // 字段集必须带 c：只有 p（进程号）和 n（端点）时进程名取不到，界面只能显示「PID 1234」
+  const result = await run('lsof', ['-nP', '-iTCP', '-iUDP', '-FpcnT'], { timeoutMs: 3_000, maxBuffer: 16 * 1024 * 1024 })
   const text = stdoutOf(result)
   if (!text) return []
   return parseLsofMachine(text)

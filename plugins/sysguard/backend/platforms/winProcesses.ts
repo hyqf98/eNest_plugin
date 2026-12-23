@@ -207,9 +207,12 @@ export async function readStartupItems(): Promise<StartupInfo[]> {
 
 const CONNECTION_SCRIPT = `
 $ErrorActionPreference='SilentlyContinue'
+$names=@{}
+Get-Process | ForEach-Object { $names[[int]$_.Id]=$_.ProcessName }
 $tcp=@(Get-NetTCPConnection | ForEach-Object {
   [pscustomobject]@{
     pid=[int]$_.OwningProcess
+    name=$names[[int]$_.OwningProcess]
     proto='TCP'
     family=if($_.LocalAddress -match ':'){6}else{4}
     local=$_.LocalAddress
@@ -220,14 +223,14 @@ $tcp=@(Get-NetTCPConnection | ForEach-Object {
   }
 })
 $udp=@(Get-NetUDPEndpoint | ForEach-Object {
-  [pscustomobject]@{ pid=[int]$_.OwningProcess; proto='UDP'; family=if($_.LocalAddress -match ':'){6}else{4}; local=$_.LocalAddress; lport=[int]$_.LocalPort; remote=''; rport=0; state='Listen' }
+  [pscustomobject]@{ pid=[int]$_.OwningProcess; name=$names[[int]$_.OwningProcess]; proto='UDP'; family=if($_.LocalAddress -match ':'){6}else{4}; local=$_.LocalAddress; lport=[int]$_.LocalPort; remote=''; rport=0; state='Listen' }
 })
 @($tcp+$udp) | ConvertTo-Json -Compress -Depth 3`
 
 export async function readConnections(): Promise<ConnectionInfo[]> {
   const text = stdoutOf(await run(powershellPath(), [...PS_ARGS, CONNECTION_SCRIPT], { timeoutMs: 10_000, maxBuffer: 16 * 1024 * 1024 }))
   if (!text) return []
-  let rows: { pid?: number; proto?: string; family?: number; local?: string; lport?: number; remote?: string; rport?: number; state?: string }[] = []
+  let rows: { pid?: number; name?: string; proto?: string; family?: number; local?: string; lport?: number; remote?: string; rport?: number; state?: string }[] = []
   try {
     const parsed: unknown = JSON.parse(text)
     rows = Array.isArray(parsed) ? parsed : parsed ? [parsed as never] : []
@@ -236,7 +239,7 @@ export async function readConnections(): Promise<ConnectionInfo[]> {
   }
   return rows.filter(row => Number.isSafeInteger(row.lport)).map(row => ({
     pid: Number.isSafeInteger(row.pid) && (row.pid ?? 0) > 0 ? row.pid as number : null,
-    processName: null,
+    processName: row.name || null,
     protocol: row.proto === 'UDP' ? 'UDP' : 'TCP',
     family: row.family === 6 ? 6 : 4,
     localAddress: row.local ?? '',

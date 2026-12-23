@@ -92,14 +92,16 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
     })
   }, [])
 
-  const killProcess = useCallback(async (process: { pid: number; name: string }) => {
+  /** 结束进程。取消授权或失败时返回 false，调用方据此决定要不要刷新列表。 */
+  const killProcess = useCallback(async (process: { pid: number; name: string }): Promise<boolean> => {
     const result = await call<{ ok: boolean; message?: string; cancelled?: boolean }>(backendMethods.processKill, [process.pid, 'TERM'])
     if (!result.ok) {
       if (!result.cancelled) setNotice(result.message ?? '结束进程失败')
-      return
+      return false
     }
     setNotice(`已结束 ${process.name}`)
     setSelected(null)
+    return true
   }, [])
 
   const onContextMenu = useCallback((event: React.MouseEvent, process: { pid: number; name: string }) => {
@@ -194,7 +196,7 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
         {tab === 'performance' ? <PerformancePage fast={samples.fast} curve={samples.curve} hardware={hardware} /> : null}
         {tab === 'services' ? <ServicesPage search={search} /> : null}
         {tab === 'startup' ? <StartupPage search={search} /> : null}
-        {tab === 'connections' ? <ConnectionsPage search={search} platform={platform} /> : null}
+        {tab === 'connections' ? <ConnectionsPage search={search} platform={platform} onKill={killProcess} /> : null}
         {tab === 'history' ? <HistoryPage /> : null}
         {tab === 'files' ? <FileLocksPage /> : null}
         {tab === 'settings' ? <SettingsPage /> : null}
