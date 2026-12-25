@@ -87,7 +87,10 @@ export const pkIconPaths = {
   mosaic: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',
   clipboard: '<rect x="5.5" y="5" width="13" height="15" rx="2"/><path d="M9 5V3.5h6V5"/>',
   monitor: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>',
-  scroll: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/>'
+  scroll: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v4"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  columns: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/>',
+  translate: '<path d="M4 5h9M8.5 3v2M6.5 5c0 4-1.5 7-4 9M7.5 9c1 2.5 3 4.5 5 5.5"/><path d="m12 21 4.5-11L21 21M13.7 17.2h5.6"/>'
 }
 
 function escapeAttr(value) {

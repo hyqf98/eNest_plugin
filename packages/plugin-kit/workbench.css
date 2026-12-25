@@ -1,8 +1,38 @@
+/* 数据库、终端和中间件共用的桌面工作台。正文和面板跟随宿主，
+   主操作与选中标记单独取色，深色模式下也能辨认白色按钮图标。 */
 :root {
+  --wb-panel: var(--surface, #fff);
+  --wb-sidebar: color-mix(in srgb, var(--wb-panel) 60%, var(--wb-canvas));
+  --wb-canvas: color-mix(in srgb, var(--bg, #f4f6fa) 60%, #e2eaf6);
+  --wb-line: color-mix(in srgb, var(--text, #18243a) 11%, transparent);
+  --wb-shadow: 0 1px 2px rgb(25 43 76 / 5%), 0 3px 9px rgb(25 43 76 / 3%);
+  --wb-blue: #2861d5;
+  --wb-blue-ink: #194da9;
+  --wb-hover: color-mix(in srgb, var(--text, #18243a) 5%, transparent);
+  --wb-selected: rgb(46 108 226 / 13%);
+  --wb-ring: #3571dc;
+  --wb-feedback: var(--pk-speed, 130ms) cubic-bezier(.2, .65, .3, 1);
   --wb-control-size: 30px;
   --wb-dialog-panel-height: 420px;
   --wb-dialog-head-padding: 4px 14px;
   --wb-dialog-body-padding: 12px 14px;
+}
+
+:root:is([data-theme="dark"], [data-scheme="dark"]) {
+  --wb-panel: var(--surface, #1b2230);
+  --wb-canvas: color-mix(in srgb, var(--bg, #121620) 65%, #0d1626);
+  --wb-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+  --wb-blue-ink: #aacaff;
+  --wb-selected: rgb(82 144 255 / 24%);
+  --wb-ring: #85b5ff;
+}
+
+:root[data-contrast="high"] {
+  --wb-line: color-mix(in srgb, var(--text, CanvasText) 42%, transparent);
+  --wb-ring: var(--text, CanvasText);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --wb-feedback: 0s; }
 }
 
 .wb-dialog {
@@ -52,3 +82,52 @@
 }
 .wb-dialog-head [data-dialog-close]:hover { background: var(--surface-2, #f0f2f5); color: var(--text, #292c2e); }
 .wb-dialog :is(button, input, textarea, select, summary):focus-visible, [role=separator]:focus-visible { outline: 2px solid var(--accent, #456b82); outline-offset: 2px; }
+
+/* 分屏的实际尺寸由分区树计算。分隔线留出鼠标命中区，单窗继续沿用插件原布局。 */
+.wb-pane-tabs [draggable=true] { -webkit-user-drag: none; user-select: none; touch-action: pan-x; }
+.wb-pane-tabs .wb-pane-source { cursor: grabbing; opacity: .6; }
+.wb-pane-host.wb-panes-active {
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  isolation: isolate;
+}
+.wb-pane-host > :is(.wb-pane-leaf, .wb-pane-divider, .wb-pane-preview) {
+  position: absolute !important;
+  inset: var(--wb-pane-y) auto auto var(--wb-pane-x) !important;
+  width: var(--wb-pane-w) !important;
+  height: var(--wb-pane-h) !important;
+  box-sizing: border-box;
+  margin: 0;
+}
+.wb-pane-divider {
+  z-index: 12;
+  cursor: row-resize;
+  user-select: none;
+  touch-action: none;
+  background: var(--wb-canvas);
+}
+.wb-pane-divider[aria-orientation="vertical"] { cursor: col-resize; }
+.wb-pane-divider::before {
+  content: '';
+  position: absolute;
+  inset: 1px 0;
+  background: var(--wb-line);
+  transition: background-color var(--wb-feedback);
+}
+.wb-pane-divider[aria-orientation="vertical"]::before { inset: 0 1px; }
+.wb-pane-divider:is(:hover, :focus-visible, .is-resizing)::before { background: var(--wb-ring); }
+.wb-pane-divider:focus-visible { outline-offset: -1px; outline-color: var(--wb-ring); }
+.wb-pane-preview {
+  z-index: 30;
+  pointer-events: none;
+  border-radius: 8px;
+  border: 2px solid var(--wb-ring);
+  background: var(--wb-selected);
+  animation: wb-pane-enter var(--wb-feedback);
+}
+@keyframes wb-pane-enter { from { opacity: 0; transform: scale(.98); } }
+@media (forced-colors: active) {
+  .wb-pane-preview { border-color: Highlight; }
+  .wb-pane-divider { border: 1px solid ButtonText; }
+}
