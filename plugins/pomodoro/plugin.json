@@ -26,8 +26,27 @@
         "fqz",
         "tomato"
       ]
+    },
+    {
+      "code": "tray.card",
+      "title": "托盘卡片",
+      "explain": "在托盘面板里打开番茄钟",
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
+  "contributes": {
+    "trayCards": [
+      {
+        "id": "timer",
+        "title": "番茄钟",
+        "titles": { "en-US": "Pomodoro" },
+        "file": "assets/vendor/pomodoro/card.html",
+        "width": "half",
+        "code": "tray.card"
+      }
+    ]
+  },
   "market": {
     "tags": [
       "番茄钟",

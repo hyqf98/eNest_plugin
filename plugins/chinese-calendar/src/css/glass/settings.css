@@ -1,12 +1,6 @@
-/*
- * settings.css — 万年历玻璃层分片。
- * 设置面板：把 kit 的工具设置换成同一套玻璃材质。
- */
-
-/* ── 设置面板：kit 的工具设置默认是不透明纯色，这里换成同一套玻璃材质 ── */
-
+/* 日历设置复用浮层纸色与朱砂开关，遮罩保持中性，深色模式下也能看清面板。 */
 html[data-appearance-layout="glass"] .pk-dialog-overlay.pk-tool-settings-overlay {
-  background: color-mix(in srgb, var(--text) 26%, transparent);
+  background: light-dark(#4c1d112e, #10060280);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
@@ -14,16 +8,15 @@ html[data-appearance-layout="glass"] .pk-dialog-overlay.pk-tool-settings-overlay
 html[data-appearance-layout="glass"] .pk-dialog-content.pk-tool-settings {
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
-  background:
-    linear-gradient(155deg, color-mix(in srgb, #fff 16%, transparent), transparent 46%),
-    var(--glass-surface-strong);
+  background: var(--paper-overlay);
   box-shadow: 0 24px 64px rgba(15, 23, 36, 0.28), inset 0 1px 0 var(--glass-border);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
 html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
-  color: var(--text);
+  font-family: var(--serif);
+  color: var(--accent);
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-semibold);
   letter-spacing: -0.01em;
@@ -46,7 +39,7 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group + .pk-set-g
 
 html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group-title {
   margin: 0;
-  color: var(--text-3);
+  color: var(--gold);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-semibold);
   letter-spacing: 0.06em;
@@ -98,7 +91,7 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch {
 
 html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch[data-state="checked"] {
   border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  background: var(--accent);
+  background: var(--seal);
 }
 
 html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch-thumb {

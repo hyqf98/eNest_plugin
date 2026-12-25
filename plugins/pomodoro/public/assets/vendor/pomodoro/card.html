@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>番茄钟</title>
+  <link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <button type="button" aria-label="打开番茄钟" aria-describedby="content error">
+    <span id="content">
+      <span class="summary">
+        <span class="head">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="14" r="8"/>
+            <path d="M10 2h4m-2 0v4m5.6 2.3L20 6m-8 8 3-3"/>
+          </svg>
+          <strong>番茄钟</strong>
+          <span id="state"></span>
+        </span>
+        <span id="status">正在加载番茄钟…</span>
+        <span id="details" hidden>
+          <span class="timer"><span id="time" role="timer"></span><span id="cycle"></span></span>
+          <span class="totals">
+            <span>今日专注 <strong id="count"></strong> 次</span>
+            <span><strong id="minutes"></strong> 分钟</span>
+          </span>
+        </span>
+      </span>
+      <svg class="dial" viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="45"/>
+        <circle id="arc" cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)" stroke-linecap="round"/>
+        <circle class="ticks" cx="50" cy="50" r="36" pathLength="60" stroke-dasharray=".55 4.45"/>
+        <g stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          <g class="tomato">
+            <path class="fruit" d="M50 40c12-6 22 1 20 14-2 12-11 16-20 14-9 2-18-2-20-14-2-13 8-20 20-14Z"/>
+            <path d="M38 54c0-3 1-5 3-6M50 40c0-5 2-8 5-10M42 36l8 4 8-4m-15 9 7-5 7 5"/>
+          </g>
+          <path class="cup" d="M33 45h30v7c0 9-6 15-15 15s-15-6-15-15Zm30 2h3a6 6 0 0 1 0 12h-4M42 38c3-3-3-5 0-8m11 8c3-3-3-5 0-8"/>
+        </g>
+      </svg>
+    </span>
+    <span class="error" id="error" role="status"></span>
+  </button>
+  <script src="card.js"></script>
+</body>
+</html>

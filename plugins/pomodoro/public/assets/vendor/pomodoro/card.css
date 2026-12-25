@@ -1,0 +1,106 @@
+/* 宿主负责卡片底色和轮廓。加载主题前按系统明暗配色，字体和缩放随面板更新。 */
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#242732, #f4f5f8);
+  --text-2: light-dark(#545966, #c1c6d0);
+  --accent: light-dark(#2362bc, #81b9fa);
+  --ok: light-dark(#148160, #67d4ac);
+  --danger: light-dark(#b53437, #ff998e);
+  font: calc(13px * var(--font-scale, 1))/1.45 var(--font-body, system-ui), sans-serif;
+}
+:root[data-enest-theme='light'] { color-scheme: light; }
+:root[data-enest-theme='dark'] { color-scheme: dark; }
+html, body { margin: 0; overflow: hidden; background: transparent; }
+[hidden] { display: none !important; }
+button {
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 108px;
+  padding: 12px;
+  border: 0;
+  border-radius: min(14px, var(--appearance-card-radius, 14px));
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+button:active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; }
+.head strong { font: 600 1.02rem/1.35 var(--font-heading, var(--font-body, system-ui)), sans-serif; }
+.icon { width: 1.28rem; height: 1.28rem; color: var(--accent); }
+#status { display: block; margin-top: 12px; color: var(--text-2); }
+.error { display: block; color: var(--danger); font-size: .92rem; }
+.error:not(:empty) { margin-top: 8px; }
+
+/* 并排时表盘跟倒计时同排。单张卡片占满一行时，表盘用足右侧高度。 */
+#content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 6px;
+}
+.summary, #details { display: contents; }
+.head, #status, .totals { grid-column: 1 / -1; }
+.timer { grid-area: 2 / 1; }
+.dial { grid-area: 2 / 2; width: clamp(42px, 24vw, 51px); }
+#state, #cycle, .totals { color: var(--text-2); font-size: .89rem; }
+#state:empty, #cycle:empty { display: none; }
+#state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.timer, .totals { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 9px; }
+.timer { flex-direction: column; }
+#time {
+  font: 600 min(2.22rem, 16vw)/1.1 var(--font-heading, var(--font-body, system-ui)), sans-serif;
+  letter-spacing: -.035em;
+}
+.totals strong { color: var(--text); font-size: .97rem; font-weight: 600; }
+.totals span { white-space: nowrap; }
+@media (min-width: 310px) {
+  .head, .totals { grid-column: 1; }
+  .timer { flex-direction: row; }
+  #time { font-size: 2.55rem; }
+  #state { margin-left: 6px; }
+  .dial { grid-row: 1 / 4; width: 6.3rem; margin-right: 5px; }
+  #state, #cycle, .totals { font-size: .95rem; }
+}
+
+/* 专注与休息共用剩余时间表盘，图案和颜色同时提示当前阶段。 */
+button { --phase: color-mix(in srgb, light-dark(#f25438, #ff836b) 82%, var(--danger)); }
+button:is([data-phase='break'], [data-phase='longBreak']) { --phase: var(--ok); }
+button[data-phase='focus'] .cup,
+button:not([data-phase='focus']) .tomato,
+#content:has(#details[hidden]) .dial { display: none; }
+.icon, .dial { color: var(--phase); }
+.track, #arc { stroke-width: 7; }
+.track { fill: currentColor; fill-opacity: .045; stroke-opacity: .16; }
+.ticks { stroke-width: 4; opacity: .5; }
+.tomato, .cup { stroke-width: 3.8; }
+.fruit { fill: currentColor; fill-opacity: .13; }
+button[data-status='running'] #state {
+  color: color-mix(in srgb, var(--phase) 69%, var(--text));
+  font-weight: 500;
+}
+button[data-status='running'] #state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--phase);
+}
+button[data-status='paused'] #state::before {
+  content: '';
+  width: 3px;
+  height: .72rem;
+  border-inline: 2px solid;
+}

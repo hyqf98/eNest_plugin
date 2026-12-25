@@ -36,12 +36,13 @@ const MonthGrid = forwardRef(function MonthGrid({ cells, head, today, selected, 
     <div ref={ref} className="grid-wrap">
       <div className="week-head">{head.map(({ day, name, weekend }) => <span key={day} data-weekend={weekend || undefined}>{name}</span>)}</div>
       <div className="grid" data-anim={slide || undefined} style={{ '--slide': `${slide * 12}px` }} {...gridHandlers}>
-        {cells.map(cell => (
+        {cells.map((cell, index) => (
           <button
             key={cell.key}
             type="button"
             className="day"
             data-outside={cell.outside || undefined}
+            data-weekend={(head[index % 7].weekend && cell.tag !== 'work') || undefined}
             data-today={cell.key === toKey(today) || undefined}
             data-selected={cell.key === toKey(selected) || undefined}
             aria-current={cell.key === toKey(today) ? 'date' : undefined}
@@ -140,6 +141,7 @@ export function App() {
     <div className="cal" data-mode={mode} data-surface={mode}>
       <header className="cal-header">
         <div className="cal-title">
+          <span className="cal-seal" aria-hidden="true">历</span>
           <button type="button" className="cal-year" aria-label="选择年份" aria-expanded={picker === 'year'}
             onClick={event => { setPickerAnchor(event.currentTarget); setPicker(picker === 'year' ? null : 'year') }}>
             {cursor.y}<span className="cal-unit">年</span>

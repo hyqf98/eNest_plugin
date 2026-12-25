@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>待办清单</title>
+  <link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <button type="button" aria-label="打开待办清单" aria-describedby="content error">
+    <span id="content">
+      <span class="head">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" fill-opacity=".1" stroke="none"/>
+          <path d="m4 7 2 2 3.6-4.2M13 7h7M4 15l2 2 3.6-4.2M13 15h7"/>
+        </svg>
+        <strong>待办</strong>
+        <span id="total"></span>
+        <span id="overdue"></span>
+      </span>
+      <span id="status">正在加载待办清单…</span>
+      <span id="details" hidden>
+        <span id="progress">今日完成 <strong id="count"></strong></span>
+        <span id="items"></span>
+        <span id="empty">
+          <span id="summary"></span>
+          <svg class="paper" viewBox="0 0 84 74" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" aria-hidden="true">
+            <path d="M19 20 9 23a5 5 0 0 0-3 6l10 34a5 5 0 0 0 6 3l16-5" opacity=".3"/>
+            <g transform="rotate(9 44 37)">
+              <rect x="22" y="9" width="43" height="54" rx="7" fill="currentColor" fill-opacity=".07"/>
+              <path d="M32 23h21M32 32h14M32 41h9"/>
+            </g>
+            <circle cx="62" cy="52" r="15" id="seal"/>
+            <path d="m55 52 5 5 9-10" id="check"/>
+          </svg>
+        </span>
+        <template id="item">
+          <span class="item">
+            <span class="name" dir="auto"></span>
+            <svg class="flag" viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="高优先级">
+              <path d="M3 14V2m0 0h10l-2 3 2 3H3"/>
+            </svg>
+            <span class="due"><span class="late">逾期 </span><span class="date"></span></span>
+          </span>
+        </template>
+      </span>
+    </span>
+    <span class="error" id="error" role="status"></span>
+  </button>
+  <script src="card.js"></script>
+</body>
+</html>

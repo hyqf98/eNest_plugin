@@ -31,16 +31,21 @@ html[data-appearance-layout="glass"] .wx-chip[aria-expanded="true"] {
 }
 html[data-appearance-layout="glass"] .wx-emoji { font-size: var(--glass-text-base); }
 html[data-appearance-layout="glass"] .wx-temp { font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .wx-name { color: var(--text-2); font-size: var(--glass-text-xs); }
+html[data-appearance-layout="glass"] .wx-name {
+  max-width: 8em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-size: var(--glass-text-xs);
+}
 
 html[data-appearance-layout="glass"] .wx-pop {
   width: 340px;
   padding: var(--glass-space-3);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
-  background:
-    linear-gradient(150deg, color-mix(in srgb, #fff 24%, transparent), transparent 48%),
-    var(--glass-surface-strong);
+  background: var(--paper-overlay);
   box-shadow: 0 18px 48px rgba(15, 23, 36, 0.22), inset 0 1px 0 var(--glass-border);
   backdrop-filter: var(--glass-blur-soft);
   -webkit-backdrop-filter: var(--glass-blur-soft);
@@ -103,7 +108,7 @@ html[data-appearance-layout="glass"] .wx-hour[data-now] { background: var(--glas
 html[data-appearance-layout="glass"] .wx-hour-label { color: var(--text-3); font-size: var(--glass-text-xs); }
 html[data-appearance-layout="glass"] .wx-hour-emoji { font-size: var(--glass-text-base); }
 html[data-appearance-layout="glass"] .wx-hour-temp { color: var(--text); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-medium); }
-html[data-appearance-layout="glass"] .wx-hour-pop { color: #3b82f6; font-size: var(--glass-text-xs); }
+html[data-appearance-layout="glass"] .wx-hour-pop { color: light-dark(#286799, #88c6f8); font-size: var(--glass-text-xs); }
 
 html[data-appearance-layout="glass"] .wx-days { gap: 2px; margin-top: var(--glass-space-1); }
 html[data-appearance-layout="glass"] .wx-day { gap: var(--glass-space-2); padding: var(--glass-space-1) var(--glass-space-2); border-radius: var(--glass-radius-2xs); font-size: var(--glass-text-sm); }

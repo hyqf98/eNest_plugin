@@ -15,10 +15,37 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'
 import { startHolidayRefresh } from './services/holidayRefresh.js'
+import { calendarCard } from './tray.mjs'
 import './ui/pk-ui.css'
 
-createRoot(document.getElementById('root')).render(createElement(App))
+// 托盘只读本地节日表和缓存。等用户打开日历后才启动桌面视图、天气与节假日联网刷新。
+const trayApi = window.enest || window.zapi
+let mounted = false
+function showCalendar() {
+  if (mounted) return
+  mounted = true
+  createRoot(document.getElementById('root')).render(createElement(App))
+  void startHolidayRefresh()
+}
 
-// 法定节假日联网刷新此前写好了却没人调用：下一年数据永远补不上，只能靠内置表（覆盖到 2027-10）。
-// 启动时先恢复上次缓存让今年数据立即生效，再按 12 小时间隔后台刷新。
-void startHolidayRefresh()
+if (trayApi?.launch?.getContext?.() !== 'command') showCalendar()
+else trayApi.onEnter?.(showCalendar)
+
+if (trayApi?.tray?.onCardQuery) {
+  let snapshot = null
+  trayApi.tray.onCardQuery(async ({ reqId }) => {
+    const data = snapshot
+    snapshot = null
+    await trayApi.tray.respondCard(reqId, data)
+  })
+  trayApi.launch?.registerHandlers?.({
+    prepareView: showCalendar,
+    async command(request) {
+      if (request.code !== 'tray.card') throw new Error('不支持的功能')
+      const data = await calendarCard(trayApi.storage)
+      request.signal.throwIfAborted()
+      snapshot = data
+      return { type: 'done' }
+    },
+  }).catch(() => {})
+}

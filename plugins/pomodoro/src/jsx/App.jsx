@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { createPomodoroController } from '../timer/pomodoro.js'
+import { pomodoroCard } from '../tray.mjs'
 import { DURATION_PRESETS, SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
@@ -21,6 +22,30 @@ function durationPlan(settings) {
   const preset = String(settings.preset ?? DEFAULTS.preset)
   const durations = /^\d+,\d+$/.test(preset) ? preset.split(',') : [settings.focusMin, settings.breakMin]
   return { focusMin: Number(durations[0]), breakMin: Number(durations[1]) }
+}
+
+// 启动命令只负责唤起。卡片在设置就绪后读取下一轮时长，已启动的计时沿用原计划。
+function registerTrayCard(kit) {
+  if (!api?.tray?.onCardQuery) return
+  const offQuery = api.tray.onCardQuery(async ({ reqId }) => {
+    let data = null
+    try {
+      await kit.ready
+      const snapshot = await timer.get()
+      const idleMinutes = durationPlan(kit.settings).focusMin || DEFAULTS.focusMin
+      data = pomodoroCard(snapshot, Date.now(), idleMinutes)
+    } catch {
+      // 读取失败时返回空状态，卡片仍可打开插件。
+    }
+    await api.tray.respondCard(reqId, data)
+  })
+  api.launch?.registerHandlers?.({
+    async command(request) {
+      if (request.code === 'tray.card') return { type: 'done' }
+      throw new Error('不支持的功能')
+    },
+  }).catch(() => {})
+  return offQuery
 }
 
 export function App() {
@@ -184,6 +209,7 @@ export function App() {
       },
     })
     kitRef.current = kit
+    const offTray = registerTrayCard(kit)
     // 设置变化仅更新待启参数；运行中的计时归 deadlineTasks，按启动时快照走完本阶段
     const offSettings = kit.onSettings(next => setSettings({ ...next }))
     const offChange = timer.onChange(setSnapshot, error => kit.toast(error.message, 'error'))
@@ -219,6 +245,7 @@ export function App() {
     })
     const offClose = api?.onBeforeClose?.(async () => { await initialized; await timer.flush() })
     return () => {
+      offTray?.()
       offChange?.()
       offSettings()
       offKey()

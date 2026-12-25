@@ -33,9 +33,26 @@
         "db",
         "todo清单"
       ]
+    },
+    {
+      "code": "tray.card",
+      "title": "托盘卡片",
+      "explain": "在托盘面板里打开待办清单",
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
   "contributes": {
+    "trayCards": [
+      {
+        "id": "today",
+        "title": "待办",
+        "titles": { "en-US": "Todos" },
+        "file": "assets/vendor/todos/card.html",
+        "width": "half",
+        "code": "tray.card"
+      }
+    ],
     "homeCards": [
       {
         "id": "todos-card",

@@ -1,6 +1,6 @@
 /**
  * 小组件皮肤 —— 三种可切换的紧凑卡：今日 / 倒计时 / 迷你月历。
- * 放在 shell 布局左上（黄历栏顶部），quick 布局不显示。
+ * 放在 shell 布局右上（黄历栏顶部），quick 布局不显示。
  */
 import { dayInfo, collectFestivals, upcomingHolidays, monthCells, weekHead, todayKey, toKey, WEEKDAY_NAMES } from '../core/index.js'
 import { ArrowUp, ArrowDown } from './icons.jsx'
@@ -20,13 +20,13 @@ function TodayCard() {
       <div className="wg-today">
         <span className="wg-day">{info.d}</span>
         <div className="wg-today-side">
-          <span className="wg-weekday">{WEEKDAY_NAMES[info.weekday]}</span>
+          <span className="wg-weekday">今天 · 星期{WEEKDAY_NAMES[info.weekday]}</span>
           <span className="wg-lunar">{info.lunar.month}{info.lunar.day}</span>
         </div>
       </div>
       <div className="wg-meta">{info.ganzhi.year}年 · {info.zodiac}年 · {info.ganzhi.day}日</div>
       {festivals.length > 0 && (
-        <div className="wg-chips">{festivals.slice(0, 3).map(item => <span key={item.name} className={`chip chip-${item.type}`}>{item.short}</span>)}</div>
+        <div className="wg-chips">{festivals.slice(0, 3).map(item => <span key={item.name} className={`chip chip-${item.type === 'legal' ? 'rest' : item.type}`}>{item.short}</span>)}</div>
       )}
     </>
   )
@@ -39,7 +39,7 @@ function CountdownCard() {
   const [next, after] = list
   return (
     <>
-      <div className="wg-cd-label">下一个假期</div>
+      <div className="wg-cd-label">{next.today ? '假期中' : '下一个假期'}</div>
       <div className="wg-cd-main">
         <strong>{next.name}</strong>
         <span className="wg-cd-days">{next.today ? '就是今天' : next.daysUntil === 1 ? '明天' : `还有 ${next.daysUntil} 天`}</span>
@@ -56,6 +56,7 @@ function MiniMonthCard() {
   const head = weekHead(0)
   return (
     <div className="wg-mini">
+      <div className="wg-mini-title">{today.y} 年 {today.m} 月</div>
       <div className="wg-mini-head">{head.map(({ day, name }) => <span key={day}>{name}</span>)}</div>
       <div className="wg-mini-grid">
         {cells.map(cell => (

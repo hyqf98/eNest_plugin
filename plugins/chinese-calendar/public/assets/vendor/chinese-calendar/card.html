@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中国日历</title>
+  <link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <button type="button" aria-label="打开中国日历" aria-describedby="content error">
+    <span id="content">
+      <span class="status" id="status">正在加载中国日历…</span>
+      <span id="details" hidden>
+        <span class="today">
+          <span class="day-mark">
+            <span aria-hidden="true" class="seal">历</span>
+            <strong id="day"></strong>
+          </span>
+          <span class="date">
+            <span class="lunar-line"><strong id="lunar"></strong><span id="weekday"></span></span>
+            <span class="date-notes"><span id="meta"></span><span id="festivals"></span></span>
+          </span>
+        </span>
+        <span id="holidays">
+          <span class="holiday"><strong id="next"></strong><span id="schedule"></span></span>
+          <strong id="until"></strong>
+        </span>
+      </span>
+    </span>
+    <span class="error" id="error" role="status"></span>
+  </button>
+  <script src="card.js"></script>
+</body>
+</html>

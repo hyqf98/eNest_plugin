@@ -7,6 +7,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, MoreMenu, Dialog, DialogContent, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
 import { registerTodosMcp } from '../js/mcp.mjs'
+import { todoCard } from '../tray.mjs'
 
 const KEY = 'todos_v2'
 const LABELS = { all: '全部', today: '今天', important: '重要', done: '已完成', archived: '归档' }
@@ -779,6 +780,26 @@ export function App() {
     if (!ready) return
     // 数据就绪后注册一次、不等页面可见（MCP 冷启动页面是隐藏的）；宿主不支持或握手失败静默降级
     registerTodosMcp(mcpApiRef.current).catch(() => {})
+  }, [ready])
+
+  useEffect(() => {
+    if (!ready) return
+    // 托盘卡片：数据就绪后再登记，取内容时拿到的就是界面正在用的任务列表。
+    // 宿主唤起插件只是为了让它跑起来（原因是 launcher），处理器只按功能码应答。
+    const trayApi = api
+    if (!trayApi?.tray?.onCardQuery) return
+    const offQuery = trayApi.tray.onCardQuery(async ({ reqId }) => {
+      await initializedRef.current
+      const data = todoCard(stateRef.current.tasks)
+      await trayApi.tray.respondCard(reqId, data)
+    })
+    trayApi.launch?.registerHandlers?.({
+      async command(request) {
+        if (request.code === 'tray.card') return { type: 'done' }
+        throw new Error('不支持的功能')
+      },
+    }).catch(() => {})
+    return offQuery
   }, [ready])
 
   const importTasks = async () => {

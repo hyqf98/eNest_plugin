@@ -1,122 +1,108 @@
-/*
- * grid.css — 万年历玻璃层分片。
- * 日历主卡：卡片材质、星期表头、日期格与休班角标。
- */
-
-/* ── 两张卡：日历主卡 + 黄历卡，同高、同圆角 ───────────────── */
-
+/* 月历纸面，表头和日期共用列距。字号由六周实际可用空间决定。 */
 html[data-appearance-layout="glass"] .cal-body {
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 30%);
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 30%, 410px);
   gap: var(--glass-frame-gap);
   padding: 0;
 }
 
-html[data-appearance-layout="glass"] .cal-main {
-  padding: var(--glass-space-4) var(--glass-space-5);
+html[data-appearance-layout="glass"] :is(.cal-main, .almanac, .dock) {
   border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
-    var(--glass-surface-1);
+  border-radius: var(--glass-radius-lg);
+  background: var(--paper);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
 }
 
-/* ── 星期表头 ─────────────────────────────────────────────── */
+html[data-appearance-layout="glass"] .cal-main {
+  --column-gap: clamp(2px, .45vw, 8px);
+  padding: clamp(8px, 1.4vw, 20px);
+}
 
 html[data-appearance-layout="glass"] .week-head {
-  gap: var(--glass-space-2);
-  padding: 0 0 var(--glass-space-3);
+  gap: var(--column-gap);
+  padding: 7px 0;
+  margin-bottom: clamp(4px, 1vh, 10px);
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--gold) 7%, transparent);
+  border-radius: var(--glass-radius-sm);
 }
 
 html[data-appearance-layout="glass"] .week-head span {
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  letter-spacing: 0.06em;
+  color: inherit;
+  font: bold var(--glass-text-base)/1.4 var(--serif);
 }
 
-html[data-appearance-layout="glass"] .week-head span[data-weekend] { color: var(--glass-accent-ink); }
+html[data-appearance-layout="glass"] .week-head span[data-weekend],
+html[data-appearance-layout="glass"] .day[data-weekend] .day-num {
+  color: var(--accent);
+}
 
-/* ── 月网格：日期格是核心 ──────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .grid { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .grid {
+  container-type: size;
+  gap: clamp(2px, .65vh, 8px) var(--column-gap);
+}
 
 html[data-appearance-layout="glass"] .day {
-  gap: 2px;
-  /* 顶部留一档给休/班角标，内容整体垂直居中，格子上下留白才对称。 */
-  justify-content: center;
-  padding: 10px 3px 2px;
-  border-radius: var(--glass-radius-xs);
-  transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+  gap: clamp(0px, .65cqh, 5px);
+  padding: 2px;
+  border-radius: clamp(7px, 1.4cqw, 14px);
+  transition: background 140ms ease, border-color 140ms ease;
 }
 
-html[data-appearance-layout="glass"] .day:hover {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  box-shadow: inset 0 0 0 1px var(--glass-line);
-}
+html[data-appearance-layout="glass"] .day:hover { background: var(--glass-row-hover); }
+html[data-appearance-layout="glass"] .day[data-outside]:not([data-selected], [data-today]) { opacity: .46; }
+html[data-appearance-layout="glass"] .day:is([data-selected], [data-today]) { opacity: 1; }
 
-html[data-appearance-layout="glass"] .day:active:not(:disabled) { transform: scale(0.95); }
-
-html[data-appearance-layout="glass"] .day[data-outside] { opacity: 0.5; }
-
-/* 今天：强调色实心圆加白字。 */
-html[data-appearance-layout="glass"] .day[data-today] .day-num {
-  color: var(--accent-contrast, #fff);
-  background: var(--accent);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-/* 选中：浅强调底 + 细描边。格子只有 49px 高，描边画在格子外沿，不占内容空间。 */
+/* 选中日用细框和淡红底，今天用朱砂实心圆。两种状态可以同时出现。 */
 html[data-appearance-layout="glass"] .day[data-selected] {
-  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 32%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--glass-row-selected);
 }
 
-html[data-appearance-layout="glass"] .day[data-selected][data-today] { background: transparent; }
-
-/* 今天的圆标和选中描边撞在一起：圆标外再套一圈同色细环，两者连成一体。 */
-html[data-appearance-layout="glass"] .day[data-selected][data-today] .day-num {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px color-mix(in srgb, var(--accent) 48%, transparent),
-    0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-/* 日期数字 15px：比农历的 10px 高两级，主次一眼分开。 */
 html[data-appearance-layout="glass"] .day-num {
-  width: 30px;
-  height: 30px;
+  --size: clamp(22px, min(7.7cqh, 7cqw), 38px);
+  width: var(--size);
+  height: var(--size);
   color: var(--text);
-  font-family: var(--ui);
-  font-size: var(--glass-text-md);
-  font-weight: var(--glass-weight-semibold);
+  font: 600 clamp(14px, min(4.7cqh, 4.2cqw), 24px)/1 var(--ui);
   font-variant-numeric: tabular-nums;
 }
 
-/* 农历与节日：10px 次要色，不抢主日期。 */
-html[data-appearance-layout="glass"] .day-sub {
-  max-width: calc(100% - 6px);
-  color: var(--text-3);
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-regular);
-  line-height: 1.35;
+html[data-appearance-layout="glass"] .day[data-today] .day-num {
+  color: #fff6de;
+  background: var(--seal);
+  box-shadow: 0 2px 7px #9921132e;
 }
 
-html[data-appearance-layout="glass"] .day-sub[data-kind="legal"] { color: var(--ok); font-weight: var(--glass-weight-medium); }
-html[data-appearance-layout="glass"] .day-sub:is([data-kind="lunar"], [data-kind="term"]) { color: var(--glass-accent-ink); font-weight: var(--glass-weight-medium); }
-html[data-appearance-layout="glass"] .day-sub:is([data-kind="solar"], [data-kind="international"]) { color: var(--text-2); font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] .day-sub {
+  max-width: 100%;
+  color: var(--text-3);
+  line-height: 1.3;
+  font-size: clamp(10px, min(3.35cqh, 2.65cqw), var(--glass-text-base));
+}
 
-/* 休/班角标：右上角的迷你胶囊。 */
+html[data-appearance-layout="glass"] .day-sub[data-kind] { font-weight: 600; }
+html[data-appearance-layout="glass"] .day-sub[data-kind="legal"] { color: var(--ok); }
+html[data-appearance-layout="glass"] .day-sub[data-kind="lunar"] { color: var(--accent); }
+html[data-appearance-layout="glass"] .day-sub[data-kind="term"] { color: var(--gold); }
+html[data-appearance-layout="glass"] .day-sub:is([data-kind="solar"], [data-kind="international"]) { color: var(--text-2); }
+
+/* 休班印记在日期右上角，窄格子收掉底色和内边距。 */
 html[data-appearance-layout="glass"] .tag {
-  top: 4px;
-  right: 5px;
-  padding: 1px 4px;
+  top: 3px;
+  right: 3px;
+  padding: 1px 3px;
   border-radius: var(--glass-radius-3xs);
   font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-semibold);
   line-height: 1.4;
 }
+html[data-appearance-layout="glass"] .tag[data-kind] { background: color-mix(in srgb, currentColor 11%, transparent); }
+html[data-appearance-layout="glass"] .tag[data-kind="rest"] { color: var(--ok); }
+html[data-appearance-layout="glass"] .tag[data-kind="work"] { color: var(--danger); }
 
-html[data-appearance-layout="glass"] .tag[data-kind="rest"] { background: var(--ok); }
-html[data-appearance-layout="glass"] .tag[data-kind="work"] { background: var(--danger); }
+@container (width < 585px) {
+  html[data-appearance-layout="glass"] .tag[data-kind] { background: none; top: 1px; right: 1px; padding: 0; font-size: 10px; }
+  html[data-appearance-layout="glass"] .day:has(.tag) .day-num { margin-right: 4px; }
+}
+@container (height < 305px) {
+  html[data-appearance-layout="glass"] .day { gap: 0; padding-block: 0; }
+}

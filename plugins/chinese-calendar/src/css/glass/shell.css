@@ -7,25 +7,38 @@
 
 html[data-appearance-layout="glass"] .cal {
   gap: var(--glass-frame-gap);
-  padding: var(--glass-frame-inset);
-  padding-top: 0;
+  padding: 0 var(--glass-frame-inset) var(--glass-frame-inset);
+  grid-template-rows: auto minmax(0, 1fr);
   background: transparent;
 }
 
 /* 顶栏：贴着卡片上沿的一条工具行，本身不是卡，和下面的两张卡左对齐。 */
 html[data-appearance-layout="glass"] .cal-header {
-  padding: var(--glass-space-3) var(--glass-space-4) 0;
+  padding: var(--glass-space-3) var(--glass-space-1) 0;
   gap: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .cal-title { gap: var(--glass-space-2); }
+html[data-appearance-layout="glass"] .cal-title { gap: var(--glass-space-1); flex-wrap: wrap; }
+
+html[data-appearance-layout="glass"] .cal-seal {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 3px;
+  color: #fff3da;
+  border-radius: 7px;
+  background: var(--seal);
+  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px #ffdc99b0;
+  font: bold 21px/1 var(--serif);
+}
 
 html[data-appearance-layout="glass"] .cal-year,
 html[data-appearance-layout="glass"] .cal-month {
   padding: 3px var(--glass-space-2);
   border-radius: var(--glass-control-radius-sm);
   color: var(--text);
-  font-size: var(--glass-text-lg);
+  font-size: calc(var(--glass-text-lg) + 3px);
   font-weight: var(--glass-weight-bold);
   letter-spacing: -0.01em;
   transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
@@ -43,8 +56,7 @@ html[data-appearance-layout="glass"] .cal-unit {
   font-weight: var(--glass-weight-medium);
 }
 
-/* 月份标题单独一行更清楚：年份 20px、月份 15px 半粗，两者拉开层级。 */
-html[data-appearance-layout="glass"] .cal-month { font-size: var(--glass-text-md); }
+html[data-appearance-layout="glass"] .cal-month { color: var(--accent); }
 
 html[data-appearance-layout="glass"] .cal-diff {
   height: 22px;
@@ -57,7 +69,7 @@ html[data-appearance-layout="glass"] .cal-diff {
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
 }
 
-/* ── 顶栏工具组：装进一条玻璃胶囊 ─────────────────────────── */
+/* 顶栏工具组与纸面同色，用朱砂色突出回到今天的操作。 */
 
 html[data-appearance-layout="glass"] .cal-nav {
   flex-wrap: nowrap;
@@ -65,8 +77,8 @@ html[data-appearance-layout="glass"] .cal-nav {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  border-radius: var(--glass-radius-md);
+  background: var(--paper);
   box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
   backdrop-filter: var(--glass-blur-soft);
   -webkit-backdrop-filter: var(--glass-blur-soft);
@@ -80,7 +92,7 @@ html[data-appearance-layout="glass"] .icon-btn {
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .icon-btn:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 66%, transparent); }
+html[data-appearance-layout="glass"] .icon-btn:hover { color: var(--accent); background: var(--glass-row-hover); }
 html[data-appearance-layout="glass"] .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 html[data-appearance-layout="glass"] .icon-btn:disabled { opacity: 0.4; cursor: default; }
 
@@ -97,16 +109,16 @@ html[data-appearance-layout="glass"] .today-btn {
   /* 和两侧 30px 的图标按钮同高，整条工具组等高 */
   min-height: var(--glass-control-md);
   padding: 0 var(--glass-space-3);
-  color: var(--text);
+  color: #fff4df;
   border: 1px solid transparent;
   border-radius: var(--glass-radius-xs);
-  background: transparent;
+  background: var(--seal);
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
   transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .today-btn:hover { background: color-mix(in srgb, var(--surface) 66%, transparent); }
+html[data-appearance-layout="glass"] .today-btn:hover { background: color-mix(in srgb, var(--seal) 88%, #651306); }
 html[data-appearance-layout="glass"] .today-btn:active:not(:disabled) { transform: scale(0.96); }
 
 html[data-appearance-layout="glass"] .nav-sep {

@@ -9,9 +9,7 @@ html[data-appearance-layout="glass"] :is(.picker-pop, .fp, .dhc) {
   padding: var(--glass-space-3);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
-  background:
-    linear-gradient(150deg, color-mix(in srgb, #fff 24%, transparent), transparent 48%),
-    var(--glass-surface-strong);
+  background: var(--paper-overlay);
   /* 投影颜色不能取 --text：深色主题下它是浅色，会变成白雾。 */
   box-shadow: 0 18px 48px rgba(15, 23, 36, 0.22), inset 0 1px 0 var(--glass-border);
   backdrop-filter: var(--glass-blur-soft);
@@ -45,13 +43,13 @@ html[data-appearance-layout="glass"] .picker-hint { margin-top: var(--glass-spac
 
 /* 节日倒数面板 */
 html[data-appearance-layout="glass"] .cd { width: min(360px, calc(100vw - 16px)); }
-html[data-appearance-layout="glass"] .cd-head { padding: var(--glass-space-2) var(--glass-space-3) var(--glass-space-1); }
-html[data-appearance-layout="glass"] .cd-head .al-sub { margin: 0; }
+html[data-appearance-layout="glass"] .cd-head { padding: 4px 26px 10px 6px; border-bottom: 1px solid var(--glass-line); }
+html[data-appearance-layout="glass"] .cd-head .al-sub { margin: 0; font: bold var(--glass-text-md)/1.4 var(--serif); color: var(--accent); }
 html[data-appearance-layout="glass"] .cd-count { color: var(--text-3); font-size: var(--glass-text-xs); }
 html[data-appearance-layout="glass"] .cd-list { padding: 0 var(--glass-space-1) var(--glass-space-1); }
 html[data-appearance-layout="glass"] .cd-month {
   padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
-  color: var(--text-3);
+  color: var(--gold);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-semibold);
 }
@@ -68,11 +66,20 @@ html[data-appearance-layout="glass"] .cd-row:active:not(:disabled) { transform: 
 
 html[data-appearance-layout="glass"] .cd-name { color: var(--text); font-size: var(--glass-text-base); font-weight: var(--glass-weight-medium); }
 html[data-appearance-layout="glass"] .cd-row-legal .cd-name { color: var(--ok); }
-html[data-appearance-layout="glass"] :is(.cd-row-term, .cd-row-lunar) .cd-name { color: var(--glass-accent-ink); }
+html[data-appearance-layout="glass"] .cd-row-term .cd-name { color: var(--gold); }
+html[data-appearance-layout="glass"] .cd-row-lunar .cd-name { color: var(--accent); }
 html[data-appearance-layout="glass"] .cd-rest { padding: 0 5px; color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
 html[data-appearance-layout="glass"] .cd-date { color: var(--text-2); font-size: var(--glass-text-xs); }
 html[data-appearance-layout="glass"] .cd-until { min-width: 56px; color: var(--text-2); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-semibold); }
 html[data-appearance-layout="glass"] .cd-until-soon { color: var(--accent); }
+html[data-appearance-layout="glass"] .cd-more {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius-xs);
+  background: var(--glass-row-selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+html[data-appearance-layout="glass"] .cd-more:hover { border-color: var(--accent); }
 html[data-appearance-layout="glass"] .cd-empty { padding: var(--glass-space-4); color: var(--text-3); font-size: var(--glass-text-base); }
 
 html[data-appearance-layout="glass"] :is(.cd-close, .fp-close) {
@@ -102,7 +109,8 @@ html[data-appearance-layout="glass"] .fp-link:hover { background: var(--glass-ro
 /* 日期悬停卡 */
 html[data-appearance-layout="glass"] .dhc { width: 268px; }
 html[data-appearance-layout="glass"] .dhc[data-docked] { position: static; width: auto; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-html[data-appearance-layout="glass"] .dhc-day { color: var(--accent); font-size: var(--glass-text-xl); font-weight: var(--glass-weight-bold); }
+html[data-appearance-layout="glass"] .dhc-head { padding-bottom: 10px; border-bottom: 1px solid var(--glass-line); }
+html[data-appearance-layout="glass"] .dhc-day { color: var(--accent); font-size: 36px; font-weight: var(--glass-weight-bold); }
 html[data-appearance-layout="glass"] .dhc-full { color: var(--text-2); font-size: var(--glass-text-sm); }
 html[data-appearance-layout="glass"] .dhc-lunar { color: var(--text); font-size: var(--glass-text-md); font-weight: var(--glass-weight-bold); }
 html[data-appearance-layout="glass"] .dhc-gz { margin-top: var(--glass-space-1); color: var(--text-2); font-size: var(--glass-text-sm); }
@@ -127,5 +135,5 @@ html[data-appearance-layout="glass"] .dhc-tag {
   font-weight: var(--glass-weight-semibold);
 }
 html[data-appearance-layout="glass"] .dhc-foot { gap: var(--glass-space-1) var(--glass-space-2); margin-top: var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-xs); }
-html[data-appearance-layout="glass"] .dhc-term { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
+html[data-appearance-layout="glass"] .dhc-term { color: var(--gold); font-weight: var(--glass-weight-semibold); }
 html[data-appearance-layout="glass"] .dhc-hint { margin-top: var(--glass-space-1); color: var(--text-3); font-size: var(--glass-text-xs); }

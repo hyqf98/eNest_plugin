@@ -1,0 +1,107 @@
+/* 宿主负责卡片底色和轮廓。加载主题前按系统明暗配色，字体和缩放随面板更新。 */
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#242732, #f4f5f8);
+  --text-2: light-dark(#545966, #c1c6d0);
+  --accent: light-dark(#2362bc, #81b9fa);
+  --ok: light-dark(#148160, #67d4ac);
+  --danger: light-dark(#b53437, #ff998e);
+  font: calc(13px * var(--font-scale, 1))/1.45 var(--font-body, system-ui), sans-serif;
+}
+:root[data-enest-theme='light'] { color-scheme: light; }
+:root[data-enest-theme='dark'] { color-scheme: dark; }
+html, body { margin: 0; overflow: hidden; background: transparent; }
+[hidden] { display: none !important; }
+button {
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 108px;
+  padding: 12px;
+  border: 0;
+  border-radius: min(14px, var(--appearance-card-radius, 14px));
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+button:active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; }
+.head strong { font: 600 1.02rem/1.35 var(--font-heading, var(--font-body, system-ui)), sans-serif; }
+.icon { width: 1.28rem; height: 1.28rem; color: var(--accent); }
+#status { display: block; margin-top: 12px; color: var(--text-2); }
+.error { display: block; color: var(--danger); font-size: .92rem; }
+.error:not(:empty) { margin-top: 8px; }
+
+/* 并排时把统计压成两行，任务名和截止日共享余下宽度。 */
+#content {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+#details { display: contents; }
+#total { font: 650 1.55rem/1 var(--font-heading, var(--font-body, system-ui)), sans-serif; color: var(--accent); }
+#overdue, #progress, .due { font-size: .88rem; line-height: 1.3; color: var(--text-2); }
+#overdue { margin-left: auto; color: var(--danger); }
+#total:empty, #overdue:empty, #items:empty, .late { display: none; }
+#count { margin-left: 2px; font-weight: 600; color: var(--text); }
+button[data-complete='true'] :is(#count, #summary, .paper) { color: var(--ok); }
+#items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: .94rem;
+  line-height: 1.32;
+}
+.item { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.item::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-2) 45%, transparent);
+}
+.item[data-state='overdue']::before { background: var(--danger); }
+.item[data-state='due-today']::before { background: var(--accent); }
+.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flag { flex: none; width: .9rem; height: .9rem; color: var(--warning, var(--danger)); }
+.due { flex: none; margin-left: auto; }
+.item[data-state='overdue'] .due { color: var(--danger); }
+.item[data-state='due-today'] .due { color: var(--accent); }
+
+/* 有今日完成记录时保留实际件数，空清单沿用同一张纸和勾的图案。 */
+#empty { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
+#summary { font-weight: 500; }
+.paper { width: 3.8rem; color: var(--accent); }
+#seal { fill: currentColor; }
+#check { stroke: light-dark(white, #16212b); }
+
+/* 独占一行时统计放左边，清单和插图放右边。 */
+@media (min-width: 330px) {
+  #content:has(#details:not([hidden])) {
+    grid-template-columns: minmax(8rem, 30%) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .head { align-self: end; }
+  #content:has(#details:not([hidden]) #progress[hidden]) .head { grid-row: 1 / 3; align-self: center; }
+  #total { font-size: 2rem; }
+  #overdue { flex-basis: 100%; margin-top: 2px; }
+  #progress { grid-column: 1; align-self: start; }
+  #progress, #overdue, .due { font-size: .92rem; }
+  #items, #empty {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-left: 12px;
+    border-left: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  }
+  #items { gap: 8px; font-size: 1rem; }
+  .item[data-state='overdue'] .late { display: inline; }
+  .paper { width: 4.8rem; margin-right: 10px; }
+}

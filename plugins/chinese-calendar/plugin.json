@@ -28,9 +28,25 @@
         "rili",
         "hl"
       ]
+    },
+    {
+      "code": "tray.card",
+      "title": "托盘卡片",
+      "explain": "在托盘面板里打开中国日历",
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
   "contributes": {
+    "trayCards": [
+      {
+        "id": "today",
+        "title": "中国日历",
+        "titles": { "en-US": "Chinese Calendar" },
+        "file": "assets/vendor/chinese-calendar/card.html",
+        "code": "tray.card"
+      }
+    ],
     "homeCards": [
       {
         "id": "today",
