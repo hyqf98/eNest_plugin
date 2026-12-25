@@ -57,6 +57,7 @@ html[data-appearance-layout="glass"] body {
 html[data-appearance-layout="glass"] #root {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   height: 100%;
 }
 

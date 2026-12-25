@@ -12,6 +12,7 @@ html[data-appearance-layout="glass"] body {
 html[data-appearance-layout="glass"] #root {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   background:
     linear-gradient(158deg, #ffffff, color-mix(in srgb, var(--bg, #f6f6f4) 70%, #ffffff) 46%, color-mix(in srgb, var(--bg, #f6f6f4) 62%, #ffffff));
 }
