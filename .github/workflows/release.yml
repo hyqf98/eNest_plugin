@@ -42,7 +42,10 @@ jobs:
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
           import { appendFileSync } from 'node:fs'
+          import { createRequire } from 'node:module'
           import { compareVersions } from './scripts/release-changes.mjs'
+          // 这段以 ES 模块运行（为了 import compareVersions），没有全局 require；读 JSON 走 createRequire。
+          const require = createRequire(import.meta.url)
           const ref = `refs/tags/${process.env.RELEASE_TAG}`
           if (process.env.RELEASE_TAG.startsWith('extensions-')) throw new Error('Workbench driver tags belong to release-workbench-extensions, not the primary plugin marketplace')
           execFileSync('git', ['check-ref-format', ref])
