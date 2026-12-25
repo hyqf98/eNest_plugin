@@ -1,0 +1,42 @@
+{
+  "name": "skill-manager",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5232 --strictPort",
+    "build": "node ../../scripts/build-plugin.mjs com.github.eNest.skill-manager",
+    "pack": "node ../../scripts/pack-plugin.mjs com.github.eNest.skill-manager",
+    "typecheck:backend": "tsc -p backend/tsconfig.json",
+    "prod": "node ../../scripts/build-plugin.mjs com.github.eNest.skill-manager"
+  },
+  "dependencies": {
+    "@enest/plugin-kit": "0.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "fflate": "^0.8.2",
+    "@radix-ui/react-checkbox": "^1.4.1",
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@radix-ui/react-dropdown-menu": "^2.2.1",
+    "@radix-ui/react-select": "^2.4.1",
+    "@radix-ui/react-switch": "^1.4.1",
+    "@radix-ui/react-tooltip": "^1.4.1",
+    "markdown-it": "^14.1.0",
+    "dompurify": "^3.2.4",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.2",
+    "@codemirror/language": "^6.10.8",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.2",
+    "@lezer/highlight": "^1.2.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.4",
+    "@types/node": "^22.20.3",
+    "typescript": "^5.9.3"
+  },
+  "enestBackend": {
+    "entry": "backend/index.ts",
+    "dependencies": []
+  }
+}

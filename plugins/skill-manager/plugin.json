@@ -1,0 +1,47 @@
+{
+  "id": "com.github.eNest.skill-manager",
+  "name": "技能管理",
+  "version": "0.0.1",
+  "description": "管理 AI 编程工具的技能：从魔搭、SkillHub、skills.sh 等来源发现并安装，集中存放到统一目录，给各工具建软链，中英对照阅读并直接编辑技能文件。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "default": "shell",
+    "layouts": ["shell"]
+  },
+  "category": "开发",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "window": {
+    "width": 960,
+    "height": 640,
+    "minWidth": 640,
+    "minHeight": 420
+  },
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "transparent",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": [
+      "skills",
+      "agent",
+      "开发",
+      "AI 工具"
+    ],
+    "readme": "assets/market/README.md",
+    "screenshots": [
+      "assets/market/screenshots/01-main.png"
+    ]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5232/"
+  },
+  "backend": {
+    "entry": "backend/index.cjs"
+  }
+}
