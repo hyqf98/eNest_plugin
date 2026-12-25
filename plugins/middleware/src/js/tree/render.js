@@ -1,11 +1,11 @@
 /**
  * render.js — 左侧连接树渲染：树头（＋新建）/ 搜索框 / 按 kinds 注册表顺序分组 / 连接项 / 右键与 ⋯ 菜单
  * 分组折叠状态存 store.ui.collapsedGroups；选中态跟随 store.activeTab。
- * 搜索框聚焦与选区在重绘后恢复（避免输入时丢焦点）。DOM id / data-* 由测试依赖，勿改。
+ * 搜索框常驻，搜索仅筛选列表。切换任务时只更新当前连接，保留树的焦点和滚动位置。
  * 只依赖 navigation.js（状态机），不反向依赖 compact.js，避免静态循环。
  */
 import { kindLabel, kindList, pathValue, presentationOf, driverCatalogIssue } from '@mw/kinds.js'
-import { emptyState } from '@mw/components.js'
+import { emptyState, searchField } from '@mw/components.js'
 import store from '@mw/store.js'
 import { activateWithPage } from '@mw/tabs.js'
 import { nav, isCompact } from './state.js'
@@ -14,82 +14,110 @@ import { closeNavigation } from './navigation.js'
 import { showConnectionMenu } from './menu.js'
 import { createTreeGroup, createTreeHeader, createTreeItem } from './templates.js'
 
-/** 刚被用户展开的分组 kind：下一次重绘给组内的连接行播一次 180ms 淡入上移，画完即清。
- *  放模块级是因为 renderTree() 重绘是一次全新调用，函数内的局部变量带不过去。 */
-let expandingGroup = null
+// store 更新连接时会替换对象，驱动刷新会替换清单。仅两者变化时重建树节点。
+let renderedTree
 
 export function renderTree() {
   const root = document.getElementById('tree')
   if (!root) return
-  const focused = document.activeElement?.id === 'connection-search'
-  const selection = focused ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null
   const installed = kindList()
-  const showSearch = !isCompact() && store.connections.some(connection => installed.some(driver => driver.kind === connection.kind))
-  const query = showSearch ? nav.searchText.trim().toLowerCase() : ''
-  root.innerHTML = ''
-
+  if (renderedTree?.root === root && renderedTree.installed === installed &&
+      renderedTree.connections.length === store.connections.length &&
+      renderedTree.connections.every((conn, index) => conn === store.connections[index])) {
+    renderedTree.select()
+    return
+  }
+  const focused = document.activeElement?.id === 'connection-search'
+  const groups = new Map(installed.map(driver => [driver.kind, []]))
+  for (const conn of store.connections) groups.get(conn.kind)?.push(conn)
+  const showSearch = store.connections.some(conn => groups.has(conn.kind))
+  if (!showSearch) nav.searchText = ''
   const { head, headAdd, search } = createTreeHeader(installed.length, nav.searchText)
   headAdd?.addEventListener('click', () => {
     import('@mw/connections.js').then(({ openConnectionDrawer }) => openConnectionDrawer())
   })
-  root.appendChild(head)
-  const updateSearch = event => {
+  const scroll = document.createElement('div')
+  scroll.className = 'tree-scroll'
+  root.replaceChildren(head)
+  if (showSearch) root.append(searchField(search))
+  root.append(scroll)
+  const items = new Map()
+  for (const [kind, conns] of groups) {
+    for (const conn of conns) {
+      const text = [conn.name, conn.env, conn.note, kind, kindLabel(kind)].join(' ').toLowerCase()
+      items.set(conn, { node: renderTreeItem(conn), text })
+    }
+  }
+  function select() {
+    for (const [conn, { node }] of items) {
+      const active = conn.id === store.activeTab
+      if (node.classList.contains('on') !== active) {
+        node.classList.toggle('on', active)
+        node.setAttribute('aria-current', String(active))
+      }
+    }
+  }
+  // 搜索时展开所有命中的分组，手动收起只在本次搜索生效。
+  const foldedMatches = new Set()
+  function filter() {
+    const query = nav.searchText.trim().toLowerCase()
+    const matches = document.createDocumentFragment()
+    for (const [kind, conns] of groups) {
+      const rows = conns.map(conn => items.get(conn)).filter(item => item.text.includes(query))
+      if (!rows.length) continue
+      let collapsed = query ? foldedMatches.has(kind) : store.ui.collapsedGroups?.includes(kind)
+      const { group, label } = createTreeGroup(kind, kindLabel(kind), rows.length, collapsed)
+      group.append(label)
+      const nodes = rows.map(row => row.node)
+      if (!collapsed) group.append(...nodes)
+      label.addEventListener('click', () => {
+        collapsed = !collapsed
+        if (query) {
+          if (collapsed) foldedMatches.add(kind)
+          else foldedMatches.delete(kind)
+        } else {
+          const list = store.ui.collapsedGroups ?? []
+          store.setUi('collapsedGroups', collapsed ? [...list, kind] : list.filter(k => k !== kind))
+        }
+        label.setAttribute('aria-expanded', String(!collapsed))
+        label.title = collapsed ? '展开分组' : '折叠分组'
+        if (collapsed) nodes.forEach(node => node.remove())
+        else group.append(...nodes)
+        group.classList.toggle('mw-tree-enter', !collapsed)
+      })
+      matches.append(group)
+    }
+    if (!matches.childElementCount) {
+      const issue = driverCatalogIssue()
+      const title = issue?.title ?? (query ? '没有匹配的连接' : installed.length ? '暂无连接' : '暂无可用驱动')
+      matches.append(emptyState(title))
+    }
+    scroll.replaceChildren(matches)
+    scroll.scrollTop = 0
+  }
+  function updateSearch(event) {
     if (event.isComposing || nav.searchText === search.value) return
     nav.searchText = search.value
-    renderTree()
+    foldedMatches.clear()
+    filter()
   }
   search.addEventListener('input', updateSearch)
   search.addEventListener('compositionend', updateSearch)
-  if (showSearch) root.append(search)
-
-  const scroll = document.createElement('div')
-  scroll.className = 'tree-scroll'
-
-  const groups = new Map(installed.map((d) => [d.kind, []]))
-  for (const conn of store.connections) {
-    groups.get(conn.kind)?.push(conn)
-  }
-
-  for (const kind of groups.keys()) {
-    const conns = (groups.get(kind) || []).filter(conn => `${conn.name} ${conn.env || ''} ${conn.note || ''} ${kind}`.toLowerCase().includes(query))
-    if (!conns.length) continue
-    const collapsed = store.ui.collapsedGroups?.includes(kind)
-    const { group, label } = createTreeGroup(kind, kindLabel(kind), conns.length, collapsed)
-    label.addEventListener('click', () => {
-      const list = store.ui.collapsedGroups ?? []
-      const willOpen = list.includes(kind)
-      store.setUi('collapsedGroups', willOpen ? list.filter((k) => k !== kind) : [...list, kind])
-      expandingGroup = willOpen ? kind : null
-      renderTree()
-      root.querySelector(`[data-connection-group="${CSS.escape(kind)}"]`)?.focus()
-    })
-    group.appendChild(label)
-
-    if (!collapsed) {
-      for (const conn of conns) {
-        const item = renderTreeItem(conn)
-        if (expandingGroup === kind) {
-          item.classList.add('mw-tree-enter')
-          // animationend 摘类；兜底一个定时器，减少动态效果下动画时长被压到 0.01ms 时事件不一定派发
-          item.addEventListener('animationend', () => item.classList.remove('mw-tree-enter'), { once: true })
-          setTimeout(() => item.classList.remove('mw-tree-enter'), 400)
-        }
-        group.appendChild(item)
-      }
+  search.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229) return
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      scroll.querySelector('[data-connection]')?.focus()
+    } else if (event.key === 'Escape' && search.value) {
+      event.preventDefault()
+      search.value = ''
+      updateSearch(event)
     }
-    scroll.appendChild(group)
-  }
-  expandingGroup = null
-
-  if (!scroll.childElementCount) {
-    const issue = driverCatalogIssue()
-    const title = issue?.title ?? (query ? '没有匹配的连接' : installed.length ? '暂无连接' : '暂无可用驱动')
-    scroll.append(emptyState(title))
-  }
-  root.appendChild(scroll)
-
+  })
+  renderedTree = { root, installed, connections: [...store.connections], select }
+  filter()
   bindTreeResize()
-  if (focused && showSearch) { search.focus(); search.setSelectionRange(...selection) }
+  if (focused && showSearch) search.focus()
 }
 
 function renderTreeItem(conn) {
@@ -102,8 +130,17 @@ function renderTreeItem(conn) {
   }
   item.addEventListener('click', open)
   item.addEventListener('keydown', event => {
-    if (event.target !== item || event.isComposing || !['Enter', ' '].includes(event.key)) return
-    event.preventDefault(); open()
+    if (event.target !== item || event.isComposing) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const rows = [...item.closest('.tree-scroll').querySelectorAll('[data-connection]')]
+      const index = rows.indexOf(item) + (event.key === 'ArrowUp' ? -1 : 1)
+      if (index < 0) document.getElementById('connection-search')?.focus()
+      else rows[index]?.focus()
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      open()
+    }
   })
   item.addEventListener('contextmenu', (e) => {
     e.preventDefault()

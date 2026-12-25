@@ -1,6 +1,6 @@
 /**
  * connectionLatency.js — 按会话键记录并展示最近一次请求延迟的内存表（setLatency / forgetLatency / 渲染节点）
- * 同一会话的指示器可以有多个（子导航右侧一个、状态栏右侧一个）：渲染节点带 data-session-key，
+ * 状态栏按会话显示最近一次请求耗时：渲染节点带 data-session-key，
  * 更新时按会话键刷新全部匹配的节点。
  */
 import { el, fmt } from './components.js'
@@ -28,12 +28,7 @@ export function connectionLatency(sessionKey) {
 export function setLatency(sessionKey, latency) {
   if (!Number.isFinite(latency)) return
   latencyBySession.set(sessionKey, latency)
-  let changed = false
-  for (const indicator of indicatorsOf(sessionKey)) {
-    if (indicator.hidden) changed = true // 从无到有：节点从 display:none 变成有宽度，会让标签条里的分段组变宽
-    renderLatency(indicator, latency)
-  }
-  if (changed) document.dispatchEvent(new CustomEvent('mw-latency-shown'))
+  for (const indicator of indicatorsOf(sessionKey)) renderLatency(indicator, latency)
 }
 
 export function forgetLatency(sessionKey) {

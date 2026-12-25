@@ -1,6 +1,6 @@
 /** 监控页：30s 轮询 overview（自动刷新默认关，用户开了才跑），指标卡从 metricsSpec 描述符渲染并带流体折线（最近 12 个采样）；采样存 api.session；quick 模式禁自动轮询 */
 import { fmt, chip, el, emptyState, escapeHtml, simpleGrid, fmtMetricValue, overviewNotes } from '@mw/components.js'
-import { sparkline } from '@mw/sparkline.js'
+import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 
 const POLL_MS = 30_000
@@ -16,6 +16,7 @@ function labelOf(specEntry, key) {
 }
 function fmtMetric(specMap, key, value) {
   const spec = specMap.get(key)
+  if (value == null || value === '') return '—'
   if (spec) return fmtMetricValue(spec, value)
   // 兜底：动态键猜单位
   if (typeof value === 'boolean') return value ? '是' : '否'
@@ -37,6 +38,7 @@ export default {
 
     let timer = null
     let destroyed = false
+    let pending = false
     let autoOn = false // quick 模式默认关
     let series = {} // key → number[]（最近 MAX_SAMPLES 个采样）
 
@@ -47,13 +49,15 @@ export default {
     const autoSwitch = el('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': '自动刷新', 'aria-checked': 'false', title: '每 30 秒自动采样一次', onclick: () => setAuto(!autoOn) })
     const autoWrap = el('div', { class: 'switch-row switch-row-flush' }, [autoSwitch, el('span', { class: 'sl' }, '自动刷新')])
 
+    const charts = createMetricCharts()
+    const refresh = el('button', { class: 'btn', onclick: () => sample(true) }, '立即刷新')
     const toolbar = el('div', { class: 'toolbar' }, [
       mode !== 'quick' ? autoWrap : null,
-      el('button', { class: 'btn', onclick: () => sample(true) }, '立即刷新'),
+      refresh, charts.controls,
       statusText
     ])
     const body = el('div', { class: 'mw-scroll-body' })
-    root.append(toolbar, loading, body)
+    root.append(toolbar, body)
 
     function setAuto(on) {
       if (destroyed) return
@@ -77,7 +81,7 @@ export default {
         series = (await api.session.get('monitor.series')) ?? {}
         if (series && typeof series === 'object' && !Array.isArray(series)) {
           for (const k of Object.keys(series)) {
-            if (!Array.isArray(series[k])) series[k] = []
+            series[k] = Array.isArray(series[k]) ? series[k].filter(Number.isFinite).slice(-MAX_SAMPLES) : []
           }
         } else series = {}
         const saved = await api.session.get('monitor.auto')
@@ -92,7 +96,9 @@ export default {
     }
 
     async function sample(manual) {
-      if (destroyed) return
+      if (destroyed || pending) return
+      pending = true
+      refresh.disabled = true
       if (loading.parentNode !== root) root.insertBefore(loading, body)
       try {
         const started = performance.now()
@@ -112,6 +118,8 @@ export default {
           }))
         } else api.toast(err?.message || String(err), 'error')
       } finally {
+        pending = false
+        refresh.disabled = false
         loading.remove()
       }
     }
@@ -120,6 +128,7 @@ export default {
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       const numeric = {}
       for (const [k, v] of Object.entries(metrics)) {
+        if (v == null || v === '') continue
         const n = Number(v)
         if (Number.isFinite(n)) numeric[k] = n
       }
@@ -144,6 +153,7 @@ export default {
       const previousDisclosure = body.querySelector('.mw-disclosure')
       const restoreDisclosureFocus = previousDisclosure?.contains(document.activeElement)
       body.innerHTML = ''
+      charts.reset()
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       // 指标描述：运行时 metricSpecs 优先（EMQX 探测后），缺省用 kinds 描述符 metricsSpec
       const specList = ov?.metricSpecs?.length ? ov.metricSpecs : (metricsSpecOf(conn?.kind) ?? [])
@@ -152,6 +162,12 @@ export default {
         // 描述符有声明：按声明顺序渲染（未出现在 metrics 的跳过）
         ? specList.map(s => [s.key, metrics[s.key]]).filter(([, v]) => v !== undefined)
         : Object.entries(metrics)
+      // 仅在当前没有数据时回显本页历史，切换图表只重新绘制采样。
+      if (!entries.length) {
+        for (const [key, values] of Object.entries(series)) {
+          if (values.length) entries.push([key, values.at(-1)])
+        }
+      }
       if (entries.length) {
         const grid = el('div', { class: 'metric-grid' })
         for (const [key, value] of entries) {
@@ -161,23 +177,9 @@ export default {
             el('div', { class: 'k', title: key }, labelOf(spec, key)),
             el('div', { class: 'v' }, fmtMetric(specMap, key, value))
           ])
-          const spark = sparkline(series[key] ?? [], { id: key.replace(/[^a-zA-Z0-9_-]/g, '') || 'k' })
-          if (spark) card.appendChild(el('div', { class: 'spark', 'aria-hidden': 'true', html: spark }))
-          grid.appendChild(card)
-        }
-        body.appendChild(grid)
-      } else if (Object.keys(series).length) {
-        // 实时指标为空但存在历史采样：按 series 出趋势卡
-        const grid = el('div', { class: 'metric-grid' })
-        for (const [key, values] of Object.entries(series)) {
-          if (!values.length) continue
-          const spec = specMap.get(key)
-          const card = el('div', { class: 'metric-card' }, [
-            el('div', { class: 'k', title: key }, labelOf(spec, key)),
-            el('div', { class: 'v' }, fmtMetric(specMap, key, values[values.length - 1]))
-          ])
-          const spark = sparkline(values, { id: key.replace(/[^a-zA-Z0-9_-]/g, '') || 'k' })
-          if (spark) card.appendChild(el('div', { class: 'spark', 'aria-hidden': 'true', html: spark }))
+          const spark = el('div', { class: 'spark', 'aria-hidden': 'true' })
+          charts.draw(spark, series[key] ?? [])
+          card.append(spark)
           grid.appendChild(card)
         }
         body.appendChild(grid)
@@ -186,7 +188,7 @@ export default {
       const brokers = Array.isArray(ov?.brokers) ? ov.brokers : []
       if (brokers.length) {
         const section = el('div', { class: 'broker-list' }, [
-          el('div', { class: 'broker-title' }, `Broker 状态（${brokers.length}）`)
+          el('div', { class: 'broker-title' }, ['Broker 状态（' + brokers.length + '）', brokerHealth(brokers)])
         ])
         const g = simpleGrid({
           columns: [
@@ -220,7 +222,7 @@ export default {
       }
     }
 
-    restore().then(() => { if (!autoOn && !body.childElementCount) sample(false) })
+    restore().then(() => { if (!autoOn && !Object.values(series).some(values => values.length)) sample(false) })
     this.__cleanup = () => {
       destroyed = true
       if (timer) { clearInterval(timer); timer = null }

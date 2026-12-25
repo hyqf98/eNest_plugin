@@ -12,7 +12,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 36px;
+  min-height: 32px;
+  transition: background-color var(--wb-feedback), color var(--wb-feedback);
   margin: 0 0 2px;
   padding: 6px 10px;
   border: 1px solid transparent;
@@ -26,15 +27,12 @@
 }
 .mw-settings-nav > button:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  background: var(--mw-row-hover);
 }
 .mw-settings-nav > button:is(.active, [aria-current="page"]) {
   color: var(--mw-accent-ink);
-  border-color: color-mix(in srgb, var(--mw-accent) 24%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
-    color-mix(in srgb, var(--mw-accent) 10%, var(--mw-glass-strong));
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--mw-accent) 10%, transparent);
+  background: var(--mw-row-selected);
+  box-shadow: inset 3px 0 var(--mw-accent);
   font-weight: var(--mw-weight-semibold);
 }
 /* 主题选择：卡片网格，每个主题一块大预览 + 名称。 */
@@ -54,11 +52,11 @@
   border: 1px solid var(--mw-glass-line);
   border-radius: var(--mw-radius-md);
   background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  box-shadow: none;
   color: var(--text-2);
   text-align: start;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 180ms ease;
+  transition: border-color var(--wb-feedback), background-color var(--wb-feedback);
 }
 .mw-settings-page .wb-theme-options > [data-paper-option]:hover {
   border-color: var(--mw-glass-line-strong);
@@ -67,7 +65,7 @@
 .mw-settings-page .wb-theme-options > [data-paper-option]:where([aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--mw-accent) 42%, transparent);
   background: color-mix(in srgb, var(--mw-accent) 8%, var(--mw-glass-strong));
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--mw-accent) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  box-shadow: none;
 }
 .mw-settings-page .wb-theme-options > [data-paper-option]::before {
   content: '';
@@ -78,7 +76,7 @@
   border-radius: var(--mw-radius-xs);
   background:
     radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--mw-accent) 26%, transparent), transparent 52%),
-    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--mw-ambient-b) 24%, transparent), transparent 58%),
+    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--mw-accent) 24%, transparent), transparent 58%),
     linear-gradient(155deg, color-mix(in srgb, var(--bg) 94%, #ffffff), var(--bg));
 }
 .mw-settings-page .wb-theme-options > [data-paper-option="paper"]::before { background: linear-gradient(155deg, #fffdf6 46%, #f7f3e8); }

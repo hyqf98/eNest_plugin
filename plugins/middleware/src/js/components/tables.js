@@ -1,6 +1,6 @@
 /**
  * tables.js — 通用表格渲染 simpleGrid + 描述符列 columnsFromSpec + sparkline
- * simpleGrid 返回 { root, update(rows, message), setSelected(key), getSelectedRow }；
+ * simpleGrid 返回 { root, update(rows, message), updateLive(rows), setSelected(key), getSelectedRow }；
  * 列 render 输出必须是已转义 HTML 或受控片段（直接 innerHTML 赋值）。
  */
 import { escapeHtml } from '@enest/plugin-kit/workbench'
@@ -15,13 +15,27 @@ export function simpleGrid({ columns, rowKey, onRowClick, onRowCtx, onRowDblClic
   let selectedKey = null
   function update(rows, message = emptyText) {
     current = rows
-    tbody.innerHTML = ''
+    tbody.replaceChildren()
     wrap.classList.toggle('is-empty', !rows.length)
     placeholderNode.hidden = Boolean(rows.length)
     if (!rows.length) {
       if (placeholderNode.firstElementChild.textContent !== message) placeholderNode.firstElementChild.textContent = message
       return
     }
+    prepend(rows)
+  }
+  // 实时监听只在队首增加消息并截断队尾。用已渲染的首行定位本批新增部分，
+  // 暂停时间过长导致整批淘汰时，回到普通的完整更新。
+  function updateLive(rows) {
+    const first = tbody.firstElementChild
+    const added = first ? rows.findIndex(row => String(rowKey(row)) === first.dataset.key) : -1
+    if (added < 0) return update(rows)
+    current = rows
+    while (tbody.childElementCount > rows.length - added) tbody.lastElementChild.remove()
+    if (added) prepend(rows.slice(0, added))
+  }
+  function prepend(rows) {
+    const fragment = document.createDocumentFragment()
     for (const row of rows) {
       const key = String(rowKey(row))
       const tr = el('tr', {
@@ -56,8 +70,9 @@ export function simpleGrid({ columns, rowKey, onRowClick, onRowCtx, onRowDblClic
         tr.append(el('td', { class: 'grid-actions' }, [el('span', { class: 'pk-row-actions' }, [more])]))
       }
       tr.dataset.key = key
-      tbody.appendChild(tr)
+      fragment.appendChild(tr)
     }
+    tbody.prepend(fragment)
   }
   function setSelected(key) {
     selectedKey = key
@@ -65,7 +80,7 @@ export function simpleGrid({ columns, rowKey, onRowClick, onRowCtx, onRowDblClic
   }
   function getSelectedRow() { return current.find(r => String(rowKey(r)) === selectedKey) ?? null }
   update([])
-  return { root: wrap, update, setSelected, getSelectedRow }
+  return { root: wrap, update, updateLive, setSelected, getSelectedRow }
 }
 
 /* —— 描述符列 → simpleGrid columns（schema 驱动页面的统一入口） ——

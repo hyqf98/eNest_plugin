@@ -3,7 +3,7 @@
  * 发消息表单 / 轨迹 / 折叠说明 / 弹窗 footer / 表单原子 / 右键菜单 / 输入建议 / 本地 toast
  * .env-staging / .env-prod 由 components.js envChip() 动态拼出；.wb-dialog* 来自 @enest/plugin-kit。
  */
-:root { --mw-control: 28px; }
+:root { --mw-control: 30px; }
 
 .toolbar, .filter-bar, .trace-search { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--mw-pad); }
 .mw-toolbar-end { justify-content: flex-end; }
@@ -72,7 +72,7 @@ table.grid tbody tr.dim td { opacity: .58; }
 .mw-scroll-body, .publish-form, .trace-wrap { flex: 1; min-block-size: 0; min-inline-size: 0; overflow: auto; overscroll-behavior: contain; }
 .mw-scroll-body, .publish-form { display: flex; flex-direction: column; }
 .mw-scroll-body > :not(.pk-empty-state) { flex: none; }
-.metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(153px, 100%), 1fr)); gap: 6px; padding: 4px var(--mw-pad) 8px; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(174px, 100%), 1fr)); gap: 6px; padding: 4px var(--mw-pad) 8px; }
 .metric-card { min-inline-size: 0; padding: 8px 10px; border: 1px solid var(--mw-rule); border-radius: 6px; background: var(--surface); }
 .metric-card .k { color: var(--text-2); font-size: .89em; overflow-wrap: anywhere; }
 .metric-card .v { margin-block-start: 2px; color: var(--text); font: 650 1.38em/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -178,8 +178,8 @@ body[data-mode='quick'] .msg-viewer { position: absolute; inset: 0; z-index: 5; 
 :is(.editor-status, .publish-status, .request-status, .mw-field-status)[data-state='error'] { color: var(--danger); }
 .empty-cap { margin: auto; display: grid; justify-items: center; gap: 6px; max-inline-size: 52ch; padding: 10px var(--mw-pad); color: var(--text-2); text-align: center; overflow-wrap: anywhere; }
 .loading-bar { flex: none; position: relative; block-size: 2px; overflow: hidden; background: var(--mw-selection); }
-.loading-bar::after { content: ''; position: absolute; inset: 0; inline-size: 34%; background: var(--accent); animation: mw-progress 1.1s ease-in-out infinite; }
-@keyframes mw-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.loading-bar::after { content: ''; position: absolute; inset: 0; inline-size: 34%; background: var(--mw-accent); animation: mw-progress var(--wb-feedback); }
+@keyframes mw-progress { from { opacity: 0; } to { opacity: 1; } }
 :root[data-anim='low'] .loading-bar::after { animation: none; }
 
 .ctxmenu, .mw-suggestions, #local-toast .toast-item { border: 1px solid var(--mw-rule); border-radius: var(--wb-card-radius, 10px); background: var(--surface); box-shadow: var(--mw-pop-shadow); }

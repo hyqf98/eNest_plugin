@@ -1,276 +1,121 @@
-/*
- * glass/navigation.css — 竖条卡与连接列卡（树）。
- * 由 glass.css 聚合，级联顺序不可调换。
- * 竖条和连接列是两张独立的玻璃卡，中间隔 10px 画布；竖条不再嵌在连接列里。
- */
-/* ── 玻璃材质（两张卡同一套，数值见 tokens.css） ───────────── */
+/* 工具轨与连接列共享顶部基线，连接树和设置导航占满各自的可滚动区域。 */
 #app .mw-frame > :is(.mw-rail, .mw-side) {
   border: 1px solid var(--mw-glass-border);
   border-radius: var(--mw-radius);
-  background:
-    var(--mw-glass-highlight),   /* 第一层：斜向反光 */
-    var(--mw-glass-1);           /* 第二层：46% 透的半透明白 */
-  box-shadow: var(--mw-glass-shadow), var(--mw-glass-inset), var(--mw-glass-edge);
-  backdrop-filter: blur(34px) saturate(190%);
-  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  background: var(--mw-glass-2);
+  box-shadow: var(--mw-glass-shadow);
 }
-
-/* ── 竖条卡 ───────────────────────────────────────────────── */
 #app .mw-frame > .mw-rail {
-  min-block-size: 0;
   min-inline-size: 0;
-  overflow: hidden;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  padding: 10px 4px 8px;
-  opacity: 1;
-  transition: opacity 220ms ease;
+  overflow: hidden auto;
+  gap: 6px;
+  padding: 6px;
+  background: var(--mw-glass-1);
 }
-/* 竖条按钮的几何（42×42、圆角 14）。这里只管尺寸，不放 color：
-   带 #app 的选择器特异性到 (1,3,0)，会把下面按状态写的 color（激活 #fff、悬停 --text）整个压掉。 */
-#app .mw-frame > .mw-rail .wb-toolrail-button {
-  width: 42px;
-  height: 42px;
-  min-inline-size: 42px;
-  min-block-size: 42px;
-  border-radius: 14px;
+#app .mw-rail #nav-connections { margin-block-end: 6px; }
+.mw-rail-spacer { flex: 1; }
+#app .mw-rail .wb-toolrail-button {
+  color: var(--text-2);
+  border-radius: var(--mw-radius-sm);
+  transition: color var(--wb-feedback), background-color var(--wb-feedback), transform var(--wb-feedback);
 }
-.mw-rail-spacer { flex: 1; min-block-size: 8px; }
+#app .mw-rail .wb-toolrail-button > svg { inline-size: 20px; block-size: 20px; }
+#app .mw-rail .wb-toolrail-button:hover { background: var(--mw-row-hover); color: var(--text); }
+#app .mw-rail .wb-toolrail-button:is(.active, [aria-pressed="true"], [aria-current="page"]) {
+  color: var(--mw-accent-ink);
+  background: var(--mw-row-selected);
+}
+#nav-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-/* ── 连接列卡 ─────────────────────────────────────────────── */
 #app .mw-frame > .mw-side {
   position: relative;
-  display: flex;
   flex-direction: column;
-  min-block-size: 0;
-  min-inline-size: 0;
   inline-size: auto;
+  margin: 0;
   overflow: hidden;
-  padding: 0;
-  opacity: 1;
-  transition: opacity 220ms ease;
+  transition: opacity var(--wb-feedback);
 }
-#app .mw-frame > .mw-side .mw-nav-panel {
-  display: flex;
-  flex: 1;
+#app .mw-side .mw-nav-panel {
   flex-direction: column;
-  min-block-size: 0;
-  min-inline-size: 0;
   border: 0;
 }
-/* 树的内部不撑开卡：窄列时行里的 chip / 锁 / ⋯ 在行内裁剪，不让卡横向溢出。
-   #tree 的宽度由连接列卡决定：plugin-kit 的外观桥给 .tree 写了 width: var(--tree-w, --workbench-sidebar)，
-   特异性 (0,3,0)，这里用 #app 压过去，否则 820 宽的窗口里树比卡宽 4px。 */
-#app .mw-frame > .mw-side .tree { inline-size: auto; width: auto; min-inline-size: 0; overflow: hidden; }
-#app .mw-frame > .mw-side .tree-scroll { min-inline-size: 0; overflow-x: hidden; }
-#app .mw-frame > .mw-side .tree-item { min-inline-size: 0; }
-/* 树头：标题 46 高，右侧 30×30 的新建钮 */
-.mw-side .tree-head { min-block-size: 46px; padding: 8px 8px 4px 14px; }
-.mw-side .tree-head strong,
-.mw-side .tree-head > span { font-size: 13px; font-weight: var(--mw-weight-semibold); }
-.mw-side .tree-head button {
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--mw-field-border);
-  border-radius: var(--mw-radius-xs);
-  background: var(--mw-field-bg);
-  color: var(--text-2);
-  box-shadow: var(--mw-field-shadow);
+/* 工作台外观桥会给 .tree 固定宽度，此处由可拖动的网格列决定。 */
+#app .mw-side .tree { inline-size: auto; overflow: hidden; }
+#app .tree-head { min-block-size: var(--mw-header-h); padding: 6px 8px 6px 14px; font-weight: 600; }
+#app .tree-head button {
+  inline-size: var(--mw-control);
+  block-size: var(--mw-control);
+  border-radius: var(--mw-radius-sm);
+  color: var(--mw-accent-ink);
+  transition: background-color var(--wb-feedback), transform var(--wb-feedback);
 }
-.mw-side .tree-head button:hover { background: var(--mw-field-bg-hover); color: var(--text); }
-/* 搜索框：34 高、圆角 10 */
-.connection-search {
-  min-height: 34px;
-  margin: 0 8px 8px;
-  inline-size: calc(100% - 16px);
-  padding: 0 11px;
-  border: 1px solid var(--mw-field-border);
-  border-radius: var(--mw-field-radius);
-  background: var(--mw-field-bg);
-  box-shadow: var(--mw-field-shadow);
-  font-size: 13px;
-  outline: none;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-.connection-search:hover { border-color: var(--mw-field-border-hover); background: var(--mw-field-bg-hover); }
-.connection-search:focus-visible {
-  border-color: color-mix(in srgb, var(--mw-accent) 62%, transparent);
-  box-shadow: var(--mw-field-ring), var(--mw-field-shadow);
-  background: var(--mw-field-bg-focus);
-}
-.tree-scroll { padding: 0 8px 10px; }
-
-/* 分组标题行：≈28 高、12px / 650，计数胶囊 18×17 */
-.g-label {
-  min-height: 28px;
-  margin-block: 1px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--mw-radius-xs);
-  color: var(--text-3);
+#app .tree-head button:hover { background: var(--mw-row-hover); }
+#app .tree-head button:active { background: var(--mw-row-selected); }
+#app .tree > .search { flex: none; margin: 7px 8px 6px; }
+.tree-scroll { padding: 0 8px 8px; overflow-x: hidden; }
+.tree-group > .g-label {
+  min-block-size: 28px;
+  padding: 4px 6px;
+  border-radius: var(--mw-radius-sm);
   font-size: 12px;
-  font-weight: var(--mw-weight-semibold);
-  transition: color 140ms ease, background 140ms ease;
+  transition: background-color var(--wb-feedback);
 }
-.g-label:hover { color: var(--text-2); background: color-mix(in srgb, var(--text) 4%, transparent); }
-.g-label > .group-caret { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.g-label > .cnt {
-  min-inline-size: 18px;
-  block-size: 17px;
-  padding-inline: 5px;
-  border-radius: var(--mw-radius-pill);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text-3);
-  font-size: 10px;
-  line-height: 17px;
-  text-align: center;
-}
-/* 分组展开时，组内的连接行淡入上移 180ms（动画名定义在 motion.css）。
-   类名 .mw-tree-enter 由 render.js 在「刚展开的那个分组」上打，animationend 后摘掉；
-   树每次重绘都是整块重建，不能直接挂在 .tree-item 上，否则搜索、切连接时全部节点都会重播一遍。 */
-.mw-tree-enter { animation: mwTreeIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* 连接行：圆角 7、行高 28、行间 1px；选中态左侧 2px 强调条 + 悬停/选中时一圈流光（和数据库插件的行高亮同一套）。
-   流光的实现：::after 是一个以行为中心的大正方形（边长 = 行宽 3 倍），上面画 conic-gradient
-   （大半圈品牌蓝，一段白光），整体旋转，白光就绕边框跑。再用两层 mask 相减只留 1.5px 边圈；
-   行自身 overflow: clip 裁掉多出来的正方形（clip 不产生滚动容器，行位移和投影不受影响）。 */
+.g-label > .group-caret { transition: transform var(--wb-feedback); }
+.g-label > .cnt { font-size: 11px; font-variant-numeric: tabular-nums; }
+.mw-tree-enter { animation: mwTreeIn var(--wb-feedback); }
 .tree-item {
   position: relative;
-  isolation: isolate;
-  overflow: clip;
-  min-height: 28px;
-  margin: 1px 0;
-  padding: 3px 8px 3px 18px;
-  border-radius: 7px;
-  color: var(--text-2);
+  min-block-size: 32px;
+  margin-block: 1px;
+  padding: 1px 2px 1px 21px;
+  gap: 4px;
+  border-radius: var(--mw-radius-sm);
   font-size: 13px;
-  transition: background 140ms ease, color 140ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(.2, .8, .2, 1);
+  transition: background-color var(--wb-feedback), color var(--wb-feedback);
 }
-.tree-item:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--mw-brand) 8%, transparent);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--mw-brand) 16%, transparent);
-  transform: translateX(2px);
-}
-.tree-item.on {
-  color: var(--mw-accent-ink);
-  background: color-mix(in srgb, var(--mw-accent) 8%, transparent);
-  box-shadow: inset 2px 0 0 var(--mw-accent);
-}
-/* 流光：悬停和选中时亮起，替掉选中行原来那条静态左条的光晕。
-   圆角跟行一致（7）：mask 挖的是矩形圈，用行自身的圆角裁一次，光才贴着圆角走。 */
-.tree-item::after {
+.tree-item:hover { color: var(--text); background: var(--mw-row-hover); }
+.tree-item.on { color: var(--mw-accent-ink); background: var(--mw-row-selected); }
+.tree-item.on .tname { font-weight: 600; }
+.tree-item::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 300%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) rotate(0deg);
-  transform-origin: center;
-  border-radius: 7px;
-  background: conic-gradient(from 0deg,
-    color-mix(in srgb, var(--mw-brand) 78%, transparent) 0 64%,
-    color-mix(in srgb, #ffffff 96%, transparent) 80%,
-    color-mix(in srgb, var(--mw-brand) 78%, transparent) 96%,
-    color-mix(in srgb, var(--mw-brand) 78%, transparent) 100%);
-  padding: 1.5px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 220ms ease;
-  pointer-events: none;
-  z-index: 3;
-  animation: mwRowBorderFlow 2.8s linear infinite paused;
+  inset: 7px auto 7px 5px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--mw-accent);
+  transform: scaleY(0);
+  transition: transform var(--wb-feedback);
 }
-@keyframes mwRowBorderFlow { to { transform: translate(-50%, -50%) rotate(360deg); } }
-.tree-item:hover::after,
-.tree-item:focus-within::after,
-.tree-item.on::after { opacity: 1; animation-play-state: running; }
-/* 减少动态效果：光不跑、行不位移，边框静态亮着 */
-html[data-anim="low"] .tree-item::after { animation: none !important; }
-html[data-anim="low"] .tree-item:hover { transform: none; }
-@media (prefers-reduced-motion: reduce) {
-  .tree-item::after { animation: none; }
-  .tree-item:hover { transform: none; }
-}
-.tree-item .chip { border-radius: var(--mw-radius-pill); padding: 1px 6px; font-size: 10px; font-weight: var(--mw-weight-semibold); }
-
-/* ── 拖宽把手 ─────────────────────────────────────────────── */
-.tree-resizer { cursor: col-resize; touch-action: none; }
-.tree-resizer:hover,
-.tree-resizer.active { background: transparent; }
-.tree-resizer:hover::after,
-.tree-resizer.active::after,
-.tree-resizer:focus-visible::after {
-  content: "";
-  position: absolute;
-  top: 22%;
-  bottom: 22%;
-  left: calc(50% - 1px);
-  width: 2px;
-  border-radius: var(--mw-radius-3xs);
-  background: color-mix(in srgb, var(--mw-accent) 42%, transparent);
-}
-
-/* ── 竖条按钮（材质与交互，尺寸在上面） ───────────────────── */
-:root .app .wb-toolrail-button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
+.tree-item.on::before { transform: scaleY(1); }
+.tree-item .chip { padding: 1px 5px; font-size: 11px; }
+.tree-item .chip:not(.env-prod, .env-staging) { background: var(--mw-row-hover); }
+#app :is(.tree-item, .grid-actions) .pk-row-actions button {
+  min-inline-size: 30px;
+  min-block-size: 30px;
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  transition: color 160ms ease, background 160ms ease, transform 180ms cubic-bezier(.18, .9, .24, 1.12), box-shadow 180ms ease;
+  border-radius: var(--mw-radius-sm);
 }
-:root .app .wb-toolrail-button > svg { inline-size: 20px; block-size: 20px; }
-:root .app .wb-toolrail-button:where(:not(:disabled)):hover {
-  color: var(--text);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.24), transparent 52%),
-    color-mix(in srgb, var(--surface) 58%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46);
+.tree-resizer:hover, .tree-resizer.active { background: transparent; }
+.tree-resizer:is(:hover, .active, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 22% auto 22% calc(50% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--mw-accent);
 }
-:root .app .wb-toolrail-button:where(:not(:disabled)):active { transform: scale(0.94); }
-/* 激活态：品牌蓝实心块 + 白图标。用 --mw-brand 不用 --mw-accent（后者是宿主注入的近黑色，是一块黑方块）。
-   选择器带 #app 把特异性提到 (1,4,1)，
-   压过 kit 的 `.wb-toolrail-button:not([hidden]) { color: var(--text-2) }` 和外观桥，不用 !important。
-   带 :root:not([data-paper])：这个特异性压得过纸感主题自己的竖条样式（它不带 id），只在玻璃下生效。 */
-:root:not([data-paper]) #app .wb-toolrail-button:is(.active, [aria-pressed="true"], [aria-current="page"]) {
-  color: #ffffff;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
-    var(--mw-brand);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--mw-brand) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
-}
-:root:not([data-paper]) #app .wb-toolrail-button:is(.active, [aria-pressed="true"], [aria-current="page"]) > svg { color: #ffffff; fill: currentColor; }
-:root .app .wb-toolrail-button:focus-visible { outline: 2px solid var(--mw-accent); outline-offset: 2px; }
-/* 收起钮只变淡表示次要，不缩小；悬停恢复正文色 */
-:root .app .wb-toolrail-button.mw-rail-collapse { color: var(--text-3); }
-:root .app .wb-toolrail-button.mw-rail-collapse:where(:not(:disabled)):hover { color: var(--text); }
 
-/* ── 窄窗 / quick：连接列改成浮在主区之上的抽屉 ─────────────── */
+/* 窄窗只定位抽屉外层，内部导航沿用完整列宽。 */
 #app.navigation-compact .mw-frame { grid-template-columns: var(--mw-rail-width) minmax(0, 1fr); }
 #app.navigation-compact .mw-frame > .content { grid-column: 2; }
-#app.navigation-compact .mw-frame > .tree-resizer { display: none; }
 #app.navigation-compact .mw-frame > .mw-side {
   position: absolute;
   z-index: 90;
-  grid-column: auto;
-  grid-row: auto;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--mw-rail-width) + var(--wb-frame-gap, 10px));
-  width: min(260px, calc(100% - var(--mw-rail-width) - var(--wb-frame-gap, 10px)));
-  inline-size: min(260px, calc(100% - var(--mw-rail-width) - var(--wb-frame-gap, 10px)));
+  grid-area: 1 / 2;
+  inset: 0 auto 0 0;
+  inline-size: min(260px, 100%);
   opacity: 0;
   visibility: hidden;
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), var(--mw-glass-inset), var(--mw-glass-edge);
+  box-shadow: var(--mw-pop-shadow);
 }
 #app.navigation-compact.navigation-open .mw-frame > .mw-side { opacity: 1; visibility: visible; }

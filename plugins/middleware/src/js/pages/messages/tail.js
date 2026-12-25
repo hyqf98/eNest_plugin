@@ -58,7 +58,7 @@ export function createTail(s, { grid, viewer, requestState, queryButton, tailBtn
     if (!tail.frame) tail.frame = requestAnimationFrame(() => {
       if (s.tail !== tail || s.destroyed) return
       tail.frame = 0
-      if (!tail.paused) grid.update(s.rows)
+      if (!tail.paused) grid.updateLive(s.rows)
       updateLiveInfo(tail.topic)
     })
   }
@@ -69,13 +69,13 @@ export function createTail(s, { grid, viewer, requestState, queryButton, tailBtn
     if (!s.tail) return
     s.tail.paused = !s.tail.paused
     pauseBtn.textContent = s.tail.paused ? '继续' : '暂停'
-    if (!s.tail.paused) grid.update(s.rows)
+    if (!s.tail.paused) grid.updateLive(s.rows)
   }
   async function stopTail(callStop) {
     if (!s.tail) return
     const { tailId, unsub, frame } = s.tail
     if (frame) cancelAnimationFrame(frame)
-    if (!s.destroyed && frame && !s.tail.paused) grid.update(s.rows)
+    if (!s.destroyed && frame && !s.tail.paused) grid.updateLive(s.rows)
     s.tail = null
     unsub()
     liveBar.classList.add('mw-hidden')

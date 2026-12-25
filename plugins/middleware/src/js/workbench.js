@@ -10,7 +10,7 @@ import { logError, errorText } from '@enest/plugin-kit/log'
 import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
 import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow } from './tabs.js'
-import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation } from './tree.js'
+import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation, focusConnectionNavigation } from './tree.js'
 import { mountPaper, watchPaperChanges, applyPaper, normalizePaper } from './paper-theme.js'
 import { refreshDrivers } from './extensions.js'
 import { applyMode, currentMode } from './mode.js'
@@ -22,11 +22,13 @@ const registry = commands
 /* ———————————————— 快捷键 ———————————————— */
 
 function focusSearch() {
-  const page = document.querySelector('#page-host .page:not([hidden])')
+  const page = document.querySelector('#page-host .mw-active-pane:not([hidden])')
   const input = page?.querySelector('.search input, input[type="search"]') || page?.querySelector('input[type="text"]')
   if (input) {
     input.focus()
     input.select?.()
+  } else if (document.getElementById('connection-search')) {
+    focusConnectionNavigation(true)
   }
 }
 

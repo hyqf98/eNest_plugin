@@ -2,9 +2,16 @@
 import { el, fieldRow, helpDisclosure, payloadHighlight } from '@mw/components.js'
 import { attachJsonEditor, attachSuggestions } from '@mw/editorAssist.js'
 import { commands, displayShortcut } from '@mw/commands.js'
+import { rankSuggestions } from '@mw/completionMatch.js'
 import { namedSuggestions } from '@mw/completionRules.js'
 import { checkDelivery } from '@mw/protocol.js'
 import { descriptorOf, sendFieldsOf, presentationOf, topicLabelOf } from '@mw/kinds.js'
+
+const headerNames = ['content-type', 'content-encoding', 'correlation-id', 'traceparent', 'tracestate']
+const headerValues = new Map([
+  ['content-type', ['application/json', 'text/plain', 'application/octet-stream']],
+  ['content-encoding', ['gzip', 'br', 'deflate', 'identity']]
+])
 
 export default {
   id: 'publish',
@@ -18,9 +25,9 @@ export default {
     const getPreferences = () => ctx.store.ui.productivity.completion
     const completeName = field => (value, caret) => descriptorOf(kind)?.completionProvider ? api.completeName(field, value, caret) : []
 
-    /* —— Topic（datalist 下拉候选 + 手输）—— */
+    /* 目标和路由提示共用当前连接的目标列表。 */
     let topicNames = []
-    const assistants = []
+    const assistants = new Set()
     let sending = false
     const topicIn = el('input', { type: 'text', 'aria-label': '发布目标', 'aria-required': 'true', placeholder: '如 order-events', autocomplete: 'off' })
 
@@ -48,6 +55,19 @@ export default {
         control = el('input', { type: 'text', placeholder: spec.placeholder ?? '', autocomplete: 'off' })
         getValue = () => control.value.trim() || undefined
       }
+      if (spec.key === 'routingKey' && spec.type === 'text') {
+        assistants.add(attachSuggestions(control, {
+          label: spec.label, isActive: ctx.isActive, getPreferences,
+          getItems: (value, caret) => {
+            if (!getPreferences().builtins) return []
+            const destinations = new Set([topicIn.value.trim(), ...topicNames])
+            const items = [...destinations].filter(Boolean).map(name => ({
+              label: name, detail: name === topicIn.value.trim() ? '当前发布目标' : '当前连接', text: name, from: 0, to: value.length
+            }))
+            return rankSuggestions(items, value.slice(0, caret))
+          }
+        }))
+      }
       specControls[spec.key] = getValue
       const row = fieldRow(spec.label, control)
       if (!spec.half) {
@@ -70,13 +90,35 @@ export default {
         ki, vi,
         el('button', {
           class: 'btn ghost sm', 'aria-label': '删除此行', title: '删除此行',
-          onclick: () => row.remove()
+          onclick: () => {
+            for (const assistant of [nameAssist, valueAssist]) {
+              assistant.destroy()
+              assistants.delete(assistant)
+            }
+            row.remove()
+          }
         }, '✕')
       ])
       kvBody.appendChild(row)
-      assistants.push(attachSuggestions(ki, { label: 'Header 名称建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { kind: 'header', connection: conn, preferences: getPreferences() }), getProviderItems: completeName('header') }))
+      const nameAssist = attachSuggestions(ki, {
+        label: '消息头名称建议', isActive: ctx.isActive, getPreferences, getProviderItems: completeName('header'),
+        getItems: (value, caret) => namedSuggestions(value, caret, {
+          kind: 'header', names: headerNames, connection: conn, preferences: getPreferences()
+        })
+      })
+      const valueAssist = attachSuggestions(vi, {
+        label: '消息头值建议', isActive: ctx.isActive, getPreferences,
+        getItems: (value, caret) => {
+          const header = ki.value.trim().toLowerCase()
+          if (!getPreferences().builtins || !headerValues.has(header)) return []
+          const items = headerValues.get(header).map(text => ({ label: text, detail: header, text, from: 0, to: value.length }))
+          return rankSuggestions(items, value.slice(0, caret))
+        }
+      })
+      assistants.add(nameAssist)
+      assistants.add(valueAssist)
     }
-    addKvRow()
+    if (showHeaders) addKvRow()
 
     /* —— payload：编辑 / 预览双态 —— */
     const payloadIn = el('textarea', {
@@ -85,7 +127,11 @@ export default {
     const payloadPreview = el('div', { class: 'payload-pane payload-preview', hidden: true, tabindex: '0', 'aria-label': '消息内容预览' })
     const editorStatus = el('div', { class: 'editor-status', role: 'status' })
     const jsonEditor = attachJsonEditor(payloadIn, editorStatus, { getPreferences, connection: conn, isActive: ctx.isActive })
-    assistants.push(jsonEditor)
+    assistants.add(jsonEditor)
+    const completeButton = el('button', { class: 'btn sm', onclick: () => {
+      payloadIn.focus()
+      jsonEditor.show()
+    } }, '补全')
     const jsonFormatBtn = el('button', { class: 'btn sm', title: displayShortcut(commands.shortcut('mw.formatJson')), onclick: () => jsonEditor.format() }, '格式化')
     let previewing = false
     const formatBtn = el('button', {
@@ -93,6 +139,7 @@ export default {
       onclick: () => {
         // 切换预览态：先尝试格式化回填，非法 JSON 时给出预览（原文着色）
         const raw = payloadIn.value
+        completeButton.hidden = !previewing
         if (!previewing) {
           let text = raw
           try { text = JSON.stringify(JSON.parse(raw), null, 2) } catch { /* 纯文本原样预览 */ }
@@ -120,7 +167,7 @@ export default {
       ])]) : null,
       el('div', { class: 'publish-editor-toolbar' }, [
         el('span', {}, '消息内容'),
-        jsonFormatBtn, formatBtn
+        completeButton, jsonFormatBtn, formatBtn
       ]),
       payloadIn,
       payloadPreview, editorStatus,
@@ -138,7 +185,7 @@ export default {
     ])
 
     root.append(form, foot)
-    assistants.push(attachSuggestions(topicIn, { label: '发布目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }), getProviderItems: completeName('topic') }))
+    assistants.add(attachSuggestions(topicIn, { label: '发布目标建议', isActive: ctx.isActive, getPreferences, getItems: (value, caret) => namedSuggestions(value, caret, { names: topicNames, connection: conn, preferences: getPreferences() }), getProviderItems: completeName('topic') }))
 
     /* —— Topic 候选懒加载 —— */
     api.mw('topics.list', {}).then((res) => {
@@ -194,6 +241,7 @@ export default {
     const removeSend = commands.register('mw.send', { element: root, isActive: () => ctx.isActive() && !conn.readOnly && ctx.mode !== 'quick', run: doSend })
     const removePreview = commands.register('mw.preview', { element: root, isActive: ctx.isActive, run: () => formatBtn.click() })
     const updateShortcuts = () => {
+      completeButton.title = displayShortcut(commands.shortcut('mw.complete'))
       jsonFormatBtn.title = displayShortcut(commands.shortcut('mw.formatJson'))
       const sendShortcut = commands.shortcut('mw.send')
       shortcutHint.hidden = !sendShortcut || conn.readOnly || ctx.mode === 'quick'

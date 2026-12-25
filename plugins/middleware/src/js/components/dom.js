@@ -72,7 +72,7 @@ export function capTitle(caps, key, fallback) {
  * 挂载点固定为 #ctx-root（index.html 提供）。
  */
 let closeCurrentMenu = null
-export function closeContextMenu() { closeCurrentMenu?.() }
+export function closeContextMenu(restoreFocus = true) { closeCurrentMenu?.(undefined, restoreFocus) }
 export function showContextMenu(x, y, items) {
   closeCurrentMenu?.()
   const previousFocus = document.activeElement
@@ -101,14 +101,14 @@ export function showContextMenu(x, y, items) {
     event.preventDefault(); buttons[index]?.focus()
   }
   menu.addEventListener('keydown', onKey)
-  function hide(e) {
+  function hide(e, restoreFocus = true) {
     if (e && menu.contains(e.target)) return
     root.innerHTML = ''
     document.removeEventListener('mousedown', hide)
     window.removeEventListener('blur', hide)
     menu.removeEventListener('keydown', onKey)
     closeCurrentMenu = null
-    if (!e && previousFocus?.isConnected) previousFocus.focus()
+    if (restoreFocus && !e && previousFocus?.isConnected) previousFocus.focus()
   }
   closeCurrentMenu = hide
   menu.querySelector('button:not(:disabled)')?.focus()

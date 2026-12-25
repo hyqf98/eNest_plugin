@@ -28,7 +28,7 @@ export function updateNavigation() {
   const panel = document.getElementById('mw-nav-panel')
   panel.inert = hidden
   panel.setAttribute('aria-hidden', String(hidden))
-  // 连接列卡的显隐只由 .navigation-hidden 类交给 CSS 做（轨道宽收到 0 带 220ms 过渡），
+  // 连接列卡的显隐只由 .navigation-hidden 类交给 CSS 做，
   // 这里不写 hidden，否则 display:none 会硬切、过渡失效；紧凑抽屉态下它还要当浮层用。
   // 把手贴着连接列右缘，收起时不可聚焦、不可拖。
   const resizer = document.getElementById('resizer-tree')

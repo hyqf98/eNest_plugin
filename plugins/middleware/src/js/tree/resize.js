@@ -1,6 +1,6 @@
 /**
  * resize.js — 连接列宽度调整：#resizer-tree 指针拖拽 + 键盘（方向键 / Home / End）
- * 把手是连接列卡右缘的一条 10px 透明竖带（和卡间距同宽），拖它只改连接列，竖条卡不受影响。
+ * 把手是连接列卡右缘的一条 6px 透明竖带，拖它只改连接列，竖条卡不受影响。
  * Pointer capture 保证指针移出把手仍能拖动；Escape 还原起始宽度。宽度持久化到 store.ui.treeWidth。
  * applyTreeWidth 由 workbench.applyMode 调用，负责首绘/模式切换时把 store 里的宽度写到 --mw-side-width；
  * 变量写在 .app 上，网格列宽（连接列）和卡本身都从它取值。
@@ -31,7 +31,7 @@ export function bindTreeResize() {
     drag = { x: event.clientX, width: side.getBoundingClientRect().width, id: event.pointerId }
     handle.setPointerCapture(event.pointerId)
     handle.classList.add('active')
-    // 拖动过程中列宽要跟手，关掉 220ms 的收起/展开过渡
+    // 拖动过程中列宽要跟手，关掉收起和展开的过渡
     app.classList.add('is-resizing')
     event.preventDefault()
   })

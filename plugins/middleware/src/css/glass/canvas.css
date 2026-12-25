@@ -1,17 +1,9 @@
-/*
- * glass/canvas.css — 画布底色与 app 外框网格。
- * 由 glass.css 聚合，级联顺序不可调换。
- * 画布是「有没有玻璃感」的决定因素：底色本身就是白 → 浅蓝斜向渐变（苹果「流体玻璃」的底），
- * 奶白 → 天青 → 雾蓝，蓝色调要看得出来，太淡就成了一面灰白墙。卡片半透明时直接透出这层颜色。
- * 上面再铺三团天青 / 浅蓝 / 蓝灰环境光，22s 缓慢漂移（降级规则在 motion.css）。
- * 配色与数据库插件同源。
- */
-/* ── 画布 ─────────────────────────────────────────────────── */
+/* 外框和侧栏共用间距，拖动把手按实际列宽定位。 */
+#root.pk-appearance[data-plugin="middleware"]::before,
+#root.pk-appearance[data-plugin="middleware"]::after { content: none; animation: none; }
+body:has(#app) { background: var(--wb-canvas); }
+#root:has(> .app) { position: relative; isolation: isolate; overflow: hidden; }
 
-body:has(#app) { background: #f4f8fd; }
-#root:has(> .app) { position: relative; isolation: isolate; overflow: hidden; background: transparent; }
-
-/* 外框：竖条卡 | 连接列卡 | 主区卡 一行，底部状态栏一行；卡与卡之间留 10px 缝透出画布 */
 .app {
   position: relative;
   z-index: 1;
@@ -20,59 +12,15 @@ body:has(#app) { background: #f4f8fd; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--wb-frame-gap, 10px);
-  padding: var(--wb-frame-gap, 10px);
-  background: linear-gradient(165deg, #f4f8fd 0%, #e3eefa 42%, #d9e8f7 74%, #cfe1f3 100%);
-  /* 奶白 → 天青 → 雾蓝，斜向 165° */
+  gap: var(--wb-frame-gap, 8px);
+  padding: var(--wb-frame-gap, 8px);
+  background: var(--wb-canvas);
   /* 连接列宽：默认 240，窗口窄时最多占 28vw，不把主区挤没 */
   --mw-side-clamped: clamp(220px, var(--mw-side-width, 240px), max(220px, 28vw));
 }
 /* 第一行是三张卡，第二行状态栏跨满整行；浮钮 / 遮罩绝对定位，不参与自动放置 */
 .app > .mw-frame { grid-column: 1; grid-row: 1; }
 .app > .mw-statusbar { grid-column: 1 / -1; grid-row: 2; }
-.app::before {
-  content: "";
-  position: absolute;
-  inset: -20%;
-  z-index: 0;
-  pointer-events: none;
-  /* 三团环境光：面积大、浓度高，透过 46% 的玻璃卡片还能看见颜色。
-     以前每团只有 40–55% 透明度再 blur，被卡片的白底吃干净，整屏像一块实心白板。
-     最后那团白是画布正中的柔光，让主区不至于被蓝铺满。 */
-  background:
-    radial-gradient(ellipse 58% 66% at 6% -8%, color-mix(in srgb, var(--mw-ambient-a) 68%, transparent), transparent 62%),
-    radial-gradient(ellipse 50% 60% at 102% 8%, color-mix(in srgb, var(--mw-ambient-b) 62%, transparent), transparent 66%),
-    radial-gradient(ellipse 54% 52% at 64% 110%, color-mix(in srgb, var(--mw-ambient-c) 56%, transparent), transparent 68%),
-    radial-gradient(ellipse 40% 36% at 46% 38%, rgba(255, 255, 255, 0.75), transparent 70%);
-  filter: saturate(1.12) blur(2px);
-  animation: mwAmbientDrift 22s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes mwAmbientDrift {
-  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-  to   { transform: translate3d(1.5%, 1.5%, 0) scale(1.04); }
-}
-/* 顶部一道白色柔光 */
-.app::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background: radial-gradient(ellipse 70% 40% at 50% -10%, rgba(255, 255, 255, 0.85), transparent 70%);
-}
-/* 深色：石墨蓝底，右下角掺一点品牌色 */
-html[data-theme="dark"] .app,
-html[data-scheme="dark"] .app {
-  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--mw-brand) 18%));
-}
-html[data-theme="dark"] .app::before,
-html[data-scheme="dark"] .app::before { opacity: 0.86; }
-html[data-theme="dark"] body:has(#app),
-html[data-scheme="dark"] body:has(#app) { background: #0c1018; }
-
-/* ── 外框网格 ─────────────────────────────────────────────── */
 
 /* .mw-frame 是第一行的三列网格：竖条卡 | 连接列卡 | 主区卡；.content 自己是竖排（标签条 + 工作区） */
 #app .mw-frame {
@@ -80,11 +28,11 @@ html[data-scheme="dark"] body:has(#app) { background: #0c1018; }
   z-index: 1;
   display: grid;
   grid-template-columns: var(--mw-rail-width) var(--mw-side-clamped) minmax(0, 1fr);
-  gap: var(--wb-frame-gap, 10px);
+  gap: var(--wb-frame-gap, 8px);
   padding: 0;
   min-block-size: 0;
   min-inline-size: 0;
-  transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: grid-template-columns var(--wb-feedback);
 }
 /* 拖动把手时列宽要跟手，关掉过渡 */
 #app.is-resizing .mw-frame { transition: none; }
@@ -92,7 +40,7 @@ html[data-scheme="dark"] body:has(#app) { background: #0c1018; }
 #app .mw-frame > .mw-rail { grid-column: 1; grid-row: 1; }
 #app .mw-frame > .mw-side { grid-column: 2; grid-row: 1; }
 #app .mw-frame > .content { grid-column: 3; grid-row: 1; }
-/* 拖宽把手：6px 宽、透明，居中压在连接列与主区之间的 10px 缝上；悬停时中间 2px 竖条变强调色 */
+/* 拖宽把手：6px 宽、透明，居中压在连接列与主区之间的 8px 缝上；悬停时中间 2px 竖条变强调色 */
 #app .mw-frame > .tree-resizer {
   position: absolute;
   z-index: 3;
@@ -100,16 +48,17 @@ html[data-scheme="dark"] body:has(#app) { background: #0c1018; }
   grid-row: auto;
   top: 0;
   bottom: 0;
-  left: calc(var(--mw-rail-width) + var(--wb-frame-gap, 10px) + var(--mw-side-clamped) + (var(--wb-frame-gap, 10px) - 6px) / 2);
+  left: calc(var(--mw-rail-width) + var(--wb-frame-gap, 8px) + var(--mw-side-clamped) + (var(--wb-frame-gap, 8px) - 6px) / 2);
   width: 6px;
   height: auto;
   align-self: auto;
   flex: none;
   border-radius: var(--mw-radius-pill);
-  transition: left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: left var(--wb-feedback);
 }
 #app.is-resizing .mw-frame > .tree-resizer { transition: none; }
-/* 收起态：竖条列略放宽到 58，连接列收到 0，主区铺到第二列；连接列卡淡出后再不可见 */
-#app.navigation-hidden:not(.navigation-compact) .mw-frame { grid-template-columns: 58px 0px minmax(0, 1fr); }#app.navigation-hidden:not(.navigation-compact) .mw-frame > .content { grid-column: 2 / 4; }
+/* 收起态：连接列收到 0，主区铺到第二列；连接列卡淡出后再不可见 */
+#app.navigation-hidden:not(.navigation-compact) .mw-frame { grid-template-columns: var(--mw-rail-width) 0px minmax(0, 1fr); }
+#app.navigation-hidden:not(.navigation-compact) .mw-frame > .content { grid-column: 2 / 4; }
 #app.navigation-hidden:not(.navigation-compact) .mw-frame > .mw-side { opacity: 0; visibility: hidden; }
 #app.navigation-hidden:not(.navigation-compact) .mw-frame > .tree-resizer { opacity: 0; visibility: hidden; }

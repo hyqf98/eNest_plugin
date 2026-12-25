@@ -10,31 +10,6 @@
   gap: var(--wb-frame-gap, 10px);
   padding: var(--wb-frame-gap, 10px);
 }
-:root[data-paper] .app::before,
-:root[data-paper] .app::after {
-  content: none;
-}
-:root[data-paper] .app :is(.mw-rail, .mw-side) {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius);
-  box-shadow: var(--wb-card-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-:root[data-paper] .app :is(.conn-tabs, .page-host, .mw-statusbar) {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius);
-  box-shadow: var(--wb-card-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-:root[data-paper] .content.is-idle .page-host {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
 :root[data-paper] .tree-item.on {
   color: var(--accent);
   background: var(--wb-selection, var(--accent-soft));
@@ -64,14 +39,6 @@
   border-color: transparent;
   background: var(--brand-strong, var(--accent));
   box-shadow: none;
-}
-:root[data-paper] #workspace-empty {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius);
-  box-shadow: var(--wb-card-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 :root[data-paper] .wb-dialog {
   border: 1px solid var(--wb-rule, var(--border));

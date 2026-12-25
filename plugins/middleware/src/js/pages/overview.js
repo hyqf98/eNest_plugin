@@ -1,10 +1,10 @@
 /**
  * 概览页：overview action → 指标卡（metricsSpec 描述符，带流体折线）+ broker 列表 + 能力说明。
- * 指标每 5 秒静默采样一次（只重画指标卡，不重画 broker 列表），每项保留最近 60 个点；
+ * 指标每 5 秒静默采样一次，节点状态变化时同步刷新列表，每项保留最近 60 个点；
  * 页面 destroy 时清掉定时器。quick 模式下不自动采样，只读一次。
  */
 import { fmt, chip, el, emptyState, simpleGrid, escapeHtml, fmtMetricValue, overviewNotes } from '@mw/components.js'
-import { sparkline } from '@mw/sparkline.js'
+import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
 
 const SAMPLE_MS = 5_000
@@ -12,6 +12,7 @@ const MAX_SAMPLES = 60
 
 function fmtMetric(specMap, key, value) {
   const spec = specMap.get(key)
+  if (value == null || value === '') return '—'
   if (spec) return fmtMetricValue(spec, value)
   // 兜底：动态键（$SYS 等）猜单位
   if (typeof value === 'boolean') return value ? '是' : '否'
@@ -31,18 +32,18 @@ export default {
 
     let destroyed = false
     let timer = null
+    let pending = false
     let rendered = false // 首次成功后置真：之后采样只更新指标卡，不整页重画
     let series = new Map() // 指标键 → number[]（最近 MAX_SAMPLES 个采样）
     let specMap = new Map()
+    let brokerSnapshot = ''
     let cards = new Map() // 指标键 → { value, spark }
 
+    const charts = createMetricCharts()
     const loading = el('div', { class: 'loading-bar' })
-    const toolbar = el('div', { class: 'toolbar mw-toolbar-end' }, [
-      el('button', {
-        class: 'btn',
-        onclick: () => load(true)
-      }, '刷新')
-    ])
+    const sampleTime = el('span', { class: 'overview-sample' })
+    const refresh = el('button', { class: 'btn', onclick: () => load(true) }, '刷新')
+    const toolbar = el('div', { class: 'toolbar mw-toolbar-end' }, [sampleTime, charts.controls, refresh])
 
     const body = el('div', { class: 'mw-scroll-body' })
 
@@ -58,10 +59,12 @@ export default {
     function applyMetrics(ov) {
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       for (const [key, card] of cards) {
+        if (metrics[key] == null || metrics[key] === '') continue
         const n = Number(metrics[key])
         if (!Number.isFinite(n)) continue
         pushSample(key, n)
-        card.value.textContent = fmtMetric(specMap, key, n)
+        const value = fmtMetric(specMap, key, metrics[key])
+        if (card.value.textContent !== value) card.value.textContent = value
       }
       applySparklines()
     }
@@ -73,13 +76,13 @@ export default {
       series.set(key, list)
     }
 
-    /** 按当前序列重画所有指标卡的折线；不足 2 个点时保持隐藏 */
+    /** 数值相同的连续采样只画一条水平线，跳过相同图形的重复绘制。 */
     function applySparklines() {
       for (const [key, card] of cards) {
         const list = series.get(key) ?? []
-        const svg = sparkline(list, { id: key.replace(/[^a-zA-Z0-9_-]/g, '') || 'k' })
-        card.spark.hidden = !svg
-        if (svg) card.spark.innerHTML = svg
+        if (charts.type === 'line' && list.length > 2 && card.flat && list.at(-1) === list.at(-2)) continue
+        card.flat = list.length >= 2 && list.every(value => value === list[0])
+        charts.draw(card.spark, list)
       }
     }
 
@@ -88,7 +91,10 @@ export default {
      * kept 是手动刷新前已有的采样序列：沿用并追加本次采样，曲线不断；首次渲染传 null，从第一个点起。
      */
     function renderOverview(ov, kept = null) {
+      const disclosure = body.querySelector('.mw-disclosure')
+      const expanded = disclosure?.open
       body.innerHTML = ''
+      charts.reset()
       cards = new Map()
       series = kept ? new Map(kept) : new Map()
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
@@ -103,7 +109,7 @@ export default {
         for (const [key, value] of entries) {
           const n = Number(value)
           // 本次采样推进序列：首次就是第一个点，手动刷新则接在旧序列后面
-          if (Number.isFinite(n)) pushSample(key, n)
+          if (value != null && value !== '' && Number.isFinite(n)) pushSample(key, n)
           const valueNode = el('div', { class: 'v' }, fmtMetric(specMap, key, value))
           const spark = el('div', { class: 'spark', 'aria-hidden': 'true' })
           spark.hidden = true
@@ -124,7 +130,7 @@ export default {
       if (brokers.length) {
         const section = el('div', { class: 'broker-list' }, [
           el('div', { class: 'broker-title' },
-            `Broker（${brokers.length}）`)
+            ['Broker（' + brokers.length + '）', brokerHealth(brokers)])
         ])
         const grid = simpleGrid({
           columns: [
@@ -152,11 +158,17 @@ export default {
       // —— notes 能力/降级说明 ——
       if (!entries.length && !brokers.length) body.append(emptyState('暂无概览数据'))
       const notes = overviewNotes(ov)
-      if (notes) body.append(notes)
+      if (notes) {
+        const next = notes.querySelector('.mw-disclosure')
+        if (next) next.open = Boolean(expanded)
+        body.append(notes)
+      }
     }
 
     async function load(manual) {
-      if (destroyed) return
+      if (destroyed || pending) return
+      pending = true
+      if (manual || !rendered) refresh.disabled = true
       // 自动采样不盖住页面：只有第一次或手动刷新才显示加载条
       if ((!rendered || manual) && loading.parentNode !== root) {
         if (!rendered) body.innerHTML = ''
@@ -167,8 +179,13 @@ export default {
         const ov = await api.mw('overview', { sessionKey: ctx.sessionKey })
         if (destroyed) return
         ctx.reportLatency(performance.now() - started)
-        // 自动采样只更新指标卡；手动刷新把整页（含 broker 列表）重画一遍，采样序列沿用所以曲线连续
-        if (rendered && !manual) { applyMetrics(ov); return }
+        const time = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        sampleTime.textContent = '最近采样 ' + time + (mode === 'quick' ? '' : ' · 每 ' + SAMPLE_MS / 1000 + ' 秒采样')
+        // 只比较列表展示的字段，节点有变化时才重新绘制分布和表格。
+        const brokers = Array.isArray(ov?.brokers) ? ov.brokers : []
+        const snapshot = JSON.stringify(brokers.map(({ id, host, roles, alive }) => [id, host, roles, alive]))
+        if (rendered && !manual && brokerSnapshot === snapshot) { applyMetrics(ov); return }
+        brokerSnapshot = snapshot
         const kept = rendered ? series : null
         rendered = true
         renderOverview(ov, kept)
@@ -176,9 +193,14 @@ export default {
       } catch (err) {
         if (destroyed) return
         // 自动采样失败不把整页替换成错误态，只在已有内容时静默跳过；首次失败才整页报错
-        if (rendered) return
+        if (rendered) {
+          if (manual) api.toast(err?.message || '刷新失败', 'error')
+          return
+        }
         renderError(err?.message || String(err))
       } finally {
+        pending = false
+        refresh.disabled = false
         loading.remove()
       }
     }
@@ -186,10 +208,10 @@ export default {
     load(false)
     // 概览在 shell 模式下每 5 秒静默采样；quick 模式只读一次。
     // 只在页面真的看得见时才采样：插件窗口被切到后台（document.hidden），或者用户切到了别的工作标签
-    // （ctx.isActive() 为假、本页被 hidden），这一轮就跳过，不发请求；定时器本身保留，回来后自然续上。
+    // 且本页已被隐藏时，这一轮就跳过，不发请求；定时器本身保留，回来后自然续上。
     if (mode !== 'quick') timer = setInterval(() => {
       if (destroyed || document.hidden || !root.isConnected) return
-      if (typeof ctx.isActive === 'function' && !ctx.isActive()) return
+      if (!ctx.isVisible()) return
       void load(false)
     }, SAMPLE_MS)
     this.__cleanup = () => {

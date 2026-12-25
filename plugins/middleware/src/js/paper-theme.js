@@ -1,9 +1,9 @@
 /**
- * paper-theme.js — 界面主题：glass（默认苹果玻璃拟态）+ 纸面系列，挂载 / 监听 / 归一化 store.ui.paper
+ * paper-theme.js — 界面主题：glass（默认样式的历史存储名）+ 纸面系列，挂载 / 监听 / 归一化 store.ui.paper
  */
 import { PAPER_OPTIONS } from '@enest/plugin-kit/paper-settings'
 
-const GLASS_OPTION = Object.freeze({ id: 'glass', label: '玻璃', desc: '半透明卡片与背景模糊，跟随明暗' })
+const GLASS_OPTION = Object.freeze({ id: 'glass', label: '默认', desc: '跟随宿主明暗，使用蓝色标记当前选择' })
 export const THEME_OPTIONS = Object.freeze([GLASS_OPTION, ...PAPER_OPTIONS.filter(option => option.id !== 'auto')])
 
 export function normalizePaper(value) {

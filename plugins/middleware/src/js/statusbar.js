@@ -8,7 +8,7 @@ import { kindLabel } from '@mw/kinds.js'
 import store from '@mw/store.js'
 import { connectionLatency } from '@mw/connectionLatency.js'
 
-export function renderStatusbar({ connection, task, settings, sessionKey } = {}) {
+export function renderStatusbar({ connection, task, settings, sessionKey, quick, shown } = {}) {
   const root = document.getElementById('statusbar')
   if (!root) return
   root.replaceChildren()
@@ -22,7 +22,7 @@ export function renderStatusbar({ connection, task, settings, sessionKey } = {})
       el('span', { class: 'mw-statusbar-dot', 'aria-hidden': 'true' }, '·'),
       el('span', { class: 'mw-statusbar-item' }, kindLabel(connection.kind)),
     )
-    if (connection.readOnly) {
+    if (quick || connection.readOnly) {
       left.append(el('span', { class: 'mw-statusbar-dot', 'aria-hidden': 'true' }, '·'), el('span', { class: 'mw-statusbar-item is-readonly' }, '只读'))
     }
   } else {
@@ -31,8 +31,8 @@ export function renderStatusbar({ connection, task, settings, sessionKey } = {})
 
   const right = el('div', { class: 'mw-statusbar-right' })
   if (connection && sessionKey) {
-    // 后台任务数：同一连接下除当前页以外还开着的工作页
-    const background = store.tasks.filter(item => item.connectionId === connection.id && item.id !== task?.id).length
+    // 后台任务数：同一连接下当前未显示的工作页
+    const background = store.tasks.filter(item => item.connectionId === connection.id && item.id !== task?.id && !shown?.has(item.id)).length
     if (background > 0) right.append(el('span', { class: 'mw-statusbar-item', title: '同一连接下其它打开的页面' }, `后台任务 ${background}`))
     right.append(connectionLatency(sessionKey))
   }

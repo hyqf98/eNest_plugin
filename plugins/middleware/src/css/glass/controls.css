@@ -1,60 +1,31 @@
-/*
- * glass/controls.css — 按钮、分段控件与开关。
- * 由 glass.css 聚合，级联顺序不可调换。
- */
-/* ── 按钮 ─────────────────────────────────────────────────── */
-
+/* 工具条控件统一高度，主按钮和键盘焦点使用工作台强调色。 */
 .btn {
-  min-height: 30px;
-  padding: 3px 11px;
-  border: 1px solid var(--mw-glass-line);
+  min-height: var(--mw-control);
+  padding: 3px 10px;
+  border: 1px solid var(--mw-field-border);
   border-radius: var(--mw-radius-xs);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  color: var(--text-2);
+  background: var(--mw-glass-1);
+  color: var(--text);
   font-size: 13px;
+  font-weight: var(--mw-weight-medium);
+  box-shadow: none;
+  transition: background-color var(--wb-feedback), border-color var(--wb-feedback), transform var(--wb-feedback);
+}
+.btn:hover:not(:disabled) { background: var(--mw-row-hover); border-color: var(--mw-glass-line-strong); }
+.btn.sm { padding: 2px 8px; font-size: 12px; }
+:root:not([data-paper]) :is(#app, .wb-dialog) .btn:is(.primary, .accent) {
+  color: white;
+  border-color: transparent;
+  background: var(--mw-accent);
   font-weight: var(--mw-weight-semibold);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
-  transition: background 150ms ease, border-color 150ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
-.btn:hover { background: var(--mw-glass-strong); border-color: var(--mw-glass-line-strong); color: var(--text); }
-.btn:active { transform: scale(0.96); }
-.btn:disabled { opacity: 0.45; transform: none; }
-.btn.sm { min-height: 26px; padding: 2px 8px; font-size: 11px; }
-/* 主动作钮不实心：宿主把 --accent 注入成近黑色，实心一块在玻璃上就是黑块。
-   改成「品牌墨色字 + 浅蓝玻璃底 + 细描边」。
-   不画斜向高光：30px 高的按钮上那道高光像旧式凸起按钮，只留一条 1px 上沿亮线。
-   选择器带 #app 是为了压过 kit 外观桥 (0,4,1) 的 button 规则；
-   带 :root:not([data-paper]) 是因为这个特异性压得过纸感主题自己的主按钮规则（它不带 id），只在玻璃下生效。 */
-:root:not([data-paper]) #app .btn:is(.primary, .accent) {
-  color: var(--mw-brand-ink);
-  border-color: color-mix(in srgb, var(--mw-brand) 26%, transparent);
-  background: color-mix(in srgb, var(--mw-brand) 18%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--mw-brand) 14%, transparent);
-  font-weight: var(--mw-weight-semibold);
-  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+:root:not([data-paper]) :is(#app, .wb-dialog) .btn:is(.primary, .accent):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mw-accent) 90%, black);
 }
-:root:not([data-paper]) #app .btn:is(.primary, .accent):hover:not(:disabled) {
-  color: var(--mw-brand-ink);
-  border-color: color-mix(in srgb, var(--mw-brand) 42%, transparent);
-  background: color-mix(in srgb, var(--mw-brand) 26%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent), 0 4px 12px color-mix(in srgb, var(--mw-brand) 20%, transparent);
-}
-:root:not([data-paper]) #app .btn:is(.primary, .accent):focus-visible { outline: 0; box-shadow: var(--mw-brand-ring), inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent); }
-/* 空态卡的主动作是整页唯一的按钮：比工具条里的大一号，底色也实一档才压得住场。
-   必须写在上面两条主动作钮规则之后（同特异性，靠先后分胜负）。 */
-:root:not([data-paper]) #app #workspace-empty .btn.primary {
-  min-height: 36px;
-  margin-block-start: 6px;
+#workspace-empty .btn.primary {
+  min-height: 34px;
+  margin-block-start: 4px;
   padding: 0 16px;
-  border-radius: var(--mw-radius-sm);
-  font-size: 13.5px;
-  border-color: color-mix(in srgb, var(--mw-brand) 34%, transparent);
-  background: color-mix(in srgb, var(--mw-brand) 26%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent), 0 6px 18px color-mix(in srgb, var(--mw-brand) 22%, transparent);
-}
-:root:not([data-paper]) #app #workspace-empty .btn.primary:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--mw-brand) 50%, transparent);
-  background: color-mix(in srgb, var(--mw-brand) 34%, transparent);
 }
 .btn.danger {
   color: var(--danger);
@@ -63,19 +34,20 @@
   box-shadow: none;
 }
 .seg {
-  padding: 3px;
-  border: 1px solid var(--mw-glass-line);
+  padding: 2px;
   border-radius: var(--mw-radius-sm);
-  background: color-mix(in srgb, var(--surface) 36%, transparent);
+  background: var(--mw-glass-2);
 }
-.seg button { min-height: 26px; padding: 2px 9px; border-radius: var(--mw-radius-2xs); font-size: 11px; color: var(--text-2); }
-.seg button:hover { background: color-mix(in srgb, var(--surface) 58%, transparent); color: var(--text); }
-.seg button.on {
-  color: var(--text);
-  background: var(--mw-glass-strong);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 8%, transparent);
-  font-weight: var(--mw-weight-semibold);
+.seg button {
+  min-height: calc(var(--mw-control) - 4px);
+  padding: 2px 9px;
+  border-radius: var(--mw-radius-2xs);
+  font-size: 12px;
+  color: var(--text-2);
+  transition: background-color var(--wb-feedback), color var(--wb-feedback);
 }
+.seg button:hover { background: var(--mw-row-hover); color: var(--text); }
+.seg button.on { color: var(--mw-accent-ink); background: var(--mw-row-selected); font-weight: 600; }
 /* 开关：轨道半透明、滑块留白，关闭态也能一眼看出当前值。 */
 .switch {
   inline-size: 34px;
@@ -94,6 +66,6 @@
 }
 .switch.on {
   background: var(--mw-accent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 12px color-mix(in srgb, var(--mw-accent) 30%, transparent);
+  box-shadow: none;
 }
 .switch.on::after { transform: translateX(14px); background: #ffffff; }

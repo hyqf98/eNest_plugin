@@ -13,11 +13,17 @@ import { isSettingsActive, updateNavigation, closeNavigation } from './navigatio
 
 export { isSettingsActive, updateNavigation, closeNavigation }
 
-export function focusConnectionNavigation() {
+export function focusConnectionNavigation(search = false) {
   if (isSettingsActive()) return
   const toggle = document.getElementById('nav-toggle')
   if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
   const tree = document.getElementById('tree')
+  const input = tree.querySelector('#connection-search')
+  if (input && (search || !tree.querySelector('[data-connection-group]'))) {
+    input.focus()
+    input.select()
+    return
+  }
   const target = tree.querySelector('[aria-current="true"]') || tree.querySelector('[data-connection]') || tree.querySelector('[data-connection-group]') || toggle
   target.focus()
 }
@@ -108,9 +114,7 @@ export function initializeNavigation(mode) {
   }
   const onResize = () => {
     flyout.hide()
-    const compactChanged = document.getElementById('app').classList.contains('navigation-compact') !== isCompact()
     updateNavigation()
-    if (compactChanged) renderTree()
   }
   const onShell = () => api.openInShell()
   connectionsButton.addEventListener('click', onConnections)

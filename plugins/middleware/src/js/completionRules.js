@@ -1,7 +1,8 @@
 /**
  * completionRules.js — 输入补全规则：驱动贡献 + 用户自定义规则 → 按场景（topic / header / json）产出建议项
  */
-import { jsonCompletionContext } from './jsonContext.js'
+import { rankSuggestions } from './completionMatch.js'
+import { jsonCompletionContext, jsonKeyEdit } from './jsonContext.js'
 import { descriptorOf } from './kinds.js'
 
 export const RULE_KINDS = { topic: 'Topic / 队列', header: 'Header 名称', jsonKey: 'JSON 字段', jsonValue: 'JSON 字段值' }
@@ -49,28 +50,29 @@ function expandTopic(value, input, connection) {
   return value.replace(/\$\{([^}]+)\}/g, (_, name) => values[name] ?? '')
 }
 export function namedSuggestions(value, caret, { kind = 'topic', names = [], connection = {}, preferences = defaultCompletion() } = {}) {
-  const input = value.slice(0, caret), prefix = input.toLowerCase(), seen = new Set()
+  const input = value.slice(0, caret), seen = new Set()
   const items = matchingRules(preferences, kind, connection).flatMap(rule => {
     const text = kind === 'topic' ? expandTopic(rule.value, input, connection) : rule.value
-    if (!`${rule.label} ${rule.trigger} ${text}`.toLowerCase().includes(prefix) && !(rule.trigger && prefix.startsWith(rule.trigger.toLowerCase()))) return []
-    return [{ label: rule.label, detail: `${text} · ${rule.contributed ? '驱动' : '自定义'}`, text, from: 0, to: value.length }]
+    return [{ label: rule.label, trigger: rule.trigger, detail: `${text} · ${rule.contributed ? '驱动' : '自定义'}`, text, from: 0, to: value.length }]
   })
-  if (preferences.builtins !== false) items.push(...names.filter(name => name.toLowerCase().includes(prefix)).map(name => ({ label: name, detail: kind === 'header' ? '常用 Header' : '当前连接', text: name, from: 0, to: value.length })))
-  return items.filter(item => !seen.has(item.text) && !!seen.add(item.text))
+  if (preferences.builtins !== false) items.push(...names.filter(name => typeof name === 'string').map(name => ({ label: name, detail: kind === 'header' ? '常用 Header' : '当前连接', text: name, from: 0, to: value.length })))
+  return rankSuggestions(items.filter(item => !seen.has(item.text) && !!seen.add(item.text)), input)
 }
-export function jsonRuleSuggestions(value, caret, preferences, connection) {
-  const context = jsonCompletionContext(value, caret)
+export function jsonRuleSuggestions(value, caret, preferences, connection, context = jsonCompletionContext(value, caret)) {
   if (!context) return []
   const kind = context.role === 'key' ? 'jsonKey' : 'jsonValue'
-  return matchingRules(preferences, kind, connection).flatMap(rule => {
+  const items = matchingRules(preferences, kind, connection).flatMap(rule => {
     if (kind === 'jsonKey' && rule.field && rule.field !== context.path.join('.')) return []
     if (kind === 'jsonValue' && rule.field !== context.field && rule.field !== context.path.join('.')) return []
     const raw = kind === 'jsonKey' ? rule.value : JSON.parse(rule.value)
     if (context.quoted && typeof raw !== 'string') return []
-    const searchable = `${rule.label} ${rule.trigger} ${typeof raw === 'string' ? raw : JSON.stringify(raw)}`.toLowerCase()
-    if (context.prefix && !searchable.includes(context.prefix.toLowerCase())) return []
+    if (kind === 'jsonKey') {
+      const detail = rule.value + (rule.contributed ? ' · 驱动字段' : ' · 自定义字段')
+      return [{ label: rule.label, trigger: rule.trigger, detail, ...jsonKeyEdit(value, context, raw) }]
+    }
     const encoded = JSON.stringify(raw)
-    const text = context.quoted ? encoded.slice(1, -1) + (context.closed ? '' : '"') : encoded + (kind === 'jsonKey' ? ': ' : '')
-    return [{ label: rule.label, detail: `${rule.value} · ${kind === 'jsonKey' ? rule.contributed ? '驱动字段' : '自定义字段' : rule.field}`, text, from: context.from, to: context.to }]
+    const text = context.quoted ? encoded.slice(1, -1) + (context.closed ? '' : '"') : encoded
+    return [{ label: rule.label, trigger: rule.trigger, detail: rule.value + ' · ' + rule.field, text, from: context.from, to: context.to }]
   })
+  return rankSuggestions(items, context.prefix)
 }
