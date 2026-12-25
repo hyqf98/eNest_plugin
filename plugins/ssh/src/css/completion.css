@@ -1,4 +1,4 @@
-/* One caret-anchored list; local and remote sources share the same reading surface. */
+/* 当前分屏内的候选列表。明细始终显示在列表下方，窄分屏优先保留可选行。 */
 .ssh-command-suggestions {
   position: fixed;
   z-index: 120;
@@ -8,59 +8,84 @@
   min-width: 0;
   overflow: hidden;
   padding: 4px;
-  border: 1px solid var(--wb-field-border, var(--border));
-  border-radius: var(--radius-md);
-  background: var(--surface, #fff);
+  border: 1px solid var(--ssh-line-strong);
+  border-radius: 10px;
+  background: var(--ssh-glass-1);
   color: var(--text);
-  box-shadow: var(--ssh-overlay-shadow);
-  font: var(--ssh-completion-font, 13px)/1.45 var(--font, system-ui, sans-serif);
-  font-optical-sizing: auto;
+  box-shadow: 0 6px 20px rgb(17 33 62 / 15%);
+  font: var(--ssh-completion-font, 13px)/1.45 var(--ssh-glass-font);
   text-align: left;
   contain: layout;
+  container: suggestions / inline-size;
 }
+.ssh-command-suggestions[data-placement=above] { transform: translateY(-100%); }
 .ssh-command-rows { overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .ssh-command-option {
   display: grid;
-  grid-template-columns: 3em minmax(0, auto) minmax(0, auto) minmax(5em, 1fr);
+  grid-template-columns: 3em minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
-  gap: .65em;
+  gap: .5em;
   min-height: 2.25em;
-  padding: .3em .6em;
+  padding: .3em .55em;
   box-sizing: border-box;
-  border-radius: 4px;
-  cursor: default;
+  border-radius: 6px;
+  cursor: pointer;
   user-select: none;
+  transition: color var(--wb-feedback), background-color var(--wb-feedback);
 }
-.ssh-command-option:hover { background: var(--wb-row-hover, var(--surface-2)); }
-.ssh-command-option[aria-selected=true] { background: var(--wb-selection, var(--accent-soft)); box-shadow: inset 2px 0 var(--accent); }
-.ssh-command-kind { font-size: .78em; color: var(--text-3); letter-spacing: .02em; }
-.ssh-command-name, .ssh-command-arguments, .ssh-command-description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ssh-command-name { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-weight: 500; }
-.ssh-command-arguments { color: var(--text-3); font: .85em/1.5 var(--mono, monospace); }
-.ssh-command-description { color: var(--text-2); font-size: .88em; text-align: right; }
-.ssh-command-keys { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: .25em 1em; padding: .45em .7em .15em; border-block-start: 1px solid var(--wb-rule, var(--border)); color: var(--text-3); font-size: max(11px,.85em); line-height: 1.5; }
-.ssh-command-keys > span { color: var(--text-2); }
-.ssh-command-keys > .ssh-remote-status { color: var(--text-3); }
-.ssh-command-option[data-source] .ssh-command-kind { color: var(--accent); }
-.ssh-command-option.is-destructive .ssh-command-kind { color: var(--danger); }
-@media (max-width: 520px) {
-  .ssh-command-option { gap: .4em; grid-template-columns: 2.6em minmax(0, 1fr) minmax(0, auto) minmax(4em, .9fr); }
-  .ssh-command-arguments { max-width: 6em; }
+.ssh-command-option:hover { background: var(--ssh-row-hover); }
+.ssh-command-option[aria-selected=true] { background: var(--ssh-row-selected); box-shadow: inset 2px 0 var(--ssh-brand); }
+.ssh-command-kind { font-size: 11px; color: var(--text-2); text-align: center; }
+.ssh-command-name, .ssh-command-description, .ssh-command-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssh-command-name { font: 500 1em/1.45 var(--ssh-glass-mono); }
+.ssh-command-description { color: var(--text-2); font-size: .9em; text-align: right; }
+.ssh-command-option mark { font-weight: 700; color: var(--ssh-brand-ink); background: transparent; }
+.ssh-command-option[data-source] .ssh-command-kind { color: var(--ssh-brand-ink); }
+.ssh-command-info:not([hidden]) {
+  display: flex;
+  flex: none;
+  gap: .7em;
+  padding: .5em .6em;
+  margin-top: 3px;
+  border-top: 1px solid var(--ssh-line);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ssh-command-info strong { max-width: 38%; flex: none; color: var(--ssh-brand-ink); font-weight: 600; }
+.ssh-command-info span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ssh-command-option.is-destructive .ssh-command-kind, .ssh-command-info.is-destructive strong { color: var(--danger); }
+.ssh-command-keys { display: flex; flex: none; gap: 8px; padding: 4px 7px; color: var(--text-2); font-size: 11px; line-height: 1.45; }
+.ssh-command-keys > span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.ssh-command-keys .ssh-remote-status { margin-left: auto; }
+.ssh-command-keys .ssh-remote-status:empty,
+.ssh-command-suggestions[data-compact=true] .ssh-command-info,
+.ssh-command-suggestions[data-tiny=true]:has(.ssh-command-option) .ssh-command-keys { display: none; }
+@container suggestions (max-width: 320px) {
+  .ssh-command-option { grid-template-columns: 3em minmax(0, 1fr); }
+  .ssh-command-description { display: none; }
 }
 @media (prefers-contrast: more) {
   .ssh-command-suggestions { border-color: currentColor; --text-3: var(--text-2); }
-  .ssh-command-option[aria-selected=true] { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ssh-command-option[aria-selected=true] { outline: 2px solid var(--ssh-focus); outline-offset: -2px; }
 }
 @media (forced-colors: active) {
   .ssh-command-option[aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 .ssh-inline-draft { position:absolute; z-index:4; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--term-fg,var(--text)); pointer-events:none; scrollbar-width:thin; }
-.ssh-inline-draft [contenteditable] { display:inline; pointer-events:auto; outline:none; font:inherit; color:inherit; caret-color:var(--term-cursor,currentColor); background:var(--term-bg,var(--surface)); user-select:text; }
+.ssh-inline-draft [contenteditable] { display:inline; pointer-events:auto; outline:none; font:inherit; color:inherit; caret-color:var(--wb-ring); background:var(--term-bg,var(--surface)); user-select:text; }
+.active-terminal .ssh-inline-draft [contenteditable]:focus {
+  background-color: color-mix(in srgb, var(--wb-ring) 5%, var(--term-bg));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ssh-inline-draft [contenteditable]::selection { color: var(--term-fg); background: color-mix(in srgb, var(--wb-ring) 26%, var(--term-bg)); }
 .ssh-inline-draft [contenteditable]:focus-visible { outline:0;box-shadow:none; }
 .ssh-inline-draft [data-placeholder]:empty::before { content:attr(data-placeholder); color:var(--text-3); }
 .ssh-inline-draft [data-placeholder]:focus { box-shadow:0 1px var(--accent); }
 .ssh-inline-draft [data-placeholder][aria-invalid=true] { box-shadow:0 1px var(--danger); }
 ::highlight(ssh-syntax-command) { color: var(--ssh-syntax-command); }
+::highlight(ssh-syntax-subcommand) { color: var(--ssh-syntax-subcommand); }
 ::highlight(ssh-syntax-option) { color: var(--ssh-syntax-option); }
 ::highlight(ssh-syntax-string) { color: var(--ssh-syntax-string); }
 ::highlight(ssh-syntax-variable) { color: var(--ssh-syntax-variable); }

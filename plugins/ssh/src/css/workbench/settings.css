@@ -1,7 +1,7 @@
 /*
  * settings.css — 设置页（左导航 + 内容区网格、容器查询、主题选项、快捷键列表）、导航浮层与紧凑侧栏、
  * 以及原文件尾部的全局响应式补丁（窄屏会话条、小高度 rail/标签/状态栏、动效档位、对比度）与宿主字号缩放。
- * 级联约束：尾部的媒体查询必须排在 panels.css 的 .session-tabs / .wb-session-context 基类之后，
+ * 级联约束：尾部的媒体查询必须排在 panels.css 的 .session-tabs 基类之后，
  * 字号缩放是对全局 body / .btn / .session-tab 的最终覆写，必须保持在整个 workbench/*.css 序列的末尾。
  */
 .app[data-workbench] .wb-settings-page {
@@ -235,17 +235,14 @@
 .app[data-workbench][data-compact-navigation=true] .side-body { position: absolute; grid-column:auto; left: var(--ssh-rail); top: 0; bottom: 0; width: min(var(--ssh-sidebar-width), calc(100vw - var(--ssh-rail))); z-index: 50; background: var(--surface); border-right: 1px solid var(--wb-rule, var(--border)); box-shadow: var(--ssh-overlay-shadow); }
 .app[data-workbench][data-compact-navigation=true][data-sidebar-open=false] .side-body { pointer-events: none; padding: 8px; }
 .app[data-workbench][data-compact-navigation=true] .wb-sidebar-resize { display: none; }
-@media (max-width: 719px) { .wb-session-status { display: none; } .wb-session-target { flex: 1; } .wb-session-context { flex-wrap: wrap; padding-inline: 8px; gap: 4px; } .wb-session-context strong { max-width: 130px; } .wb-context-actions { gap: 4px; } .wb-session-actions { display: none; } }
-@media (max-height: 340px) { .app[data-workbench] .side-rail { gap: 1px; padding-block: 2px; } .app[data-workbench] .rail-btn { height: 26px; } .wb-statusbar { display: none; } .wb-session-context { min-height: 30px; } .app[data-workbench] .session-tabs { min-height: 29px; } }
+@media (max-width: 719px) { .wb-session-actions { display: none; } }
+@media (max-height: 340px) { .app[data-workbench] .side-rail { gap: 1px; padding-block: 2px; } .app[data-workbench] .rail-btn { height: 26px; } .wb-statusbar { display: none; } .app[data-workbench] .session-tabs { min-height: 29px; } }
 @media (max-height: 340px) { .wb-statusbar:has(.hint-meta[data-state=warning]) { display: flex; } }
 :root[data-anim=high] .app[data-workbench] .drawer { transition-duration: 200ms; }
 :root[data-anim=medium] .app[data-workbench] .drawer { transition-duration: 140ms; }
 @media (prefers-reduced-transparency: reduce) { :root { --ssh-chrome: var(--surface); } .app[data-workbench] .sidebar, .drawer { backdrop-filter: none; } }
 @media (prefers-contrast: more) { .app[data-workbench] { --border: var(--text-2); --border-strong: var(--text); --text-3: var(--text-2); } .app[data-workbench] .rail-btn.active, .app[data-workbench] .session-tab.active { outline: 1px solid currentColor; outline-offset: -2px; } }
 :root { --term-bg: var(--surface); --term-fg: var(--text); --term-cursor: var(--brand, var(--ok)); }
-.wb-selection-actions { display: inline-flex; gap: 4px; flex-shrink: 0; }
-.wb-selection-actions[hidden] { display: none; }
-.wb-selection-actions button { color: var(--brand, var(--ok)); }
 
 /* Host text scale applies to chrome; xterm and its caret list keep terminal fontSize. */
 body { font-family: var(--font, system-ui, sans-serif); font-size: var(--ssh-ui-size); }

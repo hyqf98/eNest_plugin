@@ -1,12 +1,12 @@
 /*
- * right-column.css — 工作区导航 rail 与侧栏布局、会话标签/上下文条、右侧工作列（资源概览/远程文件/工具坞）：
+ * right-column.css — 工作区导航 rail 与侧栏布局、会话标签、右侧工作列（资源概览/远程文件/工具坞）：
  * 列显隐、快速小窗整屏接管、窄列文件行、数据表列宽、抽屉覆写。
  * 级联约束：这里对 .session-tab / .wb-data-table / .wb-editor-* / .drawer 的规则是对 shell.css、dock.css、panels.css
  * 同名基类的后置覆写，必须排在其后、settings.css 之前加载。
  */
 /* Workspace navigation: persistent tool rail, optional connection panel, focused task surface. */
-:root { --ssh-rail: 44px; --ssh-sidebar-width: 240px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
-.app[data-workbench] { --ssh-left-track: calc(var(--ssh-rail) + var(--ssh-sidebar-width)); }
+:root { --ssh-rail: 50px; --ssh-sidebar-width: 272px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
+.app[data-workbench] { --ssh-left-track: calc(var(--ssh-rail) + var(--wb-frame-gap, 8px) + var(--ssh-sidebar-width)); }
 .app[data-workbench]:is(.side-collapsed,[data-compact-navigation=true]) { --ssh-left-track: var(--ssh-rail); }
 :root .app[data-workbench], :root[data-launch-mode=quick] .app[data-workbench] { display: grid; position: relative; grid-template-columns: var(--ssh-left-track) minmax(0,1fr); }
 .app[data-workbench] > .sidebar, :root[data-launch-mode=quick] .app[data-workbench] > .sidebar { display: grid; grid-template-columns: var(--ssh-rail) minmax(0,1fr); height: 100%; position: relative; background: var(--ssh-chrome); }
@@ -19,15 +19,14 @@
 .app[data-workbench] .side-tools { padding: 0 2px 8px; }
 /* 搜索行：输入框 + 常驻新建钮（工作台里 FAB 与旧 rail 按钮都不再呈现）。 */
 .app[data-workbench] .side-search-row { display: flex; gap: 6px; align-items: center; }
-.app[data-workbench] .side-search-row input { flex: 1; min-width: 0; min-height: var(--ssh-control-size); padding-block: 4px; }
+
 .app[data-workbench] .side-search-row .icon-btn { flex: none; width: var(--ssh-control-size); height: var(--ssh-control-size); border: 1px solid var(--border); background: var(--surface); font-size: 15px; }
 .app[data-workbench] .side-search-row .icon-btn:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, var(--border)); }
 .side-new-label { display: none; }
-:root[data-launch-mode=quick] :is(.side-search-row input, .drawer-tools #right-search, .wb-tool-toolbar input) { display: none; }
+:root[data-launch-mode=quick] :is(.side-search-box, .drawer-tools #right-search, .wb-tool-toolbar input) { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench] .side-search-row .icon-btn { width: auto; gap: 4px; padding-inline: 8px; }
 :root[data-launch-mode=quick] .side-new-label { display: inline; font-size: calc(var(--ssh-ui-size) * .846154); }
 .app[data-workbench] .profile-card { margin: 2px 0; padding: 7px 8px; border-radius: 6px; }
-.app[data-workbench] .profile-card .meta { flex-wrap: nowrap; overflow: hidden; color: var(--ssh-muted); }
 .app[data-workbench] .tree { padding: 0 2px; scrollbar-gutter: stable; }
 .wb-sidebar-resize { position: absolute; z-index: 54; right: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .wb-sidebar-resize:hover::after, .wb-sidebar-resize:focus-visible::after, .resizing-sidebar .wb-sidebar-resize::after { content: ''; position: absolute; inset: 0 2px; background: var(--brand, var(--ok)); }
@@ -43,16 +42,6 @@
 .app[data-workbench] .session-tab:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .app[data-workbench] .session-tab .title { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; }
 .app[data-workbench] .session-tab.active { background: var(--wb-selection, var(--accent-soft)); box-shadow: inset 0 -2px var(--accent); }
-.wb-session-context { order: 1; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 12px; border-bottom: 1px solid var(--border); background: var(--surface); white-space: nowrap; min-width: 0; }
-.wb-session-context strong { font-size: calc(var(--ssh-ui-size) * 0.923077); font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.wb-session-target { color: var(--text-2); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wb-session-status { margin-left: auto; font-size: calc(var(--ssh-ui-size) * 0.846154); color: var(--ssh-muted); }
-.wb-session-context button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 5px; min-height: 28px; padding: 3px 7px; font-size: calc(var(--ssh-ui-size) * 0.846154); cursor: pointer; flex-shrink: 0; transition: border-color .12s ease, background-color .12s ease; }
-.wb-session-context button:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, var(--border)); }
-.wb-session-context button[hidden] { display: none; }
-/* 未选中连接时整条不显示：里面的圆点、「SSH 工作区」占位标题、「从左侧选择连接」引导语
-   都是重复信息，唯一的「连接」动作在服务器卡片上已经有了。 */
-.wb-session-context[data-idle='true'] { display: none; }
 .app[data-workbench] .workspace { order: 3; }
 .app[data-workbench] .wb-statusbar { order: 5; }
 
@@ -109,7 +98,7 @@
 :root[data-launch-mode=quick] .app[data-workbench]:not([data-settings-open=true]):is([data-view=files],[data-view=resources]) .main { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench]:not([data-sidebar-open=true]):is([data-view=files],[data-view=resources]) .wb-right:not([hidden]) { display: flex; flex: 1 1 auto; width: auto !important; border-left: 0; }
 :root[data-launch-mode=quick] .wb-quick-terminal { display: block; align-self: flex-start; margin: 4px 8px; }
-:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true]) .wb-right > .wb-resource-strip,
+:is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=files] .wb-right > .wb-resource-strip,
 :is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true]) .wb-right .wb-dock-resize,
 :is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=files] .wb-right > .wb-dock,
 :is(:root[data-launch-mode=quick] .app, .app[data-right-overlay=true])[data-view=resources] .wb-right > .wb-files { display: none; }

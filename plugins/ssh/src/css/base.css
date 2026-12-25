@@ -104,7 +104,6 @@ button, input, select, textarea {
   grid-template-columns: var(--sidebar-expanded) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  transition: grid-template-columns 0.2s ease;
 }
 .app.side-collapsed {
   grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr);

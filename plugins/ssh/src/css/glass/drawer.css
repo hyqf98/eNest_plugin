@@ -2,20 +2,15 @@
  * glass/drawer.css — 历史与常用抽屉。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* 抽屉沿用玻璃卡语言，浮在竖条之上。四边各留 10px，和别的玻璃卡一样是浮在画布上的一张卡。 */
+/* 抽屉沿工具轨浮出。 */
 .app[data-workbench] .drawer {
   top: 10px;
   bottom: 10px;
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 82%, transparent), color-mix(in srgb, var(--surface) 72%, transparent));
-  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 20%, transparent), 0 6px 18px color-mix(in srgb, var(--text) 8%, transparent),
-    var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(36px) saturate(185%);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 240ms;
+  background: var(--ssh-glass-1);
+  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  transition: transform var(--wb-feedback), visibility var(--wb-feedback);
 }
 /* 「历史 / 常用」两段切换：iOS 式分段控件（容器圆角 8，按钮圆角 6 = 容器减 2）。
    按钮规则带 #app：外观桥给所有 button 设的圆角是 (0,4,1)，不加压不过。 */
@@ -40,15 +35,14 @@
   font-size: 12px;
   font-weight: var(--ssh-weight-medium);
   line-height: 1;
-  transition: color 160ms ease, background 180ms ease, box-shadow 180ms ease;
+  transition: color var(--wb-feedback), background-color var(--wb-feedback);
 }
 #app[data-workbench] .drawer-tabs button:hover:not(.active) { color: var(--text); background: color-mix(in srgb, var(--text) 4%, transparent); }
 #app[data-workbench] .drawer-tabs button.active,
 #app[data-workbench] .drawer-tabs button[aria-selected="true"] {
-  color: var(--text);
+  color: var(--ssh-brand-ink);
   font-weight: var(--ssh-weight-semibold);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72)), var(--surface);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 14%, transparent), 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--ssh-row-selected);
 }
 .app[data-workbench] .drawer-head {
   gap: 10px;
@@ -79,4 +73,4 @@
   background: var(--ssh-hover-tint);
   border-color: var(--ssh-line);
 }
-.app[data-workbench] .drawer-scrim { top: 0; background: color-mix(in srgb, var(--ssh-ambient-c) 8%, rgba(60, 30, 20, 0.06)); }
+.app[data-workbench] .drawer-scrim { top: 0; background: rgb(20 35 55 / 10%); }

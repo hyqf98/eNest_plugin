@@ -116,8 +116,9 @@
 /* —— 终端搜索浮层（JS 动态创建 .term-search） —— */
 .term-search {
   position: absolute;
-  top: 8px;
-  right: 16px;
+  top: calc(var(--pane-title-height, 0px) + 6px);
+  right: 6px;
+  max-width: calc(100% - 12px);
   z-index: 30;
   display: flex;
   align-items: center;
@@ -132,6 +133,8 @@
 .term-search[hidden] { display: none; }
 .term-search input[type="search"] {
   width: 170px;
+  min-width: 0;
+  flex: 1 1 auto;
   padding: 3px 8px;
   font-size: 12px;
   background: transparent;
@@ -147,7 +150,7 @@
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
-.term-search .icon-btn { width: 24px; height: 24px; font-size: 12px; border-radius: var(--radius-sm); }
+.term-search .icon-btn { flex: none; width: 24px; height: 24px; font-size: 12px; border-radius: var(--radius-sm); }
 
 /* —— 抽屉/空状态 —— */
 .empty {

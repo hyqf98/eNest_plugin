@@ -27,16 +27,19 @@ export function getCompletion() {
   if (!state.completionController) state.completionController = window.SshCompletion.create({
     getSession: activeSession,
     library: () => library,
-    getSources: () => ({
-      shortcuts: window.SshWorkbenchBridge?.completionShortcuts?.(),
-      hasCommandRegistry: !!window.SshWorkbenchBridge?.completionShortcuts,
-      profileId: historyOwner(activeSession()),
-      environment: store.findProfile(activeSession()?.profileId)?.env,
-      history: store.state.history,
-      snippets: store.state.snippets.filter(item => dict.matchesSnippet(item,activeSession()?.target)),
-      fontSize: store.state.ui.fontSize,
-      preferences: { ...store.state.ui.completion, userCommands:[] },
-    }),
+    getSources: () => {
+      const session = activeSession()
+      const { completion, fontSize } = store.state.ui
+      return {
+        hasCommandRegistry: !!window.SshWorkbenchBridge?.completionShortcuts,
+        profileId: historyOwner(session),
+        environment: store.findProfile(session?.profileId)?.env,
+        history: store.state.history,
+        snippets: completion?.snippets === false ? [] : store.state.snippets.filter(item => dict.matchesSnippet(item, session?.target)),
+        fontSize,
+        preferences: { ...completion, userCommands: [] },
+      }
+    },
     send: (session, data) => terminalWrite(session.sessionId, data),
     readDirectory: input => api.sftpList(input.sessionId, input.path),
     readCommands: input => api.sshExec(input),

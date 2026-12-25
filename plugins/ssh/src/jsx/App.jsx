@@ -38,15 +38,19 @@ function AppSkeleton() {
 
           <div className="side-body" id="side-body">
             <div className="side-tools">
-              {/* 新建连接的常驻入口：工作台里 FAB 与 rail 都被接管，这里是唯一显性入口。 */}
+              {/* 与数据库工作台共用搜索、分组、连接的操作顺序。 */}
               <div className="side-search-row">
-                <input id="search-input" type="search" placeholder="搜索" aria-label="搜索连接" />
-                <button type="button" className="icon-btn" id="btn-new-connection" aria-label="新建连接">
+                <label className="side-search-box">
+                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon('search', { size: 16 }) }} />
+                  <input id="search-input" type="search" placeholder="搜索连接或主机" aria-label="搜索连接" title="按名称、分组、主机、用户名或标签搜索" />
+                </label>
+                <button type="button" className="icon-btn" id="btn-new-group" title="新建分组" aria-label="新建分组"
+                  dangerouslySetInnerHTML={{ __html: icon('files', { size: 16 }) }} />
+                <button type="button" className="icon-btn" id="btn-new-connection" title="新建连接" aria-label="新建连接">
                   <span dangerouslySetInnerHTML={{ __html: icon('plus', { size: 16 }) }} />
                   <span className="side-new-label">新建连接</span>
                 </button>
               </div>
-              <div className="sel-bar" id="sel-bar" hidden></div>
             </div>
             <div className="tree" id="tree">
               <div className="pk-empty-state" role="status">加载中…</div>
@@ -145,33 +149,36 @@ function AppSkeleton() {
       <div className="ctx-menu" id="ctx-menu" role="menu" hidden></div>
 
       {/* 连接表单：基础字段 + 高级折叠 */}
-      <div className="modal-root" id="form-root">
+      <div className="modal-root" id="form-root" role="dialog" aria-modal="true" aria-labelledby="form-title">
         <div className="modal">
           <div className="modal-head">
             <h2 id="form-title">新建连接</h2>
             <button className="icon-btn" id="btn-form-cancel" title="关闭" aria-label="关闭" dangerouslySetInnerHTML={{ __html: icon('close', { size: 15 }) }} />
           </div>
           <div className="modal-body">
-            <div className="form-error" id="f-form-error"></div>
+            <div className="form-error" id="f-form-error" role="alert"></div>
             <div className="form-grid">
-              <label className="field">名称 *
+              <label className="field">连接名称 *
                 <input id="f-name" type="text" placeholder="如 生产网关" />
               </label>
-              <label className="field">环境
-                <select id="f-env" aria-label="环境" defaultValue="dev">
-                  <option value="prod">生产</option>
-                  <option value="staging">预发</option>
-                  <option value="dev">开发</option>
-                  <option value="test">测试</option>
-                  <option value="custom">自定义</option>
-                </select>
-              </label>
-              <label className="field">主机 *
-                <input id="f-host" type="text" placeholder="如 10.0.0.1 或 example.com" />
-              </label>
-              <label className="field">端口
-                <input id="f-port" type="number" defaultValue="22" min="1" max="65535" />
-              </label>
+              <div className="field">
+                <span className="field-lbl" id="f-group-label">分组</span>
+                <div className="input-row">
+                  <button type="button" className="cs-trigger" id="f-group" data-value="" aria-labelledby="f-group-label f-group-value" aria-haspopup="listbox" aria-expanded="false">
+                    <span className="cs-label" id="f-group-value">未分组</span>
+                    <span className="cs-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon('chevronDown', { size: 14 }) }} />
+                  </button>
+                  <button type="button" className="btn" id="btn-form-group" aria-haspopup="dialog" aria-label="新建分组" title="新建分组" dangerouslySetInnerHTML={{ __html: icon('plus', { size: 16 }) }} />
+                </div>
+              </div>
+              <div className="connection-address span2">
+                <label className="field">主机 *
+                  <input id="f-host" type="text" placeholder="如 10.0.0.1 或 example.com" />
+                </label>
+                <label className="field">端口
+                  <input id="f-port" type="number" defaultValue="22" min="1" max="65535" />
+                </label>
+              </div>
               <label className="field">用户名 *
                 <input id="f-username" type="text" placeholder="如 root" />
               </label>
@@ -205,15 +212,17 @@ function AppSkeleton() {
               </div>
             </div>
             <details className="adv-block" id="form-metadata">
-              <summary>分组、标签与备注</summary>
+              <summary>环境、标签与备注</summary>
               <div className="form-grid adv-grid">
-                <div className="field">
-                  <span className="field-lbl" id="f-group-label">分组</span>
-                  <button type="button" className="cs-trigger" id="f-group" data-value="" aria-labelledby="f-group-label f-group-value" aria-haspopup="listbox" aria-expanded="false">
-                    <span className="cs-label" id="f-group-value">未分组</span>
-                    <span className="cs-caret">▾</span>
-                  </button>
-                </div>
+                <label className="field">环境
+                  <select id="f-env" aria-label="环境" defaultValue="dev">
+                    <option value="prod">生产</option>
+                    <option value="staging">预发</option>
+                    <option value="dev">开发</option>
+                    <option value="test">测试</option>
+                    <option value="custom">自定义</option>
+                  </select>
+                </label>
                 <div className="field">
                   <span className="field-lbl" id="f-color-label">颜色</span>
                   <div className="color-pick">
@@ -317,11 +326,12 @@ function AppSkeleton() {
                 </div>
               </div>
             </details>
-            <div className="host-status" id="form-test-status" role="status"></div>
           </div>
           <div className="modal-foot">
             <button className="btn ghost" id="btn-form-test">测试连接</button>
-            <button className="btn primary" id="btn-form-save">保存连接</button>
+            <div className="host-status" id="form-test-status" role="status"></div>
+            <button className="btn ghost" id="btn-form-dismiss">取消</button>
+            <button className="btn primary" id="btn-form-save">保存</button>
           </div>
         </div>
       </div>
@@ -341,7 +351,7 @@ function AppSkeleton() {
         </div>
       </div>
 
-      <div className="modal-root" id="prompt-root">
+      <div className="modal-root" id="prompt-root" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
         <div className="modal small">
           <div className="modal-head">
             <h2 id="prompt-title">输入</h2>

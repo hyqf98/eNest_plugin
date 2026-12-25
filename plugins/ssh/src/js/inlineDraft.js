@@ -14,9 +14,10 @@ function offset(element) {
   const selection = getSelection(); if (!selection.rangeCount || !element.contains(selection.focusNode)) return element.textContent.length
   const range = document.createRange(); range.selectNodeContents(element); range.setEnd(selection.focusNode,selection.focusOffset); return range.toString().length
 }
-export function createInlineDraft(session, { current, foreground, suggest, keys, hide, refresh, confirm, intercept, preferFile, write, remember, warn }) {
+export function createInlineDraft(session, { current, foreground, grammar, suggest, keys, hide, refresh, confirm, intercept, preferFile, write, remember, warn }) {
   const term = session.term
-  const syntax=draftHighlighter(),nativeSyntax=terminalHighlighter(term)
+  const syntax = draftHighlighter(grammar)
+  const nativeSyntax = terminalHighlighter(term, grammar)
   let root, phase, origin, sid, revision = 0, busy = false, composing = false, suspendedPrompt = null, lastInput, savedSelection
   const pieces = () => root ? [...root.children] : [], value = () => pieces().map(el => el.textContent).join('')
   const trustworthy = () => { const state = term.readCommand(); return !!root && session.sessionId === sid && state?.promptId === origin?.promptId && state.text === '' && state.cursor === 0 }
@@ -51,7 +52,18 @@ export function createInlineDraft(session, { current, foreground, suggest, keys,
   }
   function repaint(){if(root){nativeSyntax.clear();if(!composing)syntax.paint(root,session.target?.shell)}else nativeSyntax.paint(session.target?.shell)}
   const query = () => { revision++; position(); repaint(); if (!composing && phase === 'query') suggest(); else hide(); refresh() }
-  function single(text, mode) { phase = mode; const el = segment(text); root.replaceChildren(el); place(el); revision++; position(); if(mode!=='query')repaint() }
+  function single(text, mode) {
+    phase = mode
+    const el = segment(text)
+    root.replaceChildren(el)
+    place(el)
+    // 终端接收首键后可能在同一事件中重新请求焦点，早于 selectionchange。
+    // 立即记住行尾，避免后续输入落到第一个字符之前。
+    rememberSelection()
+    revision++
+    position()
+    if (mode !== 'query') repaint()
+  }
   function accept(item) {
     if (!owned() || phase !== 'query' || !plain(item.fullCommand)) return false
     hide()
@@ -143,13 +155,20 @@ export function createInlineDraft(session, { current, foreground, suggest, keys,
     root.addEventListener('focusin',event => { lastInput = event.target; if(phase==='slots') refresh() })
     root.addEventListener('beforeinput',event => { if (['insertParagraph','insertLineBreak','insertFromDrop'].includes(event.inputType) || event.data && !plain(event.data)) event.preventDefault() })
     root.addEventListener('paste',event => { if (!plain(event.clipboardData.getData('text/plain'))) { event.preventDefault(); warn('行内编辑只接受单行文本，Esc 可退出到原生终端') } })
-    root.addEventListener('input',event => { event.target.removeAttribute('aria-invalid'); if (event.target.innerHTML === '<br>') event.target.replaceChildren(); query() })
+    root.addEventListener('input', event => {
+      event.target.removeAttribute('aria-invalid')
+      if (event.target.innerHTML === '<br>') event.target.replaceChildren()
+      // 接纳后的第一处编辑重新进入查询，继续为子命令和选项提供建议。
+      if (phase === 'review') phase = 'query'
+      query()
+    })
     root.addEventListener('compositionstart',() => { composing = true;syntax.clear(); hide() }); root.addEventListener('compositionend',() => { composing = false; query() })
     root.addEventListener('pointerup',() => { position(); if (phase === 'query') suggest() })
     single(data,'query'); query(); return true
   }
   term.el.addEventListener('focusin',event => { if (root && event.target.matches('.xterm-helper-textarea')) focus() })
   return { begin, accept, submit, close, caretRect, position, focus, rememberSelection, stepSlot,repaint,dispose(){close();syntax.clear();nativeSyntax.clear()},
+    resumeQuery() { if (phase === 'review' && owned() && !composing && !busy) phase = 'query' },
     get active() { return !!root }, get phase() { return phase }, get text() { return root ? value() : '' },
     get slotLabel() {const all=pieces().filter(piece=>piece.slotSpec),index=all.indexOf(lastInput);return index<0?'':`${index+1}/${all.length} · ${lastInput.slotSpec.key}（${lastInput.slotSpec.required?'必填':'可选'}）`},
     get input() { return root?.querySelector(':focus') || root?.firstElementChild },

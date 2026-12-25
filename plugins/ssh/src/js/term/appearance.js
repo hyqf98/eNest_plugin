@@ -1,6 +1,11 @@
 /**
  * appearance.js — 终端 CSS token 映射与降级 PTY 尺寸估算
  */
+const lightAnsi = [
+  '#1d2939', '#b52c40', '#087852', '#955700', '#2554bf', '#8a3daf', '#066e80', '#4c586c',
+  '#667286', '#cc2742', '#05805b', '#9b6200', '#125add', '#a12f95', '#007688', '#162132'
+]
+
 export function createTerminalAppearance(global) {
   function cssVar(name, fallback) {
     try {
@@ -13,17 +18,19 @@ export function createTerminalAppearance(global) {
   }
 
   function termThemeFromCss() {
-    // 玻璃主题不写 data-paper（见 paper-theme.js），只有纸面主题才写。
-    const appearance = !global.document.documentElement.hasAttribute('data-paper')
-    const ansi = (n, fallback) => cssVar(`--ansi-${n}`, fallback)
-    // 外观布局（玻璃主题）下画布透明：让外层玻璃卡（backdrop-filter）的蓝色透上来，毛玻璃效果靠这层
-    const transparent = 'rgba(0, 0, 0, 0)'
+    // 终端按实际底色计算对比度。浅色背景下不使用深底用的亮黄、浅绿和白色文本。
+    const root = global.document.documentElement
+    const paper = root.dataset.paper
+    const dark = paper ? ['dark', 'board'].includes(paper) : (root.dataset.theme || root.dataset.scheme) === 'dark'
+    const background = cssVar('--term-bg', dark ? '#161c26' : '#ffffff')
+    const ansi = (n, fallback) => cssVar(`--ansi-${n}`, dark ? fallback : lightAnsi[n])
     return {
-      background: appearance ? transparent : cssVar('--term-bg', '#0b0f14'),
-      foreground: cssVar(appearance ? '--text' : '--term-fg', '#e8eef7'),
-      cursor: cssVar(appearance ? '--accent' : '--term-cursor', '#e8ecf4'),
-      cursorAccent: appearance ? transparent : cssVar('--term-bg', '#0b0f14'),
-      selectionBackground: cssVar('--accent-soft', 'rgba(232,236,244,0.22)'),
+      background,
+      foreground: cssVar('--term-fg', dark ? '#e8eef7' : '#1c2638'),
+      cursor: cssVar(paper ? '--term-cursor' : '--wb-ring', dark ? '#97c1ff' : '#1556ce'),
+      cursorAccent: background,
+      selectionBackground: dark ? '#477ac699' : '#76a8ff80',
+      selectionInactiveBackground: dark ? '#477ac655' : '#76a8ff4d',
       black: ansi(0, '#1c2330'),
       red: ansi(1, '#ff6b7a'),
       green: ansi(2, '#3dd68c'),
@@ -48,7 +55,7 @@ export function createTerminalAppearance(global) {
     const h = el.clientHeight || 400
     const fontSize = Number(global.SshStore?.state?.ui?.fontSize) || 13
     const charW = Math.max(7, Math.floor(fontSize * 0.6))
-    const charH = Math.max(12, Math.floor(fontSize * 1.25))
+    const charH = Math.max(12, Math.floor(fontSize * 1.2))
     return {
       cols: Math.max(20, Math.floor(w / charW) - 2),
       rows: Math.max(8, Math.floor(h / charH) - 1),

@@ -2,18 +2,12 @@
  * glass/settings.css — 设置页与主题选择卡片。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* 设置页：覆盖主区的整张玻璃卡，左导航 + 右内容。 */
+/* 设置页完全覆盖主区。 */
 .app[data-workbench] .wb-settings-page {
-  inset: 12px;
+  inset: 0;
   padding: 4px;
-  border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
-    var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow);
-  backdrop-filter: blur(34px) saturate(190%);
-  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  background: var(--ssh-glass-1);
   overflow: hidden;
   z-index: 20;
 }
@@ -24,7 +18,7 @@
   padding: 12px 8px 6px 12px;
   background: transparent;
 }
-/* 标题在窄屏下是视觉隐藏的可访问文本；玻璃页里直接显示出来，给导航一个锚点。 */
+/* 标题在窄屏下是视觉隐藏的可访问文本；默认工作台直接显示标题。 */
 .app[data-workbench] .wb-settings-page > header > strong {
   position: static;
   width: auto;
@@ -74,15 +68,12 @@
 }
 .app[data-workbench] .wb-settings-layout > nav > button:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  background: var(--ssh-row-hover);
 }
 .app[data-workbench] .wb-settings-layout > nav > button:is(.active, [aria-current="page"]) {
   color: var(--ssh-accent-ink);
-  border-color: color-mix(in srgb, var(--ssh-accent) 24%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
-    color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--ssh-accent) 10%, transparent);
+  background: var(--ssh-row-selected);
+  box-shadow: inset 2px 0 var(--ssh-brand);
   font-weight: var(--ssh-weight-semibold);
 }
 .app[data-workbench] .wb-settings-content { background: transparent; }
@@ -96,8 +87,7 @@
 .app[data-workbench] .wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list, .wb-data-table, .wb-empty) {
   border: 1px solid var(--ssh-line);
   border-radius: var(--ssh-radius-md);
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  background: var(--ssh-glass-1);
 }
 .app[data-workbench] .wb-settings-form { gap: 12px; padding: 14px 16px; }
 .app[data-workbench] .wb-settings-form label {
@@ -145,8 +135,7 @@
   padding: 10px;
   border: 1px solid var(--ssh-line);
   border-radius: var(--ssh-radius-md);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  background: var(--ssh-glass-1);
   color: var(--text-2, #586276);
   text-align: start;
   cursor: pointer;
@@ -154,12 +143,12 @@
 }
 .app[data-workbench] .wb-theme-options > [data-paper-option]:hover {
   border-color: var(--ssh-line-strong);
-  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  background: var(--ssh-row-hover);
 }
 .app[data-workbench] .wb-theme-options > [data-paper-option]:where([aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--ssh-accent) 42%, transparent);
   background: color-mix(in srgb, var(--ssh-accent) 8%, var(--ssh-glass-strong));
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--ssh-accent) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  box-shadow: inset 0 0 0 1px var(--ssh-brand);
 }
 .app[data-workbench] .wb-theme-options > [data-paper-option]::before {
   content: '';
@@ -168,10 +157,7 @@
   block-size: 54px;
   border: 1px solid var(--ssh-line);
   border-radius: var(--ssh-radius-xs);
-  background:
-    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--ssh-accent) 26%, transparent), transparent 52%),
-    radial-gradient(circle at 88% 92%, color-mix(in srgb, var(--ssh-ambient-b) 24%, transparent), transparent 58%),
-    linear-gradient(155deg, color-mix(in srgb, var(--bg) 94%, #ffffff), var(--bg));
+  background: linear-gradient(90deg, var(--wb-sidebar) 26%, var(--wb-line) 26% 27%, var(--wb-panel) 27%);
 }
 .app[data-workbench] .wb-theme-options > [data-paper-option="paper"]::before { background: linear-gradient(155deg, #fffdf6 46%, #f7f3e8); }
 .app[data-workbench] .wb-theme-options > [data-paper-option="cream"]::before { background: linear-gradient(155deg, #faf3e0 46%, #f3e9d2); }
@@ -204,20 +190,4 @@
   color: var(--text-2, #586276);
   font-size: 13px;
   cursor: pointer;
-}
-/* 设置页的主按钮（保存 / 提交）：不实心，用「品牌墨色字 + 浅蓝玻璃底 + 细描边」，和其他主按钮同一套。
-   带 :root:not([data-paper])：纸感主题有自己的按钮样式，只在玻璃下生效。 */
-:root:not([data-paper]) .app[data-workbench] .wb-settings-form button[type="submit"],
-:root:not([data-paper]) .app[data-workbench] .wb-settings-form > button {
-  color: var(--ssh-brand-ink);
-  border: 1px solid color-mix(in srgb, var(--ssh-brand) 26%, transparent);
-  border-radius: var(--ssh-radius-sm);
-  background: color-mix(in srgb, var(--ssh-brand) 18%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--ssh-brand) 14%, transparent);
-}
-:root:not([data-paper]) .app[data-workbench] .wb-settings-form button[type="submit"]:hover:not(:disabled),
-:root:not([data-paper]) .app[data-workbench] .wb-settings-form > button:hover:not(:disabled) {
-  color: var(--ssh-brand-ink);
-  border-color: color-mix(in srgb, var(--ssh-brand) 42%, transparent);
-  background: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
 }

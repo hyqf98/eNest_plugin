@@ -40,8 +40,8 @@
 }
 .term-host {
   position: absolute;
-  /* 四边各 8：外层 #panel-term 距卡边 4 + 卡边框 1 + 8 = 13，和标签条 / 状态栏的内容左边线对齐 */
-  inset: 8px;
+  /* 横向与标签内容对齐，纵向只保留首行和光标所需的安全距离。 */
+  inset: 4px 8px;
 }
 .term-wrap .xterm { height: 100%; }
 .term-fallback-input {

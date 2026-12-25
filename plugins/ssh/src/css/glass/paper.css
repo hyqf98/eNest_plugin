@@ -4,31 +4,8 @@
  */
 /* ── 纸面主题：保留纸面观感，只沿用几何 ───────────────────── */
 
-/* 纸面主题自带完整配色与材质，这里只把三栏间距、圆角、层级接过来，材质仍由纸面决定。
-   纸面主题已在外层 #root 与 .app 上铺好留白，本层只负责撤销环境光画布。 */
-:root[data-paper] .ssh-workbench-surface:has(#app[data-workbench]) { background: transparent; }
-:root[data-paper] .ssh-workbench-surface:has(#app[data-workbench])::before,
-:root[data-paper] .ssh-workbench-surface:has(#app[data-workbench])::after { content: none; }
-/* 左栏拆成两张独立卡后，竖条和连接列各自成卡。这两条带 #app：navigation.css 里给它们上玻璃材质的
-   规则是 (0,5,1)，不加压不过，纸面主题下会露出 46% 的玻璃。 */
-:root[data-paper] #app[data-workbench] > .sidebar > .side-rail,
-:root[data-paper] #app[data-workbench] > .sidebar > .side-body,
-:root[data-paper] .app[data-workbench] > .main > .session-tabs,
-:root[data-paper] .app[data-workbench] .wb-session-context,
-:root[data-paper] .app[data-workbench] .workspace,
-:root[data-paper] .app[data-workbench] > .main > .wb-statusbar,
-:root[data-paper] .app[data-workbench] > .wb-right {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
-  border-radius: var(--wb-card-radius);
-  box-shadow: var(--wb-card-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-/* 纸面主题下侧栏本身只是网格，不画卡；两张小卡的边框和底色由上面的规则给。 */
-:root[data-paper] #app[data-workbench] > .sidebar { background: transparent; border: 0; box-shadow: none; transition: none; }
-:root[data-paper] #app[data-workbench] > .sidebar > .side-rail { border-right: 0; }
-:root[data-paper] #app[data-workbench] > .sidebar > .side-body { background: var(--surface); }
+/* 面板沿用 paper-theme.css 的纸面材质。 */
+:root[data-paper] .ssh-workbench-surface { background: transparent; }
 :root[data-paper] .app[data-workbench] #panel-term,
 :root[data-paper] .app[data-workbench] .term-wrap,
 :root[data-paper] .app[data-workbench] .term-host { background: var(--term-bg); }

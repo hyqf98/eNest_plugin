@@ -3,6 +3,7 @@
  * 键：ssh.profiles | ssh.groups | ssh.history | ssh.snippets | ssh.ui
  */
 import { sshLaunchIndex } from './launch-index.js'
+import { normalizePanes, paneIds } from '@enest/plugin-kit/split-panes'
 
 ;(function (global) {
   const KEYS = {
@@ -35,17 +36,36 @@ import { sshLaunchIndex } from './launch-index.js'
     return copy
   }
 
+  // 旧版左右分屏每行放两列，上下分屏每行一个。把各行等高拼回去。
+  function legacyPanes(raw, seen, active) {
+    if (!['horizontal', 'vertical'].includes(raw?.layout)) return active
+    const ids = [...new Set(Array.isArray(raw.splitTabs) ? raw.splitTabs : [])].filter(id => seen.has(id))
+    if (active && !ids.includes(active)) ids.push(active)
+    const rows = []
+    const step = raw.layout === 'horizontal' ? 2 : 1
+    for (let i = 0; i < ids.length; i += step) {
+      rows.push(step === 2 && ids[i + 1]
+        ? { axis: 'horizontal', ratio: 0.5, first: ids[i], second: ids[i + 1] }
+        : ids[i])
+    }
+    return rows.reduce((first, second, index) => first
+      ? { axis: 'vertical', ratio: index / (index + 1), first, second }
+      : second, null)
+  }
+
   function normalizeWorkspace(raw, profiles) {
     const ids = new Set(profiles.map(p => p.id)), seen = new Set()
-    const tabs = (Array.isArray(raw?.tabs) ? raw.tabs : []).slice(0, 100).flatMap(tab => {
+    const tabs = (Array.isArray(raw?.tabs) ? raw.tabs : []).flatMap(tab => {
       if (!tab || !ids.has(tab.profileId) || typeof tab.tabId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(tab.tabId) || seen.has(tab.tabId)) return []
       seen.add(tab.tabId)
       return [{ tabId: tab.tabId, profileId: tab.profileId, title: typeof tab.title === 'string' ? tab.title.slice(0, 120) : '', pinned: tab.pinned === true }]
     }).sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    const activeTabId = seen.has(raw?.activeTabId) ? raw.activeTabId : tabs[0]?.tabId || null
-    const layout = ['horizontal', 'vertical'].includes(raw?.layout) ? raw.layout : 'single'
-    const splitTabs = [...new Set(Array.isArray(raw?.splitTabs) ? raw.splitTabs : [])].filter(id => seen.has(id)).slice(0, 4)
-    return { version: 1, tabs, activeTabId, layout, splitTabs }
+    const preferred = seen.has(raw?.activeTabId) ? raw.activeTabId : tabs[0]?.tabId || null
+    // 只写入仍有连接配置的标签。布局持久化仅含标签标识、方向和比例。
+    const tree = normalizePanes(raw?.tree ?? legacyPanes(raw, seen, preferred), seen) || preferred
+    const visible = paneIds(tree)
+    const activeTabId = visible.includes(preferred) ? preferred : visible[0] || null
+    return { version: 2, tabs, activeTabId, tree }
   }
 
   const defaultUi = () => ({
@@ -82,7 +102,7 @@ import { sshLaunchIndex } from './launch-index.js'
     openFileCommands: false,
     /* UI chrome */
     sidebarCollapsed: false,
-    sidebarWidth: 240,
+    sidebarWidth: 272,
     drawerOpen: false,
     rightOpen: false,
   })
@@ -234,7 +254,8 @@ import { sshLaunchIndex } from './launch-index.js'
   function matchesFilters(profile, { search = state.ui.search } = {}) {
     const query = (search || '').trim().toLowerCase()
     if (query) {
-      const hay = [profile.name, profile.host, profile.username, profile.note, profile.env, ...(profile.tags || [])]
+      const group = profile.groupId ? findGroup(profile.groupId) : null
+      const hay = [profile.name, profile.host, profile.username, group?.name, profile.note, profile.env, ...(profile.tags || [])]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()

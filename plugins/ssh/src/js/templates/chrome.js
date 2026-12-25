@@ -68,9 +68,7 @@ export function sessionTabHtml(s, title, details, activeSessionId, subtitle = ''
   )
 }
 
-export function sessionActionsHtml(canMerge) {
-  // 分屏是工具条上的视图动作，换成图标；可发现性靠 aria-label 与 title 补足。
-  return (
-    `<div class="wb-session-actions"><button type="button" data-terminal-command="split-horizontal" title="左右分屏（终端）" aria-label="左右分屏">${icon('splitHorizontal', { size: 15 })}</button><button type="button" data-terminal-command="split-vertical" title="上下分屏（终端）" aria-label="上下分屏">${icon('splitVertical', { size: 15 })}</button><button type="button" data-terminal-command="unsplit" title="合并分屏（终端）" aria-label="合并分屏"${canMerge ? '' : ' hidden'}>${icon('merge', { size: 15 })}</button></div>`
-  )
+export function sessionActionsHtml() {
+  // 分屏方向与合并共用一个入口，标签条优先留给会话。
+  return `<div class="wb-session-actions"><button type="button" data-pane-menu aria-haspopup="menu" aria-expanded="false" title="终端分屏 · 也可拖动标签到终端边缘" aria-label="终端分屏">${icon('splitHorizontal', { size: 15 })}</button></div>`
 }

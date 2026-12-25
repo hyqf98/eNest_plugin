@@ -1,86 +1,22 @@
-/*
- * glass/shell.css — 画布环境光与 .app 外框留白。
- * 由 glass.css 聚合，级联顺序不可调换。
- */
-/* ── 画布与三栏骨架 ───────────────────────────────────────── */
-
-/* 工作台外壳：竖条 + 连接列 + 主区各自是独立玻璃卡片，画布提供环境光。 */
-:root:not([data-paper]) #root,
-:root:is([data-paper="paper"], [data-paper="cream"], [data-paper="dark"], [data-paper="board"]) #root {
-  background: transparent;
-}
-
-body:has(#app[data-workbench]) {
-  overflow: hidden;
-  background: #f4f8fd;
-}
-
-/* 底色本身就是白 → 浅蓝斜向渐变（苹果「流体玻璃」的底）：奶白 → 天青 → 雾蓝，蓝色调要看得出来，
-   太淡就成了一面灰白墙。卡片半透明时直接透出这层颜色。配色与数据库插件同源。 */
-.ssh-workbench-surface:has(#app[data-workbench]) {
+/* 静态画布和统一的面板间距。快速小窗由 panels.css 接管。 */
+.ssh-workbench-surface {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(165deg, #f4f8fd 0%, #e3eefa 42%, #d9e8f7 74%, #cfe1f3 100%);
+  background: var(--wb-canvas);
 }
-/* 三团环境光：面积大、浓度高，透过 46% 的玻璃卡片还能看见颜色；22s 缓慢漂移。
-   以前每团只有 40–55% 透明度再 blur，被卡片的白底吃干净，整屏像一块实心白板。
-   最后那团白是画布正中的柔光，让主区不至于被蓝铺满。
-   动画的关闭规则（data-anim='low' / prefers-reduced-motion）在 motion.css。 */
-.ssh-workbench-surface:has(#app[data-workbench])::before {
-  content: "";
-  position: absolute;
-  inset: -20%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 58% 66% at 6% -8%, color-mix(in srgb, var(--ssh-ambient-a) 68%, transparent), transparent 62%),
-    radial-gradient(ellipse 50% 60% at 102% 8%, color-mix(in srgb, var(--ssh-ambient-b) 62%, transparent), transparent 66%),
-    radial-gradient(ellipse 54% 52% at 64% 110%, color-mix(in srgb, var(--ssh-ambient-c) 56%, transparent), transparent 68%),
-    radial-gradient(ellipse 40% 36% at 46% 38%, rgba(255, 255, 255, 0.75), transparent 70%);
-  filter: saturate(1.12) blur(2px);
-  animation: sshAmbientDrift 22s ease-in-out infinite alternate;
-  will-change: transform;
-}
-/* 顶部一道白色柔光。原先这里是一层 36px 网格线，数据库基准没有，已去掉。 */
-.ssh-workbench-surface:has(#app[data-workbench])::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background: radial-gradient(ellipse 70% 40% at 50% -10%, rgba(255, 255, 255, 0.85), transparent 70%);
-}
-html[data-theme="dark"] .ssh-workbench-surface:has(#app[data-workbench]),
-html[data-scheme="dark"] .ssh-workbench-surface:has(#app[data-workbench]) {
-  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--ssh-brand) 18%));
-}
-html[data-theme="dark"] body:has(#app[data-workbench]),
-html[data-scheme="dark"] body:has(#app[data-workbench]) { background: #0c1018; }
-html[data-theme="dark"] .ssh-workbench-surface:has(#app[data-workbench])::before,
-html[data-scheme="dark"] .ssh-workbench-surface:has(#app[data-workbench])::before {
-  opacity: 0.86;
-}
-
-/* 主区与右列同住 grid 的第二列，右列出现时自动让位；这里把整块画布的留白交给 app 自身。
-   quick 小窗由 panels.css 接管为整屏单列，不加外框留白。 */
 :root:not([data-launch-mode="quick"]) .app[data-workbench] {
   height: 100dvh;
-  padding: var(--wb-frame-gap, 10px);
-  gap: var(--wb-frame-gap, 10px);
+  padding: var(--wb-frame-gap, 8px);
+  gap: var(--wb-frame-gap, 8px);
   box-sizing: border-box;
-  position: relative;
-  z-index: 1;
 }
-/* plugin-kit 的外观桥用 padding: var(--appearance-inset) 接管 .app 内边距（默认 0，warm 布局下 16）。
-   玻璃层需要 10px 画布留白。这个变量在 :root 上取不到 #app 里定义的 --wb-frame-gap，直接写数值。 */
 :root:not([data-mode="quick"]):not([data-launch-mode="quick"]) {
-  --appearance-inset: 10px;
+  --appearance-inset: 8px;
 }
 /* 右列打开时竖条 + 连接列 + 主区 + 右列四列并排，间距统一。 */
 :root .app[data-workbench][data-right-open="true"],
 :root[data-launch-mode="quick"] .app[data-workbench][data-right-open="true"] {
   grid-template-columns: var(--ssh-left-track) minmax(0, 1fr) auto;
-  column-gap: var(--wb-frame-gap, 10px);
+  column-gap: var(--wb-frame-gap, 8px);
 }

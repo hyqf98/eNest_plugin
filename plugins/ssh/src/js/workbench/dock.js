@@ -26,15 +26,24 @@ export function table(headers, rows) {
 
 /**
  * @param {object} ctx { bridge, store, host, dock, mode, view, tool, setTool, toolData, setToolData, lastSample, setLastSample,
- *   bumpToolRevision, request, safe, toast, connected, changeView, files, fillCommand }
+ *   bumpToolRevision, request, snapshotSession, safe, toast, connected, changeView, files, fillCommand }
  */
 export function createDock(ctx) {
   const { bridge, store, host, dock, request, safe, toast, connected, changeView } = ctx
   const transferStatuses = new Map()
+  function syncToolTabs() {
+    dock.dataset.activeTool = ctx.tool
+    for (const button of dock.querySelectorAll('[data-tool]')) {
+      const selected = button.dataset.tool === ctx.tool
+      button.classList.toggle('active', selected)
+      button.setAttribute('aria-pressed', String(selected))
+    }
+  }
+  syncToolTabs()
 
   function openTool(next) {
     ctx.tool = next
-    dock.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === ctx.tool))
+    syncToolTabs()
     changeView('resources')
   }
   /** 当前过滤词（quick 小窗禁用过滤输入） */
@@ -42,7 +51,10 @@ export function createDock(ctx) {
 
   async function loadTool(silent = false) {
     const revision = ++ctx.toolRevision, selectedTool = ctx.tool, sessionId = ctx.remoteSession()?.sessionId, body = dock.querySelector('.wb-tool-body'), scroll = body.scrollTop
-    if (!silent) body.innerHTML = '<div class="pk-empty-state" role="status">正在读取…</div>'
+    if (!silent) {
+      ctx.toolData = []
+      body.innerHTML = '<div class="pk-empty-state" role="status">正在读取…</div>'
+    }
     let data, platform
     try {
       if (selectedTool === 'history') data = store.state.history.filter(h => !bridge.activeSession() || h.profileId === bridge.activeSession().profileId)
@@ -56,12 +68,13 @@ export function createDock(ctx) {
       else if (selectedTool === 'tunnels') data = await request('tunnel.list')
       else if (!connected()) { ctx.toolData = []; body.innerHTML = '<div class="pk-empty-state" role="status"><strong class="pk-empty-title">尚未连接服务器</strong></div>'; return }
       else {
-        ;[data, platform] = await Promise.all([request(`system.${selectedTool}`, { sessionId }), ctx.lastSample ? Promise.resolve(ctx.lastSample) : request('system.snapshot', { sessionId })])
+        ;[data, platform] = await Promise.all([request(`system.${selectedTool}`, { sessionId }), ctx.lastSample || ctx.snapshotSession(sessionId).catch(() => null)])
       }
       if (revision === ctx.toolRevision) { ctx.toolData = data; if (platform) ctx.lastSample = platform; renderTool(); if (silent) body.scrollTop = scroll }
     } catch (e) { if (revision === ctx.toolRevision) body.innerHTML = `<div class="wb-inline-error">${esc(e.message)}<p>请检查当前账号权限及服务器工具是否可用。</p></div>` }
   }
 
+  const more = `<button type="button" class="wb-icon-action" data-row-menu aria-label="更多操作" title="更多操作" aria-haspopup="menu" aria-expanded="false">${icon('more', { size: 16 })}</button>`
   function renderTool() {
     const body = dock.querySelector('.wb-tool-body'), q = query(), data = q ? ctx.toolData.filter(item => JSON.stringify(item).toLowerCase().includes(q)) : ctx.toolData
     const noMatches = !!(ctx.toolData.length && q)
@@ -72,31 +85,90 @@ export function createDock(ctx) {
     }
     if (!data.length) { body.innerHTML = `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${noMatches ? '没有匹配的记录' : '暂无记录'}</strong></div>`; return }
     const rows = data.slice(0, 2000)
-    if (ctx.tool === 'processes') body.innerHTML = table(['PID','进程','用户','CPU','内存','操作'], rows.map(x => `<tr><td>${x.pid}</td><td title="${esc(x.name)}">${esc(x.name)}</td><td>${esc(x.user || '—')}</td><td>${x.cpuPercent == null ? '—' : x.cpuPercent.toFixed(1) + '%'}</td><td>${bytes(x.memoryBytes)}</td><td><button data-stop="${x.pid}" ${x.startTime && x.pid > 1 ? '' : 'disabled'}>${ctx.lastSample?.platform === 'win32' ? '终止' : '停止'}</button><button data-kill="${x.pid}" title="强制终止" ${x.startTime && x.pid > 1 ? '' : 'disabled'}>强制</button></td></tr>`))
-    if (ctx.tool === 'ports') body.innerHTML = table(['协议','监听地址','端口','PID / 进程','操作'], rows.map(x => `<tr><td>${esc(x.protocol)}</td><td>${esc(x.address)}</td><td>${x.port}</td><td>${x.pid || '无权读取'} ${esc(x.process || '')}</td><td><button data-port-stop="${x.pid || ''}" ${x.pid > 1 ? '' : 'disabled'}>结束占用进程</button></td></tr>`))
-    if (ctx.tool === 'services') body.innerHTML = table(['服务','状态','说明','操作'], rows.map((x,i) => `<tr><td>${esc(x.name)}</td><td>${esc(x.state)}</td><td>${esc(x.description || '')}</td><td>${['start','stop','restart'].map(op => `<button data-service="${i}" data-operation="${op}">${({ start:'启动',stop:'停止',restart:'重启' })[op]}</button>`).join('')}</td></tr>`))
-    if (ctx.tool === 'docker') body.innerHTML = table(['容器','镜像','状态','端口','操作'], rows.map((x,i) => `<tr><td>${esc(x.Names)}</td><td>${esc(x.Image)}</td><td>${esc(x.Status)}</td><td>${esc(x.Ports)}</td><td>${['start','stop','restart','logs','inspect'].map(op => `<button data-docker="${i}" data-operation="${op}">${({ start:'启动',stop:'停止',restart:'重启',logs:'日志',inspect:'详情' })[op]}</button>`).join('')}</td></tr>`))
+    if (ctx.tool === 'processes') {
+      // 进程名和身份共用一列，窄窗里保留两项资源数据和操作。
+      body.innerHTML = table(['进程', 'CPU', '内存', '操作'], rows.map(item => {
+        const identity = `PID ${item.pid} · ${item.user || '—'}`
+        return `<tr>
+          <td class="wb-process" title="${esc(item.name)} · ${esc(identity)}">${esc(item.name)}<small>${esc(identity)}</small></td>
+          <td>${Number.isFinite(item.cpuPercent) ? pct(item.cpuPercent) : '—'}</td>
+          <td>${bytes(item.memoryBytes)}</td>
+          <td>${more}</td>
+        </tr>`
+      }))
+    }
+    if (ctx.tool === 'ports') body.innerHTML = table(['协议', '监听地址', '端口', 'PID / 进程', '操作'], rows.map(x =>
+      `<tr><td>${esc(x.protocol)}</td><td>${esc(x.address)}</td><td>${x.port}</td><td>${x.pid || '无权读取'} ${esc(x.process || '')}</td><td>${more}</td></tr>`))
+    if (ctx.tool === 'services') body.innerHTML = table(['服务', '状态', '说明', '操作'], rows.map(x =>
+      `<tr><td>${esc(x.name)}</td><td>${esc(x.state)}</td><td>${esc(x.description || '')}</td><td>${more}</td></tr>`))
+    if (ctx.tool === 'docker') body.innerHTML = table(['容器', '镜像', '状态', '端口', '操作'], rows.map(x =>
+      `<tr><td>${esc(x.Names)}</td><td>${esc(x.Image)}</td><td>${esc(x.Status)}</td><td>${esc(x.Ports)}</td><td>${more}</td></tr>`))
     if (ctx.tool === 'history') body.innerHTML = table(['命令','时间','操作'], rows.map((x,i) => `<tr><td><code>${esc(x.command)}</code></td><td>${new Date(x.ts).toLocaleString()}</td><td><button data-history="${i}">填入终端</button></td></tr>`))
     if (ctx.tool === 'transfers') body.innerHTML = table(['传输','来源 → 目标','进度','状态','操作'], rows.map(x => `<tr><td>${({ upload: '上传', download: '下载', copy: '服务器复制', move: '移动' })[x.direction] || x.direction}</td><td title="${esc(x.source)} → ${esc(x.destination)}">${esc(x.source.split(/[\\/]/).pop())} → ${esc(x.destination)}</td><td>${bytes(x.transferred)} / ${x.total ? bytes(x.total) : '计算中'}</td><td title="${esc(x.error || '')}">${({ queued:'等待中',running:'传输中',completed:'完成',failed:'失败',cancelled:'已取消' })[x.status]}${x.error ? `<small>${esc(x.error)}</small>` : ''}</td><td>${['running','queued'].includes(x.status) ? `<button data-cancel-transfer="${esc(x.id)}">取消</button>` : ['failed','cancelled'].includes(x.status) && x.canRetry !== false ? `<button data-retry-transfer="${esc(x.id)}">${x.resumable ? '校验并续传' : '重试'}</button>${x.resumable ? `<button data-restart-transfer="${esc(x.id)}">重新开始…</button>` : ''}${/已存在/.test(x.error || '') ? `<button data-overwrite-transfer="${esc(x.id)}">覆盖重试…</button>` : ''}` : ''}</td></tr>`))
     bindRowActions(body, rows)
   }
 
+  // 右键、键盘菜单键和行尾按钮共用原来的确认与身份校验。切换会话或刷新列表后旧菜单失效。
   function bindRowActions(body, rows) {
-    body.querySelectorAll('[data-stop],[data-kill],[data-port-stop]').forEach(button => button.onclick = safe(async () => {
-      const sessionId = bridge.activeSession()?.sessionId
-      const pid = Number(button.dataset.stop || button.dataset.kill || button.dataset.portStop), force = !!button.dataset.kill
-      const processes = ctx.tool === 'ports' ? await request('system.processes') : ctx.toolData, process = processes.find(p => p.pid === pid)
-      if (!process?.startTime) throw new Error('无法验证进程身份，请刷新列表')
-      if (!await bridge.confirmDialog(`${ctx.lastSample?.platform === 'win32' ? 'Windows 将终止该进程。' : force ? '发送 SIGKILL，进程无法保存未完成的工作。' : '发送 SIGTERM，请求进程退出。'}\nPID ${pid} · ${process.name}`, { title: '确认结束进程', okText: '结束进程', danger: true })) return
-      await request('process.signal', { sessionId, pid, startTime: process.startTime, signal: force ? 'KILL' : 'TERM', confirmed: true }); await loadTool()
-    }))
-    body.querySelectorAll('[data-service],[data-docker]').forEach(button => button.onclick = safe(async () => {
-      const sessionId = bridge.activeSession()?.sessionId
-      const isDocker = button.dataset.docker !== undefined, item = rows[Number(isDocker ? button.dataset.docker : button.dataset.service)], operation = button.dataset.operation
-      if (!['logs','inspect'].includes(operation) && !await bridge.confirmDialog(`${button.textContent} ${item.Names || item.name}？`, { title: '确认服务器操作', okText: button.textContent, danger: operation !== 'start' })) return
-      const result = await request(isDocker ? 'docker.action' : 'service.action', { sessionId, name: item.name, id: item.ID, operation, confirmed: true })
-      if (['logs','inspect'].includes(operation)) ctx.inspect(`${item.Names} · ${button.textContent}`, result); else await loadTool()
-    }))
+    const sessionId = ctx.remoteSession()?.sessionId
+    const tool = ctx.tool
+    function showActions(event) {
+      const row = event.target.closest('tbody tr')
+      const button = row?.querySelector('[data-row-menu]')
+      if (!button || event.type === 'click' && !button.contains(event.target)) return
+      const item = rows[row.sectionRowIndex]
+      const valid = () => !!sessionId && sessionId === ctx.remoteSession()?.sessionId && ctx.tool === tool && row.isConnected
+      if (!item || !valid()) return
+      event.preventDefault()
+      const actions = []
+      const add = (label, callback, options) => actions.push({ label, ...options, onAct: () => valid() && callback() })
+      if (tool === 'processes' || tool === 'ports') {
+        const pid = Number(item.pid)
+        const port = tool === 'ports'
+        const windows = ctx.lastSample?.platform === 'win32'
+        const disabled = !(pid > 1 && (port || item.startTime))
+        const signal = async force => {
+          const process = port ? (await request('system.processes', { sessionId })).find(p => p.pid === pid) : item
+          if (!valid()) return
+          if (!process?.startTime) throw new Error('无法验证进程身份，请刷新列表')
+          const warning = windows ? 'Windows 将终止该进程。' : force ? '发送 SIGKILL，进程无法保存未完成的工作。' : '发送 SIGTERM，请求进程退出。'
+          const confirmed = await bridge.confirmDialog(`${warning}\nPID ${pid} · ${process.name}`, { title: '确认结束进程', okText: '结束进程', danger: true })
+          if (!confirmed || !valid()) return
+          await request('process.signal', { sessionId, pid, startTime: process.startTime, signal: force ? 'KILL' : 'TERM', confirmed: true })
+          if (valid()) await loadTool()
+        }
+        if (pid > 0) add('复制进程编号', () => bridge.api.copyText(String(pid)))
+        if (!port) add('复制进程名称', () => bridge.api.copyText(item.name))
+        add(port ? '结束占用进程' : windows ? '终止进程' : '停止进程', () => signal(false), { disabled, danger: true })
+        if (!port) add('强制终止', () => signal(true), { disabled, danger: true })
+      } else {
+        const docker = tool === 'docker'
+        const name = docker ? item.Names : item.name
+        const labels = { start: '启动', stop: '停止', restart: '重启', logs: '日志', inspect: '详情' }
+        const operations = docker ? ['logs', 'inspect', 'start', 'stop', 'restart'] : ['start', 'stop', 'restart']
+        for (const operation of operations) {
+          const label = labels[operation]
+          const readOnly = ['logs','inspect'].includes(operation)
+          const danger = !readOnly && operation !== 'start'
+          add(label, async () => {
+            if (!readOnly && !await bridge.confirmDialog(`${label} ${name}？`, { title: '确认服务器操作', okText: label, danger })) return
+            if (!valid()) return
+            const result = await request(docker ? 'docker.action' : 'service.action', { sessionId, name: item.name, id: item.ID, operation, confirmed: true })
+            if (!valid()) return
+            if (readOnly) ctx.inspect(`${name} · ${label}`, result)
+            else await loadTool()
+          }, { danger })
+        }
+      }
+      const rect = button.getBoundingClientRect()
+      const pointer = event.type === 'contextmenu' && (event.clientX || event.clientY)
+      bridge.showContextMenu(pointer ? event.clientX : rect.left, pointer ? event.clientY : rect.bottom + 4, actions, button)
+    }
+    const table = body.querySelector('table')
+    if (table?.querySelector('[data-row-menu]')) {
+      table.onclick = showActions
+      table.oncontextmenu = showActions
+    }
     body.querySelectorAll('[data-history]').forEach(button => button.onclick = safe(() => ctx.fillCommand(rows[Number(button.dataset.history)].command)))
     body.querySelectorAll('[data-restart-transfer]').forEach(button => button.onclick = safe(async () => { if (!await bridge.confirmDialog('删除该任务的临时断点文件并从头开始？已成功传输的文件会保留。', { title: '重新开始传输', okText: '重新开始' })) return; await request('transfer.retry', { id: button.dataset.restartTransfer, operation: 'restart' }); await loadTool() }))
     body.querySelectorAll('[data-retry-transfer],[data-overwrite-transfer]').forEach(button => button.onclick = safe(async () => { const overwrite = !!button.dataset.overwriteTransfer; if (overwrite && !await bridge.confirmDialog('覆盖目标目录中的同名文件？已有文件将被替换。', { title: '覆盖重试', okText: '覆盖', danger: true })) return; await request('transfer.retry', { id: button.dataset.retryTransfer || button.dataset.overwriteTransfer, overwrite, confirmed: overwrite }); await loadTool() }))

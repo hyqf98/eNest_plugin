@@ -116,11 +116,12 @@ async function settlePanel(next) {
   if (!assistant) throw new Error('AI 助手还没装配，先调 createSshAssistant')
   const mountEl = document.getElementById('ssh-ai-body')
   if (next) {
+    const onHide = () => globalBridge()?.navigate('terminal')
     if (!panelRoot) {
       const { initAiPanel } = await import('@enest/ai-assistant')
-      panelRoot = await initAiPanel({ mountEl, onHide: () => { void togglePanel(false) } })
+      panelRoot = await initAiPanel({ mountEl, onHide })
     }
-    panelRoot.attach(mountEl, { mode: 'dock', onHide: () => { void togglePanel(false) } })
+    panelRoot.attach(mountEl, { mode: 'dock', onHide })
   } else if (panelRoot) {
     panelRoot.cancelCurrent?.()
     panelRoot.detach()

@@ -18,10 +18,7 @@ const TOOL_TABS = [['processes','进程'],['ports','端口'],['services','服务
  * @param {HTMLElement} deps.workspace `.workspace`
  * @param {object} deps.bridge SshWorkbenchBridge（只读 store / activeSession）
  * @param {Function} deps.safe 把异常转 toast 的包装器
- * @param {Function} deps.onConnect 「连接」按钮点击（需列出已保存连接，属业务）
- * @param {Function} deps.onSelection 选中操作（填入/执行选中命令）
  * @param {Function} deps.onTerminalContextMenu 终端区右键菜单构建器
- * @param {Function} deps.onContextCommand 上下文条 `data-command` 按钮分发
  * @param {Function} deps.onToolTab 工具坞标签点击
  * @param {Function} deps.onToolClose 工具坞收起
  * @param {Function} deps.onToolRefresh 工具坞刷新
@@ -31,39 +28,15 @@ const TOOL_TABS = [['processes','进程'],['ports','端口'],['services','服务
  * @param {Function} deps.onOverviewLocal 首页横幅「本机终端」
  * @param {Function} deps.onFocusToggle 专注终端开关
  * @param {Function} deps.onRightResized 右列宽度变化后回调（终端 refit）
- * @param {Function} deps.onDismissOverlays 右列 Esc / 点终端时收起整屏接管
  */
 export function createWorkbenchLayout(deps) {
   const { app, main, workspace, bridge, safe } = deps
   const store = bridge.store
+  const sidebar = app.querySelector('#sidebar')
 
-  /* 顶部不再有独立标题行（原「SSH 工作台 + 分割线」那一行）：壳的 Tab 条已经标明当前是 SSH，
-     主区直接从会话标签开始，与数据库工作台对齐。
-     原先标签条下面还有一条独立的「会话上下文条」，现在并进标签条同一行：
-     标签在左，「服务器」「右侧面板」「⋯」靠右放在标签条右端，主区上方只剩一张卡。
-     连接名、user@host、连接状态移到底部状态栏。 */
+  // 服务器总览、文件和资源都由左栏切换，终端上方只放标签和分屏工具。
   main.querySelector('.topbar')?.remove()
-
-  /* —— 标签条右端的动作组 —— */
-  const extras = document.createElement('div'); extras.className = 'wb-tabbar-extras'; extras.hidden = true
-  /* 会话上下文动作组。「连接」在未选中任何连接时列出已保存连接供挑选；没有连接则直接开新建表单，
-     绝不把焦点甩到左侧搜索框（旧行为让人误以为点错了按钮）。 */
-  const selectionActions = document.createElement('span'); selectionActions.className = 'wb-selection-actions'; selectionActions.hidden = true
-  selectionActions.innerHTML = '<button data-insert-selection title="选中单行命令后填入，保留当前输入">填入选中</button><button data-execute-selection title="执行选中的单行命令">执行选中</button>'
-  extras.append(selectionActions)
   const selectedCommand = () => bridge.activeSession()?.term?.getSelection?.() || ''
-  const selectionState = () => { selectionActions.hidden = !selectedCommand().trim() }
-  window.addEventListener('ssh-selection-change', selectionState)
-  window.addEventListener('ssh-workspace-change', selectionState)
-  selectionActions.querySelector('[data-insert-selection]').onclick = safe(() => deps.onSelection(false))
-  selectionActions.querySelector('[data-execute-selection]').onclick = safe(() => deps.onSelection(true))
-
-  const contextActions = document.createElement('span'); contextActions.className = 'wb-context-actions'
-  contextActions.innerHTML = `<button data-overview-toggle type="button" title="显示或隐藏服务器总览" aria-pressed="false">${icon('connections', { size: 14 })}<span class="wb-action-label">服务器</span></button><button data-side-toggle type="button" title="显示或隐藏右侧工作列" aria-pressed="true">${icon('sidebar', { size: 14 })}<span class="wb-action-label">右侧面板</span></button><button class="wb-more-trigger" type="button" data-command="more" title="更多" aria-label="更多" aria-haspopup="menu">${icon('more', { size: 15 })}</button>`
-  extras.append(contextActions)
-  const sessionTabs = main.querySelector('.session-tabs')
-  sessionTabs.append(extras)
-  bridge.attachSessionBarExtras(extras)
 
   /* —— 状态栏：左＝连接名 · user@host · 连接状态；右＝延迟 · 当前目录或最后一条命令 · 专注终端 —— */
   const statusbar = document.createElement('footer'); statusbar.className = 'wb-statusbar'
@@ -89,7 +62,28 @@ export function createWorkbenchLayout(deps) {
   const aiBody = document.createElement('div'); aiBody.className = 'wb-ai-body'; aiBody.id = 'ssh-ai-body'; aiBody.hidden = true; right.append(aiBody)
   app.append(right)
   const backToTerminal = document.createElement('button'); backToTerminal.type='button'; backToTerminal.className='wb-quick-terminal'; backToTerminal.textContent='← 返回终端'; backToTerminal.onclick=()=>deps.changeView('terminal'); right.append(backToTerminal)
-  const summary = document.createElement('div'); summary.className = 'wb-resource-strip'; summary.innerHTML = '<span>连接后显示服务器资源</span>'
+  // 资源按钮在整个会话内复用，刷新读数时保留焦点和点击目标。
+  const summary = document.createElement('div')
+  summary.className = 'wb-resource-strip'
+  summary.innerHTML = `
+    <div class="wb-resource-message" role="status"><span></span><button data-retry hidden>重试</button></div>
+    <header class="wb-monitor-head"><strong>资源监控</strong><time></time>
+      <button type="button" class="wb-icon-action" data-monitor-refresh title="更新资源采样" aria-label="更新资源采样">${icon('refresh', { size: 15 })}</button>
+    </header>`
+  for (const [metric, title, tool] of [['cpu', 'CPU', 'processes'], ['memory', '内存', 'processes'], ['disk', '磁盘', 'disks'], ['net', '网络', 'ports']]) {
+    const button = document.createElement('button')
+    button.dataset.resource = tool
+    button.dataset.metric = metric
+    const meter = metric === 'net'
+      ? '<span class="wb-network-rates"><span data-rx></span><span data-tx></span></span>'
+      : '<span class="wb-meter" aria-hidden="true"><i></i></span>'
+    button.innerHTML = `<span class="wb-monitor-label">${title}</span><strong></strong><small></small>${meter}
+      <svg class="wb-trend" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+        <path vector-effect="non-scaling-stroke"/>${metric === 'net' ? '<path class="wb-tx-line" vector-effect="non-scaling-stroke"/>' : ''}
+        <line y1="0" y2="30" vector-effect="non-scaling-stroke"/>
+      </svg>`
+    summary.append(button)
+  }
   right.append(summary)
   const filesElement = document.createElement('aside'); filesElement.className = 'wb-files wb-remote-explorer'; right.append(filesElement)
   const dock = document.createElement('section'); dock.className = 'wb-dock open'; right.append(dock)
@@ -108,14 +102,16 @@ export function createWorkbenchLayout(deps) {
 
   /* —— 服务器总览容器（数据与渲染在 server-overview*.js）—— */
   const overview = document.createElement('section'); overview.className = 'sov'; overview.hidden = true; overview.setAttribute('aria-label', '服务器总览')
-  // 首页三段：横幅（问候 + 总数 + 状态 + 主操作）/ 服务器卡片网格 / 最近连接。data-* 是视图与编排层的挂点。
+  // 概览标题独占一行，告警和各状态统计可以按列宽换行。
   overview.innerHTML = `
     <div class="sov-hero">
-      <div class="sov-hero-copy"><p class="sov-greeting"></p><p class="sov-lead"></p></div>
-      <span class="sov-summary"></span><div class="sov-hero-total" aria-label="服务器总数">0<small>台服务器</small></div>
-      <div class="sov-hero-actions"><button type="button" class="sov-btn sov-btn-primary" data-act="new" data-overview-new>${icon("plus", { size: 15, className: "sov-icon" })}<span>新建连接</span></button><button type="button" class="sov-btn" data-act="local" data-overview-local title="打开本机终端">${icon("terminal", { size: 15, className: "sov-icon" })}<span>本机终端</span></button>
-        <button type="button" class="wb-icon-action" data-overview-refresh title="刷新" aria-label="刷新">${icon("refresh", { size: 15 })}</button>
-        <button type="button" class="wb-icon-action" data-overview-widget aria-label="打开服务器资源小组件" title="打开服务器资源小组件">${icon("resources", { size: 15 })}</button></div>
+      <h2>服务器总览 <span class="sov-hero-total"></span></h2>
+      <div class="sov-hero-actions">
+        <button type="button" class="sov-btn sov-btn-primary" data-overview-new>${icon('plus', { size: 15, className: 'sov-icon' })}<span>新建连接</span></button>
+        <button type="button" class="wb-icon-action" data-overview-more aria-label="总览操作" aria-haspopup="menu" aria-expanded="false" title="总览操作">${icon('more', { size: 16 })}</button>
+      </div>
+      <div class="sov-summary"></div>
+      <p class="sov-lead" hidden></p>
     </div>
     <div class="sov-scroller"><div class="sov-list"></div><div class="sov-sentinel-slot"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong></div></div>
     <footer class="sov-recent" hidden><span class="sov-recent-title">最近连接</span><div class="sov-recent-list" hidden></div></footer>
@@ -123,13 +119,22 @@ export function createWorkbenchLayout(deps) {
   workspace.prepend(overview)
   const overviewEmpty = overview.querySelector('.sov-empty')
   const overviewTitle = overviewEmpty.querySelector('.pk-empty-title')
-  overview.querySelector('[data-overview-widget]').onclick = safe(deps.onResourceWidget)
   overview.querySelector('[data-overview-new]').onclick = safe(deps.onOverviewNew)
-  overview.querySelector('[data-overview-local]').onclick = safe(deps.onOverviewLocal)
-  overview.addEventListener('click', event => {
-    if (deps.onOverviewAction(event)) return
-    if (event.target.closest('[data-overview-refresh]')) void deps.onOverviewRefresh()
-  })
+  const overviewMore = overview.querySelector('[data-overview-more]')
+  const overviewActions = () => [
+    ...(bridge.canOpenLocal() ? [{ label: '打开本机终端', onAct: safe(deps.onOverviewLocal) }] : []),
+    { label: '刷新总览', disabled: !store.state.profiles.length, onAct: safe(deps.onOverviewRefresh) },
+    { label: '打开服务器资源小组件', onAct: safe(deps.onResourceWidget) }
+  ]
+  overviewMore.onclick = () => {
+    const bounds = overviewMore.getBoundingClientRect()
+    bridge.showContextMenu(bounds.left, bounds.bottom + 4, overviewActions(), overviewMore)
+  }
+  overview.querySelector('.sov-hero').oncontextmenu = event => {
+    event.preventDefault()
+    bridge.showContextMenu(event.clientX, event.clientY, overviewActions())
+  }
+  overview.addEventListener('click', event => deps.onOverviewAction(event))
 
   /* —— 右列键盘 / 点击：overlay 态下点终端或 Esc 回终端 —— */
   workspace.addEventListener('pointerdown',event=>{if(app.dataset.rightOverlay==='true'&&event.target.closest('.term-host'))deps.changeView('terminal')},true)
@@ -141,55 +146,34 @@ export function createWorkbenchLayout(deps) {
   dock.querySelector('[data-tool-refresh]').onclick = safe(() => deps.onToolRefresh())
   dock.querySelector('input').oninput = () => deps.onToolFilter()
 
-  /* —— 标签条右端的动作 —— */
-  contextActions.querySelector('[data-side-toggle]').onclick = () => deps.onSideToggle()
-  // 「⋯」把不常用的入口收进菜单：在桌面展开、连接到其他已保存的服务器、新建连接。
-  // 注意 safe() 会在微任务里才执行回调，那时 event.currentTarget 已经是 null，所以这里先取出按钮本身。
-  const moreButton = contextActions.querySelector('[data-command="more"]')
-  moreButton.onclick = safe(() => {
-    const rect = moreButton.getBoundingClientRect()
-    const profiles = store.state.profiles.slice(0, 8)
-    bridge.showContextMenu(rect.right - 220, rect.bottom + 4, [
-      { label: '在桌面展开', onAct: () => deps.onContextCommand('desktop') },
-      ...(profiles.length ? [{ sep: true }, ...profiles.map(item => ({ label: `连接 ${item.name || item.host} · ${item.username || ''}@${item.host}`, onAct: () => { store.setUi({ selectedProfileId: item.id }); bridge.renderLeft(); return bridge.connectProfile(item) } }))] : []),
-      { sep: true },
-      { label: '新建连接', onAct: () => bridge.openProfileForm(null) },
-    ])
-  })
-
-  const nodes = { context: extras, contextActions, selectionActions, statusbar, focusButton, right, summary, filesElement, dock, editorPane, resumeButton, localElement, overview, overviewEmpty, overviewTitle }
+  const nodes = { statusbar, focusButton, right, summary, filesElement, dock, editorPane, resumeButton, localElement, overview, overviewEmpty, overviewTitle }
 
   /**
    * 右列显隐与宽度决策。只做几何判断，不改业务状态。
-   * @param {object} s { mode, view, rightOpen, settingsOpen, focusOnly, connected, local, terminalReady, navigationWidth, reserve }
+   * @param {object} s { mode, view, rightOpen, settingsOpen, focusOnly, connected, local, terminalReady }
    */
   function paintRight(s) {
-    // toolView：窗口放不下并列时仍然保留（盖在主区上）的右栏视图——文件、资源、AI 助手
-    const shellMode=s.mode!=='quick',toolView=['files','resources','ai'].includes(s.view),width=app.clientWidth
-    const preferred=parseFloat(right.style.width)||320,reserve=Math.max(480,Math.ceil((Number(bridge.activeSession()?.term?.raw?.options.fontSize)||13)*.61*80)+32),chrome=84
-    const overlay=shellMode&&(width<reserve+260+chrome||app.clientHeight<480),visible=!s.settingsOpen&&!s.focusOnly&&(shellMode?s.rightOpen&&(s.connected||s.local&&s.view==='files')&&(!overlay||toolView):toolView)
-    const leftOverlay=s.local&&!store.state.profiles.length||width<reserve+s.navigationWidth+chrome+(visible&&!overlay?preferred:0)
-    const roomLimited = s.focusOnly||leftOverlay
-    right.dataset.local=String(s.local); app.dataset.settingsOpen=String(s.settingsOpen)
-    app.dataset.rightOpen=String(shellMode&&visible&&!overlay);app.dataset.rightOverlay=String(visible&&overlay)
-    right.style.maxWidth=!shellMode?'none':overlay?'calc(100% - var(--ssh-rail) - 12px)':`${Math.max(260,width-chrome-reserve-(leftOverlay||store.state.ui.sidebarCollapsed?0:s.navigationWidth))}px`
+    // 先为导航和连接列表保留实际宽度。右侧放不下时按需浮出，避免登录后连接树突然消失。
+    const desktop = s.mode !== 'quick'
+    const toolView = ['files', 'resources', 'ai'].includes(s.view)
+    const fontSize = Number(bridge.activeSession()?.term?.raw?.options.fontSize) || 13
+    const terminalMin = Math.max(420, Math.ceil(fontSize * .61 * 60) + 24)
+    const style = getComputedStyle(app)
+    const gutters = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2 * (parseFloat(style.columnGap) || 0)
+    const free = app.clientWidth - sidebar.offsetWidth - gutters - terminalMin
+    const overlay = desktop && (free < 320 || app.clientHeight < 480)
+    const available = s.view === 'ai' || (overview.hidden && (s.connected || (s.local && s.view === 'files')))
+    const visible = !s.settingsOpen && !s.focusOnly && (desktop ? s.rightOpen && available && (!overlay || toolView) : toolView)
+    right.dataset.local = String(s.local)
+    app.dataset.settingsOpen = String(s.settingsOpen)
+    app.dataset.rightOpen = String(desktop && visible && !overlay)
+    app.dataset.rightOverlay = String(visible && overlay)
+    right.style.maxWidth = !desktop ? 'none' : overlay ? 'calc(100% - var(--ssh-rail) - 24px)' : `${Math.max(320, free)}px`
     right.hidden = !visible
-    focusButton.hidden=!shellMode||!s.terminalReady;focusButton.textContent=s.focusOnly?'退出专注':'专注终端';focusButton.setAttribute('aria-pressed',String(s.focusOnly))
-    // 开关在标签条右端的动作组里；这里只需管「小窗口放不下并列」。文字写在 .wb-action-label 里，
-    // 窄窗时 CSS 只隐藏这个 span、按钮只剩 title / aria-label。
-    const toggle = contextActions.querySelector('[data-side-toggle]')
-    toggle.hidden = !shellMode
-    toggle.setAttribute('aria-pressed', String(visible))
-    const toggleLabel = visible ? '收起右侧' : '右侧面板'
-    toggle.title = toggleLabel; toggle.setAttribute('aria-label', toggleLabel)
-    const toggleText = toggle.querySelector('.wb-action-label')
-    if (toggleText && toggleText.textContent !== toggleLabel) toggleText.textContent = toggleLabel
-    return roomLimited
+    focusButton.hidden = !desktop || !s.terminalReady || !overview.hidden
+    focusButton.textContent = s.focusOnly ? '退出专注' : '专注终端'
+    focusButton.setAttribute('aria-pressed', String(s.focusOnly))
   }
 
-  /** 总览开关按钮（显隐由 index 的 syncOverviewVisibility 决定） */
-  const overviewToggle = contextActions.querySelector('[data-overview-toggle]')
-  overviewToggle.onclick = () => deps.onOverviewToggle()
-
-  return { nodes, paintRight, overviewToggle, selectedCommand, esc }
+  return { nodes, paintRight, selectedCommand, esc }
 }

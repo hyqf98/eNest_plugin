@@ -5,6 +5,7 @@
  * 对话框（palette / split / importConfig / broadcast）和依赖终端状态的终端命令。
  * 桌面端 macOS 的 Control 归远端终端，Mod 快捷键必须用 Command。
  */
+import { sessionTitle } from '../services/display.js'
 import { CommandRegistry, createDialog, escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { normalizeShortcut } from '@enest/plugin-kit/workbench'
 import { displaySshShortcut, isReservedSshShortcut } from '../shortcutPolicy.js'
@@ -26,16 +27,43 @@ export function createWorkbenchCommands(ctx) {
   const command = (id, label, run, shortcut = '', options = {}) => registry.register({ id, label, run: safe(run), shortcut, ...options })
 
   /* —— 对话框型命令实现 —— */
-  async function splitTerminal(layout) {
+  const canSplit = () => !!bridge.activeSession() && document.documentElement.dataset.launchMode !== 'quick'
+  function splitTerminal(edge) {
+    const direction = { left: '左', right: '右', top: '上', bottom: '下' }[edge]
+    if (!direction || !canSplit()) return
     const original = bridge.activeSession()
-    const others = [...bridge.sessions.values()].filter(s => s !== original && s.sessionId)
-    const dialog = createDialog({ title: layout === 'horizontal' ? '左右分屏' : '上下分屏', content: `<label>另一侧会话<select class="wb-split-target"><option value="new">${original.kind === 'local' ? '新建本机终端' : '为当前服务器新建会话'}</option>${others.map(s => `<option value="${esc(s.tabId)}">${esc(s.title || store.findProfile(s.profileId)?.name || s.profileId)}</option>`).join('')}</select></label><button class="btn primary" data-split>分屏</button>` })
-    dialog.body.querySelector('[data-split]').onclick = safe(async () => {
-      const value = dialog.body.querySelector('select').value; dialog.close()
-      const next = value === 'new' ? original.kind === 'local' ? await bridge.openLocal() : await bridge.connectProfile(store.findProfile(original.profileId), { newSession: true }) : bridge.sessions.get(value)
-      if (next) { bridge.setTerminalLayout(layout, [original.tabId, next.tabId]); changeView('terminal') }
+    const others = [...bridge.sessions.values()].filter(session => session !== original)
+    const options = others.map(session => {
+      const name = sessionTitle(session, store.findProfile(session.profileId))
+      return `<option value="${esc(session.tabId)}">${esc(name)}</option>`
     })
+    const create = original.kind === 'local' ? '新建本机终端' : '为当前服务器新建会话'
+    let choice = null
+    const dialog = createDialog({
+      title: '向' + direction + '分屏',
+      content: `<label>另一侧会话<select class="wb-split-target"><option value="">${create}</option>${options.join('')}</select></label><button class="btn primary" data-split>分屏</button>`,
+      // 对话框会把焦点还给旧终端。等它关闭后再激活目标分区，避免回跳。
+      onClose: safe(async () => {
+        if (choice === null || !canSplit() || bridge.activeSession() !== original) return
+        if (choice) {
+          const next = others.find(item => item.tabId === choice)
+          if (!next || bridge.sessions.get(choice) !== next) return
+          bridge.setTerminalLayout(edge, [original.tabId, choice])
+          changeView('terminal')
+          return
+        }
+        const placement = { targetId: original.tabId, edge }
+        changeView('terminal')
+        if (original.kind === 'local') await bridge.openLocal(null, placement)
+        else await bridge.connectProfile(store.findProfile(original.profileId), { newSession: true, placement })
+      }),
+    })
+    dialog.body.querySelector('[data-split]').onclick = () => {
+      choice = dialog.body.querySelector('select').value
+      dialog.close()
+    }
   }
+  bridge.chooseTerminalSplit = splitTerminal
   async function importConfig() {
     const handles = await host.localFiles.pick({ kind: 'file' }); if (!handles?.length) return
     const result = await request('config.import', { localHandleId: handles[0].id })
@@ -123,8 +151,8 @@ export function createWorkbenchCommands(ctx) {
   command('history-next', '下一条终端历史', () => bridge.navigateHistory(1), '', { inEditor: true, terminalShortcut: true, enabled: terminalReady })
   command('library', '命令库', () => settings('library'))
   command('split-session', '同一服务器新会话', async () => { const s = bridge.activeSession(), profile = store.findProfile(s?.profileId); if (profile) await bridge.connectProfile(profile, { newSession: true }) }, '', { enabled: connected })
-  command('split-horizontal', '左右分屏终端', () => splitTerminal('horizontal'), 'Mod+Shift+\\', { enabled: terminalReady, inEditor: true })
-  command('split-vertical', '上下分屏终端', () => splitTerminal('vertical'), '', { enabled: terminalReady })
+  command('split-horizontal', '左右分屏终端', () => splitTerminal('right'), 'Mod+Shift+\\', { enabled: canSplit, inEditor: true })
+  command('split-vertical', '上下分屏终端', () => splitTerminal('bottom'), '', { enabled: canSplit })
   command('unsplit', '合并终端分屏', () => bridge.setTerminalLayout('single'), '', { enabled: bridge.canMergeTerminalSplit })
   command('broadcast', '广播命令到多个会话', broadcast, '', { enabled: connected })
   command('export-log', '导出当前终端日志', async () => {

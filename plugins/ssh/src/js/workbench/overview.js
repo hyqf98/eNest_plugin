@@ -11,11 +11,11 @@ import { isSshCompositionEvent } from './commands.js'
 import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN, WARN_THRESHOLD, DANGER_THRESHOLD } from '../constants.js'
 
 /**
- * @param {object} ctx { bridge, store, host, workspace, nodes:{overview,overviewTitle}, contextActions, snapshotSession,
+ * @param {object} ctx { bridge, store, host, workspace, nodes:{overview,overviewTitle}, onVisibilityChange, snapshotSession,
  *   prefs, isDisposed, connectProfile, isSettingsOpen }
  */
 export function createOverview(ctx) {
-  const { bridge, store, host, workspace, nodes, contextActions, prefs, isDisposed } = ctx
+  const { bridge, store, host, workspace, nodes, onVisibilityChange, prefs, isDisposed } = ctx
   const overview = nodes.overview, overviewTitle = nodes.overviewTitle
   let trustedHosts = null, overviewShown = false, overviewPinned = false
   const monitorApi = () => host?.ssh?.monitor
@@ -33,12 +33,11 @@ export function createOverview(ctx) {
     // A server with a live terminal is sampled through that session, never through a monitor too.
     sessionProfileIds: () => new Set([...bridge.sessions.values()].filter(session => session.kind !== 'local' && session.sessionId && session.status === 'connected').map(session => session.profileId)),
     monitorDisabled: id => store.state.ui.monitorOff?.[id] === true,
-    onChange: () => paintOverview(),
+    onChange: rows => paintOverview(rows),
   })
   const overviewView = createServerOverviewView(overview, {
     thresholds: () => ({ warn: Number(store.state.ui.warnThreshold) || WARN_THRESHOLD, danger: Number(store.state.ui.dangerThreshold) || DANGER_THRESHOLD }),
     onTerminal: id => void openTerminalFromOverview(id),
-    onSignin: id => void openTerminalFromOverview(id),
     onRetry: id => void overviewData.refresh([id]).catch(ctx.error),
     onToggleMonitor: id => void toggleMonitor(id),
   })
@@ -54,79 +53,69 @@ export function createOverview(ctx) {
     if (table[profileId]) delete table[profileId]
     else table[profileId] = true
     store.setUi({ monitorOff: table })
-    await overviewData.sync().then(paintOverview).catch(ctx.error)
+    await overviewData.sync().catch(ctx.error)
   }
 
-  function paintOverview() {
-    if (!overviewShown) return
+  function paintOverview(snapshot) {
+    if (!overviewShown || isDisposed()) return
+    const rows = snapshot || overviewData.snapshot()
     const byId = Object.fromEntries(store.state.profiles.map(profile => [profile.id, profile]))
-    const rows = overviewData.snapshot()
     if (!rows.length) {
       const hasProfiles = store.state.profiles.length > 0
       const title = hasProfiles ? '没有匹配的服务器' : '暂无服务器连接'
       if (overviewTitle.textContent !== title) overviewTitle.textContent = title
     }
-    // 骨架节点用可选链：任何一个挂点缺失都不该让整页重绘中断（监控每次推送都会走到这里）
-    const refreshButton = overview.querySelector('[data-overview-refresh]')
-    if (refreshButton) refreshButton.disabled = !rows.length
     overviewView.render(rows, id => byId[id] || { id }, () => byId)
     const warn = Number(store.state.ui.warnThreshold) || WARN_THRESHOLD
-    const live = rows.filter(row => row.state === 'live').length
-    const alert = rows.filter(row => row.sample && rowAlertLevel(row.sample, warn) !== '').length
-    const manual = rows.filter(row => row.state === 'manual').length
-    const failed = rows.filter(row => row.state === 'failed').length
-    const off = rows.filter(row => row.monitorOff).length
-    const stats = [
-      ['在线', live, ''], ['告警', alert, 'danger'], ['待登录', manual, 'warn'], ['连接失败', failed, 'danger'], ['已关闭', off, 'off'],
-    ].filter(([, count]) => count > 0).map(([label, count, level]) => `<span class="sov-stat" data-level="${level}"><i class="sov-dot" aria-hidden="true"></i><strong>${count}</strong>${label}</span>`).join('')
-    const summary = overview.querySelector('.sov-summary')
-    const summaryHtml = stats || `<span class="sov-stat"><i class="sov-dot" data-level="off" aria-hidden="true"></i>尚无状态</span>`
-    if (summary.dataset.html !== summaryHtml) { summary.innerHTML = summaryHtml; summary.dataset.html = summaryHtml }
-    const hero = overview.querySelector('.sov-hero-copy')
-    if (hero) {
-      const total = rows.length
-      const alertNames = rows.filter(row => row.sample && rowAlertLevel(row.sample, warn) !== '').map(row => store.findProfile(row.profileId)?.name || row.profileId)
-      const greeting = hourGreeting()
-      const lead = alertNames.length ? `<strong>${alertNames.length}</strong> 台超过告警线：${alertNames.slice(0, 3).map(escapeText).join('、')}${alertNames.length > 3 ? ` 等 ${alertNames.length} 台` : ''}`
-        : live ? `全部正常，<strong>${live}</strong> 台正在采集实时性能`
-        : manual ? `<strong>${manual}</strong> 台等你登录后开始采集`
-        : off ? '实时性能都已关闭' : '登录一台服务器开始'
-      const heroHtml = `<p class="sov-greeting">${escapeText(greeting)}</p><p class="sov-lead">${lead}</p>`
-      if (hero.dataset.html !== heroHtml) { hero.innerHTML = heroHtml; hero.dataset.html = heroHtml }
-      const totalNode = overview.querySelector('.sov-hero-total')
-      if (totalNode) {
-        const html = `${total}<small>台服务器</small>`
-        if (totalNode.dataset.html !== html) { totalNode.innerHTML = html; totalNode.dataset.html = html }
+    const alertNames = []
+    const counts = { live: 0, manual: 0, failed: 0, stale: 0, off: 0, waiting: 0 }
+    for (const row of rows) {
+      const key = Object.hasOwn(counts, row.state) ? row.state : 'waiting'
+      counts[key]++
+      if (row.state !== 'live' || !row.sample) continue
+      const alert = peakAlert(row.sample, warn)
+      if (alert) {
+        const profile = byId[row.profileId]
+        alertNames.push(`${profile?.name || profile?.host || row.profileId} · ${alert}`)
       }
     }
+    const stats = [
+      ['在线', counts.live, ''], ['采集中', counts.waiting, 'off'], ['待登录', counts.manual, 'warn'],
+      ['连接失败', counts.failed, 'danger'], ['已中断', counts.stale, 'warn'], ['已关闭', counts.off, 'off'],
+    ].filter(([, count]) => count > 0).map(([label, count, level]) =>
+      `<span class="sov-stat"><i class="sov-dot" data-level="${level}" aria-hidden="true"></i>${label}<strong>${count}</strong></span>`
+    ).join('')
+    const summary = overview.querySelector('.sov-summary')
+    if (summary.dataset.html !== stats) { summary.innerHTML = stats; summary.dataset.html = stats }
+    const total = overview.querySelector('.sov-hero-total')
+    const totalText = `${rows.length} 台`
+    if (total.textContent !== totalText) total.textContent = totalText
+    const lead = overview.querySelector('.sov-lead')
+    const alertText = alertNames.length ? `${alertNames.length} 台达到告警线（${warn}%） · ${alertNames.slice(0, 3).join('、')}${alertNames.length > 3 ? ' 等' : ''}` : ''
+    if (lead.textContent !== alertText) lead.textContent = alertText
+    lead.hidden = !alertText
   }
-  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
-  function hourGreeting() {
-    const hour = new Date().getHours()
-    if (hour < 6) return '夜深了'
-    if (hour < 12) return '早上好'
-    if (hour < 14) return '中午好'
-    if (hour < 18) return '下午好'
-    return '晚上好'
+  // 圆环显示系统盘，告警还需指明其他挂载点或显卡的超限读数。
+  function peakAlert(sample, warn) {
+    const metrics = [
+      ['CPU', sample.cpuPercent], ['内存', sample.memPercent],
+      ...(sample.disks || []).map(disk => [`磁盘 ${disk.mount || ''}`, disk.usedPercent]),
+      ...(sample.gpus || []).map(gpu => [gpu.name || '显卡', gpu.utilPercent]),
+    ]
+    let highest = null
+    for (const [label, value] of metrics) {
+      if (Number.isFinite(value) && value >= warn && (!highest || value > highest.value)) highest = { label, value }
+    }
+    return highest ? `${highest.label} ${highest.value.toFixed(1)}%` : ''
   }
-  /** Highest threshold any headline metric crossed in a sample; '' when everything is under the warn line. */
-  function rowAlertLevel(sample, warn) {
-    const values = [sample.cpuPercent, sample.memPercent, ...(sample.disks || []).map(disk => disk.usedPercent), ...(sample.gpus || []).map(gpu => gpu.utilPercent)]
-    return values.some(value => Number.isFinite(value) && value >= warn) ? 'alert' : ''
-  }
-  /**
-   * The overview covers the workspace while no terminal session exists, and can be brought back
-   * over the terminals from the session context bar. Hiding it never stops monitoring: sessions and
-   * background monitors keep feeding rows either way, and only leaving the page releases connections.
-   */
+  // 没有会话时默认显示总览，有会话时从左侧主页进入。
   function syncOverviewVisibility() {
     const show = ctx.mode === 'shell' && (bridge.sessions.size === 0 || overviewPinned)
     if (show === overviewShown) return
     overviewShown = show
     overview.hidden = !show
     workspace.classList.toggle('has-overview', show)
-    const toggle = contextActions.querySelector('[data-overview-toggle]')
-    if (toggle) { toggle.hidden = ctx.mode !== 'shell' || bridge.sessions.size === 0; toggle.setAttribute('aria-pressed', String(show)) }
+    onVisibilityChange()
     if (show) {
       void ensureOverview().catch(ctx.error)
       requestAnimationFrame(() => { overviewView.resetPages(); paintOverview() })
@@ -137,12 +126,11 @@ export function createOverview(ctx) {
     if (trustedHosts == null) { try { trustedHosts = await host.ssh.workbench({ action: 'trust.list' }) } catch { trustedHosts = null } }
     overviewData.setInterval(Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
     await overviewData.sync()
-    paintOverview()
   }
   async function openTerminalFromOverview(profileId) {
     const profile = store.findProfile(profileId)
     if (!profile) return
-    // Opening a terminal always yields the workspace to it; the context bar button brings the overview back.
+    // 连接成功后把工作区交还终端。
     overviewPinned = false
     await bridge.connectProfile(profile)
     if (overviewShown) syncOverviewVisibility()
@@ -153,10 +141,10 @@ export function createOverview(ctx) {
     overviewPinned = false
     syncOverviewVisibility()
   }
-  function toggleOverview() {
-    overviewPinned = !overviewShown
+  function showOverview() {
+    overviewPinned = bridge.sessions.size > 0
     syncOverviewVisibility()
-    if (overviewShown) { overviewView.resetPages(); paintOverview(); overviewView.focusFirst() } else bridge.termFocus?.()
+    if (overviewShown) overviewView.focusFirst()
   }
   const handleAction = event => overviewView.handleAction(event)
   /** Enter 激活聚焦的服务器卡片（按钮/链接上的 Enter 由控件自己处理） */
@@ -168,12 +156,21 @@ export function createOverview(ctx) {
   // Leaving the view stops every monitor so nothing stays signed in to a server in the background.
   const onVisibility = () => {
     if (document.hidden) void overviewData.stop().catch(() => {})
-    else if (overviewShown) void overviewData.sync().then(paintOverview).catch(ctx.error)
+    else if (overviewShown) void overviewData.sync().catch(ctx.error)
   }
   document.addEventListener('visibilitychange', onVisibility)
   const onPageHide = () => void overviewData.stop().catch(() => {})
   window.addEventListener('pagehide', onPageHide)
-  const offMonitor = host?.on('ssh.monitor', payload => { overviewData.applyStatus(payload?.status || payload); paintOverview() })
+  // 同一帧的多台服务器推送只更新一次总览，采样本身仍逐条保留。
+  let paintFrame = 0
+  const offMonitor = host?.on('ssh.monitor', payload => {
+    overviewData.applyStatus(payload?.status || payload)
+    if (paintFrame || !overviewShown || document.hidden) return
+    paintFrame = requestAnimationFrame(() => {
+      paintFrame = 0
+      paintOverview()
+    })
+  })
   overview.addEventListener('keydown', handleKeydown)
 
   /* Other open sessions are sampled for the overview only; the workbench strip stays bound to the
@@ -204,13 +201,18 @@ export function createOverview(ctx) {
     clearInterval(sessionSampleTimer)
     sessionSampleTimer = setInterval(() => void sampleOtherSessions(), Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
   }
-  function applyInterval(ms) { overviewData.setInterval(ms) }
+  function applyInterval(ms) {
+    overviewData.setInterval(ms)
+    startSampler()
+  }
   /** 活动会话（或旧监控面板）采到新值时同步到对应行 */
   const onSessionSample = event => { overviewData.applySessionSample(event.detail.profileId, event.detail.sample); paintOverview() }
   window.addEventListener('ssh-session-sample', onSessionSample)
 
   function dispose() {
     clearInterval(sessionSampleTimer)
+    offMonitor?.()
+    cancelAnimationFrame(paintFrame)
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('pagehide', onPageHide)
     window.removeEventListener('ssh-session-sample', onSessionSample)
@@ -219,5 +221,5 @@ export function createOverview(ctx) {
     void overviewData.stop().catch(() => {})
   }
 
-  return { paintOverview, syncOverviewVisibility, ensureOverview, toggleOverview, releasePin, handleAction, toggleMonitor, applySessionSample: (profileId, sample) => overviewData.applySessionSample(profileId, sample), startSampler, applyInterval, dispose }
+  return { paintOverview, syncOverviewVisibility, ensureOverview, showOverview, releasePin, handleAction, toggleMonitor, applySessionSample: (profileId, sample) => overviewData.applySessionSample(profileId, sample), startSampler, applyInterval, dispose }
 }

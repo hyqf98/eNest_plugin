@@ -70,7 +70,7 @@
   font-size: var(--ssh-paper-input-size);
 }
 :root[data-paper] .wb-dialog-head [data-dialog-close] { font-size: 20px; }
-:root[data-paper] .app[data-workbench] :is(.session-tab, .side-search-row input, .wb-session-context button, .wb-session-status, .wb-session-actions button, .drawer-tabs button, .side-new-label, .profile-card .meta),
+:root[data-paper] .app[data-workbench] :is(.session-tab, .side-search-row input, .wb-session-actions button, .drawer-tabs button, .side-new-label, .profile-card .meta),
 :root[data-paper] :is(.ctx-item, .cs-option, .pk-flyout .pk-menu-item, .pk-flyout .pk-menu-hint) {
   font-size: var(--ssh-paper-label-size);
 }
@@ -92,23 +92,19 @@
   height: auto; flex: 1; min-height: 0;
   gap: var(--wb-frame-gap);
 }
-:root[data-paper] .app[data-workbench] > :is(.sidebar, .main, .wb-right) {
+:root[data-paper] .app[data-workbench] > :is(.main, .wb-right) {
   background: var(--surface);
   border: 1px solid var(--wb-rule, var(--border));
   border-radius: var(--wb-card-radius);
   box-shadow: var(--wb-card-shadow);
 }
-:root[data-paper] .app[data-workbench] > .sidebar {
+:root[data-paper]:not([data-launch-mode=quick]) .app[data-workbench] .sidebar > :is(.side-rail, .side-body) {
   background: var(--wb-card-nav);
-}
-:root[data-paper] .app .side-rail { border-right: 1px solid var(--wb-rule, var(--border)); background: transparent; }
-:root[data-paper] .app[data-workbench]:is(.side-collapsed, [data-compact-navigation='true']) .side-rail { border-right: 0; }
-:root[data-paper] .app[data-compact-navigation='true'] .side-body {
-  background: var(--surface);
-  border: 1px solid var(--wb-rule, var(--border));
+  border-color: var(--wb-rule, var(--border));
   border-radius: var(--wb-card-radius);
+  box-shadow: var(--wb-card-shadow);
 }
-:root[data-paper] .app :is(.session-tabs, .wb-session-context) {
+:root[data-paper] .app .session-tabs {
   background: var(--surface);
   border-bottom: 1px solid var(--wb-rule, var(--border));
 }
@@ -142,11 +138,10 @@
 :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .main:has(> .session-tabs .session-tab.active):not(:has(> .workspace.has-overview, > .wb-statusbar .hint-meta:not(:empty))) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(max(100px, 35%));
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: 'tabs status' 'context context' 'workspace workspace';
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'tabs status' 'workspace workspace';
 }
 :root[data-paper] .app[data-workbench] .main > .session-tabs { grid-area: tabs; }
-:root[data-paper] .app[data-workbench] .main > .wb-session-context { grid-area: context; }
 :root[data-paper] .app[data-workbench] .main > .workspace { grid-area: workspace; }
 :root[data-paper] .app[data-workbench] .main > .wb-statusbar { grid-area: status; min-inline-size: 0; }
 :root[data-paper]:not([data-mode='quick'], [data-launch-mode='quick']) .app[data-workbench] .session-tabs:has(.session-tab.active) ~ .workspace:not(.has-overview) ~ .wb-statusbar:not(:has(.hint-meta:not(:empty))) {
@@ -203,7 +198,7 @@ body:has(.wb-settings-page:not([hidden])) :is(#confirm-root, #prompt-root) :is(.
 body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywhere; }
 :root[data-paper] .app[data-workbench] :is(
   .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
-  :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
+  :where(.wb-session-actions, .wb-pane-title, .wb-file-path,
     .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions) button
 ):where(:not(.btn, .pk-btn)) {
   background: var(--wb-button-bg);
@@ -213,7 +208,7 @@ body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywher
 }
 :root[data-paper] .app[data-workbench] :is(
   .icon-btn, .wb-add-terminal, .wb-focus-terminal, .wb-quick-terminal,
-  :where(.wb-session-actions, .wb-context-actions, .wb-selection-actions, .wb-pane-title, .wb-file-path,
+  :where(.wb-session-actions, .wb-pane-title, .wb-file-path,
     .wb-file-actions, .wb-tool-toolbar, .wb-preview-bar, .wb-preview-actions) button
 ):hover:where(:not(.btn, .pk-btn, :disabled, [aria-disabled='true'])) {
   background: var(--wb-button-hover);
@@ -221,15 +216,13 @@ body:has(.wb-settings-page:not([hidden])) #confirm-body { overflow-wrap: anywher
   color: var(--text);
 }
 :root[data-paper] .app[data-workbench] :is(
-  .icon-btn, .wb-focus-terminal,
-  :where(.wb-session-context, .wb-context-actions) > button
+  .icon-btn, .wb-focus-terminal
 ):is(.active, [aria-pressed='true'], [aria-current='page']):where(:not(.btn, .pk-btn)) {
   background: var(--wb-selection, var(--accent-soft));
   border-color: var(--wb-button-border);
   color: var(--accent);
 }
-:root[data-paper] .app[data-workbench] .wb-selection-actions button { color: var(--accent); }
-:root[data-paper] .app[data-workbench] :where(.wb-context-actions, .wb-session-actions, .wb-selection-actions) > button:where(:not(.btn, .pk-btn, [aria-pressed='true'], [aria-current='page'])):not(:hover) {
+:root[data-paper] .app[data-workbench] :where(.wb-session-actions) > button:where(:not(.btn, .pk-btn, [aria-pressed='true'], [aria-current='page'])):not(:hover) {
   background: transparent;
   border-color: transparent;
 }

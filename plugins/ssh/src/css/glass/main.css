@@ -9,272 +9,105 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: visible;
   position: relative;
-  gap: 10px;
-  background: transparent;
-  /* 给状态栏的窄窗规则提供一个容器（见 statusbar.css）。 */
+  overflow: hidden;
+  gap: 0;
+  background: var(--ssh-glass-1);
+  border: 1px solid var(--ssh-line);
+  border-radius: var(--ssh-radius);
+  box-shadow: var(--ssh-glass-shadow);
   container: ssh-main / inline-size;
 }
 
-/* 会话标签条：高 46 的独立玻璃条。标签在左，「服务器 / 右侧面板 / ⋯」动作组靠右，
-   原先标签条下面那条独立的「会话上下文条」已并进这一行，主区上方只有这一张卡。 */
+/* 会话条、终端、状态栏共用一个背景，分隔线落在接缝上。 */
 .app[data-workbench] .session-tabs {
   flex: none;
-  min-height: 46px;
-  height: 46px;
-  padding: 6px 12px;
+  align-items: center;
+  min-height: 48px;
+  height: 48px;
+  padding: 5px 8px;
   gap: 6px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(34px) saturate(190%);
-  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  background: var(--ssh-glass-1);
+  border-bottom: 1px solid var(--ssh-line);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  isolation: isolate;
   container: ssh-tabbar / inline-size;
 }
 .app[data-workbench] .session-tabs::-webkit-scrollbar { display: none; }
-/* 标签太多时整条横向滚动；右端动作组用 sticky 钉在右侧，始终可见。 */
+/* 分屏和新建固定在右侧，标签可横向滚动。 */
 .app[data-workbench] .session-tabs > .session-tab { flex: 0 0 auto; }
 .app[data-workbench] .session-tabs:empty { display: none; }
-/* 标签条右端的动作组：服务器 / 右侧面板 / ⋯。按钮高 28、圆角 8、文字色 9% 描边、48% 白底。
-   它紧跟在「分屏 / 新增终端」后面，是右端那一整组的最后一段，自己不带 margin-left:auto。 */
-.app[data-workbench] .wb-tabbar-extras {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.app[data-workbench] .wb-session-actions { display: flex; align-items: center; gap: 2px; }
+.app[data-workbench] .session-tabs > .wb-session-actions {
   flex: none;
-  /* 标签多到溢出、整条横向滚动时，这一组钉在右端始终可见；底色和玻璃一致，盖住从下面滚过的标签。 */
   position: sticky;
-  right: 0;
+  right: 36px;
   z-index: 2;
-  padding: 0 0 0 10px;
-  margin-left: 0;
-  border-left: 1px solid var(--ssh-line);
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
-  box-shadow: -10px 0 10px -4px color-mix(in srgb, var(--surface) 62%, transparent);
+  margin-left: auto;
+  padding: 0;
+  background: var(--ssh-glass-1);
 }
-.app[data-workbench] .session-tabs:has(> .wb-tabs-empty) > .wb-tabbar-extras { display: none; }
-.app[data-workbench] .wb-tabbar-extras[hidden] { display: none; }
-.app[data-workbench] .wb-context-actions { gap: 6px; }
-.app[data-workbench] .wb-context-actions button {
+.app[data-workbench] .session-tabs :is(.wb-session-actions button, .wb-add-terminal) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   gap: 5px;
-  height: 28px;
-  min-width: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius-xs);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: var(--ssh-weight-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transition: transform 140ms cubic-bezier(0.18, 0.9, 0.24, 1.12), background 150ms ease, box-shadow 150ms ease;
-}
-.app[data-workbench] .wb-context-actions button svg { flex: none; display: block; }
-.app[data-workbench] .wb-context-actions button:hover { background: var(--ssh-glass-strong); }
-.app[data-workbench] .wb-context-actions button:active { transform: scale(0.96); }
-.app[data-workbench] .wb-context-actions button[aria-pressed="true"] {
-  color: var(--ssh-accent-ink);
-  border-color: color-mix(in srgb, var(--ssh-accent) 26%, transparent);
-  background: color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
-}
-.app[data-workbench] .wb-context-actions .wb-more-trigger { width: 28px; padding: 0; color: var(--text-3, #7c8698); }
-.app[data-workbench] .wb-context-actions button[hidden] { display: none; }
-.app[data-workbench] :is(.wb-context-actions, .wb-selection-actions) button[hidden] { display: none; }
-/* 选中终端文字后出现的「填入选中 / 执行选中」，紧挨动作组左侧。 */
-.app[data-workbench] .wb-selection-actions { display: flex; align-items: center; gap: 4px; }
-.app[data-workbench] .wb-selection-actions[hidden] { display: none; }
-.app[data-workbench] .wb-selection-actions button {
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius-xs);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  color: var(--text-2, #586276);
-  font-size: 12px;
-  font-weight: var(--ssh-weight-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transition: transform 140ms cubic-bezier(0.18, 0.9, 0.24, 1.12), background 150ms ease;
-}
-.app[data-workbench] .wb-selection-actions button:hover { background: var(--ssh-glass-strong); color: var(--text); }
-.app[data-workbench] .wb-selection-actions button:active { transform: scale(0.96); }
-/* 标签条窄于 900px（按标签条自身宽度算）时动作组只留图标：文字藏起来，title / aria-label 仍在。 */
-@container ssh-tabbar (max-width: 899px) {
-  .app[data-workbench] .wb-context-actions button { padding: 0; width: 28px; }
-  .app[data-workbench] .wb-context-actions .wb-action-label { display: none; }
-  .app[data-workbench] .wb-selection-actions button { padding: 0 8px; }
-}
-/* 分屏三个按钮、新增终端、「服务器 / 右侧面板 / ⋯」连成右端的一整组，空隙留在它们和左侧标签之间。
-   基础层 panels.css 给了分屏组 margin-left:auto，这里保留它（它吃掉剩余空间、把整串推到右边），
-   但要去掉 sticky 和底色；.wb-tabbar-extras 就不能再带 margin-left:auto，否则两个 auto 平分空间、把两组拉开。 */
-.app[data-workbench] .session-tabs > .wb-session-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-  position: static;
-  margin-left: auto;
-  padding: 0 0 0 8px;
-  border-left: 0;
-  background: transparent;
-}
-.app[data-workbench] .wb-session-actions button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ssh-radius-xs);
-  color: var(--text-3, #7c8698);
-}
-.app[data-workbench] .wb-session-actions button:hover {
-  color: var(--text);
-  border-color: var(--ssh-line);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-.app[data-workbench] .wb-add-terminal:not(.wb-add-terminal-hero) {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ssh-radius-xs);
-  color: var(--text-3, #7c8698);
-}
-.app[data-workbench] .wb-add-terminal:not(.wb-add-terminal-hero):hover {
-  color: var(--text);
-  border-color: var(--ssh-line);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
-}
-/* 空会话时标签条变成一条欢迎入口：居中按钮 + 说明文字，不画卡。
-   （标签条里还挂着隐藏的动作组，所以不能写 :only-child。） */
-.app[data-workbench] .session-tabs:has(> .wb-tabs-empty) {
-  justify-content: center;
-  min-height: 0;
-  height: auto;
-  padding: 0;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
   border: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  overflow: visible;
-}
-.wb-tabs-empty { display: flex; justify-content: center; }
-.app[data-workbench] .wb-add-terminal-hero {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 16px 8px 9px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.app[data-workbench] .wb-add-terminal-hero:hover { background: var(--ssh-glass-highlight), var(--ssh-glass-strong); }
-.app[data-workbench] .wb-add-terminal-plus {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
   border-radius: var(--ssh-radius-xs);
-  color: #ffffff;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.27), transparent 44%),
-    var(--ssh-accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  font-size: 15px;
-  line-height: 1;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: var(--ssh-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--wb-feedback), background-color var(--wb-feedback);
 }
-.app[data-workbench] .wb-add-terminal-hero > span:last-child { display: grid; gap: 2px; }
-.app[data-workbench] .wb-add-terminal-hero strong { font-size: 13px; font-weight: var(--ssh-weight-semibold); }
-.app[data-workbench] .wb-add-terminal-hero small { color: var(--text-3, #7c8698); font-size: 11px; }
+.app[data-workbench] .session-tabs :is(.wb-session-actions button, .wb-add-terminal:not(.wb-add-terminal-hero)) { width: 30px; padding: 0; }
+.app[data-workbench] .session-tabs button:hover { background: var(--ssh-row-hover); color: var(--text); }
+.app[data-workbench] .session-tabs button[aria-pressed="true"] { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); }
+.app[data-workbench] .session-tabs [data-pane-menu][aria-expanded='true'] { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); }
+:root[data-launch-mode=quick] .app[data-workbench] .session-tabs > .wb-session-actions { display: none; }
+:root[data-launch-mode=quick] .app[data-workbench] .session-tabs > .wb-add-terminal { margin-left: auto; }
+.app[data-workbench] .session-tabs > .wb-add-terminal { position: sticky; right: 0; z-index: 2; background: var(--ssh-glass-1); }
+.app[data-workbench] .main:has(.workspace.has-overview) > .session-tabs > :is(.wb-add-terminal, .wb-session-actions),
+.app[data-workbench] .session-tabs [hidden],
+.app[data-workbench] .main:has(.workspace.has-overview) > .session-tabs:has(.wb-tabs-empty) { display: none; }
+.app[data-workbench] .session-tabs .wb-add-terminal-hero { width: auto; padding: 0 8px; }
+.app[data-workbench] .wb-add-terminal-hero small { margin-left: 6px; color: var(--text-2); }
+@container ssh-tabbar (max-width: 430px) {
+  .app[data-workbench] .wb-add-terminal-hero small { display: none; }
+}
 
-/* 会话标签：数据库工作台 .wb-tab 同款的两行结构。
-   图标块 18×18 圆角 7 + 标题 13/600（连接名）+ 副标题 10px（user@host）；
-   激活态 72% 白底 + 底部居中的强调短线（两侧留 24%），关闭钮 18×18 悬停才出现。 */
+/* 文字与指示条只切换颜色，标签宽度由两行内容共同决定。 */
 .app[data-workbench] .session-tab {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 88px;
-  max-width: 190px;
-  min-height: 32px;
-  padding: 3px 22px 3px 6px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  color: var(--text-2, #586276);
-  white-space: nowrap;
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
-}
-.app[data-workbench] .session-tab:hover { background: color-mix(in srgb, var(--surface) 46%, transparent); border-color: var(--ssh-glass-border); }
-.app[data-workbench] .session-tab.active {
-  color: var(--text);
-  background:
-    linear-gradient(140deg, rgba(255, 255, 255, 0.42), transparent 54%),
-    color-mix(in srgb, var(--surface) 72%, transparent);
-  border-color: var(--ssh-glass-border);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(20px) saturate(175%);
-  -webkit-backdrop-filter: blur(20px) saturate(175%);
-}
-/* 激活标签用半粗档。数据库基准是 650，但本插件令牌只保留 400 / 500 / 600 / 700 四档，不为例外引入中间值。 */
-.app[data-workbench] .session-tab.active .title { font-weight: var(--ssh-weight-semibold); }
-.app[data-workbench] .session-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--ssh-accent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--ssh-accent) 58%, transparent);
-}
-.app[data-workbench] .wb-tab-icon {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  margin-right: 7px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
+  gap: 6px;
+  min-width: 104px;
+  max-width: 200px;
+  scroll-margin-inline-end: 72px;
+  height: 36px;
+  padding: 2px 32px 2px 8px;
+  border: 0;
+  border-radius: 8px;
   color: var(--text-2);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  border: 1px solid var(--ssh-line);
+  white-space: nowrap;
+  transition: background-color var(--wb-feedback), color var(--wb-feedback), box-shadow var(--wb-feedback);
 }
-.app[data-workbench] .wb-tab-icon svg { width: 12px; height: 12px; display: block; }
-.app[data-workbench] .session-tab.active .wb-tab-icon {
-  color: var(--ssh-accent-ink);
-  background: color-mix(in srgb, var(--ssh-accent) 13%, var(--ssh-glass-strong));
-  border-color: color-mix(in srgb, var(--ssh-accent) 22%, transparent);
+.app[data-workbench] .session-tab:hover { background: var(--ssh-row-hover); }
+.app[data-workbench] .session-tab.active {
+  color: var(--ssh-brand-ink);
+  background: var(--ssh-row-selected);
+  box-shadow: inset 0 -2px var(--ssh-brand);
 }
+.app[data-workbench] .wb-tab-icon { display: grid; flex: none; color: inherit; }
+.app[data-workbench] .wb-tab-icon svg { width: 16px; height: 16px; }
 .app[data-workbench] .wb-tab-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .app[data-workbench] .session-tab .title {
   font-size: 13px;
@@ -288,7 +121,7 @@
   font-size: 10px;
   font-weight: 500;
   line-height: 1.2;
-  color: var(--text-3, #7c8698);
+  color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
@@ -298,15 +131,15 @@
   right: 4px;
   top: 50%;
   transform: translateY(-50%);
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
   background: transparent;
   border-radius: 6px;
-  color: var(--text-3, #7c8698);
+  color: var(--text-2);
   font-size: 14px;
   line-height: 1;
   opacity: 0;
@@ -327,7 +160,7 @@
   padding-inline: 2px;
 }
 
-/* 工作区（终端 / 总览）：一张完整玻璃卡，内容贴底不再套第二层卡。 */
+/* 终端外边距只留文本安全区，分屏分隔线由 panels.css 控制。 */
 .app[data-workbench] .workspace {
   order: 3;
   flex: 1;
@@ -335,31 +168,10 @@
   padding: 0;
   display: flex;
   overflow: hidden;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(34px) saturate(190%);
-  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  position: relative;
   isolation: isolate;
 }
-/* 终端内容面：外层容器用 50% 半透明底（--ssh-content-bg），卡内四周 4px 的边透出蓝色画布。
-   xterm 画布在玻璃主题下是透明的（appearance.js 的 termThemeFromCss 返回透明 background，
-   xterm.js 开了 allowTransparency），文字底下直接是 workspace 那张玻璃卡的 46% 白 + backdrop blur，
-   整块终端就是毛玻璃。代价：透明画布会让 xterm 关掉次像素抗锯齿，文字略微软一点，这是要毛玻璃的取舍。 */
-.app[data-workbench] #panel-term {
-  border-radius: calc(var(--ssh-radius) - 4px);
-  overflow: hidden;
-  background: var(--ssh-content-bg);
-  margin: 4px;
-}
-/* wrap 和 host 也必须透明：基础层 `#panel-term .term-wrap { background: var(--surface) }` 是实心白，
-   不盖掉的话玻璃卡透不上来。选择器带 #panel-term 才压得过基础层。纸面主题用自己的 --term-bg，这里不插手。 */
-:root:not([data-paper]) #app #panel-term .term-wrap,
-:root:not([data-paper]) #app #panel-term .term-host { background: transparent; }
-.app[data-workbench] .term-wrap { border-radius: calc(var(--ssh-radius) - 4px); }
+.app[data-workbench] #panel-term { height: auto; overflow: hidden; margin: 4px; }
 .app[data-workbench] .term-empty { background: transparent; }
 /* 连接失败的提示条：终端区顶部居中的一枚胶囊（宽随内容、圆角 999），danger 8% 底 + danger 32% 描边。
    基础层是 left/right 各 12px 的整宽横条，这里改成按内容收窄并水平居中。 */
@@ -376,81 +188,8 @@
   padding: 6px 8px 6px 14px;
   border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
   border-radius: var(--ssh-radius-pill);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--text) 8%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  background: color-mix(in srgb, var(--danger) 8%, var(--ssh-glass-1));
   white-space: nowrap;
 }
 .app[data-workbench] .term-banner.show { display: flex; }
 .app[data-workbench] .term-banner .btn { flex: none; min-height: 24px; padding: 2px 10px; border-radius: var(--ssh-radius-pill); }
-
-/* SSH 入口首页（横幅 / 服务器卡片网格 / 最近连接）铺满工作区卡内部。
-   结构、尺寸、色板都在 server-overview.css；这一层只把外壳的玻璃材质接到横幅和卡片上。 */
-.app[data-workbench] .sov { background: transparent; }
-.app[data-workbench] .workspace.has-overview > .sov { inset: 0; }
-.app[data-workbench] .sov-hero {
-  border: 1px solid var(--ssh-glass-border);
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--ssh-ambient-a) 26%, transparent) 0%, transparent 48%),
-    linear-gradient(300deg, color-mix(in srgb, var(--ssh-ambient-b) 28%, transparent) 0%, transparent 54%),
-    var(--ssh-glass-highlight),
-    color-mix(in srgb, var(--surface) 40%, transparent);
-  box-shadow: var(--ssh-glass-soft), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-}
-.app[data-workbench] .sov-card {
-  border: 1px solid var(--ssh-glass-border);
-  background:
-    var(--ssh-glass-highlight),
-    color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: var(--ssh-glass-soft), var(--ssh-glass-inset);
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
-}
-.app[data-workbench] .sov-card:hover {
-  background:
-    var(--ssh-glass-highlight),
-    color-mix(in srgb, var(--surface) 60%, transparent);
-  box-shadow: var(--ssh-glass-shadow), var(--ssh-glass-inset), var(--ssh-glass-edge);
-}
-.app[data-workbench] .sov-mark {
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 55%, transparent), transparent 52%),
-    color-mix(in srgb, var(--tint) 16%, var(--ssh-glass-strong));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent), 0 6px 16px color-mix(in srgb, var(--tint) 18%, transparent);
-}
-.app[data-workbench] .sov-chip {
-  border: 1px solid var(--ssh-glass-border);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: var(--ssh-glass-inset);
-}
-.app[data-workbench] .sov-chip:hover { background: var(--ssh-glass-strong); border-color: color-mix(in srgb, var(--tint) 40%, var(--ssh-glass-border)); }
-.app[data-workbench] .sov-monitor {
-  border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
-  background: color-mix(in srgb, var(--ok) 10%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 50%, transparent);
-}
-.app[data-workbench] .sov-btn {
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius-sm);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  color: var(--text);
-  font-weight: var(--ssh-weight-semibold);
-  transition: transform 140ms cubic-bezier(0.18, 0.9, 0.24, 1.12), background 150ms ease;
-}
-.app[data-workbench] .sov-btn:hover { background: var(--ssh-glass-strong); border-color: var(--ssh-glass-border); color: var(--text); }
-.app[data-workbench] .sov-btn:active { transform: scale(0.96); }
-.app[data-workbench] .sov-btn-primary {
-  color: #ffffff;
-  border-color: color-mix(in srgb, var(--ssh-accent) 76%, #ffffff 24%);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--ssh-accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--ssh-accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-}
-.app[data-workbench] .sov-btn-primary:hover { background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%), var(--ssh-accent); color: #ffffff; }
-.app[data-workbench] .sov-btn[data-act="signin"] { color: var(--tint-ink); border-color: color-mix(in srgb, var(--tint) 32%, var(--ssh-glass-border)); background: color-mix(in srgb, var(--tint) 14%, transparent); }
-.app[data-workbench] .sov-btn[data-act="signin"]:hover { background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--tint-ink); }

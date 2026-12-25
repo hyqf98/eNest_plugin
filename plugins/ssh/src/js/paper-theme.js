@@ -1,12 +1,12 @@
 /**
  * paper-theme.js — 纸感手绘主题（与 database 插件同构，移植自 ai-canvas/src/js/theme.mjs）。
- * paper 偏好：glass | paper | cream | dark | board。glass 是默认的苹果玻璃拟态，
+ * paper 偏好：glass | paper | cream | dark | board。glass 是默认工作台，
  * 不写 data-paper，由 css/glass.css 接管；其余纸面把结果写到 <html data-paper> 与 .app[data-paper]。
  * 偏好持久化走 state.ui.paper（'ssh.ui' 键）。
  */
 
 export const PAPER_CHOICES = [
-  { id: 'glass', label: '玻璃', desc: '半透明卡片与背景模糊，跟随明暗' },
+  { id: 'glass', label: '默认', desc: '跟随系统明暗，使用蓝色标记当前选择' },
   { id: 'paper', label: '白纸', desc: '白底与雾灰侧栏，石板蓝强调色' },
   { id: 'cream', label: '米黄', desc: '象牙白底与沙色侧栏，栗棕强调色' },
   { id: 'dark', label: '深色', desc: '石墨灰底，浅蓝强调色' },
@@ -17,7 +17,7 @@ export function normalizePaper(value) {
   return PAPER_CHOICES.some((option) => option.id === value) ? value : 'glass'
 }
 
-/** 把 glass 归一为「无纸面」：不写 data-paper，让玻璃层接管；其余纸面照常落属性。 */
+/** 把 glass 归一为「无纸面」：不写 data-paper，使用默认工作台样式；其余纸面照常落属性。 */
 export function resolvePaper(paper) {
   return paper === 'glass' ? '' : paper
 }

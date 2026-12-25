@@ -6,15 +6,15 @@
  * 凭据只传 secretRef / ephemeral password，绝不把明文写入 profile。
  */
 import { api, store, sessions, state, toast, err, library, terminalClose, promptDialog, confirmDialog, activeSession } from './core.js'
-import { ensureSession, setActiveTab, mountActiveTerminal, persistWorkspace, openLocal } from './sessions.js'
+import { ensureSession, setActiveTab, mountActiveTerminal, persistWorkspace, openLocal, removeTerminalPane, termFocus } from './sessions.js'
 import { renderSessionTabs, renderTopStatus, renderHintMeta, updateFab } from './render.js'
 import { renderMetrics } from './render-metrics.js'
 import { renderSftp } from './render-sftp.js'
 import { renderLeft } from './render-tree.js'
 import { startMetrics, stopMetrics } from './monitor.js'
 
-export function buildConnectPayload(profile, ephemeralPassword, jumpPassword) {
-  const size = activeSession()?.term?.getSize?.() || { cols: 120, rows: 32 }
+export function buildConnectPayload(profile, ephemeralPassword, jumpPassword, session = activeSession()) {
+  const size = session?.term?.getSize?.() || { cols: 120, rows: 32 }
   const payload = {
     profileId: profile.id,
     host: profile.host,
@@ -88,10 +88,11 @@ export async function connectProfile(profile, opts) {
   }
   state.hostSshReady = api.hasHostSsh()
   const chosen = opts?.tabId ? sessions.get(opts.tabId) : null
-  const s = chosen?.profileId === profile.id ? chosen : ensureSession(profile.id, !!opts?.newSession)
-  setActiveTab(s.tabId)
+  if (opts?.tabId && chosen?.profileId !== profile.id) return null
+  const s = chosen || ensureSession(profile.id, !!opts?.newSession, opts?.placement)
+  if (chosen && opts.activate !== false) setActiveTab(s.tabId)
   if (s.sessionId && s.status === 'connected') {
-    s.term && s.term.focus()
+    if (activeSession() === s) termFocus()
     return s
   }
 
@@ -99,7 +100,7 @@ export async function connectProfile(profile, opts) {
   const revision = (s.connectRevision || 0) + 1
   s.connectRevision = revision
   const ownsConnection = () => sessions.get(s.tabId) === s && s.connectRevision === revision
-  const payload = buildConnectPayload(profile, opts?.ephemeralPassword, opts?.jumpPassword)
+  const payload = buildConnectPayload(profile, opts?.ephemeralPassword, opts?.jumpPassword, s)
   s.promptToken = crypto.randomUUID().replaceAll('-',''); payload.promptToken = s.promptToken; payload.attachTerminal = true
   s.status = 'connecting'
   s.error = ''
@@ -112,7 +113,7 @@ export async function connectProfile(profile, opts) {
     const hasCredentials = await completePayloadCredentials(payload)
     if (!ownsConnection()) return null
     if (!hasCredentials) { s.status = 'disconnected'; renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); toast('已取消连接', 'warn'); return s }
-    s.term && s.term.writeln('\r\n\x1b[33m…\x1b[0m ' + profile.username + '@' + profile.host + '\r\n')
+    // 登录进度显示在会话标签，终端从服务端发来的第一行开始。
     const res = await api.sshConnect(payload)
     const sessionId = res && (res.sessionId || res.id || res.sessionID)
     if (!sessionId) throw new Error('ssh.connect 未返回 sessionId')
@@ -120,7 +121,11 @@ export async function connectProfile(profile, opts) {
     s.sessionId = sessionId
     s.target = res.target
     if (s.target) library.prime(s.target)
-    try { await api.raw.backend.call('ssh.attach',[sessionId]) } catch (error) { await api.sshDisconnect(sessionId).catch(() => {}); s.sessionId = null; throw error }
+    try { await api.raw.backend.call('ssh.attach',[sessionId]) } catch (error) {
+      await api.sshDisconnect(sessionId).catch(() => {})
+      if (ownsConnection() && s.sessionId === sessionId) s.sessionId = null
+      throw error
+    }
     if (!ownsConnection() || s.sessionId !== sessionId) return null
     s.outputDecoder = null
     s.status = 'connected'
@@ -135,7 +140,7 @@ export async function connectProfile(profile, opts) {
       // Allow layout to settle, but never take focus back from a control the user chose meanwhile.
       const focusBeforeConnect = document.activeElement
       setTimeout(() => {
-        if (ownsConnection() && state.activeSessionId === s.tabId && document.activeElement === focusBeforeConnect) s.term?.focus()
+        if (ownsConnection() && state.activeSessionId === s.tabId && document.activeElement === focusBeforeConnect) termFocus()
       }, 50)
     }
     if (store.state.ui.monitorOn) void startMetrics(s)
@@ -148,7 +153,7 @@ export async function connectProfile(profile, opts) {
     s.status = 'disconnected'
     s.error = api.friendlyConnectError(e)
     window.dispatchEvent(new Event('ssh-workspace-change'))
-    s.term && s.term.writeln('\x1b[31m[SSH]\x1b[0m ' + s.error + '\r\n')
+    s.term?.writeln('\x1b[31m[SSH]\x1b[0m ' + s.error)
     toast(s.error, 'error')
   }
   renderSessionTabs()
@@ -168,7 +173,8 @@ export async function connectActive(reconnect) {
     return
   }
   if (reconnect) {
-    s.connectRevision = (s.connectRevision || 0) + 1
+    const revision = (s.connectRevision || 0) + 1
+    s.connectRevision = revision
     if (s.sessionId) {
       try {
         await api.sshDisconnect(s.sessionId)
@@ -176,21 +182,25 @@ export async function connectActive(reconnect) {
         /* ignore */
       }
     }
+    if (s.connectRevision !== revision) return
     s.sessionId = null
     s.status = 'disconnected'
   }
   if (sessions.get(s.tabId) !== s) return
-  await connectProfile(profile, { tabId: s.tabId })
+  // 断开旧连接期间用户可能已切换分区，重连只更新原会话。
+  await connectProfile(profile, { tabId: s.tabId, activate: false })
 }
 
 export async function disconnectSession(s, silent) {
   if (!s) return
   s.draft?.close(); s.term?.invalidateCommand?.()
-  s.connectRevision = (s.connectRevision || 0) + 1
+  const revision = (s.connectRevision || 0) + 1
+  const sid = s.sessionId
+  s.connectRevision = revision
   if (s.metricsOn) await stopMetrics(s)
-  if (s.sessionId) {
+  if (sid) {
     try {
-      await terminalClose(s.sessionId)
+      await terminalClose(sid)
     } catch (e) {
       if (!silent) {
         const msg = err(e)
@@ -198,6 +208,7 @@ export async function disconnectSession(s, silent) {
       }
     }
   }
+  if (sessions.get(s.tabId) !== s || s.connectRevision !== revision) return
   s.sessionId = null
   s.outputDecoder = null
   s.status = 'disconnected'
@@ -206,20 +217,24 @@ export async function disconnectSession(s, silent) {
   renderTopStatus()
   updateFab()
   if (!silent) window.dispatchEvent(new Event('ssh-workspace-change'))
+  return true
 }
 
 export async function closeTab(tabId) {
   const s = sessions.get(tabId)
   if (!s) return
+  const revision = s.connectRevision
   if (s.pinned && !(await confirmDialog('关闭这个固定标签？', { title: '关闭固定标签', okText: '关闭' }))) return
+  if (sessions.get(tabId) !== s || s.connectRevision !== revision) return
   if (s.status === 'connected' || s.status === 'connecting') {
     const ok = await confirmDialog(window.SshWorkbenchBridge?.hasDirtyFile?.(s.sessionId) ? '文件编辑器中还有未保存的修改。放弃修改并关闭会话？' : '断开并关闭？', {
       title: '关闭会话',
       okText: '关闭',
       danger: true,
     })
-    if (!ok) return
-    await disconnectSession(s, true)
+    if (!ok || sessions.get(tabId) !== s || s.connectRevision !== revision) return
+    const disconnected = await disconnectSession(s, true)
+    if (!disconnected) return
   }
   // 关 Tab 必停监控（Spec SSH-F8）
   if (s.metricsOn) await stopMetrics(s)
@@ -240,11 +255,8 @@ export async function closeTab(tabId) {
     }
   }
   sessions.delete(tabId)
-  if (state.activeSessionId === tabId) {
-    const next = sessions.keys().next()
-    state.activeSessionId = next.done ? null : next.value
-  }
-  state.splitTabs = state.splitTabs.filter(id => id !== tabId)
+  const closedActive = state.activeSessionId === tabId
+  removeTerminalPane(tabId)
   persistWorkspace()
   renderSessionTabs()
   mountActiveTerminal()
@@ -253,4 +265,5 @@ export async function closeTab(tabId) {
   renderTopStatus()
   updateFab()
   window.dispatchEvent(new CustomEvent('ssh-workspace-change'))
+  if (closedActive && !document.hidden) termFocus()
 }

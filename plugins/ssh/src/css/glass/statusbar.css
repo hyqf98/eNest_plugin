@@ -4,23 +4,16 @@
  */
 /* ── 状态栏 ───────────────────────────────────────────────── */
 
-/* 一张完整的独立玻璃卡，圆角 22 和其他卡一致，高度约 34。
-   左：连接名 · user@host · 状态点 + 文案；右：延迟 · 当前目录或最后一条命令 · 专注终端。 */
+/* 状态栏贴合终端下边界，长地址优先省略。 */
 .app[data-workbench] > .main > .wb-statusbar {
   order: 5;
   flex: none;
   min-height: 34px;
   height: 34px;
-  padding: 0 12px;
+  padding: 0 10px;
   gap: 10px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    var(--ssh-glass-1);
-  box-shadow: var(--ssh-glass-soft), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border-top: 1px solid var(--ssh-line);
+  background: var(--ssh-glass-2);
   color: var(--text-2, #586276);
   font-size: 12px;
   overflow: hidden;
@@ -68,10 +61,10 @@
   font-size: 11px;
   font-weight: var(--ssh-weight-medium);
 }
-/* 绿点 = 已连接；橙点 + 呼吸 = 连接中；灰点 = 未连接 / 已退出。 */
+/* 绿点 = 已连接；橙点 = 连接中；灰点 = 未连接 / 已退出。 */
 .app[data-workbench] .wb-conn-status .status-dot { width: 6px; height: 6px; background: var(--text-3, #7c8698); }
 .app[data-workbench] .wb-conn-status .status-dot.connected { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
-.app[data-workbench] .wb-conn-status .status-dot.connecting { background: var(--warn); animation: pulse 1.1s infinite; }
+.app[data-workbench] .wb-conn-status .status-dot.connecting { background: var(--warn); }
 
 /* 右段：延迟 · 当前目录或最后一条命令。吃掉中间的空位，超长时省略。 */
 .app[data-workbench] .wb-statusbar .wb-session-meta {
@@ -104,19 +97,17 @@
   flex: none;
   height: 28px;
   padding: 0 9px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: var(--ssh-radius-xs);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  color: var(--text-2, #586276);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
   font-size: 11px;
-  font-weight: var(--ssh-weight-semibold);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--text) 7%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: background-color var(--wb-feedback), color var(--wb-feedback);
 }
-.app[data-workbench] .wb-focus-terminal:not([hidden]):hover { background: var(--ssh-glass-strong); color: var(--text); }
+.app[data-workbench] .wb-focus-terminal:not([hidden]):hover { background: var(--ssh-row-hover); color: var(--text); }
 .app[data-workbench] .wb-focus-terminal[aria-pressed="true"] {
-  color: var(--ssh-accent-ink);
-  border-color: color-mix(in srgb, var(--ssh-accent) 26%, transparent);
-  background: color-mix(in srgb, var(--ssh-accent) 10%, var(--ssh-glass-strong));
+  color: var(--ssh-brand-ink);
+  background: var(--ssh-row-selected);
 }
 /* 窄窗：主区不到 560px 时藏掉目录 / 命令，只留连接信息和专注钮（容器 ssh-main 声明在 main.css 的 .main 上）。 */
 @container ssh-main (max-width: 559px) {

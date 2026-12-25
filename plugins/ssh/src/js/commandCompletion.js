@@ -85,14 +85,24 @@
         else positional.push(word)
       }
       if (definition) {
-        const entries = optionsEnded ? [] : [
-          ...(!positional.length && !parsed.current.startsWith('-') ? definition.subcommands || [] : []),
-          ...(definition.flags || []).filter(flag => flag.name.startsWith('-') || !positional.length),
-        ]
-        const valueEntries = valueOption ? (valueOption.values || []).map(name => ({ name, desc: valueOption.desc, kind: 'value' })) : entries
-        for (const item of valueEntries) {
-          if (!item.name.startsWith(parsed.current) || parsed.words.includes(item.name) && item.name.startsWith('-')) continue
-          add(item.kind || (item.name.startsWith('-') ? 'flag' : 'subcommand'), item.name, line.slice(0, parsed.start) + item.name, item.desc, 5, item.value || item.usage || '')
+        const flags = [...(definition.flags || [])]
+        if (definition !== rootDefinition) flags.push(...(rootDefinition.flags || []))
+        // 支持同一选项的两种写法，如 -o yaml 和 -o=yaml。只追加候选的剩余部分。
+        const assignment = !optionsEnded && !valueOption && flags.find(flag => flag.values?.length && parsed.current.startsWith(flag.name + '='))
+        const option = valueOption || assignment
+        const prefix = assignment ? assignment.name + '=' : ''
+        const current = parsed.current.slice(prefix.length)
+        const entries = optionsEnded ? [] : option
+          ? (option.values || []).map(name => ({ name, desc: option.desc, kind: 'value' }))
+          : [
+              ...(!positional.length && !current.startsWith('-') ? definition.subcommands || [] : []),
+              ...flags.filter(flag => flag.name.startsWith('-') || !positional.length),
+            ]
+        for (const item of entries) {
+          if (!item.name.startsWith(current)) continue
+          if (item.name.startsWith('-') && parsed.words.some(word => word === item.name || word.startsWith(item.name + '='))) continue
+          const kind = item.kind || (item.name.startsWith('-') ? 'flag' : 'subcommand')
+          add(kind, item.name, line.slice(0, parsed.start) + prefix + item.name, item.desc, 5, item.value || item.usage || '')
         }
       }
     }

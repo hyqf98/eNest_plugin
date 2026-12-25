@@ -1,8 +1,8 @@
 /**
  * render-tree.js — 连接树与分组渲染，连接和菜单构建由组合根注入
  */
-import { $, store, sessions, bindCtx, sidebarSearch, matchesSidebarFilters } from './core.js'
-import { renderSelBar, renderTopStatus, updateFab } from './render.js'
+import { $, store, sessions, bindCtx, showContextMenu, closeContextMenu, sidebarSearch, matchesSidebarFilters } from './core.js'
+import { renderTopStatus, updateFab } from './render.js'
 import { groupHeadingHtml, profileCardMarkup } from '../templates/tree.js'
 
 /** @type {{ connectProfile: Function, profileMenuItems: Function, groupMenuItems: Function }} */
@@ -22,20 +22,35 @@ export function renderLeft() {
   const searchInput = $('search-input')
   if (searchInput && document.activeElement !== searchInput) searchInput.value = ui.search || ''
 
-  renderSelBar()
-
-  const visible = store.state.profiles.filter(matchesSidebarFilters)
-  if (!visible.length) {
-    const label = !store.state.profiles.length ? '暂无连接' : sidebarSearch() ? '没有匹配的连接' : '暂无最近连接'
-    tree.innerHTML = `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${label}</strong></div>`
-  } else {
-    const ungrouped = visible.filter((p) => !(p.groupId && store.findGroup(p.groupId)))
-    const html = []
-    html.push(renderGroupNode('', '未分组', ungrouped, 0, null))
-    const roots = store.childrenOf('')
-    for (const g of roots) html.push(renderGroupNode(g.id, g.name, null, 0, g))
-    tree.innerHTML = html.join('')
+  // 只有用户建立的分组显示标题。无分组或已失去分组的旧连接平铺，空分组也能接收新连接。
+  const groups = new Map(store.state.groups.map(group => [group.id, []]))
+  const loose = []
+  for (const profile of store.state.profiles.filter(matchesSidebarFilters).sort(store.sortProfiles)) {
+    const target = groups.get(profile.groupId) || loose
+    target.push(profile)
   }
+  const filtering = !!(sidebarSearch() || ui.filterRecent)
+  const live = new Map()
+  for (const session of sessions.values()) {
+    if (session.status === 'connected') live.set(session.profileId, session)
+  }
+  const renderProfile = (profile, depth) => profileCardMarkup(profile, depth, live.get(profile.id), ui.selectedProfileId === profile.id)
+  const renderGroup = (group, depth) => {
+    const profiles = groups.get(group.id)
+    const children = store.childrenOf(group.id)
+    const expanded = filtering || !ui.collapsedGroups?.[group.id]
+    const nested = expanded ? children.map(child => renderGroup(child, depth + 1)).filter(Boolean) : []
+    const count = profiles.length + (filtering ? nested.length : children.length)
+    if (filtering && !count) return ''
+    const selected = ui.selectedGroupId === group.id && !ui.selectedProfileId
+    const heading = groupHeadingHtml(group.id, group.name, depth, selected, group.color, count, expanded)
+    const rows = expanded ? profiles.map(profile => renderProfile(profile, depth + 1)).join('') : ''
+    return heading + rows + nested.join('') + '</div>'
+  }
+  const grouped = store.childrenOf('').map(group => renderGroup(group, 0)).join('')
+  const markup = grouped + loose.map(profile => renderProfile(profile, 0)).join('')
+  const label = !store.state.profiles.length ? '暂无连接' : sidebarSearch() ? '没有匹配的连接' : '暂无最近连接'
+  tree.innerHTML = markup || `<div class="pk-empty-state" role="status"><strong class="pk-empty-title">${label}</strong></div>`
 
   let firstClick = null
   tree.onclick = event => {
@@ -49,6 +64,13 @@ export function renderLeft() {
     firstClick = null
   }
   tree.onkeydown = event => {
+    if (event.isComposing) return
+    const group = event.target.closest('[data-act="select-group"]')
+    if (group && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      group.click()
+      return
+    }
     const card = event.target.closest('[data-profile]'); if (!card) return
     if (event.key === 'Enter') { event.preventDefault(); void treeActions.connectProfile(store.findProfile(card.dataset.profile)); return }
     const cards = [...tree.querySelectorAll('[data-profile]')], index = cards.indexOf(card)
@@ -57,7 +79,7 @@ export function renderLeft() {
   }
 
   bindCtx(tree, (ev) => {
-    const profileEl = ev.target.closest('[data-profile]')
+    const profileEl = ev.target.closest('.profile-row')?.querySelector('[data-profile]')
     if (profileEl) return treeActions.profileMenuItems(profileEl.dataset.profile)
     const groupEl = ev.target.closest('[data-group]')
     if (groupEl) return treeActions.groupMenuItems(groupEl.dataset.group)
@@ -65,73 +87,38 @@ export function renderLeft() {
   })
 }
 
-export function renderGroupNode(id, name, directProfiles, depth, group) {
-  const ui = store.state.ui
-  const collapsed = !!(ui.collapsedGroups || {})[id || '_root']
-  const selected = ui.selectedGroupId === id
-  const color = group?.color || ''
-  const childGroups = group ? store.childrenOf(group.id) : store.childrenOf('')
-  // 与 store.matchesFilters 保持一致：只剩搜索词与「最近连接」会过滤列表
-  const searching = !!(sidebarSearch() || ui.filterRecent)
-  const isOpen = searching || !collapsed
-  const profiles =
-    directProfiles ||
-    store.profilesInGroup(id).filter(matchesSidebarFilters)
-  const childCount = group
-    ? childGroups.length + profiles.length
-    : profiles.length
-
-  let html =
-    groupHeadingHtml(id, name, depth, selected, color, childCount, isOpen)
-
-  if (isOpen) {
-    for (const profile of profiles.slice().sort(store.sortProfiles)) {
-      html += profileCardHtml(profile, depth + 1)
-    }
-    if (group) {
-      for (const cg of childGroups) {
-        html += renderGroupNode(cg.id, cg.name, null, depth + 1, cg)
-      }
-    }
-  }
-  html += '</div>'
-  return html
-}
-
-export function profileCardHtml(p, depth) {
-  const s = Array.from(sessions.values()).find((x) => x.profileId === p.id)
-  const selected = store.state.ui.selectedProfileId === p.id
-  return profileCardMarkup(p, depth, s, selected)
-}
-
 export async function onTreeClick(ev) {
   const t = ev.target
+  const more = t.closest('[data-profile-more]')
+  if (more) {
+    if (more.getAttribute('aria-expanded') === 'true') return closeContextMenu(true)
+    const rect = more.getBoundingClientRect()
+    return showContextMenu(rect.left, rect.bottom + 4, treeActions.profileMenuItems(more.dataset.profileMore), more)
+  }
   const actEl = t.closest('[data-act]')
   const card = t.closest('[data-profile]')
   const act = actEl?.dataset?.act
   const id = actEl?.dataset?.id
 
-  if (act === 'toggle-group') {
-    ev.stopPropagation()
-    const collapsed = { ...(store.state.ui.collapsedGroups || {}) }
-    const key = id || '_root'
-    collapsed[key] = !collapsed[key]
-    store.setUi({ collapsedGroups: collapsed })
-    renderLeft()
-    return
-  }
   if (act === 'select-group') {
-    store.setUi({ selectedGroupId: id || '', selectedProfileId: '' })
+    const collapsedGroups = { ...store.state.ui.collapsedGroups }
+    if (!sidebarSearch() && !store.state.ui.filterRecent) collapsedGroups[id] = !collapsedGroups[id]
+    store.setUi({ selectedGroupId: id, selectedProfileId: '', collapsedGroups })
     renderLeft()
+    $('tree').querySelector(`[data-group="${CSS.escape(id)}"] > .group-row`)?.focus({ preventScroll: true })
     renderTopStatus()
     updateFab()
     return
   }
 
   if (card) {
-    store.setUi({ selectedProfileId: card.dataset.profile })
-    document.querySelectorAll('#tree [data-profile]').forEach(row => row.classList.toggle('selected', row.dataset.profile === card.dataset.profile))
-    renderSelBar()
+    store.setUi({ selectedProfileId: card.dataset.profile, selectedGroupId: card.closest('[data-group]')?.dataset.group || '' })
+    $('tree').querySelector('.group-row.selected')?.classList.remove('selected')
+    const previous = $('tree').querySelector('.profile-card.selected')
+    previous?.classList.remove('selected')
+    previous?.setAttribute('aria-pressed', 'false')
+    card.classList.add('selected')
+    card.setAttribute('aria-pressed', 'true')
     renderTopStatus()
     updateFab()
   }

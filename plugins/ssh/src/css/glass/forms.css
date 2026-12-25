@@ -2,32 +2,42 @@
  * glass/forms.css — 对话框、表单控件、自绘下拉与折叠块。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* 连接表单 / 确认 / 输入弹窗：遮罩先把后面的内容模糊掉再压一层暖色，弹窗本身是玻璃。
-   弹窗是玻璃：本身 62–74% 透，遮罩把后面的内容模糊掉再压一层暖色——玻璃要有东西可透才像玻璃。 */
+/* 弹窗使用实色表面，遮罩只压暗内容。 */
 .modal-root {
-  background: color-mix(in srgb, var(--ssh-ambient-c) 18%, rgba(60, 30, 20, 0.18));
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  animation: sshBackdropIn 280ms ease-out both;
+  background: rgb(20 35 55 / 22%);
+  animation: sshBackdropIn var(--wb-feedback);
 }
 .modal {
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
-  background:
-    var(--ssh-glass-highlight),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 74%, transparent), color-mix(in srgb, var(--surface) 62%, transparent));
-  box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 18%, transparent), 0 6px 18px color-mix(in srgb, var(--text) 8%, transparent),
-    var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  animation: sshDialogIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  background: var(--ssh-glass-1);
+  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  animation: sshDialogIn var(--wb-feedback);
 }
-/* 标题行 36 高、body 两侧 22px。标题到第一个字段约 32px（36 行高里标题居中，下方 border + body 顶部 14px），
-   不再叠三层内边距。 */
+/* 主连接表单和数据库工作台使用相同的标题、字段及底栏间距。 */
 .modal-head {
   min-height: 36px;
   padding: 0 10px 0 18px;
   border-bottom: 1px solid var(--ssh-line);
+}
+#form-root .modal-head { min-height: 46px; padding-inline: 22px 12px; }
+#form-root .form-grid { gap: 12px 16px; }
+#form-root .modal-foot { background: var(--ssh-glass-2); border-radius: 0 0 var(--ssh-radius) var(--ssh-radius); }
+#form-root :is(.field, .field-lbl, .adv-block > summary) { font-size: 12px; }
+#form-root .connection-auth { border: 0; padding: 0; }
+#form-root .adv-block > summary::before { margin-right: 6px; }
+#form-root .modal-body { padding: 16px 22px 10px; gap: 10px; }
+#form-root .adv-block + .adv-block { margin-top: -8px; border: 0; }
+@media (max-height: 540px) {
+  #form-root .modal-head { min-height: 36px; }
+  #form-root .modal-body { padding-block: 10px 6px; gap: 6px; }
+  #form-root .form-grid { row-gap: 7px; }
+  #form-root .modal-foot { padding-block: 8px; }
+  #form-root .adv-block + .adv-block { margin-top: -4px; }
+}
+@media (max-width: 545px) {
+  #form-root :is(.modal-head, .modal-body, .modal-foot) { padding-inline: 14px; }
+  #form-root .modal-foot .btn { padding-inline: 10px; }
 }
 .modal-head h2 { font-size: 15px; font-weight: var(--ssh-weight-bold); letter-spacing: -0.01em; }
 .modal-body { padding: 14px 22px 18px; gap: 10px; }
@@ -37,24 +47,18 @@
   background: transparent;
 }
 .modal :is(.modal-head .icon-btn, .modal-foot .btn, .input-row .btn, .cs-trigger, .color-trigger) { min-height: 34px; }
-/* 主按钮（对话框底部、表单里）：不实心。宿主把 --accent 注入成近黑色，实心一块在玻璃上就是黑块；
-   改成「品牌墨色字 + 浅蓝玻璃底 + 细描边」，和其他主按钮同一套。
-   带 :root:not([data-paper])：纸感主题有自己的实心按钮，不给它套玻璃配色。 */
-:root:not([data-paper]) #app[data-workbench] .btn.primary {
-  color: var(--ssh-brand-ink);
-  border-color: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
-  background: color-mix(in srgb, var(--ssh-brand) 18%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--ssh-brand) 14%, transparent);
-  font-weight: var(--ssh-weight-semibold, 600);
+/* 主操作使用默认工作台的实心蓝，纸面由主题控制。 */
+:root:not([data-paper]) :is(#app[data-workbench], .modal) .btn.primary:not(.danger) {
+  color: #fff;
+  border-color: transparent;
+  background: var(--ssh-brand);
+  font-weight: var(--ssh-weight-semibold);
+  box-shadow: none;
   filter: none;
 }
-:root:not([data-paper]) #app[data-workbench] .btn.primary:hover:not(:disabled) {
-  color: var(--ssh-brand-ink);
-  border-color: color-mix(in srgb, var(--ssh-brand) 42%, transparent);
-  background: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
-  filter: none;
+:root:not([data-paper]) :is(#app[data-workbench], .modal) .btn.primary:not(.danger):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ssh-brand) 90%, black);
 }
-:root:not([data-paper]) #app[data-workbench] .btn.primary:focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ssh-brand) 22%, transparent); }
 .modal-foot .btn.ghost {
   border: 1px solid var(--ssh-line);
   background: color-mix(in srgb, var(--surface) 48%, transparent);
@@ -87,13 +91,9 @@
 :is(.cs-dropdown, .color-pop) {
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-dialog-inner-radius);
-  background:
-    var(--ssh-glass-highlight),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 78%, transparent), color-mix(in srgb, var(--surface) 66%, transparent));
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), var(--ssh-glass-inset), var(--ssh-glass-edge);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
-  animation: sshMenuIn 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  background: var(--ssh-glass-1);
+  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  animation: sshBackdropIn var(--wb-feedback);
   transform-origin: top left;
 }
 .cs-option {
@@ -103,7 +103,7 @@
   font-size: 13px;
   transition: background 100ms ease, color 100ms ease;
 }
-.cs-option:hover { background: color-mix(in srgb, var(--ssh-ambient-b) 30%, transparent); color: var(--text); }
+.cs-option:hover { background: var(--ssh-row-hover); color: var(--text); }
 .cs-option.selected {
   color: var(--ssh-accent-ink);
   background: color-mix(in srgb, var(--ssh-accent) 12%, transparent);
@@ -118,7 +118,7 @@
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
   select,
   textarea
-):not(.nav-search):not(.wb-code-fallback):not(.pk-select-native):not(.wb-field *):not(.wb-path-line *) {
+):not(.nav-search):not(.wb-code-fallback):not(.pk-select-native):not(.wb-field *):not(.wb-path-line *):not(.side-search-box *) {
   min-height: 34px;
   border: 1px solid var(--ssh-field-border);
   border-radius: var(--ssh-field-radius);
@@ -131,12 +131,12 @@
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 :is(#app, .modal, .ctx-menu, .drawer) textarea { min-height: 64px; padding: 8px 11px; line-height: 1.55; }
-:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):hover:not(:disabled):not(.wb-code-fallback):not(.wb-field *):not(.wb-path-line *) {
+:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):hover:not(:disabled):not(.wb-code-fallback):not(.wb-field *):not(.wb-path-line *):not(.side-search-box *) {
   border-color: var(--ssh-field-border-hover);
   background: var(--ssh-field-bg-hover);
 }
 /* 聚焦只留玻璃自己的一层（蓝边 + 柔光环）；全站那条 2px 深色 outline 会和它叠成两层框，这里压掉 */
-:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):focus-visible:not(.wb-code-fallback):not(.wb-field *):not(.wb-path-line *) {
+:is(#app, .modal, .ctx-menu, .drawer) :is(input, select, textarea):focus-visible:not(.wb-code-fallback):not(.wb-field *):not(.wb-path-line *):not(.side-search-box *) {
   outline: none;
   border-color: color-mix(in srgb, var(--ssh-accent) 62%, transparent);
   box-shadow: var(--ssh-field-ring), var(--ssh-field-shadow);

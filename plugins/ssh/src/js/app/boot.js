@@ -8,29 +8,29 @@ import { mountPaper, watchPaperChanges } from '../paper-theme.js'
 import { sshIndexedView, sshLaunchIndex, savedProfileId } from '../launch-index.js'
 import { decodeTerminalData } from '../terminalData.js'
 import {
-  $, api, store, sessions, state, toast, err, library, foreground, activeSession,
-  setThemeListener, initPluginTheme, persistFollowShellTheme, showContextMenu, showMenuFromEl, closeContextMenu, bindCtx,
+  $, api, store, sessions, state, toast, err, library, foreground, activeSession, isQuickSurface,
+  canOpenLocal, setThemeListener, initPluginTheme, persistFollowShellTheme, showContextMenu, showMenuFromEl, closeContextMenu, bindCtx,
   promptDialog, confirmDialog,
 } from './core.js'
 import {
-  renderRight, renderCenterTabs, renderSessionTabs, attachSessionBarExtras, renderTopStatus, renderHintMeta, updateFab,
+  renderRight, renderCenterTabs, renderSessionTabs, renderTopStatus, renderHintMeta, updateFab,
 } from './render.js'
 import { renderLeft } from './render-tree.js'
 import { renderMetrics } from './render-metrics.js'
-import { restoreWorkspace, setActiveTab, mountActiveTerminal, termFocus, openLocal, setTerminalLayout, canMergeTerminalSplit } from './sessions.js'
+import { restoreWorkspace, setActiveTab, mountActiveTerminal, termFocus, openLocal, setTerminalLayout, canMergeTerminalSplit, hideTerminalPane, disposeTerminalLayout } from './sessions.js'
 import { connectProfile, closeTab } from './connections.js'
 import { commandActions, getCompletion, runCompletion } from './completion.js'
 import { composeApp } from './composition.js'
 import { startMetrics, stopMetrics, syncMetricsInterval, monitorIntervalMs, onMetricsPayload } from './monitor.js'
 import { sftpRefresh, onTransferEvent, sftpMoreItems } from './sftp.js'
-import { sessionTabMenuItems, historyItemMenuItems, snippetMenuItems, sideMoreItems, drawerMoreItems } from './handlers.js'
+import { sessionTabMenuItems, historyItemMenuItems, snippetMenuItems, newGroup, sideMoreItems, drawerMoreItems } from './handlers.js'
 import { actions } from './actions.js'
 import { setSidebarCollapsed, toggleSidebar, setDrawerOpen, openCollection, toggleDrawer, fabAction } from './drawers.js'
 import { fillHint, runHint } from './commands.js'
 import { openTermSearch } from './term-search.js'
 import { openProfileForm, updateAuthFields, updateProxyFields, saveProfileForm, testConnection, closeProfileForm, browseLocalFile } from './profile-form.js'
 import { updateJumpAuthFields, handleJumpSelect, jumpSelectItems } from './jump-form.js'
-import { openDropdown, bindDropdownDismiss, syncSelectLabels, groupSelectItems, handleGroupSelect } from './dropdown.js'
+import { openDropdown, bindDropdownDismiss, syncSelectLabels, groupSelectItems, handleGroupSelect, GROUP_NEW_SENTINEL } from './dropdown.js'
 import { setColorValue, syncWheelFromValue, renderColorSwatches, renderColorTrigger, bindColorPop, setColorPopOpen } from './color-picker.js'
 import { SESSION_BUFFER_MAX } from '../constants.js'
 
@@ -70,20 +70,26 @@ function bindSshEvents() {
       }
   })
 
+  // 同一连接配置可以有多块终端。旧事件只带配置编号时，仅在能唯一定位时更新。
+  function eventSession(payload) {
+    const sid = payload.sessionId || payload.id
+    if (sid) return [...sessions.values()].find(item => item.sessionId === sid)
+    if (!payload.profileId) return null
+    const candidates = [...sessions.values()].filter(item => item.sessionId && item.kind !== 'local' && item.profileId === payload.profileId)
+    return candidates.length === 1 ? candidates[0] : null
+  }
+
   api.on('ssh.exit', (payload) => {
     const d = payload || {}
-    const sid = d.sessionId || d.id
-    for (const s of sessions.values()) {
-      if (sid ? s.sessionId === sid : s.kind !== 'local' && s.sessionId && d.profileId && d.profileId === s.profileId) {
-        s.status = 'exited'
-        const code = d.code != null ? d.code : d.exitCode
-        s.error = '已退出' + (code != null ? ' (' + code + ')' : '')
-        if (s.term) s.term.writeln(`\r\n\x1b[31m[${s.kind === 'local' ? '本机' : 'SSH'}]\x1b[0m ${s.error}\r\n`)
-        if (s.metricsOn) void stopMetrics(s)
-        s.sessionId = null
-        s.outputDecoder = null
-      }
-    }
+    const s = eventSession(d)
+    if (!s) return
+    s.status = 'exited'
+    const code = d.code ?? d.exitCode
+    s.error = '已退出' + (code != null ? ' (' + code + ')' : '')
+    s.term?.writeln(`\r\n\x1b[31m[${s.kind === 'local' ? '本机' : 'SSH'}]\x1b[0m ${s.error}`)
+    if (s.metricsOn) void stopMetrics(s)
+    s.sessionId = null
+    s.outputDecoder = null
     renderSessionTabs()
     mountActiveTerminal()
     renderTopStatus()
@@ -91,22 +97,49 @@ function bindSshEvents() {
 
   api.on('ssh.error', (payload) => {
     const d = payload || {}
-    const sid = d.sessionId || d.id
     const message = d.message || d.error || 'SSH 错误'
-    for (const s of sessions.values()) {
-      if (sid ? s.sessionId === sid : s.kind !== 'local') {
-        s.error = String(message)
-        if (s.term) s.term.writeln('\r\n\x1b[31m[SSH]\x1b[0m ' + s.error + '\r\n')
-      }
+    const s = eventSession(d)
+    if (s) {
+      s.error = String(message)
+      s.term?.writeln('\r\n\x1b[31m[SSH]\x1b[0m ' + s.error)
+      mountActiveTerminal()
     }
     toast(message, 'error')
-    mountActiveTerminal()
   })
 
   api.on('ssh.metrics', (payload) => onMetricsPayload(payload))
 
   // 传输进度：宿主推送 { sessionId, direction, path, transferred, total, done?, error? }
   api.onSshTransfer((payload) => onTransferEvent(payload))
+}
+
+// 标签、分区标题和终端右键使用同一组选项。对未激活的标签操作时保留当前目标，
+// 可以把后台会话直接拖入或放到当前终端旁边，无需再次建立连接。
+function terminalPaneMenuItems(tabId) {
+  const session = sessions.get(tabId), target = activeSession()
+  if (!session || !target) return []
+  const move = target !== session
+  const items = []
+  if (!isQuickSurface()) {
+    for (const [edge, direction] of Object.entries({ left: '左', right: '右', top: '上', bottom: '下' })) {
+      items.push({
+        label: move ? '移到当前终端' + direction + '侧' : '向' + direction + '分屏…',
+        onAct: () => {
+          if (activeSession() !== target || sessions.get(tabId) !== session) return
+          if (move) setTerminalLayout(edge, [target.tabId, tabId])
+          else window.SshWorkbenchBridge?.chooseTerminalSplit?.(edge)
+        },
+      })
+    }
+    if (canMergeTerminalSplit()) {
+      items.push({ sep: true })
+      if (!move) items.push({ label: '收起当前分屏，保留标签', onAct: () => hideTerminalPane(tabId) })
+      items.push({ label: '合并全部分屏', onAct: () => setTerminalLayout('single') })
+    }
+    items.push({ sep: true })
+  }
+  items.push({ label: '关闭会话', danger: true, onAct: () => closeTab(tabId) })
+  return items
 }
 
 /* ========== bind UI ========== */
@@ -124,6 +157,7 @@ function bindUi() {
   on('rail-drawer', () => toggleDrawer())
   on('rail-more', (ev) => showMenuFromEl(ev.currentTarget, sideMoreItems()))
   on('btn-new-connection', () => openProfileForm(null))
+  on('btn-new-group', () => void newGroup(''))
 
   $('btn-drawer-close').onclick = () => setDrawerOpen(false)
   $('drawer-scrim').onclick = () => setDrawerOpen(false)
@@ -135,8 +169,14 @@ function bindUi() {
     store.setUi({ search: e.target.value })
     renderLeft()
   })
-  $('search-input').addEventListener('focus', () => renderLeft())
-  $('search-input').addEventListener('blur', () => setTimeout(() => renderLeft(), 120))
+  // 输入焦点转到匹配项后保留原节点，避免延迟重绘打断双击和键盘选择。
+  $('search-input').addEventListener('keydown', event => {
+    if (event.isComposing || event.key !== 'ArrowDown') return
+    const first = $('tree').querySelector('[data-profile]')
+    if (!first) return
+    event.preventDefault()
+    first.focus()
+  })
 
   $('f-auth').addEventListener('change', updateAuthFields)
   const jumpAuthEl = $('f-jump-auth')
@@ -188,7 +228,15 @@ function bindUi() {
     })
   }
 
-  $('btn-form-cancel').onclick = () => closeProfileForm()
+  $('btn-form-group').onclick = () => void handleGroupSelect(GROUP_NEW_SENTINEL)
+  $('btn-form-cancel').onclick = closeProfileForm
+  $('btn-form-dismiss').onclick = closeProfileForm
+  $('form-root').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+    if (document.querySelector('.cs-dropdown, .color-pop:not([hidden]), #form-root [aria-expanded="true"]')) return
+    event.preventDefault()
+    closeProfileForm()
+  })
   $('f-proxy-type').onchange = () => updateProxyFields()
   $('btn-form-save').onclick = () => void saveProfileForm()
   $('btn-form-test').onclick = () => void testConnection()
@@ -288,9 +336,29 @@ function bindUi() {
     return null
   })
 
+  $('session-tabs').addEventListener('click', event => {
+    const button = event.target.closest('[data-pane-menu]')
+    if (!button) return
+    if (state.ctxAnchor === button) return closeContextMenu(true)
+    const rect = button.getBoundingClientRect()
+    showContextMenu(rect.left, rect.bottom + 4, terminalPaneMenuItems(state.activeSessionId), button)
+  })
+  bindCtx($('panel-term'), event => {
+    const wrap = event.target.closest('.wb-terminal-title')?.closest('[data-term-wrapper]')
+    return wrap ? terminalPaneMenuItems(wrap.dataset.termWrapper) : null
+  })
   bindCtx($('session-tabs'), (ev) => {
+    if (ev.target.closest('[data-pane-menu]')) return terminalPaneMenuItems(state.activeSessionId)
     const tab = ev.target.closest('[data-tab]')
-    if (tab) return sessionTabMenuItems(tab.dataset.tab)
+    if (tab) {
+      const id = tab.dataset.tab
+      const items = sessionTabMenuItems(id)
+      if (items && !isQuickSurface()) items.splice(1, 0, {
+        label: '分屏与会话…',
+        onAct: () => showContextMenu(ev.clientX, ev.clientY, terminalPaneMenuItems(id)),
+      })
+      return items
+    }
     return [
       { primary: true, label: '新建连接', onAct: () => openProfileForm(null) },
       { label: '历史', onAct: () => toggleDrawer() },
@@ -301,7 +369,7 @@ function bindUi() {
 
   try {
     api.raw?.onBeforeClose?.(() => store.flushAll())
-    api.raw?.onDestroy?.(() => { state.completionController?.dispose(); library.dispose() })
+    api.raw?.onDestroy?.(() => { disposeTerminalLayout(); state.completionController?.dispose(); library.dispose() })
   } catch {
     /* ignore */
   }
@@ -382,8 +450,8 @@ export async function boot() {
     }
     await actions.connectProfileById(id)
   })
-  window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, attachSessionBarExtras, setTerminalLayout, canMergeTerminalSplit, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: showRailMore, toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return state.followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
-  Object.assign(window.SshWorkbenchBridge,{ openLocal, library })
+  window.SshWorkbenchBridge = { sessions, activeSession, setActiveTab, connectProfile, closeTab, openProfileForm, renderLeft, renderRight, renderSessionTabs, setTerminalLayout, canMergeTerminalSplit, mountActiveTerminal, termFocus, runCompletion, fillHint, runHint, navigateHistory: (direction, target) => { getCompletion().hide(); return commandActions.history(direction, target) }, completionVisible: () => getCompletion().isOpen(), completionMove: delta => getCompletion().move(delta), completionAccept: () => getCompletion().accept(), openTermSearch, startMetrics, stopMetrics, promptDialog, confirmDialog, showContextMenu, showMoreMenu: showRailMore, toggleDrawer, openCollection, setDrawerOpen, setSidebarCollapsed, api, store, get followShellTheme() { return state.followShellTheme }, setFollowShellThemePref: (next) => persistFollowShellTheme(next) }
+  Object.assign(window.SshWorkbenchBridge,{ openLocal, canOpenLocal, library, terminalPaneMenuItems })
   window.dispatchEvent(new Event('ssh-workbench-ready'))
   setInterval(renderTopStatus, 30000)
 }

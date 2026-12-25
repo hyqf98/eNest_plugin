@@ -11,7 +11,6 @@
   box-shadow: none;
 }
 @media (forced-colors: active) { :root { --ssh-focus: Highlight; } }
-.wb-context-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .wb-tool-tabs button,.wb-pane-title button,.wb-file-actions button,.wb-file-path button,.wb-data-table button,.wb-editor-tabs button,.wb-resource-strip button,.wb-table-actions button { border: 1px solid transparent; background: transparent; padding: 6px 9px; border-radius: 5px; font-size: calc(var(--ssh-ui-size) * 0.923077); cursor: pointer; white-space: nowrap; transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .08s ease; }
 .wb-tool-tabs button:hover,.wb-pane-title button:hover,.wb-file-actions button:hover,.wb-file-path button:hover,.wb-data-table button:hover,.wb-editor-tabs button:hover,.wb-table-actions button:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .wb-tool-tabs button:active,.wb-pane-title button:active,.wb-file-actions button:active,.wb-file-path button:active,.wb-data-table button:active,.wb-editor-tabs button:active,.wb-resource-strip button:active,.wb-table-actions button:active { transform: scale(.97); }

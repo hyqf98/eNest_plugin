@@ -1,133 +1,33 @@
-/*
- * glass/motion.css — 动效与无障碍降级。
- * 由 glass.css 聚合，级联顺序不可调换。
- */
-/* ── 关键帧 ───────────────────────────────────────────────── */
-
-/* 环境光漂移：整层缓慢平移并放大一点，22s 一个来回。 */
-@keyframes sshAmbientDrift {
-  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-  to { transform: translate3d(1.5%, 1.5%, 0) scale(1.04); }
-}
-/* 右列整屏接管时从右侧滑入；普通并列态改走列宽过渡（见下）。 */
+/* 面板淡入独立于布局，避免重新测量终端。 */
 @keyframes sshSheetIn {
-  from { opacity: 0; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-/* 会话标签进场：淡入并上移 4px。 */
-@keyframes sshTabIn {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateX(5px); }
   to { opacity: 1; transform: none; }
 }
-/* 页面切换（终端 ↔ 服务器总览）：淡入 + 轻微缩放，不位移。 */
-@keyframes sshPageIn {
-  from { opacity: 0; transform: scale(0.995); }
-  to { opacity: 1; transform: none; }
-}
-/* 弹窗进场：上浮 10px + 缩放 .975；遮罩淡入。 */
 @keyframes sshDialogIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.975); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes sshBackdropIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* 右键菜单从点击处（左上角原点）缩放淡入。 */
-@keyframes sshMenuIn {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: none; }
-}
-/* 连接列分组展开：子节点淡入下移。 */
-@keyframes sshTreeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
+.app[data-workbench] .wb-right { animation: sshSheetIn var(--wb-feedback); }
+.app[data-workbench] .workspace.has-overview > .sov,
+.ctx-menu.show { animation: sshBackdropIn var(--wb-feedback); }
 
-/* ── 应用 ─────────────────────────────────────────────────── */
-
-/* 会话标签：只在第一次渲染出的新标签上播放，重渲染不会整条闪一下。 */
-.app[data-workbench] .session-tab { animation: sshTabIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-/* 服务器总览覆盖终端时淡入。 */
-.app[data-workbench] .workspace.has-overview > .sov { animation: sshPageIn 180ms ease-out both; }
-/* 侧栏收起 / 展开时 .app 的第一列（竖条 + 连接列）从满宽收到只剩竖条，带 220ms 过渡。
-   右列开关时 .app 的轨道数会变（两列 ↔ 三列），grid-template-columns 无法插值，
-   右栏的开合改由 .wb-right 自己的进场动画承担（见下）。 */
-:root .app[data-workbench],
-:root[data-launch-mode="quick"] .app[data-workbench] {
-  transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-/* 侧栏收起 / 展开的 220ms 列宽过渡写在 navigation.css 的 .sidebar 上。 */
-.app[data-workbench] .wb-right { animation: sshSheetIn 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.app[data-workbench][data-right-overlay="true"] > .wb-right { animation: sshSheetIn 320ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-/* 右键菜单每次打开都重新播放（display:none → flex 会重启动画）。 */
-.ctx-menu.show { animation: sshMenuIn 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-/* ── 无障碍降级 ───────────────────────────────────────────── */
-
-html[data-transparency="opaque"] :is(.side-rail, .side-body, .session-tabs, .wb-session-context, .workspace, .wb-statusbar, .wb-right, .modal, .ctx-menu, .drawer) {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-html[data-transparency="opaque"] .modal-root { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-@media (prefers-reduced-transparency: reduce) {
-  :root:not([data-paper]) {
-    --ssh-glass-1: var(--surface, #ffffff);
-    --ssh-glass-2: var(--surface-2, #f6f8fb);
-    --ssh-glass-strong: var(--surface, #ffffff);
-    --ssh-glass-border: var(--border, #d5dae4);
-    --ssh-glass-highlight: none;
-    --ssh-content-bg: var(--surface, #ffffff);
-  }
-  :is(.side-rail, .side-body, .session-tabs, .wb-session-context, .workspace, .wb-statusbar, .wb-right, .modal, .ctx-menu, .drawer) {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-}
-html[data-anim="low"] #app *,
-html[data-anim="low"] #app *::before,
-html[data-anim="low"] #app *::after {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0ms !important;
-  transition-duration: 0.01ms !important;
-}
-/* 环境光层挂在 #root 下、#app 外面，上面的 #app * 规则够不到，单独关。 */
-html[data-anim="low"] .ssh-workbench-surface:has(#app[data-workbench])::before,
-html[data-anim="low"] .ssh-workbench-surface:has(#app[data-workbench])::after,
-:root[data-anim="low"] .ssh-workbench-surface:has(#app[data-workbench])::before,
-:root[data-anim="low"] .ssh-workbench-surface:has(#app[data-workbench])::after {
+html[data-anim="low"] *, html[data-anim="low"] *::before, html[data-anim="low"] *::after {
   animation: none !important;
+  transition: none !important;
 }
-/* 右键菜单、弹窗挂在 body 下（不在 #app 里），也要单独压到 0。 */
-html[data-anim="low"] :is(.ctx-menu, .modal, .modal-root, .drawer),
-html[data-anim="low"] :is(.ctx-menu, .modal, .modal-root, .drawer)::before,
-html[data-anim="low"] :is(.ctx-menu, .modal, .modal-root, .drawer)::after {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0ms !important;
-  transition-duration: 0.01ms !important;
-}
-
-/* 按压反馈：所有可点的小控件按下时轻微缩小，松手回弹。苹果控件的标配手感。 */
-.app[data-workbench] :is(.icon-btn, .btn, .wb-icon-action, .wb-tool-tabs button, .wb-tool-toolbar button):active:not(:disabled) {
-  transform: scale(0.94);
-}
-.modal :is(.btn, .icon-btn):active:not(:disabled) { transform: scale(0.96); }
-.ctx-menu .ctx-item:active:not(:disabled) { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
-  #app *,
-  #app *::before,
-  #app *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
-  .ssh-workbench-surface:has(#app[data-workbench])::before,
-  .ssh-workbench-surface:has(#app[data-workbench])::after,
-  :is(.ctx-menu, .modal, .modal-root, .drawer),
-  :is(.ctx-menu, .modal, .modal-root, .drawer)::before,
-  :is(.ctx-menu, .modal, .modal-root, .drawer)::after {
-    animation: none !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+#app[data-workbench] :is(button, .profile-card, .session-tab, .sov-card, .wb-file-row):focus-visible {
+  outline: 2px solid var(--ssh-focus);
+  outline-offset: -2px;
 }
 html[data-contrast="high"] :is(button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--ssh-accent) !important;
+  outline: 2px solid var(--ssh-focus) !important;
   outline-offset: 2px;
 }
 @media (forced-colors: active) {

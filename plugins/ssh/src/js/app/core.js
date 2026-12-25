@@ -22,8 +22,9 @@ export const $ = (id) => document.getElementById(id)
 export const sessions = new Map()
 export const state = {
   activeSessionId: null,
-  terminalLayout: 'single',
-  splitTabs: [],
+  terminalTree: null,
+  // 小窗临时聚焦其他标签时保留主窗中原本的活动分区。
+  paneFocusId: null,
   completionController: null,
   hostSshReady: false,
   followShellTheme: true,
@@ -194,6 +195,7 @@ export function confirmDialog(message, opts) {
 export function promptDialog(title, placeholder, initial, opts) {
   return new Promise((resolve) => {
     const root = $('prompt-root')
+    const returnFocus = document.activeElement
     const titleEl = $('prompt-title')
     titleEl.textContent = title
     const input = $('prompt-input')
@@ -211,12 +213,19 @@ export function promptDialog(title, placeholder, initial, opts) {
       root.classList.remove('show')
       $('prompt-ok').onclick = null
       $('prompt-cancel').onclick = null
+      root.onkeydown = null
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
       resolve(v)
     }
     $('prompt-ok').onclick = () => done(input.value)
     $('prompt-cancel').onclick = () => done(null)
     root.classList.add('show')
-    setTimeout(() => input.focus(), 30)
+    root.onkeydown = event => {
+      if (event.isComposing || event.defaultPrevented) return
+      if (event.key === 'Escape') { event.preventDefault(); done(null) }
+      if (event.key === 'Enter' && event.target === input) { event.preventDefault(); done(input.value) }
+    }
+    input.focus()
   })
 }
 

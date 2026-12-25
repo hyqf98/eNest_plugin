@@ -3,12 +3,12 @@
  */
 import { $, api, store, dict, sessions, state, statusLabel, profileTitle, escapeHtml, activeSession, historyOwner, showMenuFromEl, isQuickSurface, canOpenLocal } from './core.js'
 
+import { sessionTitle } from '../services/display.js'
 import { renderMetrics } from './render-metrics.js'
 import { renderSftp } from './render-sftp.js'
 import { snippetsListHtml, historyListHtml, sessionTabHtml, sessionActionsHtml } from '../templates/chrome.js'
-import { icon } from '../icons.js'
 
-/** @type {{ setActiveTab: Function, persistWorkspace: Function, orderPinnedTabs: Function, canMergeTerminalSplit: Function, openLocal: Function, closeTab: Function, connectProfileById: Function, editProfile: Function, profileMenuItems: Function, openProfileForm: Function }} */
+/** @type {{ setActiveTab: Function, persistWorkspace: Function, orderPinnedTabs: Function, canMergeTerminalSplit: Function, openLocal: Function, closeTab: Function, openProfileForm: Function }} */
 let chromeActions
 
 /** 启动时由 composition.js 在任何渲染或事件绑定之前安装。 */
@@ -16,13 +16,7 @@ export function bindChromeActions(actions) {
   chromeActions = actions
 }
 
-/** 工作台挂在标签条右端的动作组（服务器 / 右侧面板 / ⋯）。
-    renderSessionTabs 每次都重写 innerHTML，渲染完要把它挂回去，否则按钮会消失。 */
-let sessionBarExtras = null
-/** 由 workbench/layout.js 在创建动作组后调用。 */
-export function attachSessionBarExtras(node) {
-  sessionBarExtras = node
-}
+let previousTabList = null
 /* ========== top status ========== */
 export function renderTopStatus() {
   const s = activeSession()
@@ -49,32 +43,28 @@ export function renderTopStatus() {
   updateFab()
 }
 
-/* ========== selection toolbar ========== */
-export function renderSelBar() {
-  const bar = $('sel-bar')
-  if (!bar) return
-  const id = store.state.ui.selectedProfileId
-  const p = id ? store.findProfile(id) : null
-  if (!p) {
-    bar.hidden = true
-    bar.replaceChildren()
-    bar.onclick = null
-    return
+// 多个分屏可共用同一主机。仅在最后一个会话断开时撤下在线标记，保留侧栏焦点和滚动位置。
+function syncProfileRows() {
+  const tree = $('tree')
+  if (!tree) return
+  const online = new Set()
+  for (const session of sessions.values()) {
+    if (session.status === 'connected') online.add(session.profileId)
   }
-  bar.hidden = false
-  const name = escapeHtml(profileTitle(p))
-  bar.innerHTML =
-    `<span class="sel-name">${name}</span>` +
-    `<button class="icon-btn" data-sel="connect" title="连接：${name}" aria-label="连接" data-tip="连接：${name}">↗</button>` +
-    `<button class="icon-btn" data-sel="edit" title="编辑：${name}" aria-label="编辑" data-tip="编辑：${name}">${icon('edit', { size: 15 })}</button>` +
-    `<button class="icon-btn" data-sel="more" title="更多操作：${name}" aria-label="更多操作" data-tip="更多操作：${name}">${icon('more', { size: 15 })}</button>`
-  bar.onclick = (ev) => {
-    const b = ev.target.closest('[data-sel]')
-    if (!b) return
-    const act = b.dataset.sel
-    if (act === 'connect') void chromeActions.connectProfileById(p.id)
-    else if (act === 'edit') chromeActions.editProfile(p.id)
-    else if (act === 'more') showMenuFromEl(b, chromeActions.profileMenuItems(p.id) || [])
+  const selected = store.state.ui.selectedProfileId
+  for (const card of tree.querySelectorAll('[data-profile]')) {
+    const id = card.dataset.profile
+    const active = id === selected
+    if (card.classList.contains('selected') !== active) {
+      card.classList.toggle('selected', active)
+      card.setAttribute('aria-pressed', String(active))
+      if (active) tree.querySelector('.group-row.selected')?.classList.remove('selected')
+    }
+    const marker = card.querySelector('.profile-online')
+    if (marker && marker.hidden === online.has(id)) {
+      marker.hidden = !online.has(id)
+      card.setAttribute('aria-description', marker.hidden ? '未连接' : '在线')
+    }
   }
 }
 
@@ -190,44 +180,73 @@ export function renderCenterTabs() {
   store.setUi({ centerTab: tab })
 }
 
+/** 标签栏内拖动只改变顺序，分屏中的终端实例保持原位。 */
+export function reorderSessionTabs(from, target) {
+  if (from === target || !sessions.has(from) || !sessions.has(target)) return
+  const order = [...sessions.keys()].filter(id => id !== from)
+  order.splice(order.indexOf(target), 0, from)
+  const values = order.map(id => sessions.get(id))
+  sessions.clear()
+  for (const session of values) sessions.set(session.tabId, session)
+  chromeActions.orderPinnedTabs()
+  chromeActions.persistWorkspace()
+  renderSessionTabs()
+}
+
 export function renderSessionTabs() {
   const el = $('session-tabs')
   if (!el) return
+  syncProfileRows()
   el.setAttribute('role', 'tablist'); el.setAttribute('aria-label', 'SSH 会话')
-  let html = ''
-  for (const s of sessions.values()) {
-    const p = store.findProfile(s.profileId)
-    const local = s.kind === 'local'
-    const title = s.title || (local ? '本机 Mac' : p ? profileTitle(p) : s.profileId || 'SSH 会话')
-    const target = local ? '本机终端' : p ? p.username + '@' + p.host : ''
-    const details = [title, target, statusLabel(s.status)].filter(Boolean).join(' · ')
-    html +=
-      sessionTabHtml(s, title, details, state.activeSessionId, target)
+  const tabs = Array.from(sessions.values(), session => {
+    const profile = store.findProfile(session.profileId)
+    const local = session.kind === 'local'
+    const title = sessionTitle(session, profile)
+    const target = local ? '本机终端' : profile ? profile.username + '@' + profile.host : ''
+    const details = [title, target, statusLabel(session.status)].filter(Boolean).join(' · ')
+    const subtitle = session.status === 'connecting' ? '正在连接…' : target === title ? statusLabel(session.status) : target
+    return { session, title, target: subtitle, details }
+  })
+  // 只切换会话时保留拖拽目标、键盘焦点和操作组，选中底色可直接过渡。
+  const signature = JSON.stringify(tabs.map(({ session, title, target, details }) => [session.tabId, session.pinned, title, target, details]))
+  if (previousTabList === signature && el.childElementCount) {
+    for (const tab of el.querySelectorAll('[data-tab]')) {
+      const active = tab.dataset.tab === state.activeSessionId
+      if (active === tab.classList.contains('active')) continue
+      tab.classList.toggle('active', active)
+      tab.tabIndex = active ? 0 : -1
+      tab.setAttribute('aria-selected', String(active))
+      if (active) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    return
   }
+  previousTabList = signature
+  let html = tabs.map(({ session, title, target, details }) =>
+    sessionTabHtml(session, title, details, state.activeSessionId, target)
+  ).join('')
   // 分屏命令作用于活动会话：没有会话时不渲染，避免空态留下一条只有分屏按钮的空白条。
-  if (sessions.size) html += sessionActionsHtml(chromeActions.canMergeTerminalSplit())
-  // 空会话时标签条只剩「新增终端」一个按钮：换成带说明的居中入口，避免整条玻璃卡只放一枚加号。
+  if (sessions.size) html += sessionActionsHtml()
+  // 无会话且没有总览的小窗保留新增终端入口。
   el.innerHTML = sessions.size
     ? html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
     : '<div class="wb-tabs-empty"><button type="button" class="wb-add-terminal wb-add-terminal-hero" data-add-terminal aria-label="新增终端" title="新增终端"><span class="wb-add-terminal-plus" aria-hidden="true">＋</span><span><strong>新建终端</strong><small>本机终端或已保存的 SSH 连接</small></span></button></div>'
-  // 上面的 innerHTML 会把工作台挂在标签条右端的动作组（服务器 / 右侧面板 / ⋯）一起清掉，重渲染后挂回去。
-  // 判断「不是标签条的子节点」而不是 isConnected：节点被 innerHTML 清掉后 isConnected 已经是 false。
-  if (sessionBarExtras && sessionBarExtras.parentElement !== el) el.append(sessionBarExtras)
   el.querySelectorAll('[data-tab]').forEach(tab => {
     tab.onkeydown = event => {
       if (event.target !== tab) return
       const tabs = [...el.querySelectorAll('[data-tab]')], index = tabs.indexOf(tab)
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : -1
-      if (next >= 0) { event.preventDefault(); chromeActions.setActiveTab(tabs[next].dataset.tab); el.querySelector('[aria-selected="true"]')?.focus() }
-      else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chromeActions.setActiveTab(tab.dataset.tab) }
+      if (next >= 0) {
+        event.preventDefault()
+        tabs[next].click()
+        el.querySelector('[aria-selected="true"]')?.focus()
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        tab.click()
+      }
     }
-    tab.ondragstart = event => { event.dataTransfer.setData('application/x-enest-ssh-tab', tab.dataset.tab); event.dataTransfer.effectAllowed = 'move' }
-    tab.ondragover = event => { if (event.dataTransfer.types.includes('application/x-enest-ssh-tab')) event.preventDefault() }
-    tab.ondrop = event => { event.preventDefault(); const from = event.dataTransfer.getData('application/x-enest-ssh-tab'), target = tab.dataset.tab; if (!sessions.has(from) || from === target) return; const order = [...sessions.keys()].filter(id => id !== from); order.splice(order.indexOf(target), 0, from); const values = order.map(id => sessions.get(id)); sessions.clear(); for (const value of values) sessions.set(value.tabId, value); chromeActions.orderPinnedTabs(); chromeActions.persistWorkspace(); renderSessionTabs() }
   })
   el.onclick = (ev) => {
     const add = ev.target.closest('[data-add-terminal]'); if (add) { showMenuFromEl(add,[...(canOpenLocal() ? [{ label:'新建本机终端', onAct:() => chromeActions.openLocal() }] : []),{ label:'新建 SSH 连接', onAct:() => chromeActions.openProfileForm(null) }]); return }
-    const action = ev.target.closest('[data-terminal-command]'); if (action) { window.dispatchEvent(new CustomEvent('ssh-terminal-command', { detail: action.dataset.terminalCommand })); return }
     const close = ev.target.closest('[data-close]')
     if (close) {
       void chromeActions.closeTab(close.dataset.close)
@@ -238,6 +257,8 @@ export function renderSessionTabs() {
       chromeActions.setActiveTab(tab.dataset.tab)
       store.setUi({ centerTab: 'term' })
       renderCenterTabs()
+      if (document.querySelector('.workspace.has-overview')) window.SshWorkbenchBridge?.navigate('terminal')
+      else window.SshWorkbenchBridge?.termFocus()
     }
   }
 }

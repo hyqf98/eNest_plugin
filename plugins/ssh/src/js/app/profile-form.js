@@ -16,8 +16,10 @@ import { initJumpFormFields, currentJumpDraft, setKeyField, updateJumpAuthFields
 import { normalizeHexColor } from '../services/color.js'
 
 let formMode = null
+let returnFocus = null
 
 export function openProfileForm(profile) {
+  returnFocus = document.activeElement
   formMode = profile ? 'edit' : 'create'
   state.formProfileId = profile ? profile.id : null
   const p = profile || {
@@ -37,7 +39,7 @@ export function openProfileForm(profile) {
     rows: 32,
     env: 'dev',
     color: '',
-    groupId: store.state.ui.selectedGroupId || '',
+    groupId: store.findGroup(store.state.ui.selectedGroupId)?.id || '',
     note: '',
     fingerprintPolicy: 'tofu',
   }
@@ -72,7 +74,7 @@ export function openProfileForm(profile) {
   $('f-form-error').classList.remove('show')
   $('form-test-status').textContent = ''
   setColorPopOpen(false)
-  $('form-metadata').open = !!(profile && (p.groupId || p.color || p.tags?.length || p.note || p.favorite))
+  $('form-metadata').open = !!(profile && (p.env === 'prod' || p.color || p.tags?.length || p.note || p.favorite))
   $('adv-block').open = false
   $('adv-block').querySelector('.ssh-inline-help').open = false
 
@@ -85,6 +87,7 @@ export function openProfileForm(profile) {
   $('form-root').querySelector('.modal-body').scrollTop = 0
   // 回填走原生 .value，kit 触发器标签需要显式同步
   syncSelectLabels()
+  $('f-name').focus({ preventScroll: true })
 }
 
 /** 已保存凭据的提示与「清除」按钮：按认证方式切换密码 / 私钥口令 */
@@ -253,8 +256,12 @@ export async function saveProfileForm() {
   const username = $('f-username').value.trim()
   const env = $('f-env').value
   if (!name || !host || !username) {
-    errEl.textContent = '名称 / 主机 / 用户名必填'
+    const missing = !name ? 'name' : !host ? 'host' : 'username'
+    const labels = { name: '连接名称', host: '主机', username: '用户名' }
+    errEl.textContent = '请填写' + labels[missing]
     errEl.classList.add('show')
+    $('f-' + missing).focus()
+    errEl.scrollIntoView({ block: 'nearest' })
     return
   }
   if (env === 'prod') {
@@ -345,9 +352,8 @@ export async function saveProfileForm() {
   delete profile.passphrase
 
   if (!await store.upsertProfile(profile)) return
-  closeDropdown()
-  $('form-root').classList.remove('show')
-  store.setUi({ selectedProfileId: id })
+  closeProfileForm()
+  store.setUi({ selectedProfileId: id, selectedGroupId: groupId })
   renderLeft()
   renderTopStatus()
   updateFab()
@@ -358,4 +364,6 @@ export async function saveProfileForm() {
 export function closeProfileForm() {
   closeDropdown()
   $('form-root').classList.remove('show')
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  returnFocus = null
 }

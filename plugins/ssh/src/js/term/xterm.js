@@ -8,15 +8,16 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
   const term = new TermCtor({
     cursorBlink: true,
     cursorInactiveStyle: 'none',
+    cursorStyle: 'bar',
+    cursorWidth: 2,
+    minimumContrastRatio: 4.5,
     fontSize,
-    // 行高 1.25：xterm 默认 1.0 的行距太挤，中文回退字形和英文基线会贴在一起
-    lineHeight: 1.25,
+    // 对齐中文和英文基线，紧凑分屏仍保留可读行距。
+    lineHeight: 1.2,
     fontFamily,
     scrollback: 5000,
     convertEol: false,
     theme: termThemeFromCss(),
-    // 允许透明画布：玻璃主题下 theme.background 是透明的，外层玻璃卡才能透上来
-    allowTransparency: true,
     allowProposedApi: true,
   })
   let fit = null
@@ -65,7 +66,7 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
     resizeNow()
   }
   const appearanceObserver = new global.MutationObserver(syncAppearance)
-  appearanceObserver.observe(global.document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'data-paper', 'data-appearance-layout'] })
+  appearanceObserver.observe(global.document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'data-scheme', 'data-contrast', 'data-paper', 'data-appearance-layout'] })
   syncAppearance()
 
   // 延迟 fit，确保布局完成
@@ -85,9 +86,10 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
 
   const selTimer = { t: null }
   term.onSelectionChange(() => {
-    handlers?.onSelectionState?.()
-    if (!global.SshStore?.state?.ui?.selectCopy) return
     clearTimeout(selTimer.t)
+    // 搜索扩展用终端选区定位匹配项，只为用户主动选中的内容执行选中复制。
+    if (container.parentElement?.querySelector('.term-search:not([hidden])')) return
+    if (!global.SshStore?.state?.ui?.selectCopy) return
     selTimer.t = setTimeout(() => {
       try {
         const sel = term.getSelection()

@@ -3,6 +3,7 @@
  */
 export function createTerminalSearch(term, { cssVar, loadSearchAddon }) {
   /* —— search addon：注入成功后挂载；失败则 search() 返回 { ok:false } 由 UI 降级 —— */
+  let searchSelection = null
   const searchBox = { addon: null, disposed: false, onResults: null }
   void loadSearchAddon().then((Ctor) => {
     if (!Ctor || searchBox.disposed) return
@@ -22,63 +23,46 @@ export function createTerminalSearch(term, { cssVar, loadSearchAddon }) {
     }
   })
 
-  /** 统一搜索入口：addon 优先，其次 __enestSearch 钩子，最后 { ok:false } 降级 */
-  const doSearch = (term, q, opts) => {
-    const o = opts || {}
+  // 当前命中用蓝色框，其他命中用琥珀色。前后跳转共用相同的选项和高亮。
+  function search(query, options = {}, previous = false) {
+    if (!query) return false
     try {
-      if (searchBox.addon && typeof searchBox.addon.findNext === 'function') {
-        return Boolean(searchBox.addon.findNext(q, {
-          caseSensitive: !!o.caseSensitive,
-          wholeWord: !!o.wholeWord,
-          regex: !!o.regex,
-          decorations: o.highlight === false
-            ? undefined
-            : {
-                matchOverviewRuler: cssVar('--ansi-4', '#5b8cff'),
-                activeMatchColorOverviewRuler: cssVar('--ansi-3', '#f5b942'),
-              },
-        }))
+      const addon = searchBox.addon
+      if (!addon) return Boolean(term.__enestSearch?.findNext?.(String(query)))
+      const settings = {
+        caseSensitive: !!options.caseSensitive,
+        wholeWord: !!options.wholeWord,
+        regex: !!options.regex,
+        incremental: !!options.incremental
       }
-      if (term.__enestSearch && typeof term.__enestSearch.findNext === 'function') {
-        return Boolean(term.__enestSearch.findNext(q))
+      if (options.highlight !== false) {
+        const active = cssVar('--wb-ring', '#3571dc')
+        const dark = document.documentElement.matches('[data-paper="dark"], [data-paper="board"], :not([data-paper]):is([data-theme="dark"],[data-scheme="dark"])')
+        settings.decorations = {
+          matchBackground: dark ? '#63490f' : '#ffecac',
+          matchOverviewRuler: dark ? '#f8c965' : '#b77400',
+          activeMatchBackground: dark ? '#204878' : '#c7deff',
+          activeMatchBorder: active,
+          activeMatchColorOverviewRuler: active
+        }
       }
-    } catch {
-      /* ignore */
-    }
-    return false
+      const matched = previous ? addon.findPrevious(String(query), settings) : addon.findNext(String(query), settings)
+      searchSelection = matched ? term.getSelectionPosition?.() : null
+      return matched
+    } catch { return false }
   }
 
   return {
-    /* —— 搜索：addon-search 优先；__enestSearch 钩子次之；均无则 ok:false 降级 —— */
-    search(q, opts) {
-      if (!q) return { ok: false }
-      const hit = doSearch(term, String(q), opts)
-      return { ok: hit }
-    },
-    searchPrev(q, opts) {
-      if (!q) return { ok: false }
-      let hit = false
-      try {
-        if (searchBox.addon && typeof searchBox.addon.findPrevious === 'function') {
-          hit = Boolean(searchBox.addon.findPrevious(String(q), {
-            caseSensitive: !!(opts && opts.caseSensitive),
-            decorations: {
-              matchOverviewRuler: cssVar('--ansi-4', '#5b8cff'),
-              activeMatchColorOverviewRuler: cssVar('--ansi-3', '#f5b942'),
-            },
-          }))
-        } else if (term.__enestSearch && typeof term.__enestSearch.findNext === 'function') {
-          hit = Boolean(term.__enestSearch.findNext(String(q)))
-        }
-      } catch {
-        hit = false
-      }
-      return { ok: hit }
-    },
+    search(q, opts) { return { ok: search(q, opts) } },
+    searchPrev(q, opts) { return { ok: search(q, opts, true) } },
     clearSearch() {
       try {
         if (searchBox.addon && typeof searchBox.addon.clearDecorations === 'function') {
           searchBox.addon.clearDecorations()
+          const selected = term.getSelectionPosition?.()
+          if (searchSelection && selected && selected.start.x === searchSelection.start.x && selected.start.y === searchSelection.start.y
+            && selected.end.x === searchSelection.end.x && selected.end.y === searchSelection.end.y) term.clearSelection()
+          searchSelection = null
         } else if (term.__enestSearch && term.__enestSearch.clear) {
           term.__enestSearch.clear()
         }
@@ -94,7 +78,7 @@ export function createTerminalSearch(term, { cssVar, loadSearchAddon }) {
     /** 旧兼容入口（true=找到） */
     searchNext(q) {
       if (!q) return false
-      return doSearch(term, String(q), {}) || false
+      return search(q)
     },
     dispose() { searchBox.disposed = true },
   }

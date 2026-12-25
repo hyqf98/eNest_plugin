@@ -25,7 +25,7 @@ export function indexPack(pack) {
     for (const key of keys) { if (!postings.has(key)) postings.set(key, []); postings.get(key).push(records.length) }
     records.push({ entry, fields, words: [...words] })
   }
-  return { target: pack.target, postings, records }
+  return { name: pack.name, target: pack.target, postings, records }
 }
 export function searchPacks(indexes, line, endpoint, limit = 8) {
   if (line.length > 300) return []
@@ -42,8 +42,8 @@ export function searchPacks(indexes, line, endpoint, limit = 8) {
       const score = fields[1] === query ? 100 : fields[0] === query ? 95 : fields.includes(query) ? 90 : words.includes(query) ? 80 : fields[1].startsWith(query) ? 70 : 45
       let at = best.length
       while (at && best[at-1].score < score) at--
-      if (at < limit) { best.splice(at,0,{ score, entry }); if (best.length > limit) best.pop() }
+      if (at < limit) { best.splice(at,0,{ score, entry, packName: index.name }); if (best.length > limit) best.pop() }
     }
   }
-  return best.map(({entry}) => ({ kind: 'pack', rank:10, label: entry.template, fullCommand: entry.template, arguments: '', detail: [entry.description.zh,entry.description.en].filter(Boolean).join(' · '), placeholders: entry.placeholders }))
+  return best.map(({entry, packName}) => ({ packName, kind: 'pack', rank:10, label: entry.template, fullCommand: entry.template, arguments: '', detail: [entry.description.zh,entry.description.en].filter(Boolean).join(' · '), placeholders: entry.placeholders }))
 }

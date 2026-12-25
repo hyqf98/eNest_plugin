@@ -5,7 +5,7 @@
  * 菜单项由组合根作为视图的动作依赖提供，视图不再反向导入本模块。
  * 档案级动作统一走 actions.js，导入导出走 assets-io.js；本层单向调用渲染刷新。
  */
-import { api, store, sessions, state, toast, err, promptDialog, confirmDialog, activeSession, historyOwner } from './core.js'
+import { api, store, sessions, state, isQuickSurface, toast, err, promptDialog, confirmDialog, activeSession, historyOwner } from './core.js'
 import { renderRight, renderSessionTabs } from './render.js'
 import { renderLeft } from './render-tree.js'
 import { setActiveTab, mountActiveTerminal, persistWorkspace, orderPinnedTabs, openLocal } from './sessions.js'
@@ -259,7 +259,12 @@ export function sideMoreItems() {
   const s = activeSession()
   return [
     { primary: true, label: '新建连接', onAct: () => openProfileForm(null) },
-    { label: '新建分组', onAct: () => void newGroup() },
+    { label: '新建分组', onAct: () => void newGroup('') },
+    ...(isQuickSurface() ? [{ label: '在桌面展开', onAct: () => api.raw?.ui?.openInShell?.() }] : []),
+    ...(!isQuickSurface() && s?.status === 'connected' ? [{
+      label: document.querySelector('.wb-right:not([hidden])') ? '收起工具栏' : '打开文件工具栏',
+      onAct: () => window.SshWorkbenchBridge?.toggleTools?.()
+    }] : []),
     { sep: true },
     {
       label: store.state.ui.filterRecent ? '取消最近筛选' : '最近连接',
@@ -325,17 +330,21 @@ export function drawerMoreItems() {
   ]
 }
 
-export async function newGroup() {
-  const name = await promptDialog('新建分组', '名称', '')
+export async function newGroup(parentId = store.state.ui.selectedGroupId) {
+  const name = (await promptDialog('新建分组', '名称', ''))?.trim()
   if (!name) return
+  const parent = store.findGroup(parentId)?.id || ''
+  if (store.childrenOf(parent).some(group => group.name === name)) return toast('此处已有同名分组', 'warn')
+  const id = store.uid('grp')
   store.upsertGroup({
-    id: store.uid('grp'),
+    id,
     name,
-    parentId: store.state.ui.selectedGroupId || '',
+    parentId: parent,
     color: '',
     sort: store.state.groups.length,
     collapsed: false,
   })
+  store.setUi({ selectedGroupId: id, selectedProfileId: '', search: '', filterRecent: false })
   renderLeft()
 }
 

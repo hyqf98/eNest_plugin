@@ -11,18 +11,20 @@ import { createSshHost } from '@enest/ssh-backend/client'
 import { RemoteFiles } from '../files.js'
 import { createFilePane } from '../filePane.js'
 import { applySyntax } from '../commandHighlight.js'
+import { sessionTitle } from '../services/display.js'
 import { createLocalExplorer } from '../localExplorer.js'
 import { fileIntent } from '../fileIntent.js'
 import { createWorkspaceNavigation } from '../workspaceNavigation.js'
 import { sshIndexedView, sshLaunchIndex, sshResourceWidget } from '../launch-index.js'
 import { publishResourceState, readSessionResources, lastActiveSessionResource } from '../resource-state.js'
-import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN } from '../constants.js'
+import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN, WARN_THRESHOLD, DANGER_THRESHOLD } from '../constants.js'
 import { createWorkbenchLayout } from './layout.js'
 import { createWorkbenchCommands } from './commands.js'
 import { createDock, formatBytes, platformLabel } from './dock.js'
 import { createSettings } from './settings.js'
+import { networkTotal, rateText, rootDisk } from '../server-overview.js'
 import { createOverview } from './overview.js'
-import { createSshAssistant, togglePanel, isPanelOpen as isAiOpen, disposeAssistant } from '../ai/index.mjs'
+import { createSshAssistant, togglePanel, disposeAssistant } from '../ai/index.mjs'
 
 export { isSshCompositionEvent, canRouteSshShortcut } from './commands.js'
 
@@ -67,9 +69,7 @@ async function boot() {
     app, main, workspace, bridge, safe,
     getMode: () => state.mode,
     changeView: (...a) => changeView(...a),
-    onSelection: execute => selectionCommand(execute),
     onTerminalContextMenu: (event, target, wrap) => terminalContextMenu(event, target, wrap),
-    onContextCommand: id => registry.run(id),
     onToolTab: id => dock.openTool(id),
     onToolClose: () => dock.close(),
     onToolRefresh: () => dock.loadTool(),
@@ -77,11 +77,9 @@ async function boot() {
     onOverviewRefresh: () => overview.ensureOverview(),
     onResourceWidget: () => sshResourceWidget.open(),
     onOverviewAction: event => overview.handleAction(event),
-    onOverviewToggle: () => overview.toggleOverview(),
     onOverviewNew: () => void bridge.openProfileForm(null),
     onOverviewLocal: () => void bridge.openLocal(),
     onFocusToggle: () => toggleFocus(),
-    onSideToggle: () => { if (layout.nodes.right.hidden) { state.focusOnly = false; changeView('files') } else closeToolView() },
     onRightResized: () => requestAnimationFrame(() => bridge.activeSession()?.term?.fit()),
   })
   const { nodes } = layout
@@ -89,10 +87,14 @@ async function boot() {
   /* —— 导航（settings / files 的回调需要它，先建）—— */
   const navigation = createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings: section => void settings(section), onLayout:scheduleLayout })
   bridge.navigate = navigation.navigate
+  bridge.toggleTools = () => {
+    if (nodes.right.hidden) { state.focusOnly = false; changeView('files') }
+    else closeToolView()
+  }
 
   /* —— 子模块装配（ctx 上的 getter 延迟取值，解决相互引用）—— */
   const commands = createWorkbenchCommands({ registry, bridge, store, host, mac, prefs, toast, safe, connected, terminalReady, request, inspect, sshIndexedView, navigation, changeView: (...a) => changeView(...a), openTool: id => dock.openTool(id), settings: (...a) => settings(...a), openCommandFile: (...a) => openCommandFile(...a), selectionCommand: (...a) => selectionCommand(...a), fillCommand: (...a) => commands.fillCommand(...a), toggleFocus: () => toggleFocus() })
-  const overview = createOverview({ bridge, store, host, workspace, nodes, contextActions: nodes.contextActions, prefs, isDisposed: () => state.disposed, error, snapshotSession, get mode() { return state.mode } })
+  const overview = createOverview({ bridge, store, host, workspace, nodes, onVisibilityChange() { navigation.syncRail(); scheduleLayout() }, prefs, isDisposed: () => state.disposed, error, snapshotSession, get mode() { return state.mode } })
   // AI 助手：装配即可，面板模块在用户第一次切到「助手」视图时才加载
   createSshAssistant(host)
   const releaseWidgetSources = sshResourceWidget.bindWorkbench({
@@ -106,7 +108,7 @@ async function boot() {
     cached: lastActiveSessionResource,
     monitorInterval: () => prefs.monitorInterval,
   })
-  const dock = createDock({ bridge, store, host, dock: nodes.dock, request, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
+  const dock = createDock({ bridge, store, host, dock: nodes.dock, request, snapshotSession, safe, toast, connected, changeView: (...a) => changeView(...a), fillCommand: (...a) => commands.fillCommand(...a), inspect, remoteSession, get files() { return files }, get tool() { return state.tool }, set tool(v) { state.tool = v }, get toolData() { return state.toolData }, set toolData(v) { state.toolData = v }, get lastSample() { return state.lastSample }, set lastSample(v) { state.lastSample = v }, get toolRevision() { return state.toolRevision }, set toolRevision(v) { state.toolRevision = v }, get mode() { return state.mode }, get view() { return state.view } })
   const { settings } = createSettings({ bridge, store, host, mac, prefs, registry, main, navigation, toast, safe, request, error, refreshSyntax, applyMonitorInterval, PREFERENCES, get filePane() { return filePane }, get view() { return state.view }, get settingsOpen() { return state.settingsOpen }, set settingsOpen(v) { state.settingsOpen = v }, paintRight })
   // AI 助手的「配置供应商」要按分区打开设置页。settings 在这个闭包里，AI 模块拿不到；
   // 挂到桥上（和上面的 bridge.navigate 同一种做法），AI 那边经 globalBridge() 调用，避免两边互相 import
@@ -129,8 +131,12 @@ async function boot() {
   /* 右侧工作列：只有进入服务器后才出现（未连接时列里全是空态，纯噪音）。
      用户的显隐偏好记在 ui.rightOpen；quick 小窗放不下并列，改整屏接管。 */
   function paintRight() {
-    const roomLimited = layout.paintRight({ mode: state.mode, view: state.view, rightOpen: state.rightOpen, settingsOpen: state.settingsOpen, focusOnly: state.focusOnly, connected: connected(), local: bridge.activeSession()?.kind==='local', terminalReady: terminalReady(), navigationWidth: navigation.width() })
-    navigation.setRoom(roomLimited)
+    const local = bridge.activeSession()?.kind === 'local'
+    navigation.setRoom(state.focusOnly || (local && !store.state.profiles.length))
+    layout.paintRight({
+      mode: state.mode, view: state.view, rightOpen: state.rightOpen, settingsOpen: state.settingsOpen,
+      focusOnly: state.focusOnly, connected: connected(), local, terminalReady: terminalReady()
+    })
   }
   const layoutObserver=new ResizeObserver(scheduleLayout);layoutObserver.observe(app);layoutObserver.observe(nodes.right)
   function toggleFocus(){if(state.focusOnly){state.focusOnly=false;changeView(state.focusReturn)}else{state.focusReturn=state.view;state.focusOnly=true;navigation.closeOverlay();changeView('terminal')}scheduleLayout()}
@@ -145,14 +151,16 @@ async function boot() {
     if (next === 'resources' && bridge.activeSession()?.kind === 'local') return toast('服务器资源仅在 SSH 会话中可用')
     if (next === 'connections') { navigation.revealConnections(); return }
     if (dismissOverlays) navigation.dismissOverlays()
-    if (next === 'terminal') overview.releasePin()
+    const showOverview = next === 'overview'
+    if (showOverview) next = 'terminal'
+    if (!showOverview) overview.releasePin()
     const settingsPage = main.querySelector('.wb-settings-page'); if (settingsPage) settingsPage.hidden = true
-    state.settingsOpen=false;if(next!=='terminal')state.focusOnly=false
+    state.settingsOpen = false
+    if (showOverview || next !== 'terminal') state.focusOnly = false
     state.view = next; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view
     navigation.setView(state.view)
-    // filePane 由下面第 110 行赋值，此前是 undefined（已在作用域顶部用 let 声明）。
-    // 初始化窗口内面板还没打开，跳过隐藏即可。
     filePane?.hide()
+    if (showOverview) overview.showOverview()
     paintRight()
     if (next === 'files') {
       if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true)
@@ -165,11 +173,13 @@ async function boot() {
       if (state.mode !== 'quick' && !state.rightOpen) setRightOpen(true)
       nodes.dock.classList.remove('open')
       void togglePanel(true).catch(error => toast('AI 助手加载失败：' + (error?.message || error), 'error'))
-    } else if (isAiOpen()) {
+    } else {
       void togglePanel(false).catch(() => {})
     }
     if (next === 'terminal') {
-      nodes.editorPane.classList.remove('open'); document.querySelector('#panel-term').classList.add('active')
+      nodes.editorPane.classList.remove('open')
+      document.querySelector('#panel-term').classList.add('active')
+      if (showOverview) return
       const opener = document.activeElement
       requestAnimationFrame(() => {
         bridge.activeSession()?.term?.fit()
@@ -203,6 +213,7 @@ async function boot() {
       { label: '填入选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(false, text, target)) },
       { label: '执行选中命令', disabled: !text.trim() || draft?.active, onAct: guard(() => selectionCommand(true, text, target)) },
       { label: '复制选中内容', disabled: !text, onAct: () => bridge.api.copyText(text) },
+      { label: '分屏与会话…', onAct: guard(() => bridge.showContextMenu(event.clientX, event.clientY, bridge.terminalPaneMenuItems(target.tabId))) },
       { label: '复制当前命令', disabled: !snapshot?.text, onAct: () => bridge.api.copyText(snapshot.text) },
       ...(slots ? [{sep:true}, {label:'上一个参数',onAct:guard(()=>draft.stepSlot(-1))},{label:'下一个参数',onAct:guard(()=>draft.stepSlot(1))}] : []),
       { sep: true }, { label: '上一条 shell 历史 ↑', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(-1, target)) }, { label: '下一条 shell 历史 ↓', disabled:!snapshot || draft?.active, onAct: guard(() => bridge.navigateHistory(1, target)) },
@@ -211,10 +222,129 @@ async function boot() {
     ]
   }
 
-  /* —— 资源采样（活动会话）—— */
+  /* 只展示当前会话最近的采样。数据缺失时断开曲线，切换会话时清空。 */
+  const message = nodes.summary.querySelector('.wb-resource-message')
+  const resourceButtons = [...nodes.summary.querySelectorAll('[data-resource]')]
+  const readings = []
+  const monitorTime = nodes.summary.querySelector('time')
+  const refreshButton = nodes.summary.querySelector('[data-monitor-refresh]')
+  const formatTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+  refreshButton.onclick = sample
+  function showLatest() {
+    const latest = readings.at(-1)
+    if (latest) monitorTime.textContent = `采样 ${formatTime.format(latest.ts)}`
+  }
+  function inspectTrend(event) {
+    const graph = event.currentTarget
+    const bounds = graph.getBoundingClientRect()
+    const start = readings[0]?.ts
+    const duration = readings.at(-1)?.ts - start
+    if (!duration || !bounds.width) return
+    const target = start + duration * (event.clientX - bounds.left) / bounds.width
+    const nearest = readings.reduce((best, point) => Math.abs(point.ts - target) < Math.abs(best.ts - target) ? point : best)
+    const metric = graph.parentElement.dataset.metric
+    const marker = graph.querySelector('line')
+    const x = String((nearest.ts - start) * 100 / duration)
+    marker.setAttribute('x1', x)
+    marker.setAttribute('x2', x)
+    const reading = metric === 'net' ? `↓ ${rateText(nearest.rx)}  ↑ ${rateText(nearest.tx)}`
+      : Number.isFinite(nearest[metric]) ? dock.pct(nearest[metric]) : '—'
+    monitorTime.textContent = `${formatTime.format(nearest.ts)} · ${reading}`
+  }
+
+  function resourceMessage(text, retry = false) {
+    if (!text && message.hidden) return
+    message.hidden = !text
+    message.querySelector('span').textContent = text
+    message.querySelector('[data-retry]').hidden = !retry
+  }
+  message.querySelector('[data-retry]').onclick = sample
+  for (const button of resourceButtons) {
+    const graph = button.querySelector('.wb-trend')
+    graph.addEventListener('pointermove', inspectTrend)
+    graph.addEventListener('pointerleave', showLatest)
+    button.onclick = () => {
+      if (button.dataset.resource !== 'disks') return dock.openTool(button.dataset.resource)
+      const disks = state.lastSample?.disks || []
+      inspect('磁盘使用', disks.map(d => `${d.mount} · ${dock.pct(d.usedPercent)} · ${formatBytes(d.used)} / ${formatBytes(d.total)}`).join('\n') || '暂无磁盘数据')
+    }
+  }
+  // 曲线放大近期波动，悬停读取准确的时间和值。占用条始终使用 0 到 100 的完整刻度。
+  function paintTrends(button, metric) {
+    const network = metric === 'net'
+    const keys = network ? ['rx', 'tx'] : [metric]
+    const values = readings.flatMap(point => keys.map(key => point[key])).filter(Number.isFinite)
+    const start = readings[0].ts
+    const duration = readings.at(-1).ts - start
+    const low = Math.min(...values), high = Math.max(...values)
+    const padding = Math.max(network ? 1 : 2, (high - low) * .12)
+    const lower = network ? 0 : Math.max(0, low - padding)
+    const upper = network ? high + padding : Math.min(100, high + padding)
+    const gap = 2.1 * Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT)
+    button.querySelectorAll('.wb-trend path').forEach((path, index) => {
+      const key = keys[index]
+      const line = duration && values.length ? readings.map((point, i) => {
+        if (!Number.isFinite(point[key])) return ''
+        const previous = readings[i - 1]
+        const linked = Number.isFinite(previous?.[key]) && point.ts - previous.ts <= gap
+        const x = 100 * (point.ts - start) / duration
+        const y = 28 - 26 * (point[key] - lower) / Math.max(upper - lower, 1)
+        return `${linked ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
+      }).join('') : ''
+      if (path.getAttribute('d') !== line) path.setAttribute('d', line)
+    })
+  }
+
+  function paintResources(value) {
+    const disk = rootDisk(value)
+    const total = networkTotal(value)
+    const sumRate = key => value.net?.length && value.net.every(item => Number.isFinite(item[key]))
+      ? value.net.reduce((sum, item) => sum + item[key], 0) : undefined
+    const point = {
+      ts: value.ts || Date.now(), cpu: value.cpuPercent, memory: value.memPercent,
+      disk: disk?.usedPercent, net: total, rx: sumRate('rxKbps'), tx: sumRate('txKbps'),
+    }
+    if (readings.at(-1)?.ts > point.ts) return
+    if (readings.at(-1)?.ts === point.ts) readings.pop()
+    readings.push(point)
+    if (readings.length > 40) readings.shift()
+    const details = {
+      cpu: [platformLabel(value.platform), value.cpuCores && `${value.cpuCores} 核`, Number.isFinite(value.load1) && `负载 ${value.load1.toFixed(2)}`].filter(Boolean).join(' · '),
+      memory: `${formatBytes(value.memUsed)} / ${formatBytes(value.memTotal)}`,
+      disk: disk ? `${disk.mount} · ${formatBytes(disk.used)} / ${formatBytes(disk.total)}` : '暂无磁盘数据',
+      net: '收发合计',
+    }
+    resourceMessage('')
+    showLatest()
+    const warn = Number(store.state.ui.warnThreshold) || WARN_THRESHOLD
+    const danger = Number(store.state.ui.dangerThreshold) || DANGER_THRESHOLD
+    for (const button of resourceButtons) {
+      const metric = button.dataset.metric
+      const current = point[metric]
+      const network = metric === 'net'
+      const reading = network ? rateText(current) : Number.isFinite(current) ? dock.pct(current) : '—'
+      const number = button.querySelector('strong')
+      const detail = button.querySelector('small')
+      if (number.textContent !== reading) number.textContent = reading
+      if (detail.textContent !== details[metric]) detail.textContent = details[metric]
+      const action = network ? '查看端口' : metric === 'disk' ? '查看全部磁盘' : '查看进程'
+      button.title = `${reading} · ${details[metric]} · ${action}`
+      if (network) {
+        button.querySelector('[data-rx]').textContent = `↓ ${rateText(point.rx)}`
+        button.querySelector('[data-tx]').textContent = `↑ ${rateText(point.tx)}`
+      } else {
+        const level = current >= danger ? 'danger' : current >= warn ? 'warn' : ''
+        if (button.dataset.level !== level) button.dataset.level = level
+        button.querySelector('.wb-meter i').style.width = Number.isFinite(current) ? `${Math.min(100, Math.max(0, current))}%` : '0%'
+      }
+      paintTrends(button, metric)
+    }
+  }
+
   async function sample() {
     if (state.disposed || !connected() || state.sampleBusy || document.hidden) return
     const sessionId = bridge.activeSession().sessionId; state.sampleBusy = true
+    refreshButton.disabled = true
     publishResourceState({ loading: true })
     try {
       const value = await snapshotSession(sessionId)
@@ -224,16 +354,16 @@ async function boot() {
       // The active session feeds its overview row from this same reading (sampleOtherSessions skips it).
       overview.applySessionSample(bridge.activeSession()?.profileId, value)
       overview.paintOverview()
-      const network = value.net.reduce((sum,x) => sum + x.rxKbps + x.txKbps, 0)
-      // 右列是窄列：四个指标排成 2×2 小卡，点卡片进对应工具页。
-      nodes.summary.innerHTML = `<button data-resource="processes"><span>CPU</span><strong>${dock.pct(value.cpuPercent)}</strong><small>${platformLabel(value.platform)}</small></button><button data-resource="processes"><span>内存</span><strong>${dock.pct(value.memPercent)}</strong><small>${formatBytes(value.memUsed)} / ${formatBytes(value.memTotal)}</small></button><button data-resource="disks"><span>磁盘</span><strong>${dock.pct(value.disks[0]?.usedPercent)}</strong><small>${esc(value.disks[0]?.mount || '')}</small></button><button data-resource="ports"><span>网络</span><strong>${network.toFixed(1)} KB/s</strong><small>收发合计</small></button>`
-      nodes.summary.querySelectorAll('[data-resource]').forEach(button => button.onclick = () => { const resource = button.dataset.resource; if (resource === 'disks') inspect('磁盘使用', value.disks.map(d => `${d.mount} · ${dock.pct(d.usedPercent)} · ${formatBytes(d.used)} / ${formatBytes(d.total)}`).join('\n')); else dock.openTool(resource) })
+      paintResources(value)
     } catch (e) {
       if (state.disposed || bridge.activeSession()?.sessionId !== sessionId) return
       publishResourceState({ loading: false, error: e?.message || '资源采集暂不可用' })
-      nodes.summary.innerHTML = `<span class="wb-inline-error" title="${esc(e.message)}">资源采集暂不可用</span><button data-retry>重试</button>`; nodes.summary.querySelector('[data-retry]').onclick = sample
+      readings.length = 0
+      resourceMessage('资源采集暂不可用', true)
+      message.title = e?.message || ''
     } finally {
       state.sampleBusy = false
+      refreshButton.disabled = false
       if (!state.disposed && connected() && bridge.activeSession()?.sessionId !== sessionId) void sample()
     }
   }
@@ -243,10 +373,8 @@ async function boot() {
     const bar = nodes.statusbar, q = selector => bar.querySelector(selector)
     const has = !!session
     bar.hidden = !has
-    // 标签条右端的动作组只在有会话时出现；服务器总览开关的显隐由 overview.syncOverviewVisibility 单独管。
-    nodes.context.hidden = !has
     if (!has) return
-    const name = session.title || profile?.name || session.profileId
+    const name = sessionTitle(session, profile)
     const target = session.kind === 'local' ? '本机终端' : profile ? `${profile.username}@${profile.host}` : ''
     const statusText = ({ connected: '已连接', connecting: '连接中', disconnected: '未连接', exited: '已退出' })[session?.status] || '未连接'
     const setText = (selector, value, withTitle = false) => { const node = q(selector); if (node.textContent !== value) node.textContent = value; if (withTitle) node.title = value }
@@ -267,7 +395,7 @@ async function boot() {
     const cwd = session.term?.getCwd?.() || ''
     const owner = session.kind === 'local' ? 'local:mac' : session.profileId
     // 固定的历史条目会被排到数组最前，所以按时间戳取最新的，不能直接取第一条。
-    const latest = store.state.history.reduce((best, entry) => entry.profileId === owner && (!best || (entry.ts || 0) > (best.ts || 0)) ? entry : best, null)
+    const latest = cwd ? null : store.state.history.reduce((best, entry) => entry.profileId === owner && (!best || (entry.ts || 0) > (best.ts || 0)) ? entry : best, null)
     const metaText = cwd || latest?.command || ''
     setText('.wb-last-command', metaText, true)
   }
@@ -276,7 +404,6 @@ async function boot() {
     const profile = store.findProfile(session?.profileId)
     const changed = key !== state.activeKey
     // 连接名、user@host、连接状态都落在底部状态栏（原「会话上下文条」已并进标签条）。
-    // 没有任何会话时状态栏和标签条右端的动作组都不显示：空状态圆点、「SSH 工作区」占位名都是重复信息。
     paintStatusbar(session, profile)
     if ((state.view === 'resources' && !connected()) || (state.view === 'files' && !terminalReady())) {
       if (state.settingsOpen) { state.view = 'terminal'; app.dataset.view = state.view; document.documentElement.dataset.sshView = state.view }
@@ -291,12 +418,16 @@ async function boot() {
       status: session?.status || 'idle',
       ...(changed ? { sample: null, sampledAt: 0, loading: connected(), error: '' } : {}),
     })
-    // 右侧工作列随会话出现：连上即显示；断开时收起（列内全是空态没有意义）。
-    paintRight()
-    // 会话表一空（全部关闭）总览重新接管工作区；出现任何会话则让位给终端。
+    // 总览优先占满主区，切回会话再按用户偏好显示右列。
     overview.syncOverviewVisibility()
+    paintRight()
     if (changed) {
-      state.activeKey = key; state.lastSample = null; state.toolRevision++; nodes.summary.innerHTML = connected() ? '<span>正在读取服务器资源…</span>' : '<span>连接后显示服务器资源</span>'
+      state.activeKey = key
+      state.lastSample = null
+      state.toolRevision++
+      readings.length = 0
+      message.title = ''
+      resourceMessage(connected() ? '正在读取服务器资源…' : '连接后显示服务器资源')
       if (session?.kind==='local') localFiles.render(); else void files.refresh()
       void sample()
       if (dock.isOpen()) void dock.loadTool()
@@ -309,7 +440,7 @@ async function boot() {
   bridge.refreshResources = sample
   sampleTimer = setInterval(() => void sample(), Math.max(MONITOR_INTERVAL_MIN, Number(prefs.monitorInterval) || MONITOR_INTERVAL_DEFAULT))
   // 状态栏右侧的延迟 / 当前目录跟着按键走，会话本身没变时 onWorkspaceChange 不会跑，这里低频补刷。
-  statusTimer = setInterval(() => { if (!state.disposed && connected() && !nodes.statusbar.hidden) paintStatusbar(bridge.activeSession(), store.findProfile(bridge.activeSession()?.profileId)) }, 1000)
+  statusTimer = setInterval(() => { if (!state.disposed && !document.hidden && connected() && !nodes.statusbar.hidden) paintStatusbar(bridge.activeSession(), store.findProfile(bridge.activeSession()?.profileId)) }, 1000)
   /** One interval drives the active strip, the other open sessions and the background monitors together. */
   function applyMonitorInterval(ms) {
     const value = Math.max(MONITOR_INTERVAL_MIN, Number(ms) || MONITOR_INTERVAL_DEFAULT)

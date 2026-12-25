@@ -1,9 +1,28 @@
-/** Caret-anchored, append-only command suggestions. Native terminal navigation is left intact. */
+/** 命令补全跟随当前终端光标。草稿可填入模板，原生输入仅追加匹配的后缀。 */
 import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompletion.js'
 
 ;(function (global) {
   const engine = global.SshCommandCompletion
   const labels = { pack:'命令包', cmd: '命令', subcommand: '子命令', flag: '选项', value: '参数', custom: '自定', snippet: '片段', history: '历史', path: '文件', directory: '目录', 'remote-command': '远端' }
+  // 所有来源都使用纯文本节点，路径、命令和说明中的特殊字符按原样展示。
+  function highlighted(node, text, query) {
+    const value = String(text || '')
+    const needle = query.trim().toLowerCase()
+    const start = needle ? value.toLowerCase().indexOf(needle) : -1
+    if (start < 0) { node.textContent = value; return }
+    const mark = document.createElement('mark')
+    mark.textContent = value.slice(start, start + needle.length)
+    node.append(value.slice(0, start), mark, value.slice(start + needle.length))
+  }
+  function sourceText(item) {
+    if (item.packName) return item.packName
+    if (item.kind === 'history') return '当前连接的历史'
+    if (item.kind === 'snippet') return '常用命令'
+    if (item.source === 'remote-path') return '远端路径'
+    if (item.source === 'remote-command') return '远端可执行文件'
+    return labels[item.kind] || '命令'
+  }
+
   let nextId = 0
 
   function create({ getSession, getSources, library, send, readDirectory, readCommands, onStatus, onError }) {
@@ -12,16 +31,17 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
     let request = null, generation = 0, remoteStatus = '', remoteTimer = null
     let waiting = false, queuedEnter = null, redraw = null, chosen=false
     const read = session => session?.draft?.active ? session.draft.snapshot() : session?.term?.readCommand?.()
-    const inputElement = () => currentOwner()?.draft?.input || owner?.term?.el?.querySelector('textarea')
+    const inputElement = () => owner?.input
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (box) position() }) : null
     const remote = createRemoteCompletion({ list: readDirectory, exec: readCommands, commandContext: engine.context })
     const sessionIdentity = session => session && `${session.tabId || session.id || ''}:${session.sessionId || ''}`
     const currentOwner = () => {
       const session = getSession()
-      return session?.sessionId && session.term === owner?.term && sessionIdentity(session) === owner.key ? session : null
+      return owner && session?.sessionId && session.term === owner.term && sessionIdentity(session) === owner.key ? session : null
     }
     const removeAria = () => {
       const input = inputElement()
-      if (input?.getAttribute('aria-controls') === id) {
+      if (input?.getAttribute('aria-controls') === `${id}-list`) {
         input.removeAttribute('aria-controls'); input.removeAttribute('aria-activedescendant'); input.removeAttribute('aria-expanded')
       }
     }
@@ -33,6 +53,7 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
       frame = null
       if (!keepAutomatic) automatic = null
       if (!keepRedraw) redraw = null
+      resizeObserver?.disconnect()
       removeAria(); box?.remove(); box = null; owner = null; snapshot = null; items = []; index = 0
       document.getElementById('fab')?.classList.remove('completion-over')
       onStatus?.()
@@ -43,86 +64,155 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
     }
     function position() {
       const session = currentOwner(), cursor = session?.draft?.active ? session.draft.caretRect() : session?.term?.cursorRect?.()
-      if (!box || !cursor) return hide()
-      const bounds = session.term.el.getBoundingClientRect()
-      if (cursor.top < bounds.top || cursor.top - cursor.cellHeight > bounds.bottom) return hide()
-      const margin = 4, width = Math.max(0, Math.min(540, bounds.width - margin * 2))
-      const bottomRoom = bounds.bottom - cursor.top - margin, topRoom = cursor.top - cursor.cellHeight - bounds.top - margin
-      const rowHeight = Math.max(29, (Number(getSources()?.fontSize) || 13) * 2.25)
-      const desired = Math.min(items.length * rowHeight + (remoteStatus ? 80 : 54), 330)
-      const above = bottomRoom < Math.min(desired, 110) && topRoom > bottomRoom
-      const available = Math.min(desired,above ? topRoom : bottomRoom,bounds.height - 2*margin)
-      if (available < rowHeight + 8) return hide()
-      box.style.setProperty('--ssh-completion-font', `${Number(getSources()?.fontSize) || 13}px`)
+      if (!box || !cursor || session !== activeTerminal() || document.hidden) return hide()
+      const rect = session.term.el.getBoundingClientRect()
+      const margin = 5
+      const left = Math.max(0, rect.left) + margin
+      const right = Math.min(window.innerWidth, rect.right) - margin
+      const top = Math.max(0, rect.top) + margin
+      const bottom = Math.min(window.innerHeight, rect.bottom) - margin
+      if (cursor.top < rect.top || cursor.top - cursor.cellHeight > rect.bottom || right - left < 110) return hide()
+      const width = Math.min(520, right - left)
+      const bottomRoom = bottom - cursor.top - 2
+      const topRoom = cursor.top - cursor.cellHeight - top - 2
+      const rowHeight = Math.max(28, owner.fontSize * 2.25)
+      const desired = Math.min(Math.max(items.length, 1) * rowHeight + 98, 340)
+      const above = bottomRoom < desired && topRoom > bottomRoom
+      const available = Math.min(desired, above ? topRoom : bottomRoom)
+      if (available < rowHeight + 10) return hide()
+      box.style.setProperty('--ssh-completion-font', `${owner.fontSize}px`)
       box.style.width = `${width}px`
       box.style.maxHeight = `${available}px`
-      box.style.left = `${Math.max(bounds.left + margin, Math.min(cursor.left, bounds.right - width - margin))}px`
-      box.style.top = `${Math.max(bounds.top + margin, Math.min(bounds.bottom - box.offsetHeight, above ? cursor.top - cursor.cellHeight - box.offsetHeight : cursor.top))}px`
+      box.style.left = `${Math.max(left, Math.min(cursor.left, right - width))}px`
+      box.dataset.compact = String(available < rowHeight + 94 || width < 255)
+      box.dataset.tiny = String(available < rowHeight + 45 || width < 185)
       box.dataset.placement = above ? 'above' : 'below'
+      box.style.top = `${above ? cursor.top - cursor.cellHeight - 2 : cursor.top + 2}px`
     }
     function select(next,explicit=true) {
       if (!items.length) return
       if(explicit)chosen=true
       index = ((next % items.length) + items.length) % items.length
-      box?.querySelectorAll('[role=option]').forEach((row, n) => row.setAttribute('aria-selected', String(n === index)))
+      const selected = box?.querySelector('[aria-selected="true"]')
       const row = box?.querySelector(`[data-index="${index}"]`)
-      if (row) { const list = row.parentElement, offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top; if (offset < 0) list.scrollTop += offset; else if (offset + row.offsetHeight > list.clientHeight) list.scrollTop += offset + row.offsetHeight - list.clientHeight }
-      inputElement()?.setAttribute('aria-activedescendant', `${id}-${index}`)
+      if (!row) return
+      if (selected !== row) {
+        selected?.setAttribute('aria-selected', 'false')
+        row.setAttribute('aria-selected', 'true')
+      }
+      const item = items[index]
+      const detail = box.querySelector('.ssh-command-info')
+      detail.querySelector('strong').textContent = sourceText(item)
+      detail.querySelector('span').textContent = [item.arguments, item.detail, row.dataset.warning].filter(Boolean).join(' · ')
+      detail.title = row.title
+      detail.classList.toggle('is-destructive', !!row.dataset.warning)
+      const list = row.parentElement
+      const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top
+      if (offset < 0) list.scrollTop += offset
+      else if (offset + row.offsetHeight > list.clientHeight) list.scrollTop += offset + row.offsetHeight - list.clientHeight
+      inputElement()?.setAttribute('aria-activedescendant', row.id)
     }
     function render() {
-      const sources = getSources() || {}
-      box?.remove()
-      box = document.createElement('div'); box.className = 'ssh-command-suggestions'; box.id = id
-      box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', '命令与路径建议，上下键选择，回车填入')
-      const list = document.createElement('div'); list.className = 'ssh-command-rows'
+      const current = engine.context(snapshot.text)?.current || ''
+      const query = snapshot.text.trim()
+      const lowerQuery = query.toLowerCase()
+      if (!box) {
+        box = document.createElement('div')
+        box.className = 'ssh-command-suggestions'
+        box.id = id
+        box.innerHTML = `<div class="ssh-command-rows" role="listbox" aria-label="命令与路径建议"></div>
+          <div class="ssh-command-info"><strong></strong><span></span></div>
+          <div class="ssh-command-keys"><span>↑ ↓ 选择 · Tab / Enter 填入 · Esc 收起</span><span class="ssh-remote-status" role="status"></span></div>`
+        document.body.append(box)
+        box.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault() })
+        box.addEventListener('pointermove', event => {
+          const row = event.target.closest('[data-index]')
+          if (row && Number(row.dataset.index) !== index) select(Number(row.dataset.index))
+        })
+        box.addEventListener('click', event => {
+          const row = event.target.closest('[data-index]')
+          if (row) void accept(Number(row.dataset.index))
+        })
+        resizeObserver?.observe(owner.term.el)
+      }
+      const list = box.querySelector('.ssh-command-rows')
+      list.id = `${id}-list`
+      const fragment = document.createDocumentFragment()
       items.forEach((item, n) => {
-        const row = document.createElement('div'); row.className = 'ssh-command-option'; row.dataset.index = String(n)
-        row.id = `${id}-${n}`; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', String(n === index))
+        const row = document.createElement('div')
+        row.className = 'ssh-command-option'
+        row.dataset.index = String(n)
+        row.id = `${id}-${n}`
+        row.setAttribute('role', 'option')
+        row.setAttribute('aria-selected', String(n === index))
         if (item.source) row.dataset.source = item.source
-        row.title = [item.label, item.arguments, item.detail].filter(Boolean).join(' · ')
-        const kind = document.createElement('span'); kind.className = 'ssh-command-kind'; kind.textContent = labels[item.kind] || '命令'
-        const name = document.createElement('span'); name.className = 'ssh-command-name'; name.textContent = item.label
-        const args = document.createElement('span'); args.className = 'ssh-command-arguments'; args.textContent = item.arguments
-        const detail = document.createElement('span'); detail.className = 'ssh-command-description'; detail.textContent = item.detail
-        const danger = global.SshDict?.matchDanger?.(item.fullCommand, sources.environment)
-        if (danger) { row.classList.add('is-destructive'); row.title += ` · ${danger.reason}`; kind.textContent = '需确认' }
-        row.append(kind, name, args, detail); list.append(row)
+        row.title = [sourceText(item), item.label, item.arguments, item.detail].filter(Boolean).join(' · ')
+        const kind = document.createElement('span')
+        kind.className = 'ssh-command-kind'
+        kind.textContent = labels[item.kind] || '命令'
+        const name = document.createElement('span')
+        name.className = 'ssh-command-name'
+        const match = item.kind === 'value' ? current.split('=').at(-1)
+          : item.source === 'remote-path' ? snapshot.text.split('/').at(-1).split(' ').at(-1)
+          : item.label.toLowerCase().startsWith(lowerQuery) ? query : current
+        highlighted(name, item.label, match)
+        const detail = document.createElement('span')
+        detail.className = 'ssh-command-description'
+        highlighted(detail, item.detail || item.arguments, query)
+        const danger = global.SshDict?.matchDanger?.(item.fullCommand, owner.environment)
+        if (danger) {
+          row.classList.add('is-destructive')
+          row.dataset.warning = danger.reason
+          row.title += ` · ${danger.reason}`
+          kind.textContent = '需确认'
+        }
+        row.append(kind, name, detail)
+        fragment.append(row)
       })
-      const help = document.createElement('div'); help.className = 'ssh-command-keys'
-      const choose = document.createElement('span'); choose.textContent = '↑ ↓ 选择 · Enter 填入，不执行 · Esc 收起'
-      help.append(choose)
-      if (remoteStatus) { const status = document.createElement('span'); status.className = 'ssh-remote-status'; status.role = 'status'; status.textContent = remoteStatus; help.prepend(status) }
-      box.append(list, help); document.body.append(box)
-      box.addEventListener('pointerdown', event => { if (event.button === 0) event.preventDefault() })
-      box.addEventListener('pointermove', event => {
-        const row = event.target.closest('[data-index]'); if (row && Number(row.dataset.index) !== index) select(Number(row.dataset.index))
-      })
-      box.addEventListener('click', event => { const row = event.target.closest('[data-index]'); if (row) void accept(Number(row.dataset.index)) })
+      list.replaceChildren(fragment)
+      box.querySelector('.ssh-command-info').hidden = !items.length
+      box.querySelector('.ssh-remote-status').textContent = remoteStatus
+      box.querySelector('.ssh-command-keys span').hidden = !items.length
       const input = inputElement()
-      input?.setAttribute('aria-controls', id); input?.setAttribute('aria-expanded', 'true')
+      input?.setAttribute('aria-controls', list.id)
+      input?.setAttribute('aria-expanded', 'true')
       document.getElementById('fab')?.classList.add('completion-over')
-      position(); select(index,false); onStatus?.()
+      position()
+      if (!box) return
+      select(index, false)
+      onStatus?.()
     }
     async function run(force = false) {
       if (disposed) return
       const session = getSession()
       if (force) {
-        if (session?.draft?.active) session.draft.input?.focus(); else session?.term?.focus?.()
+        if (session?.draft?.active) {
+          session.draft.input?.focus()
+          session.draft.resumeQuery?.()
+        } else session?.term?.focus?.()
         session?.term?.revealCommand?.()
       }
-      const current = read(session), sources = getSources() || {}, inline = session?.draft?.active
+      const current = read(session), inline = session?.draft?.active
       hide({keepEnter:!!current&&queuedEnter?.session===session&&queuedEnter.key===engine.snapshotKey(current)})
-      if (!session?.sessionId || !current || current.cursor !== current.text.length || !force && !activeTerminal()) return
+      if (!session?.sessionId || !current || current.cursor !== current.text.length || !activeTerminal() || document.hidden) return
+      const sources = getSources() || {}
       const prefs = engine.preferences(sources.preferences)
       if (!prefs.enabled || !force && (!prefs.autoSuggest || current.text.trim().length < prefs.minChars)) return
       if (inline && session.draft.phase !== 'query') return
-      owner = { term: session.term, key: sessionIdentity(session) }; snapshot = current
+      owner = {
+        term: session.term, key: sessionIdentity(session), environment: sources.environment,
+        input: session.draft?.input || session.term.el.querySelector('textarea'),
+        fontSize: Math.max(12, Math.min(18, Number(sources.fontSize) || 13)),
+      }
+      snapshot = current
       const ticket = generation, captured = engine.snapshotKey(current)
       const valid = () => ticket === generation && currentOwner() && activeTerminal() === session && !document.hidden && engine.snapshotKey(read(session)) === captured
       const activeLibrary = library?.(), parsed = engine.context(current.text)
+      // 明确的语法槽位先给本地结果，避免把参数、选项误当成整行模板替换。
       const legacy = engine.suggest(current.text, { ...sources, dictionary: activeLibrary ? activeLibrary.grammar(session.target,parsed?.words[0],parsed?.current) : sources.dictionary, force })
       let packed = []
-      if (inline && activeLibrary && prefs.commands && current.text.trim()) {
+      const hasGrammar = legacy.some(item => item.rank < 10)
+      if (inline && activeLibrary && prefs.commands && current.text.trim() && !hasGrammar) {
         waiting = true
         try { packed = await activeLibrary.search(current.text,session.target,prefs.maxItems) } catch (error) { if (ticket === generation) { hide(); onError?.(error) } return }
         if (!valid()) { if (ticket === generation) hide(); return }
@@ -130,18 +220,27 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
       }
       const byCommand = new Map()
       for (const item of [...legacy.filter(item => item.rank < 10),...packed,...legacy.filter(item => item.rank >= 10)]) if (!byCommand.has(item.fullCommand)) byCommand.set(item.fullCommand,item)
-      const candidates = [...byCommand.values()].slice(0,prefs.maxItems)
+      const candidates = [...byCommand.values()].filter(item => item.fullCommand !== current.text).slice(0, prefs.maxItems)
       // Known subcommands and enum values own their slot; filesystem names add noise.
       const posix = session.kind !== 'local' && (!activeLibrary || ['bash','zsh'].includes(session.target?.shell))
       const semanticQuery = packed.length && !packed.some(item => item.fullCommand.toLowerCase().startsWith(current.text.toLowerCase()))
       const plan = !posix || semanticQuery || candidates.some(item => item.kind === 'value' || item.kind === 'subcommand') ? null : remote.plan(current, prefs)
-      const fulfillEnter=()=>{if(queuedEnter?.session!==session||queuedEnter.key!==captured||!valid())return false;queuedEnter=null;if(items.length)void accept(index);else{hide();if(inline)void session.draft.submit()}return true}
-      if (!candidates.length && !plan) { if(!fulfillEnter())hide();return }
+      const fulfillEnter = () => {
+        if (queuedEnter?.session !== session || queuedEnter.key !== captured || !valid()) return false
+        queuedEnter = null
+        if (items.length) void accept(index)
+        else hide()
+        return true
+      }
+      if (!candidates.length && !plan) {
+        hide()
+        return
+      }
       items = candidates
       remoteStatus = plan ? `正在读取${plan.kind === 'paths' ? '远端目录' : '远端 PATH'}…` : ''
       render()
       if (items.length && fulfillEnter()) return
-      if (!plan) return
+      if (!plan || !valid()) return
       const controller = new AbortController()
       request = controller
       const currentRequest = () => !disposed && !controller.signal.aborted && valid()
@@ -155,14 +254,21 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
           items = mergeSuggestions(candidates, result.items, prefs.maxItems)
           index = Math.max(0, items.findIndex(item => item.fullCommand === selected))
           remoteStatus = result.status || (!items.length ? '当前前缀没有匹配的远端候选' : '')
-          render();fulfillEnter()
+          render()
+          fulfillEnter()
         }).catch(error => { if (error.name !== 'AbortError' && currentRequest()) { remoteStatus = '远端读取暂不可用'; render() } })
       }, force ? 0 : 120)
     }
     async function accept(selected) {
       const session = currentOwner(), item = items[selected]
-      if (session?.draft?.active) { const valid = item && engine.snapshotKey(snapshot) === engine.snapshotKey(read(session)); hide(); if (valid) session.draft.accept(item); return }
-      const suffix = session && engine.suffixFor(item, snapshot, session.term.readCommand?.())
+      if (!session || document.hidden || activeTerminal() !== session) return hide()
+      if (session.draft?.active) {
+        const valid = item && engine.snapshotKey(snapshot) === engine.snapshotKey(read(session))
+        hide()
+        if (valid) session.draft.accept(item)
+        return
+      }
+      const suffix = engine.suffixFor(item, snapshot, session.term.readCommand?.())
       hide()
       if (!suffix) return
       // Quotes close safely; the next directory suffix can concatenate outside that quote.
@@ -185,6 +291,10 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
       session?.draft?.check(event.reason)
       if (disposed || getSession()?.term !== session?.term) return
       if (session.draft?.active) {
+        if (event.reason === 'scroll' || event.reason === 'resize') {
+          if (box) position()
+          return
+        }
         if (event.reason === 'output-pending') { if (waiting || box || queuedEnter) redraw = session; hide({keepRedraw:true,keepEnter:true}) }
         if (event.reason === 'output' && redraw === session) { redraw = null; if (session.draft.phase === 'query' && activeTerminal() === session) void run() }
         return
@@ -212,13 +322,23 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
         if (dismissingList) { event.preventDefault(); return false }
         return true
       }
-      if ((items.length || waiting && event.key === 'Enter') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && ['ArrowUp','ArrowDown','Enter'].includes(event.key)) {
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+      const acceptKey = event.key === 'Enter' || event.key === 'Tab'
+      if (plain && acceptKey && (items.length || waiting)) {
         event.preventDefault()
-        if (event.key === 'Enter') { if (!event.repeat) { if (waiting) queuedEnter={session,key:engine.snapshotKey(snapshot)}; else void accept(index) } }
+        if (event.repeat) return false
+        if (items.length) void accept(index)
+        else queuedEnter = { session, key: engine.snapshotKey(snapshot) }
+        return false
+      }
+      if (plain && items.length && ['ArrowUp', 'ArrowDown', 'PageDown', 'PageUp'].includes(event.key)) {
+        event.preventDefault()
+        if (event.key === 'PageUp') select(0)
+        else if (event.key === 'PageDown') select(items.length - 1)
         else select(index + (event.key === 'ArrowUp' ? -1 : 1))
         return false
       }
-      if (!getSources()?.hasCommandRegistry && items.length && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (items.length && event.altKey && !getSources()?.hasCommandRegistry && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         // An existing list owns its explicit keys even while a session-change notification is queued.
         // A stale accept closes silently; it must never become a remote Alt+Enter submission.
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { if (currentOwner()) select(index + (event.key === 'ArrowUp' ? -1 : 1)); else hide(); event.preventDefault(); return false }
@@ -230,8 +350,16 @@ import { createRemoteCompletion, mergeSuggestions } from '@ssh/js/remoteCompleti
     const onPointer = event => { if (!box?.contains(event.target)) hide() }
     const onFocus = event => { if (!owner?.term?.el?.contains(event.target) && !box?.contains(event.target)) hide() }
     const onChange = () => hide()
-    const onSize = () => {if(currentOwner()?.draft?.active){if(box)position()}else hide()}
-    const onContextChange = () => { const session = currentOwner() || redraw; hide({keepEnter:!!session&&session===getSession()}); remote.invalidate(); if (session?.draft?.active && session.draft.phase === 'query' && activeTerminal() === session) void run() }
+    const onSize = () => {
+      if (box && currentOwner()) position()
+      else hide()
+    }
+    const onContextChange = () => {
+      const session = currentOwner() || redraw
+      hide()
+      remote.invalidate()
+      if (session?.draft?.active && session.draft.phase === 'query' && activeTerminal() === session) void run()
+    }
     document.addEventListener('pointerdown', onPointer, true)
     document.addEventListener('focusin', onFocus)
     window.addEventListener('resize', onSize)

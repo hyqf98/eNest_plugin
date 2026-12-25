@@ -1,9 +1,11 @@
 /**
  * sessions.js — 会话表、终端挂载与工作区恢复，横幅重连动作由组合根注入
  */
-import { $, api, store, dict, Term, sessions, state, toast, library, foreground, canOpenLocal, localCall, terminalWrite, terminalResize, terminalClose, profileTitle, activeSession, isQuickSurface } from './core.js'
+import { $, api, store, dict, Term, sessions, state, toast, library, foreground, canOpenLocal, localCall, terminalWrite, terminalResize, terminalClose, activeSession, isQuickSurface } from './core.js'
+import { createPaneLayout, normalizePanes, paneIds, replacePane, splitPane } from '@enest/plugin-kit/split-panes'
+import { sessionTitle } from '../services/display.js'
 import { createInlineDraft } from '../inlineDraft.js'
-import { renderSessionTabs, renderHintMeta, renderTopStatus, updateFab } from './render.js'
+import { reorderSessionTabs, renderSessionTabs, renderHintMeta, renderTopStatus, updateFab } from './render.js'
 import { renderMetrics } from './render-metrics.js'
 import { renderSftp } from './render-sftp.js'
 
@@ -24,7 +26,11 @@ export function orderPinnedTabs() {
 }
 
 export function persistWorkspace() {
-  const workspace = store.normalizeWorkspace({ tabs: [...sessions.values()], activeTabId: state.activeSessionId, layout: state.terminalLayout, splitTabs: state.splitTabs }, store.state.profiles)
+  const workspace = store.normalizeWorkspace({
+    tabs: [...sessions.values()],
+    activeTabId: state.paneFocusId || state.activeSessionId,
+    tree: state.terminalTree,
+  }, store.state.profiles)
   // Explicitly whitelist metadata: no credentials, live session IDs, output or buffers.
   store.setUi({ workspace, openProfileIds: workspace.tabs.map(tab => tab.profileId) }, true)
 }
@@ -34,20 +40,27 @@ export function restoreWorkspace() {
   if (!workspace?.tabs?.length) return
   for (const tab of workspace.tabs) sessions.set(tab.tabId, { ...createSession(tab.profileId, tab.tabId), title: tab.title, pinned: tab.pinned, status: 'disconnected', restored: true })
   state.activeSessionId = workspace.activeTabId
-  state.terminalLayout = workspace.layout
-  state.splitTabs = workspace.splitTabs
+  state.paneFocusId = workspace.activeTabId
+  state.terminalTree = workspace.tree
 }
 
 export function createSession(profileId, tabId = store.uid('sess')) {
-  return { tabId, profileId, sessionId: null, status: 'idle', error: '', buffer: '', metrics: [], metricsOn: false, metricsTimer: null, term: null, sftp: { path: '.', entries: [], error: '', selected: '' }, lastCommand: '', commandStart: 0, title: '', pinned: false }
+  // 同一主机分出多个会话时，序号跟随会话，拖动标签或关闭相邻分屏不会改名。
+  const used = new Set()
+  for (const session of sessions.values()) if (session.profileId === profileId) used.add(session.ordinal)
+  let ordinal = 1
+  while (used.has(ordinal)) ordinal++
+  return { tabId, profileId, ordinal, sessionId: null, status: 'idle', error: '', buffer: '', metrics: [], metricsOn: false, metricsTimer: null, term: null, sftp: { path: '.', entries: [], error: '', selected: '' }, lastCommand: '', commandStart: 0, title: '', pinned: false }
 }
 
-export async function openLocal(existing) {
+export async function openLocal(existing, placement) {
   if (!canOpenLocal() || !foreground()) return null
   const session = existing || { ...createSession(null), kind:'local', title:`本机 Mac${++state.localSequence > 1 ? ' · ' + state.localSequence : ''}` }
   if (session.sessionId) return session
   const sid = 'local:' + crypto.randomUUID(); session.promptToken = crypto.randomUUID().replaceAll('-','')
-  session.sessionId = sid; session.status = 'connecting'; session.error = ''; sessions.set(session.tabId,session); setActiveTab(session.tabId)
+  session.sessionId = sid; session.status = 'connecting'; session.error = ''
+  sessions.set(session.tabId, session)
+  setActiveTab(session.tabId, placement)
   const owns = () => sessions.get(session.tabId) === session && session.sessionId === sid
   let opened = false
   try {
@@ -58,11 +71,19 @@ export async function openLocal(existing) {
     const fitted = session.term.getSize(); await terminalResize(sid,fitted.cols,fitted.rows)
     if (!owns()) return null
     if (foreground() && activeSession() === session) window.dispatchEvent(new Event('ssh-activate-terminal'))
-  } catch (error) { if (!owns()) return null; if (opened) await terminalClose(sid).catch(() => {}); session.sessionId = null; session.status = 'disconnected'; session.error = '本机终端启动失败：' + api.errMessage(error); toast(session.error,'error') }
+  } catch (error) {
+    if (!owns()) return null
+    if (opened) await terminalClose(sid).catch(() => {})
+    if (!owns()) return null
+    session.sessionId = null
+    session.status = 'disconnected'
+    session.error = '本机终端启动失败：' + api.errMessage(error)
+    toast(session.error, 'error')
+  }
   renderSessionTabs(); mountActiveTerminal(); window.dispatchEvent(new Event('ssh-workspace-change')); if (foreground() && activeSession() === session) termFocus(); return session
 }
 
-export function ensureSession(profileId, forceNew) {
+export function ensureSession(profileId, forceNew, placement) {
   // 同一 profile 已有非 exited 会话时复用，避免重复 Tab
   for (const s of sessions.values()) {
     if (!forceNew && s.profileId === profileId && s.status !== 'exited') {
@@ -72,12 +93,33 @@ export function ensureSession(profileId, forceNew) {
   }
   const s = createSession(profileId)
   sessions.set(s.tabId, s)
-  setActiveTab(s.tabId)
+  setActiveTab(s.tabId, placement)
   return s
 }
 
-export function setActiveTab(tabId) {
-  activeSession()?.draft?.rememberSelection()
+function placeTab(tabId, placement) {
+  const visible = paneIds(state.terminalTree)
+  if (placement && visible.includes(placement.targetId) && placement.targetId !== tabId) {
+    state.terminalTree = splitPane(state.terminalTree, placement.targetId, tabId, placement.edge)
+  } else if (!visible.includes(tabId)) {
+    const current = visible.includes(state.paneFocusId) ? state.paneFocusId : visible[0]
+    state.terminalTree = current ? replacePane(state.terminalTree, current, tabId) : tabId
+  }
+  state.paneFocusId = tabId
+}
+
+export function setActiveTab(tabId, placement) {
+  if (!sessions.has(tabId)) return
+  if (state.activeSessionId !== tabId) {
+    activeSession()?.draft?.rememberSelection()
+    state.completionController?.hide()
+  }
+  const profileId = sessions.get(tabId).profileId
+  if (profileId && profileId !== store.state.ui.selectedProfileId) {
+    const profile = store.findProfile(profileId)
+    if (profile) store.setUi({ selectedProfileId: profileId, selectedGroupId: profile.groupId || '' })
+  }
+  if (!isQuickSurface()) placeTab(tabId, placement)
   state.activeSessionId = tabId
   queueMicrotask(() => window.dispatchEvent(new Event('ssh-workspace-change')))
   persistWorkspace()
@@ -110,41 +152,114 @@ function ensureCompletionLayer(wrap) {
   if (meta.parentElement !== parent) parent.insertBefore(meta, statusbar?.querySelector('button') || null)
 }
 
-export function setTerminalLayout(layout, tabIds) {
-  state.terminalLayout = ['horizontal', 'vertical'].includes(layout) ? layout : 'single'
-  state.splitTabs = tabIds || [...new Set([state.activeSessionId, ...sessions.keys()])].filter(Boolean).slice(0, 4)
-  persistWorkspace()
-  mountActiveTerminal()
+// 命令、拖放、右键共用同一条路径。新会话在认证开始前就占用分区，
+// 认证完成只更新该会话，用户切换或关闭后不会重排其他分区。
+export function setTerminalLayout(layout, tabIds = []) {
+  if (isQuickSurface() || !activeSession()) return
+  if (layout === 'single') {
+    state.terminalTree = state.activeSessionId
+    state.paneFocusId = state.activeSessionId
+    persistWorkspace()
+    mountActiveTerminal()
+  } else {
+    const edge = layout === 'horizontal' ? 'right' : layout === 'vertical' ? 'bottom' : layout
+    if (!['left', 'right', 'top', 'bottom'].includes(edge)) return
+    const targetId = tabIds[0] || state.activeSessionId
+    const sourceId = tabIds[1] || [...sessions.keys()].find(id => id !== targetId)
+    if (!sourceId || sourceId === targetId || !sessions.has(sourceId) || !paneIds(state.terminalTree).includes(targetId)) return
+    setActiveTab(sourceId, { targetId, edge })
+  }
+  if (foreground()) termFocus()
 }
 
 export function canMergeTerminalSplit() {
-  return ['horizontal', 'vertical'].includes($('panel-term')?.dataset.layout)
+  return !isQuickSurface() && !!state.terminalTree?.axis
+}
+
+// 关闭时只剪掉命中的叶子。收起分区时保留标签、终端和未提交的草稿。
+export function removeTerminalPane(tabId) {
+  const previous = paneIds(state.terminalTree)
+  const remaining = previous.filter(id => id !== tabId && sessions.has(id))
+  const next = remaining[Math.min(remaining.length - 1, previous.indexOf(tabId))] || remaining[0] || sessions.keys().next().value || null
+  state.terminalTree = normalizePanes(state.terminalTree, remaining) || next
+  if (state.paneFocusId === tabId || !state.paneFocusId) state.paneFocusId = next
+  if (state.activeSessionId === tabId) {
+    activeSession()?.draft?.rememberSelection()
+    state.completionController?.hide()
+    state.activeSessionId = next
+  }
+}
+
+export function hideTerminalPane(tabId) {
+  if (!canMergeTerminalSplit() || !paneIds(state.terminalTree).includes(tabId)) return
+  removeTerminalPane(tabId)
+  setActiveTab(state.activeSessionId)
+  if (foreground()) termFocus()
+}
+
+let paneLayout
+let renderedTree
+let layoutDisposed = false
+export function disposeTerminalLayout() {
+  layoutDisposed = true
+  paneLayout?.destroy()
+  paneLayout = null
+  renderedTree = null
 }
 
 export function mountActiveTerminal() {
   const panel = $('panel-term'), active = activeSession()
-  if (!panel) return
+  if (!panel || layoutDisposed) return
   const compact = isQuickSurface()
-  let ids = state.terminalLayout !== 'single' && !compact ? state.splitTabs.filter(id => sessions.has(id)) : []
-  if (active && !ids.includes(active.tabId)) {
-    if (ids.length >= 4) ids[ids.length - 1] = active.tabId
-    else ids.push(active.tabId)
+  if (!compact && active && state.paneFocusId !== active.tabId) {
+    // 从小窗回来时，优先恢复原来的多窗布局。小窗选中的标签已在其中则继续聚焦它。
+    if (canMergeTerminalSplit() && !paneIds(state.terminalTree).includes(active.tabId) && sessions.has(state.paneFocusId)) {
+      setActiveTab(state.paneFocusId)
+      return
+    }
+    placeTab(active.tabId)
+    persistWorkspace()
   }
-  if (!ids.length && active) ids = [active.tabId]
-  if (!compact && state.terminalLayout !== 'single' && JSON.stringify(ids) !== JSON.stringify(state.splitTabs)) { state.splitTabs = ids; persistWorkspace() }
-  panel.dataset.layout = active && ids.length > 1 ? state.terminalLayout : 'single'
-  const tabs = $('session-tabs'), merge = tabs?.querySelector('[data-terminal-command="unsplit"]')
-  if (merge) {
-    const hide = !canMergeTerminalSplit(), restoreFocus = hide && document.activeElement === merge
-    merge.hidden = hide
-    if (restoreFocus) tabs.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })
+  const tree = active ? (compact ? active.tabId : state.terminalTree) : null
+  const layoutTree = compact ? null : tree
+  const ids = paneIds(tree)
+  const nodes = new Map()
+  const tabs = $('session-tabs')
+  paneLayout ??= createPaneLayout({
+    host: panel, tabBar: tabs, tabSelector: '[data-tab]', getTabId: tab => tab.dataset.tab,
+    paneHandle: '.wb-terminal-title',
+    onSplitSelf(id, edge) {
+      if (isQuickSurface() || !sessions.has(id)) return
+      if (state.activeSessionId !== id) setActiveTab(id)
+      window.SshWorkbenchBridge?.chooseTerminalSplit?.(edge)
+    },
+    onReorder: reorderSessionTabs,
+    minWidth: 206, minHeight: 116,
+    onDrop: (from, target, edge) => setTerminalLayout(edge, [target, from]),
+    onResizeEnd(next) {
+      if (isQuickSurface()) return
+      state.terminalTree = normalizePanes(next, sessions.keys())
+      persistWorkspace()
+    },
+  })
+  panel.dataset.layout = tree?.axis || 'single'
+  const split = tabs?.querySelector('[data-pane-menu]')
+  if (split) split.hidden = compact
+  // 原始占位节点承载空态与补全层。终端只隐藏，关闭标签后才移除对应节点。
+  const empty = panel.querySelector(':scope > .term-wrap:not([data-term-wrapper])')
+  empty.hidden = !!active
+  empty.id = active ? '' : 'term-wrap'
+  const wrappers = new Map()
+  const visible = new Set(ids)
+  for (const node of panel.querySelectorAll(':scope > [data-term-wrapper]')) {
+    const id = node.dataset.termWrapper
+    wrappers.set(id, node)
+    node.hidden = !visible.has(id)
+    if (id !== state.activeSessionId) {
+      node.removeAttribute('id')
+      node.classList.remove('active-terminal')
+    }
   }
-  if (!active) {
-    panel.innerHTML = '<div class="term-wrap" id="term-wrap"><div class="term-empty pk-empty-state"><strong class="pk-empty-title">暂无终端会话</strong></div></div>'
-    ensureCompletionLayer($('term-wrap')); return
-  }
-  // Keep terminal instances and DOM alive; only move their wrapper when splitting.
-  const wrappers = new Map([...panel.querySelectorAll('[data-term-wrapper]')].map(el => [el.dataset.termWrapper, el]))
   for (const id of ids) {
     const session = sessions.get(id)
     let wrap = wrappers.get(id)
@@ -154,7 +269,8 @@ export function mountActiveTerminal() {
       const host = document.createElement('div'); host.className = 'term-host'
       const banner = document.createElement('div'); banner.className = 'term-banner'
       wrap.append(title, banner, host)
-      panel.insertBefore(wrap,panel.children[ids.indexOf(id)] || null)
+      panel.append(wrap)
+      title.addEventListener('click', () => { if (activeSession() === session) termFocus() })
       wrap.addEventListener('pointerdown', () => { if (state.activeSessionId !== id) setActiveTab(id) }, true)
       wrap.addEventListener('focusin', () => { if (state.activeSessionId !== id) setActiveTab(id) })
       if (!session.term) {
@@ -165,30 +281,43 @@ export function mountActiveTerminal() {
           onCommandState(event) { getCompletion().terminalState(session, event) },
           onResize(cols, rows) { session.draft?.position(); if (session.status === 'connected' && session.sessionId) void terminalResize(session.sessionId, cols, rows).catch(() => {}) },
           onSelection(text) { if (text && store.state.ui.selectCopy) void api.copyText(text).catch(() => {}) },
-          onSelectionState() { if (state.activeSessionId === id) window.dispatchEvent(new Event('ssh-selection-change')) },
         })
-        if (session.term.kind === 'xterm') session.draft = createInlineDraft(session,{ current:activeSession, foreground, suggest:() => getCompletion().run(), keys:(event,target) => getCompletion().keydown(event,target), hide:() => state.completionController?.hide(), refresh:renderHintMeta, confirm:allowCommand, intercept:(...args)=>window.SshWorkbenchBridge?.fileIntent?.(...args), preferFile:(line,target)=>!state.completionController?.hasSelection()&&window.SshWorkbenchBridge?.matchFile?.(line,target), write:terminalWrite, remember:recordCommand, warn:message => toast(message,'warn') })
+        if (session.term.kind === 'xterm') session.draft = createInlineDraft(session,{ current:activeSession, foreground, grammar: name => library.grammar(session.target, name)[0], suggest:() => getCompletion().run(), keys:(event,target) => getCompletion().keydown(event,target), hide:() => state.completionController?.hide(), refresh:renderHintMeta, confirm:allowCommand, intercept:(...args)=>window.SshWorkbenchBridge?.fileIntent?.(...args), preferFile:(line,target)=>!state.completionController?.hasSelection()&&window.SshWorkbenchBridge?.matchFile?.(line,target), write:terminalWrite, remember:recordCommand, warn:message => toast(message,'warn') })
         if (session.buffer) session.term.write(session.buffer)
       } else host.replaceWith(session.term.el)
     }
-    wrap.id = id === state.activeSessionId ? 'term-wrap' : ''
+    nodes.set(id, wrap)
+    if (id === state.activeSessionId) wrap.id = 'term-wrap'
     wrap.classList.toggle('active-terminal', id === state.activeSessionId)
     const title = wrap.querySelector('.wb-terminal-title')
-    title.textContent = session.title || profileTitle(store.findProfile(session.profileId) || { name: session.profileId })
+    title.textContent = sessionTitle(session, store.findProfile(session.profileId))
     const banner = wrap.querySelector('.term-banner')
-    banner.classList.toggle('show', !!session.error || !session.sessionId && session.status !== 'connecting')
-    banner.replaceChildren()
-    if (session.error || !session.sessionId && session.status !== 'connecting') {
-      const text = document.createElement('span'); text.textContent = session.error || (session.restored ? '已恢复标签 · 当前未连接，点击连接继续' : '尚未连接')
-      const reconnect = document.createElement('button'); reconnect.className = 'btn sm'; reconnect.textContent = '连接'; reconnect.onclick = () => { setActiveTab(id); void sessionActions.connectActive(true) }
-      banner.append(text, reconnect)
+    const show = !!session.error || (!session.sessionId && session.status !== 'connecting')
+    banner.classList.toggle('show', show)
+    // 激活另一个分区的 pointerdown 可能来自「连接」，保持该按钮直到 click 完成。
+    if (show) {
+      if (!banner.firstChild) {
+        const text = document.createElement('span')
+        const reconnect = document.createElement('button')
+        reconnect.className = 'btn sm'
+        reconnect.textContent = '连接'
+        reconnect.onclick = () => {
+          if (sessions.get(id) !== session) return
+          setActiveTab(id)
+          void sessionActions.connectActive(true)
+        }
+        banner.append(text, reconnect)
+      }
+      banner.firstChild.textContent = session.error || (session.restored ? '会话已恢复，尚未连接' : '尚未连接')
     }
-    if (panel.children[ids.indexOf(id)] !== wrap) panel.insertBefore(wrap,panel.children[ids.indexOf(id)] || null)
   }
-  for (const child of [...panel.children]) if (!ids.includes(child.dataset.termWrapper)) child.remove()
-  const wrap = [...panel.children].find(x => x.dataset.termWrapper === state.activeSessionId)
-  ensureCompletionLayer(wrap)
-  requestAnimationFrame(() => { for (const id of ids) sessions.get(id)?.term?.fit?.() })
+  ensureCompletionLayer(nodes.get(state.activeSessionId) || empty)
+  for (const [id, node] of wrappers) if (!sessions.has(id)) node.remove()
+  // 两种终端都观察容器尺寸。切换焦点和异步连接回执只更新标题，避免打断分隔线拖动。
+  if (layoutTree !== renderedTree) {
+    paneLayout.render(layoutTree, nodes)
+    renderedTree = layoutTree
+  }
 }
 
 export async function sendInput(data) {
@@ -222,6 +351,7 @@ export async function sendInput(data) {
 
 export function termFocus() {
   const s = activeSession()
+  if (canMergeTerminalSplit()) s?.term?.el?.closest('[data-term-wrapper]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   if (s?.draft?.active) s.draft.focus(); else s?.term?.focus()
 }
 

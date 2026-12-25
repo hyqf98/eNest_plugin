@@ -1,7 +1,4 @@
-/* server-overview.css — SSH 入口首页：横幅 / 服务器卡片网格 / 最近连接。
-   每台已保存服务器一张卡：彩色图标块 + 三个环形进度（CPU / 内存 / 磁盘）+ 底部 GPU / 网络 / 运行时长，
-   右上角一枚开关单独控制这台的实时性能。颜色只在图标块、环境标签和状态点上出现，数字和文字保持中性。 */
-
+/* 服务器总览。按连接顺序逐行显示，采样到达时在原位展开该行的资源读数。 */
 .sov {
   display: flex;
   flex-direction: column;
@@ -39,118 +36,95 @@
   --ring-cpu: #3ea8e8; --ring-mem: #8b6cf6; --ring-disk: #f0a03a;
 }
 
-/* ── 横幅 ─────────────────────────────────────────────────── */
+/* 标题和操作并排，状态统计与告警独占整行。 */
 .sov-hero {
-  position: relative;
-  flex: none;
   display: flex;
   align-items: center;
-  gap: 18px;
-  margin: 14px 16px 6px;
-  padding: 18px 22px 18px 20px;
-  border: 1px solid var(--ssh-glass-border, var(--wb-rule, var(--border)));
-  border-radius: 20px;
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--ssh-ambient-a) 22%, transparent) 0%, transparent 46%),
-    linear-gradient(300deg, color-mix(in srgb, var(--ssh-ambient-b) 24%, transparent) 0%, transparent 52%),
-    color-mix(in srgb, var(--surface, #ffffff) 38%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
-  overflow: hidden;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 8px 12px;
+  padding: 14px 16px 10px;
+  max-height: 45%;
+  overflow-y: auto;
 }
-.sov-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.sov-greeting { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; color: var(--text); }
-.sov-lead { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sov-lead strong { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-.sov-summary { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
-.sov-stat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.sov-stat strong { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
-.sov-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.sov-hero h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 auto 0 0; font-size: 17px; color: var(--text); }
+.sov-hero-total { font-size: 13px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sov-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sov-hero-actions .wb-icon-action {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: transparent;
+  cursor: pointer;
+}
+.sov-hero-actions .wb-icon-action:hover { background: var(--ssh-row-hover); color: var(--text); }
+.sov-summary { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-2); }
+.sov-summary:empty { display: none; }
+.sov-stat { display: inline-flex; align-items: center; gap: 6px; }
+.sov-stat strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.sov-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .sov-dot[data-level='warn'] { background: var(--warn); }
 .sov-dot[data-level='danger'] { background: var(--danger); }
 .sov-dot[data-level='off'] { background: var(--text-3); }
-.sov-stat[data-level='danger'] strong, .sov-stat[data-level='warn'] strong { color: var(--danger); }
-.sov-hero-total {
-  flex: none;
-  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
-  padding: 0 6px 0 18px;
-  font: 700 40px/1 var(--ssh-glass-mono, var(--mono));
-  letter-spacing: -.04em;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.sov-lead {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--danger) 78%, var(--text));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.sov-hero-total small { margin-top: 6px; font: 600 12px/1 var(--font); letter-spacing: 0; color: var(--text-3); }
-.sov-hero-actions { flex: none; display: flex; align-items: center; gap: 8px; padding-left: 18px; border-left: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
-.sov-hero-actions .wb-icon-action { color: var(--text-3); }
 
-/* ── 卡片网格 ─────────────────────────────────────────────── */
+/* 短列表紧贴最近连接，长列表在标题和最近连接之间滚动。 */
 .sov-scroller {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 12px 16px 16px;
+  padding: 4px 16px 12px;
 }
 .sov-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(318px, 1fr));
-  gap: 12px;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 .sov-list[hidden] { display: none; }
-
 .sov-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
-  padding: 14px 14px 12px;
-  border: 1px solid var(--ssh-glass-border, var(--wb-rule, var(--border)));
-  border-radius: 18px;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 46%),
-    var(--ssh-glass-2, var(--surface));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 62%, transparent);
-  outline: none;
+  padding: 12px 14px;
+  border: 1px solid var(--ssh-line);
+  border-radius: 12px;
+  background: var(--ssh-glass-1);
   content-visibility: auto;
-  contain-intrinsic-size: auto 262px;
-  transition: transform 200ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms ease, border-color 200ms ease;
-  animation: sovCardIn 360ms cubic-bezier(.2,.8,.2,1) both;
+  contain-intrinsic-size: auto 42px;
+  transition: border-color var(--wb-feedback), background-color var(--wb-feedback);
 }
+.sov-card.is-live { contain-intrinsic-size: auto 208px; }
 .sov-card[hidden] { display: none; }
-.sov-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tint) 36%, var(--ssh-glass-border, var(--border))); box-shadow: 0 10px 28px color-mix(in srgb, var(--text) 9%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent); }
-.sov-card:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: -2px; }
-/* 六张卡错峰进场：每张比前一张晚 40ms */
-.sov-card:nth-child(2) { animation-delay: 40ms; }
-.sov-card:nth-child(3) { animation-delay: 80ms; }
-.sov-card:nth-child(4) { animation-delay: 120ms; }
-.sov-card:nth-child(5) { animation-delay: 160ms; }
-.sov-card:nth-child(6) { animation-delay: 200ms; }
-.sov-card:nth-child(n+7) { animation-delay: 240ms; }
-@keyframes sovCardIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.sov-card:hover { border-color: var(--ssh-line-strong); background-color: var(--ssh-glass-2); }
+.sov-card:focus-visible { outline: 2px solid var(--ssh-focus); outline-offset: -2px; }
 
-/* 卡头：彩色图标块 / 名称 + 地址 / 监控开关 */
-.sov-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+/* 连接标识和当前状态共用一行。 */
+.sov-card-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .sov-mark {
   flex: none;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border-radius: 14px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
   color: var(--tint-ink);
-  background: linear-gradient(145deg, color-mix(in srgb, #ffffff 55%, transparent), transparent 52%), var(--tint-soft);
-  border: 1px solid color-mix(in srgb, var(--tint) 34%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent), 0 6px 16px color-mix(in srgb, var(--tint) 16%, transparent);
+  background: var(--tint-soft);
 }
-.sov-mark svg { display: block; }
-/* 在线时图标块右上角一枚呼吸的光点，一眼看出哪几台正在采集 */
-.sov-mark::after { content: ''; position: absolute; width: 8px; height: 8px; margin: 3px 0 0 33px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); opacity: 0; }
-.sov-card.is-live .sov-mark::after { opacity: 1; animation: sovLive 2.2s ease-out infinite; }
-.sov-card:has([data-level='danger']).is-live .sov-mark::after { background: var(--danger); animation-name: sovLiveDanger; }
-.sov-card:has([data-level='warn']):not(:has([data-level='danger'])).is-live .sov-mark::after { background: var(--warn); animation-name: sovLiveWarn; }
-@keyframes sovLive { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-@keyframes sovLiveDanger { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-@keyframes sovLiveWarn { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .sov-identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-top: 2px; }
 .sov-name-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .sov-name { font-size: 14.5px; font-weight: 650; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -178,8 +152,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  margin-top: 2px;
+  height: 28px;
+  margin-top: 0;
   padding: 0 9px 0 8px;
   border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
   border-radius: 999px;
@@ -201,11 +175,36 @@
 .sov-card[data-state='manual'] .sov-monitor { border-color: var(--ssh-line, var(--wb-rule, var(--border))); background: transparent; color: var(--text-3); }
 .sov-card[data-state='manual'] .sov-monitor-dot { background: var(--warn); }
 
-/* 三个环形进度 */
-.sov-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 0 0; }
-.sov-ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 4px 2px 6px; border-radius: 12px; transition: background 160ms ease; }
-.sov-ring:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.sov-ring svg { width: 64px; height: 64px; display: block; }
+.sov-card:not(.is-live) :is(.sov-rings, .sov-foot, .sov-volumes), .sov-volumes:empty { display: none; }
+.sov-card:not(.is-live) .sov-monitor { color: var(--text-2); background: var(--ssh-row-hover); border-color: transparent; }
+.sov-card:is(.is-failed, .is-stale) .sov-monitor-dot { background: var(--danger); }
+/* 数字落在环内，标签和容量对齐在右侧。 */
+.sov-rings {
+  --diameter: clamp(58px, 9cqi, 72px);
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.sov-ring {
+  display: grid;
+  grid-template-columns: var(--diameter) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  gap: 3px 8px;
+}
+.sov-ring svg, .sov-ring-value { grid-area: 1 / 1 / -1 / 2; justify-self: center; }
+.sov-ring-label, .sov-ring-detail {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.sov-ring-label { align-self: end; font-size: 13px; font-weight: 600; color: var(--text); }
+.sov-ring-detail { align-self: start; }
+.sov-ring svg { width: var(--diameter); height: var(--diameter); display: block; }
 .sov-ring-track { fill: none; stroke: color-mix(in srgb, var(--text) 8%, transparent); stroke-width: 5; }
 .sov-ring[data-metric='cpu'] .sov-ring-fill { stroke: var(--ring-cpu); }
 .sov-ring[data-metric='memory'] .sov-ring-fill { stroke: var(--ring-mem); }
@@ -219,21 +218,14 @@
   /* 从 12 点方向顺时针画 */
   transform: rotate(-90deg);
   transform-origin: 24px 24px;
-  transition: stroke-dashoffset 600ms cubic-bezier(.2,.8,.2,1), stroke 240ms ease;
+  transition: stroke-dashoffset var(--wb-feedback), stroke var(--wb-feedback);
 }
 .sov-ring-value {
-  position: absolute;
-  top: 4px;
-  left: 0; right: 0;
-  height: 64px;
-  display: grid; place-items: center;
-  font: 700 16px/1 var(--ssh-glass-mono, var(--mono));
-  letter-spacing: -.02em;
+  font: 600 clamp(12px, 1.6cqi, 16px)/1 var(--ssh-glass-mono);
+  letter-spacing: -.03em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  transition: color 240ms ease;
 }
-.sov-ring-label { font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .02em; }
 .sov-ring[data-level='warn'] .sov-ring-fill { stroke: var(--warn); }
 .sov-ring[data-level='danger'] .sov-ring-fill { stroke: var(--danger); }
 .sov-ring[data-level='warn'] .sov-ring-value { color: var(--warn); }
@@ -241,22 +233,44 @@
 .sov-ring.is-empty .sov-ring-fill { stroke-dashoffset: 119.38; }
 .sov-ring.is-empty .sov-ring-value { color: var(--text-3); font-weight: 500; }
 
-/* 底部一行：GPU / 网络 / 运行时长 */
-.sov-foot { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
-.sov-foot-item { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 5px; color: var(--text-3); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sov-foot-item b { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+/* 挂载点和占用率对齐，窄窗时把容量和占用条拆到两行。 */
+.sov-volumes { display: grid; gap: 8px; }
+.sov-volume {
+  display: grid;
+  grid-template-columns: minmax(72px, 20%) 140px minmax(0, 1fr) 50px;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sov-volume strong { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sov-volume strong:last-child { text-align: right; color: var(--volume-ink, var(--text)); }
+.sov-volume i { height: 6px; border-radius: 4px; overflow: hidden; background: var(--ssh-line); }
+.sov-volume b { display: block; height: 100%; background: var(--volume-ink, var(--ring-disk)); }
+.sov-volume[data-level='warn'] { --volume-ink: var(--warn); }
+.sov-volume[data-level='danger'] { --volume-ink: var(--danger); }
+.sov-foot {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--ssh-line);
+  font-variant-numeric: tabular-nums;
+}
+.sov-foot dt { font-size: 11px; color: var(--text-2); }
+.sov-foot dd { margin: 3px 0 0; font-size: 14px; font-weight: 600; color: var(--text); }
 .sov-icon { width: 14px; height: 14px; flex: none; opacity: .8; }
 
-.sov-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; }
-/* 「打开终端」撑满剩余宽度，同一行卡片的按钮才等宽 */
-.sov-actions .sov-btn[data-act='terminal'] { flex: 1; justify-content: center; }
+.sov-actions { display: flex; align-items: center; gap: 6px; }
 .sov-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 30px;
   padding: 4px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
   background: color-mix(in srgb, var(--surface) 48%, transparent);
   color: var(--text-2);
@@ -273,42 +287,14 @@
 .sov-btn:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
 .sov-btn[hidden] { display: none; }
 .sov-btn .sov-icon { width: 15px; height: 15px; }
-/* 主操作钮不实心：宿主把 --accent 注入成近黑色，实心一块在玻璃上就是黑块。
-   改成「品牌墨色字 + 浅蓝玻璃底 + 细描边」，和中间件插件的主按钮同一套 */
-.sov-btn-primary {
-  color: var(--ssh-brand-ink);
-  border-color: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
-  background: color-mix(in srgb, var(--ssh-brand) 18%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 45%, transparent), 0 2px 8px color-mix(in srgb, var(--ssh-brand) 14%, transparent);
-  font-weight: var(--ssh-weight-semibold, 600);
-}
-.sov-btn-primary:hover {
-  color: var(--ssh-brand-ink);
-  background: color-mix(in srgb, var(--ssh-brand) 26%, transparent);
-  border-color: color-mix(in srgb, var(--ssh-brand) 42%, transparent);
-}
-.sov-btn[data-act='signin'] { color: var(--tint-ink); border-color: color-mix(in srgb, var(--tint) 32%, transparent); background: var(--tint-soft); }
-.sov-btn[data-act='signin']:hover { background: color-mix(in srgb, var(--tint) 20%, transparent); color: var(--tint-ink); }
-
-
-.sov-note {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 11.5px;
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* 始终占一行高度：有说明的卡（待登录 / 失败）和没说明的卡底边才齐 */
-  min-height: 1.4em;
-  visibility: hidden;
-}
-.sov-card.has-note .sov-note { visibility: visible; }
+.sov-btn-primary { color: #fff; border-color: transparent; background: var(--ssh-brand); }
+.sov-btn-primary:hover { color: #fff; border-color: transparent; background: color-mix(in srgb, var(--ssh-brand) 90%, black); }
+.sov-actions .sov-btn-primary { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); }
+.sov-actions .sov-btn-primary:hover { background: color-mix(in srgb, var(--ssh-brand) 17%, transparent); }
+.sov-note { max-width: 36%; margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+.sov-note:empty { display: none; }
 .sov-card.is-failed .sov-note { color: var(--danger); }
 .sov-card.is-stale .sov-note { color: var(--warn); }
-.sov-card[data-state='manual'] .sov-note { color: var(--text-3); }
-.sov-card[data-state='off'] .sov-note { color: var(--text-3); }
-.sov-card.is-off .sov-rings, .sov-card.is-off .sov-foot { opacity: .55; }
 
 .sov-sentinel { grid-column: 1 / -1; padding: 10px 0 4px; text-align: center; color: var(--text-3); font-size: 12px; }
 .sov-sentinel:empty { display: none; }
@@ -323,7 +309,7 @@
   border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
 }
 .sov-recent[hidden] { display: none; }
-.sov-recent-title { flex: none; font-size: 12px; font-weight: 650; color: var(--text-3); letter-spacing: .02em; }
+.sov-recent-title { flex: none; font-size: 12px; font-weight: 650; color: var(--text-2); letter-spacing: .02em; }
 .sov-recent-list { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .sov-recent-list[hidden] { display: none; }
 .sov-recent-list::-webkit-scrollbar { display: none; }
@@ -345,34 +331,39 @@
   white-space: nowrap;
   transition: background 150ms ease, border-color 150ms ease, transform 160ms cubic-bezier(.2,.8,.2,1);
 }
-.sov-chip:hover { background: var(--ssh-glass-strong, var(--surface)); border-color: color-mix(in srgb, var(--tint) 40%, transparent); transform: translateY(-1px); }
+.sov-chip:hover { background: var(--ssh-glass-strong, var(--surface)); border-color: color-mix(in srgb, var(--ssh-brand) 40%, transparent);  }
 .sov-chip:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
 .sov-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
 .sov-chip small { font-size: 11px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
 
-/* Layout change must not read as motion, and no motion at all when the user asks for less. */
-@media (prefers-reduced-motion: reduce) {
-  .sov *, .sov *::before, .sov *::after { animation: none !important; transition-duration: 0s !important; }
+@container sov (max-width: 680px) {
+  .sov-card-head { flex-wrap: wrap; }
+  .sov-note { order: 1; flex-basis: 100%; max-width: none; }
+  .sov-ring { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; }
+  .sov-ring svg, .sov-ring-value { grid-area: 1 / 1; }
+  .sov-ring-label, .sov-ring-detail { max-width: 100%; }
 }
-:root[data-anim='low'] .sov *, :root[data-anim='low'] .sov *::before, :root[data-anim='low'] .sov *::after { animation: none !important; transition-duration: 0s !important; }
-
-/* ── 主区变窄时（侧栏展开 + 右栏打开 + 窗口本身窄，三种情况都算） ── */
-@container sov (max-width: 720px) {
-  .sov-hero { flex-wrap: wrap; gap: 12px 14px; margin: 10px 10px 4px; padding: 14px 16px; }
-  .sov-hero-copy { flex-basis: 100%; }
-  .sov-hero-total { display: none; }
-  .sov-summary { margin-top: 2px; }
-  .sov-hero-actions { width: 100%; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--ssh-line, var(--wb-rule, var(--border))); }
-  .sov-scroller { padding: 10px 10px 12px; }
-  .sov-recent { padding: 8px 14px 10px; }
+@container sov (max-width: 510px) {
+  .sov-identity { min-width: 140px; }
+  .sov-actions { order: 2; margin-left: auto; }
+  .sov-note { flex: 1 1 110px; }
+  .sov-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sov-volume { grid-template-columns: minmax(0, 1fr) auto 46px; gap: 5px; }
+  .sov-volume i { grid-column: 1 / -1; grid-row: 2; }
+  .sov-ring-detail { white-space: normal; text-align: center; }
+  .sov-rings { align-items: start; }
+}
+@container sov (max-width: 480px) {
+  .sov-hero { padding: 10px; }
+  .sov-scroller { padding: 0 10px 10px; }
+  .sov-card { padding: 10px; }
+  .sov-recent { padding: 8px 10px; }
   .sov-recent-title { display: none; }
 }
-@container sov (max-width: 640px) {
-  .sov-list { grid-template-columns: minmax(0, 1fr); }
-  /* 单列时卡片很宽，三个环不要摊开：限宽居中 */
-  .sov-rings { max-width: 360px; margin: 0 auto; width: 100%; }
-}
-@container sov (min-width: 721px) and (max-width: 900px) {
-  .sov-greeting { font-size: 21px; }
-  .sov-hero-total { font-size: 32px; }
+@container sov (max-width: 300px) {
+  .sov-mark, .sov-env { display: none; }
+  .sov-identity { min-width: 85px; }
+  .sov-rings { --diameter: 22cqi; }
+  .sov-foot dd { font-size: 12px; }
+  .sov-actions { flex-wrap: wrap; }
 }

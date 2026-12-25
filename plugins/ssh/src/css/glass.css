@@ -1,10 +1,4 @@
-/*
- * glass.css — SSH 工作台苹果玻璃拟态外观层。
- * 与 database 插件 redesign.css 同一套设计语言：左侧工具轨 + 连接列 + 主区玻璃卡片，
- * 画布铺环境光渐变，卡片半透明加背景模糊，输入控件用半透明白底和柔光环。
- * 本文件只做聚合：各分片按级联顺序排列，顺序不可调换。
- * 级联约束：整层在业务样式、plugin-kit、pk-ui.css 之后加载，纸面主题（paper-theme.css）之前。
- */
+/* 远程终端工作台的布局与交互，按依赖顺序加载于基础样式和纸面主题之间。 */
 @import './glass/tokens.css';
 @import './glass/shell.css';
 @import './glass/navigation.css';

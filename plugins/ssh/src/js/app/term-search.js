@@ -7,14 +7,17 @@
 import { $, toast, activeSession } from './core.js'
 import { termFocus } from './sessions.js'
 
-export const termSearch = { el: null, input: null, info: null, visible: false }
+export const termSearch = { el: null, input: null, info: null, owner: null, visible: false }
 let searchCountTimer = null
 
 /** 惰性创建搜索浮层 DOM（class 沿用 term-search 命名风格） */
 export function ensureTermSearchEl() {
-  if (termSearch.el && document.body.contains(termSearch.el)) return termSearch.el
   const wrap = $('term-wrap')
   if (!wrap) return null
+  if (termSearch.el) {
+    if (termSearch.el.parentElement !== wrap) wrap.append(termSearch.el)
+    return termSearch.el
+  }
   const el = document.createElement('div')
   el.className = 'term-search'
   el.hidden = true
@@ -34,8 +37,10 @@ export function ensureTermSearchEl() {
     else if (act === 'next') runTermSearch('next')
     else if (act === 'close') closeTermSearch()
   }
-  termSearch.input.addEventListener('input', () => runTermSearch('next'))
+  termSearch.input.addEventListener('input', event => { if (!event.isComposing) runTermSearch('input') })
+  termSearch.input.addEventListener('compositionend', () => runTermSearch('input'))
   termSearch.input.addEventListener('keydown', (ev) => {
+    if (ev.isComposing) return
     if (ev.key === 'Enter') {
       ev.preventDefault()
       runTermSearch(ev.shiftKey ? 'prev' : 'next')
@@ -45,8 +50,10 @@ export function ensureTermSearchEl() {
       closeTermSearch()
     }
   })
-  // 「当前/总数」计数：addon 加载后每次 find 都会回调 { resultIndex, resultCount }
-  applySearchCountHook()
+  // 搜索只属于打开它的终端。焦点切到其他分屏时撤下旧标记，不抢回输入焦点。
+  window.addEventListener('ssh-workspace-change', () => {
+    if (termSearch.visible && termSearch.owner !== activeSession()) closeTermSearch(false)
+  })
   return el
 }
 
@@ -55,7 +62,7 @@ export function applySearchCountHook() {
   const s = activeSession()
   if (!s?.term?.setOnSearchResults) return
   s.term.setOnSearchResults((r) => {
-    if (!termSearch.visible || !termSearch.info) return
+    if (!termSearch.visible || termSearch.owner !== s || !termSearch.info) return
     clearTimeout(searchCountTimer)
     const count = r && r.resultCount
     if (!count) {
@@ -75,22 +82,26 @@ export function openTermSearch() {
   }
   const el = ensureTermSearchEl()
   if (!el) return
+  if (termSearch.owner && termSearch.owner !== s) closeTermSearch(false)
+  termSearch.owner = s
   applySearchCountHook()
   el.hidden = false
   termSearch.visible = true
   const q = termSearch.input.value
   if (q) runTermSearch('next')
   else termSearch.info.textContent = s.term.hasSearch?.() ? '' : '基础模式'
-  setTimeout(() => termSearch.input?.focus(), 20)
+  termSearch.input.focus({ preventScroll: true })
+  termSearch.input.select()
 }
 
-export function closeTermSearch() {
-  const s = activeSession()
-  if (s?.term?.clearSearch) s.term.clearSearch()
+export function closeTermSearch(restoreFocus = true) {
+  termSearch.owner?.term?.setOnSearchResults?.(null)
+  termSearch.owner?.term?.clearSearch?.()
+  termSearch.owner = null
   if (termSearch.el) termSearch.el.hidden = true
   termSearch.visible = false
   clearTimeout(searchCountTimer)
-  termFocus()
+  if (restoreFocus) termFocus()
 }
 
 /** 「当前/总数」计数看门狗：回调未在窗口内到达则降级为方向箭头，避免停在「…」 */
@@ -104,31 +115,18 @@ function armSearchCountWatchdog(dir) {
 }
 
 export function runTermSearch(dir) {
-  const s = activeSession()
-  const q = (termSearch.input?.value || '').trim()
-  if (!s?.term || !q) {
-    if (termSearch.info) termSearch.info.textContent = ''
+  const s = termSearch.owner
+  if (!s?.term || s !== activeSession()) return
+  clearTimeout(searchCountTimer)
+  const q = termSearch.input.value
+  if (!q) {
+    s.term.clearSearch?.()
+    termSearch.info.textContent = ''
     return
   }
-  const res =
-    dir === 'prev'
-      ? s.term.searchPrev(q, { caseSensitive: false })
-      : s.term.search(q, { caseSensitive: false })
-  if (termSearch.info) {
-    // 命中时优先显示「当前/总数」：addon 模式由 onDidChangeResults 异步刷新（350ms 看门狗降级）；
-    // 降级模式（无 addon）由 term.js 的 fallbackReport 在 search() 内同步上报计数
-    if (res && res.ok) {
-      if (s.term.hasSearch?.()) {
-        termSearch.info.textContent = '…'
-        armSearchCountWatchdog(dir)
-      } else if (typeof s.term.setOnSearchResults === 'function') {
-        applySearchCountHook() // 确保 fallback 计数回调已挂到当前会话
-        termSearch.info.textContent = dir === 'prev' ? '↑' : '↓'
-      } else {
-        termSearch.info.textContent = dir === 'prev' ? '↑' : '↓'
-      }
-    } else {
-      termSearch.info.textContent = '无匹配'
-    }
-  }
+  // 先写等待态。搜索扩展也可能同步回报计数，不能在返回后覆盖读数。
+  termSearch.info.textContent = '…'
+  const result = dir === 'prev' ? s.term.searchPrev(q) : s.term.search(q, { incremental: dir === 'input' })
+  if (!result?.ok) termSearch.info.textContent = '无匹配'
+  else if (termSearch.info.textContent === '…') armSearchCountWatchdog(dir)
 }

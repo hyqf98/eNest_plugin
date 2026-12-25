@@ -42,6 +42,12 @@ export function profileTitle(p) {
   return p.name || p.username + '@' + p.host
 }
 
+export function sessionTitle(session, profile) {
+  if (session.title) return session.title
+  const name = profile ? profileTitle(profile) : session.profileId || '终端'
+  return session.ordinal > 1 ? `${name} · ${session.ordinal}` : name
+}
+
 export function escapeHtml(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')

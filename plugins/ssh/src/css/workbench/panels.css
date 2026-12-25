@@ -20,19 +20,48 @@
   border-right: 0;
   box-shadow: none;
 }
-:root[data-launch-mode=quick] .wb-resource-strip { min-height: 38px; }
-:root[data-launch-mode=quick] .wb-resource-strip > button { font-size: calc(var(--ssh-ui-size) * 0.769231); padding: 4px 5px; gap: 5px; }
-:root[data-launch-mode=quick] .wb-resource-strip > button:nth-of-type(3) { display: none; }
 :root[data-launch-mode=quick] .wb-editor-pane { inset: 0; }
 :root[data-launch-mode=quick] .wb-tool-tabs button { padding: 5px 7px; }
 @media (prefers-reduced-motion: reduce) { :root *,:root *::before,:root *::after { transition-duration: 0s !important; animation-duration: 0s !important; } }
 :root[data-anim=low] * { transition-duration: 0s !important; }
-#panel-term[data-layout="horizontal"] { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1px; background: var(--border-strong); }
-#panel-term[data-layout="vertical"] { display: grid; grid-auto-rows: minmax(0,1fr); gap: 1px; background: var(--border-strong); }
-#panel-term .term-wrap { min-width: 0; min-height: 0; background: var(--surface); }
-.wb-terminal-title { display: none; flex-shrink: 0; padding: 5px 10px; font-size: calc(var(--ssh-ui-size) * 0.769231); color: var(--text-3); background: var(--surface-2); border-bottom: 1px solid var(--border); }
-#panel-term:not([data-layout="single"]) .wb-terminal-title { display: block; }
-#panel-term .active-terminal .wb-terminal-title { color: var(--ok); border-bottom-color: var(--ok); }
+/* 单窗继续用原网格，分屏树由共享布局在面板内部定位。标题与终端输入区互不覆盖。 */
+#panel-term { position: relative; }
+#panel-term .term-wrap { min-width: 0; min-height: 0; background: var(--term-bg, var(--surface)); }
+#panel-term .term-wrap[hidden] { display: none; }
+.wb-terminal-title { display: none; }
+#panel-term.wb-panes-active { --pane-title-height: 28px; }
+#panel-term.wb-panes-active .wb-terminal-title {
+  user-select: none;
+  touch-action: none;
+  display: block;
+  height: var(--pane-title-height);
+  line-height: calc(var(--pane-title-height) - 1px);
+  padding: 0 10px;
+  font-size: max(11px, calc(var(--ssh-ui-size) * .9));
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background-color var(--wb-feedback), color var(--wb-feedback);
+}
+#panel-term.wb-panes-active .wb-terminal-title:hover { background: var(--ssh-row-hover); }
+#panel-term.wb-panes-active .wb-terminal-title.wb-pane-source { cursor: grabbing; opacity: .65; }
+#panel-term.wb-panes-active .active-terminal .wb-terminal-title {
+  background: var(--ssh-row-selected);
+  color: var(--ssh-brand-ink);
+  border-bottom-color: var(--wb-ring);
+  box-shadow: inset 3px 0 var(--wb-ring);
+}
+#panel-term.wb-panes-active .term-host { top: calc(var(--pane-title-height) + 6px); }
+#panel-term.wb-panes-active .term-banner { top: calc(var(--pane-title-height) + 8px); }
+#panel-term.wb-panes-active .term-banner span { white-space: normal; overflow-wrap: anywhere; max-height: 3em; overflow: auto; }
+@media (forced-colors: active) {
+  #panel-term.wb-panes-active .active-terminal .wb-terminal-title { border-left: 3px solid Highlight; }
+}
 .wb-import-hosts { max-height: 280px; overflow: auto; display: grid; gap: 8px; margin: 12px 0; }
 .wb-import-hosts label { display: grid; grid-template-columns: 20px 1fr; gap: 3px 8px; font-size: calc(var(--ssh-ui-size) * 0.923077); }
 .wb-import-hosts small { grid-column: 2; color: var(--text-3); }

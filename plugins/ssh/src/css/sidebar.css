@@ -1,5 +1,5 @@
 /*
- * sidebar.css — 左侧导航：rail 按钮列、搜索框、选中工具条、分组/连接卡片树
+ * sidebar.css — 左侧导航：rail 按钮列、搜索框、分组/连接卡片树
  */
 /* ========== Sidebar ========== */
 .sidebar {
@@ -105,28 +105,6 @@
   color: var(--accent);
   background: var(--wb-selection, var(--accent-soft));
   font-weight: 550;
-}
-
-.sel-bar {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 2px;
-}
-.sel-bar[hidden] { display: none !important; }
-.sel-bar .icon-btn { width: 28px; padding: 0; }
-:root[data-launch-mode=quick] .side-search-row { flex: none; }
-:root[data-launch-mode=quick] .sel-bar { flex: 1; }
-:root:not([data-launch-mode=quick]) .sel-bar .sel-name { display: none; }
-.sel-bar .sel-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 11px;
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0 4px;
 }
 
 .tree {
