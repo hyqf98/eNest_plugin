@@ -14,7 +14,7 @@
  */
 
 import { collectMcpToolDeclarationIssues } from './mcp-tools.mjs'
-import { collectPluginActivationIssues, collectPluginFeatureIssues } from './plugin-commands.mjs'
+import { collectPluginActivationIssues, collectPluginFeatureIssues, collectPluginTrayIssues } from './plugin-commands.mjs'
 
 /** 动态解析 ajv（2020 draft 入口）。查找顺序：裸 'ajv/dist/2020.js' → 相对本包上溯的 node_modules */
 export async function loadAjv() {
@@ -81,7 +81,7 @@ export function mcpContributionErrors(manifest) {
 }
 
 export function launchContributionErrors(manifest) {
-  return [...collectPluginFeatureIssues(manifest?.features), ...collectPluginActivationIssues(manifest)]
+  return [...collectPluginFeatureIssues(manifest?.features), ...collectPluginActivationIssues(manifest), ...collectPluginTrayIssues(manifest)]
 }
 
 /**
