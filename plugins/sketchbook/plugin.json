@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.sketchbook",
   "name": "素描本",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "自然手账风格的 eNest 主题。水彩山景、铅笔书签与柔和纸纹贯穿插件市场、详情、快捷小窗和设置，支持浅色与深色。",
   "author": "eNest Labs",
   "main": "index.html",

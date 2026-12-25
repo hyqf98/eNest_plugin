@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.ccswitch",
   "name": "供应商切换",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "AI CLI 供应商切换台：11 应用按应用分栏管理、模型与思考强度配置、OpenAI 兼容模型拉取、各应用 MCP 读写、会话浏览与批量删除、用量统计",
   "author": "eNest Labs",
   "main": "index.html",
