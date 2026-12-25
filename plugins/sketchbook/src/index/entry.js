@@ -16,9 +16,10 @@ const systemMode = matchMedia('(prefers-color-scheme: dark)')
 let hostMode = systemMode.matches ? 'dark' : 'light'
 let hasHostMode = false
 let previewMode = null
+let previewPalette
 let pack
 let offAppearance
-let disposeWorkbench
+let workbench
 let disposed = false
 let revision = -1
 let offDestroy
@@ -33,7 +34,12 @@ const offEnter = api?.onEnter?.(event => applyLaunchMode(event?.mode))
 applyLaunchMode(api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
 
 const renderPreview = () => {
-  if (!disposed && pack) applyAppearance(createPreviewAppearance(pack, previewMode ?? hostMode))
+  if (disposed || !pack) return
+  const appearance = createPreviewAppearance(pack, previewMode ?? hostMode)
+  // 桌面试色仅在当前窗口生效，避免改写主题包或宿主外观。
+  if (previewPalette) appearance.background = { ...appearance.background, palette: previewPalette }
+  applyAppearance(appearance)
+  workbench?.sync(appearance)
 }
 const followSystem = () => {
   if (hasHostMode) return
@@ -61,15 +67,23 @@ void Promise.all([loadPreviewTheme(), savedMode]).then(([theme, mode]) => {
   if (disposed) return
   pack = theme
   previewMode = mode === 'light' || mode === 'dark' ? mode : null
+  workbench = mountWorkbench(container, {
+    palettes: pack.palettes,
+    previewMode,
+    onPalette(next) {
+      previewPalette = next
+      renderPreview()
+    },
+    async onMode(next) {
+      previewMode = next
+      renderPreview()
+      if (!api?.storage?.commit) return
+      const write = pendingModeWrite.then(() => api.storage.commit([{ op: 'set', key: PREVIEW_MODE_KEY, value: next ?? 'follow' }]))
+      pendingModeWrite = write.catch(() => {})
+      return write
+    },
+  })
   renderPreview()
-  disposeWorkbench = mountWorkbench(container, next => {
-    previewMode = next
-    renderPreview()
-    if (!api?.storage?.commit) return Promise.resolve()
-    const write = pendingModeWrite.then(() => api.storage.commit([{ op: 'set', key: PREVIEW_MODE_KEY, value: next ?? 'follow' }]))
-    pendingModeWrite = write.catch(() => {})
-    return write
-  }, pack.palettes, previewMode)
 }).catch(() => {
   if (disposed) return
   const message = document.createElement('p')
@@ -87,7 +101,7 @@ const dispose = () => {
   window.removeEventListener('pagehide', dispose)
   systemMode.removeEventListener('change', followSystem)
   stopVisibility()
-  disposeWorkbench?.()
+  workbench?.dispose()
   releaseFonts()
   delete document.documentElement.dataset.launchMode
 }

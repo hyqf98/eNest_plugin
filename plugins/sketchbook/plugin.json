@@ -2,7 +2,7 @@
   "id": "com.github.eNest.sketchbook",
   "name": "素描本",
   "version": "0.0.2",
-  "description": "纸品手绘主题：桌面、索引卡、便签与牛皮纸各有纸色与投影高度，手抖描边与胶带拼贴；首页按不规则长宽陈列，设置页自带纸品与墨色调整。",
+  "description": "自然手账风格的 eNest 主题。水彩山景、铅笔书签与柔和纸纹贯穿插件市场、详情、快捷小窗和设置，支持浅色与深色。",
   "author": "eNest Labs",
   "main": "index.html",
   "development": {
@@ -23,7 +23,7 @@
     {
       "code": "main",
       "title": "主题样式预览",
-      "explain": "主题样式台：按钮、输入框、图标与小窗样式",
+      "explain": "试写便签、预览手绘图标、桌面配色与通知样式",
       "cmds": [
         "素描本",
         "sketchbook",
@@ -43,8 +43,8 @@
     "tags": [
       "主题",
       "手绘",
-      "彩条",
-      "设计"
+      "水彩",
+      "手账"
     ],
     "readme": "assets/market/README.md",
     "screenshots": [
@@ -63,50 +63,50 @@
         "name": "素描本",
         "source": "com.github.eNest.sketchbook",
         "mode": "system",
-        "description": "纸品手绘主题：桌面、索引卡、便签与牛皮纸各有纸色与投影高度，手抖描边与胶带拼贴；首页按不规则长宽陈列，设置页自带纸品与墨色调整。",
+        "description": "自然手账风格的 eNest 主题。水彩山景、铅笔书签与柔和纸纹贯穿插件市场、详情、快捷小窗和设置，支持浅色与深色。",
         "tokens": {},
         "palettes": [
           {
             "id": "warmSand",
             "name": "暖沙日光",
-            "css": "radial-gradient(ellipse 54% 46% at 6% 8%, rgba(251,146,60,.30), transparent 66%), radial-gradient(ellipse 44% 40% at 94% 6%, rgba(253,224,71,.34), transparent 68%), radial-gradient(ellipse 64% 50% at 68% 99%, rgba(168,162,158,.34), transparent 74%), linear-gradient(152deg, #fffefb 0%, #f8f4ec 42%, #eee7db 100%)",
-            "swatch": "linear-gradient(135deg, #fffefb, #eee7db)"
+            "css": "radial-gradient(ellipse 72% 86% at 0% 0%, color-mix(in srgb, var(--bg) 81%, #d9a350), transparent 90%), linear-gradient(148deg, color-mix(in srgb, var(--surface-2) 48%, var(--bg)), var(--bg) 48%, color-mix(in srgb, var(--bg) 88%, #618c73))",
+            "swatch": "linear-gradient(135deg, color-mix(in srgb, var(--bg) 81%, #d9a350), color-mix(in srgb, var(--bg) 88%, #618c73))"
           },
           {
             "id": "morningMist",
             "name": "晨雾中性",
-            "css": "radial-gradient(ellipse 54% 44% at 14% 10%, rgba(168,162,158,.24), transparent 70%), radial-gradient(ellipse 48% 42% at 88% 86%, rgba(198,194,189,.40), transparent 72%), radial-gradient(ellipse 42% 36% at 52% 44%, rgba(255,255,255,.9), transparent 66%), linear-gradient(160deg, #fdfdfc 0%, #f1f0ed 50%, #e3e1dc 100%)",
-            "swatch": "linear-gradient(135deg, #fdfdfc, #e3e1dc)"
+            "css": "radial-gradient(ellipse 72% 86% at 0% 0%, color-mix(in srgb, var(--bg) 82%, #98aba0), transparent 90%), linear-gradient(148deg, color-mix(in srgb, var(--surface-2) 48%, var(--bg)), var(--bg) 48%, color-mix(in srgb, var(--bg) 87%, #a7a39e))",
+            "swatch": "linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, #98aba0), color-mix(in srgb, var(--bg) 87%, #a7a39e))"
           },
           {
             "id": "terracotta",
             "name": "陶土纸感",
-            "css": "radial-gradient(ellipse 48% 44% at 8% 20%, rgba(234,88,12,.24), transparent 68%), radial-gradient(ellipse 50% 42% at 92% 12%, rgba(251,146,60,.28), transparent 70%), radial-gradient(ellipse 56% 44% at 60% 94%, rgba(253,230,138,.36), transparent 72%), linear-gradient(155deg, #fffaf4 0%, #f7ebda 46%, #eddbc4 100%)",
-            "swatch": "linear-gradient(135deg, #fffaf4, #eddbc4)"
+            "css": "radial-gradient(ellipse 72% 86% at 0% 0%, color-mix(in srgb, var(--bg) 80%, #c6684f), transparent 90%), linear-gradient(148deg, color-mix(in srgb, var(--surface-2) 48%, var(--bg)), var(--bg) 48%, color-mix(in srgb, var(--bg) 83%, #be8149))",
+            "swatch": "linear-gradient(135deg, color-mix(in srgb, var(--bg) 80%, #c6684f), color-mix(in srgb, var(--bg) 83%, #be8149))"
           },
           {
             "id": "coolMist",
             "name": "冷雾青灰",
-            "css": "radial-gradient(ellipse 50% 44% at 10% 12%, rgba(125,211,252,.30), transparent 70%), radial-gradient(ellipse 48% 42% at 90% 16%, rgba(94,234,212,.24), transparent 70%), radial-gradient(ellipse 58% 46% at 64% 94%, rgba(148,163,184,.36), transparent 74%), linear-gradient(158deg, #fcfdfe 0%, #ecf0f4 50%, #dbe3ea 100%)",
-            "swatch": "linear-gradient(135deg, #fcfdfe, #dbe3ea)"
+            "css": "radial-gradient(ellipse 72% 86% at 0% 0%, color-mix(in srgb, var(--bg) 79%, #6496bb), transparent 90%), linear-gradient(148deg, color-mix(in srgb, var(--surface-2) 48%, var(--bg)), var(--bg) 48%, color-mix(in srgb, var(--bg) 84%, #539d98))",
+            "swatch": "linear-gradient(135deg, color-mix(in srgb, var(--bg) 79%, #6496bb), color-mix(in srgb, var(--bg) 84%, #539d98))"
           }
         ],
         "variants": {
           "light": {
             "tokens": {
-              "--bg": "#f8f4ec",
-              "--surface": "#ffffff",
-              "--surface-2": "#f5f1e9",
-              "--surface-3": "#e8e1d5",
-              "--text": "#292524",
-              "--text-2": "#57534e",
-              "--text-3": "#78716c",
-              "--accent": "#c2410c",
-              "--ok": "#15803d",
-              "--danger": "#b91c1c",
-              "--border": "#d6d3d1",
-              "--border-strong": "#a8a29e",
-              "--link": "#1d4ed8"
+              "--bg": "#eeeade",
+              "--surface": "#fffdf6",
+              "--surface-2": "#f5f1e6",
+              "--surface-3": "#e7e3d6",
+              "--text": "#283b36",
+              "--text-2": "#50615a",
+              "--text-3": "#657068",
+              "--accent": "#387263",
+              "--ok": "#42744f",
+              "--danger": "#ac5546",
+              "--border": "#dddace",
+              "--border-strong": "#a6afa2",
+              "--link": "#376979"
             },
             "fonts": {
               "body": "\"Avenir Next\", \"PingFang SC\", \"Hiragino Sans GB\", system-ui, sans-serif",
@@ -117,16 +117,16 @@
               "cjk": ""
             },
             "components": {
-              "controlRadius": 6,
-              "cardRadius": 3,
-              "panelRadius": 4,
-              "borderWidth": 2
+              "controlRadius": 9,
+              "cardRadius": 12,
+              "panelRadius": 16,
+              "borderWidth": 1
             },
             "background": {
               "media": null,
               "kind": "gradient",
               "palette": "warmSand",
-              "color": "#f4efe4",
+              "color": "#eeeade",
               "opacity": 1,
               "fit": "cover",
               "effect": "none",
@@ -153,8 +153,8 @@
             "notifications": {
               "layout": "card",
               "accent": "stripe",
-              "radius": 3,
-              "borderWidth": 2,
+              "radius": 12,
+              "borderWidth": 1,
               "density": 1,
               "shadow": "soft"
             },
@@ -167,19 +167,19 @@
           },
           "dark": {
             "tokens": {
-              "--bg": "#1c1917",
-              "--surface": "#292524",
-              "--surface-2": "#332f2b",
-              "--surface-3": "#44403c",
-              "--text": "#fafaf9",
-              "--text-2": "#d6d3d1",
-              "--text-3": "#a8a29e",
-              "--accent": "#fb923c",
-              "--ok": "#4ade80",
-              "--danger": "#f87171",
-              "--border": "#44403c",
-              "--border-strong": "#78716c",
-              "--link": "#93c5fd"
+              "--bg": "#1e2827",
+              "--surface": "#2b3734",
+              "--surface-2": "#33423e",
+              "--surface-3": "#40504a",
+              "--text": "#f2ecda",
+              "--text-2": "#d0d5c6",
+              "--text-3": "#abbcaf",
+              "--accent": "#9acdb5",
+              "--ok": "#a3c99a",
+              "--danger": "#f0a493",
+              "--border": "#44554f",
+              "--border-strong": "#72877c",
+              "--link": "#9ac9da"
             },
             "fonts": {
               "body": "\"Avenir Next\", \"PingFang SC\", \"Hiragino Sans GB\", system-ui, sans-serif",
@@ -190,16 +190,16 @@
               "cjk": ""
             },
             "components": {
-              "controlRadius": 6,
-              "cardRadius": 3,
-              "panelRadius": 4,
-              "borderWidth": 2
+              "controlRadius": 9,
+              "cardRadius": 12,
+              "panelRadius": 16,
+              "borderWidth": 1
             },
             "background": {
               "media": null,
               "kind": "gradient",
               "palette": "warmSand",
-              "color": "#1c1917",
+              "color": "#1e2827",
               "opacity": 1,
               "fit": "cover",
               "effect": "none",
@@ -226,8 +226,8 @@
             "notifications": {
               "layout": "card",
               "accent": "stripe",
-              "radius": 3,
-              "borderWidth": 2,
+              "radius": 12,
+              "borderWidth": 1,
               "density": 1,
               "shadow": "soft"
             },
@@ -245,7 +245,7 @@
             {
               "id": "appearance",
               "title": "外观",
-              "description": "先挑一套桌面，再按需微调；其余颜色跟随预设派生。",
+              "description": "选一种桌面纸色，再调整纸张、墨色和强调色。",
               "fields": [
                 {
                   "key": "deskPreset",
@@ -257,48 +257,48 @@
                     {
                       "label": "暖沙日光",
                       "value": "warmSand",
-                      "description": "奶油纸配落日暖光，默认。",
+                      "description": "麦色纸张，带一点草木绿。",
                       "preview": {
                         "kind": "swatch",
                         "stops": [
-                          "linear-gradient(135deg, #fdfcf9, #efe7d8)",
-                          "color-mix(in srgb, var(--accent) 34%, transparent)"
+                          "linear-gradient(135deg, color-mix(in srgb, var(--bg) 81%, #d9a350), color-mix(in srgb, var(--bg) 88%, #618c73))",
+                          "color-mix(in srgb, var(--accent) 20%, transparent)"
                         ]
                       }
                     },
                     {
                       "label": "晨雾中性",
                       "value": "morningMist",
-                      "description": "极淡灰阶，最克制。",
+                      "description": "浅灰里透一点雾绿。",
                       "preview": {
                         "kind": "swatch",
                         "stops": [
-                          "linear-gradient(135deg, #fafaf9, #e5e3de)",
-                          "color-mix(in srgb, var(--accent) 34%, transparent)"
+                          "linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, #98aba0), color-mix(in srgb, var(--bg) 87%, #a7a39e))",
+                          "color-mix(in srgb, var(--accent) 20%, transparent)"
                         ]
                       }
                     },
                     {
                       "label": "陶土纸感",
                       "value": "terracotta",
-                      "description": "米白到陶土，最暖。",
+                      "description": "杏色纸面，边缘略带陶红。",
                       "preview": {
                         "kind": "swatch",
                         "stops": [
-                          "linear-gradient(135deg, #fdf6ee, #efdcc6)",
-                          "color-mix(in srgb, var(--accent) 34%, transparent)"
+                          "linear-gradient(135deg, color-mix(in srgb, var(--bg) 80%, #c6684f), color-mix(in srgb, var(--bg) 83%, #be8149))",
+                          "color-mix(in srgb, var(--accent) 20%, transparent)"
                         ]
                       }
                     },
                     {
                       "label": "冷雾青灰",
                       "value": "coolMist",
-                      "description": "白到冷灰，带天光。",
+                      "description": "水蓝与青灰，像雨后的湖面。",
                       "preview": {
                         "kind": "swatch",
                         "stops": [
-                          "linear-gradient(135deg, #f8fafc, #e2e8ec)",
-                          "color-mix(in srgb, var(--accent) 34%, transparent)"
+                          "linear-gradient(135deg, color-mix(in srgb, var(--bg) 79%, #6496bb), color-mix(in srgb, var(--bg) 84%, #539d98))",
+                          "color-mix(in srgb, var(--accent) 20%, transparent)"
                         ]
                       }
                     }
@@ -307,13 +307,13 @@
                     "target": "background",
                     "key": "palette"
                   },
-                  "help": "四套桌面渐变，切换即时生效；深色模式各有对应版本。"
+                  "help": "选中后立即应用，纸色随深浅模式变化。"
                 },
                 {
                   "key": "colorSurface",
                   "label": "纸张",
                   "type": "token",
-                  "default": "#ffffff",
+                  "default": "#fffdf6",
                   "help": "索引卡与活页的底色。",
                   "binding": {
                     "target": "token",
@@ -324,7 +324,7 @@
                   "key": "colorText",
                   "label": "墨色",
                   "type": "token",
-                  "default": "#292524",
+                  "default": "#283b36",
                   "help": "正文与标题。",
                   "binding": {
                     "target": "token",
@@ -335,8 +335,8 @@
                   "key": "colorAccent",
                   "label": "马克笔",
                   "type": "token",
-                  "default": "#c2410c",
-                  "help": "主操作、选中态与手绘记号只用这一支。",
+                  "default": "#387263",
+                  "help": "按钮和选中标记。",
                   "binding": {
                     "target": "token",
                     "key": "--accent"
@@ -345,8 +345,9 @@
                 {
                   "key": "colorOk",
                   "label": "盖章绿",
+                  "help": "完成和成功提示。",
                   "type": "token",
-                  "default": "#15803d",
+                  "default": "#42744f",
                   "binding": {
                     "target": "token",
                     "key": "--ok"
@@ -355,8 +356,9 @@
                 {
                   "key": "colorDanger",
                   "label": "盖章红",
+                  "help": "删除和错误提示。",
                   "type": "token",
-                  "default": "#b91c1c",
+                  "default": "#ac5546",
                   "binding": {
                     "target": "token",
                     "key": "--danger"
@@ -367,7 +369,7 @@
             {
               "id": "layout",
               "title": "版面",
-              "description": "纸片的尺寸节奏与动效。",
+              "description": "调整插件排列、留白和动画。",
               "fields": [
                 {
                   "key": "columns",
@@ -381,7 +383,7 @@
                     "target": "layout",
                     "key": "columns"
                   },
-                  "help": "列数决定纸片铺法；窗口变窄会自动减少。"
+                  "help": "设置每行最多展示的插件数。小窗口会自动减少列数。"
                 },
                 {
                   "key": "gap",
@@ -395,7 +397,7 @@
                     "target": "layout",
                     "key": "gap"
                   },
-                  "help": "越小越像摊满桌面，越大越像整理过的档案。"
+                  "help": "调节相邻插件卡片的距离。"
                 },
                 {
                   "key": "density",
@@ -435,7 +437,7 @@
                     "target": "animation",
                     "key": "level"
                   },
-                  "help": "活泼档下所有纸片描边会轻微沸腾。"
+                  "help": "自然档保留轻微浮起，活泼档增加手绘笔迹的过渡。"
                 }
               ]
             },
@@ -518,13 +520,13 @@
             {
               "id": "detail",
               "title": "细节",
-              "description": "手绘描边、纸角与通知外观。圆角按「纸角」理解，不是胶囊。",
+              "description": "调整手绘线条、纸角与通知样式。",
               "fields": [
                 {
                   "key": "borderWidth",
                   "label": "描边粗细",
                   "type": "slider",
-                  "default": 2,
+                  "default": 1,
                   "min": 1,
                   "max": 5,
                   "step": 0.5,
@@ -532,13 +534,13 @@
                     "target": "component",
                     "key": "borderWidth"
                   },
-                  "help": "手绘描边的基准线宽；滤镜会把它推得不均匀。"
+                  "help": "调整纸边与控件的线条粗细。"
                 },
                 {
                   "key": "cardRadius",
                   "label": "纸角",
                   "type": "slider",
-                  "default": 3,
+                  "default": 12,
                   "min": 0,
                   "max": 20,
                   "step": 1,
@@ -546,7 +548,7 @@
                     "target": "component",
                     "key": "cardRadius"
                   },
-                  "help": "纸是直角物件；这里调的是纸角被磨圆的程度。"
+                  "help": "调整插件卡片和手账纸页的圆角。"
                 },
                 {
                   "key": "notificationLayout",

@@ -1,8 +1,7 @@
 /*
  * 素描本 · 纸面控件层
  *
- * 全部控件按"纸 + 笔 + 影"三件套画，不用胶囊、不用柔和渐变按钮：
- *   - 按钮：贴纸片，方角，手抖描边；主操作是实心马克笔色
+ *   - 按钮：轻描边与浅投影，强调色只用于主操作和选中态
  *   - 输入：格子纸上的横线，聚焦时笔迹换成马克笔色
  *   - 开关：手绘拨杆，滑块落位后是马克笔圆点
  *   - 选择：分段是手写页签（文字 + 底下一笔），卡片是带缩略图的纸样
@@ -24,16 +23,16 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 31px;
+  min-height: 33px;
   padding: 0 13px;
-  font-family: var(--font-heading, var(--font));
+  font-family: var(--font);
   font-size: calc(13px * var(--appearance-font-scale, 1));
   font-weight: 600;
   line-height: 1.2;
   color: var(--sk-ink);
   background: var(--sk-paper);
   border: 0;
-  border-radius: calc(var(--appearance-control-radius, 6px) * .5);
+  border-radius: var(--appearance-control-radius, 9px);
   cursor: pointer;
   white-space: nowrap;
   transition: translate .14s var(--sk-ease), color .14s var(--sk-ease), background-color .14s var(--sk-ease);
@@ -44,9 +43,8 @@
   content: '';
   position: absolute;
   inset: 0;
-  border: var(--sk-stroke, 1.7px) solid var(--sk-edge);
+  border: var(--sk-stroke) solid var(--sk-edge-soft);
   border-radius: inherit;
-  filter: url(#sk-rough-fine);
   pointer-events: none;
   transition: border-color .14s var(--sk-ease);
 }
@@ -57,12 +55,12 @@
 .sk-btn:disabled { opacity: .45; cursor: default; }
 
 .sk-btn--primary {
-  color: #fff;
+  color: var(--sk-on-marker);
   background: var(--sk-marker-deep);
+  box-shadow: var(--sk-shadow-hair);
 }
-.sk-btn--primary::before { border-color: color-mix(in srgb, var(--sk-marker-deep) 76%, #1b1512); }
-:root[data-theme='dark'] .sk-btn--primary { color: #17191a; background: var(--sk-marker); }
-:root[data-theme='dark'] .sk-btn--primary::before { border-color: color-mix(in srgb, var(--sk-marker) 70%, #000); }
+.sk-btn--primary::before { border-color: transparent; }
+.sk-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--sk-marker-deep) 90%, var(--sk-ink)); }
 
 .sk-btn--quiet { color: var(--sk-ink-faint); background: transparent; }
 .sk-btn--quiet::before { border-color: transparent; }
@@ -358,7 +356,7 @@
   gap: 4px;
   padding: 3px;
   background: color-mix(in srgb, var(--sk-ink) 6%, transparent);
-  border-radius: 2px;
+  border-radius: var(--appearance-control-radius);
 }
 .sk-segments button {
   position: relative;
@@ -369,7 +367,7 @@
   color: var(--sk-ink-faint);
   background: transparent;
   border: 0;
-  border-radius: 1px;
+  border-radius: max(2px, calc(var(--appearance-control-radius) - 2px));
   cursor: pointer;
   transition: color .15s var(--sk-ease), background-color .15s var(--sk-ease);
 }

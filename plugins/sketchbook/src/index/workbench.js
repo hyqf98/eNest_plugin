@@ -1,215 +1,221 @@
-/**
- * 素描本 · 主题样式台（DOM 版，零构建）
- *
- * 插件主窗口内容：把本主题的控件、图标、小窗与通知样式按真实尺寸排开，
- * 便于安装后核对。所有交互都是本地演示，不调用宿主能力。
- */
-import { h } from '../../lib/dom.js'
+/** 样式台的便签、通知与试色都在本页预览，只有配色模式交给入口保存。 */
+import { h, setText } from '../../lib/dom.js'
 import { icon, SKETCH_ICON_NAMES } from '../../lib/icons.js'
 import { createSketchPaper, mountSketchDefs, tape } from '../../lib/sketchPrimitives.js'
 
-// 零构建页：快捷键符号就地判定平台，不用裸包名 import
-const mac = /Mac/.test(navigator.platform)
-
 const THEME_TOKENS = [
-  ['--bg', '纸张底色'], ['--surface', '卡纸'], ['--surface-2', '次级卡纸'], ['--surface-3', '叠层卡纸'],
-  ['--text', '墨色'], ['--text-2', '次要文字'], ['--text-3', '弱化文字'], ['--accent', '马克笔'],
-  ['--ok', '成功'], ['--danger', '危险'], ['--border', '描边'], ['--border-strong', '强描边'],
+  ['--bg', '桌面底色'], ['--surface', '纸张'], ['--surface-2', '衬纸'], ['--surface-3', '叠纸'],
+  ['--text', '正文'], ['--text-2', '说明'], ['--text-3', '注释'], ['--accent', '主色'],
+  ['--ok', '成功'], ['--danger', '警告'], ['--link', '链接'], ['--border', '边线'], ['--border-strong', '重边线'],
 ]
 
-// 纸品派生出的四级"纸/墨"关系，全部来自语义 token，没有独立调色板。
-const INKS = [
-  ['--accent', '马克笔'], ['--ok', '盖章绿'], ['--link', '链接墨'], ['--danger', '盖章红'],
-  ['--border-strong', '重描边'], ['--surface-3', '叠纸'],
-]
-
-function sheet(title, hint, ...children) {
-  return h('section', { class: 'sk-sheet' },
-    h('h2', null, title),
-    hint ? h('p', { class: 'sk-hint' }, hint) : null,
-    ...children)
+const ICON_LABELS = {
+  search: '搜索', refresh: '刷新', settings: '设置', close: '关闭', download: '下载', check: '勾选',
+  upgrade: '更新', arrowLeft: '向左', plus: '添加', star: '收藏', tag: '标签', folder: '文件夹',
+  spark: '星光', sun: '太阳', moon: '月亮', pin: '图钉', layers: '图层', compass: '指南针',
+  briefcase: '工具箱', code: '代码', pen: '钢笔', media: '播放', grid: '网格', book: '笔记本',
+  arrowRight: '向右', chevronDown: '展开', trash: '删除', leaf: '叶子', globe: '地球',
 }
 
-function field(label, control, help, helpClass) {
-  const input = control.id ? control : control.querySelector('input')
-  return h('div', { class: 'sk-field' },
-    h('label', { for: input.id }, label),
-    control,
-    help ? h('small', { class: helpClass || '' }, help) : null)
-}
-
-function buildHeader(onMode, previewMode) {
+function modePicker(previewMode, onMode) {
   const modes = [['follow', '跟随宿主'], ['light', '浅色'], ['dark', '深色']]
-  const group = h('div', { class: 'sk-work-mode', role: 'group', 'aria-label': '预览配色' })
+  const group = h('div', { class: 'sk-work-mode sk-segments', role: 'group', 'aria-label': '预览配色' })
   const status = h('small', { class: 'sk-work-save-status', role: 'status' })
   let currentChange = 0
-  const buttons = modes.map(([value, label]) => {
-    const button = h('button', { type: 'button', 'aria-pressed': String(value === (previewMode ?? 'follow')) }, label)
-    button.dataset.mode = value
-    button.addEventListener('click', () => {
-      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+  for (const [value, label] of modes) {
+    const button = h('button', {
+      type: 'button', 'data-mode': value, 'aria-pressed': String(value === (previewMode ?? 'follow')),
+    }, label)
+    button.addEventListener('click', async () => {
+      for (const item of group.children) item.setAttribute('aria-pressed', String(item === button))
       const change = ++currentChange
       status.textContent = ''
-      void onMode(value === 'follow' ? null : value).catch(() => {
-        if (change === currentChange) status.textContent = '预览已切换，未能保存下次打开时的配色。'
-      })
+      try {
+        await onMode(value === 'follow' ? null : value)
+      } catch {
+        // 连续切换时，先前的保存失败不能覆盖当前选择的反馈。
+        if (change === currentChange) status.textContent = '配色保存失败，点选当前模式重试。'
+      }
     })
-    group.appendChild(button)
-    return button
-  })
-  return h('header', { class: 'sk-work-head' },
-    h('div', null,
-      h('h1', null, '素描本'),
-      h('p', null, '主题样式台')),
-    h('div', { class: 'sk-work-pref' },
-      group, h('small', null, '配色仅用于预览，不切换当前主题。'), status))
-}
-
-function buttonsSheet() {
-  const row1 = h('div', { class: 'sk-row' },
-    h('button', { type: 'button', class: 'sk-b primary' }, icon('spark', 15), '安装插件'),
-    h('button', { type: 'button', class: 'sk-b' }, '打开插件'),
-    h('button', { type: 'button', class: 'sk-b ghost' }, '取消'),
-    h('button', { type: 'button', class: 'sk-b', disabled: true }, '不可用'))
-  const row2 = h('div', { class: 'sk-row' })
-  for (const [tone, label] of [['ink-2', '盖章绿'], ['ink-3', '链接墨'], ['ink-4', '马克笔'], ['ink-5', '盖章红']]) {
-    row2.appendChild(h('button', { type: 'button', class: `sk-b ${tone}` }, label))
+    group.append(button)
   }
-  return sheet('按钮', '按下按钮，查看纸面压痕。样张不会安装或打开插件。', row1, row2)
+  return h('div', { class: 'sk-work-pref' }, group, status)
 }
 
-function inputsSheet() {
-  const nameInput = h('input', { id: 'sk-name', class: 'sk-input', placeholder: '输入插件名称' })
-  const searchInput = h('input', { id: 'sk-search', class: 'sk-input', type: 'search', placeholder: '搜索插件、功能或指令' })
-  const searchWrap = h('div', { class: 'sk-field-search' }, icon('search', 15), searchInput)
-  const note = h('textarea', { id: 'sk-note', class: 'sk-input sk-textarea' })
-  note.value = '记下常用的插件和快捷键。'
-
-  const invalid = h('input', { id: 'sk-invalid', class: 'sk-input', 'aria-invalid': 'true' })
-  invalid.value = '1.0'
-  const locked = h('input', { id: 'sk-disabled', class: 'sk-input', disabled: true })
-  locked.value = '由宿主管理'
-
-  return sheet('输入框',
-    '点进输入框，查看底线和底色的变化。',
-    h('div', { class: 'sk-cols' },
-      field('插件名称', nameInput, '名称会显示在市场和快捷搜索里。'),
-      field('搜索', searchWrap, `${mac ? '⌘' : 'Ctrl'}F 可以在市场页直接聚焦搜索。`)),
-    h('div', { class: 'sk-cols' },
-      field('校验失败', invalid, '版本号需要三段数字，例如 1.0.0。', 'is-error'),
-      field('已锁定', locked, '禁用态的输入框只读且降低对比度。')),
-    field('备注', note))
+function deskPicker(palettes, onPalette) {
+  const group = h('fieldset', { class: 'sk-work-desks' }, h('legend', null, '桌面试色'))
+  const choices = palettes.map(palette => {
+    const radio = h('input', { type: 'radio', name: 'desk', value: palette.id, 'aria-label': palette.name })
+    radio.addEventListener('change', () => onPalette(palette.id))
+    group.append(h('label', { title: palette.name }, radio,
+      h('i', { style: { '--desk-sample': palette.css || palette.swatch } }),
+      h('span', null, palette.name), icon('check', 17)))
+    return radio
+  })
+  return {
+    group,
+    sync(id) {
+      for (const radio of choices) radio.checked = radio.value === id
+    },
+  }
 }
 
-function switchesSheet() {
-  const toggle = h('input', { type: 'checkbox' })
-  toggle.checked = true
-  const check = h('input', { type: 'checkbox' })
-  check.checked = true
+function notePage() {
+  const title = h('input', {
+    class: 'sk-input sk-note-title', 'aria-label': '便签标题', placeholder: '写个标题',
+    maxlength: 40, value: '周末去写生', 'aria-describedby': 'sk-note-error',
+  })
+  const body = h('textarea', {
+    class: 'sk-input sk-note-body', 'aria-label': '便签正文', placeholder: '写点什么…', maxlength: 300,
+  }, '沿着小溪走到老桥，画一画岸边的芦苇。\n记得带上水彩、折叠凳和一壶茶。')
+  const handwritten = h('input', { type: 'checkbox', role: 'switch', checked: true })
+  const starred = h('input', { type: 'checkbox' })
+  const reset = h('button', { type: 'button', class: 'sk-btn sk-btn--quiet' }, icon('refresh', 16), '恢复示例')
+  const preview = h('button', {
+    type: 'button', class: 'sk-btn sk-btn--primary', 'aria-expanded': 'false', 'aria-controls': 'sk-notice',
+  }, icon('spark', 16), '预览通知')
+  const error = h('small', { id: 'sk-note-error', role: 'status' })
+  const noticeTitle = h('strong')
+  const noticeBody = h('p')
+  const close = h('button', { type: 'button', class: 'sk-round', 'aria-label': '关闭通知' }, icon('close', 16))
+  const notice = h('div', { id: 'sk-notice', class: 'sk-notice-demo', hidden: true },
+    icon('book', 23), h('div', { role: 'status' }, noticeTitle, noticeBody), close)
+  const note = h('div', { class: 'sk-note' }, tape({ width: 82, height: 19, tilt: -4 }),
+    h('div', { class: 'sk-note-bar' }, icon('pen', 18), '便签小窗',
+      h('label', { class: 'sk-switch' }, handwritten, h('i', { 'aria-hidden': 'true' }), '手写正文')),
+    h('div', { class: 'sk-note-editor' }, title, error, body),
+    h('div', { class: 'sk-note-tools' },
+      h('label', { class: 'sk-check' }, starred, h('b', { 'aria-hidden': 'true' }, icon('check', 14)), '标为重要'),
+      reset, preview))
 
-  const tags = h('div', { class: 'sk-row' },
-    h('span', { class: 'sk-tag' }, '默认'),
-    h('span', { class: 'sk-tag is-ok' }, '已安装'),
-    h('span', { class: 'sk-tag is-marker' }, '可更新'),
-    h('span', { class: 'sk-tag is-danger' }, '已停用'))
-
-  return sheet('开关与选择',
-    '切换样张不会更改系统设置。',
-    h('div', { class: 'sk-row sk-choices' },
-      h('label', { class: 'sk-switch' }, toggle, h('i', { 'aria-hidden': 'true' }), '开机自启'),
-      h('label', { class: 'sk-check' }, check, h('b', { 'aria-hidden': 'true' }, icon('check', 13)), '在市场里显示这个插件')),
-    tags)
+  function setOpen(open) {
+    preview.setAttribute('aria-expanded', String(open))
+    notice.hidden = !open
+    if (open) notice.scrollIntoView({ block: 'nearest' })
+  }
+  function sync() {
+    const name = title.value.trim()
+    note.classList.toggle('is-handwritten', handwritten.checked)
+    note.classList.toggle('is-starred', starred.checked)
+    title.setAttribute('aria-invalid', String(!name))
+    setText(error, name ? '' : '写个标题后就能预览通知。')
+    preview.disabled = !name
+    if (!name) setOpen(false)
+    setText(noticeTitle, (starred.checked ? '重要 · ' : '') + name)
+    setText(noticeBody, body.value.trim())
+  }
+  note.addEventListener('input', sync)
+  reset.addEventListener('click', () => {
+    title.value = title.defaultValue
+    body.value = body.defaultValue
+    handwritten.checked = true
+    starred.checked = false
+    setOpen(false)
+    sync()
+  })
+  preview.addEventListener('click', () => setOpen(notice.hidden))
+  close.addEventListener('click', () => {
+    setOpen(false)
+    preview.focus()
+  })
+  sync()
+  return h('div', { class: 'sk-note-page' }, note, notice,
+    h('small', null, '仅在这里试写，关闭样式台后清空。'))
 }
 
-function iconsSheet() {
+function iconsPage() {
+  const search = h('input', { type: 'search', class: 'sk-input', 'aria-label': '搜索图标', placeholder: '搜索图标' })
+  const size = h('input', { type: 'range', class: 'sk-range', 'aria-label': '图标大小', min: 16, max: 40, value: 24 })
+  const value = h('output')
   const grid = h('div', { class: 'sk-icons' })
-  for (const name of SKETCH_ICON_NAMES) {
-    grid.appendChild(h('div', { class: 'sk-icon-cell', title: name }, icon(name, 21), h('span', null, name)))
+  const empty = h('p', { role: 'status' })
+  const cells = SKETCH_ICON_NAMES.map(name => {
+    const label = ICON_LABELS[name] || name
+    const cell = h('div', { class: 'sk-icon-cell', title: name }, icon(name, 24), label)
+    grid.append(cell)
+    return { cell, keywords: (name + label).toLowerCase() }
+  })
+  search.addEventListener('input', () => {
+    const query = search.value.trim().toLowerCase()
+    for (const { cell, keywords } of cells) cell.hidden = !keywords.includes(query)
+    empty.textContent = cells.some(({ cell }) => !cell.hidden) ? '' : '找不到这个图标，换个名字试试。'
+  })
+  function resize() {
+    value.textContent = size.value + ' px'
+    grid.style.setProperty('--icon-size', size.value + 'px')
+    size.style.setProperty('--sk-range-fill', (size.value - size.min) / (size.max - size.min) * 100 + '%')
   }
-  return sheet('图标', '圆头笔画，按 24 × 24 网格绘制。', grid)
+  size.addEventListener('input', resize)
+  resize()
+  return h('div', { class: 'sk-icon-page' },
+    h('div', { class: 'sk-icon-tools' }, h('label', null, icon('search', 18), search), size, value), grid, empty)
 }
 
-function windowsSheet() {
-  const bar = h('div', { class: 'sk-window-bar' },
-    h('i'), h('i'), h('i'), h('strong', null, '素描本'))
-  const body = h('div', { class: 'sk-window-body' },
-    h('input', { class: 'sk-input', placeholder: '快速记录…' }),
-    h('div', { class: 'sk-window-line w70' }),
-    h('div', { class: 'sk-window-line w45' }),
-    h('div', { class: 'sk-row' },
-      h('button', { type: 'button', class: 'sk-b primary' }, '保存'),
-      h('button', { type: 'button', class: 'sk-b ghost' }, '关闭')))
-  const notice = h('div', { class: 'sk-notice-demo' },
-    h('div', null,
-      h('strong', null, '已安装「剪贴板」'),
-      h('p', null, '插件市场完成了 1 个安装任务，可以从已安装页打开。')))
-
-  return sheet('小窗样式',
-    '快捷搜索、独立小窗和通知样张。',
-    h('div', { class: 'sk-window-demo' },
-      h('div', { class: 'sk-window' }, bar, body),
-      notice))
+function colorPage() {
+  const grid = h('div', { class: 'sk-swatches' })
+  const values = THEME_TOKENS.map(([token, label]) => {
+    const code = h('code')
+    grid.append(h('div', { class: 'sk-swatch' }, h('i', { style: { backgroundColor: 'var(' + token + ')' } }), label, code))
+    return { token, code }
+  })
+  return {
+    grid,
+    sync(tokens) {
+      for (const { token, code } of values) setText(code, tokens[token])
+    },
+  }
 }
 
-function paletteSheet(palettes) {
-  const tokens = h('div', { class: 'sk-swatches' })
-  for (const [token, label] of THEME_TOKENS) {
-    tokens.appendChild(h('div', { class: 'sk-swatch' },
-      h('i', { style: { background: `var(${token})` } }), h('span', null, label)))
-  }
-  const inks = h('div', { class: 'sk-swatches' })
-  for (const [token, label] of INKS) {
-    inks.appendChild(h('div', { class: 'sk-swatch' },
-      h('i', { style: { background: `var(${token})` } }), h('span', null, label)))
-  }
-  const paletteSwatches = h('div', { class: 'sk-swatches' })
-  for (const palette of palettes) {
-    paletteSwatches.appendChild(h('div', { class: 'sk-swatch' },
-      h('i', { style: { background: palette.swatch || palette.css } }), h('span', null, palette.name)))
-  }
-  return sheet('色板', '查看浅色和深色下的纸张、墨色与桌面配色。', tokens, inks, paletteSwatches)
-}
-
-export function mountWorkbench(container, onMode, palettes = [], previewMode = null) {
-  mountSketchDefs(document.body)
-  const sheets = [buttonsSheet(), inputsSheet(), switchesSheet(), iconsSheet(), windowsSheet(), paletteSheet(palettes)]
-  const index = h('nav', { class: 'sk-index', 'aria-label': '样式目录' })
-  const scroll = h('main', { class: 'sk-work-scroll' }, ...sheets)
-  const entries = sheets.map((section, position) => {
-    section.id = `sk-sheet-${position}`
-    section.tabIndex = -1
-    section.style.setProperty('--sheet-index', position)
-    section.append(tape({ left: 80, width: 54, height: 13, tilt: position % 2 ? 2 : -4 }))
-    const button = h('button', { type: 'button', 'aria-controls': section.id }, section.querySelector('h2').textContent)
-    button.addEventListener('click', () => {
-      section.focus({ preventScroll: true })
-      section.scrollIntoView({ block: 'start', inline: 'nearest' })
-      syncIndex()
+/** 试写和检索的内容随页签保留，键盘焦点只进入当前页。 */
+function samplePages(pages) {
+  const tabs = h('div', { class: 'sk-tabs sk-index', role: 'tablist', 'aria-label': '样式预览' })
+  const scroll = h('div', { class: 'sk-work-scroll' })
+  const buttons = pages.map(([name, label, content], index) => {
+    const button = h('button', { type: 'button', role: 'tab', id: 'sk-tab-' + name, 'aria-controls': 'sk-page-' + name }, label)
+    const page = h('section', { id: 'sk-page-' + name, role: 'tabpanel', 'aria-labelledby': button.id, tabIndex: 0 }, content)
+    tabs.append(button)
+    scroll.append(page)
+    button.addEventListener('click', () => select(index))
+    button.addEventListener('keydown', event => {
+      const last = pages.length - 1
+      const keys = { Home: 0, End: last, ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1 }
+      if (!Object.hasOwn(keys, event.key)) return
+      event.preventDefault()
+      const next = keys[event.key]
+      select(next)
+      buttons[next].focus()
     })
-    index.append(button)
     return button
   })
-  let selected = -1
-  function syncIndex() {
-    let next = Math.max(0, sheets.findLastIndex(section => section.offsetTop <= scroll.scrollTop + 40))
-    if (scroll.scrollHeight - scroll.scrollTop <= scroll.clientHeight + 1) {
-      const focused = sheets.findIndex(section => section === document.activeElement && section.offsetTop >= scroll.scrollTop - 1)
-      if (focused >= 0) next = focused
-      else if (scroll.scrollHeight > scroll.clientHeight) next = sheets.length - 1
-    }
-    if (next === selected) return
-    entries[selected]?.removeAttribute('aria-current')
-    entries[next].setAttribute('aria-current', 'location')
-    selected = next
+  function select(index) {
+    buttons.forEach((button, position) => {
+      button.setAttribute('aria-selected', String(index === position))
+      button.tabIndex = index === position ? 0 : -1
+      scroll.children[position].hidden = index !== position
+    })
+    scroll.scrollTop = 0
   }
-  const inner = h('div', { class: 'sk-work-inner' }, h('aside', { class: 'sk-work-rail' }, buildHeader(onMode, previewMode), index), scroll)
-  const root = h('div', { class: 'sk-work' },
-    createSketchPaper(), inner)
+  select(0)
+  return h('main', { class: 'sk-work-main' }, tabs, scroll)
+}
+
+export function mountWorkbench(container, { onMode, previewMode, palettes = [], onPalette }) {
+  mountSketchDefs(document.body)
+  const desks = deskPicker(palettes, onPalette)
+  const colors = colorPage()
+  const rail = h('aside', { class: 'sk-work-rail' },
+    h('header', { class: 'sk-work-head' }, h('h1', { class: 'sk-underline' }, '素描本'), h('p', null, '主题样式预览')),
+    modePicker(previewMode, onMode), desks.group)
+  const main = samplePages([
+    ['note', '便签试写', notePage()], ['icons', '手绘图标', iconsPage()], ['colors', '主题色板', colors.grid],
+  ])
+  const root = h('div', { class: 'sk-work' }, createSketchPaper(), h('div', { class: 'sk-work-inner' }, rail, main))
   container.replaceChildren(root)
-  scroll.addEventListener('scroll', syncIndex, { passive: true })
-  const observer = new ResizeObserver(syncIndex)
-  observer.observe(scroll)
-  for (const section of sheets) observer.observe(section)
-  syncIndex()
-  return () => { observer.disconnect(); scroll.removeEventListener('scroll', syncIndex); root.remove() }
+  return {
+    sync(appearance) {
+      desks.sync(appearance.background?.palette)
+      colors.sync(appearance.tokens)
+    },
+    dispose() { root.remove() },
+  }
 }

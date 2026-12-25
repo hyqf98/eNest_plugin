@@ -17,50 +17,51 @@ html, body {
 
 /* 宿主会把快照写进 :root；这里的值只是首帧与本地预览的兜底。 */
 html {
-  --bg: #f8f4ec;
-  --surface: #ffffff;
-  --surface-2: #f5f1e9;
-  --surface-3: #e8e1d5;
-  --text: #292524;
-  --text-2: #57534e;
-  --text-3: #78716c;
-  --accent: #c2410c;
-  --ok: #15803d;
-  --danger: #b91c1c;
-  --border: #d6d3d1;
-  --border-strong: #a8a29e;
-  --link: #1d4ed8;
+  --bg: #eeeade;
+  --surface: #fffdf6;
+  --surface-2: #f5f1e6;
+  --surface-3: #e7e3d6;
+  --text: #283b36;
+  --text-2: #50615a;
+  --text-3: #657068;
+  --accent: #387263;
+  --ok: #42744f;
+  --danger: #ac5546;
+  --border: #dddace;
+  --border-strong: #a6afa2;
+  --link: #376979;
   --font: "Avenir Next", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
-  --font-heading: "Hannotate SC", "HanziPen SC", "Bradley Hand", "Wawati SC", "PingFang SC", sans-serif;
+  --font-heading: "Hannotate SC", "HanziPen SC", "Bradley Hand", "Wawati SC", "Kaiti SC", "KaiTi", "PingFang SC", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
   --font-size-base: 14px;
   --appearance-font-scale: 1;
-  --appearance-control-radius: 6px;
-  --appearance-card-radius: 3px;
-  --appearance-panel-radius: 4px;
-  --appearance-border-width: 2px;
+  --appearance-control-radius: 9px;
+  --appearance-card-radius: 12px;
+  --appearance-panel-radius: 16px;
+  --appearance-border-width: 1px;
   --appearance-density: 1;
   --appearance-gap: 16px;
   --appearance-columns: 4;
   --appearance-content-width: 1500px;
+  font-size: var(--font-size-base);
   color-scheme: light;
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1c1917;
-  --surface: #292524;
-  --surface-2: #332f2b;
-  --surface-3: #44403c;
-  --text: #fafaf9;
-  --text-2: #d6d3d1;
-  --text-3: #a8a29e;
-  --accent: #fb923c;
-  --ok: #4ade80;
-  --danger: #f87171;
-  --border: #44403c;
-  --border-strong: #78716c;
-  --link: #93c5fd;
+  --bg: #1e2827;
+  --surface: #2b3734;
+  --surface-2: #33423e;
+  --surface-3: #40504a;
+  --text: #f2ecda;
+  --text-2: #d0d5c6;
+  --text-3: #abbcaf;
+  --accent: #9acdb5;
+  --ok: #a3c99a;
+  --danger: #f0a493;
+  --border: #44554f;
+  --border-strong: #72877c;
+  --link: #9ac9da;
 }
 
 /* SVG 定义不占布局，但手抖滤镜必须挂在页面上 */
@@ -81,20 +82,22 @@ body {
 
 button, input, textarea, select { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+::selection { background: color-mix(in srgb, var(--sk-honey) 45%, transparent); color: var(--text); }
 
 /* 焦点环统一成马克笔虚线：与手写页面的笔触语言一致，而不是浏览器发光框 */
-:focus-visible { outline: 2.5px dashed var(--accent); outline-offset: 3px; }
+:focus-visible { outline: 2px dashed var(--accent); outline-offset: 3px; }
 
 /* ── 滚动条：细、透明轨道、纸边色滑块 ── */
-::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-track:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 ::-webkit-scrollbar-thumb {
   min-width: 24px;
   min-height: 24px;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: 999px;
-  background-color: color-mix(in srgb, var(--text-3) 52%, transparent);
+  background-color: color-mix(in srgb, var(--text-3) 34%, transparent);
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {

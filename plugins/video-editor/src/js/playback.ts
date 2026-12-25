@@ -39,6 +39,8 @@ interface SyncOptions {
 export function syncTo(handle: PlayerHandle, video: Clip[], audio: Clip[], playhead: number, options: SyncOptions): void {
   const visual = handle.videoRef.current
   const sound = handle.audioRef.current
+  // 暂停后逐帧定位，不能沿用播放中的容差，否则连按数次方向键才会更新画面。
+  const tolerance = options.playing ? DRIFT : 0.001
 
   if (visual) {
     const time = sourceTimeAt(video, playhead)
@@ -46,7 +48,7 @@ export function syncTo(handle: PlayerHandle, video: Clip[], audio: Clip[], playh
       // 不在画面片段里：停在原处，外层蒙黑表示空隙
       if (!visual.paused) visual.pause()
     } else {
-      if (Math.abs(visual.currentTime - time) > DRIFT) visual.currentTime = time
+      if (Math.abs(visual.currentTime - time) > tolerance) visual.currentTime = time
       if (options.playing && visual.paused) void visual.play().catch(() => undefined)
       else if (!options.playing && !visual.paused) visual.pause()
     }
@@ -60,7 +62,7 @@ export function syncTo(handle: PlayerHandle, video: Clip[], audio: Clip[], playh
       if (!sound.paused) sound.pause()
     } else {
       sound.muted = !options.playing
-      if (Math.abs(sound.currentTime - time) > DRIFT) sound.currentTime = time
+      if (Math.abs(sound.currentTime - time) > tolerance) sound.currentTime = time
       if (options.playing && sound.paused) void sound.play().catch(() => undefined)
       else if (!options.playing && !sound.paused) sound.pause()
     }

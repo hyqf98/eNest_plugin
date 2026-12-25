@@ -123,7 +123,12 @@ function tryPlay(url: string): Promise<Partial<MediaInfo>> {
       video.removeAttribute('src')
       video.load()
     }
-    video.onloadeddata = () => done(() => { cleanup(); resolve({ duration: video.duration, width: video.videoWidth, height: video.videoHeight }) })
+    video.onloadeddata = () => done(() => {
+      // 清空 src 再 load 会重置时长和尺寸，内置导出依赖这些信息。
+      const info = { duration: video.duration, width: video.videoWidth, height: video.videoHeight }
+      cleanup()
+      resolve(info)
+    })
     video.onerror = () => done(() => {
       cleanup()
       reject(new Error('这个视频的格式或编码不支持播放，请先转成 MP4（H.264）再导入'))

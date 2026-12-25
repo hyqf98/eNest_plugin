@@ -1,114 +1,121 @@
-/*
- * 视频编辑器的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
- * 1. 画布环境光；
- * 2. 舞台与侧栏各自成卡；
- * 3. 时间轴轨道的视觉层级。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-/* ── 外壳 ─────────────────────────────────────────────────── */
-
+/* 共享控件之后载入。剪辑时保持舞台和轨道为不透明中性色，避免背景随画面更新。 */
 #root {
-  padding: var(--glass-frame-inset);
-  background: transparent;
+  --ve-wash: #edf0f4;
+  --ve-face: #fff;
+  --ve-face-2: #f5f7fa;
+  --ve-hover: #e9ecf1;
+  --ve-line: #dce1e8;
+  --ve-ink: #1a2332;
+  --ve-ink-2: #4e5b6d;
+  --ve-ink-3: #647185;
+  --ve-accent: #1c62d8;
+  --ve-primary: #195fd7;
+  --ve-audio: #117e73;
+  --ve-speed: 140ms;
+  --ve-gap: clamp(6px, 1.1vh, 10px);
+  --ve-radius: clamp(5px, var(--appearance-control-radius, 7px), 9px);
+  --ve-panel-radius: clamp(7px, var(--appearance-card-radius, 10px), 12px);
+  --ve-clip-video: color-mix(in srgb, var(--ve-accent) 14%, var(--ve-face));
+  --ve-clip-audio: color-mix(in srgb, var(--ve-audio) 17%, var(--ve-face));
+  --ve-selected: color-mix(in srgb, var(--ve-accent) 12%, var(--ve-face));
+  --ve-shadow: 0 1px 2px rgb(22 34 52 / 5%);
+  --accent: var(--ve-primary);
+  --accent-contrast: #fff;
+  --text: var(--ve-ink);
+  --text-2: var(--ve-ink-2);
+  --surface: var(--ve-face);
+  --surface-2: var(--ve-face-2);
+  --wash: var(--ve-wash);
+  --line: var(--ve-line);
+  background: var(--ve-wash);
 }
 
-/* 舞台：一张完整玻璃卡 */
-.ve-stage {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  overflow: hidden;
+html:is([data-theme='dark'], [data-scheme='dark']) #root {
+  --ve-wash: #111419;
+  --ve-face: #20242b;
+  --ve-face-2: #181c22;
+  --ve-hover: #323841;
+  --ve-line: #363d48;
+  --ve-ink: #f0f3f9;
+  --ve-ink-2: #c1cad7;
+  --ve-ink-3: #a2aebe;
+  --ve-accent: #76adff;
+  --ve-primary: #2563da;
+  --ve-audio: #55cabb;
+  --ve-shadow: 0 1px 2px rgb(0 0 0 / 15%);
 }
 
-/* 视频画面必须不透明，否则会透出画布环境光 */
-.ve-stage video,
-.ve-stage canvas {
-  border-radius: var(--glass-radius-sm);
-  background: #000;
+#root.pk-appearance::before,
+#root.pk-appearance::after { content: none; animation: none; }
+
+.ve-toolbar, .ve-preview, .ve-timeline, .ve-export {
+  border: 1px solid var(--ve-line);
+  border-radius: var(--ve-panel-radius);
+  background: var(--ve-face);
+  box-shadow: var(--ve-shadow);
 }
 
-/* 侧栏：属性面板 */
-.ve-side {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  overflow: auto;
+/* 限定在当前插件内，覆盖共享控件的内边距、悬停色和焦点样式。 */
+#root .pk-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: var(--ve-caption);
+  font-weight: 550;
+  border-width: 1px;
+  border-radius: var(--ve-radius);
+  transition: background-color var(--ve-speed), color var(--ve-speed), transform var(--ve-speed);
 }
-
-/* ── 时间轴 ───────────────────────────────────────────────── */
-
-.ve-timeline,
-.timeline {
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+#root .pk-btn-ghost { color: var(--ve-ink-2); background: transparent; }
+#root .pk-btn-ghost:hover:not(:disabled):not([aria-pressed='true']),
+#root .pk-segmented-item:not([data-state='on']):hover:not(:disabled) {
+  background: var(--ve-hover);
+  border-color: transparent;
+  color: var(--ve-ink);
 }
-
-/* 轨道条：圆角胶囊 */
-.ve-track,
-.track {
-  border-radius: var(--glass-radius-2xs);
+#root .pk-btn-primary {
+  background: var(--ve-primary);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: inset 0 1px rgb(255 255 255 / 15%), 0 1px 2px rgb(21 65 129 / 14%);
 }
-
-.ve-clip,
-.clip {
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-2xs);
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+#root .pk-btn-primary:hover:not(:disabled), #root .ve-export-trigger[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ve-primary) 88%, #000);
+  filter: none;
 }
-
-.ve-clip.selected,
-.clip.selected {
-  border-color: color-mix(in srgb, var(--accent) 56%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+#root .ve-icon-btn { flex: none; padding: 0; min-width: 30px; width: 30px; height: 30px; }
+#root .ve-icon-btn-main { width: 36px; height: 36px; border-radius: 50%; margin: 0 4px; }
+#root .ve-zoom .ve-icon-btn { width: 26px; height: 24px; min-height: 24px; min-width: 0; }
+#root .ve-icon-btn[aria-pressed='true'], #root .pk-segmented-item[data-state='on'] {
+  color: var(--ve-accent);
+  background: var(--ve-selected);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ve-accent) 45%, transparent);
 }
+#root :is(.ve-empty-actions, .ve-export) .pk-btn-primary { min-height: 36px; padding-inline: 18px; }
+#root :is(button, .ve-clip):focus-visible {
+  outline: 2px solid var(--ve-accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+#root .pk-select-trigger::after { display: none; }
+#root .pk-switch { border-width: 1px; border-radius: 99px; }
+#root .pk-select-trigger, #root .pk-segmented { border-width: 1px; border-radius: var(--ve-radius); }
+#root .pk-segmented-item { flex: 1; white-space: nowrap; padding: 2px 6px; border: 0; border-radius: calc(var(--ve-radius) - 2px); }
 
-/* ── 空态 ─────────────────────────────────────────────────── */
-
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
+/* 高对比模式下，边缘、把手和选中态不依赖阴影。 */
+html[data-contrast='high'] #root { --ve-line: var(--ve-ink-2); --ve-ink-3: var(--ve-ink); }
+@media (prefers-contrast: more) {
+  html:root #root { --ve-line: var(--ve-ink-2); --ve-ink-3: var(--ve-ink); }
+}
+@media (forced-colors: active) {
+  #root :is(button, .ve-clip):focus-visible { outline-color: Highlight; }
+  #root :is(.ve-clip.is-selected, .pk-btn[aria-pressed='true'], .pk-segmented-item[data-state='on']) { border: 2px solid Highlight; }
+  .ve-playhead { border-color: Highlight; }
+  .ve-handle::before { border: 1px solid ButtonText; }
+}
+html[data-anim='low'] #root * { transition: none; animation: none; }
+html[data-anim='low'] #root .ve-handle::before { transition: none; }
+html[data-anim='low'] #root .pk-btn:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #root * { transition: none; animation: none; }
+  #root .pk-btn:active { transform: none; }
 }

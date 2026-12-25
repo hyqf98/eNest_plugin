@@ -8,11 +8,31 @@
     <script type="module" src="./preferences.js"></script>
   </head>
   <body>
-    <!-- 隔离设置面：只有 enestSettings 桥。原生安全入口始终由宿主保留。 -->
-    <div class="sk-desk" aria-hidden="true"><span class="sk-desk-paint"></span></div>
-    <div id="settings-root" class="sk-settings">
-      <p class="sk-settings-startup" role="status">正在铺开素描本设置…</p>
-    </div>
-    <noscript>设置页需要 JavaScript 才能读取宿主发布的字段。</noscript>
+    <!-- 内容和书签独立滚动，保存反馈在快照更新时保持挂载。 -->
+    <p id="startup" role="status">正在加载设置…</p>
+    <main id="settings-root" hidden>
+      <div class="index">
+        <h1><span aria-hidden="true"></span><span id="book-title">素描本</span></h1>
+        <div id="bookmarks" role="tablist" aria-label="设置分组"></div>
+      </div>
+      <div class="paper">
+        <header>
+          <h2 id="group-title"></h2>
+          <p id="status" role="status" aria-live="polite"></p>
+        </header>
+        <div id="sheet">
+          <section id="fields" role="tabpanel"></section>
+          <section id="native" aria-labelledby="native-title" hidden>
+            <h3 id="native-title"></h3>
+            <div id="native-links" class="links"></div>
+            <details id="plugins">
+              <summary></summary>
+              <div class="links"></div>
+            </details>
+          </section>
+        </div>
+      </div>
+    </main>
+    <noscript>请从 eNest 中打开设置。</noscript>
   </body>
 </html>

@@ -13,6 +13,46 @@ import { normalizeWorkspaceRoute, WORKSPACE_ROUTES } from './workspaceRoute.js'
 const MAX_README_BYTES = 1024 * 1024
 const PAINT_FALLBACK_MS = 60
 
+const actionNames = {
+  'open-market': ['打开插件市场', 'Open marketplace'],
+  'open-settings': ['打开设置', 'Open settings'],
+  'refresh-apps': ['重新扫描应用', 'Refresh apps'],
+}
+
+/** 宿主提供整个启动目录和句柄。预先整理匹配字段，后续输入只扫描文本。 */
+function searchDirectory(items) {
+  return items.filter(item => !item.content).map(item => {
+    const names = [item.title, ...(item.aliases ?? []), ...(actionNames[item.action] ?? [])]
+      .filter(Boolean).map(name => name.toLowerCase())
+    const description = [item.subtitle, item.pluginId, ...(item.tags ?? [])].join(' ').toLowerCase()
+    return { item, names, description }
+  })
+}
+
+function suggestions(directory, query, translate) {
+  const term = query.toLowerCase()
+  const matches = []
+  const commands = new Set()
+  for (const { item, names, description } of directory) {
+    let rank
+    if (names[0] === term) rank = 0
+    else if (names.includes(term)) rank = 1
+    else if (names.some(name => name.startsWith(term))) rank = 2
+    else if (names.some(name => name.includes(term))) rank = 3
+    else if (description.includes(term)) rank = 4
+    else continue
+    if (item.kind === 'plugin' && !item.disabled) commands.add(item.pluginId)
+    matches.push({ item, rank })
+  }
+  return matches.filter(({ item }) => item.kind !== 'market' || !commands.has(item.pluginId))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 6)
+    .map(({ item }) => {
+      const names = actionNames[item.action]
+      return names ? { ...item, title: translate(...names) } : item
+    })
+}
+
 /** 隐藏视图里 rAF 可能永不触发，用双 rAF 与定时器竞速，避免卡住 ready 握手。 */
 function paintBarrier(custom) {
   const fallback = () => new Promise(resolve => {
@@ -67,6 +107,8 @@ export function createController(bridge, hooks = {}) {
   let navigationSeq = 0
   let detailSeq = 0
   let searchSeq = 0
+  let directoryRevision
+  let directory = []
   let refreshSeq = 0
   let searchTimer
   let readmeAbort
@@ -92,10 +134,14 @@ export function createController(bridge, hooks = {}) {
       snapshot.appearance.theme?.source !== previous.appearance.theme?.source)
     if (replaced) {
       navigationSeq++; detailSeq++
+      clearTimeout(searchTimer)
+      searchSeq++
+      directoryRevision = undefined
+      directory = []
       cancelReadme()
     }
     patch({ appearance: snapshot, generation, ...(replaced ? {
-      route: { page: 'catalog' }, detail: null, detailStatus: 'idle', readme: null,
+      route: { page: 'catalog' }, detail: null, detailStatus: 'idle', readme: null, quickResults: null,
     } : {}) })
     hooks.applyAppearance?.(snapshot)
     return true
@@ -112,9 +158,13 @@ export function createController(bridge, hooks = {}) {
     const seq = ++searchSeq
     if (!text) { patch({ quickResults: null }); return }
     try {
-      const result = await bridge.search({ query: text, scope: 'all', limit: 6 })
+      const result = await bridge.search({ query: text, scope: 'all', phase: 'catalog', knownRevision: directoryRevision })
       if (disposed || seq !== searchSeq) return
-      patch({ quickResults: result })
+      if (!result.unchanged) {
+        directory = searchDirectory(result.items)
+        directoryRevision = result.directoryRevision
+      }
+      patch({ quickResults: { items: suggestions(directory, text, zh) } })
     } catch {
       if (!disposed && seq === searchSeq) patch({ quickResults: null })
     }
@@ -161,8 +211,13 @@ export function createController(bridge, hooks = {}) {
     catch (error) { patch({ notice: error.message }) }
   }
 
+  async function openSettings() {
+    try { await act({ type: 'openSettings' }) }
+    catch (error) { patch({ notice: error.message }) }
+  }
+
   async function activateSearchHandle(handle) {
-    try { await act({ type: 'activateSearchResult', handle }) }
+    try { await act({ type: 'activateSearchResult', handle, query: state.query }) }
     catch (error) { patch({ notice: error.message }) }
   }
 
@@ -360,7 +415,7 @@ export function createController(bridge, hooks = {}) {
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     start, dispose,
     setQuery, setBasePage, setCategory: category => patch({ category }),
-    navigate, openPlugin, activateSearchHandle, openFileSearch, manage,
+    navigate, openPlugin, openSettings, activateSearchHandle, openFileSearch, manage,
     refreshCatalog, dismissNotice: () => patch({ notice: null }),
   }
 }
