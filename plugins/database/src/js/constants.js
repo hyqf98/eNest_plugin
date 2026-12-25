@@ -11,22 +11,13 @@ export const LIMITS = {
   history: 500
 }
 
-/** 连接环境 → 中文名（含 production / default 两个仅做展示的兜底项） */
-export const ENV_LABEL = { dev: '开发', staging: '预发', prod: '生产', production: '生产', test: '测试', default: '其它连接' }
-
-/** 连接表单「环境」下拉的可选项（可保存的 env 值，与 ENV_LABEL 不同：不含 production / default） */
-export const CONNECTION_ENV_OPTIONS = { dev: '开发', staging: '预发', prod: '生产', test: '测试' }
-
-/** 左侧连接树的分组顺序：收藏 → 开发 → 预发 → 生产 → 测试 → 其它；未列出的 env 按名称排在最后 */
-export const CONNECTION_GROUP_ORDER = ['favorite', 'dev', 'staging', 'prod', 'production', 'test', 'default']
-
 /** 可作为对象打开（数据 / DDL）的树节点类型 */
 export const OBJECT_TYPES = new Set(['table', 'view', 'materialized_view', 'procedure', 'function', 'trigger', 'event', 'measurement', 'supertable', 'collection', 'key', 'other'])
 
 /** 树节点类型 → 右侧灰字类型标签（database / schema / group 由行结构自解释，留空） */
 export const NODE_LABEL = { database: '数据库', schema: '模式', group: '', table: '表', view: '视图', materialized_view: '物化视图', procedure: '过程', function: '函数', trigger: '触发器', event: '事件', measurement: '时序数据', supertable: '超级表', collection: '集合', key: '键', column: '字段', other: '对象' }
 
-/** 设置页分区（id 与页面 section 的 id 一致，左栏目录与顶部分区索引共用） */
+/** 设置页分区（id 与页面 section 的 id 一致，左栏目录使用） */
 export const DATABASE_SETTINGS_SECTIONS = [
   ['settings-appearance', '外观'],
   ['settings-editor', '编辑器与查询'],

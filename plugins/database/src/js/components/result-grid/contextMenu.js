@@ -33,25 +33,40 @@ export async function askAssistantForSelection(grid, mode = 'compose') {
   return openAssistantWithContext(attachment, { mode })
 }
 
-export function openOverflowMenu(grid, event) { grid.openCellContextMenu(event) }
+export function openOverflowMenu(grid, event) {
+  const target = event.target.closest('[data-sel=more]')
+  if (!target) return grid.openCellContextMenu(event)
+  const rect = target.getBoundingClientRect()
+  grid.openCellContextMenu({ target, clientX: rect.left, clientY: rect.bottom })
+}
 
 export function openCellContextMenu(grid, event) {
   const canWrite = grid.editable && !grid.readOnly && !grid.isMutationLocked(), indices = grid._targetRows(), cell = grid.cellSel
   const items = [
-    ['inspect-cell', '查看内容 / JSON 树'], ['copy-cell', '复制单元格'],
-    ['copy-rows', `复制 ${indices.length || ''} 行 TSV`], ['copy-row-json', '复制选中行 JSON'],
-    ['copy-name', '复制字段名'], ['filter-value', grid.serverPage ? '按此值筛选服务器' : '按此值筛选已加载结果'],
-    'sep', ['ai-compose', '发送到助手草稿'], ['ai-send', '让助手分析选择'],
-    'sep', ['export-selected', '导出选中行…'], ['export-page', '导出当前页…'], ['export', '导出全部已加载…']
+    ['inspect-cell', '查看内容', { icon: 'view' }],
+    ['copy-cell', '复制单元格', { icon: 'copy' }],
+    { label: '复制为', icon: 'documents', children: [
+      ['copy-rows', `复制 ${indices.length || ''} 行 TSV`], ['copy-row-json', '复制选中行 JSON'], ['copy-name', '复制字段名']
+    ] },
+    ['filter-value', grid.serverPage ? '按此值筛选服务器' : '按此值筛选已加载结果', { icon: 'filter' }]
   ]
   if (canWrite) {
-    items.push('sep', ['edit', '编辑单元格'], ['batch', '批量编辑选中行…'], ['null', '将选中行此字段设为 NULL'], ['dup', '复制为新行'], ['delete', '标记删除选中行', { danger: true }], ['revert-selected', '撤销选中行修改'])
-    if (grid.undoStack.length) items.push(['undo', '撤销上一步本地操作'])
+    items.push('sep', ['edit', '编辑单元格', { icon: 'edit' }], { label: '行操作', icon: 'table', children: [
+      ['batch', '批量编辑选中行…'], ['dup', '复制为新行'], ['null', '将选中行此字段设为 NULL'],
+      ['revert-selected', '撤销选中行修改'], ['delete', '标记删除选中行', { danger: true, icon: 'trash' }]
+    ] })
+    if (grid.undoStack.length) items.push(['undo', '撤销上一步本地操作', { icon: 'undo' }])
     if (grid.redoStack.length) items.push(['redo', '重做本地操作'])
-    if (grid.pendingChanges().length) items.push('sep', ['commit', '提交变更'], ['revert', '放弃全部本地变更'])
-    items.push('sep', ['import', '导入 CSV'])
+    if (grid.pendingChanges().length) items.push(['commit', '提交变更'], ['revert', '放弃全部本地变更'])
   }
-  items.push(['dml', '预览变更 SQL'], ['refresh', '刷新结果'])
+  items.push('sep',
+    { label: '助手', icon: 'sparkles', children: [['ai-compose', '发送到助手草稿'], ['ai-send', '让助手分析选择']] },
+    { label: canWrite ? '导入与导出' : '导出', icon: 'swap', children: [
+      ['export-selected', '导出选中行…'], ['export-page', '导出当前页…'], ['export', '导出全部已加载…'],
+      ...(canWrite ? ['sep', ['import', '导入 CSV']] : [])
+    ] },
+    ['dml', '预览变更 SQL', { icon: 'console' }], ['refresh', '刷新结果', { icon: 'refresh' }]
+  )
   const menu = openCtxMenu(event, items, (action) => {
     if (action === 'inspect-cell' && cell) {
       const column = grid._colLabel(grid.columns[Number(cell.col)])

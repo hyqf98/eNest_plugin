@@ -5,8 +5,8 @@
 
 import { ICON } from '../../icons.js'
 import { connectionGroupsMarkup, sessionsMarkup, driversMarkup, searchResultsMarkup, connectionMarkup, treeStateMarkup, treeRowMarkup } from './templates.js'
-import { CONNECTION_GROUP_ORDER, OBJECT_TYPES } from '../../constants.js'
-import { state, getConnection, getConnectionGroup, setUiPref } from '../../store.js'
+import { OBJECT_TYPES } from '../../constants.js'
+import { state, getConnection, setUiPref } from '../../store.js'
 import { driverDescriptor } from '../../driverDirectory.js'
 import { toast } from '../../api.js'
 import { navIconSafe, rootKey, driverMeta } from './treeModel.js'
@@ -22,44 +22,26 @@ export function renderTree(panel) {
   const focus = focused?.dataset.focusKey || (focusedConnection ? rootKey(focusedConnection) : null)
   const scrollTop = panel.el.list.scrollTop || (!panel.restoredScroll ? Number(state.ui.treeScroll) || 0 : 0)
   const query = panel.surface === 'quick' ? '' : panel.el.search.value.trim().toLocaleLowerCase()
-  // 自定义分组优先，其后是收藏 → 开发 → 预发 → 生产 → 测试 → 其它。
-  const groupOrder = CONNECTION_GROUP_ORDER
-  const groups = new Map()
-  // Number(undefined) 是 NaN 会让比较器整体失效，收藏优先要用 !! 转布尔
-  for (const conn of [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (a.name || '').localeCompare(b.name || ''))) {
-    const matches = `${conn.name} ${conn.host || ''} ${conn.database || ''} ${conn.driver} ${conn.fileLabel || ''}`.toLocaleLowerCase().includes(query)
-    // 远程搜索已命中对象时，连接本身不再按名称过滤（否则连接列表会整体消失，树只剩结果组）
+  // 按自建分组的原顺序展示。没有分组、旧分组不存在的连接都直接平铺。
+  const groups = new Map(state.connectionGroups.map(group => [group.id, {
+    groupId: group.id, groupLabel: group.name, groupIcon: group.icon, rows: []
+  }]))
+  const loose = { rows: [] }
+  const sorted = [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (a.name || '').localeCompare(b.name || ''))
+  for (const conn of sorted) {
+    const group = groups.get(conn.groupId) || loose
+    const matches = [conn.name, conn.host, conn.database, conn.driver, conn.fileLabel, group.groupLabel]
+      .filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
     if (query && !matches && !panel.search?.items?.length && !panel._subtreeMatches(rootKey(conn.id), query)) continue
-    // 只有用户自建的分组才成组；环境标签（开发/预发/生产）不再分组，
-    // 默认连接直接平铺在列表里，和自定义分组混排。
-    const group = conn.groupId && getConnectionGroup(conn.groupId) ? `custom:${conn.groupId}` : 'default'
-    if (!groups.has(group)) groups.set(group, [])
-    groups.get(group).push({ conn, matches })
+    group.rows.push(panel._renderConnection(conn, matches ? '' : query))
   }
-  // 自建的空分组也要出现在列表里（只在无搜索时显示），建完分组立刻能看到标题
-  if (!query) for (const g of state.connectionGroups) { const key = `custom:${g.id}`; if (!groups.has(key)) groups.set(key, []) }
-  const orderedGroups = [...groups].sort(([a], [b]) => {
-    const customA = a.startsWith('custom:'), customB = b.startsWith('custom:')
-    if (customA !== customB) return customA ? -1 : 1
-    if (customA && customB) {
-      const indexA = state.connectionGroups.findIndex((group) => group.id === a.slice(7))
-      const indexB = state.connectionGroups.findIndex((group) => group.id === b.slice(7))
-      return indexA - indexB
-    }
-    const ia = groupOrder.indexOf(a), ib = groupOrder.indexOf(b)
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
-  })
   const markup = connectionGroupsMarkup({
-    searchHtml: panel._renderSearchResults() || '', searchQuery: panel.search?.query,
+    searchHtml: panel._renderSearchResults() || '', searchQuery: query,
     connectionCount: state.connections.length,
     collapsedGroups: new Set(state.ui.collapsedGroups || []),
-    groups: orderedGroups.map(([group, conns]) => ({
-      group,
-      groupId: group.startsWith('custom:') ? group.slice(7) : '',
-      groupLabel: group.startsWith('custom:') ? getConnectionGroup(group.slice(7))?.name || '未命名分组' : '',
-      groupIcon: group.startsWith('custom:') ? getConnectionGroup(group.slice(7))?.icon || '' : '',
-      connectionsHtml: conns.map(({ conn, matches }) => panel._renderConnection(conn, matches ? '' : query)).join('')
-    }))
+    groups: [...groups.values(), loose]
+      .filter(group => group.rows.length || (group.groupId && !query))
+      .map(({ rows, ...group }) => ({ ...group, count: rows.length, connectionsHtml: rows.join('') }))
   })
   // 内容没变就复用现有 DOM：避免每次选中/刷新都整棵重建，触发闪烁。
   if (panel._lastListMarkup !== markup) {
@@ -177,6 +159,12 @@ export function renderChildren(panel, key, conn, query, depth) {
 }
 
 export function onKeydown(panel, event) {
+  const group = event.target.closest('[data-group-label]')
+  if (group && (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) {
+    event.preventDefault()
+    panel._groupMenu(group.closest('[data-connection-group]').dataset.connectionGroup, panel._menuAnchor(group))
+    return
+  }
   const item = event.target.closest('[role=treeitem]')
   if (!item || event.altKey || event.ctrlKey || event.metaKey) return
   if (item.dataset.selectConnection && (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) {
@@ -195,6 +183,7 @@ export function onKeydown(panel, event) {
   const items = [...panel.el.list.querySelectorAll('[role=treeitem]')], index = items.indexOf(item), key = item.dataset.focusKey
   let next
   if (event.key === 'ArrowDown') next = items[Math.min(index + 1, items.length - 1)]
+  else if (event.key === 'ArrowUp' && index === 0 && panel.surface !== 'quick') { event.preventDefault(); panel.el.search.focus(); return }
   else if (event.key === 'ArrowUp') next = items[Math.max(0, index - 1)]
   else if (event.key === 'Home') next = items[0]
   else if (event.key === 'End') next = items.at(-1)
@@ -210,7 +199,12 @@ export function onKeydown(panel, event) {
     else if (item.hasAttribute('aria-expanded')) void panel.toggleNode(key)
   } else return
   event.preventDefault()
-  if (next) { for (const candidate of items) candidate.tabIndex = candidate === next ? 0 : -1; next.focus(); next.scrollIntoView({ block: 'nearest' }) }
+  if (next) {
+    item.tabIndex = -1
+    next.tabIndex = 0
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 export function selectNode(panel, key) {

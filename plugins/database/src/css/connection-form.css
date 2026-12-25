@@ -1,0 +1,174 @@
+/* 连接弹窗和工作区共用同一张表单。高度随字段数量变化，只有表单内容可滚动。 */
+.wb-dialog.wb-connection-dialog {
+  width: min(680px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.wb-connection-dialog > .wb-dialog-head { min-height: 46px; padding: 0 12px 0 22px; }
+.wb-connection-dialog > .wb-dialog-body,
+.wb-connection-dialog [data-connection-host] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.wb-connection-dialog .db-task-empty { padding: 20px; overflow: auto; }
+#app .wb-page-host > .wb-page:has(> .db-connection-page) {
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.db-task-page.db-connection-page {
+  container: connection / inline-size;
+  width: min(100%, 790px);
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  background: var(--wb-panel);
+}
+.wb-page > .db-connection-page { height: 100%; }
+.db-connection-page .connection-heading h1 { margin: 0; padding: 18px 22px 0; font-size: 16px; }
+.db-connection-page [hidden],
+.db-connection-page [data-el='driver-fields']:empty,
+.db-connection-page [data-el='kv']:empty { display: none !important; }
+.db-connection-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 17px 22px 10px;
+  scroll-padding: 16px;
+}
+.db-connection-page .db-connection-form .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 16px;
+}
+.db-connection-page .form-grid > .span2,
+.db-connection-page [data-el='driver-fields'] > label:only-child { grid-column: 1 / -1; }
+.db-connection-form .form-grid label {
+  gap: 5px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.db-connection-form .form-grid :is(input:not([type=checkbox]), select, .pk-select-trigger, .btn) {
+  height: 34px;
+  min-width: 0;
+  font-weight: 400;
+}
+.db-connection-form .form-grid .pk-select-menu { width: 100%; }
+.db-connection-form .pk-select-option { white-space: normal; overflow-wrap: anywhere; }
+.db-connection-form .connection-with-action {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+}
+.connection-with-action > label { flex: 1; }
+.db-connection-form .connection-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 21%);
+  gap: 16px;
+}
+.db-connection-page .form-driver-help { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.db-connection-page .form-check-row { gap: 10px 22px; padding: 3px 0; }
+.db-connection-page [data-el='driver-checks'] { display: contents; }
+.db-connection-page .form-check-row label { flex-direction: row; color: var(--text); cursor: pointer; white-space: normal; }
+.db-connection-page .form-check-row input { flex: none; width: 15px; height: 15px; accent-color: var(--wb-blue); }
+.db-connection-page .form-check-row label:has(:checked) { color: var(--wb-blue-ink); }
+.db-connection-page .connection-advanced { min-width: 0; border-top: 1px solid var(--db-line); }
+.db-connection-page .connection-advanced > summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 10px 0 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 20px;
+}
+.db-connection-page .connection-advanced[open] > summary,
+.db-connection-page .connection-advanced > summary:hover { color: var(--wb-blue-ink); }
+.db-connection-page .form-advanced-content { display: grid; gap: 12px; padding-block: 10px; }
+.db-connection-page .form-advanced-content > .btn { justify-self: start; }
+.db-connection-page [data-el='kv'] { display: grid; gap: 6px; }
+.db-connection-page .kv-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+.db-connection-page .form-icon-row, .db-connection-group-dialog .form-icon-row { flex-wrap: wrap; gap: 8px; }
+
+/* 状态留在测试按钮右侧，长错误在本行内滚动，不移动保存入口。 */
+.db-connection-page .wb-connection-footer {
+  flex: none;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  border-top: 1px solid var(--db-line);
+  padding: 12px 22px;
+  background: var(--wb-sidebar);
+}
+.db-connection-page .wb-connection-submit { display: flex; gap: 8px; }
+.db-connection-page .wb-connection-footer .hint {
+  min-height: 0;
+  max-height: 3em;
+  margin: 0;
+  line-height: 1.45;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.db-connection-page .hint[data-state='error'] { color: var(--danger, #c62d43); }
+.db-connection-page .hint[data-state='success'] { color: var(--ok, #137f4b); }
+.db-connection-page .hint[data-state='warning'] { color: var(--warn, #a65800); }
+:is(.db-connection-page, .db-connection-group-dialog) .btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  background: var(--wb-panel);
+  border: 1px solid var(--db-field-border);
+  border-radius: var(--db-field-radius);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background-color var(--wb-feedback), border-color var(--wb-feedback);
+}
+:is(.db-connection-page, .db-connection-group-dialog) .btn:not(.primary):hover:not(:disabled) {
+  background: var(--wb-hover);
+  border-color: var(--db-field-border-hover);
+}
+:is(.db-connection-page, .db-connection-group-dialog) .btn.primary {
+  background: var(--wb-blue);
+  color: #fff;
+  border-color: transparent;
+}
+:is(.db-connection-page, .db-connection-group-dialog) .btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--wb-blue) 90%, #000);
+}
+.db-connection-page .connection-add-group { width: 34px; padding: 0; color: var(--wb-blue-ink); }
+.db-connection-page .wb-connection-submit .btn { min-width: 72px; }
+
+/* 新建分组在连接弹窗之上打开，保持名称输入和图标操作在同一个视野。 */
+.wb-dialog.db-connection-group-dialog { width: min(420px, calc(100vw - 24px)); }
+.db-connection-group-dialog .wb-dialog-body > p:empty { display: none; }
+.db-connection-group-dialog .group-form { display: grid; gap: 14px; }
+.db-connection-group-dialog .group-form label { display: grid; gap: 6px; font-size: 12px; color: var(--text-2); }
+.db-connection-group-dialog .form-actions { margin-top: 20px; }
+
+@container connection (max-width: 510px) {
+  .db-connection-form { padding: 12px 14px; }
+  .db-connection-page .db-connection-form .form-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .db-connection-form .connection-address { gap: 10px; }
+  .db-connection-page .form-file { flex-wrap: wrap; }
+  .db-connection-page .form-file > label { flex-basis: 100%; }
+  .db-connection-page .wb-connection-footer { padding: 10px 14px; gap: 8px; grid-template-columns: 1fr auto; }
+  .db-connection-page .wb-connection-footer .hint { grid-column: 1 / -1; grid-row: 1; }
+  .db-connection-page .wb-connection-footer .hint:empty { display: none; }
+  .db-connection-page .wb-connection-footer > .btn { justify-self: start; }
+  .db-connection-page .wb-connection-submit .btn { min-width: 56px; }
+}
+@media (max-height: 500px) {
+  .wb-connection-dialog > .wb-dialog-head { min-height: 36px; }
+  .db-connection-page .db-connection-form .form-grid { row-gap: 8px; }
+  .db-connection-page .wb-connection-footer { padding-block: 8px; }
+}

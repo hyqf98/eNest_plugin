@@ -1,7 +1,7 @@
 /** SidePanel HTML only. Tree traversal, registry lookups and focus/state changes stay in render.js. */
 import { ICON, svg, svgFilled, connectionIcon } from '../../icons.js'
 import { objectColor, connectionColor } from '../../palette.js'
-import { ENV_LABEL, DATABASE_SETTINGS_SECTIONS } from '../../constants.js'
+import { DATABASE_SETTINGS_SECTIONS } from '../../constants.js'
 
 /** HTML 文本转义（与全插件其它 esc/escape 副本实现一致：& < > " 四个字符） */
 
@@ -10,19 +10,18 @@ export function esc(value) {
 }
 
 export function railMarkup() {
-  // 性能入口不在左竖条：它在右侧独立竖条上（和连接列对称），见 renderRightRail
-  return `<div class="ide-rail-logo" aria-hidden="true">${svgFilled('connection')}</div><button type="button" class="ide-rail-button" data-shell-nav="home" data-tip="工作入口" aria-label="工作入口" title="工作入口">${svgFilled('home')}</button><button type="button" class="ide-rail-button" data-shell-nav="connections" data-tip="连接与对象" aria-label="连接与对象" title="连接与对象">${svgFilled('connection')}</button><button type="button" class="ide-rail-button" data-shell-nav="queries" data-tip="工作标签" aria-label="工作标签" title="工作标签">${svgFilled('console')}</button><button type="button" class="ide-rail-button" data-shell-nav="assistant" data-tip="助手与历史" aria-label="助手与历史" title="助手与历史">${svgFilled('sparkles')}</button><div class="ide-rail-spacer"></div><div class="ide-rail-divider"></div><button type="button" class="ide-rail-button" data-shell-nav="settings" data-tip="设置" aria-label="设置" title="设置">${svgFilled('settings')}</button><button type="button" class="ide-rail-button rail-collapse" data-nav-collapse data-tip="收起当前工具列" aria-label="收起当前工具列" title="收起当前工具列">${svgFilled('chevronRight')}</button>`
+  return `<button type="button" class="ide-rail-button" data-shell-nav="home" data-tip="工作入口" aria-label="工作入口" title="工作入口">${svgFilled('home')}</button><button type="button" class="ide-rail-button" data-shell-nav="connections" data-tip="连接与对象" aria-label="连接与对象" title="连接与对象">${svgFilled('connection')}</button><button type="button" class="ide-rail-button" data-shell-nav="queries" data-tip="工作标签" aria-label="工作标签" title="工作标签">${svgFilled('console')}</button><button type="button" class="ide-rail-button" data-shell-nav="assistant" data-tip="助手与历史" aria-label="助手与历史" title="助手与历史">${svgFilled('sparkles')}</button><div class="ide-rail-spacer"></div><div class="ide-rail-divider"></div><button type="button" class="ide-rail-button" data-shell-nav="settings" data-tip="设置" aria-label="设置" title="设置">${svgFilled('settings')}</button><button type="button" class="ide-rail-button rail-collapse" data-nav-collapse data-tip="收起当前工具列" aria-label="收起当前工具列" title="收起当前工具列">${svgFilled('chevronRight')}</button>`
 }
 
 export function sidePanelMarkup() {
-  const settingMeta = {
-    'settings-appearance': ['外观', '跟随 eNest', 'settings'],
-    'settings-editor': ['编辑器与查询', '字号、换行、执行', 'console'],
-    'settings-layout': ['布局与数据', '分栏、表格、行数', 'table'],
-    'settings-drivers': ['数据库驱动', '已安装驱动', 'connection'],
-    'settings-shortcuts': ['快捷键', '录制与冲突', 'edit'],
-    'settings-ai': ['AI 助手', '连接、写入确认', 'sparkles'],
-    'settings-completion': ['SQL 补全', '表与字段提示', 'function'],
+  const settingIcons = {
+    'settings-appearance': 'settings',
+    'settings-editor': 'console',
+    'settings-layout': 'table',
+    'settings-drivers': 'connection',
+    'settings-shortcuts': 'edit',
+    'settings-ai': 'sparkles',
+    'settings-completion': 'function'
   }
   return `<div class="nav-shell">
       <div class="nav-browser">
@@ -32,26 +31,28 @@ export function sidePanelMarkup() {
       <div class="ide-side-pane" data-el="sessionsPanel" hidden></div>
       <div class="ide-side-pane" data-el="driversPanel" hidden></div>
       <div class="nav-settings" data-el="settingsPanel" hidden>
-        <header class="settings-context-head"><div><span>数据库插件</span><h2>设置</h2></div><span class="settings-save-pill">自动保存</span></header>
-        <nav class="nav-settings-list wb-prefs-nav" aria-label="数据库设置目录">${DATABASE_SETTINGS_SECTIONS.map(([id, title]) => {
-          const [label, meta, icon] = settingMeta[id] || [title, '', 'settings']
-          return `<button type="button" data-settings-jump="${id}" aria-controls="${id}"><span class="row-icon">${svg(icon)}</span><span class="row-copy"><strong>${esc(label)}</strong><span>${esc(meta)}</span></span></button>`
-        }).join('')}</nav>
-        <footer class="settings-context-foot"><span>设置自动保存</span><span>仅影响本插件</span></footer>
+        <nav class="nav-settings-list" aria-label="设置分类">${DATABASE_SETTINGS_SECTIONS.map(([id, title]) =>
+          `<button type="button" data-settings-jump="${id}" aria-controls="${id}">${svg(settingIcons[id])}<span>${esc(title)}</span></button>`
+        ).join('')}</nav>
       </div>
     </div>`
 }
 
 export function connectionGroupsMarkup({ searchHtml, groups, searchQuery, connectionCount, collapsedGroups = new Set() }) {
   return searchHtml + (groups.length
-    ? groups.flatMap(({ group, groupId, groupLabel, groupIcon, connectionsHtml }) => {
-      const count = (connectionsHtml.match(/class="nav-connection[" ]/g) || []).length
-      const label = groupLabel || (group === 'favorite' ? '收藏' : ENV_LABEL[group] || group)
-      // 默认连接不成组：没有分组标题，直接平铺，和自定义分组混排在同一层
+    ? groups.flatMap(({ groupId, groupLabel, groupIcon, count, connectionsHtml }) => {
       if (!groupId) return [connectionsHtml]
-      const collapsible = !!groupId && !searchQuery
-      const collapsed = collapsible && collapsedGroups.has(groupId)
-      return [`<section class="nav-group${collapsed ? ' is-collapsed' : ''}" role="group" aria-label="${esc(label)}"${groupId ? ` data-connection-group="${esc(groupId)}"` : ''}><div class="nav-group-label"${collapsible ? ` data-group-label tabindex="0" role="button" aria-expanded="${!collapsed}"` : groupId ? ' data-group-label tabindex="0"' : ''}>${collapsible ? `<span class="nav-disclosure${collapsed ? '' : ' open'}" aria-hidden="true">${svg('chevron')}</span>` : ''}${groupIcon ? `<span class="nav-group-icon"><img src="${esc(groupIcon)}" alt=""></span>` : ''}<span>${esc(label)}</span><span class="nav-count">${count}</span></div>${collapsed ? '' : connectionsHtml}</section>`]
+      const label = esc(groupLabel || '未命名分组')
+      const collapsed = !searchQuery && collapsedGroups.has(groupId)
+      const icon = groupIcon
+        ? `<span class="nav-group-icon"><img src="${esc(groupIcon)}" alt=""></span>`
+        : `<span class="nav-group-folder" aria-hidden="true">${svg('folder')}</span>`
+      return [`<section class="nav-group${collapsed ? ' is-collapsed' : ''}" role="group" aria-label="${label}" data-connection-group="${esc(groupId)}">
+        <button type="button" class="nav-group-label" data-group-label aria-expanded="${!collapsed}">
+          ${searchQuery ? '' : `<span class="nav-disclosure${collapsed ? '' : ' open'}" aria-hidden="true">${svg('chevron')}</span>`}
+          ${icon}<span class="nav-group-name">${label}</span><span class="nav-count">${count}</span>
+        </button>${collapsed ? '' : connectionsHtml}
+      </section>`]
     }).join('')
     : searchQuery
       ? ''

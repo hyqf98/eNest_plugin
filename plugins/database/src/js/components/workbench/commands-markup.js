@@ -3,11 +3,11 @@ import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { SHORTCUT_SCOPE_LABEL, SHORTCUT_GROUPS } from '../../constants.js'
 
 export function paletteMarkup() {
-  return '<input class="wb-search" type="search" placeholder="搜索操作…" aria-label="搜索操作"><div class="wb-command-list" role="listbox"></div>'
+  return '<input class="wb-search" type="search" placeholder="搜索操作、分组或快捷键" aria-label="搜索操作" aria-controls="db-command-list" aria-autocomplete="list"><div class="wb-command-list" id="db-command-list" role="listbox"></div>'
 }
 
 export function commandOptionsMarkup(commands, active) {
-  return commands.map((command, index) => `<button role="option" aria-selected="${index === active}" data-command="${command.id}" ${command.disabled ? 'disabled' : ''}>${esc(command.label)}<kbd>${esc(command.shortcutLabel)}</kbd></button>`).join('')
+  return commands.map((command, index) => `<button role="option" id="db-command-${index}" aria-selected="${index === active}" data-command="${command.id}" ${command.disabled ? 'disabled' : ''}>${esc(command.label)}<kbd>${esc(command.shortcutLabel)}</kbd></button>`).join('')
 }
 
 export function shortcutGroupsMarkup(commands) {

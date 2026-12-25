@@ -307,7 +307,7 @@ const RUNNERS = {
     const existing = args.id ? getConnection(String(args.id)) : null
     const conn = existing
       ? { ...existing }
-      : { id: args.id ? String(args.id) : uid('conn'), name: '', driver: '', env: 'dev', options: {} }
+      : { id: args.id ? String(args.id) : uid('conn'), name: '', driver: '', options: {} }
     for (const key of ['name', 'driver', 'host', 'port', 'database', 'username', 'env', 'note', 'org', 'bucket', 'schema']) {
       if (args[key] !== undefined) conn[key] = args[key]
     }

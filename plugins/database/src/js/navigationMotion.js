@@ -1,18 +1,23 @@
-/**
- * navigationMotion.js — 工作台导航抽屉（临界阻尼动画）：左侧连接 / 新建查询 / 文档历史 / 资源中心 / 设置的切换与指针拖拽调宽。
- */
+/** 左侧连接、设置和助手共用一个抽屉。窄窗开合由样式表过渡，拖动调宽直接跟随指针。 */
 import { state, setUiPref } from './store.js'
 
-/** A retargetable, critically damped drawer; pointer resizing never waits for animation. */
 export class NavigationMotion {
-  constructor(root, { items, onPick } = {}) {
+  constructor(root, { items, onPick, onCollapse } = {}) {
     this.root = root; this.side = root.querySelector('#side'); this.handle = root.querySelector('#resizer-left')
-    // 新壳子没有独立 #side-toggle：左竖条上的收起钮常驻，收起态下点它即展开
-    this.toggle = root.querySelector('#ide-rail [data-nav-collapse]') || root.querySelector('#side-toggle')
-    this.position = 0; this.velocity = 0; this.target = 0; this.opened = false
-    this.scrim = document.createElement('button'); this.scrim.type = 'button'; this.scrim.tabIndex = -1; this.scrim.className = 'wb-nav-scrim'; this.scrim.setAttribute('aria-label', '关闭连接面板'); root.querySelector('.workspace').append(this.scrim)
-    this.toggle.onclick = () => this.isCompact() ? this.opened ? this.close() : this.open() : this.collapse(!state.ui.sidebarCollapsed)
+    this.toggle = root.querySelector('#ide-rail [data-nav-collapse]')
+    this.headerToggle = root.querySelector('#shell-context-toggle')
+    this.context = root.querySelector('#context-shell')
+    this.main = root.querySelector('.mid-col')
+    this.onCollapse = onCollapse
+    this.opened = false
+    this.scrim = document.createElement('button')
+    this.scrim.type = 'button'
+    this.scrim.tabIndex = -1
+    this.scrim.className = 'shell-context-scrim'
+    this.scrim.setAttribute('aria-label', '关闭当前工具列')
+    root.querySelector('.workspace').append(this.scrim)
     this.scrim.onclick = () => this.close()
+    this.toggle.onclick = this.headerToggle.onclick = () => this.toggleContext()
     this.handle.tabIndex = 0; this.handle.setAttribute('role', 'separator'); this.handle.setAttribute('aria-label', '调整连接面板宽度'); this.handle.setAttribute('aria-orientation', 'vertical'); this.handle.setAttribute('aria-valuemin', '220'); this.handle.setAttribute('aria-valuemax', '360')
     this.handle.addEventListener('pointerdown', (event) => {
       if (this.isCompact()) return
@@ -40,28 +45,62 @@ export class NavigationMotion {
   }
   isCompact() { return this.root.dataset.surface === 'quick' || window.innerWidth < 760 }
   isOpen() { return this.isCompact() && this.opened }
-  setWidth(value, persist = true) { this.width = Math.round(Math.max(220, Math.min(360, value || 272))); this.root.style.setProperty('--side-w', `${this.width}px`); this.handle.setAttribute('aria-valuenow', this.width); if (persist) setUiPref('leftWidth', this.width) }
-  collapse(value) { setUiPref('sidebarCollapsed', value); this.update() }
+  setWidth(value, persist = true) {
+    this.width = Math.round(Math.max(220, Math.min(360, value || 272)))
+    this.root.style.setProperty('--side-w', this.width + 'px')
+    this.handle.setAttribute('aria-valuenow', this.width)
+    if (persist) setUiPref('leftWidth', this.width)
+  }
+  collapse(value) {
+    setUiPref('sidebarCollapsed', value)
+    this.onCollapse?.(value)
+    this.update()
+  }
+  toggleContext() {
+    if (!this.isCompact()) this.collapse(!state.ui.sidebarCollapsed)
+    else if (this.opened) this.close()
+    else this.open()
+  }
   update() {
-    this.setWidth(state.ui.leftWidth, false)
+    if (!this.drag) this.setWidth(state.ui.leftWidth, false)
     const compact = this.isCompact()
-    if (this.compact !== compact || (compact ? this.opened : !state.ui.sidebarCollapsed)) this.hideFlyouts()
-    this.compact = compact; this.root.dataset.navCompact = String(compact); this.root.dataset.navCollapsed = String(!compact && !!state.ui.sidebarCollapsed); this.root.classList.toggle('sidebar-collapsed', !compact && !!state.ui.sidebarCollapsed)
-    this.side.hidden = false; this.side.classList.remove('collapsed'); this.toggle.setAttribute('aria-expanded', String(compact ? this.opened : !state.ui.sidebarCollapsed)); this.toggle.setAttribute('aria-controls', 'side')
-    this.root.querySelector('.mid-col').inert = compact && this.opened
-    this.side.inert = compact && !this.opened; const browser = this.side.querySelector('.nav-browser'); if (browser) browser.inert = !compact && !!state.ui.sidebarCollapsed
-    this.root.dataset.navOpen = String(compact && this.opened)
-    if (!compact) { cancelAnimationFrame(this.frame); this.side.style.transform = ''; this.side.style.opacity = '' }
-    else { if (!this.opened && this.target !== 1) { this.position = 0; this.target = 0 }; this.paint() }
+    if (!compact || this.root.dataset.surface === 'quick') this.opened = false
+    const expanded = compact ? this.opened : !state.ui.sidebarCollapsed
+    if (compact === this.compact && expanded === this.expanded) return
+    this.hideFlyouts()
+    this.compact = compact
+    this.expanded = expanded
+    this.root.dataset.navCompact = String(compact)
+    this.root.dataset.navCollapsed = String(!compact && !expanded)
+    this.root.classList.toggle('sidebar-collapsed', !compact && !expanded)
+    this.root.classList.toggle('context-mobile-open', this.opened)
+    this.context.inert = !expanded
+    this.main.inert = this.opened
+    this.scrim.hidden = !this.opened
+    for (const button of [this.toggle, this.headerToggle]) {
+      const target = button === this.toggle ? '侧栏' : '当前工具列'
+      const label = (expanded ? '收起' : '展开') + target
+      button.setAttribute('aria-controls', this.context.id)
+      button.setAttribute('aria-expanded', String(expanded))
+      button.setAttribute('aria-label', label)
+      button.title = label
+      button.dataset.tip = label
+    }
   }
   hideFlyouts() { this.flyouts.forEach((flyout) => flyout.hide()) }
   open({ focus } = {}) {
     this.hideFlyouts()
+    if (this.root.dataset.surface === 'quick') return
     if (!this.isCompact()) {
       if (state.ui.sidebarCollapsed) this.collapse(false)
     } else if (!this.opened) {
       this.returnFocus = document.activeElement
-      this.opened = true; this.target = 1; this.update(); this.animate()
+      this.opened = true
+      this.update()
+    }
+    if (this.root.dataset.shellNav === 'assistant') {
+      this.context.querySelector('#assistant-sessions :is(button, input):not(:disabled)')?.focus({ preventScroll: true })
+      return
     }
     const browser = this.side.querySelector('.nav-browser:not([hidden])')
     if (!browser) {
@@ -69,9 +108,8 @@ export class NavigationMotion {
       section?.focus({ preventScroll: true })
       return
     }
-    const quick = this.root.dataset.surface === 'quick'
     const connection = focus === 'connections' && (browser.querySelector('[data-select-connection][aria-selected=true]') || browser.querySelector('[data-select-connection]'))
-    const target = connection || (quick ? browser.querySelector('[role=treeitem][tabindex="0"]') : state.connections.length ? browser.querySelector('.nav-search') : null) || browser.querySelector('[data-new]')
+    const target = connection || browser.querySelector('.nav-search') || browser.querySelector('[data-new]')
     if (connection) {
       browser.querySelector('[role=treeitem][tabindex="0"]')?.setAttribute('tabindex', '-1')
       target.tabIndex = 0
@@ -81,18 +119,15 @@ export class NavigationMotion {
   }
   close(restore = true) {
     if (!this.opened) return
-    this.opened = false; this.target = 0; this.root.dataset.navOpen = 'false'; this.side.inert = true; this.root.querySelector('.mid-col').inert = false; this.toggle.setAttribute('aria-expanded', 'false'); this.animate()
+    this.opened = false
+    this.update()
     const target = this.returnFocus
     this.returnFocus = null
     if (restore) (target?.isConnected && target !== document.body && !target.closest('[hidden], [inert]') ? target : this.toggle)?.focus({ preventScroll: true })
   }
-  paint() { this.side.style.transform = `translateX(calc((100% + var(--wb-frame-inset, 0px) + 6px) * ${this.position - 1}))`; this.scrim.style.opacity = String(this.position * 0.2) }
-  animate() {
-    cancelAnimationFrame(this.frame)
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.anim === 'low') { this.position = this.target; this.velocity = 0; this.paint(); return }
-    let last = performance.now()
-    const tick = (now) => { const dt = Math.min((now - last) / 1000, 0.025); last = now; const response = document.documentElement.dataset.anim === 'medium' ? 0.24 : 0.3, omega = 2 * Math.PI / response; this.velocity += ((this.target - this.position) * omega * omega - 2 * omega * this.velocity) * dt; this.position += this.velocity * dt; this.paint(); if (Math.abs(this.position - this.target) < 0.001 && Math.abs(this.velocity) < 0.005) { this.position = this.target; this.velocity = 0; this.paint(); return }; this.frame = requestAnimationFrame(tick) }
-    this.frame = requestAnimationFrame(tick)
+  destroy() {
+    this.flyouts.forEach(flyout => flyout.destroy())
+    this.scrim.remove()
+    window.removeEventListener('resize', this.onResize)
   }
-  destroy() { this.flyouts.forEach((flyout) => flyout.destroy()); this.flyouts = []; cancelAnimationFrame(this.frame); window.removeEventListener('resize', this.onResize) }
 }

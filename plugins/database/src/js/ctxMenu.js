@@ -44,9 +44,10 @@ export function openCtxMenu(ev, items, onPick) {
   activeMenu = menu
 
   bindSubmenus(menu)
-  const buttons = [...menu.querySelectorAll('button[data-k]')]
+  const buttons = [...menu.querySelectorAll('button[role=menuitem]')]
+  const choices = scope => [...scope.querySelectorAll(':scope > button, :scope > .ctx-branch > button')].filter(button => !button.disabled)
   const focusItem = (index) => {
-    const target = buttons.filter((button) => !button.disabled)[index] || menu
+    const target = choices(menu)[index] || menu
     buttons.forEach((button) => { button.tabIndex = button === target ? 0 : -1 })
     target.focus({ preventScroll: true })
   }
@@ -65,7 +66,7 @@ export function openCtxMenu(ev, items, onPick) {
     event.preventDefault(); event.stopPropagation()
     // 子菜单内的上下键只在自己面板里循环，不跳回主菜单
     const scope = event.target.closest('.ctx-submenu') || menu
-    const scoped = [...scope.querySelectorAll('button[data-k]')].filter((button) => !button.disabled)
+    const scoped = choices(scope)
     if (!scoped.length) return
     const at = scoped.indexOf(document.activeElement)
     const next = event.key === 'Home' ? 0
@@ -87,8 +88,8 @@ export function openCtxMenu(ev, items, onPick) {
   for (const button of buttons) {
     button.addEventListener('focus', () => {
       buttons.forEach((item) => { item.tabIndex = item === button ? 0 : -1 })
-      button.closest('.ctx-branch')?.classList.add('open')
     })
+    if (!button.hasAttribute('data-k')) continue
     button.addEventListener('click', () => {
       const key = button.dataset.k
       closeCtxMenu()
@@ -138,14 +139,19 @@ function bindSubmenus(menu) {
     const open = () => {
       clearTimeout(timer)
       for (const other of menu.querySelectorAll('.ctx-branch.open')) {
-        if (other === branch) continue
+        if (other === branch || other.contains(branch)) continue
         other.classList.remove('open')
         other.querySelector(':scope > button')?.setAttribute('aria-expanded', 'false')
       }
       branch.classList.add('open')
       trigger.setAttribute('aria-expanded', 'true')
+      branch.classList.remove('flip')
+      panel.style.removeProperty('top')
       const rect = panel.getBoundingClientRect()
       branch.classList.toggle('flip', rect.right > window.innerWidth - 8)
+      if (rect.bottom > window.innerHeight - 6) {
+        panel.style.top = (window.innerHeight - 6 - rect.height - branch.getBoundingClientRect().top) + 'px'
+      }
     }
     const close = () => {
       clearTimeout(timer)
@@ -153,7 +159,8 @@ function bindSubmenus(menu) {
       trigger.setAttribute('aria-expanded', 'false')
     }
     branch.addEventListener('pointerenter', open)
-    branch.addEventListener('pointerleave', () => { timer = setTimeout(close, 200) })
+    branch.addEventListener('pointerleave', () => { timer = setTimeout(() => { if (!panel.contains(document.activeElement)) close() }, 200) })
+    branch.addEventListener('focusout', event => { if (!branch.contains(event.relatedTarget)) close() })
     trigger.addEventListener('click', (event) => {
       event.stopPropagation()
       // 悬停已经展开了，点击只需保持展开；toggle 会让单击看起来像没反应
@@ -163,7 +170,7 @@ function bindSubmenus(menu) {
       if (event.key !== 'ArrowRight') return
       event.preventDefault(); event.stopPropagation()
       open()
-      panel.querySelector('button[data-k]')?.focus()
+      panel.querySelector('button:not(:disabled)')?.focus()
     })
     panel.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowLeft') return

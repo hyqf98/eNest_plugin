@@ -76,7 +76,7 @@ export class SqlEditor {
     ta.addEventListener('blur', () => {
       // 点击补全项前延迟关闭
       setTimeout(() => {
-        if (!this.el.popup.contains(document.activeElement)) this.closeCompletion()
+        if (document.activeElement !== ta && !this.el.popup.contains(document.activeElement)) this.closeCompletion()
       }, 120)
     })
 
@@ -90,7 +90,7 @@ export class SqlEditor {
       const item = e.target.closest('[data-idx]')
       if (!item) return
       const idx = Number(item.dataset.idx)
-      if (this.completionState && this.completionState.index !== idx) {
+      if (this.completionState && !this.completionState.items[idx]?.nonInsert && this.completionState.index !== idx) {
         this.completionState.index = idx
         this._renderCompletion()
       }
@@ -154,7 +154,7 @@ export class SqlEditor {
   }
 
   _handleKeydown(e) {
-    if (e.defaultPrevented || e.isComposing) return
+    if (e.defaultPrevented || e.isComposing || this.composing) return
     const mod = e.metaKey || e.ctrlKey
     if (e.key === 'Escape') {
       const wasOpen = this.completionState?.open
@@ -165,38 +165,28 @@ export class SqlEditor {
     // 补全导航
     if (this.completionState?.open) {
       const st = this.completionState
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) this.closeCompletion()
-      if (e.key === 'Escape') {
-        e.preventDefault()
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
         this.closeCompletion()
         return
       }
-      if (e.key === 'ArrowDown') {
+      // 参数签名属于只读提示，按回车和 Tab 时仍应正常换行、缩进。
+      if (st.source !== this.getValue() || st.cursor !== this.el.ta.selectionStart || !st.items[st.index] || st.items[st.index].nonInsert) {
+        this.closeCompletion()
+      } else if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) {
         e.preventDefault()
-        st.index = (st.index + 1) % Math.max(1, st.items.length)
-        this._renderCompletion()
-        return
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        st.index = (st.index - 1 + st.items.length) % Math.max(1, st.items.length)
-        this._renderCompletion()
-        return
-      }
-      if (e.key === 'PageDown') {
-        e.preventDefault()
-        st.index = Math.min(st.items.length - 1, st.index + 8)
-        this._renderCompletion()
-        return
-      }
-      if (e.key === 'PageUp') {
-        e.preventDefault()
-        st.index = Math.max(0, st.index - 8)
+        const choices = st.items.flatMap((item, index) => item.nonInsert ? [] : [index])
+        const at = choices.indexOf(st.index)
+        const forward = e.key === 'ArrowDown' || e.key === 'PageDown'
+        const offset = forward ? 1 : -1
+        const next = e.key.startsWith('Page')
+          ? Math.max(0, Math.min(choices.length - 1, at + offset * 8))
+          : (at + offset + choices.length) % choices.length
+        st.index = choices[next]
         this._renderCompletion()
         return
       }
       const behavior = st.behavior || getCompletionBehavior(this.completionScope())
-      if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Enter' && behavior.acceptOnEnter || e.key === 'Tab' && behavior.acceptOnTab)) {
+      if (st.open && !mod && !e.altKey && !e.shiftKey && (e.key === 'Enter' && behavior.acceptOnEnter || e.key === 'Tab' && behavior.acceptOnTab)) {
         e.preventDefault()
         void this.acceptCompletion(st.index).catch(error => toast(error.message, 'warn'))
         return

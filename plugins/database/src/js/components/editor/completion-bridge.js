@@ -65,6 +65,7 @@ export async function triggerCompletion(editor, force, { sources } = {}) {
     if (!force && (resolvedBehavior.automatic === false || !isTrigger && prefix.length < resolvedBehavior.minPrefixLength)) return editor.closeCompletion()
     const available = filterCompletionSources(res.items, sources)
     const items = sources?.length || res._unified || force && !prefix ? available : filterItems(available, prefix)
+    if (!force && !items.length) return editor.closeCompletion()
     editor.completionState = {
       open: true,
       items,
@@ -103,6 +104,7 @@ export function prefixAt(editor, sql, cursor) {
 export function renderCompletion(editor) {
   const st = editor.completionState
   const popup = editor.el.popup
+  editor.el.ta.removeAttribute('aria-activedescendant')
   if (!st?.open || !st.items?.length) {
     if (st?.open) {
       popup.hidden = false
@@ -114,13 +116,30 @@ export function renderCompletion(editor) {
     return
   }
   popup.hidden = false
-  popup.innerHTML = completionItemsMarkup(st.items.map(it => ({
-    ...it, display: { ...completionPresentation(it), mark: kindMeta(it.kind).mark }
-  })), st.index)
-  editor._placePopup()
-  const active = popup.querySelector('.comp-item.active')
-  active?.scrollIntoView({ block: 'nearest' })
-
+  // 方向键和鼠标只切换上一个、当前候选，保留滚动条及可读的函数提示。
+  if (editor.renderedCompletion !== st) {
+    editor.renderedCompletion = st
+    popup.innerHTML = completionItemsMarkup(st.items.map(it => ({
+      ...it, display: { ...completionPresentation(it), mark: kindMeta(it.kind).mark }
+    })), st.index)
+    popup.scrollTop = 0
+    editor._placePopup()
+  }
+  const active = popup.children[st.index]
+  const previous = popup.querySelector('.comp-item.active')
+  if (previous !== active) {
+    previous?.classList.remove('active')
+    previous?.setAttribute('aria-selected', 'false')
+    active?.classList.add('active')
+    active?.setAttribute('aria-selected', 'true')
+  }
+  if (active) {
+    editor.el.ta.setAttribute('aria-activedescendant', active.id)
+    if (active.offsetTop < popup.scrollTop) popup.scrollTop = active.offsetTop
+    else if (active.offsetTop + active.offsetHeight > popup.scrollTop + popup.clientHeight) {
+      popup.scrollTop = active.offsetTop + active.offsetHeight - popup.clientHeight
+    }
+  }
 }
 
 export function placePopup(editor) {
@@ -230,6 +249,9 @@ export function showTemplates(editor) {
 export function closeCompletion(editor) {
   editor.invalidateCompletionAcceptance()
   editor.completionSequence++
+  editor.completionAbortController?.abort()
+  editor.renderedCompletion = null
+  editor.el.ta.removeAttribute('aria-activedescendant')
   clearTimeout(editor.completionTimer)
   if (editor.completionState) editor.completionState.open = false
   editor.el.popup.hidden = true

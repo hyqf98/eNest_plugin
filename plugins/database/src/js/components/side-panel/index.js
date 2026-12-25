@@ -75,8 +75,16 @@ export class SidePanel {
       if (!button) return
       return this.switchTool(button.dataset.nav)
     })
-    rail.addEventListener('keydown', (event) => { if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const buttons = [...rail.querySelectorAll('button')], current = buttons.indexOf(event.target); buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus() })
     this.el.search.addEventListener('input', () => this._scheduleSearch())
+    this.el.search.addEventListener('keydown', event => {
+      if (event.isComposing || event.key !== 'ArrowDown') return
+      const first = this.el.list.querySelector('[role=treeitem]')
+      if (!first) return
+      event.preventDefault()
+      this.el.list.querySelector('[role=treeitem][tabindex="0"]')?.setAttribute('tabindex', '-1')
+      first.tabIndex = 0
+      first.focus()
+    })
     this.el.list.addEventListener('scroll', () => { if (!this.restoringScroll) setUiPref('treeScroll', this.el.list.scrollTop) }, { passive: true })
     this.root.addEventListener('click', (event) => { void this._onClick(event).catch((error) => toast(error.message || String(error), 'error')) })
     this.el.list.addEventListener('contextmenu', (event) => {
@@ -94,12 +102,12 @@ export class SidePanel {
       else this._connectionMenu(row.dataset.connectionId, event)
     })
     this.el.list.addEventListener('keydown', (event) => this._onKeydown(event))
-    this.el.list.addEventListener('click', (event) => {
-      const groupHeader = event.target.closest('[data-group-label]')
-      if (!groupHeader || event.detail !== 0) return
-      // 键盘触发等价于右键；鼠标点击由 _onClick 处理折叠。
-      this._groupMenu(groupHeader.closest('[data-connection-group]')?.dataset.connectionGroup, this._menuAnchor(groupHeader))
-    })
+
+  }
+
+  _refreshConnections() {
+    this.render()
+    this.h.onConnectionsChanged?.()
   }
 
   _groupMenu(id, event) {
@@ -118,17 +126,17 @@ export class SidePanel {
           candidates.map((connection) => [`move:${connection.id}`, connection.name || connection.id]),
           (key) => {
             if (!key.startsWith('move:')) return
-            void setConnectionGroup(key.slice(5), group.id).then(() => this.render()).catch((error) => toast(error.message, 'error'))
+            void setConnectionGroup(key.slice(5), group.id).then(() => this._refreshConnections()).catch((error) => toast(error.message, 'error'))
           })
       } else if (action === 'rename') {
         this.h.onRequestDialog?.({ title: '重命名分组', value: group.name, confirm: '保存' })
           .then((name) => name != null && renameConnectionGroup(group.id, name))
-          .then((saved) => { if (saved) this.render() })
+          .then((saved) => { if (saved) this._refreshConnections() })
           .catch((error) => toast(error.message, 'error'))
       } else if (action === 'delete') {
         this.h.onRequestDialog?.({ title: `删除分组「${group.name}」？`, message: '分组里的连接会保留，只是移出分组。', confirm: '删除分组' })
           .then((confirmed) => confirmed && removeConnectionGroup(group.id))
-          .then((removed) => { if (removed) this.render() })
+          .then((removed) => { if (removed) this._refreshConnections() })
           .catch((error) => toast(error.message, 'error'))
       }
     })
@@ -143,17 +151,17 @@ export class SidePanel {
   }
 
   async _onClick(event) {
-    // 分组标题本身是 div，点击先于按钮分支处理，避免被“不是按钮”提前返回。
     const groupHeader = event.target.closest('[data-group-label]')
     if (groupHeader) {
       const groupId = groupHeader.closest('[data-connection-group]')?.dataset.connectionGroup
-      if (!groupId) return
+      if (!groupId || (this.surface !== 'quick' && this.el.search.value.trim())) return
       const collapsed = new Set(state.ui.collapsedGroups || [])
       if (collapsed.has(groupId)) collapsed.delete(groupId)
       else collapsed.add(groupId)
       state.ui.collapsedGroups = [...collapsed]
       setUiPref('collapsedGroups', state.ui.collapsedGroups)
       this.render()
+      this.el.list.querySelector(`[data-connection-group="${CSS.escape(groupId)}"] > .nav-group-label`)?.focus({ preventScroll: true })
       return
     }
     const button = event.target.closest('button')
@@ -161,7 +169,7 @@ export class SidePanel {
     const data = button.dataset
     if ('new' in data) return this.h.onNewConnection?.()
     if ('newGroup' in data) {
-      this.h.onRequestGroupDialog?.({ title: '新建连接分组', message: '分组只用于整理连接，例如“开发环境”“客户数据”。', value: '', confirm: '创建分组' })
+      this.h.onRequestGroupDialog?.({ title: '新建分组' })
         .then((result) => result != null && createConnectionGroup(result.name, result.icon))
         .then((group) => { if (group) this.render() })
         .catch((error) => toast(error.message, 'error'))
@@ -251,11 +259,11 @@ export class SidePanel {
         ['del', '删除连接', { icon: 'trash', danger: true }]
       ] }
     ], (action) => {
-      if (action === 'favorite') void saveConnection({ ...conn, favorite: !conn.favorite }).then(() => this.render()).catch(() => {})
+      if (action === 'favorite') void saveConnection({ ...conn, favorite: !conn.favorite }).then(() => this._refreshConnections()).catch(() => {})
       else if (action === 'refresh') void this.refreshTree(conn)
       else if (action.startsWith('group:')) {
         void setConnectionGroup(conn.id, action === 'group:none' ? '' : action.slice(6))
-          .then(() => this.render())
+          .then(() => this._refreshConnections())
           .catch((error) => toast(error.message, 'error'))
       }
       else if (action === 'driver-settings') this.h.onOpenDriverSettings?.(conn.driver)

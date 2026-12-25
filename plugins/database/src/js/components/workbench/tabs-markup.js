@@ -3,7 +3,7 @@ import { escapeHtml as esc } from '@enest/plugin-kit/workbench'
 import { svg as navIcon } from '../../icons.js'
 
 /** 数据库对象 / SQL 执行的工作 Tab（query、object、structure）与纯菜单功能页 Tab 区分。 */
-const isWorkTab = (kind) => kind === 'query' || kind === 'object' || kind === 'structure'
+export const isWorkTab = (kind) => kind === 'query' || kind === 'object' || kind === 'structure'
 
 export function tabsMarkup({ tabs, activeId, focusableId }) {
   let previousGroup = null

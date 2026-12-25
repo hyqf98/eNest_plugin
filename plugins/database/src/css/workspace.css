@@ -76,15 +76,7 @@
 .nav-tree-state { color: var(--text-3); font-size: 11px; line-height: 1.6; padding: 9px 10px 9px 26px; overflow-wrap: anywhere; }
 .nav-tree-state.error { color: var(--danger); }
 .nav-tree-state .btn { font-size: 10px; min-height: 23px; padding: 2px 6px; margin-top: 5px; }
-.wb-nav-scrim { display: none; }
-.app[data-nav-compact=true] .side { position: absolute; inset: var(--wb-frame-inset, 6px) auto var(--wb-frame-inset, 6px) var(--wb-frame-inset, 6px); z-index: 40; background: var(--surface); box-shadow: var(--shadow-float); }
 .app[data-nav-compact=true] #resizer-left { display: none !important; }
-.app[data-nav-compact=true] .wb-nav-scrim { display: block; position: absolute; z-index: 39; inset: 0; background: var(--db-scrim); border: 0; pointer-events: none; opacity: 0; }
-.app[data-nav-open=true] .wb-nav-scrim { pointer-events: auto; }
-/* 紧凑抽屉关闭态：transform 由 NavigationMotion 动画驱动，关闭动画结束后用 visibility 兜底，不让边缘露出 */
-.app[data-nav-compact=true] .side { transition: visibility 0s .32s; }
-.app[data-nav-compact=true][data-nav-open=false] .side { pointer-events: none; visibility: hidden; }
-.app[data-nav-compact=true][data-nav-open=true] .side { visibility: visible; transition-delay: 0s; }
 .app .wb-page-host > .wb-library-page { display: flex; flex-direction: column; overflow: hidden; }
 .app .wb-page-host > .wb-page:has(> .wb-structure-layout) { display: flex; flex-direction: column; overflow: hidden; }
 .wb-page:has(> .wb-structure-layout) > .wb-page-title { flex: none; }
@@ -226,7 +218,8 @@ body:has(.app) { font-size: var(--font-size-base, 13px); }
 .app .wb-page h1 { font-size: calc(var(--db-type-unit) * 1.5385); }
 .app .wb-page:not(.db-settings-page) h2:not(.wb-prefs-title) { font-size: calc(var(--db-type-unit) * 1.0769); }
 .app .wb-page:not(.db-settings-page) h3, .app .wb-page { font-size: calc(var(--db-type-unit) * .9231); }
-.app { --db-row-height: calc(var(--db-type-unit) * 2.154); }
+/* 视口、虚拟滚动和编辑框共用同一行高。 */
+.app { --db-row-height: max(32px, calc(var(--db-type-unit) * 2.46)); }
 .app .tr, .app .head-row { font-size: calc(var(--db-type-unit) * .9231); }
 .app .head-row { min-height: calc(var(--db-type-unit) * 2.6154); }
 .app .grid-bar, .app .wb-server-pager, .app .rg-pager { font-size: calc(var(--db-type-unit) * .8462); }

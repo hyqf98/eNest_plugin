@@ -91,7 +91,7 @@ export function allRowIndices(grid) {
   return [...grid.rows.keys(), ...grid.insertedRows.map((r) => r._idx)].filter(index => !grid.committedDeletedRows.has(index))
 }
 
-export function renderRows(grid, { preserveEditor = false } = {}) {
+export function renderRows(grid, { preserveEditor = false, scrollOnly = false } = {}) {
   if (grid.viewId !== 'table') {
     grid._syncSemanticView()
     return
@@ -109,9 +109,13 @@ export function renderRows(grid, { preserveEditor = false } = {}) {
   const h = viewport.clientHeight || 300
   grid._renderedHeight = viewport.clientHeight
   const rowHeight = grid.rowHeight
-  const layout = grid._columnLayout()
   const start = Math.max(0, Math.floor(scrollTop / rowHeight) - 5)
   const end = Math.min(total, Math.ceil((scrollTop + h) / rowHeight) + 5)
+  // 只滚动时保留重叠行和当前焦点。刷新、筛选、编辑及切页仍完整渲染。
+  if (scrollOnly && grid.renderedStart === start && grid.renderedEnd === end) return
+  grid.renderedStart = start
+  grid.renderedEnd = end
+  const layout = grid._columnLayout()
   canvas.style.height = `${total * rowHeight}px`
   canvas.style.paddingTop = `${total ? start * rowHeight : 0}px`
   canvas.style.width = `${layout.totalWidth}px`
@@ -124,9 +128,23 @@ export function renderRows(grid, { preserveEditor = false } = {}) {
     if (label.textContent !== message) label.textContent = message
   }
 
+  const primaryColumns = grid.columns.map((_, ci) => grid._isPrimaryColumn(ci))
   const frag = document.createDocumentFragment()
+  const retained = new Set()
+  if (scrollOnly) {
+    const visible = new Set(view.slice(start, end))
+    for (const tr of canvas.querySelectorAll('.tr[data-row]')) {
+      const index = Number(tr.dataset.row)
+      if (visible.has(index)) retained.add(index)
+      else tr.remove()
+    }
+  }
   for (let vi = start; vi < end; vi++) {
     const i = view[vi]
+    if (retained.has(i)) {
+      if (frag.childElementCount) canvas.prepend(frag)
+      continue
+    }
     const row = grid._getRow(i)
     if (!row) continue
     const st = grid._ensureState(i)
@@ -142,10 +160,18 @@ export function renderRows(grid, { preserveEditor = false } = {}) {
     tr.innerHTML = gridRowMarkup({
       i, row, st, rowNo: grid.page * grid.pageSize + vi + 1,
       selected: grid.selectedRows.has(i), columns: grid.columns,
-      primaryColumns: grid.columns.map((_, ci) => grid._isPrimaryColumn(ci)), cellSel: grid.cellSel,
+      primaryColumns, cellSel: grid.cellSel,
       hiddenColumns: grid.hiddenColumns, pinnedColumns: grid.pinnedColumns
     })
+    // 行首两格为复选框和行号，新进视口的行也要应用当前固定列偏移。
+    for (const [column, left] of layout.pinnedLeft) {
+      tr.children[column + 2].style.setProperty('--pin-left', `${left}px`)
+    }
     frag.appendChild(tr)
+  }
+  if (scrollOnly) {
+    canvas.append(frag)
+    return
   }
   // A window/pane resize may require more virtual rows; retain the live input,
   // selection and focus while moving its DOM node across the row refresh.

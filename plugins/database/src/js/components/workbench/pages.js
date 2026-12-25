@@ -6,7 +6,7 @@
 import { createDialog } from '@enest/plugin-kit/workbench'
 import { rt } from '../../runtime.js'
 import { DbHost, clipboardWrite } from '../../api.js'
-import { state, getConnection } from '../../store.js'
+import { state, getConnection, getConnectionGroup } from '../../store.js'
 import { activeWorkspaceTab, persistWorkspace } from '../../workspaceState.js'
 import { queryTemplates } from '../../queryTemplates.js'
 import { objectPolicy } from '../../databaseObjectDetails.js'
@@ -62,19 +62,17 @@ export function renderObjectBar(wb) {
 /** 欢迎页：无 Tab 时占满编辑区。最近连接 + 新建查询 / 新建连接 + 快捷键提示 */
 export function renderEmpty(wb) {
   const hasConnections = state.connections.length > 0
-  wb.emptyHasConnections = hasConnections
-  const title = hasConnections ? '数据库工作台' : '暂无数据库连接'
-  const description = hasConnections ? '从最近连接开始，或新建一个查询。' : '添加数据库后，可以在这里运行查询和查看结果。'
+  // 保存、移动和删除连接后列表会被替换，首页只在列表变更时重建。
+  wb.welcomeConnections = state.connections
   const recent = [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0) || (a.name || '').localeCompare(b.name || '')).slice(0, 6)
   const history = [...state.queryHistory].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 4)
   wb.pageRoot.innerHTML = welcomeMarkup({
     hasConnections,
-    title,
-    description,
-    recent: recent.map(conn => ({ ...conn, driverLabel: driverLabel(conn.driver) })),
+    recent: recent.map(conn => ({ ...conn, groupName: getConnectionGroup(conn.groupId)?.name, driverLabel: driverLabel(conn.driver) })),
     history: history.map((item) => ({
       ...item,
       title: (item.sql || '').trim().split('\n')[0]?.slice(0, 72) || '未命名查询',
+      connectionName: getConnection(item.connectionId)?.name,
       dateLabel: item.ts ? new Date(item.ts).toLocaleString() : '',
     })),
     mode: wb.mode,
@@ -90,27 +88,6 @@ export function renderEmpty(wb) {
   const importButton = wb.pageRoot.querySelector('[data-empty-import]')
   if (importButton) importButton.onclick = () => rt.ui.openImportWizard?.()
   wb.pageRoot.querySelector('[data-empty-sync]')?.addEventListener('click', () => wb.openSync())
-  // 功能卡一行放不下时：按容器宽度算能放几张，多出来的收进「更多」，点一下展开 / 收起
-  const grid = wb.pageRoot.querySelector('[data-action-grid]')
-  const more = wb.pageRoot.querySelector('[data-empty-more]')
-  if (grid && more) {
-    const cards = [...grid.querySelectorAll('.ide-home-action:not(.ide-home-action-more)')]
-    const MIN_CARD = 172 // 一张卡最窄多宽，放得下才算一格
-    let expanded = false
-    const layout = () => {
-      const fit = Math.max(1, Math.floor((grid.clientWidth + 10) / (MIN_CARD + 10)))
-      const visible = expanded ? cards.length : fit
-      cards.forEach((card, i) => card.classList.toggle('is-more', i >= visible))
-      more.hidden = expanded || cards.length <= fit
-      more.setAttribute('aria-expanded', String(expanded))
-      grid.classList.toggle('is-expanded', expanded)
-    }
-    more.onclick = () => { expanded = !expanded; layout() }
-    layout()
-    wb.homeGridResize?.disconnect()
-    wb.homeGridResize = new ResizeObserver(() => { if (!expanded) layout() })
-    wb.homeGridResize.observe(grid)
-  }
   const compareButton = wb.pageRoot.querySelector('[data-empty-compare]')
   if (compareButton) compareButton.onclick = () => wb.openComparison()
   // 最近连接：点正文连接；右键弹和左栏一样的连接菜单（编辑 / 复制 / 删除 / 刷新…）
@@ -118,7 +95,10 @@ export function renderEmpty(wb) {
     button.onclick = () => void wb.ctx.connectFromTree?.(button.dataset.recentConnection)
     button.oncontextmenu = (event) => { event.preventDefault(); rt.side?.connectionMenuAt?.(button.dataset.recentConnection, button) }
   })
-  wb.pageRoot.querySelectorAll('[data-home-history]').forEach((button) => button.onclick = () => wb.navigate('history'))
+  // 复用历史列表的草稿入口，选择记录只打开对应查询页。
+  wb.pageRoot.querySelectorAll('[data-home-history]').forEach((button) => {
+    button.onclick = () => wb.ctx.historyAction(button.dataset.homeHistory, 'insert')
+  })
   wb.pageRoot.querySelector('[data-home-all-history]')?.addEventListener('click', () => wb.navigate('history'))
   wb.pageRoot.querySelector('[data-home-connections]')?.addEventListener('click', () => wb.navigate('connections'))
 }

@@ -11,7 +11,7 @@ export function options(items, value) {
   }).join('')
 }
 export function field(label, key, value, kind = 'text', extra = '') {
-  if (kind === 'checkbox') return `<label class="sql-setting-check"><input type="checkbox" data-config="${key}" ${value ? 'checked' : ''}><span>${label}</span></label>`
+  if (kind === 'checkbox') return `<label class="sql-setting-check db-setting-toggle"><input type="checkbox" data-config="${key}" ${value ? 'checked' : ''}><span>${label}</span></label>`
   return `<label class="wb-prefs-row"><span>${label}</span><input class="db-prefs-control" type="${kind}" data-config="${key}" value="${esc(value)}" ${extra}></label>`
 }
 export function select(label, key, value, items) {

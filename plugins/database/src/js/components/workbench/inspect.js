@@ -47,39 +47,57 @@ export function perfTarget(wb) {
  */
 export const PERF_KINDS = Object.keys(INSPECT_TABS)
 
-export async function renderPerfPanel(wb) {
+export async function renderPerfPanel(wb, { reuse = false } = {}) {
   if (!isPerfPanelOpen()) return
   const host = document.getElementById('ide-right-body')
   if (!host) return
+  const { tab, context, connection, sessionKey } = perfTarget(wb)
+  const previous = wb.perfSource
+  const sameSource = previous && previous.connectionId === connection?.id && previous.tabId === tab?.id
+    && previous.sessionKey === sessionKey && host.querySelector('[data-perf-panel]')
+  // 表格选中、工具栏更新也会触发工作台重绘。只有切换来源或定时采样才读取数据库。
+  if (reuse && sameSource) return
   const ticket = wb.resourceTicket = (wb.resourceTicket || 0) + 1
-  const { context, connection, sessionKey } = perfTarget(wb)
-  const auto = !!state.ui.resourceAutoRefresh
+  wb.perfSource = { connectionId: connection?.id, tabId: tab?.id, sessionKey }
+  const current = () => ticket === wb.resourceTicket && host.isConnected && isPerfPanelOpen()
   const paint = (extra = {}) => {
-    if (ticket !== wb.resourceTicket || !host.isConnected || !isPerfPanelOpen()) return
-    const scroll = document.querySelector('.perf-panel')?.scrollTop || 0
-    host.innerHTML = perfPanelMarkup({ connectionName: connection?.name, auto, ...extra })
+    if (!current()) return
+    const scroll = sameSource ? host.scrollTop : 0
+    const expanded = new Set(Array.from(host.querySelectorAll('.perf-detail[open]'), el => el.closest('[data-perf-kind]').dataset.perfKind))
+    const focused = host.contains(document.activeElement) ? document.activeElement : null
+    const focusedKind = focused?.closest('[data-perf-kind]')?.dataset.perfKind
+    host.innerHTML = perfPanelMarkup({ connectionName: connection?.name, chart: wb.perfChart, auto: !!state.ui.resourceAutoRefresh, ...extra })
     bindPerfPanel(wb, host, { context })
     bindRangeCursor(host)
-    const panel = host.querySelector('.perf-panel')
-    if (panel && scroll) panel.scrollTop = scroll
+    for (const section of host.querySelectorAll('[data-perf-kind]')) {
+      const detail = section.querySelector('.perf-detail')
+      if (!detail) continue
+      detail.open = expanded.has(section.dataset.perfKind)
+      if (section.dataset.perfKind === focusedKind) detail.querySelector('summary')?.focus({ preventScroll: true })
+    }
+    if (focused?.matches('[data-perf-auto]')) host.querySelector('[data-perf-auto]')?.focus({ preventScroll: true })
+    if (focused?.matches('[data-perf-close]')) host.querySelector('[data-perf-close]')?.focus({ preventScroll: true })
+    if (focused?.matches('[data-perf-mode]')) host.querySelector('[data-perf-mode][aria-pressed=true]')?.focus({ preventScroll: true })
+    host.scrollTop = scroll
   }
   const snapshot = () => PERF_KINDS.map((kind) => {
     const series = sessionKey ? seriesFor(connection?.id, kind) : null
     return { kind, series: series?.samples.length ? series : null, state: series?.samples.length ? 'available' : sessionKey ? 'loading' : 'idle' }
   })
   // 先用已有历史把画面撑起来（不闪空态），再去取新采样
-  paint({ sections: snapshot(), canConnect: !!context?.session && !!context?.connection })
+  if (!sameSource) paint({ sections: snapshot(), canConnect: !!context?.session && !!context?.connection })
   if (!sessionKey) return
   try {
     const results = await serializeMetadata(sessionKey, async () => {
       const out = new Map()
       for (const kind of PERF_KINDS) {
+        if (!current()) break
         try { out.set(kind, await DbHost.inspect({ sessionKey, kind })) }
         catch (error) { out.set(kind, { state: 'error', reason: error.message, columns: [], rows: [] }) }
       }
       return out
     })
-    if (ticket !== wb.resourceTicket || !host.isConnected) return
+    if (!current()) return
     const sections = PERF_KINDS.map((kind) => {
       const result = results.get(kind)
       const previous = seriesFor(connection?.id, kind)
@@ -94,6 +112,12 @@ export async function renderPerfPanel(wb) {
 }
 
 function bindPerfPanel(wb, host, { context }) {
+  const modes = host.querySelectorAll('[data-perf-mode]')
+  for (const button of modes) button.addEventListener('click', () => {
+    wb.perfChart = button.dataset.perfMode
+    host.querySelector('[data-perf-panel]').dataset.chart = wb.perfChart
+    for (const item of modes) item.setAttribute('aria-pressed', String(item === button))
+  })
   host.querySelector('[data-perf-close]')?.addEventListener('click', () => rt.ui.closeRightTool?.())
   host.querySelector('[data-perf-auto]')?.addEventListener('change', (event) => { setUiPref('resourceAutoRefresh', event.target.checked); wb.scheduleRefresh() })
   host.querySelectorAll('[data-observe-connect]').forEach((button) => button.addEventListener('click', async () => {
@@ -104,9 +128,7 @@ function bindPerfPanel(wb, host, { context }) {
 
 /** 连接 / 库 / Tab 变了：清掉旧请求的票据，按新连接立刻重画一次（历史按连接分开存，不用清） */
 export function refreshPerfPanel(wb) {
-  if (!isPerfPanelOpen()) return
-  wb.resourceTicket = (wb.resourceTicket || 0) + 1
-  void renderPerfPanel(wb)
+  void renderPerfPanel(wb, { reuse: true })
 }
 
 export function observeEmptyCard(wb, title, desc, actions = []) {

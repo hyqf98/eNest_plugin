@@ -9,7 +9,7 @@ import { state, getConnection } from '../../store.js'
 import { objectPolicy } from '../../databaseObjectDetails.js'
 import { getWorkspace, activeWorkspaceTab, openWorkspaceTab, activateWorkspaceTab, removeWorkspaceTab, moveWorkspaceTab, ensureQueryTab } from '../../workspaceState.js'
 import { NavigationMotion } from '../../navigationMotion.js'
-import { tabsMarkup, tabListMarkup } from './tabs-markup.js'
+import { isWorkTab, tabsMarkup, tabListMarkup } from './tabs-markup.js'
 import { TAB_KIND_ICON } from '../../constants.js'
 import * as commands from './commands.js'
 import * as pages from './pages.js'
@@ -33,6 +33,7 @@ export class DatabaseWorkbench {
     this.tableDesignTasks = new Map()
     this.navigation = new NavigationMotion(this.root, {
       items: () => this.navigationItems(),
+      onCollapse: collapsed => rt.side?.setCollapsed(collapsed),
       onPick: (key) => {
         const item = this.navigationItems().find((entry) => entry.key === key)
         if (!item || item.disabled) return
@@ -57,11 +58,20 @@ export class DatabaseWorkbench {
   }
 
   bind() {
+    // 打开监控或切换执行按钮后，标签栏会再次变窄。只在可用宽度变化时对齐活动标签。
+    const tabSize = new ResizeObserver(() => this.revealActiveTab())
+    tabSize.observe(this.tabList)
+    window.addEventListener('pagehide', () => tabSize.disconnect(), { once: true })
     document.addEventListener('keydown', (event) => {
       if (event.target.matches?.('[data-key]')) return
       if (document.querySelector('dialog[open], .db-side-sheet, .db-column-popover, #modal-root .modal') || event.target.closest?.('.ctx-menu')) return
       if (event.key === 'Escape' && state.ui.rightOpen) { event.preventDefault(); rt.ui.closeRightTool?.(); return }
-      if (event.key === 'Escape' && this.navigation.isOpen()) { event.preventDefault(); this.navigation.close(); return }
+      if (event.key === 'Escape' && this.navigation.isOpen()) {
+        if (event.isComposing || event.target.matches?.('.nav-search:not(:placeholder-shown)') || document.querySelector('.ctx-menu')) return
+        event.preventDefault()
+        this.navigation.close()
+        return
+      }
       this.handleShortcut(event)
     }, true)
     document.addEventListener('focusin', (event) => {
@@ -85,11 +95,14 @@ export class DatabaseWorkbench {
     this.tabList.addEventListener('contextmenu', (event) => { const id = event.target.closest('[data-workspace-tab]')?.dataset.workspaceTab; const tab = getWorkspace().tabs.find((item) => item.id === id); if (tab?.kind === 'query') { event.preventDefault(); this.ctx.queryContextMenu?.(tab, event) } })
     this.tabList.addEventListener('keydown', (event) => {
       const button = event.target.closest('[role=tab]'); if (!button) return
-      const tabs = getWorkspace().tabs, index = tabs.findIndex((tab) => tab.id === button.dataset.workspaceTab)
+      const tabs = getWorkspace().tabs.filter(tab => isWorkTab(tab.kind))
+      const index = tabs.findIndex(tab => tab.id === button.dataset.workspaceTab)
+      if (index === -1) return
       if (event.key === 'Delete') { event.preventDefault(); void this.closeTab(button.dataset.workspaceTab); return }
-      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length
+      const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (forward ? 1 : -1) + tabs.length) % tabs.length
       if (event.altKey) { const reordered = [...tabs]; const [item] = reordered.splice(index, 1); reordered.splice(next, 0, item); moveWorkspaceTab(item.id, reordered[next + 1]?.id || null); this.renderTabs() }
       else void this.activateTab(tabs[next].id).then(() => this.tabList.querySelector('[aria-selected=true]')?.focus())
     })
@@ -216,11 +229,19 @@ export class DatabaseWorkbench {
   newConnection(existing) { return this.openShellAnd(null, () => this.ctx.newConnection(existing)) }
   renderTabs() {
     const workspace = getWorkspace(), active = this.page === 'empty' ? null : activeWorkspaceTab()
-    const focusableId = active?.id ?? workspace.tabs[0]?.id
-    this.tabList.innerHTML = tabsMarkup({ tabs: workspace.tabs.map(tab => ({ ...tab, summary: this.tabSummary(tab) })), activeId: active?.id, focusableId })
-    this.tabList.querySelector('.wb-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    // 只有真的溢出才给两侧渐变，否则内容没超出也会有被切掉的感觉
-    this.tabList.toggleAttribute('data-overflow', this.tabList.scrollWidth > this.tabList.clientWidth + 1)
+    const tabs = workspace.tabs.filter(tab => isWorkTab(tab.kind))
+    const focusableId = isWorkTab(active?.kind) ? active.id : tabs[0]?.id
+    const markup = tabsMarkup({ tabs: tabs.map(tab => ({ ...tab, summary: this.tabSummary(tab) })), activeId: active?.id, focusableId })
+    // 编辑器与状态栏会重复请求更新。标签内容不变时保留焦点及手动滚动位置。
+    if (this.tabMarkup === markup) return
+    this.tabMarkup = markup
+    const focused = this.tabList.contains(document.activeElement)
+    this.tabList.innerHTML = markup
+    if (focused) this.tabList.querySelector('[role=tab][tabindex="0"]')?.focus({ preventScroll: true })
+    this.revealActiveTab()
+  }
+  revealActiveTab() {
+    this.tabList.querySelector('.wb-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
   }
   /** 单个 Tab 的展示信息：图标 / 标题 / 副标题（连接名 · 库）/ 是否运行中 / 事务 */
   tabSummary(tab) {
@@ -276,14 +297,12 @@ export class DatabaseWorkbench {
       else if (this.page === 'compare' && fresh) this.renderComparison()
     }
     void this.ctx.editor().setSurface(this.mode, connected && this.page === 'query'); this.scheduleRefresh()
-    // 右侧性能浮层跟着「当前连接 + 会话 + 分类」走：任何一个变了（切连接 / 切库 / 断开 / 连上 / 切 Tab）就立刻重画
-    const target = inspect.perfTarget(this), signature = `${target.connection?.id || ''}|${target.sessionKey}|${this.resourceKind || 'client'}`
-    if (this.perfSignature !== signature) { this.perfSignature = signature; this.refreshPerfPanel() }
+    this.refreshPerfPanel()
   }
   update() {
     this.renderTabs()
     if (['query', 'object'].includes(this.page)) this.renderObjectBar()
-    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && this.emptyHasConnections !== (state.connections.length > 0)) this.renderEmpty()
+    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && this.welcomeConnections !== state.connections) this.renderEmpty()
     this.navigation.update()
     void this.ctx.editor().setSurface(this.mode, this.ctx.isConnected() && this.page === 'query')
   }
@@ -296,7 +315,7 @@ export class DatabaseWorkbench {
   renderObjectBar(...args) { return pages.renderObjectBar(this, ...args) }
   renderEmpty(...args) { return pages.renderEmpty(this, ...args) }
   renderLibrary(...args) { return pages.renderLibrary(this, ...args) }
-  renderRightTool(...args) { return rt.rightMode === 'resources' ? inspect.renderPerfPanel(this) : pages.renderRightTool(this, ...args) }
+  renderRightTool(...args) { return rt.rightMode === 'resources' ? this.refreshPerfPanel() : pages.renderRightTool(this, ...args) }
   transactionLabel(...args) { return transactions.transactionLabel(this, ...args) }
   openTransactionMenu(...args) { return transactions.openTransactionMenu(this, ...args) }
   async chooseDatabase(...args) { return pages.chooseDatabase(this, ...args) }

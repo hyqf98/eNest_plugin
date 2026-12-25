@@ -8,11 +8,11 @@ export function editorMarkup() {
         <div class="editor-scroll">
           <div class="editor-wrap">
             <pre class="hl" data-el="hl" aria-hidden="true"></pre>
-            <textarea class="ta" data-el="ta" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+            <textarea class="ta" data-el="ta" aria-autocomplete="list" aria-controls="db-completions" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
           </div>
           <div class="current-line" data-el="curline"></div>
         </div>
-        <div class="completion-popup" data-el="popup" role="listbox" aria-label="查询补全" hidden></div>
+        <div class="completion-popup" id="db-completions" data-el="popup" role="listbox" aria-label="查询补全" hidden></div>
         <div class="editor-ai-bar" data-el="aiBar" role="toolbar" aria-label="选中 SQL 的助手操作" hidden>
           <button type="button" data-editor-ai="explain">解释</button>
           <button type="button" data-editor-ai="optimize">优化</button>
@@ -38,7 +38,7 @@ export function escape(s) {
 /** 补全列表 label 渲染：按 _matchRanges 高亮模糊命中的字符 */
 function highlightLabel(it) {
   const label = String(it.label || '')
-  const ranges = Array.isArray(it._matchRanges) ? it._matchRanges : null
+  const ranges = it.matchRanges || it._matchRanges
   if (!ranges?.length) return escape(label)
   const set = new Set(ranges.filter((i) => i >= 0 && i < label.length))
   let out = ''
@@ -58,7 +58,7 @@ export function completionItemsMarkup(items, index) {
     .map((it, idx) => {
       const active = idx === index ? ' active' : ''
       const { type, description, mark } = it.display
-      return `<div class="comp-item${active}${it.nonInsert ? ' comp-info' : ''}" data-idx="${idx}" role="option" aria-disabled="${!!it.nonInsert}" aria-selected="${idx === index}" title="${escape([it.label, it.detail, description].filter(Boolean).join(' · '))}">
+      return `<div class="comp-item${active}${it.nonInsert ? ' comp-info' : ''}" id="db-suggestion-${idx}" data-idx="${idx}" role="option" aria-disabled="${!!it.nonInsert}" aria-selected="${idx === index}" title="${escape([it.label, it.detail, description].filter(Boolean).join(' · '))}">
         <span class="comp-kind" data-kind="${escape(it.kind)}" aria-hidden="true">${escape(mark || '')}</span>
         <span class="comp-label">${highlightLabel(it)}${type ? `<span class="comp-type">${escape(type)}</span>` : ''}</span>
         ${description ? `<span class="comp-detail">${escape(description)}</span>` : ''}

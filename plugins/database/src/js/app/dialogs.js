@@ -34,9 +34,13 @@ export function requestDialog({ title, message = '', value, preview, confirm = '
 export function requestGroupDialog({ title = '新建连接分组', message = '', value = '', icon = '', confirm = '创建分组' } = {}) {
   return new Promise((resolve) => {
     let pickedIcon = icon || ''
-    let resolved = false
-    const done = (result) => { if (!resolved) { resolved = true; resolve(result) } }
-    const modal = createDialog({ title, content: groupDialogMarkup({ title, message, value, icon: pickedIcon, confirm }), onClose: () => done(null) })
+    let result = null
+    // 嵌套在连接表单时，待共享对话框恢复父窗口焦点后再选中新分组。
+    const modal = createDialog({
+      title, className: 'db-connection-group-dialog',
+      content: groupDialogMarkup({ title, message, value, icon: pickedIcon, confirm }),
+      onClose: () => resolve(result),
+    })
     const preview = modal.body.querySelector('[data-group-icon-preview]')
     const paint = () => {
       const safe = /^data:image\/(png|jpeg|webp|gif);base64,/.test(pickedIcon)
@@ -50,11 +54,25 @@ export function requestGroupDialog({ title = '新建连接分组', message = '',
       paint()
     }
     modal.body.querySelector('[data-clear-group-icon]').onclick = () => { pickedIcon = ''; paint() }
-    const accept = () => { done({ name: modal.body.querySelector('[data-value]').value, icon: pickedIcon || undefined }); modal.close() }
+    const input = modal.body.querySelector('[data-value]')
+    input.maxLength = 40
+    input.addEventListener('input', () => input.setCustomValidity(''))
+    const accept = () => {
+      const name = input.value.trim()
+      const duplicate = state.connectionGroups.some(group => group.name.toLocaleLowerCase() === name.toLocaleLowerCase())
+      if (!name || duplicate) {
+        input.setCustomValidity(name ? '分组已存在，请换一个名称' : '请填写分组名称')
+        input.reportValidity()
+        return
+      }
+      result = { name, icon: pickedIcon || undefined }
+      modal.close()
+    }
     modal.body.querySelector('[data-confirm]').onclick = accept
     modal.body.querySelector('[data-cancel]').onclick = modal.close
-    const input = modal.body.querySelector('[data-value]')
-    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); accept() } })
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); accept() }
+    })
     input.focus()
   })
 }

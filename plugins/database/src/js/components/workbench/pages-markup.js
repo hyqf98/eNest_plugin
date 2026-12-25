@@ -34,52 +34,60 @@ export function quickSessionMarkup() {
   return '<span class="wb-session-note" role="status">桌面控制台，请在桌面执行</span><span class="spacer"></span><button class="btn" data-action="newQuick" title="创建空白、独立、只读的快捷控制台">新建快捷查询</button>'
 }
 
-export function welcomeMarkup({ hasConnections, title, description, recent, history = [], mode }) {
+export function welcomeMarkup({ hasConnections, recent, history, mode }) {
   if (!hasConnections) {
     return `<section class="ide-welcome ide-welcome-empty">
       <div class="ide-home-empty-card">
         <div class="ide-home-empty-icon">${svgIcon('connection', { size: 28 })}</div>
-        <span class="ide-welcome-eyebrow">工作入口</span>
-        <h1>从第一条数据库连接开始。</h1>
-        <p>添加连接后可以浏览对象、编写查询并查看结果。连接只保存在本机，由 eNest 的密钥库保护账号信息。</p>
+        <h1>添加数据库连接</h1>
+        <p>选择数据库类型并填写连接信息，即可浏览表和编写查询。账号信息由 eNest 密钥库保护。</p>
         <div class="ide-home-empty-actions">
-          <button type="button" class="btn primary" data-empty-new>${svgIcon('plus', { size: 15 })}<span>建立连接</span></button>
-          <button type="button" class="btn" data-empty-driver>${svgIcon('connection', { size: 15 })}<span>安装驱动</span></button>
-        </div>
-        <div class="ide-home-steps">
-          <span><i>1</i>选择数据库类型</span>
-          <span><i>2</i>测试连接</span>
-          <span><i>3</i>运行第一条查询</span>
+          <button type="button" class="btn primary" data-empty-new>${svgIcon('plus', { size: 15 })}<span>新建连接</span></button>
+          <button type="button" class="btn" data-empty-driver>安装驱动</button>
         </div>
       </div>
     </section>`
   }
-  const recentHtml = recent.length
-    ? recent.map((conn) => `<button type="button" class="ide-recent-card" data-recent-connection="${esc(conn.id)}" style="--engine:${esc(connectionColor(conn))}"><span class="ide-recent-mark">${connectionIcon(conn.driver, conn.icon)}</span><span class="ide-recent-main"><strong>${esc(conn.name || conn.id)}${conn.readOnly ? '<em class="ide-recent-tag">只读</em>' : ''}</strong><small>${esc([conn.driverLabel, conn.env === 'prod' ? '生产' : conn.env === 'staging' ? '预发' : conn.env === 'test' ? '测试' : '开发', conn.host || conn.database || ''].filter(Boolean).join(' · '))}</small></span><time class="ide-recent-time">${esc(relativeTime(conn.lastConnectedAt))}</time><span class="ide-recent-arrow">›</span></button>`).join('')
-    : '<div class="ide-home-section-empty">还没有保存的连接</div>'
-  const historyHtml = history.length
-    ? history.map((item) => `<button type="button" class="ide-history-mini" data-home-history="${esc(item.id)}"><i class="${item.error ? 'danger' : 'ok'}"></i><span><strong>${esc(item.title)}</strong><small>${esc([item.error ? '执行失败' : item.rowCount != null ? `${item.rowCount} 行` : '', item.dateLabel].filter(Boolean).join(' · '))}</small></span><time>${esc(item.dateLabel?.split(' ')[0] || '')}</time></button>`).join('')
-    : '<div class="ide-home-section-empty">运行查询后，最近历史会出现在这里</div>'
+  const actions = [
+    { icon: 'plus', title: '新建查询', attr: 'data-empty-query' },
+    { icon: 'connection', title: '新建连接', attr: 'data-empty-new' },
+    { icon: 'import', title: '导入数据', attr: 'data-empty-import', shell: true },
+    { icon: 'swap', title: '数据同步', attr: 'data-empty-sync', shell: true },
+    { icon: 'compare', title: '数据比较', attr: 'data-empty-compare', shell: true }
+  ]
+  const recentHtml = recent.map((conn) => {
+    const detail = [conn.driverLabel, conn.groupName, conn.host || conn.database].filter(Boolean).join(' · ')
+    return `<button type="button" class="ide-recent-card" data-recent-connection="${esc(conn.id)}" style="--engine:${esc(connectionColor(conn))}">
+      <span class="ide-recent-mark">${connectionIcon(conn.driver, conn.icon)}</span>
+      <span class="ide-recent-main"><strong>${esc(conn.name || conn.id)}${conn.readOnly ? '<em class="ide-recent-tag">只读</em>' : ''}</strong><small>${esc(detail)}</small></span>
+      <time>${esc(relativeTime(conn.lastConnectedAt))}</time>
+    </button>`
+  }).join('')
+  const historyHtml = history.map((item) => {
+    const result = item.error ? '执行失败' : item.rowCount != null ? `${item.rowCount} 行` : '执行成功'
+    return `<button type="button" class="ide-history-mini" data-home-history="${esc(item.id)}" title="在新查询中打开草稿">
+      <i class="${item.error ? 'danger' : 'ok'}"></i>
+      <span><strong>${esc(item.title)}</strong><small>${esc([item.connectionName, result, item.dateLabel].filter(Boolean).join(' · '))}</small></span>
+    </button>`
+  }).join('')
   return `<section class="ide-welcome ide-welcome-ready">
-    <header class="ide-home-hero">
-      <div><span class="ide-welcome-eyebrow">工作入口</span><h1>${title}</h1><p>${description} 连接只会在你选择后打开。</p></div>
-      <span class="ide-home-shortcut"><span>命令面板</span><kbd>⌘ ⇧ P</kbd></span>
-    </header>
-    <div class="ide-home-action-grid" data-action-grid>
-      ${[
-        { key: 'query', icon: 'plus', title: '新建查询', sub: '打开一个新查询页', attrs: 'data-empty-query', primary: true, color: '#1d6fd1' },
-        { key: 'new', icon: 'connection', title: '建立连接', sub: '配置并保存连接', attrs: 'data-empty-new', color: '#0e8a9c' },
-        { key: 'import', icon: 'import', title: '导入数据', sub: '把 CSV 导入到表', attrs: 'data-empty-import', shell: true, color: '#3b5bdb' },
-        { key: 'sync', icon: 'swap', title: '数据同步', sub: '多表增量或覆盖', attrs: 'data-empty-sync', shell: true, color: '#2b6f8f' },
-        { key: 'compare', icon: 'compare', title: '数据比较', sub: '对照结构和数据', attrs: 'data-empty-compare', shell: true, color: '#5b6b7c' },
-      ].filter((c) => mode === 'shell' || !c.shell).map((c, i) => `<button type="button" class="ide-home-action${c.primary ? ' primary' : ''}${i >= 4 ? ' is-more' : ''}" ${c.attrs} data-index="${i}" style="--card-c:${c.color || '#64748b'}"><span class="ide-home-action-icon">${svgFilled(c.icon)}</span><span class="ide-home-action-glow" aria-hidden="true"></span><span class="ide-home-action-copy"><strong>${c.title}</strong><small>${c.sub}</small></span></button>`).join('')}
-      <button type="button" class="ide-home-action ide-home-action-more" data-empty-more aria-haspopup="menu" aria-expanded="false" hidden><span class="ide-home-action-icon">${svgIcon('more', { size: 22 })}</span><span class="ide-home-action-copy"><strong>更多</strong><small>其余入口</small></span></button>
+    <div class="ide-home-action-grid">
+      ${actions.filter(action => mode === 'shell' || !action.shell).map(action => `
+        <button type="button" class="ide-home-action" ${action.attr}>
+          <span class="ide-home-action-icon">${svgFilled(action.icon)}</span>${action.title}
+        </button>`).join('')}
     </div>
     <div class="ide-home-columns">
-      <section class="ide-home-section"><div class="ide-welcome-section-head"><h2>最近连接</h2><button type="button" class="btn ghost sm" data-home-connections>全部连接 ›</button></div><div class="ide-recent-list">${recentHtml}</div></section>
-      <section class="ide-home-section"><div class="ide-welcome-section-head"><h2>最近的查询</h2><button type="button" class="btn ghost sm" data-home-all-history>查询历史 ›</button></div><div class="ide-history-mini-list">${historyHtml}</div></section>
+      <section class="ide-home-section">
+        <div class="ide-welcome-section-head"><h2>最近连接</h2><button type="button" class="btn ghost sm" data-home-connections>全部连接 ›</button></div>
+        ${recentHtml}
+      </section>
+      <section class="ide-home-section">
+        <div class="ide-welcome-section-head"><h2>最近查询</h2><button type="button" class="btn ghost sm" data-home-all-history>查询历史 ›</button></div>
+        ${historyHtml || '<p class="ide-home-section-empty">执行查询后，最近的语句会显示在这里。</p>'}
+      </section>
     </div>
-    <p class="ide-welcome-hint"><kbd>⌘/Ctrl + Enter</kbd> 执行当前语句 · <kbd>⌘/Ctrl + T</kbd> 新建查询 · 连接与历史不会自动恢复</p>
+    <div class="ide-welcome-hint"><span><kbd>⌘/Ctrl + T</kbd> 新建查询</span><span><kbd>⌘/Ctrl + Enter</kbd> 执行当前语句</span></div>
   </section>`
 }
 

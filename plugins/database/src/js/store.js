@@ -100,6 +100,7 @@ export function persistAll() {
 export async function flushPendingPersist() {
   for (const timer of persistTimers.values()) clearTimeout(timer)
   persistTimers.clear()
+  await pendingWrites
   await persistAll()
   await api.storage.flush()
 }
@@ -148,46 +149,79 @@ export function getConnectionGroup(id) {
   return state.connectionGroups.find((group) => group.id === id) || null
 }
 
-/** 分组名只做展示，不参与连接身份；同名校验不区分大小写。 */
-export async function createConnectionGroup(name, icon = '') {
-  const label = String(name ?? '').trim().slice(0, 40)
-  if (!label) throw new Error('请填写分组名称')
-  if (state.connectionGroups.some((group) => group.name.toLocaleLowerCase() === label.toLocaleLowerCase())) throw new Error('已有同名分组')
-  const group = { id: uid('cgroup'), name: label, ...(icon ? { icon } : {}), createdAt: Date.now() }
-  state.connectionGroups = [...state.connectionGroups, group]
-  await persistNow(StorageKeys.connectionGroups, state.connectionGroups)
-  return group
+// 侧栏和连接表单都可改写同一份连接及分组列表。按提交顺序取最新列表，失败时允许重试。
+let pendingWrites = Promise.resolve()
+function enqueueWrite(write) {
+  const operation = pendingWrites.then(write)
+  pendingWrites = operation.catch(() => {})
+  return operation
 }
 
-export async function renameConnectionGroup(id, name) {
-  const group = getConnectionGroup(id)
-  const label = String(name ?? '').trim().slice(0, 40)
-  if (!group) throw new Error('分组已删除')
-  if (!label) throw new Error('请填写分组名称')
-  if (state.connectionGroups.some((item) => item.id !== id && item.name.toLocaleLowerCase() === label.toLocaleLowerCase())) throw new Error('已有同名分组')
-  state.connectionGroups = state.connectionGroups.map((item) => item.id === id ? { ...item, name: label, updatedAt: Date.now() } : item)
-  await persistNow(StorageKeys.connectionGroups, state.connectionGroups)
-  return getConnectionGroup(id)
+function writeGroup(name, id, icon) {
+  return enqueueWrite(async () => {
+    const label = String(name ?? '').trim().slice(0, 40)
+    if (!label) throw new Error('请填写分组名称')
+    const existing = id ? getConnectionGroup(id) : null
+    if (id && !existing) throw new Error('分组已删除')
+    if (state.connectionGroups.some(group => group.id !== id && group.name.toLocaleLowerCase() === label.toLocaleLowerCase())) {
+      throw new Error('已有同名分组')
+    }
+    const group = existing
+      ? { ...existing, name: label, updatedAt: Date.now() }
+      : { id: uid('cgroup'), name: label, ...(icon ? { icon } : {}), createdAt: Date.now() }
+    const next = existing
+      ? state.connectionGroups.map(item => item.id === id ? group : item)
+      : [...state.connectionGroups, group]
+    await persistNow(StorageKeys.connectionGroups, next)
+    state.connectionGroups = next
+    return group
+  })
+}
+
+export function createConnectionGroup(name, icon = '') {
+  return writeGroup(name, null, icon)
+}
+
+export function renameConnectionGroup(id, name) {
+  return writeGroup(name, id)
 }
 
 /** 删除分组只解除归类，不删除连接。 */
-export async function removeConnectionGroup(id) {
-  if (!getConnectionGroup(id)) return false
-  state.connectionGroups = state.connectionGroups.filter((group) => group.id !== id)
-  const connections = state.connections.map((connection) => connection.groupId === id ? { ...connection, groupId: undefined } : connection)
-  await Promise.all([persistNow(StorageKeys.connectionGroups, state.connectionGroups), persistNow(StorageKeys.connections, connections)])
-  state.connections = connections
-  return true
+export function removeConnectionGroup(id) {
+  return enqueueWrite(async () => {
+    if (!getConnectionGroup(id)) return false
+    const groups = state.connectionGroups.filter(group => group.id !== id)
+    const previous = state.connections
+    const move = previous.some(connection => connection.groupId === id)
+    if (move) {
+      const next = previous.map(item => item.groupId === id ? { ...item, groupId: undefined } : item)
+      await persistNow(StorageKeys.connections, next)
+      state.connections = next
+    }
+    try {
+      await persistNow(StorageKeys.connectionGroups, groups)
+    } catch (error) {
+      if (move) {
+        await persistNow(StorageKeys.connections, previous)
+        state.connections = previous
+      }
+      throw error
+    }
+    state.connectionGroups = groups
+    return true
+  })
 }
 
-export async function setConnectionGroup(connectionId, groupId) {
-  if (!getConnection(connectionId)) throw new Error('连接已删除')
-  const nextGroupId = groupId || undefined
-  if (nextGroupId && !getConnectionGroup(nextGroupId)) throw new Error('分组已删除')
-  const connections = state.connections.map((item) => item.id === connectionId ? { ...item, groupId: nextGroupId } : item)
-  await persistNow(StorageKeys.connections, connections)
-  state.connections = connections
-  return getConnection(connectionId)
+export function setConnectionGroup(connectionId, groupId) {
+  return enqueueWrite(async () => {
+    if (!getConnection(connectionId)) throw new Error('连接已删除')
+    const nextGroupId = groupId || undefined
+    if (nextGroupId && !getConnectionGroup(nextGroupId)) throw new Error('分组已删除')
+    const connections = state.connections.map((item) => item.id === connectionId ? { ...item, groupId: nextGroupId } : item)
+    await persistNow(StorageKeys.connections, connections)
+    state.connections = connections
+    return getConnection(connectionId)
+  })
 }
 
 export function upsertConnection(conn) {
@@ -200,30 +234,34 @@ export function upsertConnection(conn) {
 }
 
 /** Commit a form only after the host confirms its durable write. */
-export async function saveConnection(conn) {
-  const idx = state.connections.findIndex((item) => item.id === conn.id)
-  const saved = idx >= 0
-    ? { ...state.connections[idx], ...conn, updatedAt: Date.now() }
-    : { ...conn, id: conn.id || uid('conn'), createdAt: Date.now(), updatedAt: Date.now() }
-  const next = [...state.connections]
-  if (idx >= 0) next[idx] = saved
-  else next.unshift(saved)
-  await persistNow(StorageKeys.connections, next)
-  state.connections = next
-  return saved
+export function saveConnection(conn) {
+  return enqueueWrite(async () => {
+    const idx = state.connections.findIndex((item) => item.id === conn.id)
+    const saved = idx >= 0
+      ? { ...state.connections[idx], ...conn, updatedAt: Date.now() }
+      : { ...conn, id: conn.id || uid('conn'), createdAt: Date.now(), updatedAt: Date.now() }
+    const next = [...state.connections]
+    if (idx >= 0) next[idx] = saved
+    else next.unshift(saved)
+    await persistNow(StorageKeys.connections, next)
+    state.connections = next
+    return saved
+  })
 }
 
-export async function removeConnection(id) {
-  const connections = state.connections.filter((c) => c.id !== id)
-  await persistNow(StorageKeys.connections, connections)
-  state.connections = connections
-  state.runtime.sessionKeys.delete(id)
-  state.sessions = state.sessions.filter((s) => s.connectionId !== id)
-  if (state.activeSessionId && !state.sessions.some((s) => s.id === state.activeSessionId)) {
-    state.activeSessionId = state.sessions[0]?.id || null
-  }
-  schedulePersist(StorageKeys.sessions, sessionData(), 100)
-  schedulePersist(StorageKeys.activeSessionId, state.activeSessionId, 100)
+export function removeConnection(id) {
+  return enqueueWrite(async () => {
+    const connections = state.connections.filter((c) => c.id !== id)
+    await persistNow(StorageKeys.connections, connections)
+    state.connections = connections
+    state.runtime.sessionKeys.delete(id)
+    state.sessions = state.sessions.filter((s) => s.connectionId !== id)
+    if (state.activeSessionId && !state.sessions.some((s) => s.id === state.activeSessionId)) {
+      state.activeSessionId = state.sessions[0]?.id || null
+    }
+    schedulePersist(StorageKeys.sessions, sessionData(), 100)
+    schedulePersist(StorageKeys.activeSessionId, state.activeSessionId, 100)
+  })
 }
 
 export async function duplicateConnection(id) {

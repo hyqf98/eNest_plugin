@@ -11,6 +11,7 @@ import { openCtxMenu } from '../../ctxMenu.js'
 import { loadMonaco as loadRuntime } from '@enest/plugin-kit/workbench'
 
 import { driverDescriptor, driverEditorMode, driverUsesSqlCompletion } from '../../driverDirectory.js'
+const completionKinds = { column: 'Field', table: 'Struct', view: 'Interface', alias: 'Variable', schema: 'Module', database: 'Module', function: 'Function', keyword: 'Keyword', snippet: 'Snippet', value: 'Value', info: 'Text' }
 const modelLanguage = driver => {
   const mode = driverEditorMode(driver)
   return mode === 'text' ? 'plaintext' : mode
@@ -74,8 +75,8 @@ export class SqlEditor extends LightweightEditor {
       fixedOverflowWidgets: true, tabSize: 2, insertSpaces: true, wordWrap: 'off',
       autoIndent: 'full', autoClosingBrackets: 'always', autoClosingQuotes: 'languageDefined', formatOnPaste: false,
       accessibilitySupport: 'auto', ariaLabel: '查询编辑器', quickSuggestions: true,
-      wordBasedSuggestions: 'off', parameterHints: { enabled: false },
-      suggest: { showKeywords: true, snippetsPreventQuickSuggestions: false, showInlineDetails: true, showStatusBar: false },
+      wordBasedSuggestions: 'off', parameterHints: { enabled: true, cycle: true },
+      suggest: { showKeywords: true, snippetsPreventQuickSuggestions: false, showInlineDetails: true, showStatusBar: false, showIcons: true, preview: false },
       theme: getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'vs-dark' : 'vs'
     })
     this.monacoHost.addEventListener('pointerover', event => {
@@ -156,16 +157,19 @@ export class SqlEditor extends LightweightEditor {
           const literalPrefix = ['"', '`', '['].includes(typed[0])
           // Every acceptance is validated before changing text. Refetch after typing so a
           // cached Monaco candidate cannot carry edits for an older document snapshot.
-          const items = filterCompletionSources(result.items, sources)
+          // Monaco 单独展示当前函数与参数，高亮始终落在可插入的候选上。
+          const items = filterCompletionSources(result.items, sources).filter(item => item.source !== 'signature')
+          const firstChoice = items.findIndex(item => !item.nonInsert)
+          const range = rangeAt(model, replace.from, replace.to)
+          const unchangedText = model.getValueInRange(range)
           return { incomplete: true, suggestions: items.map((item, index) => {
             const presentation = completionPresentation(item)
-            const range = rangeAt(model, replace.from, replace.to)
-            return { label: { label: item.label, detail: presentation.type ? `  ${presentation.type}` : '', description: presentation.description }, insertText: model.getValueInRange(range),
+            const documentation = [...new Set([item.detail, item.doc, item.reason].filter(Boolean))].join('\n')
+            return { label: { label: item.label, detail: presentation.type ? `  ${presentation.type}` : '', description: presentation.description }, insertText: unchangedText, documentation,
               filterText: sources?.length || item.nonInsert || literalPrefix ? typed || item.label : typeof item.filterText === 'string' ? item.filterText : Array.isArray(item.filterText) ? item.filterText.join(' ') : item.label,
-              // Revealing row 1 on first layout clips a leading signature row.
-              // Keep the first row visible; informational rows accept as a no-op.
-              preselect: index === 0,
-              sortText: String(index).padStart(5, '0'), kind: monaco.languages.CompletionItemKind[({ column: 'Field', function: 'Function', keyword: 'Keyword', snippet: 'Snippet', value: 'Value', info: 'Text' })[item.kind] || 'Class'], range,
+              preselect: index === firstChoice,
+              sortText: String(index).padStart(5, '0'),
+              kind: monaco.languages.CompletionItemKind[completionKinds[item.kind] || 'Class'], range,
               additionalTextEdits: [],
               command: { id: acceptCommand, title: item.nonInsert ? '提示信息' : '应用 SQL 补全', arguments: [item, sql, key, replace, { model, modelVersion: version, cursor }] }
             }
@@ -178,10 +182,10 @@ export class SqlEditor extends LightweightEditor {
     this.disposables.push(monaco.languages.registerSignatureHelpProvider('sql', {
       signatureHelpTriggerCharacters: ['(', ','],
       provideSignatureHelp: async (model, position, token) => {
-        if (model !== this.instance.getModel() || !driverUsesSqlCompletion(this.getDialect())) return null
+        if (this.composing || model !== this.instance.getModel() || !driverUsesSqlCompletion(this.getDialect())) return null
         const version = model.getVersionId(), scope = this.completionScope(), key = completionContextKey(scope)
         const value = await requestSignatureHelp({ ...scope, sql: model.getValue(), cursor: model.getOffsetAt(position), dialect: this.getDialect() }).catch(() => null)
-        if (!value || token.isCancellationRequested || model !== this.instance.getModel() || model.getVersionId() !== version || key !== completionContextKey(this.completionScope())) return null
+        if (!value || this.composing || token.isCancellationRequested || model !== this.instance.getModel() || model.getOffsetAt(position) !== model.getOffsetAt(this.instance.getPosition()) || model.getVersionId() !== version || key !== completionContextKey(this.completionScope())) return null
         return { value, dispose() {} }
       }
     }))
@@ -215,7 +219,7 @@ export class SqlEditor extends LightweightEditor {
       const app = document.querySelector('#app')
       const style = getComputedStyle(app || document.documentElement), dark = style.colorScheme === 'dark'
       const color = (key, fallback) => { const v = style.getPropertyValue(key).trim(); if (/^#[a-f\d]{3}$/i.test(v)) return '#' + v.slice(1).split('').map((c) => c + c).join(''); if (/^#[a-f\d]{6,8}$/i.test(v)) return v.slice(0, 7); const match = v.match(/rgba?\(\s*(\d+)[, ]+\s*(\d+)[, ]+\s*(\d+)/); return match ? '#' + match.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('') : fallback }
-      const bg = color('--bg', dark ? '#202228' : '#ffffff'), fg = color('--text', dark ? '#dedee3' : '#252932'), accent = color('--accent', '#517ad4')
+      const bg = color('--surface', dark ? '#202228' : '#ffffff'), fg = color('--text', dark ? '#dedee3' : '#252932'), accent = color('--wb-ring', '#3571dc')
       const base = dark ? 'vs-dark' : 'vs'
       const colors = { 'editor.background': bg, 'editor.foreground': fg, 'editorGutter.background': bg, 'editorLineNumber.foreground': color('--text-3', '#8d9098'), 'editorCursor.foreground': accent, 'editor.selectionBackground': accent + '40', 'editorWidget.background': color('--surface', bg), 'editorWidget.border': color('--border', '#999999'), 'focusBorder': accent }
       const font = { fontFamily: style.getPropertyValue('--mono'), ...this.editorFontOptions() }
@@ -238,7 +242,17 @@ export class SqlEditor extends LightweightEditor {
     // Automatic visibility is scoped to the provider response. Disabling Monaco's
     // editor-wide scheduler here would strand automatic=false on the next table.
     const schedule = getCompletionBehavior(this.completionScope())
-    this.instance?.updateOptions({ quickSuggestions: true, quickSuggestionsDelay: schedule.delayMs ?? 70, suggestOnTriggerCharacters: true, acceptSuggestionOnEnter: behavior.acceptOnEnter ? 'on' : 'off', tabCompletion: behavior.acceptOnTab === false ? 'off' : 'on', suggest: { selectionMode: behavior.acceptOnTab === false ? 'never' : 'always', snippetsPreventQuickSuggestions: false } })
+    const delay = schedule.delayMs ?? 70
+    const enter = !!behavior.acceptOnEnter
+    const tab = behavior.acceptOnTab !== false
+    const previous = this.completionOptions
+    if (previous && previous.delay === delay && previous.enter === enter && previous.tab === tab) return
+    this.completionOptions = { delay, enter, tab }
+    this.instance?.updateOptions({
+      quickSuggestions: true, quickSuggestionsDelay: delay, suggestOnTriggerCharacters: true,
+      acceptSuggestionOnEnter: enter ? 'on' : 'off', tabCompletion: tab ? 'on' : 'off',
+      suggest: { selectionMode: tab || enter ? 'always' : 'never', snippetsPreventQuickSuggestions: false }
+    })
   }
   refreshCompletion(scope) {
     if (!this.usingMonaco) return super.refreshCompletion(scope)

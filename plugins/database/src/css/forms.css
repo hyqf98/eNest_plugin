@@ -13,9 +13,7 @@
   color: var(--text-2);
   min-width: 0;
 }
-/* 下拉框撑满所在列。plugin-kit 会把 <select> 包进 <div class="pk-select">（inline-flex、宽度随内容）
-   并隐藏原生 select，所以下面那条 `select { width: 100% }` 管不到它——「数据库类型」「环境」
-   原先只有 120px 宽，在 254px 的格子里右边空出一大块，与同行的输入框不齐。 */
+/* 共享下拉会隐藏原生 select，外层和触发按钮一起占满所在列。 */
 .form-grid .pk-select { width: 100%; min-width: 0; }
 .form-grid .pk-select .pk-select-trigger { width: 100%; max-width: none; }
 .form-grid > .span2 { grid-column: 1 / -1; }

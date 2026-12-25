@@ -93,10 +93,55 @@ export function handleShortcut(wb, event) {
 
 export function openPalette(wb) {
   const modal = createDialog({ title: '工作台命令', content: paletteMarkup() })
-  const search = modal.body.querySelector('input'), list = modal.body.querySelector('[role=listbox]'); let active = 0, commands = []
-  const render = () => { commands = wb.registry.list(search.value); active = Math.min(active, Math.max(0, commands.length - 1)); list.innerHTML = commandOptionsMarkup(commands.map(command => ({ ...command, disabled: command.enabled?.() === false, shortcutLabel: wb.registry.shortcut(command.id) })), active); list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }
-  search.oninput = () => { active = 0; render() }; search.onkeydown = (event) => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : -1) + commands.length) % Math.max(commands.length, 1); render() } else if (event.key === 'Enter' && commands[active]?.enabled?.() !== false) { event.preventDefault(); const id = commands[active]?.id; modal.close(); void wb.registry.run(id) } }
-  list.onclick = (event) => { const id = event.target.closest('[data-command]')?.dataset.command; if (id) { modal.close(); void wb.registry.run(id) } }; render(); search.focus()
+  const search = modal.body.querySelector('input')
+  const list = modal.body.querySelector('[role=listbox]')
+  let active = -1
+  let commands = []
+  function select(index) {
+    list.children[active]?.setAttribute('aria-selected', 'false')
+    active = index
+    const row = list.children[index]
+    if (!row) { search.removeAttribute('aria-activedescendant'); return }
+    row.setAttribute('aria-selected', 'true')
+    search.setAttribute('aria-activedescendant', row.id)
+    row.scrollIntoView({ block: 'nearest' })
+  }
+  function render() {
+    const terms = search.value.toLowerCase().trim().split(/\s+/)
+    commands = wb.registry.list().map(command => ({
+      ...command, disabled: command.enabled?.() === false, shortcutLabel: wb.registry.shortcut(command.id)
+    })).filter(command => {
+      const text = [command.label, command.id, command.group, command.shortcutLabel].join(' ').toLowerCase()
+      return terms.every(term => text.includes(term))
+    })
+    list.innerHTML = commandOptionsMarkup(commands, -1) || '<p class="comp-empty">没有匹配的命令</p>'
+    select(commands.findIndex(command => !command.disabled))
+  }
+  function run(command) {
+    if (!command || command.enabled?.() === false) return
+    modal.close()
+    void wb.registry.run(command.id)
+  }
+  search.oninput = render
+  search.onkeydown = event => {
+    if (event.isComposing || active < 0) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      run(commands[active])
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      let index = active
+      do { index = (index + step + commands.length) % commands.length } while (commands[index].disabled)
+      select(index)
+    }
+  }
+  list.onclick = event => {
+    const id = event.target.closest('[data-command]')?.dataset.command
+    run(commands.find(command => command.id === id))
+  }
+  render()
+  search.focus()
 }
 
 export function bindShortcutSettings(wb) {

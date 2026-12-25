@@ -176,6 +176,9 @@ export async function boot() {
     onNewConnection: () => rt.ui.openConnectionForm(),
     onRequestDialog: (options) => rt.ui.requestDialog(options),
     onRequestGroupDialog: (options) => rt.ui.requestGroupDialog(options),
+    onConnectionsChanged: () => {
+      if (['home', 'empty'].includes(rt.workbench?.page)) rt.workbench.renderEmpty()
+    },
     onSelectSession: (id) => selectSession(id),
     onSessionAction: (id, act) => void onSessionAction(id, act),
     onSelectConnection: (id) => {
@@ -268,6 +271,7 @@ export async function boot() {
   bindChrome()
 
   await loadAll()
+  initAiLauncher({ onError: error => rt.ui.showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })
   initWorkspace()
   await loadDialects()
   rt.workbench = new DatabaseWorkbench({
@@ -310,7 +314,6 @@ export async function boot() {
   await registerPluginSettings()
   // loadAll 已完成、业务初始化后注册一次 MCP 工具面（MCP 冷启动页面隐藏，不能等 onEnter）
   void registerDatabaseMcp().catch(() => { /* 宿主不支持 MCP 或注册握手失败：静默降级为纯手操作 */ })
-  initAiLauncher({ onError: error => rt.ui.showLocalToast('AI 助手加载失败：' + (error?.message || error), 'warn') })
 
   rt.ui.applySidebarCollapsed(!!state.ui.sidebarCollapsed)
   rt.dom.rightPanel.style.width = `${state.ui.rightWidth || 280}px`
@@ -359,7 +362,7 @@ export async function boot() {
         acceptDatabaseFileHandle(handle)
         const label = handle.displayPath || handle.name || 'SQLite 文件'
         void rt.ui.openConnectionForm(null, {
-          name: handle.name || label, driver: 'sqlite', env: 'dev', options: {},
+          name: handle.name || label, driver: 'sqlite', options: {},
           fileHandleId: handle.id, fileLabel: label, readOnly: true
         })
       }

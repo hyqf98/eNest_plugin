@@ -6,7 +6,7 @@
 
 import { rt } from '@db/runtime.js'
 import { RIGHT_TOOLS, CHANGE_STATUS_LABEL } from '@db/constants.js'
-import { svgIcon, svgFilled } from '@db/icons.js'
+import { svgIcon } from '@db/icons.js'
 import { state, getResultState, setUiPref } from '@db/store.js'
 import { driverLabel } from '@db/components/side-panel/treeModel.js'
 import { kindMeta } from '@db/completion.js'
@@ -85,6 +85,7 @@ export function renderPrimaryAction() {
   button.hidden = false
   if (kind === 'query') {
     const running = canCancelQuery()
+    button.setAttribute('aria-label', running ? '取消查询' : '执行')
     button.disabled = busy && !running
     button.innerHTML = `${running ? svgIcon('running') : svgIcon('play', { fill: true })}<span>${running ? '取消查询' : '执行'}</span>`
     button.className = `btn ide-primary-action${running ? ' running' : ''}`
@@ -103,13 +104,12 @@ export function renderPrimaryAction() {
 }
 
 export function renderRightPanel() {
-  if (rt.rightClosing) return
   const open = !!state.ui.rightOpen
   rt.dom.rightPanel.hidden = !open
   rt.dom.resizerRight.hidden = !open
   renderRightRail()
-  // 关着：列宽立刻收到 0（hidden 后看不到过程，直接清）
-  if (!open) { rt.dom.app?.removeAttribute('data-perf-open'); return }
+  if (rt.workbench && (!open || rt.rightMode !== 'resources')) rt.workbench.perfSource = null
+  if (!open) return
   const changes = rt.grid?.pendingChanges?.() || []
   const ed = currentEditor()
   const rs = ed ? getResultState(ed.id) : null
@@ -231,26 +231,19 @@ export function detachAiPanel() {
   rt.aiPanelDetached = panel
 }
 
-/** 右竖条：和左侧连接列对称的一张独立卡，只放一个「性能」按钮，垂直居中。
-    点它 = 性能卡在它左边展开 / 收起（网格列从 0 长出来，主区同时让位）。 */
+/** 性能开关固定在标签工具栏。刷新读数或切换对象时复用按钮，保留键盘焦点。 */
 export function renderRightRail() {
-  const rail = rt.dom.railRight
-  if (!rail) return
+  const button = rt.dom.railRight
+  if (!button) return
   const open = !!state.ui.rightOpen && rt.rightMode === 'resources'
-  rail.innerHTML = `<button type="button" class="ide-rail-button rail-perf${open ? ' active' : ''}" data-rt="resources" aria-label="${open ? '收起性能面板' : '展开性能面板'}" title="${open ? '收起性能面板' : '展开性能面板'}" aria-pressed="${open}" aria-expanded="${open}">${svgFilled('chevronRight')}</button>`
-  rail.querySelector('[data-rt]').addEventListener('click', () => {
-    if (open) rt.ui.closeRightTool?.()
-    else openRightTool('resources')
-  })
+  button.title = open ? '收起性能面板' : '展开性能面板'
+  button.setAttribute('aria-label', button.title)
+  button.setAttribute('aria-expanded', String(open))
+  button.onclick = () => open ? closeRightTool() : openRightTool('resources')
 }
 
 export function openRightTool(id) {
   if (!RIGHT_TOOLS[id]) return
-  if (rt.rightClosing) {
-    clearTimeout(rt.rightCloseTimer)
-    rt.rightClosing = false
-    rt.dom.rightPanel?.classList.remove('is-leaving')
-  }
   if (rt.workbench?.mode === 'shell') {
     if (id === 'ai') { void rt.ui.openAssistantTask?.(); return }
     if (id === 'library') { void rt.workbench.navigate?.('history'); return }
@@ -262,43 +255,19 @@ export function openRightTool(id) {
   setUiPref('rightOpen', true); setUiPref('rightTool', id)
   renderRightPanel()
   rt.shell?.onRightToolOpened?.(id)
-  // 性能浮层：打开就排采样定时器（打开不改 page，workbench.render 不会跑到）
-  if (id === 'resources') { void rt.workbench?.renderResources?.(); rt.workbench?.scheduleRefresh?.() }
-  // 列宽撑开：先让面板以 0 宽挂上 DOM，强制一次重排记下起点，再设属性过渡到目标宽度。
-  // 不用 requestAnimationFrame：页面在后台时回调不跑，面板会一直停在 0 宽。
-  void rt.dom.rightPanel.getBoundingClientRect()
-  rt.dom.app?.setAttribute('data-perf-open', 'true')
+  // renderRightPanel 已触发首次采样，避免同时启动第二轮读取。
+  rt.workbench?.scheduleRefresh()
 }
 
 export function closeRightTool() {
   if (!state.ui.rightOpen) return
   const target = rt.rightReturnFocus
-  state.ui.rightOpen = false
-  setUiPref('rightOpen', false)
-  const panel = rt.dom.rightPanel
-  const reduced = document.documentElement.dataset.anim === 'low'
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  // 先把列宽收回 0（主区同时让回来），过渡完再真正 hidden
-  rt.dom.app?.removeAttribute('data-perf-open')
-  const finish = () => {
-    if (!rt.rightClosing) return
-    clearTimeout(rt.rightCloseTimer)
-    rt.rightClosing = false
-    panel?.classList.remove('is-leaving')
-    renderRightPanel()
-    rt.shell?.onRightToolClosed?.()
-    if (target?.isConnected) requestAnimationFrame(() => target.focus?.({ preventScroll: true }))
-  }
-  if (!panel || panel.hidden || reduced) {
-    rt.rightClosing = true
-    finish()
-    return
-  }
-  rt.rightClosing = true
-  panel.classList.add('is-leaving')
-  rt.rightCloseTimer = setTimeout(finish, 340)
   rt.rightReturnFocus = null
+  setUiPref('rightOpen', false)
+  renderRightPanel()
+  rt.workbench?.scheduleRefresh()
   rt.shell?.onRightToolClosed?.()
+  if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
 /** 读取对象 DDL 并在右窗口显示。走导航的只读浏览会话，不借控制台事务。 */
@@ -351,15 +320,7 @@ export function syncDockFromGrid() {
 }
 
 export function applySidebarCollapsed(collapsed) {
-  state.ui.sidebarCollapsed = !!collapsed
-  rt.dom.app?.classList.toggle('sidebar-collapsed', !!collapsed)
-  // 侧栏宽度只通过 --side-w 交给网格列，不再直接写 style.width：网格列装不下时会溢出盖住主区
-  rt.dom.app?.style.setProperty('--side-w', `${state.ui.leftWidth || 272}px`)
-  rt.side?.setCollapsed(!!collapsed)
-  setUiPref('sidebarCollapsed', !!collapsed)
-  // 收起钮在左竖条上，由 NavigationMotion 维护 aria；这里只同步提示文案
-  const toggle = rt.dom.app?.querySelector('#ide-rail [data-nav-collapse]')
-  if (toggle) { toggle.title = collapsed ? '展开侧栏' : '收起侧栏'; toggle.setAttribute('aria-label', toggle.title) }
+  rt.workbench.navigation.collapse(!!collapsed)
 }
 
 export function setSidebarCollapsed(v) {

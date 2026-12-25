@@ -16,28 +16,28 @@ import { listProviders, saveProvider, removeProvider, setDefaultProvider, fetchM
 export function renderSettings(wb) {
   wb.unbindSettingsScroll?.()
   wb.pageRoot.classList.add('wb-prefs-canvas', 'db-settings-page')
-  const rootStyle = getComputedStyle(document.documentElement)
-  const media = (query) => typeof matchMedia === 'function' && matchMedia(query).matches
-  wb.pageRoot.innerHTML = settingsMarkup({
-    ui: state.ui,
-    appearance: {
-      mode: document.documentElement.dataset.theme === 'dark' ? '深色' : '浅色',
-      accent: rootStyle.getPropertyValue('--accent').trim() || '宿主强调色',
-      motion: media('(prefers-reduced-motion: reduce)') || document.documentElement.dataset.anim === 'low' ? '减少动态' : '正常动态',
-      transparency: media('(prefers-reduced-transparency: reduce)') || document.documentElement.dataset.transparency === 'opaque' ? '不透明' : '明显玻璃',
-      contrast: media('(prefers-contrast: more)') || document.documentElement.dataset.contrast === 'high' ? '增强对比' : '标准对比'
-    }
-  })
-  wb.pageRoot.querySelector('[data-back]').onclick = () => wb.navigate('query')
-  wb.pageRoot.querySelectorAll('[data-settings-tab]').forEach((button) => button.onclick = () => wb.jumpToSettingsSection(button.dataset.settingsTab))
+  wb.pageRoot.innerHTML = settingsMarkup({ ui: state.ui })
   wb.pageRoot.querySelectorAll('[data-pref]').forEach((input) => input.onchange = () => {
     const value = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) || Number(input.min))) : input.value
-    setUiPref(input.dataset.pref, value); wb.ctx.editor().fontSize = state.ui.editorFontSize || 13; wb.ctx.editor().instance?.updateOptions({ fontSize: state.ui.editorFontSize || 13 }); if (input.dataset.pref === 'statusBarVisible') rt.ui.renderToolbar()
+    if (input.type === 'number') input.value = String(value)
+    setUiPref(input.dataset.pref, value)
+    if (input.dataset.pref === 'editorFontSize') {
+      wb.ctx.editor().fontSize = value
+      wb.ctx.editor().instance?.updateOptions({ fontSize: value })
+    }
+    if (input.dataset.pref === 'statusBarVisible') rt.ui.renderToolbar()
   })
   wb.bindShortcutSettings()
   void wb.bindAiSettings().catch(error => wb.ctx.message(error.message, 'error'))
   void wb.bindCompletionSettings().catch(error => wb.ctx.message(error.message, 'error'))
-  wb.pageRoot.querySelector('[data-reset-layout]').onclick = () => { for (const [key, value] of Object.entries({ leftWidth: 272, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true })) setUiPref(key, value); wb.ctx.resetLayout(); rt.ui.renderToolbar(); wb.ctx.message('默认布局已恢复', 'success') }
+  wb.pageRoot.querySelector('[data-reset-layout]').onclick = () => {
+    const defaults = { leftWidth: 272, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
+    for (const [key, value] of Object.entries(defaults)) setUiPref(key, value)
+    wb.pageRoot.querySelector('[data-pref="statusBarVisible"]').checked = true
+    wb.ctx.resetLayout()
+    rt.ui.renderToolbar()
+    wb.ctx.message('默认布局已恢复', 'success')
+  }
   wb.pageRoot.querySelector('[data-clear-history]').onclick = async () => {
     if (!await rt.ui.requestDialog({ title: '清空查询历史', message: `将永久删除本插件保存的 ${state.queryHistory.length} 条查询历史，数据库和其他插件不受影响。`, confirm: '清空历史' })) return
     try { await storageSet(StorageKeys.queryHistory, []); state.queryHistory = []; wb.ctx.message('查询历史已清空', 'success') } catch (error) { wb.ctx.message(error.message, 'error') }
@@ -86,53 +86,90 @@ export function renderDriverSettings(wb) {
   root.replaceChildren(createSettingsNotice({ title: '无法读取已安装数据库驱动', detail: state.runtime.driverError, action: retry }))
 }
 
-export function showCurrentSettingsSection(wb, id, page = wb.pageRoot) {
-  for (const button of page.querySelectorAll('[data-settings-tab]')) {
-    const active = button.dataset.settingsTab === id
-    button.classList.toggle('active', active)
-    button.setAttribute('aria-selected', String(active))
-    if (active) button.setAttribute('aria-current', 'location')
-    else button.removeAttribute('aria-current')
-  }
+export function showCurrentSettingsSection(wb, id) {
   for (const button of wb.root.querySelectorAll('[data-settings-jump]')) {
     const active = button.dataset.settingsJump === id
+    if (button.classList.contains('active') === active) continue
     button.classList.toggle('active', active)
-    if (active) button.setAttribute('aria-current', 'location')
-    else button.removeAttribute('aria-current')
+    if (active) {
+      button.setAttribute('aria-current', 'location')
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest', behavior: 'instant' })
+    } else button.removeAttribute('aria-current')
   }
 }
 
 export function jumpToSettingsSection(wb, id, { fromSidebar = false, keyboard = false } = {}) {
   if (wb.page !== 'settings') return
-  const section = wb.pageRoot.querySelector(`#${CSS.escape(id)}`)
+  const section = wb.pageRoot.querySelector('#' + CSS.escape(id))
   if (!section) return
-  const closeDrawer = fromSidebar && wb.navigation.isOpen()
-  if (closeDrawer) wb.navigation.close(false)
-  if (closeDrawer || keyboard) {
-    const heading = section.querySelector('h2')
-    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+  const drawer = fromSidebar && wb.navigation.isOpen()
+  if (drawer) wb.navigation.close(false)
+  wb.scrollSettingsTo?.(section)
+  if (drawer || keyboard) {
+    // 移动工具列关闭后会先把焦点还给展开按钮，下一帧再将其交给目标标题。
+    requestAnimationFrame(() => {
+      if (!section.isConnected || wb.page !== 'settings') return
+      const heading = section.querySelector('h2')
+      if (!heading) return
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    })
   }
-  section.scrollIntoView({ behavior: 'instant', block: 'start' })
-  wb.showCurrentSettingsSection(id)
 }
 
 export function bindSettingsScroll(wb) {
   const page = wb.pageRoot
-  const header = page.querySelector('.db-settings-header')
   const sections = [...page.querySelectorAll('.wb-settings-section[id]')]
+  const menu = wb.root.querySelector('.nav-settings-list')
   let frame
+  let anchor = null
+  let destination = 0
+  const top = () => page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop)
+  wb.scrollSettingsTo = section => {
+    anchor = section
+    const heading = section.querySelector('h2') || section
+    const offset = section === sections[0] ? -page.scrollTop : heading.getBoundingClientRect().top - top()
+    if (Math.abs(offset) > 1) page.scrollTop += offset
+    destination = page.scrollTop
+    wb.showCurrentSettingsSection(section.id)
+  }
   const sync = () => {
     frame = undefined
-    if (!page.isConnected) return
-    const marker = header.getBoundingClientRect().bottom + 14
+    if (wb.page !== 'settings' || !page.isConnected || !page.clientHeight) return
+    // 驱动、供应商和补全区异步填充时，保持用户点中的标题位置；手动滚动后按实际位置更新。
+    if (anchor && Math.abs(page.scrollTop - destination) < 1) {
+      wb.scrollSettingsTo(anchor)
+      return
+    }
+    anchor = null
+    const marker = top() + 3
     const atEnd = page.scrollTop > 0 && page.scrollHeight - page.clientHeight - page.scrollTop < 2
-    const active = atEnd ? sections.at(-1) : sections.findLast((section) => section.getBoundingClientRect().top <= marker) || sections[0]
-    wb.showCurrentSettingsSection(active.id, page)
+    const active = atEnd ? sections.at(-1) : sections.findLast(section => (section.querySelector('h2') || section).getBoundingClientRect().top <= marker) || sections[0]
+    wb.showCurrentSettingsSection(active.id)
   }
-  const onScroll = () => { if (frame === undefined) frame = requestAnimationFrame(sync) }
-  page.addEventListener('scroll', onScroll, { passive: true })
+  const schedule = () => { if (frame === undefined) frame = requestAnimationFrame(sync) }
+  const onKey = event => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || event.isComposing) return
+    const items = [...menu.querySelectorAll('[data-settings-jump]')]
+    const index = items.indexOf(event.target)
+    if (index < 0) return
+    event.preventDefault()
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1)
+    items[(next + items.length) % items.length].focus()
+  }
+  const observer = new ResizeObserver(schedule)
+  observer.observe(page)
+  sections.forEach(section => observer.observe(section))
+  page.addEventListener('scroll', schedule, { passive: true })
+  menu?.addEventListener('keydown', onKey)
   sync()
-  wb.unbindSettingsScroll = () => { page.removeEventListener('scroll', onScroll); if (frame !== undefined) cancelAnimationFrame(frame) }
+  wb.unbindSettingsScroll = () => {
+    observer.disconnect()
+    page.removeEventListener('scroll', schedule)
+    menu?.removeEventListener('keydown', onKey)
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    wb.scrollSettingsTo = null
+  }
 }
 
 export async function bindCompletionSettings(wb) {

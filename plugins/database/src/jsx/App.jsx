@@ -33,9 +33,15 @@ export function App() {
               <div className="shell-toolbar-context" id="shell-toolbar-context"></div>
               <div className="workspace-tabs top-tabs" id="workspace-tabs" role="tablist" aria-label="工作标签"></div>
               <div className="ide-tabbar-actions">
+                <ToolbarAction label="搜索工作台命令" data-wb="palette" aria-haspopup="dialog">
+                  <circle cx="6.7" cy="6.7" r="4.7" /><path d="m10.5 10.5 3.5 3.5" />
+                </ToolbarAction>
                 <ToolbarAction label="新建查询" data-wb="newQuery"><path d="M8 3v10M3 8h10" /></ToolbarAction>
                 <button type="button" className="btn ide-primary-action" id="ide-primary-action" data-tip="执行" hidden></button>
                 <ToolbarAction label="所有标签" data-wb="tabs" aria-haspopup="dialog"><path d="m3.5 5.75 4.5 4.5 4.5-4.5" /></ToolbarAction>
+                <ToolbarAction label="展开性能面板" id="ide-rail-right" data-rt="resources" aria-controls="right-panel">
+                  <path d="M1 8h3l2-5 4 10 2-5h3" />
+                </ToolbarAction>
                 <button type="button" className="btn" data-wb="openShell" hidden>桌面继续</button>
               </div>
             </div>
@@ -63,7 +69,6 @@ export function App() {
             <header className="ide-tool-head" id="ide-right-head"></header>
             <div className="ide-tool-body" id="ide-right-body"></div>
           </aside>
-          <nav className="ide-rail right" id="ide-rail-right" aria-label="性能面板"></nav>
 
           <footer className="ide-statusbar" id="ide-statusbar" aria-label="状态栏"></footer>
         </div>

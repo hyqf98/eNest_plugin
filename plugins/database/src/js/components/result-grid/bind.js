@@ -23,12 +23,7 @@ export function bindGridEvents(grid) {
     if (k === 'commit') grid.onCommit()
     else if (k === 'revert') grid.revertAll()
     else if (k === 'insert') grid.insertRow()
-    else if (k === 'batch') grid.openBatchEditor()
-    else if (k === 'delete') grid.markDeleteSelected()
     else if (k === 'undo') grid.undoLocal()
-    else if (k === 'ai') {
-      Promise.resolve(grid.askAssistant()).catch((error) => document.dispatchEvent(new CustomEvent('database-action-error', { detail: { message: error?.message || String(error), error } })))
-    }
     else if (k === 'more') grid.openOverflowMenu(e)
   })
 
@@ -51,9 +46,11 @@ export function bindGridEvents(grid) {
   })
 
   grid.el.viewport.addEventListener('scroll', () => {
-    grid._syncHorizontalScroll()
-    if (grid._renderedScrollTop !== grid.el.viewport.scrollTop) grid._renderRows()
-  })
+    if (grid.el.head.scrollLeft !== grid.el.viewport.scrollLeft) grid._syncHorizontalScroll()
+    if (grid._renderedScrollTop !== grid.el.viewport.scrollTop) {
+      grid._renderRows({ scrollOnly: grid.el.cellEditor.hidden })
+    }
+  }, { passive: true })
   // Trackpads and Shift+wheel over the header scroll the same body, without a second scroller.
   grid.el.head.addEventListener('wheel', event => {
     const delta = event.deltaX || (event.shiftKey ? event.deltaY : 0)

@@ -37,12 +37,9 @@ export function selectionBarMarkup({ sel, pending, dirty, canWrite, undoAvailabl
     parts.push(`<button type="button" class="btn sm" data-sel="revert">放弃</button>`)
   }
   if (canWrite) parts.push(`<button type="button" class="btn sm" data-sel="insert">新增</button>`)
-  if (sel) parts.push(`<button type="button" class="btn sm" data-sel="ai">问助手</button>`)
-  // 「批量编辑」保留文字：铅笔图标读不出「批量」，与旁边的「新增」也容易混淆。
-  if (canWrite && sel) parts.push(`<button type="button" class="btn sm" data-sel="batch">批量编辑</button><button type="button" class="btn sm icon" data-sel="delete" title="删除选中行" aria-label="删除">${svgIcon('trash')}</button>`)
   if (canWrite && undoAvailable) parts.push(`<button type="button" class="btn sm icon" data-sel="undo" title="撤销上一步本地操作" aria-label="撤销">${svgIcon('undo')}</button>`)
   parts.push(
-    `<button type="button" class="btn sm icon" data-sel="more" title="更多" aria-label="更多">${svgIcon('more')}</button>`
+    `<button type="button" class="btn sm icon" data-sel="more" title="更多操作，也可右键结果行" aria-label="更多结果操作" aria-haspopup="menu">${svgIcon('more')}</button>`
   )
   return parts.join('')
 }

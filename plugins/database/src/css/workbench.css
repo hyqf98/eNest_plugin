@@ -111,33 +111,6 @@ button { touch-action: manipulation; }
   .app[data-surface=quick] .grid-body { min-height: 30px; }
 }
 
-.wb-dialog.wb-connection-dialog { width: min(680px, calc(100vw - 24px)); max-width: calc(100vw - 24px); block-size: var(--wb-dialog-panel-height); }
-.wb-connection-dialog .wb-dialog-body { flex: 1; scrollbar-gutter: stable; }
-.wb-connection-dialog .form-grid label { font-size: 12px; line-height: 1.4; }
-.wb-connection-dialog .form-driver { display: flex; align-items: end; gap: 6px; min-width: 0; }
-.wb-connection-dialog .form-driver > label { flex: 1; }
-.wb-connection-dialog .form-driver-help { margin: -2px 0 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.wb-connection-dialog :is(.btn, .pk-select-trigger) { min-height: var(--wb-control-size, 30px); padding-block: 3px; font-size: 12px; }
-.wb-connection-dialog :is(select, .pk-select-trigger):disabled { color: var(--text-3); opacity: 1; cursor: default; }
-.wb-connection-dialog .form-file { flex-wrap: wrap; align-items: end; gap: 6px; }
-.wb-connection-dialog .form-file label { flex: 1 1 9em; }
-.wb-connection-dialog .form-check-row { gap: 8px 14px; }
-.wb-connection-dialog .wb-connection-footer { flex: none; gap: 7px; margin: 0; padding: 7px 14px; border-top: 1px solid var(--wb-rule, var(--border)); background: var(--surface); }
-.wb-connection-submit { display: flex; gap: 6px; margin-inline-start: auto; }
-.wb-connection-footer .hint { flex-basis: 100%; max-block-size: min(4.2em, 14dvh); margin: 0; overflow: auto; overscroll-behavior: contain; line-height: 1.4; }
-.wb-connection-footer .hint:empty { position: absolute; }
-.wb-connection-dialog .hint-error { color: var(--danger); }
-.wb-connection-dialog [data-el=driver-fields]:empty { display: none; }
-@media (max-width: 480px) { .wb-connection-dialog .form-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-height: 320px) { .wb-connection-dialog { --wb-dialog-body-padding: 8px 14px; } }
-.wb-connection-dialog [hidden] { display: none !important; }
-.wb-connection-dialog .form-grid > details { min-width: 0; border-block-start: 1px solid var(--wb-rule, var(--border)); }
-.wb-connection-dialog .form-grid > details > summary { cursor: pointer; padding: 5px 1px; color: var(--text-2); line-height: 19px; }
-.wb-connection-dialog .form-advanced-content { display: grid; gap: 6px; padding-top: 5px; }
-.wb-connection-dialog .form-advanced-content > .btn { justify-self: start; }
-.wb-connection-dialog [data-el=kv] { display: grid; gap: 5px; }
-.wb-connection-dialog [data-el=kv]:empty { display: none; }
-.wb-connection-dialog .kv-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
 .wb-sql-preview { width: 100%; min-height: 200px; resize: vertical; padding: 8px 10px; border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: 6px; background: var(--surface-2); color: var(--text); font: 12px/1.6 var(--mono); }
 
 .wb-table-designer { width: min(920px, 95vw); }

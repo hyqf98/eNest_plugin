@@ -1,7 +1,7 @@
 /**
  * perf-panel.js — 右侧性能浮层的内容：采样历史、折线图卡片、分类切换、空态。
  * 每个连接 × 每个分类各留一条历史（最多 60 个点，5 秒一采 = 5 分钟），换连接自动切到那条连接的历史。
- * 只做纯数据和标记，不碰 DOM 事件；事件绑定在 renderResources（inspect.js）里。
+ * 图例与游标复用同一份样本，刷新调度由工作台维护。
  */
 
 import { INSPECT_TABS } from '../../constants.js'
@@ -101,7 +101,10 @@ export function recordSample(connectionId, kind, columns, rows) {
   const metrics = extractMetrics(columns, rows)
   if (!metrics.length) return prev
   const sample = { t: Date.now(), values: metrics.map((m) => m.value) }
-  const samples = [...prev.samples.filter((s) => s.values.length === metrics.length), sample].slice(-PERF_HISTORY_LIMIT)
+  // 各状态按数量排序，刷新时顺序会变化。历史值按指标和单位对齐，避免把空闲画成活跃。
+  const order = metrics.map(m => prev.labels.findIndex(old => old.label === m.label && old.unit === m.unit))
+  const prior = order.includes(-1) ? [] : prev.samples.map(point => ({ t: point.t, values: order.map(i => point.values[i]) }))
+  const samples = [...prior, sample].slice(-PERF_HISTORY_LIMIT)
   const next = { samples, labels: metrics.map((m) => ({ label: m.label, unit: m.unit, raw: m.text })) }
   history.set(k, next)
   return next
@@ -141,6 +144,17 @@ export function sectionMarkup({ kind, series, state, reason, tableHtml }) {
     values: series.samples.map((s) => s.values[i]),
   }))
   const { svg, points } = sparkline({ lines, times: series.samples.map((s) => s.t) })
+  // 每条柱子只和同一指标的历史峰值比较，不用毫秒数作为连接数的分母。
+  const bars = lines.map(line => {
+    const last = line.values.at(-1)
+    const peak = Math.max(0, ...line.values)
+    const width = peak > 0 ? Math.max(0, last / peak * 100) : 0
+    const value = esc(formatNumber(last) + line.unit)
+    const maximum = esc(formatNumber(peak) + line.unit)
+    return `<div class="perf-bar" title="${esc(line.name)}，当前 ${value}，峰值 ${maximum}">
+      <span>${esc(line.name)}</span><i><b style="--bar-width:${width}%;--bar-color:${line.color}"></b></i><strong>${value} / ${maximum}</strong>
+    </div>`
+  }).join('')
   const legend = lines.map((line) => {
     const last = line.values[line.values.length - 1], prev = count > 1 ? line.values[line.values.length - 2] : last
     const trend = last - prev
@@ -149,7 +163,7 @@ export function sectionMarkup({ kind, series, state, reason, tableHtml }) {
       <i style="background:${line.color}"></i>
       <span class="perf-legend-name">${esc(line.name)}</span>
       <span class="perf-legend-trend ${cls}">${trend > 0 ? '↑' : trend < 0 ? '↓' : '·'}</span>
-      <strong class="perf-legend-value">${esc(formatNumber(last))}</strong>${line.unit ? `<small>${esc(line.unit)}</small>` : ''}
+      <strong class="perf-legend-value">${esc(formatNumber(last))}${line.unit ? `<small>${esc(line.unit)}</small>` : ''}</strong>
     </li>`
   }).join('')
   return `<section class="perf-section" data-perf-kind="${kind}">
@@ -158,6 +172,7 @@ export function sectionMarkup({ kind, series, state, reason, tableHtml }) {
       ${svg}
       <div class="perf-cursor" aria-hidden="true"><div class="perf-cursor-tip"></div></div>
     </div>
+    <div class="perf-bars">${bars}</div>
     <ul class="perf-legend">${legend}</ul>
     ${detailMarkup(kind, tableHtml)}
   </section>`
@@ -179,15 +194,19 @@ function detailMarkup(kind, tableHtml) {
 }
 
 /** 面板骨架：头部（标题 / 自动刷新 / 关闭）→ 分区列表 */
-export function perfPanelMarkup({ connectionName, sections = [], auto, canConnect }) {
+export function perfPanelMarkup({ connectionName, sections = [], auto, canConnect, chart = 'trend' }) {
   const idle = sections.every((s) => s.state === 'idle')
   const loading = sections.every((s) => s.state === 'loading')
-  return `<div class="perf-panel${loading ? ' is-loading' : ''}" data-perf-panel>
+  return `<div class="perf-panel${loading ? ' is-loading' : ''}" data-perf-panel data-chart="${chart}">
     <div class="perf-head">
       <div class="perf-head-copy"><strong>性能</strong><span>${esc(connectionName || '未选择连接')}</span></div>
       <label class="perf-auto" title="每 5 秒自动采样一次"><input type="checkbox" data-perf-auto ${auto ? 'checked' : ''}><span>自动刷新</span></label>
       <button type="button" class="ide-tool-btn perf-close" data-perf-close title="收起" aria-label="收起性能面板">${svg('close')}</button>
     </div>
+    ${idle ? '' : `<div class="perf-modes" role="group" aria-label="指标图表">
+      <button type="button" data-perf-mode="trend" aria-pressed="${chart === 'trend'}">采样趋势</button>
+      <button type="button" data-perf-mode="peak" aria-pressed="${chart === 'peak'}">当前值 / 峰值</button>
+    </div>`}
     ${idle ? perfEmptyMarkup({ state: 'idle', canConnect }) : `<div class="perf-sections">${sections.map(sectionMarkup).join('')}</div>`}
   </div>`
 }
@@ -203,14 +222,17 @@ export function bindRangeCursor(host) {
     const cursor = chart.querySelector('.perf-cursor')
     const tip = cursor?.querySelector('.perf-cursor-tip')
     if (!cursor || !tip || !points.length) return
+    let lastIndex = -1
     const move = (event) => {
       const rect = chart.getBoundingClientRect()
       const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
       const index = Math.round(ratio * (points.length - 1))
+      cursor.classList.add('is-active')
+      if (lastIndex === index) return
+      lastIndex = index
       const point = points[index]
       const xPercent = (point.x / 300) * 100
       cursor.style.left = `${xPercent}%`
-      cursor.classList.add('is-active')
       cursor.dataset.flip = String(xPercent > 55)
       const time = point.t ? new Date(point.t).toLocaleTimeString('zh-CN', { hour12: false }) : ''
       tip.innerHTML = `${time ? `<span class="perf-cursor-time">${esc(time)}</span>` : ''}${lines.map((line, i) => `<span class="perf-cursor-row"><i style="background:${line.color}"></i><span>${esc(line.name)}</span><strong>${point.values[i] == null ? '—' : esc(formatNumber(point.values[i]))}${esc(line.unit || '')}</strong></span>`).join('')}`

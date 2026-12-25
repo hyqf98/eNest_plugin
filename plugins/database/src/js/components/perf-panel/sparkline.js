@@ -12,7 +12,7 @@ const PALETTE = ['#f97316', '#0ea5e9', '#10b981', '#a855f7', '#ec4899', '#eab308
 const FIXED = { 总数: '#eab308', 活跃: '#f97316', 空闲: '#0ea5e9', 等待: '#ec4899', 运行线程: '#f97316', 已连接线程: '#0ea5e9', 缓冲池等待: '#a855f7', 慢查询: '#10b981', 运行中: '#0ea5e9', 排队: '#eab308', 已授予: '#10b981', 等待中: '#ec4899', 最长耗时: '#6366f1', 记录数: '#14b8a6', 空闲等待: '#0ea5e9' }
 
 export function colorFor(name) {
-  if (FIXED[name]) return FIXED[name]
+  if (Object.hasOwn(FIXED, name)) return FIXED[name]
   let h = 0
   for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return PALETTE[h % PALETTE.length]
@@ -22,6 +22,7 @@ export function colorFor(name) {
 export function paletteFor(names) {
   const used = new Set()
   return names.map((name) => {
+    if (used.size === PALETTE.length) used.clear()
     let color = colorFor(name)
     let i = PALETTE.indexOf(color)
     while (used.has(color)) { i = (i + 1) % PALETTE.length; color = PALETTE[i] }
@@ -59,14 +60,17 @@ export function sparkline({ lines, width = 300, height = 56, times = [] }) {
   const all = live.flatMap((l) => l.values.filter((v) => Number.isFinite(v)))
   const min = 0
   const max = Math.max(1, ...all) * 1.2
-  const n = Math.max(2, ...live.map((l) => l.values.length))
-  const xAt = (i) => pad.left + (i / (n - 1)) * w
+  const n = Math.max(...live.map((l) => l.values.length))
+  const xAt = (i) => pad.left + (n === 1 ? 0.5 : i / (n - 1)) * w
   const yAt = (v) => pad.top + h - (Number.isFinite(v) ? v : 0) / max * h
   let body = ''
   live.forEach((line, li) => {
     const color = line.color || colorFor(line.name)
     const pts = line.values.map((v, i) => ({ x: xAt(i), y: yAt(v) }))
-    if (pts.length === 1) pts.push({ x: xAt(1), y: pts[0].y })
+    if (pts.length === 1) {
+      body += `<circle class="sl-dot" cx="${pts[0].x}" cy="${pts[0].y}" r="2.8" fill="${color}"/>`
+      return
+    }
     const d = smoothPath(pts)
     const last = pts[pts.length - 1]
     const gid = `sl-${li}-${color.slice(1)}`
@@ -74,11 +78,10 @@ export function sparkline({ lines, width = 300, height = 56, times = [] }) {
       <path d="${d} L${last.x.toFixed(2)},${(pad.top + h).toFixed(2)} L${pts[0].x.toFixed(2)},${(pad.top + h).toFixed(2)} Z" fill="url(#${gid})"/>
       <path class="sl-soft" d="${d}" fill="none" stroke="${color}" stroke-width="4.5" stroke-opacity=".18" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
       <path class="sl-line" d="${d}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <circle class="sl-pulse" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3.5" fill="${color}" opacity=".4"/>
       <circle class="sl-dot" cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="2.6" fill="${color}" stroke="#fff" stroke-width="1.2"/>`
   })
   const points = Array.from({ length: n }, (_, i) => ({ x: +xAt(i).toFixed(2), t: times[i] || 0, values: lines.map((l) => Number.isFinite(l.values[i]) ? l.values[i] : null) }))
-  const svg = `<svg class="perf-spark${n > 2 ? ' is-live' : ''}" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`
+  const svg = `<svg class="perf-spark${n > 1 ? ' is-live' : ''}" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`
   return { svg, points, min, max }
 }
 
