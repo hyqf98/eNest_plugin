@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- 临时验收脚手架，用完删除。
+     给 AI 助手面板做浏览器验收用的假宿主页：结构照 index.html，只在入口脚本之前先挂一个假的 window.enest。
+     不进构建产物，不改产品代码。验收入口：http://127.0.0.1:5191/__mw-ai.html
+     点左侧竖条最下方的「AI 助手」按钮打开面板。 -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>中间件控制台 · AI 助手验收（假宿主，临时页）</title>
+    <!-- 必须是普通 <script> 且先于入口：src/js/api/bridge.js 的 host() 读 globalThis.enest，
+         plugin-kit 在模块求值时同步读 window.enest / window.zapi，晚一步就全是空。 -->
+    <script src="./__mw-ai-host.js"></script>
+    <script type="module" src="/src/entry.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <div id="ctx-root"></div>
+    <div id="local-toast" hidden></div>
+  </div>
+</html>

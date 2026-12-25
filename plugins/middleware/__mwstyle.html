@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>中间件 · 配色验收（临时页，用完删除）</title>
+    <script>
+      // 补上宿主会注入的变量和外观类，配色才有依据（真机里由 plugin-kit 的外观布局写入）
+      const root = document.documentElement
+      root.classList.add('pk-appearance')
+      const vars = { '--accent': '#455C9B', '--accent-contrast': '#ffffff', '--surface': '#ffffff', '--text': '#1d1d1f', '--text-2': '#515154', '--text-3': '#8e8e93', '--bg': '#eef4fb', '--border': 'rgba(29,29,31,0.12)' }
+      for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+    </script>
+    <!-- 样式入口：照 entry.js 的样式导入顺序，由 vite 按包导出映射解析，不含业务脚本和 AI 共享包样式 -->
+    <script type="module" src="/src/__mwstyle.js"></script>
+  </head>
+  <body>
+    <div id="root">
+      <div class="app" id="app">
+        <div class="mw-frame">
+          <nav id="mw-nav-rail" class="wb-toolrail mw-rail" aria-label="工作台导航">
+            <button type="button" id="nav-connections" class="wb-toolrail-button active" aria-label="连接" aria-current="page">
+              <svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 4h14v3H3zM3 8.5h14v3H3zM3 13h14v3H3z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" id="nav-settings" class="wb-toolrail-button" aria-label="设置">
+              <svg viewBox="0 0 20 20" width="20" height="20"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm7.2 5.1l-1.5-.9c.04-.23.07-.46.07-.7s-.03-.47-.07-.7l1.5-.9-1.4-2.4-1.6.6c-.35-.3-.74-.55-1.17-.74L13.8 3h-2.8l-.36 1.66c-.43.19-.82.44-1.17.74l-1.6-.6-1.4 2.4 1.5.9c-.04.23-.07.46-.07.7s.03.47.07.7l-1.5.9 1.4 2.4 1.6-.6c.35.3.74.55 1.17.74L11 17h2.8l.36-1.66c.43-.19.82-.44 1.17-.74l1.6.6z" fill="currentColor" /></svg>
+            </button>
+            <span class="mw-rail-spacer" aria-hidden="true"></span>
+          </nav>
+          <aside id="mw-side" class="mw-side" aria-label="工作台侧栏">
+            <div class="mw-nav-panel" id="mw-nav-panel">
+              <div class="tree" id="tree" role="region" aria-label="连接导航">
+                <div class="tree-group">消息队列</div>
+                <div class="tree-row"><span class="tree-row-title">生产集群 Kafka</span></div>
+                <div class="tree-row"><span class="tree-row-title">订单中心 RabbitMQ</span></div>
+                <div class="tree-row"><span class="tree-row-title">设备网关 MQTT</span></div>
+              </div>
+            </div>
+          </aside>
+          <main class="content">
+            <div class="conn-tabs" id="conn-tabs" role="tablist" aria-label="工作标签">
+              <div class="conn-tabs-scroll">
+                <button class="conn-tab on" role="tab" aria-selected="true">
+                  <span class="conn-tab-icon"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 5h14v10H3z" fill="currentColor" /></svg></span>
+                  <span class="conn-tab-text"><span class="conn-tab-title">生产集群 Kafka</span><span class="conn-tab-sub">Topics</span></span>
+                </button>
+              </div>
+              <div class="conn-tabs-context" id="subnav">
+                <div class="subnav-segmented" role="tablist" aria-label="页面切换">
+                  <button class="on" role="tab" aria-selected="true" data-page="overview">概览</button>
+                  <button role="tab" aria-selected="false" data-page="topics">Topics</button>
+                  <button role="tab" aria-selected="false" data-page="groups">消费组</button>
+                  <button role="tab" aria-selected="false" data-page="monitor">监控</button>
+                </div>
+                <div class="subnav-tools">
+                  <button class="subnav-extra" data-subnav-extra="driver">驱动设置</button>
+                </div>
+                <div class="subnav-right"><span>12 ms</span></div>
+              </div>
+            </div>
+            <div class="page-host" id="page-host">
+              <section id="panel-shell-orders:topics" class="panel">
+                <div class="toolbar">
+                  <button class="btn primary write">新建</button>
+                  <button class="btn">刷新</button>
+                  <button class="btn sm primary write">发送消息</button>
+                  <button class="btn danger">删除</button>
+                  <span class="spacer"></span>
+                  <button class="btn">导出</button>
+                </div>
+              </section>
+            </div>
+          </main>
+        </div>
+        <!-- 空态卡：真实页面挂在 #page-host 下（在 #app 内），这里放同一层，用绝对定位摆在主区左下角不挡内容 -->
+        <div id="workspace-empty-wrap" style="position: absolute; left: 354px; bottom: 58px; width: 360px; z-index: 50">
+          <div id="workspace-empty" class="pk-empty">
+            <div class="pk-empty-title">还没有连接</div>
+            <div class="pk-empty-hint">添加一个消息队列后，这里会显示它的主题和消费组。</div>
+            <button class="btn primary">新建连接</button>
+          </div>
+        </div>
+        <footer class="mw-statusbar" id="statusbar" role="status" aria-label="工作台状态"></footer>
+      </div>
+    </div>
+    <script>
+      // 分段控件切换：只换选中态，够看切换效果
+      document.querySelectorAll('.subnav-segmented button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.subnav-segmented button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-selected', 'false') })
+          btn.classList.add('on'); btn.setAttribute('aria-selected', 'true')
+        })
+      })
+    </script>
+  </body>
+</html>

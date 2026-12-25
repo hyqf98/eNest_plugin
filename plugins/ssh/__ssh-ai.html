@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  临时验收脚手架，用完删除。
+  作用：在内置浏览器里验收 SSH 插件新接的 AI 助手面板。
+  和 index.html 的唯一区别：入口脚本之前先用一个普通 <script> 把假宿主挂到 window.enest，
+  这样插件在浏览器里直接打开时也有一份假的宿主对象可用。产品代码一行没改。
+  入口是 index.html → src/entry.js（经 launch-index 预热后动态加载 src/view.js）。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSH · AI 助手验收页（临时脚手架）</title>
+    <link rel="stylesheet" href="assets/vendor/xterm/xterm.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="assets/vendor/xterm/xterm.js"></script>
+    <script src="assets/vendor/xterm/addon-fit.js"></script>
+    <!-- 假宿主必须先于任何模块脚本执行：普通 <script> 同步加载，模块脚本会等它跑完 -->
+    <script src="./__ssh-ai-host.js"></script>
+    <script type="module" src="./src/entry.js"></script>
+  </body>
+</html>
