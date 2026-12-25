@@ -128,21 +128,25 @@ export function MoreIcon(props: IconProps) {
   return <Svg {...props}><circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none" /></Svg>
 }
 
-/** 进程图标：有独立图标的应用用通用方块，系统进程用齿轮感的小圆点，取不到时用首字 */
+/** 主导航共用圆角线框轮廓。 */
+export function PulseIcon(props: IconProps) {
+  return <Svg {...props}><path d="M2 12h5l3-8 4 16 3-8h5" {...stroke} /></Svg>
+}
+
+export function SettingsIcon(props: IconProps) {
+  return <Svg {...props}><path d="M4 7h3m5 0h8M4 17h8m5 0h3" {...stroke} /><circle cx="9.5" cy="7" r="2.5" {...stroke} /><circle cx="14.5" cy="17" r="2.5" {...stroke} /></Svg>
+}
+
+export function HistoryIcon(props: IconProps) {
+  return <Svg {...props}><path d="M3 5v5h5M4 9a8.5 8.5 0 1 1 .6 7M12 7v5l3 2" {...stroke} /></Svg>
+}
+
+/** 系统服务和后台进程使用统一轮廓，应用用名称首字标记。 */
 export function ProcessGlyph({ name, kind }: { name: string; kind: 'app' | 'background' | 'system' }) {
-  const letter = (name || '?').trim().charAt(0).toUpperCase()
+  const letter = Array.from(name.trim())[0]?.toUpperCase() ?? '?'
   return (
-    <span
-      className="tm-proc-icon"
-      aria-hidden="true"
-      style={{
-        borderRadius: 4,
-        background: kind === 'app' ? 'color-mix(in srgb, var(--accent, #bd542b) 16%, transparent)' : 'color-mix(in srgb, var(--text-2, #666c70) 12%, transparent)',
-        fontSize: 10,
-        fontWeight: 600,
-      }}
-    >
-      {letter}
+    <span className={'tm-proc-icon ' + kind} aria-hidden="true">
+      {kind === 'app' ? letter : kind === 'system' ? <CpuIcon size={14} /> : <GridIcon size={13} />}
     </span>
   )
 }

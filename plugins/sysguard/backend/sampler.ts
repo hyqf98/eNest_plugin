@@ -2,7 +2,7 @@
  * 采样调度：按快、中两档定时读取，用相邻两帧的累计值求差得到速率和瞬时占用，再把帧推给页面。
  * 求差算法只有这一份，三个平台都把累计值交给这里。
  * 性能约束（起一个系统进程的开销远大于命令本身，所以按「每帧起几个进程」来控制）：
- * 1. 快档 1 秒一帧，只读便宜的计数器。
+ * 1. 快档按用户间隔读取计数器，默认 1 秒。
  * 2. 进程列表约 150 ms、要起两个进程，放 3 秒一次的中档，不跟快档。
  * 3. 页面隐藏时只留快档（历史记录要用），进程列表停采。
  * 4. 页面不在看进程表时，进程列表也停采。
@@ -22,11 +22,10 @@ import type {
   PlatformCollector,
   ProcessSample,
   RawProcess,
+  SampleInterval,
   Unsupported,
 } from '../src/shared/contracts.ts'
 
-/** 快档间隔：喂顶部五张卡和曲线 */
-const FAST_INTERVAL_MS = 1_000
 /** 页面隐藏时的快档间隔 */
 const HIDDEN_INTERVAL_MS = 5_000
 /** 进程列表间隔：全量扫一遍要起进程，不能太勤 */
@@ -53,25 +52,32 @@ export class Sampler {
   private timer: NodeJS.Timeout | null = null
   private busy = false
   private hidden = false
+  private intervalMs: SampleInterval = 1000
   private stopped = true
   private processesWanted = true
   private lastProcessesAt = 0
   private previousFast: PreviousFast | null = null
+  private latest: FastFrame | null = null
+  private reading: Promise<FastFrame> | null = null
   private previousProcesses: PreviousProcesses | null = null
 
   constructor(private readonly collector: PlatformCollector, private readonly sink: SamplerSink) {}
 
-  start(): void {
-    if (!this.stopped) return
+  start(intervalMs: SampleInterval = 1000): void {
+    if (!this.stopped && this.intervalMs === intervalMs) return
+    this.intervalMs = intervalMs
+    const starting = this.stopped
     this.stopped = false
-    this.schedule(FAST_INTERVAL_MS)
-    void this.tick()
+    this.schedule(this.hidden ? HIDDEN_INTERVAL_MS : this.intervalMs)
+    // 切换间隔只替换定时器，保留相邻计数器，避免重复采样和速率断点。
+    if (starting) void this.tick()
   }
 
   stop(): void {
     this.stopped = true
     if (this.timer) { clearInterval(this.timer); this.timer = null }
     // 停掉之后上一帧作废，重新开始时不拿很久以前的累计值求差
+    this.latest = null
     this.previousFast = null
     this.previousProcesses = null
   }
@@ -81,7 +87,7 @@ export class Sampler {
     if (this.hidden === hidden) return
     this.hidden = hidden
     if (this.stopped) return
-    this.schedule(hidden ? HIDDEN_INTERVAL_MS : FAST_INTERVAL_MS)
+    this.schedule(hidden ? HIDDEN_INTERVAL_MS : this.intervalMs)
     // 回到前台立即补一帧，曲线不出现空档
     if (!hidden) void this.tick()
   }
@@ -112,7 +118,9 @@ export class Sampler {
     if (this.stopped || this.busy) return
     this.busy = true
     try {
-      await this.readFastFrame()
+      const frame = await this.readFastFrame()
+      if (this.stopped) return
+      this.sink.emit(frame)
       // 读快档期间页面可能已隐藏或切走了页签，取进程列表前再判断一次
       if (this.shouldReadProcesses()) await this.readMediumFrame()
     } catch {
@@ -127,7 +135,26 @@ export class Sampler {
     return Date.now() - this.lastProcessesAt >= PROCESS_INTERVAL_MS
   }
 
-  private async readFastFrame(): Promise<void> {
+  /** 托盘复用最近完整读数。只有首次或间隔过久才补一帧，不发事件、不写历史、不启动定时器。 */
+  async overview(): Promise<FastFrame> {
+    const cached = this.latest
+    const age = cached ? Date.now() - cached.at : Infinity
+    if (cached && age >= 0 && age <= 1500 && cached.cpu.percent != null) return cached
+    const first = age < 350 && age >= 0 && cached ? cached : await this.readFastFrame()
+    if (age >= 350 && age < 10_000) return first
+    const wait = 350 - (Date.now() - first.at)
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
+    if (this.latest && this.latest.at > first.at) return this.latest
+    return this.readFastFrame()
+  }
+
+  /** 主窗口与卡片可能同时请求同一批计数器，合并在途读取，避免并行拉起两份系统命令。 */
+  private readFastFrame(): Promise<FastFrame> {
+    this.reading ??= this.collectFast().finally(() => { this.reading = null })
+    return this.reading
+  }
+
+  private async collectFast(): Promise<FastFrame> {
     const reading = await this.collector.readFast()
     const at = Date.now()
     const previous = this.previousFast
@@ -174,11 +201,13 @@ export class Sampler {
       counts: reading.counts,
       unsupported,
     }
-    this.sink.emit(frame)
+    this.latest = frame
+    return frame
   }
 
   private async readMediumFrame(): Promise<void> {
     const raw = await this.collector.readProcesses()
+    if (this.stopped || this.hidden || !this.processesWanted) return
     const at = Date.now()
     this.lastProcessesAt = at
     const previous = this.previousProcesses

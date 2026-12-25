@@ -1,6 +1,7 @@
 /**
  * 关于页：版本、平台、权限状态、开源声明。
  */
+import { version } from '../../../plugin.json'
 import { CpuIcon } from '../icons'
 import { Specs } from '../Specs'
 import type { HardwareInfo } from '../../shared/contracts'
@@ -21,7 +22,7 @@ export function AboutPage({ platform, hardware }: AboutPageProps) {
           <span className="tm-about-icon"><CpuIcon size={26} /></span>
           <div>
             <h1>任务管理器</h1>
-            <div className="tm-about-line">{osName}</div>
+            <div className="tm-about-line">版本 {version} · {osName}</div>
             <div className="tm-about-line">
               权限：{platform?.elevated ? '管理员' : '标准权限'}
               {platform && !platform.canDisconnect ? ' · 此平台不支持断开单个连接' : ''}

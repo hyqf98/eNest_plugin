@@ -1,23 +1,24 @@
-/**
- * 顶部五张指标卡：CPU、内存、磁盘、网络、GPU。
- * 每张卡结构照参考图：左上圆点 + 名称、右上量程、大数字 + 单位、下方小字、底部迷你曲线。
- * 曲线用 MetricChart，数据来自最近 60 个采样点。
- */
-import { useEffect, useRef } from 'react'
-import { MetricChart } from './chart'
+/** 进程和性能共用五项概览，每张卡片直接打开对应设备的详细曲线。 */
+import { memo, type CSSProperties } from 'react'
+import { LiveChart } from './LiveChart'
+import { CpuIcon, DiskIcon, MemoryIcon, NetworkIcon, GpuIcon } from './icons'
 import { metricColors, formatBytes, formatRate, rateCeiling } from './format'
-import { useThemeMode } from './useThemeMode'
 import type { CurveHistory } from './useSamples'
 import type { FastFrame } from '../shared/contracts'
+
+const icons = { cpu: CpuIcon, memory: MemoryIcon, disk: DiskIcon, network: NetworkIcon, gpu: GpuIcon }
+export type Device = keyof typeof icons
 
 interface VitalsProps {
   fast: FastFrame | null
   curve: CurveHistory
+  active?: Device
+  dark: boolean
+  onSelect: (device: Device) => void
 }
 
-export function Vitals({ fast, curve }: VitalsProps) {
+export const Vitals = memo(function Vitals({ fast, curve, active, onSelect }: VitalsProps) {
   const colors = metricColors()
-  const dark = useThemeMode()
   const memoryPercent = fast?.memory.totalBytes && fast.memory.usedBytes != null
     ? (fast.memory.usedBytes / fast.memory.totalBytes) * 100
     : null
@@ -34,12 +35,14 @@ export function Vitals({ fast, curve }: VitalsProps) {
   const netCeiling = rateCeiling(peak(netSeries), 'network')
   const [diskFigure, diskUnit = ''] = formatRate(diskTotal).split(' ')
   const [netFigure, netUnit = ''] = formatRate(netTotal).split(' ')
-  const shortCeiling = (bytes: number) => formatBytes(bytes, { digits: 0 })
+  const shortCeiling = (bytes: number) => formatBytes(bytes, { digits: 0 }) + '/s'
 
+  const navigation = { active, onSelect }
   return (
     <div className="tm-vitals">
       <VitalCard
-        name="CPU"
+        device="cpu"
+        name="处理器"
         color={colors.cpu}
         ceiling="100%"
         figure={fast?.cpu.percent != null ? String(Math.round(fast.cpu.percent)) : '—'}
@@ -48,9 +51,10 @@ export function Vitals({ fast, curve }: VitalsProps) {
         points={curve.cpu}
         at={curve.at}
         max={100}
-        dark={dark}
+        {...navigation}
       />
       <VitalCard
+        device="memory"
         name="内存"
         color={colors.mem}
         ceiling={fast?.memory.totalBytes ? formatBytes(fast.memory.totalBytes) : '—'}
@@ -60,9 +64,10 @@ export function Vitals({ fast, curve }: VitalsProps) {
         points={curve.memPercent}
         at={curve.at}
         max={100}
-        dark={dark}
+        {...navigation}
       />
       <VitalCard
+        device="disk"
         name="磁盘"
         color={colors.disk}
         ceiling={shortCeiling(diskCeiling)}
@@ -72,9 +77,10 @@ export function Vitals({ fast, curve }: VitalsProps) {
         points={diskSeries}
         at={curve.at}
         max={diskCeiling}
-        dark={dark}
+        {...navigation}
       />
       <VitalCard
+        device="network"
         name="网络"
         color={colors.net}
         ceiling={shortCeiling(netCeiling)}
@@ -84,10 +90,11 @@ export function Vitals({ fast, curve }: VitalsProps) {
         points={netSeries}
         at={curve.at}
         max={netCeiling}
-        dark={dark}
+        {...navigation}
       />
       <VitalCard
-        name="GPU"
+        device="gpu"
+        name="显卡"
         color={colors.gpu}
         ceiling="100%"
         figure={fast?.gpu.percent != null ? String(Math.round(fast.gpu.percent)) : '—'}
@@ -96,13 +103,16 @@ export function Vitals({ fast, curve }: VitalsProps) {
         points={curve.gpu}
         at={curve.at}
         max={100}
-        dark={dark}
+        {...navigation}
       />
     </div>
   )
-}
+})
 
 interface VitalCardProps {
+  device: Device
+  active?: Device
+  onSelect: (device: Device) => void
   name: string
   color: string
   ceiling: string
@@ -112,32 +122,15 @@ interface VitalCardProps {
   points: (number | null)[]
   at: number[]
   max: number
-  dark: boolean
 }
 
-function VitalCard({ name, color, ceiling, figure, unit, sub, points, at, max, dark }: VitalCardProps) {
-  const chartRef = useRef<HTMLDivElement>(null)
-  const chartInstance = useRef<MetricChart | null>(null)
-
-  useEffect(() => {
-    const element = chartRef.current
-    if (!element) return
-    const chart = new MetricChart(element)
-    chartInstance.current = chart
-    return () => { chart.dispose(); chartInstance.current = null }
-  }, [])
-
-  useEffect(() => {
-    const chart = chartInstance.current
-    if (!chart) return
-    const series = points.map((value, index) => ({ at: at[index] ?? 0, value }))
-    void chart.render([{ name, color, points: series, area: true }], { max, splitNumber: 0 })
-  }, [name, color, points, at, max, dark])
-
+function VitalCard({ name, color, ceiling, figure, unit, sub, points, at, max, device, active, onSelect }: VitalCardProps) {
+  const Icon = icons[device]
   return (
-    <article className="tm-vital">
+    <button type="button" className="tm-vital" aria-pressed={active === device} onClick={() => onSelect(device)}
+      style={{ '--metric': color } as CSSProperties}>
       <div className="tm-vital-head">
-        <span className="tm-vital-dot" style={{ background: color }} />
+        <span className="tm-metric-icon"><Icon size={18} /></span>
         <span className="tm-vital-name">{name}</span>
         <span className="tm-vital-ceiling">{ceiling}</span>
       </div>
@@ -146,14 +139,16 @@ function VitalCard({ name, color, ceiling, figure, unit, sub, points, at, max, d
         {unit ? <span className="tm-vital-unit">{unit.trim()}</span> : null}
       </div>
       <div className="tm-vital-sub" title={sub}>{sub.split(' · ').map(part => <span key={part}>{part}</span>)}</div>
-      <div className="tm-vital-chart" ref={chartRef} />
-    </article>
+      <div className="tm-vital-chart">
+        <LiveChart at={at} lines={[{ name, color, values: points }]} max={max} rate={device === 'disk' || device === 'network'} />
+      </div>
+    </button>
   )
 }
 
 /** 读写、收发两分量合成合计，供卡片曲线与量程使用 */
-function sumPairs(values: ([number, number] | null)[]): (number | null)[] {
-  return values.map(pair => (pair ? pair[0] + pair[1] : null))
+function sumPairs(values: ([number | null, number | null] | null)[]): (number | null)[] {
+  return values.map(pair => (pair ? (pair[0] ?? 0) + (pair[1] ?? 0) : null))
 }
 
 function peak(values: (number | null)[]): number | null {
@@ -177,23 +172,23 @@ function cpuSub(fast: FastFrame | null): string {
 }
 
 function diskSub(fast: FastFrame | null): string {
-  if (!fast) return '—'
+  if (!fast) return '正在采样…'
   const read = fast.disk.readBytesPerSec
   const write = fast.disk.writeBytesPerSec
-  if (read == null && write == null) return '—'
+  if (read == null && write == null) return '等待读写数据'
   return `读 ${formatRate(read)} · 写 ${formatRate(write)}`
 }
 
 function netSub(fast: FastFrame | null): string {
-  if (!fast) return '—'
+  if (!fast) return '正在采样…'
   const rx = fast.network.receivedBytesPerSec
   const tx = fast.network.sentBytesPerSec
-  if (rx == null && tx == null) return '—'
+  if (rx == null && tx == null) return '等待收发数据'
   return `收 ${formatRate(rx)} · 发 ${formatRate(tx)}`
 }
 
 function gpuSub(fast: FastFrame | null): string {
-  if (!fast) return '—'
+  if (!fast) return '正在采样…'
   const parts: string[] = []
   if (fast.gpu.temperatureC != null) parts.push(`${Math.round(fast.gpu.temperatureC)} °C`)
   if (fast.gpu.dedicatedUsedBytes != null) parts.push(formatBytes(fast.gpu.dedicatedUsedBytes))

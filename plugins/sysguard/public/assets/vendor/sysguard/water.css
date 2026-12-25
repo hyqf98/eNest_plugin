@@ -1,0 +1,67 @@
+/* 托盘与桌面共用一只水滴。外圈和内壁裁成同样的形状，波浪只在内壁范围内移动。 */
+.sg-water {
+  --drop: shape(from 50% 0%,
+    curve to 100% 58% with 64% 19% / 100% 34%,
+    curve to 50% 100% with 100% 82% / 78% 100%,
+    curve to 0% 58% with 22% 100% / 0% 82%,
+    curve to 50% 0% with 0% 34% / 36% 19%, close);
+  --deep: color-mix(in srgb, currentColor 74%, #175dad);
+  --foam: color-mix(in srgb, currentColor 36%, #a3f4ff);
+  flex: none;
+  display: block;
+  position: relative;
+  height: var(--water-size, 48px);
+  aspect-ratio: 5 / 6;
+  clip-path: var(--drop);
+  background: currentColor;
+  contain: paint;
+}
+.sg-water__glass {
+  display: block;
+  position: absolute;
+  inset: 2px 1.5px 1.5px;
+  clip-path: var(--drop);
+  background: color-mix(in srgb, currentColor 6%, var(--surface, Canvas));
+}
+.sg-water__level {
+  display: block;
+  position: absolute;
+  inset: 0;
+  transform: translateY(110%);
+}
+/* 两段首尾相接的波峰正好占两倍容器宽。交错的前后景让静止时也能看清水线。 */
+.sg-water__level::before, .sg-water__level::after {
+  content: '';
+  position: absolute;
+  width: 200%;
+  height: 115%;
+  left: 0;
+  top: -9%;
+  clip-path: shape(from 0% 6%,
+    curve to 25% 6% with 9% -1% / 16% -1%,
+    curve to 50% 6% with 34% 13% / 41% 13%,
+    curve to 75% 6% with 59% -1% / 66% -1%,
+    curve to 100% 6% with 84% 13% / 91% 13%,
+    line to 100% 100%, line to 0% 100%, close);
+  background: var(--foam);
+}
+.sg-water__level::after {
+  top: -4%;
+  background: linear-gradient(170deg, currentColor, var(--deep) 70%);
+  transform: translateX(-18%);
+}
+.sg-water__glass::after {
+  content: '';
+  position: absolute;
+  inset: 25% 0 0;
+  background: radial-gradient(ellipse 6% 14% at 19% 53%, rgb(255 255 255 / .84) 30%, transparent 100%),
+    radial-gradient(circle at 30% 77%, rgb(255 255 255 / .76) 3%, transparent 5%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion='on'] .sg-water__level { transition: transform .56s cubic-bezier(.22,.74,.26,1); }
+  [data-motion='on'] .sg-water__level::before, [data-motion='on'] .sg-water__level::after {
+    animation: sg-current 3.4s var(--tm-wave-easing, linear) infinite;
+  }
+  [data-motion='on'] .sg-water__level::after { animation-direction: reverse; animation-delay: -1.2s; }
+}
+@keyframes sg-current { from { transform: translateX(0); } to { transform: translateX(-50%); } }

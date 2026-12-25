@@ -11,6 +11,13 @@ export type Platform = 'darwin' | 'win32' | 'linux'
 /** 采样档位：快档只读计数器，中档要起进程列表，慢档是服务、启动项这类几乎不变的数据 */
 export type SampleTier = 'fast' | 'medium' | 'slow'
 
+/** 桌面实时页的整机采样间隔。与渲染帧率分开存储，旧偏好默认一秒。 */
+export const SAMPLE_INTERVALS_MS = [1000, 2000, 3000, 5000] as const
+export type SampleInterval = typeof SAMPLE_INTERVALS_MS[number]
+export function sampleInterval(value: unknown): SampleInterval {
+  return SAMPLE_INTERVALS_MS.find(interval => interval === value) ?? 1000
+}
+
 export interface Unsupported {
   /** 指标键，与 DTO 字段路径对应，如 cpu.temperature、process.diskRead */
   key: string
@@ -380,6 +387,8 @@ export const METHODS = {
   sampleStop: 'sample.stop',
   /** 立即取一帧，页面首次进入时用 */
   sampleOnce: 'sample.once',
+  /** 整机快照，托盘查询不启动连续采样 */
+  sampleOverview: 'sample.overview',
   /** 页面可见性变化，参数是是否隐藏 */
   sampleHidden: 'sample.hidden',
   /** 页面是否在看进程表，不看就停扫进程列表 */

@@ -1,6 +1,6 @@
 /**
  * 取色与格式化。
- * 界面骨架、圆角、间距照参考图；配色分两层：
+ * 界面配色分两层：
  * 1. 背景、边框、文字、强调色读宿主注入的主题变量，跟随明暗与主题切换。
  * 2. 五条指标曲线各有固定色相（CPU 蓝、内存 紫、磁盘 橙、网络 绿、显卡 粉），
  *    明暗两套值分别贴近宿主配色，避免五条线全用强调色分不清。
@@ -22,13 +22,13 @@ export interface MetricColors {
 }
 
 const LIGHT: MetricColors = {
-  cpu: '#0a7ea4',
-  mem: '#6a52ec',
-  disk: '#b06f00',
-  diskAlt: '#d99a2a',
-  net: '#1f8a4c',
-  netAlt: '#4fae74',
-  gpu: '#c23a63',
+  cpu: '#337f9c',
+  mem: '#7763ae',
+  disk: '#a36d31',
+  diskAlt: '#cd9158',
+  net: '#34826c',
+  netAlt: '#5b9b9b',
+  gpu: '#a55670',
   app: '#1a6fb5',
   background: '#b0457a',
   windows: '#5c6e82',
@@ -36,13 +36,13 @@ const LIGHT: MetricColors = {
 }
 
 const DARK: MetricColors = {
-  cpu: '#46c3e8',
-  mem: '#9b8cff',
-  disk: '#e8a83c',
+  cpu: '#74bfd8',
+  mem: '#b4a4ef',
+  disk: '#deb276',
   diskAlt: '#f3cb84',
-  net: '#4fc585',
+  net: '#7dceb3',
   netAlt: '#8fdcb2',
-  gpu: '#f07a9e',
+  gpu: '#e097b0',
   app: '#5aabe8',
   background: '#e88cb4',
   windows: '#9aabbf',
@@ -131,9 +131,23 @@ export function formatUptime(seconds: number | null): string {
   return `${minutes} 分钟`
 }
 
+/** 水滴上尖下圆。按水滴轮廓每 5% 面积对应的高度插值，避免高占用时水面挤到尖端。 */
+const DROP_AIR_HEIGHT = [0, 18.6, 25.7, 31, 35.6, 39.7, 43.5, 47.1, 50.7, 54.1, 57.4, 60.8, 64.3, 67.7, 71.2, 74.8, 78.5, 82.5, 86.8, 91.8, 100]
+
+export function waterSurface(percent: number | null): string {
+  // 完全空、完全满时把波浪也移出裁剪区，不画出虚假的余量。
+  if (percent == null || !Number.isFinite(percent) || percent <= 0) return '110%'
+  if (percent >= 100) return '-12%'
+  const position = (100 - percent) / 5
+  const lower = Math.min(Math.floor(position), DROP_AIR_HEIGHT.length - 2)
+  const start = DROP_AIR_HEIGHT[lower]
+  return (start + (DROP_AIR_HEIGHT[lower + 1] - start) * (position - lower)).toFixed(2) + '%'
+}
+
 /** 时间戳 → 「14:32:05」 */
+const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
 export function formatClock(at: number): string {
-  return new Date(at).toLocaleTimeString('zh-CN', { hour12: false })
+  return clock.format(at)
 }
 
 /** 时间戳 → 「12月9日 14:32」 */

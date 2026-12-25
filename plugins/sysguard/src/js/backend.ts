@@ -9,7 +9,7 @@ interface BackendApi {
   stop?(): Promise<unknown>
 }
 
-interface EnestWindow extends Window {
+interface EnestWindow {
   enest?: { backend?: BackendApi; on?: (event: string, handler: (payload: unknown) => void) => () => void; off?: (event: string, handler: (payload: unknown) => void) => () => void }
   zapi?: { backend?: BackendApi }
   backend?: BackendApi

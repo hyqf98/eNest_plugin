@@ -23,7 +23,7 @@ import { Sampler } from './sampler.ts'
 import { HistoryRecorder, DEFAULT_HISTORY_CONFIG } from './history/recorder.ts'
 import { HistoryStore, bucketize, type HistoryFrame } from './history/store.ts'
 import { createCollector } from './platforms/index.ts'
-import { EVENTS, METHODS } from '../src/shared/contracts.ts'
+import { EVENTS, METHODS, sampleInterval } from '../src/shared/contracts.ts'
 import type { ActionResult } from '../src/shared/contracts.ts'
 
 const port = parentPort()
@@ -141,11 +141,13 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     /* ---------------- 采样 ---------------- */
     case METHODS.sampleStart:
-      activeSampler.start()
+      activeSampler.start(sampleInterval(args[0]))
       return true
     case METHODS.sampleStop:
       activeSampler.stop()
       return true
+    case METHODS.sampleOverview:
+      return activeSampler.overview()
     case METHODS.sampleOnce:
       await activeSampler.tickNow()
       return true

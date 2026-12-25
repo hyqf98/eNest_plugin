@@ -3,6 +3,7 @@
  * 速率和瞬时占用不在这里算，只把累计值交给调度器。
  * 快档一帧起 5 个进程：vm_stat、sysctl、ioreg（磁盘）、netstat、ioreg（显卡）；电池 30 秒才取一次。
  */
+import { uptime } from 'node:os'
 import type { FastReading, PlatformCollector, RawProcess, SystemCounts } from '../../src/shared/contracts.ts'
 import { readBattery, readCpuSnapshot, readDiskSnapshot, readGpu, readMemoryAndCounts, readNetworkSnapshot } from './macMetrics.ts'
 import { readOneProcess, readProcesses } from './macProcesses.ts'
@@ -32,7 +33,7 @@ export class MacCollector implements PlatformCollector {
       processCount: null,
       threadCount: memoryAndCounts.threadCount,
       handleCount: memoryAndCounts.handleCount,
-      uptimeSec: Math.floor(process.uptime()),
+      uptimeSec: Math.floor(uptime()),
     }
     return { cpu, memory: memoryAndCounts.memory, diskTotalBytes, networkTotalBytes, gpu, battery, counts, unsupported }
   }

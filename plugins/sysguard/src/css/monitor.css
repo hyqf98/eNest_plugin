@@ -1,0 +1,112 @@
+/* 进程与性能共用一排设备概览。保留警告行空间，详情和进程表各自滚动。 */
+.tm-body:has(> .tm-vitals), .tm-body:has(> .tm-notice) { grid-template-rows: auto minmax(0, 1fr); }
+.tm-body:has(> .tm-vitals):has(> .tm-notice) { grid-template-rows: auto auto minmax(0, 1fr); }
+.tm-vitals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(136px, 1fr));
+  gap: var(--tm-gap);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tm .tm-vital {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 32px minmax(28px, 1fr);
+  min-width: 0;
+  height: clamp(144px, 21vh, 176px);
+  padding: 12px 14px 0;
+  overflow: hidden;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  border: 1px solid var(--tm-line);
+  border-radius: var(--tm-radius-card);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--metric) 5%, transparent), transparent 68%), var(--tm-panel);
+  transition: border-color .2s var(--tm-easing), background-color .2s var(--tm-easing);
+}
+.tm .tm-vital:is(:hover, :focus-visible) { border-color: color-mix(in srgb, var(--metric) 52%, var(--tm-line)); }
+.tm .tm-vital[aria-pressed='true'] {
+  border-color: var(--metric);
+  background-color: color-mix(in srgb, var(--metric) 8%, var(--tm-panel));
+  box-shadow: inset 0 0 0 .5px var(--metric);
+}
+.tm-vital-head { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1.25; white-space: nowrap; }
+.tm-metric-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 10px;
+  color: var(--metric);
+  background: color-mix(in srgb, var(--metric) 12%, transparent);
+  transition: transform .2s var(--tm-easing), background-color .2s var(--tm-easing);
+}
+.tm-vital:is(:hover, :focus-visible) .tm-metric-icon { transform: translateY(-1px) scale(1.07); }
+.tm-vital[aria-pressed='true'] .tm-metric-icon { background: color-mix(in srgb, var(--metric) 19%, transparent); }
+.tm-vital-name { font-size: 13px; font-weight: 600; }
+.tm-vital-ceiling { margin-left: auto; min-width: 0; font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.tm-vital-value { display: flex; align-items: baseline; gap: 4px; margin-block: 6px 3px; }
+.tm-vital-figure { font: 600 clamp(24px, 2.45vw, 32px)/1.05 var(--font-heading, var(--font, system-ui)); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.tm-vital-unit { font-size: 13px; color: var(--text-2); }
+.tm-vital-sub { display: flex; flex-wrap: wrap; align-content: start; column-gap: 8px; color: var(--text-2); font-size: var(--tm-label-size); line-height: 16px; }
+.tm-vital-sub span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-vital-chart { min-height: 0; margin-inline: -14px; }
+
+/* 每个图层只包含一组曲线，刻度、悬停信息和背景网格固定在容器上。 */
+.tm-chart { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tm-chart.detailed { grid-template: minmax(0, 1fr) auto / max-content minmax(0, 1fr); gap: 9px 12px; padding-top: 8px; }
+.tm-plot { position: relative; overflow: hidden; }
+.tm-stream { position: absolute; inset: 0; pointer-events: none; }
+.tm-plot svg { position: absolute; inset: 2px 0; height: calc(100% - 4px); width: 100%; overflow: visible; pointer-events: none; }
+.detailed .tm-plot {
+  background-image: linear-gradient(to bottom, var(--tm-line) 1px, transparent 1px), linear-gradient(to right, var(--tm-line) 1px, transparent 1px);
+  background-size: 25% 25%;
+  box-shadow: inset -1px -1px var(--tm-line);
+}
+.tm-y-axis, .tm-x-axis { display: flex; justify-content: space-between; }
+.tm-y-axis { flex-direction: column; align-items: flex-end; margin-block: -8px; }
+.tm-x-axis { grid-column: 2; }
+.tm-no-chart { position: absolute; inset: 0; display: grid; place-items: center; opacity: .8; }
+.tm-cursor { position: absolute; inset-block: 0; width: 1px; background: var(--text-3); pointer-events: none; }
+.tm-tooltip { position: absolute; top: 6px; left: 8px; display: grid; padding: 6px 9px; border-radius: 8px; color: var(--text); background: var(--surface); box-shadow: var(--tm-shadow); border: 1px solid var(--tm-line); white-space: nowrap; }
+.tm-tooltip.left { left: auto; right: 8px; }
+.tm-vital .tm-plot { overflow: visible; }
+.tm-vital .tm-tooltip { top: auto; bottom: 6px; }
+.tm-vital .tm-tooltip.left { right: 4px; }
+
+/* 详情曲线按窗口高度分配空间。处理器核心数很多时整块详情可滚动。 */
+.tm .tm-perf-main { min-width: 0; overflow: auto; padding: 16px 20px; gap: 16px; }
+.tm-perf-main > * { flex: none; }
+.tm-perf-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.tm-perf-title h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.tm-perf-sub { font-size: 12px; color: var(--text-2); }
+.tm-perf-chart { height: clamp(156px, 31vh, 420px); }
+.tm-perf-stats { display: flex; flex-wrap: wrap; gap: 12px clamp(24px, 5vw, 80px); }
+.tm-perf-stat-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.tm-perf-stat-label i { width: 18px; border-top: 2px solid; }
+.tm-perf-stat-label i.dashed { border-top-style: dashed; }
+.tm-perf-stat-value { font-size: 17px; font-weight: 500; margin-top: 3px; }
+.tm-core-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 8px; }
+.tm-core { display: flex; align-items: center; gap: 10px; min-width: 0; border-radius: 10px; padding: 9px 10px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.tm-core-head { display: grid; gap: 2px; font-size: 11px; color: var(--text-2); }
+.tm-core-value { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tm-core-ring { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 3.5; }
+.tm-core-ring circle { transition: stroke-dashoffset .28s var(--tm-easing); }
+.tm-memory-stats { align-items: center; }
+.tm-water { display: flex; align-items: center; gap: 12px; }
+.tm-water .sg-water { --water-size: 61px; }
+@media (max-width: 1060px) {
+  .tm .tm-vital { padding-inline: 9px; }
+  .tm-vital-chart { margin-inline: -9px; }
+  .tm-vital-head { gap: 5px; }
+  .tm-vital-ceiling { font-size: 10px; }
+}
+@media (max-width: 840px) { .tm-vital-ceiling { display: none; } }
+@media (max-height: 540px) {
+  .tm .tm-vital { height: 112px; padding-top: 7px; grid-template-rows: auto auto minmax(26px, 1fr); }
+  .tm-vital-sub { display: none; }
+  .tm-vital-figure { font-size: 22px; }
+}

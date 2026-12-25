@@ -1,3 +1,5 @@
+import type {} from '@enest/plugin-sdk'
+
 /**
  * 全局类型声明：只声明本插件用到的宿主注入接口。
  * 主题与后端调用走自己封装的模块，这里只补 window 上的桥接。

@@ -1,56 +1,26 @@
-/**
- * 性能页：左侧设备栏（CPU、内存、磁盘、网络、GPU），右侧大图与读数。
- * CPU 视图带每核小图网格，内存视图带组成条，磁盘与网络各画读写/收发两条线。
- */
-import { useEffect, useRef, useState } from 'react'
-import { MetricChart } from '../chart'
-import { formatBytes, formatPercent, formatRate, metricColors, rateCeiling, rateCeilingLabel } from '../format'
-import { useThemeMode } from '../useThemeMode'
+/** 性能详情与顶部设备卡联动。大图使用相同时间轴，读写、收发保留两条独立曲线。 */
+import { LiveChart } from '../LiveChart'
+import type { Device } from '../Vitals'
+import { formatBytes, formatPercent, formatRate, metricColors, rateCeiling, rateCeilingLabel, waterSurface } from '../format'
 import type { CurveHistory } from '../useSamples'
 import type { FastFrame, HardwareInfo } from '../../shared/contracts'
 
 interface PerformancePageProps {
+  device: Device
   fast: FastFrame | null
   curve: CurveHistory
   hardware: HardwareInfo | null
 }
 
-type Device = 'cpu' | 'memory' | 'disk' | 'network' | 'gpu'
-
-export function PerformancePage({ fast, curve, hardware }: PerformancePageProps) {
-  const [device, setDevice] = useState<Device>('cpu')
-  const colors = metricColors()
-  const devices: { key: Device; label: string; color: string }[] = [
-    { key: 'cpu', label: '处理器', color: colors.cpu },
-    { key: 'memory', label: '内存', color: colors.mem },
-    { key: 'disk', label: '磁盘', color: colors.disk },
-    { key: 'network', label: '网络', color: colors.net },
-    { key: 'gpu', label: '显卡', color: colors.gpu },
-  ]
-
+export function PerformancePage({ fast, curve, hardware, device }: PerformancePageProps) {
   return (
-    <div className="tm-perf-layout">
-      <aside className="tm-card tm-device-rail">
-        {devices.map(item => (
-          <button
-            key={item.key}
-            type="button"
-            className={`tm-device${device === item.key ? ' active' : ''}`}
-            onClick={() => setDevice(item.key)}
-          >
-            <span className="tm-device-dot" style={{ background: item.color }} />
-            {item.label}
-          </button>
-        ))}
-      </aside>
-      <section className="tm-card tm-perf-main">
-        {device === 'cpu' ? <CpuView fast={fast} curve={curve} hardware={hardware} /> : null}
-        {device === 'memory' ? <MemoryView fast={fast} curve={curve} hardware={hardware} /> : null}
-        {device === 'disk' ? <DiskView fast={fast} curve={curve} /> : null}
-        {device === 'network' ? <NetworkView fast={fast} curve={curve} /> : null}
-        {device === 'gpu' ? <GpuView fast={fast} curve={curve} /> : null}
-      </section>
-    </div>
+    <section className="tm-card tm-perf-main">
+      {device === 'cpu' ? <CpuView fast={fast} curve={curve} hardware={hardware} /> : null}
+      {device === 'memory' ? <MemoryView fast={fast} curve={curve} hardware={hardware} /> : null}
+      {device === 'disk' ? <DiskView fast={fast} curve={curve} /> : null}
+      {device === 'network' ? <NetworkView fast={fast} curve={curve} /> : null}
+      {device === 'gpu' ? <GpuView fast={fast} curve={curve} /> : null}
+    </section>
   )
 }
 
@@ -61,10 +31,10 @@ function CpuView({ fast, curve, hardware }: { fast: FastFrame | null; curve: Cur
     <>
       <div className="tm-perf-title">
         <h2>处理器</h2>
-        <span className="tm-perf-sub">{hardware?.cpu.name ?? fast?.cpu.logicalCount ? `${fast?.cpu.logicalCount ?? ''} 个逻辑处理器` : ''}</span>
+        <span className="tm-perf-sub">{hardware?.cpu.name ?? (fast?.cpu.logicalCount ? `${fast.cpu.logicalCount} 个逻辑处理器` : '')}</span>
       </div>
       <div className="tm-perf-chart">
-        <LineChart series={[{ name: 'CPU', color: colors.cpu, points: pairs(curve.at, curve.cpu), area: true }]} max={100} unit="%" />
+        <LiveChart detailed at={curve.at} lines={[{ name: 'CPU', color: colors.cpu, values: curve.cpu }]} max={100} />
       </div>
       <div className="tm-perf-stats">
         <Stat label="占用" value={formatPercent(fast?.cpu.percent ?? null, 1)} />
@@ -87,22 +57,15 @@ function CpuView({ fast, curve, hardware }: { fast: FastFrame | null; curve: Cur
 function CoreMini({ index, percent, color }: { index: number; percent: number | null; color: string }) {
   return (
     <div className="tm-core">
+      <svg className="tm-core-ring" viewBox="0 0 36 36" aria-hidden="true" style={{ color }}>
+        <circle cx="18" cy="18" r="14" opacity=".15" />
+        {percent != null && <circle cx="18" cy="18" r="14" pathLength="100" strokeDasharray="100"
+          strokeDashoffset={100 - percent} transform="rotate(-90 18 18)" />}
+      </svg>
       <div className="tm-core-head">
-        <span>处理器 {index}</span>
-        <span className="tm-core-value">{formatPercent(percent, 0)}</span>
+        <span>核心 {index + 1}</span>
+        <strong className="tm-core-value">{formatPercent(percent, 0)}</strong>
       </div>
-      <div className="tm-core-chart">
-        <BarMini percent={percent ?? 0} color={color} />
-      </div>
-    </div>
-  )
-}
-
-/** 每核用竖条表示，简单直观，不额外起一个图表实例 */
-function BarMini({ percent, color }: { percent: number; color: string }) {
-  return (
-    <div style={{ height: '100%', display: 'flex', alignItems: 'flex-end', padding: '4px 0' }}>
-      <div style={{ width: '100%', height: `${Math.max(2, Math.min(100, percent))}%`, background: color, opacity: 0.75, borderRadius: 2, transition: 'height 0.2s ease' }} />
     </div>
   )
 }
@@ -111,20 +74,24 @@ function MemoryView({ fast, curve, hardware }: { fast: FastFrame | null; curve: 
   const colors = metricColors()
   const total = fast?.memory.totalBytes ?? hardware?.memory.totalBytes ?? null
   const used = fast?.memory.usedBytes ?? null
-  const cached = fast?.memory.cachedBytes ?? 0
-  const free = total != null && used != null ? Math.max(0, total - used - cached) : null
-  const percentOf = (value: number | null) => (total && value != null ? (value / total) * 100 : 0)
+  const cached = fast?.memory.cachedBytes ?? null
+  const free = total != null && used != null ? Math.max(0, total - used) : null
+  const percent = total && used != null ? Math.max(0, Math.min(100, used / total * 100)) : null
   return (
     <>
       <div className="tm-perf-title"><h2>内存</h2><span className="tm-perf-sub">{total != null ? formatBytes(total) : ''}</span></div>
       <div className="tm-perf-chart">
-        <LineChart series={[{ name: '内存', color: colors.mem, points: pairs(curve.at, curve.memPercent), area: true }]} max={100} unit="%" />
+        <LiveChart detailed at={curve.at} lines={[{ name: '内存', color: colors.mem, values: curve.memPercent }]} max={100} />
       </div>
-      <div className="tm-memory-bar" aria-hidden="true">
-        <div className="tm-memory-seg" style={{ width: `${percentOf(used)}%`, background: colors.mem }} />
-        <div className="tm-memory-seg" style={{ width: `${percentOf(cached)}%`, background: 'color-mix(in srgb, currentColor 22%, transparent)' }} />
-      </div>
-      <div className="tm-perf-stats">
+      <div className="tm-perf-stats tm-memory-stats">
+        <div className="tm-water" style={{ color: colors.mem }}>
+          <span className="sg-water" aria-hidden="true">
+            <span className="sg-water__glass">
+              <span className="sg-water__level" style={{ transform: 'translateY(' + waterSurface(percent) + ')' }} />
+            </span>
+          </span>
+          <Stat label="内存占用" value={formatPercent(percent, 0)} />
+        </div>
         <Stat label="已用" value={used != null ? formatBytes(used) : '—'} />
         <Stat label="可用" value={free != null ? formatBytes(free) : '—'} />
         <Stat label="缓存" value={formatBytes(cached)} />
@@ -143,20 +110,20 @@ function DiskView({ fast, curve }: { fast: FastFrame | null; curve: CurveHistory
     <>
       <div className="tm-perf-title">
         <h2>磁盘</h2>
-        <span className="tm-perf-sub">满刻度 {rateCeilingLabel(ceiling)}</span>
+        <span className="tm-perf-sub">满刻度 {rateCeilingLabel(ceiling)}/s</span>
       </div>
       <div className="tm-perf-chart">
-        <LineChart
-          max={ceiling}
-          series={[
-            { name: '读取', color: colors.disk, points: pairs(curve.at, read), area: true },
-            { name: '写入', color: colors.diskAlt, points: pairs(curve.at, write), dashed: true },
+        <LiveChart detailed at={curve.at}
+          max={ceiling} rate
+          lines={[
+            { name: '读取', color: colors.disk, values: read },
+            { name: '写入', color: colors.diskAlt, values: write },
           ]}
         />
       </div>
       <div className="tm-perf-stats">
-        <Stat label="读取" value={formatRate(fast?.disk.readBytesPerSec ?? null)} />
-        <Stat label="写入" value={formatRate(fast?.disk.writeBytesPerSec ?? null)} />
+        <Stat color={colors.disk} label="读取" value={formatRate(fast?.disk.readBytesPerSec ?? null)} />
+        <Stat color={colors.diskAlt} dashed label="写入" value={formatRate(fast?.disk.writeBytesPerSec ?? null)} />
       </div>
     </>
   )
@@ -171,20 +138,20 @@ function NetworkView({ fast, curve }: { fast: FastFrame | null; curve: CurveHist
     <>
       <div className="tm-perf-title">
         <h2>网络</h2>
-        <span className="tm-perf-sub">满刻度 {rateCeilingLabel(ceiling)}</span>
+        <span className="tm-perf-sub">满刻度 {rateCeilingLabel(ceiling)}/s</span>
       </div>
       <div className="tm-perf-chart">
-        <LineChart
-          max={ceiling}
-          series={[
-            { name: '接收', color: colors.net, points: pairs(curve.at, rx), area: true },
-            { name: '发送', color: colors.netAlt, points: pairs(curve.at, tx), dashed: true },
+        <LiveChart detailed at={curve.at}
+          max={ceiling} rate
+          lines={[
+            { name: '接收', color: colors.net, values: rx },
+            { name: '发送', color: colors.netAlt, values: tx },
           ]}
         />
       </div>
       <div className="tm-perf-stats">
-        <Stat label="接收" value={formatRate(fast?.network.receivedBytesPerSec ?? null)} />
-        <Stat label="发送" value={formatRate(fast?.network.sentBytesPerSec ?? null)} />
+        <Stat color={colors.net} label="接收" value={formatRate(fast?.network.receivedBytesPerSec ?? null)} />
+        <Stat color={colors.netAlt} dashed label="发送" value={formatRate(fast?.network.sentBytesPerSec ?? null)} />
       </div>
     </>
   )
@@ -194,9 +161,9 @@ function GpuView({ fast, curve }: { fast: FastFrame | null; curve: CurveHistory 
   const colors = metricColors()
   return (
     <>
-      <div className="tm-perf-title"><h2>显卡</h2><span className="tm-perf-sub">{fast?.gpu.percent == null ? '此平台不支持' : ''}</span></div>
+      <div className="tm-perf-title"><h2>显卡</h2><span className="tm-perf-sub">{fast && fast.gpu.percent == null ? '暂时无法读取占用' : ''}</span></div>
       <div className="tm-perf-chart">
-        <LineChart series={[{ name: 'GPU', color: colors.gpu, points: pairs(curve.at, curve.gpu), area: true }]} max={100} unit="%" />
+        <LiveChart detailed at={curve.at} lines={[{ name: 'GPU', color: colors.gpu, values: curve.gpu }]} max={100} />
       </div>
       <div className="tm-perf-stats">
         <Stat label="占用" value={formatPercent(fast?.gpu.percent ?? null, 0)} />
@@ -212,17 +179,13 @@ function GpuView({ fast, curve }: { fast: FastFrame | null; curve: CurveHistory 
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, color, dashed }: { label: string; value: string; color?: string; dashed?: boolean }) {
   return (
     <div>
-      <div className="tm-perf-stat-label">{label}</div>
+      <div className="tm-perf-stat-label">{color && <i className={dashed ? 'dashed' : ''} style={{ color }} />}{label}</div>
       <div className="tm-perf-stat-value mono">{value}</div>
     </div>
   )
-}
-
-function pairs(at: number[], values: (number | null)[]): { at: number; value: number | null }[] {
-  return values.map((value, index) => ({ at: at[index] ?? 0, value }))
 }
 
 /** 多条序列取最大峰值；全空时返回 null 让量程选最低档 */
@@ -235,34 +198,4 @@ function maxOf(...lists: (number | null)[][]): number | null {
     }
   }
   return max
-}
-
-interface LineChartProps {
-  series: { name: string; color: string; points: { at: number; value: number | null }[]; area?: boolean; dashed?: boolean }[]
-  max?: number
-  unit?: string
-}
-
-function LineChart({ series, max, unit }: LineChartProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const instance = useRef<MetricChart | null>(null)
-  const dark = useThemeMode()
-
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const chart = new MetricChart(element)
-    instance.current = chart
-    return () => { chart.dispose(); instance.current = null }
-  }, [])
-
-  useEffect(() => {
-    const chart = instance.current
-    if (!chart) return
-    const from = series[0]?.points[0]?.at
-    const to = series[0]?.points.at(-1)?.at
-    void chart.render(series, { max, unit, windowFrom: from, windowTo: to, splitNumber: 4, axis: true })
-  }, [series, max, unit, dark])
-
-  return <div ref={ref} style={{ width: '100%', height: '100%' }} />
 }

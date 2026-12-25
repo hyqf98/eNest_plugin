@@ -2,7 +2,7 @@
  * 进程表：分组行 + 进程行，列头可排序，高占用单元格带底色，行内可结束进程。
  * 分组规则来自 processGroups。为了在大列表下不卡，行用虚拟滚动思路——只渲染可见范围内的行。
  */
-import { useMemo, useRef, useState, useEffect } from 'react'
+import { memo, useMemo, useRef, useState, useEffect } from 'react'
 import { ChevronIcon, ProcessGlyph } from './icons'
 import { formatBytes, formatRate, heatColor, metricColors } from './format'
 import { groupProcesses, totalsOf, type ProcessGroup, type SortDir, type SortKey } from './processGroups'
@@ -14,6 +14,7 @@ const GROUP_HEIGHT = 32
 const OVERSCAN = 12
 
 interface ProcessTableProps {
+  dark: boolean
   processes: ProcessSample[]
   aggregate: boolean
   search: string
@@ -27,7 +28,8 @@ interface ProcessTableProps {
   onSelect: (pid: number | null) => void
 }
 
-export function ProcessTable(props: ProcessTableProps) {
+/** 整机数据每秒更新，进程表只在列表、主题或操作变化时重绘。 */
+export const ProcessTable = memo(function ProcessTable(props: ProcessTableProps) {
   const { processes, aggregate, search, hideSystem, sortKey, sortDir } = props
   const colors = metricColors()
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -148,7 +150,7 @@ export function ProcessTable(props: ProcessTableProps) {
       </div>
     </div>
   )
-}
+})
 
 interface SortHeaderProps {
   label: string
@@ -225,7 +227,7 @@ function ProcessRowView({ row, selected, onSelect, onKill, onContextMenu }: Proc
       <td className="num"><span className="tm-heat" style={{ background: heatColor(row.network, 'rate') }}>{shortRate(row.network)}</span></td>
       <td>
         <span className="tm-row-actions">
-          <button type="button" className="tm-btn danger" style={{ height: 22, padding: '0 8px' }} onClick={event => { event.stopPropagation(); onKill() }}>结束</button>
+          <button type="button" className="tm-btn danger" onClick={event => { event.stopPropagation(); onKill() }}>结束</button>
         </span>
       </td>
     </tr>

@@ -1,13 +1,16 @@
 /**
  * 任务管理器主界面：顶栏（页签 + 搜索 + 视图切换）、主体（各页签）、底部状态栏。
- * 采样只在进程页和性能页需要，切到其他页时停掉进程列表扫描以省资源。
+ * 整机指标供状态栏和历史页使用，切到其他页时停掉进程列表扫描。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { backendMethods, call, onBackendExit } from './backend'
-import { formatBytes, formatUptime } from './format'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { backendMethods, call } from './backend'
+import { formatBytes, formatClock, formatUptime } from './format'
 import { useSamples } from './useSamples'
 import { useThemeMode } from './useThemeMode'
-import { Vitals } from './Vitals'
+import { Vitals, type Device } from './Vitals'
+import { ChartMotion } from './LiveChart'
+import { MotionControls } from './MotionControls'
+import { currentDisplay, inactive, motionReduced, subscribeDisplay } from './display'
 import { ProcessTable } from './ProcessTable'
 import { Specs } from './Specs'
 import { PerformancePage } from './pages/PerformancePage'
@@ -18,25 +21,25 @@ import { HistoryPage } from './pages/HistoryPage'
 import { FileLocksPage } from './pages/FileLocksPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { AboutPage } from './pages/AboutPage'
-import { GridIcon, ListIcon, PauseIcon, PlayIcon, RefreshIcon, SearchIcon, TreeIcon } from './icons'
+import { CpuIcon, FolderIcon, GridIcon, HistoryIcon, InfoIcon, ListIcon, NetworkIcon, PauseIcon, PlayIcon, PowerIcon, PulseIcon, RefreshIcon, SearchIcon, SettingsIcon, TreeIcon } from './icons'
 import type { SortDir, SortKey } from './processGroups'
 import type { HardwareInfo } from '../shared/contracts'
 
 const TABS = [
-  { key: 'processes', label: '进程' },
-  { key: 'performance', label: '性能' },
-  { key: 'services', label: '服务' },
-  { key: 'startup', label: '启动' },
-  { key: 'connections', label: '连接' },
-  { key: 'history', label: '历史' },
-  { key: 'files', label: '文件占用' },
-  { key: 'settings', label: '设置' },
-  { key: 'about', label: '关于' },
+  { key: 'processes', icon: ListIcon, label: '进程' },
+  { key: 'performance', icon: PulseIcon, label: '性能' },
+  { key: 'services', icon: CpuIcon, label: '服务' },
+  { key: 'startup', icon: PowerIcon, label: '启动' },
+  { key: 'connections', icon: NetworkIcon, label: '连接' },
+  { key: 'history', icon: HistoryIcon, label: '历史' },
+  { key: 'files', icon: FolderIcon, label: '文件占用' },
+  { key: 'settings', icon: SettingsIcon, label: '设置' },
+  { key: 'about', icon: InfoIcon, label: '关于' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
 
-export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) {
+export function App({ initialTab = 'processes', performanceRequest = 0 }: { initialTab?: TabKey; performanceRequest?: number } = {}) {
   const [tab, setTab] = useState<TabKey>(initialTab)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('cpu')
@@ -49,10 +52,21 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
   const [platform, setPlatform] = useState<{ platform: string; elevated: boolean; canDisconnect: boolean } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  // 只有进程页需要进程列表，其他页不扫，省掉每分钟几百次进程扫描
-  const needProcesses = tab === 'processes' && !paused
-  const samples = useSamples({ wantProcesses: needProcesses })
-  useThemeMode()
+  const [device, setDevice] = useState<Device>('cpu')
+  const display = useSyncExternalStore(subscribeDisplay, currentDisplay)
+  const reduced = useSyncExternalStore(subscribeDisplay, motionReduced)
+  const hidden = useSyncExternalStore(subscribeDisplay, inactive)
+  const dark = useThemeMode()
+  const live = tab === 'processes' || tab === 'performance'
+  const searchable = ['processes', 'services', 'startup', 'connections'].includes(tab)
+  const samples = useSamples({ wantProcesses: tab === 'processes' && !paused, hidden, paused, intervalMs: display.intervalMs })
+  const openDevice = useCallback((next: Device) => {
+    setDevice(next)
+    setTab('performance')
+  }, [])
+  useEffect(() => {
+    if (performanceRequest) setTab('performance')
+  }, [performanceRequest])
 
   // 硬件信息只读一次
   useEffect(() => {
@@ -70,16 +84,7 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
     return () => { alive = false }
   }, [])
 
-  // 后端异常退出时提示
-  useEffect(() => onBackendExit(() => setNotice('后端已停止，重新打开插件即可恢复')), [])
-
-  const togglePause = useCallback(() => {
-    setPaused(prev => {
-      const next = !prev
-      void call(next ? backendMethods.sampleStop : backendMethods.sampleStart).catch(() => undefined)
-      return next
-    })
-  }, [])
+  const togglePause = () => setPaused(value => !value)
 
   const onSort = useCallback((key: SortKey) => {
     setSortKey(prev => {
@@ -113,9 +118,14 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
   }, [killProcess])
 
   const status = useMemo(() => buildStatus(samples.fast), [samples.fast])
+  const motion = display.animate && !reduced && !hidden && !paused
 
   return (
-    <div className="tm">
+    <div className="tm" data-motion={motion ? 'on' : 'off'}
+      style={{
+        '--tm-easing': display.fps ? 'steps(' + Math.max(2, Math.round(display.fps * .2)) + ', end)' : 'ease-out',
+        '--tm-wave-easing': display.fps ? 'steps(' + Math.round(display.fps * 3.4) + ', end)' : 'linear',
+      } as React.CSSProperties}>
       <header className="tm-top">
         <nav className="tm-tabs" role="tablist" aria-label="视图">
           {TABS.map(item => (
@@ -127,11 +137,11 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
               aria-selected={tab === item.key}
               onClick={() => setTab(item.key)}
             >
-              {item.label}
+              <item.icon size={16} />{item.label}
             </button>
           ))}
         </nav>
-        <label className="tm-search">
+        {searchable && <label className="tm-search">
           <span className="tm-search-icon"><SearchIcon size={15} /></span>
           <input
             type="search"
@@ -139,8 +149,9 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
             placeholder={tab === 'processes' ? '搜索名称、PID、路径' : '搜索当前页'}
             onChange={event => setSearch(event.target.value)}
           />
-        </label>
-        <div className="tm-tools">
+        </label>}
+        {tab === 'performance' && <MotionControls />}
+        {live && <div className="tm-tools">
           {tab === 'processes' ? (
             <>
               <button
@@ -155,25 +166,27 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
               <button type="button" className={`tm-icon-btn${aggregate ? ' active' : ''}`} title={aggregate ? '按应用聚合' : '按进程列表'} onClick={() => setAggregate(value => !value)}>
                 {aggregate ? <ListIcon size={16} /> : <TreeIcon size={16} />}
               </button>
-              <button type="button" className={`tm-icon-btn${paused ? ' active' : ''}`} title={paused ? '继续刷新' : '暂停刷新'} onClick={togglePause}>
-                {paused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
-              </button>
             </>
           ) : null}
-          <button type="button" className="tm-icon-btn" title="刷新" onClick={() => void call(backendMethods.sampleOnce).catch(() => undefined)}>
+          <button type="button" className={`tm-icon-btn${paused ? ' active' : ''}`} title={paused ? '继续刷新' : '暂停刷新'} onClick={togglePause}>
+            {paused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
+          </button>
+          <button type="button" className="tm-icon-btn" disabled={paused} title="刷新" onClick={() => void call(backendMethods.sampleOnce).catch(() => undefined)}>
             <RefreshIcon size={16} />
           </button>
-        </div>
+        </div>}
       </header>
 
-      <main className="tm-body" data-tab={tab}>
-        {notice ? <p className="tm-notice" role="status">{notice}</p> : null}
-        {tab === 'processes' ? (
-          <>
-            <Vitals fast={samples.fast} curve={samples.curve} />
+      <ChartMotion.Provider value={motion ? display : null}>
+        <main className="tm-body" data-tab={tab}>
+          {(samples.error || notice) && <p className="tm-notice" role="status">{samples.error || notice}</p>}
+          {live && <Vitals fast={samples.fast} curve={samples.curve} dark={dark} onSelect={openDevice}
+            active={tab === 'performance' ? device : undefined} />}
+          {tab === 'processes' ? (
             <div className="tm-process-layout">
               <div className="tm-process-main">
                 <ProcessTable
+                  dark={dark}
                   processes={samples.processes}
                   aggregate={aggregate}
                   search={search}
@@ -191,26 +204,30 @@ export function App({ initialTab = 'processes' }: { initialTab?: TabKey } = {}) 
                 <Specs hardware={hardware} />
               </div>
             </div>
-          </>
-        ) : null}
-        {tab === 'performance' ? <PerformancePage fast={samples.fast} curve={samples.curve} hardware={hardware} /> : null}
-        {tab === 'services' ? <ServicesPage search={search} /> : null}
-        {tab === 'startup' ? <StartupPage search={search} /> : null}
-        {tab === 'connections' ? <ConnectionsPage search={search} platform={platform} onKill={killProcess} /> : null}
-        {tab === 'history' ? <HistoryPage /> : null}
-        {tab === 'files' ? <FileLocksPage /> : null}
-        {tab === 'settings' ? <SettingsPage /> : null}
-        {tab === 'about' ? <AboutPage platform={platform} hardware={hardware} /> : null}
-      </main>
+          ) : null}
+          {tab === 'performance' ? <PerformancePage device={device} fast={samples.fast} curve={samples.curve} hardware={hardware} /> : null}
+          {tab === 'services' ? <ServicesPage search={search} /> : null}
+          {tab === 'startup' ? <StartupPage search={search} /> : null}
+          {tab === 'connections' ? <ConnectionsPage search={search} platform={platform} onKill={killProcess} /> : null}
+          {tab === 'history' ? <HistoryPage /> : null}
+          {tab === 'files' ? <FileLocksPage /> : null}
+          {tab === 'settings' ? <SettingsPage /> : null}
+          {tab === 'about' ? <AboutPage platform={platform} hardware={hardware} /> : null}
+        </main>
+      </ChartMotion.Provider>
 
       <footer className="tm-status">
-        <span className="tm-status-item">版本 <span className="tm-status-value">0.1.0</span></span>
+        <span className="tm-status-item tm-sample-time">
+          <PulseIcon size={15} />
+          {paused ? '已暂停' : samples.error ? '刷新失败' : samples.fast ? '更新于' : '正在采样…'}
+          {samples.fast && <time className="tm-status-value" dateTime={new Date(samples.fast.at).toISOString()}>{formatClock(samples.fast.at)}</time>}
+        </span>
         {status.threads != null ? <span className="tm-status-item">线程 <span className="tm-status-value">{status.threads.toLocaleString('zh-CN')}</span></span> : null}
         {status.handles != null ? <span className="tm-status-item">句柄 <span className="tm-status-value">{status.handles.toLocaleString('zh-CN')}</span></span> : null}
         {status.cached != null ? <span className="tm-status-item">缓存 <span className="tm-status-value">{formatBytes(status.cached)}</span></span> : null}
         <span className="tm-status-item">已运行 <span className="tm-status-value">{formatUptime(status.uptime)}</span></span>
         <span className="tm-status-spacer" />
-        <span className="tm-status-item">{paused ? '已暂停' : '每秒刷新'}</span>
+        {live && !paused && <span className="tm-status-item">{!display.animate || reduced ? '动画已关闭' : display.fps ? '动画上限 ' + display.fps + ' 帧/秒' : '动画跟随屏幕'}</span>}
         <span className={`tm-badge${platform?.elevated ? ' accent' : ''}`}>{platform?.elevated ? '管理员' : '标准权限'}</span>
       </footer>
     </div>

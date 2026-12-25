@@ -46,8 +46,27 @@
         "jc",
         "kill"
       ]
+    },
+    {
+      "code": "tray.card",
+      "title": "整机性能",
+      "explain": "在托盘中查看整机性能并打开性能页",
+      "cmds": [],
+      "activation": { "type": "command" }
     }
   ],
+  "contributes": {
+    "trayCards": [
+      {
+        "id": "performance",
+        "title": "整机性能",
+        "titles": { "en-US": "System performance" },
+        "file": "assets/vendor/sysguard/card.html",
+        "code": "tray.card",
+        "refreshIntervalMs": 3000
+      }
+    ]
+  },
   "ui": {
     "chrome": "none",
     "themeAware": true,

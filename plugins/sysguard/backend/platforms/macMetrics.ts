@@ -130,10 +130,12 @@ export async function readDiskSnapshot(): Promise<DiskSnapshot | null> {
   const result = await run('ioreg', ['-r', '-d', '1', '-c', 'IOBlockStorageDriver', '-w', '0'], { timeoutMs: 2_000 })
   const text = stdoutOf(result)
   if (!text) return null
+  const blocks = text.match(/"Statistics" = \{[^}]*\}/g)
+  if (!blocks?.length) return null
   let read = 0
   let write = 0
   let operations = 0
-  for (const block of text.match(/"Statistics" = \{[^}]*\}/g) ?? []) {
+  for (const block of blocks) {
     read += matchNumber(/"Bytes \(Read\)"=(\d+)/, block) ?? 0
     write += matchNumber(/"Bytes \(Write\)"=(\d+)/, block) ?? 0
     operations += (matchNumber(/"Operations \(Read\)"=(\d+)/, block) ?? 0) + (matchNumber(/"Operations \(Write\)"=(\d+)/, block) ?? 0)
@@ -162,6 +164,7 @@ export async function readNetworkSnapshot(): Promise<NetworkSnapshot | null> {
       sent: Math.max(current?.sent ?? 0, sent),
     })
   }
+  if (!perInterface.size) return null
   let received = 0
   let sent = 0
   for (const value of perInterface.values()) {

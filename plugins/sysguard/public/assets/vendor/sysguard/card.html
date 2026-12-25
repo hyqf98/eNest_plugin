@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>整机性能</title>
+  <link rel="stylesheet" href="card.css">
+  <link rel="stylesheet" href="water.css">
+</head>
+<body>
+  <button type="button" aria-label="打开任务管理器性能页" aria-describedby="status metrics error">
+    <span class="heading">
+      <svg class="pulse" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
+      <strong>整机性能</strong>
+      <span id="status">正在采样…</span>
+      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+    </span>
+    <span id="metrics" hidden>
+      <span class="meters">
+        <span class="meter cpu">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <defs><path id="arc" pathLength="100" d="M9.27 34.73a18 18 0 1 1 25.46 0"/></defs>
+            <use class="dial" href="#arc" opacity=".18"/>
+            <use class="dial" href="#arc" id="gauge" stroke-dasharray="100" stroke-dashoffset="100"/>
+            <path class="ticks" d="M12.8 31.2l1.5-1.5M9 22h2M12.8 12.8l1.5 1.5M22 9v2M31.2 12.8l-1.5 1.5M35 22h-2M31.2 31.2l-1.5-1.5"/>
+            <path id="needle" d="M22 22V10"/>
+            <circle cx="22" cy="22" r="2.6" fill="currentColor" stroke="none"/>
+          </svg>
+          <span class="reading">处理器<strong id="cpu"></strong></span>
+        </span>
+        <span class="meter memory">
+          <span class="sg-water" aria-hidden="true">
+            <span class="sg-water__glass"><span id="level" class="sg-water__level"></span></span>
+          </span>
+          <span class="reading">内存<strong id="memory"></strong></span>
+        </span>
+        <span class="meter gpu">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <defs>
+              <linearGradient id="heat" x2="0" y2="1">
+                <stop stop-color="currentColor" stop-opacity=".48"/>
+                <stop offset="1" stop-color="currentColor" stop-opacity=".04"/>
+              </linearGradient>
+            </defs>
+            <g id="chip">
+              <rect x="7" y="7" width="30" height="30" rx="7"/>
+              <path d="M14 3v4m8-4v4m8-4v4M14 37v4m8-4v4m8-4v4M3 14h4m-4 8h4m-4 8h4M37 14h4m-4 8h4m-4 8h4"/>
+              <g id="cells" fill="currentColor" stroke="none"></g>
+            </g>
+            <g id="history" visibility="hidden">
+              <path d="M2 7h40M2 22h40M2 37h40" stroke-dasharray="2 3" opacity=".24" stroke-width="1"/>
+              <path id="area" fill="url(#heat)" stroke="none"/>
+              <path id="trend"/>
+              <circle id="latest" cx="40" r="2.5" fill="currentColor" stroke="none"/>
+            </g>
+          </svg>
+          <span class="reading">显卡<strong id="gpu"></strong></span>
+        </span>
+      </span>
+      <span class="rates">
+        <span class="label disk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 12h18M7 16h.1M12 16h5"/></svg>磁盘</span>
+        <span>读 <b id="read"></b></span><span>写 <b id="write"></b></span>
+        <span class="label network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.1"/></svg>网络</span>
+        <span>收 <b id="receive"></b></span><span>发 <b id="send"></b></span>
+      </span>
+    </span>
+    <span id="error" role="status"></span>
+  </button>
+  <script src="card.js"></script>
+</body>
+</html>
