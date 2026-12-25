@@ -122,14 +122,18 @@ export async function runMarketScenario(page, id) {
       await page.getByRole('option', { name: '测试环境' }).click()
       await wait(() => document.querySelector('.hm-title')?.textContent === '测试环境')
       return '左侧列出环境，打开测试环境查看它的 hosts 内容'
-    case 'com.github.eNest.skill-manager':
-      // 侧栏平时收在左边缘外，按 [ 展开；按钮的可访问名里带角标数字（如「5 已安装」），不能精确匹配
-      await page.keyboard.press('[')
+    case 'com.github.eNest.skill-manager': {
+      // 侧栏平时收在左边缘外。把指针移进左边缘的唤出区展开，不走 [ 快捷键：
+      // 那要键盘事件到达页面，在无头环境的部分平台上不可靠。
+      // 按钮的可访问名里带角标数字（如「5 已安装」），不能精确匹配。
+      await page.mouse.move(1, 400)
+      await page.mouse.move(4, 402, { steps: 4 })
       await page.getByRole('button', { name: /已安装$/ }).click()
       await wait(() => document.querySelectorAll('.sm-row').length >= 5)
       await page.locator('.sm-row').first().click()
       await wait(() => document.querySelectorAll('.sm-col [data-b]').length >= 4)
       return '打开已安装的 product-skills，原文译文左右对照'
+    }
     default:
       return '真实初始界面；如有外部服务数据，仅使用隔离模拟数据'
   }
