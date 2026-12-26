@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.media-browser",
   "name": "媒体浏览",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "浏览本地照片、相机原片和视频，支持星级选片、多图对比、智能相册、重复整理、地图和本地智能搜图。",
   "author": "eNest Labs",
   "main": "index.html",

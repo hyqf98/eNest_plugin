@@ -1,7 +1,7 @@
 {
   "id": "com.github.eNest.hosts-manager",
   "name": "Hosts 管理",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "跨平台 hosts 管理：创建多套环境，一键切换系统 hosts 文件，支持 macOS、Windows、Linux。",
   "author": "eNest Labs",
   "main": "index.html",
