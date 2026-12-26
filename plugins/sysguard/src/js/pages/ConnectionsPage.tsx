@@ -126,7 +126,6 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
         </div>
         <button type="button" className="tm-icon-btn" onClick={() => void load()} disabled={loading} aria-label="刷新" title="刷新"><RefreshIcon size={16} /></button>
         <span className="tm-card-meta">{view === 'ports' ? `${ports.length} 个端口` : `${filtered.length} 条连接`}</span>
-        {view === 'connections' && !canDisconnect ? <span className="tm-card-meta">此平台不支持断开单个连接</span> : null}
         {error ? <span className="tm-card-meta" style={{ color: 'var(--danger, #c54f46)' }}>{error}</span> : null}
       </div>
       <div className="tm-card" style={{ minHeight: 0 }}>
@@ -183,7 +182,7 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
               </tbody>
             </table>
           ) : (
-          <table className="tm-table">
+          <table className="tm-table tm-connections">
             <colgroup>
               <col style={{ width: '18%' }} />
               <col style={{ width: '8%' }} />
@@ -191,10 +190,10 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
               <col style={{ width: '24%' }} />
               <col style={{ width: '24%' }} />
               <col style={{ width: '10%' }} />
-              <col style={{ width: '8%' }} />
+              {canDisconnect && <col style={{ width: '8%' }} />}
             </colgroup>
             <thead>
-              <tr><th>进程</th><th className="num">PID</th><th>协议</th><th>本地地址</th><th>远程地址</th><th>状态</th><th aria-label="操作" /></tr>
+              <tr><th>进程</th><th className="num">PID</th><th>协议</th><th>本地地址</th><th>远程地址</th><th>状态</th>{canDisconnect && <th aria-label="操作" />}</tr>
             </thead>
             <tbody>
               {filtered.map(item => (
@@ -205,19 +204,19 @@ export function ConnectionsPage({ search, platform, onKill }: ConnectionsPagePro
                   <td className="mono">{item.localAddress}:{item.localPort}</td>
                   <td className="mono">{item.remoteAddress ? `${item.remoteAddress}:${item.remotePort ?? ''}` : '—'}</td>
                   <td>{stateLabel(item.state)}</td>
-                  <td>
+                  {canDisconnect && <td>
                     {item.state === 'established' ? (
                       <span className="tm-row-actions">
                         <button
                           type="button"
                           className="tm-btn danger"
-                          disabled={!canDisconnect || busy === item.token}
-                          title={canDisconnect ? '断开这条连接' : '此平台不支持断开单个连接'}
+                          disabled={busy === item.token}
+                          title="断开这条连接"
                           onClick={() => void disconnect(item.token)}
                         >断开</button>
                       </span>
                     ) : null}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>

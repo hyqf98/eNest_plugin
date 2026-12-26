@@ -37,6 +37,8 @@ svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-wi
 #status { margin-left: auto; font-size: .86rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
 #error:not(:empty) { display: block; margin-top: 6px; color: var(--danger, #c65c51); }
 #metrics:not([hidden]) { display: block; }
+#metrics[aria-busy] { opacity: .62; }
+#metrics[aria-busy] :is(#needle, #level, #cells) { visibility: hidden; }
 .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 9px; }
 .meter { white-space: nowrap; gap: clamp(4px, 2vw, 10px); }
 .meter + .meter { padding-left: clamp(6px, 3vw, 18px); border-left: 1px solid var(--border); }

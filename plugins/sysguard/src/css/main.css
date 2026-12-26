@@ -115,6 +115,46 @@ body { overflow: hidden; }
 .tm-table tbody tr:hover td { background: color-mix(in srgb, var(--text, #292c2e) 4%, transparent); }
 .tm-table tbody tr.selected td { background: color-mix(in srgb, var(--accent, #bd542b) 15%, transparent); }
 .tm-process-table { min-width: 624px; }
+.tm-connections { min-width: 900px; }
+
+/* 保留进程表的虚拟行高。短窗缩短总览和页头，避免表头占完剩余空间。 */
+#root .tm :is(.tm-tab, .tm-icon-btn, .tm-segment button).active {
+  color: var(--glass-accent-ink, var(--accent, #3579dd));
+  background: var(--glass-row-selected, color-mix(in srgb, var(--accent, #3579dd) 15%, transparent));
+  box-shadow: none;
+}
+@media (max-width: 760px) {
+  .tm .tm-vitals { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .tm .tm-vital { padding-inline: 6px; }
+  .tm .tm-vital-chart { margin-inline: -6px; }
+  .tm .tm-vital-name { font-size: 12px; }
+  .tm .tm-vital-figure { font-size: 18px; }
+  .tm .tm-vital-unit { font-size: 11px; }
+  .tm .tm-vital-head .tm-metric-icon { width: 20px; height: 20px; }
+  .tm .tm-tab { padding-inline: 7px; }
+}
+@media (max-width: 570px) {
+  .tm .tm-vital-head .tm-metric-icon { display: none; }
+  .tm .tm-vital-value { gap: 2px; flex-wrap: wrap; }
+  .tm .tm-vital-figure { font-size: 15px; }
+  .tm .tm-vital-unit { font-size: 10px; }
+  .tm .tm-status-item:not(.tm-sample-time) { display: none; }
+}
+@media (max-height: 460px) {
+  .tm { --tm-status-h: 25px; --tm-head-h: 29px; --tm-gap: 6px; }
+  .tm .tm-top { gap: 3px; padding: 4px 8px; }
+  .tm .tm-body { padding-inline: 8px; }
+  .tm .tm-tab, .tm .tm-icon-btn, .tm .tm-search input { height: 27px; }
+  .tm .tm-card-head { height: 32px; padding: 0 10px; }
+  .tm .tm-vital { height: 76px; padding-top: 4px; grid-template-rows: auto auto minmax(0, 1fr); }
+  .tm .tm-vital-value { margin-block: 3px 1px; }
+  .tm .tm-notice { max-height: 38px; overflow: auto; padding: 3px 8px; }
+}
+@media (max-height: 360px) {
+  .tm .tm-vital { height: 52px; }
+  .tm .tm-vital-chart { display: none; }
+  .tm .tm-card-head { height: 28px; }
+}
 .tm-col-pid { width: 58px; }
 .tm-col-cpu { width: 70px; }
 .tm-col-amount { width: clamp(76px, 11cqi, 112px); }

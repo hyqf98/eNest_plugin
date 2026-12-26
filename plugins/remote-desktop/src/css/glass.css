@@ -54,3 +54,92 @@ html[data-scheme="dark"] body {
 /* 远程画面必须不透明，否则会看到画布环境光 */
 .screen, canvas, video { background: #000; border-radius: var(--glass-radius-sm); }
 
+/* 新建、导入和会话选项紧邻连接搜索。欢迎页保留足够宽度输入地址。 */
+.tabs .tab.active { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+.tree > .pk-empty-state { padding: 12px; width: 100%; box-shadow: none; background: transparent; border: 0; }
+
+/* 原生对话框位于页面最上层。使用实色基底，避免地址与下方连接列表的文字叠在一起。 */
+#profile-dialog {
+  --profile-bg: #fff;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border, #d9dfe6);
+  border-radius: var(--glass-dialog-radius, 16px);
+  background: var(--profile-bg);
+  color: var(--text, #252a32);
+  box-shadow: var(--glass-shadow);
+}
+html:is([data-theme="dark"], [data-scheme="dark"]) #profile-dialog { --profile-bg: #22262d; }
+#profile-dialog > form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 26px);
+  background: var(--profile-bg);
+}
+#profile-dialog .dlg-body { min-height: 0; max-height: none; }
+#profile-dialog .form-hint { color: var(--text-2, #606b76); }
+#profile-dialog .form-error { min-width: 0; max-height: 44px; overflow-y: auto; overflow-wrap: anywhere; }
+@media (max-height: 460px) {
+  #profile-dialog :is(.dlg-head, .dlg-foot) { padding: 6px 12px; }
+  #profile-dialog .dlg-body { padding: 8px 12px; gap: 8px; }
+  #profile-dialog .form-grid { gap: 8px; }
+  #profile-dialog .form-row { gap: 2px; }
+}
+/* 首屏按连接地址、最近会话和分组主机顺序阅读。进入会话后，画布获得完整窗口。 */
+#app [hidden] { display: none !important; }
+#app .library-toggle { flex: none; }
+#app .library-toggle[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#app #workspace[data-library] { display: flex; flex-direction: column; gap: 16px; overflow: auto; padding: 10px; }
+#workspace[data-library] #main { order: -1; flex: none; container-type: normal; display: block; }
+#workspace[data-library] #welcome { width: 100%; gap: 14px; padding: 0; overflow: visible; }
+#workspace[data-library] .hero { max-width: none; padding: 18px 20px; background: var(--glass-surface-2, var(--surface)); border-radius: var(--glass-radius-md); }
+#workspace .quick-connect-head { margin: 0 0 12px; }
+#workspace .quick-connect-head h2 { font-size: 18px; }
+#workspace .quick-uri { align-items: stretch; }
+#workspace .quick-uri #uri-input { min-height: 42px; font-family: var(--font-mono, monospace); }
+#workspace .quick-uri #btn-uri-go { padding-inline: 22px; height: auto; }
+#workspace #recent-panel { width: 100%; max-width: none; border: 0; background: transparent; }
+#workspace #recent-panel .panel-head { padding-inline: 4px; border: 0; }
+#workspace .recent-list { display: flex; gap: 10px; overflow-x: auto; }
+#workspace .recent-row { flex: none; width: min(312px, 90%); border: 1px solid var(--glass-border); background: var(--glass-surface-2); padding: 8px 12px; }
+#workspace[data-library] #side {
+  display: grid;
+  flex: none;
+  width: 100%;
+  max-height: none;
+  min-height: 0;
+  grid-template: auto auto / minmax(0, 1fr) minmax(122px, 18%);
+  border: none;
+  background: transparent;
+  column-gap: 10px;
+}
+#workspace .side-tools { display: flex; padding: 0; min-width: 0; gap: 12px; }
+#workspace .side-tools h2 { flex: none; font-size: 15px; margin: 0 auto 0 4px; }
+#workspace .side-tools #search { max-width: 320px; }
+#workspace .side-foot { grid-area: 1 / 2; border: none; padding: 0; }
+#workspace #tree { grid-column: 1 / -1; padding: 0; overflow: visible; }
+#workspace .connection-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
+#workspace .group-head { grid-column: 1 / -1; padding: 12px 4px 2px; }
+#workspace .group-head .count { margin-left: 3px; }
+#workspace .tree-item { padding: 14px; gap: 7px; min-width: 0; background: var(--glass-surface-2); border: 1px solid var(--glass-border); border-radius: var(--glass-radius-sm); }
+#workspace .tree-item:is(:hover,:focus-visible), #workspace .recent-row:hover { background: var(--glass-row-selected); }
+#workspace .tree-item .name { color: var(--text); font-weight: 600; }
+#workspace .tree-item .meta { color: var(--text-2); }
+#workspace .tree-item .proto-badge { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#workspace .tree-item .pk-row-actions { opacity: 1; visibility: visible; }
+@media (max-width: 740px), (max-height: 430px) {
+  #root { padding: 6px; }
+  #root .app { padding: 6px; }
+  #app #workspace[data-library] { gap: 10px; padding: 4px; }
+  #workspace[data-library] .hero { padding: 8px; }
+  #workspace .quick-connect-head { margin: 0 0 6px; }
+  #workspace .quick-connect-head h2, #workspace .side-tools h2 { font-size: 13px; }
+  #workspace .quick-uri #uri-input { min-height: 32px; }
+  #workspace .connection-group { grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); gap: 6px; }
+  #workspace .tree-item { padding: 8px; }
+  #workspace .side-tools { gap: 6px; }
+  #workspace .quick-uri #btn-uri-go { padding-inline: 10px; }
+  #workspace .side-tools #search { width: 0; }
+}
+

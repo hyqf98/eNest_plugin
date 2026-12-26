@@ -30,6 +30,8 @@ const PREFS_KEY = 'anything.prefs'
 const PREF_DEFAULTS = { resultLimit: 100, everythingPort: 0, everythingAuth: '' }
 const LEGACY_SETTING_KEYS = ['resultLimit', 'everythingPort', 'everythingAuth']
 
+const unavailableOnLinux = report => report?.platform === 'linux' && !report.active
+
 /** data-path 查询用的路径转义（Windows 盘符冒号、引号等） */
 const cssPath = (path) => window.CSS?.escape?.(path) ?? String(path).replace(/["\\]/g, '\\$&')
 
@@ -140,6 +142,7 @@ export function App() {
 
   // —— 搜索流（等价原 runSearch）——
   const runSearch = useCallback(async (reset) => {
+    if (unavailableOnLinux(reportRef.current)) return
     const st = stateRef.current
     const q = st.query.trim()
     if (!q || (!reset && searchingRef.current)) return
@@ -202,6 +205,7 @@ export function App() {
 
   // —— 输入防抖（等价原 onQueryInput）——
   const onQueryInput = useCallback((value) => {
+    if (unavailableOnLinux(reportRef.current)) return
     const text = String(value ?? '')
     setQuery(text)
     stateRef.current = { ...stateRef.current, query: text }
@@ -343,11 +347,13 @@ export function App() {
         setSelectedPath(null)
         setHasMore(false)
         statusText(report.platform === 'win32' ? '未检测到 Everything HTTP 服务' : '无可用引擎', 'error')
-      }
+      } else if (stateRef.current.query.trim()) {
+        if (!searchingRef.current) void runSearch(true)
+      } else renderIdle()
     } catch (error) {
       statusText(`引擎探测失败：${error.message}`, 'error')
     }
-  }, [])
+  }, [renderIdle, runSearch])
 
   // —— Quick provider 注册（等价原 registerProvider）——
   const registerProvider = useCallback(() => {
@@ -471,7 +477,7 @@ export function App() {
       await probeRef.current()
       if (!alive) return
       setBooted(true)
-      registerProvider()
+      if (!unavailableOnLinux(reportRef.current)) registerProvider()
       // MCP 工具注册：业务初始化完成后一次，不等页面可见（MCP 冷启动页面隐藏）；
       // 复用 backend.call 通道，不依赖首搜结果。宿主不支持或握手失败时静默降级。
       registerAnythingMcp().catch(() => {})
@@ -669,16 +675,26 @@ export function App() {
     )
   }
 
-  return (
+  if (unavailableOnLinux(engineReport)) return (
     <main className="app">
-      {/* 顶部一条工具栏：搜索框在上（主操作），排序与范围在其后同一行，尺寸一致。 */}
+      <section className="pk-empty-state" role="status">
+        <strong className="pk-empty-title">当前 Linux 环境没有可用的文件搜索引擎</strong>
+        <p className="pk-empty-hint">此插件使用 macOS 的 Spotlight 或 Windows 的 Everything 进行搜索。</p>
+      </section>
+    </main>
+  )
+
+  return (
+    <main className="app" data-search-stage={mode === 'shell' && !hasQuery ? 'start' : 'results'}
+      data-preview={mode === 'shell' && hasQuery && !showIdle && Boolean(selectedPath) || undefined}>
       <header className="shell-only">
+        {!hasQuery && <h1 className="search-heading">文件搜索</h1>}
         <div className="searchbar">
           <div className="searchbox">
             <span className="searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search', 16) }} />
           <input
             id="query" ref={queryRef} type="search" value={query}
-            placeholder='搜索文件名，如 报告 pdf　"精确"　-排除　*.sketch'
+            placeholder={hasQuery ? '搜索文件名' : '输入文件名或关键词'}
             aria-label="搜索文件" data-input-context="editor" {...inputHandlers}
           />
           </div>
@@ -701,13 +717,24 @@ export function App() {
           )}
           <div id="status" className="status" role="status" data-kind={status.kind}>{status.text}</div>
         </div>
+        {!hasQuery && engineActive && <div className="search-starters" role="group" aria-label="按文件类型搜索">
+          {['*.pdf', '*.docx', '*.xlsx', '*.png', '*.md', '*.zip'].map(pattern => (
+            <button key={pattern} type="button" onClick={() => {
+              kitRef.current?.setQuery(pattern)
+              onQueryInput(pattern)
+              queryRef.current?.focus()
+            }}>{pattern}</button>
+          ))}
+        </div>}
       </header>
       {/* 搜索进行中的进度条：确定性动画，不遮挡内容 */}
       <div className="search-progress" data-active={pending ? 'true' : 'false'} aria-hidden="true"><span /></div>
-      <div className="workspace">
+      <div className="workspace" hidden={mode === 'shell' && !hasQuery && !idleView && status.kind !== 'error'}>
         <section className="results-col" data-paged={hasMore || undefined}>
           <div className="quick-only quick-corner pk-float-tools">
-            <Button size="sm" variant="ghost" aria-label="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>设置</Button>
+            <Button size="sm" variant="ghost" aria-label="文件搜索设置" title="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
+            </Button>
           </div>
           <div
             id="list" ref={listRef} role="listbox" tabIndex={0} aria-label="搜索结果" aria-busy={pending || loadingMore || undefined}
@@ -741,7 +768,7 @@ export function App() {
                   <p className="pk-empty-hint">
                     {rows[0].platform === 'win32'
                       ? mode === 'quick' ? '在 Everything 中启用 HTTP 服务器，然后在「设置」中填入端口。' : '安装 Everything（voidtools.com），在选项中启用 HTTP 服务器，然后在偏好设置填入端口。'
-                      : 'Linux 支持将在后续版本提供。'}
+                      : rows[0].platform === 'darwin' ? '请检查系统的 Spotlight 搜索服务。' : '文件搜索需要 macOS 的 Spotlight 或 Windows 的 Everything。'}
                   </p>
                 </div>
               ) : status.kind === 'error' ? (
@@ -757,12 +784,6 @@ export function App() {
               ) : (
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">{booted ? '输入文件关键词开始搜索' : '正在检测搜索引擎…'}</strong>
-                  {booted && mode === 'shell' && <dl className="search-examples">
-                    <dt>多个关键词</dt><dd>同时命中文件名，顺序不限：报告 pdf</dd>
-                    <dt>"精确短语"</dt><dd>引号内连续匹配："年度报告"</dd>
-                    <dt>-排除词</dt><dd>剔除命中：logo -png</dd>
-                    <dt>* 通配符</dt><dd>*.sketch 或 report-*-final</dd>
-                  </dl>}
                 </div>
               )
             ) : groups ? (
@@ -795,7 +816,7 @@ export function App() {
                 onChange={(e) => setDraft(d => ({ ...d, resultLimit: e.target.value }))} />
               </SettingsRow>
             </SettingsGroup>
-            <SettingsGroup title="Everything（Windows）">
+            {(engineReport?.platform === 'win32' || engineReport?.active === 'everything') && <SettingsGroup title="Everything 搜索服务">
               <SettingsRow label="HTTP 端口" note="设为 0 时停用。保存后重新探测搜索引擎。" htmlFor="anything-prefs-port">
               <Input id="anything-prefs-port" type="number" min={0} max={65535} value={draft.everythingPort}
                 onChange={(e) => setDraft(d => ({ ...d, everythingPort: e.target.value }))} />
@@ -804,7 +825,7 @@ export function App() {
               <Input id="anything-prefs-auth" type="password" autoComplete="off" placeholder="用户名:密码" value={draft.everythingAuth}
                 onChange={(e) => setDraft(d => ({ ...d, everythingAuth: e.target.value }))} />
               </SettingsRow>
-            </SettingsGroup>
+            </SettingsGroup>}
             <div className="dialog-actions">
               <Button type="submit" variant="primary" disabled={prefsStatus?.message === '正在保存…'}>保存</Button>
             </div>

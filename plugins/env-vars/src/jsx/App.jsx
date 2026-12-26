@@ -16,7 +16,7 @@ import { BackupsDialog } from './BackupsDialog.jsx'
 
 const api = () => window.enest || window.zapi
 const SETTINGS_KEY = 'settings'
-const DEFAULT_SETTINGS = { macTarget: 'zshenv', launchctlSync: false }
+const DEFAULT_SETTINGS = { macTarget: 'zshenv', launchctlSync: false, wrapValues: false }
 const MAC_TARGET_PATH = { zshenv: '~/.zshenv', zprofile: '~/.zprofile', zshrc: '~/.zshrc' }
 const LINUX_TARGET_PATH = '~/.profile'
 const MAC_TARGETS = [
@@ -74,10 +74,8 @@ export function App() {
 
   // —— 设置持久化：enest.storage（demo fixture 与真实宿主都提供） ——
   const persistSettings = useCallback(async (next) => {
+    await api().storage.commit([{ op: 'set', key: SETTINGS_KEY, value: next }])
     setSettings(next)
-    try {
-      await api()?.storage?.set?.(SETTINGS_KEY, next)
-    } catch { /* 存储失败保持内存态 */ }
   }, [])
 
   // —— 首启：读设置 + snapshot ——
@@ -106,7 +104,8 @@ export function App() {
         if (alive && stored && typeof stored === 'object') {
           setSettings({
             macTarget: MAC_TARGETS.some(t => t.value === stored.macTarget) ? stored.macTarget : 'zshenv',
-            launchctlSync: stored.launchctlSync === true
+            launchctlSync: stored.launchctlSync === true,
+            wrapValues: stored.wrapValues === true,
           })
         }
       } catch { /* 读取失败用默认值 */ }
@@ -269,15 +268,19 @@ export function App() {
   ]
 
   return (
-    <main className="app">
+    <main className="app" data-wrap-values={settings.wrapValues || undefined}>
       <header>
+        <div className="scope-brand">
+          <span className="scope-brand-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('terminal') }} />
+          <span className="scope-brand-name">环境变量</span>
+        </div>
         <div className="header-search">
           <span className="search-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
           <input
             id="query" type="search" placeholder="搜索名称或值…" aria-label="搜索变量"
             className="glass-field"
             data-input-context="editor" value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setExpanded(null); setQuery(e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); setQuery('') } }}
           />
         </div>
@@ -298,14 +301,11 @@ export function App() {
 
       <div className="workspace">
         <nav className="scopes" aria-label="变量范围">
-          <div className="scope-brand">
-            <span className="scope-brand-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('terminal') }} />
-            <span className="scope-brand-name">环境变量</span>
-          </div>
           {(snapshot?.scopes ?? []).map((item) => (
             <button
               key={item.id} type="button"
               className={'scope-item' + (scope === item.id ? ' active' : '')}
+              aria-pressed={scope === item.id}
               title={item.label}
               onClick={() => { setScope(item.id); setExpanded(null); setPathParts(null) }}
             >
@@ -320,6 +320,9 @@ export function App() {
             </button>
           ))}
           {loading && <div className="scope-loading">读取中…</div>}
+          {canCreate && <button type="button" className="pk-btn pk-btn-primary scope-create" onClick={() => setDialog({ kind: 'create' })}>
+            <span className="ghost-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />新增变量
+          </button>}
         </nav>
 
         <section className="table-col">
@@ -347,14 +350,6 @@ export function App() {
                 <span className="col-origin">来源</span>
                 <span className="col-actions" aria-hidden="true"></span>
               </div>
-              {canCreate && (
-                <button type="button" className="row row-ghost" onClick={() => setDialog({ kind: 'create' })}>
-                  <span className="ghost-add">
-                    <span className="ghost-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
-                    新增变量
-                  </span>
-                </button>
-              )}
               <div className="table-body" role="rowgroup">
                 {loading && !filteredVars.length && <div className="pk-empty-state" role="status">正在读取环境变量…</div>}
                 {!loading && !filteredVars.length && (
@@ -377,7 +372,7 @@ export function App() {
                       </span>
                       <span className="col-value" title={item.value}>{item.value || <span className="empty-value">（空）</span>}</span>
                       <span className="col-origin" title={item.origin ?? ''}>{originLabel(item)}</span>
-                      <span className="col-actions pk-row-actions" onClick={(e) => e.stopPropagation()}>
+                      {item.scope !== 'process' && <span className="col-actions pk-row-actions" onClick={(e) => e.stopPropagation()}>
                         {/* 行内编辑/删除改图标：两列文字按钮在 40px 行里把变量值挤窄，图标只占 48px。 */}
                         <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label={`编辑 ${item.name}`}
                           title={`编辑 ${item.name}`} onClick={() => setDialog({ kind: 'edit', item })}
@@ -385,11 +380,12 @@ export function App() {
                         <button type="button" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" aria-label={`删除 ${item.name}`}
                           title={`删除 ${item.name}`} onClick={() => askDelete(item)}
                           dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
-                      </span>
+                      </span>}
                     </div>
                     {expanded === index && (
                       <div className="row-detail" onClick={(e) => e.stopPropagation()}>
                         <dl>
+                          <dt>值</dt><dd className="mono variable-value">{item.value || '（空）'}</dd>
                           <dt>范围</dt><dd>{scopeLabel(item.scope)}</dd>
                           <dt>来源</dt><dd className="mono">{item.origin ? originLabel(item) : '当前进程'}</dd>
                           {item.line !== undefined && <><dt>行号</dt><dd className="mono">{item.line}</dd></>}

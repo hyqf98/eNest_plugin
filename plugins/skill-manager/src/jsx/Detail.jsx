@@ -8,6 +8,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { backend } from '../js/backend.js'
 import { fileKind, fmtSize, renderMarkdown } from '../js/markdown.js'
 import { logError } from '@enest/plugin-kit/log'
+import { Segmented } from '../ui/index.jsx'
 
 const SOURCE = 'skill-manager'
 const icon = name => <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(name) }} />
@@ -38,11 +39,14 @@ function TreeNode({ node, depth, onPick, filesOpen, toggle }) {
   )
 }
 
-export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }) {
+export function Detail({ entry, skill, data, onBack, onEdit, onInstall, onSettings, notify }) {
   const [doc, setDoc] = useState(null)            // { text } 原文
   const [blocks, setBlocks] = useState(null)      // 翻译结果 [{ kind, original, translated, failed }]
   const [translating, setTranslating] = useState(false)
   const [single, setSingle] = useState(false)     // 只看原文
+  const [compact, setCompact] = useState(() => window.innerWidth < 640)
+  const [reading, setReading] = useState('original')
+  const [readFailed, setReadFailed] = useState(false)
   const [tree, setTree] = useState(null)
   const [filesOpen, setFilesOpen] = useState(() => new Set(['references', 'scripts']))
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -52,6 +56,9 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
   const lock = useRef(null)
 
   const installed = !!skill
+  const canCompare = installed && data?.settings?.translate && (translating || blocks)
+  const showOriginal = !compact || !canCompare || reading === 'original'
+  const showTranslation = canCompare && (compact ? reading === 'translated' : !single)
   const dir = skill?.path ?? null
   const name = skill?.name ?? entry?.name ?? ''
   const desc = skill?.meta?.description ?? entry?.descriptionZh ?? entry?.description ?? ''
@@ -59,21 +66,24 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
   // 读 SKILL.md。已安装的从本地读；未安装的只显示来源和说明，正文要先安装才有
   useEffect(() => {
     let alive = true
-    setDoc(null); setBlocks(null); setTree(null)
+    setDoc(null); setBlocks(null); setTree(null); setReadFailed(false)
     if (!installed) return
     void (async () => {
       try {
         const r = await backend.skillRead(dir, 'SKILL.md')
         if (alive) setDoc({ text: r.text })
         backend.skillTree(dir).then(t => { if (alive) setTree(t) }).catch(() => {})
-      } catch (e) { logError(SOURCE, `读取 SKILL.md 失败：${e?.message ?? e}`) }
+      } catch (e) {
+        if (alive) setReadFailed(true)
+        logError(SOURCE, `读取 SKILL.md 失败：${e?.message ?? e}`)
+      }
     })()
     return () => { alive = false }
   }, [dir, installed])
 
   // 翻译：设置里开着才翻
   useEffect(() => {
-    if (!doc || !data?.settings?.translate || !installed) return
+    if (!doc || !data?.settings?.translate || !installed) { setTranslating(false); setBlocks(null); return }
     let alive = true
     setTranslating(true)
     void backend.translate(dir).then(r => { if (alive) setBlocks(r.blocks) }).catch(e => { logError(SOURCE, `翻译失败：${e?.message ?? e}`); notify(`翻译失败：${e?.message ?? e}`) }).finally(() => { if (alive) setTranslating(false) })
@@ -98,13 +108,26 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
       b.classList.toggle('sm-shorter', ha - hb > 1 && !b.classList.contains('sm-block-failed'))
     })
   }
-  useLayoutEffect(() => { equalize(); const on = () => equalize(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on) }, [blocks, doc, single])
+  useLayoutEffect(() => {
+    const resize = () => {
+      setCompact(window.innerWidth < 640)
+      if (leftRef.current && !rightRef.current) {
+        for (const block of leftRef.current.querySelectorAll('[data-b]')) {
+          block.style.minHeight = ''
+          block.classList.remove('sm-shorter')
+        }
+      } else equalize()
+    }
+    resize()
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [blocks, doc, showOriginal, showTranslation])
 
   const sync = from => {
     if (lock.current && lock.current !== from) return
-    lock.current = from
     const to = from === leftRef.current ? rightRef.current : leftRef.current
     if (!to) return
+    lock.current = from
     to.style.scrollBehavior = 'auto'
     to.scrollTop = from.scrollTop
     requestAnimationFrame(() => { to.style.scrollBehavior = ''; lock.current = null })
@@ -145,7 +168,10 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
           <span className="sm-detail-sub">{skill ? `${data?.tools?.find(t => t.id === skill.toolId)?.name ?? ''}${skill.meta?.version ? ` · v${skill.meta.version}` : ''}` : `${SOURCE_LABEL[entry?.source]}${entry?.downloads ? ` · ${entry.downloads} 次安装` : ''}`}</span>
         </div>
         <div className="sm-detail-tools">
-          {blocks && <button type="button" className="sm-icon-btn" onClick={() => setSingle(s => !s)} aria-label={single ? '显示对照' : '只看原文'} title={single ? '显示对照' : '只看原文'} aria-pressed={single} data-on={single ? '' : undefined}>{icon(single ? 'columns' : 'eye')}</button>}
+          {canCompare && compact && <Segmented value={reading} onChange={setReading} ariaLabel="阅读内容"
+            options={[{ value: 'original', label: '原文' }, { value: 'translated', label: '译文' }]} />}
+          {canCompare && !compact && <button type="button" className="sm-icon-btn" onClick={() => setSingle(s => !s)} aria-label={single ? '显示对照' : '只看原文'} title={single ? '显示对照' : '只看原文'} aria-pressed={single} data-on={single ? '' : undefined}>{icon(single ? 'columns' : 'eye')}</button>}
+          <button type="button" className="sm-icon-btn" onClick={onSettings} aria-label="技能设置" title="技能设置">{icon('settings')}</button>
           <span className="sm-sep" />
           {installed ? <span className="sm-tag sm-tag-ok">{icon('success')}已安装</span> : <button type="button" className="sm-btn sm-btn-primary" onClick={() => onInstall(entry)}>{icon('download')}安装</button>}
           <span className="sm-sep" />
@@ -153,8 +179,8 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
         </div>
       </header>
 
-      <div className={`sm-split${single ? ' sm-split-single' : ''}`}>
-        <section className="sm-col">
+      <div className={`sm-split${showOriginal && showTranslation ? '' : ' sm-split-single'}`}>
+        {showOriginal && <section className="sm-col">
           <div className="sm-pane-label">原文</div>
           <div className="sm-pane" ref={leftRef} onScroll={() => sync(leftRef.current)}>
             {!installed ? (
@@ -165,17 +191,15 @@ export function Detail({ entry, skill, data, onBack, onEdit, onInstall, notify }
                 <div className="sm-empty-meta">{SOURCE_LABEL[entry?.source]}{entry?.downloads ? ` · ${entry.downloads} 次安装` : ''}{entry?.category ? ` · ${entry.category}` : ''}</div>
                 <button type="button" className="sm-btn sm-btn-primary" onClick={() => onInstall(entry)}>{icon('download')}安装后可阅读和对照</button>
               </div>
-            ) : !doc ? <div className="sm-loading">正在读取…</div> : rendered}
+            ) : readFailed ? <div className="sm-loading" role="alert">无法读取技能文件，请检查目录权限后重新打开。</div>
+              : !doc ? <div className="sm-loading">正在读取…</div> : rendered}
           </div>
-        </section>
-        {!single && (
+        </section>}
+        {showTranslation && (
           <section className="sm-col sm-col-trans">
             <div className="sm-pane-label">{translating ? '正在翻译…' : '译文'}</div>
             <div className="sm-pane" ref={rightRef} onScroll={() => sync(rightRef.current)}>
-              {!installed ? <div className="sm-loading">安装后显示译文</div>
-                : !doc ? <div className="sm-loading">正在读取…</div>
-                : !data?.settings?.translate ? <div className="sm-loading">翻译已在设置里关闭</div>
-                : renderedRight ?? <div className="sm-loading">正在翻译…</div>}
+              {renderedRight ?? <div className="sm-loading">正在翻译…</div>}
             </div>
           </section>
         )}

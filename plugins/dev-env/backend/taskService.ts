@@ -4,7 +4,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { pmAdapter, familyAdapter, runFamilyMigrate } from './registry'
-import { assertSafeName } from './exec'
+import { assertSafeName, trackCommand } from './exec'
 import type { TaskSpec } from './types'
 
 const KILL_GRACE_MS = 4000
@@ -26,6 +26,12 @@ let emitFn: Emit = () => {}
 let nextTaskId = 1
 
 export function setTaskEmitter(emit: Emit): void { emitFn = emit }
+
+/** 关闭时取消尚未执行的异步操作，直接子进程统一由 stopCommands 回收。 */
+export function stopTasks(): void {
+  emitFn = () => {}
+  for (const task of tasks.values()) task.cancelled = true
+}
 
 export function taskStatus(): { id: string; label: string; running: boolean }[] {
   return [...tasks.values()].map(task => ({ id: task.id, label: task.label, running: !task.finished }))
@@ -127,6 +133,7 @@ export function runTask(specInput: unknown): { taskId: string } {
           ? await familyAdapter(spec.family).cleanActions?.(String(spec.id ?? ''))
           : await pmAdapter(spec.pm).cleanActions?.()
         const action = actions?.find(item => item.id === spec.actionId)
+        if (task.cancelled) { finish(false, '已取消'); return }
         if (!action) throw new Error(`未找到清理项 ${spec.actionId}`)
         output(`执行：${action.label}`)
         const result = await action.command()
@@ -151,6 +158,7 @@ export function runTask(specInput: unknown): { taskId: string } {
   const { cmd, args } = commandFor(spec)
   if (spec.kind.startsWith('pm.')) void pmAdapter(spec.pm).available() // 触发白名单校验
   const child = spawn(cmd, args, { windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
+  trackCommand(child)
   task.child = child
   let lineBudget = MAX_LINE_BUFFER
   child.stdout?.on('data', chunk => { if (lineBudget-- > 0) output(String(chunk)) })

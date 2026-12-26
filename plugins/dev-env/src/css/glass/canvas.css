@@ -2,7 +2,7 @@
  * canvas.css — 开发环境管理的画布与骨架。
  * 材质、圆角、字重、字号令牌与 .glass-* 类来自共享层，这里只写本插件的外层：
  * 令牌回退 → 环境光画布 → 顶栏 → 侧栏卡与主区卡的外壳。
- * 卡内布局在 sidebar.css / content.css，控件与降级在 controls.css。
+ * 卡内布局在 overview.css / content.css，控件与降级在 controls.css。
  *
  * 全部规则挂在 html[data-appearance-layout="glass"] 下，未激活时不影响原有外观。
  * 与 style.css 的分工：style.css 管结构与语义色（未启用玻璃层时的兜底外观），
@@ -78,7 +78,7 @@ html[data-appearance-layout="glass"][data-theme="dark"] #root::before {
   opacity: 0.86;
 }
 
-/* ── 骨架：顶栏 + 两栏 + 状态条，全部落在 12px 留白内 ─────────── */
+/* 顶栏、总览或详情、状态条共享外部边距。 */
 
 html[data-appearance-layout="glass"] .app {
   position: relative;
@@ -88,7 +88,7 @@ html[data-appearance-layout="glass"] .app {
   box-sizing: border-box;
 }
 
-/* ── 顶栏：不是一张卡，而是与侧栏、主区同高的标题行 ───────────── */
+/* 顶栏容纳返回按钮、搜索和设置。 */
 
 html[data-appearance-layout="glass"] .app > header {
   flex: none;
@@ -163,28 +163,7 @@ html[data-appearance-layout="glass"] .head-actions {
   gap: var(--glass-space-2);
 }
 
-/* ── 两栏：侧栏卡与主区卡，四周 12px、中间 10px ─────────────── */
-
-html[data-appearance-layout="glass"] .workspace {
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: var(--glass-frame-gap);
-  min-height: 0;
-}
-
-html[data-appearance-layout="glass"] .sidebar {
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(165deg, color-mix(in srgb, #fff 26%, transparent), transparent 54%),
-    color-mix(in srgb, var(--surface, #ffffff) 62%, transparent);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
+/* 进入详情后整块视图区交给当前选中的环境。 */
 html[data-appearance-layout="glass"] .detail {
   min-height: 0;
   padding: 0;

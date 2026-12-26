@@ -6,7 +6,7 @@ import '@enest/plugin-kit'
 import { lockGlassLayout } from '@enest/plugin-kit/glass'
 const kit = window.PluginKit.useAppearanceLayout({
   plugin: 'remote-desktop', family: 'workbench', scope: '#root',
-  regions: { navigation: '.side', toolbar: '.topbar', main: '.main', auxiliary: '.recent', status: '.statusbar' }
+  regions: { navigation: '.tabs', toolbar: '.quick-connect-head', main: '.workspace', auxiliary: '.recent', status: '.statusbar' }
 })
 lockGlassLayout(kit)
 import { createElement } from 'react'

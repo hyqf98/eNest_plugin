@@ -24,6 +24,28 @@ export interface RunOptions {
 
 const KILL_GRACE_MS = 2500
 
+// 探测命令和长任务共享本次后端的子进程集合。宿主回收时停止派生新任务，并等待直接子进程退出。
+const children = new Set<ChildProcess>()
+let closing = false
+
+export function trackCommand(child: ChildProcess): void {
+  children.add(child)
+  child.once('close', () => children.delete(child))
+}
+
+export async function stopCommands(): Promise<void> {
+  closing = true
+  const active = [...children].filter(child => child.pid && child.exitCode === null && child.signalCode === null)
+  await Promise.all(active.map(child => new Promise<void>(resolve => {
+    const deadline = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      resolve()
+    }, 180)
+    child.once('exit', () => { clearTimeout(deadline); resolve() })
+    child.kill('SIGTERM')
+  })))
+}
+
 /** execFile 语义的命令执行：参数数组直传（永不经过 shell），输出合并，超时 SIGTERM→SIGKILL。 */
 export function run(cmd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
   return runViaSpawn(cmd, args, options)
@@ -31,9 +53,11 @@ export function run(cmd: string, args: string[], options: RunOptions = {}): Prom
 
 /** 通过 spawn 实现（等价 execFile with killSignal）：拿得到完整 stdout/stderr 与退出码。 */
 function runViaSpawn(cmd: string, args: string[], options: RunOptions): Promise<RunResult> {
+  if (closing) return Promise.reject(new Error('开发环境已关闭'))
   const timeoutMs = options.timeoutMs ?? 30_000
   return new Promise(resolve => {
     const child = spawn(cmd, args, { cwd: options.cwd, env: options.env, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
+    trackCommand(child)
     let stdout = ''
     let stderr = ''
     let settled = false

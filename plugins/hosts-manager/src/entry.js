@@ -6,7 +6,7 @@ import '@enest/plugin-kit'
 import { lockGlassLayout } from '@enest/plugin-kit/glass'
 const kit = window.PluginKit.useAppearanceLayout({
   plugin: 'hosts-manager', family: 'editor', scope: '#root',
-  regions: { navigation: '.hm-list', toolbar: '.hm-head', main: '.hm-editor', status: '.hm-foot' }
+  regions: { navigation: '.hm-list', toolbar: '.hm-head', main: '.hm-editor', status: '.hm-stats' }
 })
 lockGlassLayout(kit)
 import { createElement } from 'react'

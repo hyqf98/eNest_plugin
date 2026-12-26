@@ -60,18 +60,13 @@ function sumTimes(cores: CpuTimes[]): CpuTimes {
 }
 
 async function countPhysicalCores(): Promise<number | null> {
-  // Apple 芯片按性能档分组给物理核数，各组相加
-  let total = 0
-  for (const level of [0, 1, 2, 3]) {
-    const value = await sysctlNumber(`hw.perflevel${level}.physicalcpu`)
-    if (value != null) total += value
-  }
-  return total > 0 ? total : sysctlNumber('hw.physicalcpu')
-}
-
-async function sysctlNumber(name: string): Promise<number | null> {
-  const result = await run('sysctl', ['-n', name], { timeoutMs: 1_500 })
-  return result.ok ? toNumber(result.stdout) : null
+  // 首帧一次取齐物理核数。部分机型缺少高档位的键，按名字读取成功输出的行。
+  const levels = [0, 1, 2, 3].map(level => `hw.perflevel${level}.physicalcpu`)
+  const { stdout } = await run('sysctl', ['hw.physicalcpu', ...levels], { timeoutMs: 1_500 })
+  const total = levels.reduce((sum, key) => sum + (toNumber(sysctlValue(stdout, key)) ?? 0), 0)
+  if (total > 0) return total
+  const fallback = sysctlValue(stdout, 'hw.physicalcpu')
+  return fallback ? toNumber(fallback) : null
 }
 
 /* ------------------------------------------------------------------ */

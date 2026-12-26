@@ -78,7 +78,7 @@ export function App() {
   const installedIds = useMemo(() => new Set((data?.skills ?? []).filter(s => !s.invalid).map(s => s.name)), [data])
   const grant = data ? grantState() : null
 
-  const nav = view.name === 'detail' ? 'discover' : view.name === 'editor' ? 'detail' : view.name
+  const nav = view.from ?? view.name
   const armClose = () => { clearTimeout(railTimer.current); railTimer.current = setTimeout(() => setRailOpen(false), RAIL_CLOSE_MS) }
 
   // 键盘：[ 切换侧栏，/ 聚焦搜索，Esc 收侧栏和设置。靠悬停唤出对键盘和动作慢的人都不友好
@@ -119,7 +119,10 @@ export function App() {
 
         {view.name === 'discover' && <Discover installedIds={installedIds} tools={data?.tools ?? []} grant={grant} onOpen={entry => setView({ name: 'detail', entry, from: 'discover' })} onInstall={entry => openInstall({ entry })} />}
         {view.name === 'installed' && <Installed data={data} error={error} grant={grant} onOpen={skill => setView({ name: 'detail', skill, from: 'installed' })} onRelink={skill => openInstall({ skill, relink: true })} onChanged={load} notify={notify} />}
-        {view.name === 'detail' && <Detail entry={view.entry} skill={view.skill} data={data} onBack={() => setView({ name: view.from ?? 'discover' })} onEdit={file => setView({ name: 'editor', skill: view.skill, file, from: view.from ?? 'discover' })} onInstall={entry => openInstall({ entry })} notify={notify} />}
+        {view.name === 'detail' && <Detail entry={view.entry} skill={view.skill} data={data} onSettings={() => setSettingsOpen(true)}
+          onBack={() => setView({ name: view.from ?? 'discover' })}
+          onEdit={file => setView({ name: 'editor', skill: view.skill, file, from: view.from ?? 'discover' })}
+          onInstall={entry => openInstall({ entry })} notify={notify} />}
         {view.name === 'editor' && <Editor skill={view.skill} file={view.file} onBack={() => setView({ name: 'detail', skill: view.skill, from: view.from ?? 'discover' })} notify={notify} />}
 
         <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={data?.settings} tools={data?.tools ?? []} onChange={patchSettings} onPathGranted={() => { void startWatch(); void load() }} />

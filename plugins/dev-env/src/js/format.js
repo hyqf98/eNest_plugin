@@ -24,3 +24,10 @@ export function platformLabel(platform) {
   if (platform === 'linux') return 'Linux'
   return String(platform ?? '')
 }
+
+/** 前端按宿主平台提示目录格式，后端仍会在实际操作前校验路径。 */
+export function absoluteDirectory(value, platform) {
+  if (platform !== 'win32') return value.startsWith('/')
+  const path = value.replaceAll('\\', '/')
+  return /^[a-z]:\//i.test(path) || /^\/\/[^/]+\/[^/]+/.test(path)
+}

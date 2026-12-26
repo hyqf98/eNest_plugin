@@ -5,10 +5,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parentPort } from './parentPort'
-import { assertSafeName } from './exec'
+import { assertSafeName, stopCommands } from './exec'
 import { readPreview } from './paths'
 import { familyAdapters, familyAdapter, packageManagerAdapters, pmAdapter } from './registry'
-import { runTask, cancelTask, setTaskEmitter, taskStatus } from './taskService'
+import { runTask, cancelTask, setTaskEmitter, taskStatus, stopTasks } from './taskService'
 import type { CustomEnv, Dep, EnvInstance } from './types'
 
 const port = parentPort
@@ -301,8 +301,28 @@ function withTimeout<T>(work: Promise<T>, message: string): Promise<T> {
 
 setTaskEmitter((event, data) => { port.postMessage({ event, data }) })
 
+let closing = false
+async function shutdown(): Promise<void> {
+  if (closing) return
+  closing = true
+  stopTasks()
+  try {
+    await stopCommands()
+    port?.postMessage({ type: 'shutdown.complete', ok: true })
+  } catch (error) {
+    console.warn('[dev-env] 关闭时未能确认命令退出', error instanceof Error ? error.message : 'unknown')
+  } finally {
+    // 父进程以实际退出为准，不能只回执而继续等待消息。
+    setImmediate(() => process.exit(0))
+  }
+}
+process.once('SIGTERM', () => { void shutdown() })
+process.once('SIGINT', () => { void shutdown() })
+
 port.on('message', async ({ data: raw }) => {
-  const data = raw as { id?: unknown; pluginId?: unknown; method?: unknown; args?: unknown; proxy?: Record<string, unknown> } | undefined
+  const data = raw as { type?: unknown; id?: unknown; pluginId?: unknown; method?: unknown; args?: unknown; proxy?: Record<string, unknown> } | undefined
+  if (data?.type === 'shutdown') { await shutdown(); return }
+  if (closing) return
   const { id, pluginId, method, args = [], proxy } = data ?? {}
   if (!Number.isInteger(id) || typeof pluginId !== 'string' || typeof method !== 'string' || !Object.hasOwn(methods, method) || !Array.isArray(args)) return
   for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']) {
@@ -311,10 +331,12 @@ port.on('message', async ({ data: raw }) => {
   }
   try {
     const result = await methods[method]!(...args as never[])
+    if (closing) return
     const bytes = Buffer.byteLength(JSON.stringify(result) ?? '')
     if (bytes > 8 * 1024 * 1024) throw new Error('dev-env result exceeds 8 MiB; narrow the query')
     port.postMessage({ id, ok: true, data: result })
   } catch (error) {
+    if (closing) return
     port.postMessage({ id, ok: false, error: error instanceof Error ? error.message : String(error) })
   }
 })

@@ -112,13 +112,56 @@ html[data-scheme="dark"] body {
 
 
 /* 主机行 */
-.hm-list > * { min-height: var(--glass-row-h); border-radius: var(--glass-radius-xs); }
-.hm-list > *:hover { background: var(--glass-row-hover); }
-.hm-list > .active { background: var(--glass-row-selected); box-shadow: inset 2px 0 var(--accent); }
+.hm-row { flex: none; min-height: var(--glass-row-h); border-radius: var(--glass-radius-xs); }
+.hm-row:hover { background: var(--glass-row-hover); }
+.hm-row.is-selected { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+.hm-head, .hm-list-head { min-height: var(--glass-toolbar-h); }
+.hm-head .hm-settings { flex: none; margin-left: auto; }
+.hm-title { flex-shrink: 0; max-width: 55%; }
+.hm-editor { padding: 0 0 0 var(--glass-space-3); }
+.hm-text { padding-inline: var(--glass-space-3); }
+
+@media (max-width: 720px), (max-height: 420px) {
+  .hm-app { padding: 6px; }
+  .hm-head, .hm-list-head { height: 36px; min-height: 36px; padding: 0 8px; gap: 6px; }
+  .hm-editor { padding-left: 6px; }
+  .hm-text { padding-inline: 8px; }
+  .hm-title { flex-shrink: 1; }
+  .hm-list-scroll { padding: 4px; }
+}
 
 /* 编辑器不套第二层卡 */
 .hm-editor { background: transparent; border: 0; box-shadow: none; }
 
-/* 悬浮新增钮走共享层 34px 主按钮规格 */
-.hm-fab { min-width: var(--glass-control-lg); min-height: var(--glass-control-lg); border-radius: var(--glass-radius-md); }
+/* 以环境标签切换整页编辑内容，长环境名可横向滚动；新建与环境菜单常驻右上角。 */
+#root .hm-app:not(.hm-loading) {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  backdrop-filter: none;
+}
+#root .hm-list { flex-direction: row; align-items: center; gap: 8px; background: transparent; border: none; }
+#root .hm-list-scroll { min-width: 0; flex-direction: row; padding: 2px; gap: 4px; overflow: auto hidden; }
+#root .hm-row { width: auto; max-width: 210px; min-height: 34px; padding: 6px 14px; border-radius: 10px; }
+#root .hm-row.is-selected { background: var(--glass-row-selected, var(--hm-accent-soft)); color: var(--glass-accent-ink, var(--hm-accent)); }
+#root .hm-list-sep { width: 1px; height: auto; margin: 8px 4px; }
+#root .hm-list-head { order: 1; height: auto; min-height: 0; padding: 0; gap: 4px; }
+#root .hm-list-head .hm-new { background: var(--glass-surface-1); color: var(--glass-accent-ink, var(--hm-accent)); }
+#root .hm-editor { padding: 0; overflow: hidden; background: var(--glass-surface-1); border: 1px solid var(--glass-border); border-radius: var(--glass-radius-md); box-shadow: var(--glass-shadow-soft); }
+#root .hm-head { border: 0; border-bottom: 1px solid var(--glass-line); border-radius: 0; background: var(--glass-surface-2); box-shadow: none; padding-inline: 18px; }
+#root .hm-head .pk-btn { flex: none; }
+#root .hm-title { flex-shrink: 1; }
+#root .hm-text { padding: 14px 18px; line-height: 1.85; }
+.hm-stats { display: flex; gap: 18px; align-items: center; padding: 8px 18px; color: var(--muted); border-top: 1px solid var(--glass-line); font-size: 12px; white-space: nowrap; }
+.hm-stats .hm-path { margin-left: auto; }
+@media (max-width: 620px), (max-height: 400px) {
+  #root .hm-app:not(.hm-loading) { gap: 4px; }
+  #root .hm-row { min-height: 30px; padding: 4px 9px; max-width: 140px; }
+  #root .hm-head, #root .hm-text, .hm-stats { padding-inline: 10px; }
+  #root .hm-text { padding-block: 8px; }
+  .hm-stats { padding-block: 5px; }
+}
 

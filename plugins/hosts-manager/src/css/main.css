@@ -99,18 +99,7 @@ h1, p { margin: 0; }
   cursor: pointer;
 }
 .hm-row:hover { background: var(--wash-2); color: var(--ink); }
-/* 强调色只出现在这里：当前查看的那一行，左侧一条竖条 */
-.hm-row.is-selected { background: var(--wash-2); color: var(--ink); }
-.hm-row.is-selected::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--hm-accent);
-}
+.hm-row.is-selected { background: var(--hm-accent-soft); color: var(--hm-accent); font-weight: 600; }
 .hm-row:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: -2px; }
 .hm-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -168,44 +157,12 @@ h1, p { margin: 0; }
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 12.5px/1.7 var(--mono);
+  font: var(--hm-editor-font-size, 13px)/1.7 var(--mono);
   resize: none;
   outline: none;
   tab-size: 4;
 }
 .hm-text::placeholder { color: var(--faint); }
-
-/* ── 悬浮主按钮 ──
-   .pk-fab-main 的尺寸、配色、投影来自共享模板，这里只补定位和图标：
-   按钮是绝对定位，挂在右栏里，右栏就是它的定位容器。
-   按钮里放两个图标：原来的动作图标做主体，左上角叠一个绿底白勾的角标。 */
-.hm-fab {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  z-index: 20;
-}
-.hm-fab-icon { display: inline-flex; }
-.hm-fab-badge {
-  position: absolute;
-  top: -3px;
-  left: -3px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  /* 角标固定绿底白勾：✅ 在任何主题下都是这个颜色，不跟随强调色 */
-  background: #34a853;
-  color: #ffffff;
-  border: 1.5px solid var(--page);
-}
-/* 小窗下按钮缩到 38px，角标跟着缩一档 */
-@media (max-height: 420px) {
-  .hm-fab { right: 12px; bottom: 12px; }
-  .hm-fab-badge { width: 13px; height: 13px; border-width: 1px; }
-}
 
 /* ── 失败提示 ──
    贴底部水平居中。出现和消失都不做动画。 */
@@ -253,6 +210,6 @@ h1, p { margin: 0; }
 
 /* ── 窄窗 ── */
 @media (max-width: 640px) {
-  :root { --list-w: 180px; }
-  .hm-text { font-size: 12px; }
+  :root { --list-w: clamp(124px, 28vw, 170px); }
+  .hm-text { padding: 8px 10px 44px; }
 }

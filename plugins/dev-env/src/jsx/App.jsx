@@ -1,5 +1,5 @@
 /**
- * dev-env 主界面：左栏环境/包管理器列表 + 右侧详情四页签（依赖/清理/配置/迁移），
+ * dev-env 主界面：本机环境总览和独立的详情页，
  * 包管理器实例进入专属布局（已安装/升级/搜索安装），底部任务条监听 backend.event。
  */
 import * as React from 'react'
@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import * as UI from '../ui/index.jsx'
-import { backend, backendReady, isPreviewFixture, onBackendEvent } from '../js/backend.js'
-import { formatBytes, platformLabel, totalBytes } from '../js/format.js'
+import { backend, onBackendEvent } from '../js/backend.js'
+import { absoluteDirectory, platformLabel } from '../js/format.js'
 import { EnvList } from './EnvList.jsx'
 import { DetailHeader } from './DetailHeader.jsx'
 import { DepsPanel } from './DepsPanel.jsx'
@@ -43,6 +43,7 @@ export function App() {
   const [detail, setDetail] = useState(null)
   const [tab, setTab] = useState('deps')
   const [search, setSearch] = useState('')
+  const [packageSearch, setPackageSearch] = useState('')
   const [status, setStatus] = useState({ text: '正在探测开发环境…', kind: '' })
   const [tasks, setTasks] = useState([]) // [{ taskId, label, lastLine, lines, running, ok, note }]
   const [addOpen, setAddOpen] = useState(false)
@@ -56,31 +57,34 @@ export function App() {
   const loadCustom = useCallback(async () => {
     try {
       const list = await api()?.storage?.get?.(CUSTOM_KEY)
-      if (Array.isArray(list)) setCustomEnvs(list)
+      if (Array.isArray(list)) return list
     } catch { /* 首次为空 */ }
+    return []
   }, [])
 
   const saveCustom = useCallback(async (list) => {
-    setCustomEnvs(list)
-    try { await api()?.storage?.set?.(CUSTOM_KEY, list) } catch { /* 存储失败仅本次会话生效 */ }
+    try {
+      await api().storage.commit([{ op: 'set', key: CUSTOM_KEY, value: list }])
+      setCustomEnvs(list)
+      return true
+    } catch { say('自定义路径保存失败，请重试。', 'error'); return false }
   }, [])
 
-  const refresh = useCallback(async (silent = false) => {
+  const refresh = useCallback(async (silent = false, paths = customEnvs) => {
     const seq = ++seqRef.current
     if (!silent) say('正在探测开发环境…', 'busy')
     try {
-      const snap = await backend.snapshot(customEnvs)
+      const snap = await backend.snapshot(paths)
       if (seq !== seqRef.current) return
       setSnapshot(snap)
       const installedCount = snap.families.filter(family => family.installed).length
       const pmCount = snap.packageManagers.filter(pm => pm.available).length
       say(`探测完成：${installedCount} 个环境家族 · ${pmCount} 个包管理器`)
       setSelected(prev => {
-        if (prev) return prev
-        // demo 模式默认选中 node 家族；真实环境选第一个已安装家族
-        const demo = isPreviewFixture()
-        const first = demo ? snap.families.find(family => family.family === 'node') : snap.families.find(family => family.installed)
-        return first ? { kind: 'family', family: first.family, id: first.instances[0]?.id } : null
+        if (!prev) return null
+        const available = prev.kind === 'pm' ? snap.packageManagers.some(pm => pm.available && pm.id === prev.pm)
+          : snap.families.some(family => family.family === prev.family && family.instances.some(item => item.id === prev.id))
+        return available ? prev : null
       })
     } catch (error) {
       if (seq === seqRef.current) say(`探测失败：${error.message}`, 'error')
@@ -97,17 +101,18 @@ export function App() {
     const family = addForm.family
     const label = addForm.label.trim() || (FAMILY_OPTIONS.find(option => option.value === family)?.label ?? family)
     const rootPath = addForm.rootPath.trim()
-    if (!rootPath.startsWith('/')) { say('路径必须是绝对路径（以 / 开头）', 'error'); return }
+    if (!absoluteDirectory(rootPath, snapshot?.platform)) { say('请输入包含盘符或根目录的完整路径', 'error'); return }
     const entry = { id: newId(), family, label, rootPath }
-    await saveCustom([...customEnvs, entry])
+    const paths = [...customEnvs, entry]
+    if (!await saveCustom(paths)) return
     changeAddOpen(false)
     say(`已添加自定义环境 ${label}`)
-    void refresh(true)
-  }, [addForm, changeAddOpen, customEnvs, refresh, saveCustom])
+    void refresh(true, paths)
+  }, [addForm, changeAddOpen, customEnvs, refresh, saveCustom, snapshot?.platform])
 
   const removeCustom = useCallback(async (id) => {
-    await saveCustom(customEnvs.filter(entry => entry.id !== id))
-    void refresh(true)
+    const paths = customEnvs.filter(entry => entry.id !== id)
+    if (await saveCustom(paths)) void refresh(true, paths)
   }, [customEnvs, refresh, saveCustom])
 
   /* —— 任务事件订阅 —— */
@@ -153,19 +158,26 @@ export function App() {
   }, [])
 
   /* —— 详情加载 —— */
+  const detailRevision = useRef(0)
   const loadDetail = useCallback(async (target) => {
+    const revision = ++detailRevision.current
     if (!target) return
     try {
-      if (target.kind === 'pm') setDetail(await backend.pmDetail(target.pm))
-      else setDetail(await backend.detail(target.family, target.id, customEnvs))
+      const next = target.kind === 'pm' ? await backend.pmDetail(target.pm) : await backend.detail(target.family, target.id, customEnvs)
+      if (revision === detailRevision.current) setDetail(next)
     } catch (error) {
+      if (revision !== detailRevision.current) return
       setDetail(null)
       say(`详情加载失败：${error.message}`, 'error')
     }
   }, [customEnvs])
 
   const selectedKey = selected ? `${selected.kind}:${selected.family ?? selected.pm ?? ''}:${selected.id ?? ''}` : ''
-  useEffect(() => { void loadDetail(selected) }, [selected, loadDetail])
+  useEffect(() => {
+    setDetail(null)
+    void loadDetail(selected)
+    return () => { detailRevision.current++ }
+  }, [selected, loadDetail])
   // 换目标时页签回到第一项；详情异步返回不触发这里，避免把用户已选的页签重置。
   const firstTargetRef = useRef(true)
   useEffect(() => {
@@ -177,20 +189,15 @@ export function App() {
   useEffect(() => {
     const kit = PluginKit.create({ title: '开发环境管理', defaults: {} })
     kitRef.current = kit
-    void loadCustom().then(() => {})
-    void (async () => { await kit.ready; void refresh() })()
-    return () => { seqRef.current++; kit.destroy?.() }
+    let alive = true
+    void Promise.all([loadCustom(), kit.ready]).then(([paths]) => {
+      if (!alive) return
+      setCustomEnvs(paths)
+      void refresh(false, paths)
+    })
+    return () => { alive = false; seqRef.current++; kit.destroy?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // customEnvs 变化后重新探测（loadCustom 完成时）
-  const customLoadedRef = useRef(false)
-  useEffect(() => {
-    if (!customLoadedRef.current && customEnvs.length > 0) {
-      customLoadedRef.current = true
-      void refresh(true)
-    } else if (!customLoadedRef.current && snapshot) customLoadedRef.current = true
-  }, [customEnvs, snapshot, refresh])
 
   const cap = useMemo(() => {
     if (!selected) return {}
@@ -213,11 +220,15 @@ export function App() {
   }, [selected, snapshot])
 
   const selectedFamily = selected?.kind === 'family' ? snapshot?.families.find(family => family.family === selected.family) : null
+  const tabs = [{ value: 'deps', label: '依赖' }, { value: 'clean', label: '清理' }, { value: 'configs', label: '配置' }]
+    .filter(item => cap[item.value])
+  const activeTab = cap[tab] ? tab : tabs[0]?.value
 
   return (
     <main className="app">
       <header>
         <div className="head-title">
+          {selected && <Button className="env-back" onClick={() => { setSelected(null); setPackageSearch('') }}>返回总览</Button>}
           <span className="dev-brand-glyph" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M8 7 4 12l4 5M16 7l4 5-4 5" />
@@ -231,57 +242,40 @@ export function App() {
         <div className="head-actions">
           <div className="dev-searchbox">
             <span className="dev-searchbox-icon" aria-hidden="true"><Glyph name="search" size={15} /></span>
-            <Input id="search" type="search" placeholder="搜索环境或包名" aria-label="搜索" value={search}
-              onChange={(event) => setSearch(event.target.value)} />
+            <Input id="search" type="search" placeholder={selected ? '搜索包名' : '搜索环境、版本或路径'} aria-label="搜索" value={selected ? packageSearch : search}
+              onChange={(event) => selected ? setPackageSearch(event.target.value) : setSearch(event.target.value)} />
           </div>
-          <SettingsGear onClick={() => setSettingsOpen(true)} />
+          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
           <MoreMenu label="⋯" ariaLabel="更多操作" items={[
             { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
-            { key: 'reload', label: '刷新详情', onSelect: () => { if (selected) void loadDetail(selected) } }
+            { key: 'reload', label: '刷新详情', hidden: !selected, onSelect: () => { if (selected) void loadDetail(selected) } }
           ]} />
         </div>
       </header>
 
       <div className="workspace">
-        <EnvList
-          snapshot={snapshot} selected={selected} onSelect={setSelected} search={search}
+        {!selected || !snapshot ? <EnvList
+          snapshot={snapshot} onSelect={setSelected} search={search} loadError={status.kind === 'error' ? status.text : ''}
           showUnavailable={display.value.showUnavailable}
           customEnvs={customEnvs} onRemoveCustom={removeCustom} onAddCustom={() => changeAddOpen(true)}
-        />
-        <section className="detail" role="main">
-          {!selected || !snapshot ? (
-            <div className="pk-empty-state">
-              <strong className="pk-empty-title">尚未选择环境</strong>
-              <p className="pk-empty-hint">从左侧选择环境或包管理器查看详情。</p>
-            </div>
-          ) : selected.kind === 'pm' ? (
-            <PackageManagerPanel selected={selected} snapshot={snapshot} search={search} say={say} runTask={runTask} detail={detail} />
+        /> : <section className="detail" aria-label="环境详情">
+          {selected.kind === 'pm' ? (
+            <PackageManagerPanel selected={selected} snapshot={snapshot} search={packageSearch} say={say} runTask={runTask} detail={detail} />
           ) : (
             <>
               <DetailHeader detail={detail} family={selectedFamily} selected={selected} />
-              <div className="tabs-row">
-                <Segmented
-                  value={tab}
-                  onChange={setTab}
-                  ariaLabel="详情页签"
-                  options={[
-                    { value: 'deps', label: '依赖', disabled: !cap.deps },
-                    { value: 'clean', label: '清理', disabled: !cap.clean },
-                    { value: 'configs', label: '配置', disabled: !cap.configs },
-                    { value: 'migrate', label: '迁移', disabled: !cap.migrate }
-                  ]}
-                />
-                {tab === 'migrate' && cap.migrate && <MigrateDialog selected={selected} say={say} runTask={runTask} />}
-              </div>
-              <div className="panel">
-                {tab === 'deps' && <DepsPanel selected={selected} cap={cap} search={search} say={say} />}
-                {tab === 'clean' && <CleanPanel selected={selected} say={say} runTask={runTask} />}
-                {tab === 'configs' && <ConfigPanel selected={selected} say={say} />}
-                {(tab === 'migrate' || !cap.deps && !cap.clean && !cap.configs) && !cap.migrate && tab !== 'deps' && tab !== 'clean' && tab !== 'configs' ? null : null}
-              </div>
+              {activeTab && <div className="tabs-row">
+                <Segmented value={activeTab} onChange={setTab} ariaLabel="详情页签" options={tabs} />
+                {cap.migrate && <MigrateDialog key={selectedKey} platform={snapshot.platform} selected={selected} say={say} runTask={runTask} />}
+              </div>}
+              {activeTab && <div className="panel">
+                {activeTab === 'deps' && <DepsPanel selected={selected} cap={cap} search={packageSearch} say={say} />}
+                {activeTab === 'clean' && <CleanPanel selected={selected} say={say} runTask={runTask} />}
+                {activeTab === 'configs' && <ConfigPanel selected={selected} say={say} />}
+              </div>}
             </>
           )}
-        </section>
+        </section>}
       </div>
 
       <TaskBar tasks={tasks} onCancel={cancelTask} />
@@ -306,7 +300,7 @@ export function App() {
             <label>名称</label>
             <Input value={addForm.label} placeholder="如 JDK 21（Custom）" onChange={(event) => setAddForm(prev => ({ ...prev, label: event.target.value }))} />
             <label>路径</label>
-            <Input className="pk-mono" value={addForm.rootPath} placeholder="/Library/Java/JavaVirtualMachines/jdk-21.jdk" onChange={(event) => setAddForm(prev => ({ ...prev, rootPath: event.target.value }))} />
+            <Input className="pk-mono" value={addForm.rootPath} placeholder={snapshot?.platform === 'win32' ? 'C:/Java/jdk-21' : '/opt/jdk-21'} onChange={(event) => setAddForm(prev => ({ ...prev, rootPath: event.target.value }))} />
           </div>
           <div className="dialog-actions">
             <Button variant="ghost" onClick={() => changeAddOpen(false)}>取消</Button>

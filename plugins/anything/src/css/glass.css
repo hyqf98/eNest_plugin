@@ -318,7 +318,7 @@ html[data-appearance-layout="glass"] .tree-caret { display: grid; place-items: c
 html[data-appearance-layout="glass"] .tree-caret svg { display: block; }
 html[data-appearance-layout="glass"] .tree-group[data-collapsed="true"] .tree-caret { transform: rotate(-90deg); }
 
-/* ── 结果行：悬停轻浮起，选中强调底 + 左光条 ────────────────── */
+/* ── 结果行：悬停轻浮起，选中使用强调底色 ────────────────── */
 
 html[data-appearance-layout="glass"] .row {
   position: relative;
@@ -339,9 +339,7 @@ html[data-appearance-layout="glass"] .row.active {
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), var(--glass-row-selected) 42%),
     var(--glass-row-selected);
-  box-shadow:
-    inset 3px 0 0 var(--accent),
-    0 4px 14px color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 html[data-appearance-layout="glass"] .row.active:hover { transform: none; }
@@ -627,19 +625,70 @@ html[data-appearance-layout="glass"][data-mode="quick"] .row .name { font-size: 
 html[data-appearance-layout="glass"][data-mode="quick"] .header-meta { display: none; }
 html[data-appearance-layout="glass"][data-mode="quick"] .search-progress { display: none; }
 
-/* ── 窄容器：预览列折到下方，两卡纵向堆叠 ──────────────────── */
+/* 小窗让文件名优先，完整的时间和大小在预览里显示。 */
+html[data-appearance-layout="glass"][data-mode="quick"] .quick-corner { padding: 0; inset: 2px 2px auto auto; }
+html[data-appearance-layout="glass"][data-mode="quick"] .quick-corner .pk-btn { width: 30px; padding: 0; }
+html[data-appearance-layout="glass"][data-mode="quick"] .quick-corner .pk-btn span { display: flex; }
+@media (max-width: 860px), (max-height: 450px) {
+  html[data-appearance-layout="glass"][data-mode="shell"] .app { padding: 8px; }
+  html[data-appearance-layout="glass"][data-mode="shell"] header { padding: 0 0 4px; gap: 4px; }
+  html[data-appearance-layout="glass"] .header-meta { margin: 0; min-height: 20px; }
+  html[data-appearance-layout="glass"] .searchbox { height: 34px; }
+  html[data-appearance-layout="glass"] .searchbox-icon { width: 32px; }
+  html[data-appearance-layout="glass"] .workspace { padding: 0; gap: 8px; }
+  html[data-appearance-layout="glass"] #preview { padding: 10px 12px; }
+  html[data-appearance-layout="glass"] .preview-head { padding-bottom: 4px; }
+  html[data-appearance-layout="glass"] .preview-text { margin-top: 4px; }
+  html[data-appearance-layout="glass"][data-mode="shell"] .row { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 5px 8px; gap: 6px; }
+  html[data-appearance-layout="glass"][data-mode="shell"] .row .meta { display: none; }
+}
 
 @media (max-width: 640px) {
   html[data-appearance-layout="glass"][data-mode="shell"] .app .workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(140px, 1.2fr) minmax(120px, 1fr);
-    gap: var(--glass-frame-gap);
-    overflow: auto;
+    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
+    overflow: hidden;
   }
-  html[data-appearance-layout="glass"] .searchbar { flex-wrap: wrap; }
-  html[data-appearance-layout="glass"] .searchbox { flex-basis: 100%; }
-  html[data-appearance-layout="glass"] .searchbar #sort,
-  html[data-appearance-layout="glass"] #scope-pick { flex: 1 1 auto; }
+  html[data-appearance-layout="glass"] .searchbar { flex-wrap: nowrap; gap: 5px; }
+  html[data-appearance-layout="glass"] .searchbox { flex: 1 1 0; }
+  html[data-appearance-layout="glass"] #scope-pick { flex: 0 1 auto; max-width: 24%; }
+  html[data-appearance-layout="glass"] #root .app #preview { min-height: 0; }
+  html[data-appearance-layout="glass"] .workspace:has(#preview > .pk-empty-state:only-child) { grid-template-rows: minmax(0, 1fr); }
+  html[data-appearance-layout="glass"] #preview:has(> .pk-empty-state:only-child) { display: none; }
+}
+
+/* 无关键词时只保留一个搜索台。结果与可用预览按实际选中状态展开。 */
+#root .app[data-search-stage="start"] {
+  justify-content: safe center;
+  align-items: center;
+  padding: clamp(12px, 4vw, 60px);
+  overflow-y: auto;
+}
+#root .app[data-search-stage="start"] > header {
+  width: min(100%, 820px);
+  gap: 14px;
+  padding: 0;
+  justify-items: stretch;
+}
+#root .search-heading { margin: 0 0 4px; color: var(--text); font-size: clamp(23px, 3vw, 36px); letter-spacing: -.035em; font-weight: 620; }
+#root [data-search-stage="start"] .searchbar { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; }
+#root [data-search-stage="start"] .searchbox { grid-column: 1 / -1; height: clamp(44px, 8vh, 62px); border-radius: 16px; }
+#root [data-search-stage="start"] #query { font-size: clamp(16px, 1.7vw, 20px); }
+#root [data-search-stage="start"] .searchbox-icon { width: 54px; }
+#root [data-search-stage="start"] .searchbox-icon svg { width: 21px; height: 21px; }
+#root [data-search-stage="start"] .searchbar :is(.pk-select, #sort) { justify-self: start; }
+#root [data-search-stage="start"] #scope-pick { max-width: min(240px, 38vw); }
+#root [data-search-stage="start"] .header-meta { width: 100%; margin: 0; padding: 0; min-height: 0; flex-wrap: nowrap; }
+#root .search-starters { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+#root .search-starters button { padding: 6px 12px; border: 1px solid var(--glass-border); border-radius: 8px; background: var(--glass-surface-2); color: var(--text-2); font: 12px var(--mono); cursor: pointer; }
+#root .search-starters button:is(:hover, :focus-visible) { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root [data-search-stage="start"] .workspace { width: min(100%, 820px); flex: none; }
+#root [data-search-stage="start"] .results-col { background: none; border: 0; box-shadow: none; }
+#root .app .workspace[hidden], #root .app:not([data-preview]) #preview { display: none; }
+#root .app[data-search-stage]:not([data-preview]) .workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+@media (max-height: 420px) {
+  #root .app[data-search-stage="start"] > header { gap: 8px; }
+  #root .search-starters button { padding: 4px 8px; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */

@@ -23,6 +23,7 @@ import { Sampler } from './sampler.ts'
 import { HistoryRecorder, DEFAULT_HISTORY_CONFIG } from './history/recorder.ts'
 import { HistoryStore, bucketize, type HistoryFrame } from './history/store.ts'
 import { createCollector } from './platforms/index.ts'
+import { stopCommands } from './platforms/shared.ts'
 import { EVENTS, METHODS, sampleInterval } from '../src/shared/contracts.ts'
 import type { ActionResult } from '../src/shared/contracts.ts'
 
@@ -55,6 +56,7 @@ installSignalHandlers()
 onShutdown(async () => {
   // 先停采样再落最后一帧，关闭期间不再起新的系统命令
   sampler?.stop()
+  stopCommands()
   await recorder?.flush()
 })
 
@@ -64,15 +66,15 @@ async function bootstrap(): Promise<void> {
   collector = createCollector()
   store = new HistoryStore(join(scope.context.appDataPath, 'sysguard', 'history'))
   recorder = new HistoryRecorder(store)
-  // 读历史设置失败或超时都不该挡住后端启动，用默认值继续
-  const saved = await readHistoryConfig().catch(() => ({}))
-  recorder.configure(saved)
   sampler = new Sampler(collector, {
     emit: frame => {
       recorder?.onFrame(frame)
       postEvent(EVENTS.frame, frame)
     },
   })
+  // 托盘快照不推送事件、不写历史，可与配置读取并行。连续采样仍需等用户的历史设置生效。
+  const saved = await readHistoryConfig().catch(() => ({}))
+  if (scope.isCurrent()) recorder.configure(saved)
 }
 
 async function readHistoryConfig(): Promise<Partial<{ enabled: boolean; keepDays: number; maxBytes: number }>> {
@@ -94,7 +96,8 @@ async function handleRequest(id: number, method: string, rawArgs: unknown): Prom
   try {
     if (isClosing()) throw new Error('后端正在关闭')
     const scope = currentScope()
-    await ready
+    if (method !== METHODS.sampleOverview || !sampler) await ready
+    if (!scope.isCurrent()) return
     const args = Array.isArray(rawArgs) ? rawArgs : []
     const data = await dispatch(method, args)
     // 请求处理期间实例可能已被替换，旧结果不能交给新实例

@@ -1,26 +1,37 @@
 /**
- * App —— 把左栏、右栏、对话框和悬浮按钮串起来。
+ * 工作区连接环境标签、编辑器与保存确认。
  *
  * 查看项（selected）和生效环境（switchedTo）是两件事：点左栏只换查看项，
  * 只有确认覆盖才会申请写入系统文件。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
+import * as React from 'react'
+import * as UI from '../ui/index.jsx'
+import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import '@enest/plugin-kit/tool-settings.css'
 import { logError } from '@enest/plugin-kit/log'
 import { createStore } from '../js/store.js'
 import { backend } from '../js/backend.js'
 import { fabAction } from '../js/fab.js'
 import { COMMON_ID, SYSTEM_ID, composeContent, validateName } from '../js/model.js'
-import { Sidebar } from './Sidebar.jsx'
+import { EnvironmentTabs } from './EnvironmentTabs.jsx'
 import { Editor } from './Editor.jsx'
 import { AskNameDialog, ConfirmDialog, UnsavedDialog } from './Dialogs.jsx'
 
 const SOURCE = 'hosts-manager'
+const { SettingsFrame, SettingsGroup, SettingsSwitch, SettingsSelect, usePreferences } = createToolSettings(React, UI)
+const editorDefaults = { wrap: true, fontSize: 13 }
+const fontSizes = [12, 13, 14, 16, 18]
 const CREATE = Symbol('create')
 const api = () => window.enest || window.zapi
 const normalized = text => text.replace(/\r\n/g, '\n').trimEnd()
 
 export function App() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const editor = usePreferences('hosts-manager.editor.v1', editorDefaults, value => ({
+    wrap: value.wrap !== false,
+    fontSize: fontSizes.includes(value.fontSize) ? value.fontSize : editorDefaults.fontSize,
+  }))
   const [store] = useState(() => createStore({ get: key => api()?.storage?.get(key), set: (key, value) => api()?.storage?.set(key, value), flush: () => api()?.storage?.flush?.() }))
   const [data, setData] = useState(() => store.data)
   const [ready, setReady] = useState(false)
@@ -162,7 +173,7 @@ export function App() {
 
   return (
     <div className="hm-app">
-      <Sidebar
+      <EnvironmentTabs
         environments={data.environments}
         selected={selected}
         switchedTo={switchedTo}
@@ -173,6 +184,11 @@ export function App() {
         onDelete={environment => setDeleteTarget(environment)}
       />
       <Editor
+        preferences={editor.value}
+        onSettings={() => setSettingsOpen(true)}
+        action={fab}
+        actionDisabled={busy || (fab?.action !== 'save' && !system.loaded)}
+        onSave={() => save(null)}
         selected={selected}
         environments={data.environments}
         switchedTo={switchedTo}
@@ -183,19 +199,15 @@ export function App() {
         onChange={value => setDraft(value === savedText ? null : value)}
       />
 
-      {fab && (
-        <button
-          type="button"
-          className="pk-fab-main hm-fab"
-          aria-label={fab.label}
-          title={fab.label}
-          disabled={busy || (fab.action !== 'save' && !system.loaded)}
-          onClick={() => save(null)}
-        >
-          <span className="hm-fab-icon" dangerouslySetInnerHTML={{ __html: pkIcon(fab.action === 'switch' ? 'play' : 'save', 18) }} />
-          <span className="hm-fab-badge" dangerouslySetInnerHTML={{ __html: pkIcon('check', 9) }} />
-        </button>
-      )}
+      <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Hosts 管理设置" status={editor.status}>
+        <SettingsGroup title="编辑器">
+          <SettingsSelect label="字号" choices={fontSizes.map(size => [size, `${size} 像素`])}
+            value={editor.value.fontSize} disabled={!editor.ready}
+            onChange={size => void editor.setPreference('fontSize', Number(size))} />
+          <SettingsSwitch label="长行自动换行" checked={editor.value.wrap} disabled={!editor.ready}
+            onChange={wrap => void editor.setPreference('wrap', wrap)} />
+        </SettingsGroup>
+      </SettingsFrame>
 
       {failure && (
         <p className="hm-notice is-error" role="alert">

@@ -1,27 +1,33 @@
 /** 迁移页：目标路径 + plan 预览（steps/configChanges/dataBytes）→ 确认执行（moveData 可选）。 */
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle, DialogDescription, Input } from '../ui/index.jsx'
 import { backend } from '../js/backend.js'
-import { formatBytes } from '../js/format.js'
+import { absoluteDirectory, formatBytes } from '../js/format.js'
 import { Glyph } from './icons.jsx'
 
-export function MigrateDialog({ selected, say, runTask }) {
+export function MigrateDialog({ selected, platform, say, runTask }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState('')
   const [plan, setPlan] = useState(null)
+  const planRevision = useRef(0)
   const [moveData, setMoveData] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const family = selected.family
 
   const buildPlan = useCallback(async () => {
-    if (!target.trim().startsWith('/')) { say('目标必须是绝对路径', 'error'); return }
+    if (!absoluteDirectory(target.trim(), platform)) { say('目标必须是完整的目录路径', 'error'); return }
     say('正在生成迁移方案…', 'busy')
+    const revision = ++planRevision.current
+    setPlan(null)
     try {
       const result = await backend.migratePlan(family, selected.id, target.trim())
+      if (revision !== planRevision.current) return
       setPlan(result)
       say('迁移方案已生成，请确认后执行')
-    } catch (error) { say(`生成方案失败：${error.message}`, 'error') }
-  }, [family, say, selected.id, target])
+    } catch (error) {
+      if (revision === planRevision.current) say(`生成方案失败：${error.message}`, 'error')
+    }
+  }, [family, say, selected.id, target, platform])
 
   const execute = useCallback(async () => {
     setConfirming(false)
@@ -38,14 +44,15 @@ export function MigrateDialog({ selected, say, runTask }) {
 
   return (
     <div className="migrate-entry">
-      <Button variant="primary" size="sm" onClick={() => { setPlan(null); setOpen(true) }}>迁移…</Button>
+      <Button variant="primary" size="sm" onClick={() => { planRevision.current++; setPlan(null); setOpen(true) }}>迁移…</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="dev-dialog wide">
           <DialogTitle>迁移 {family} 数据目录</DialogTitle>
           <DialogDescription>把缓存/仓库等数据目录迁到新位置（如外置盘），配置同步指向新路径。</DialogDescription>
           <div className="form">
             <label>目标路径</label>
-            <Input className="pk-mono" value={target} placeholder="/Volumes/Data/npm-cache" onChange={(event) => setTarget(event.target.value)} />
+            <Input className="pk-mono" value={target} placeholder={platform === 'win32' ? 'D:/Data/cache' : '/data/cache'}
+              onChange={(event) => { planRevision.current++; setPlan(null); setTarget(event.target.value) }} />
           </div>
           <div className="dialog-actions left">
             <Button variant="ghost" onClick={() => void buildPlan()} disabled={!target.trim()}>生成方案</Button>

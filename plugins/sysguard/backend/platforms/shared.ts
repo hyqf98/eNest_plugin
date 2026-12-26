@@ -25,17 +25,25 @@ export interface RunResult {
 
 /** 执行过的命令总数。排查性能时用它核对「每帧起了几个进程」 */
 export const runStats = { count: 0 }
+const commands = new AbortController()
+
+/** 宿主关闭本代后端时取消所有采集请求。已派出的慢命令也需要随之退出。 */
+export function stopCommands(): void {
+  commands.abort()
+}
 
 /**
  * 执行一条命令并等它结束。不抛错：失败、超时、非零退出都体现在返回值里，
  * 调用方按 ok 判断，避免每条采集命令都包一层 try。
  */
 export function run(file: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
+  if (commands.signal.aborted) return Promise.resolve({ ok: false, stdout: '', stderr: '', code: null, timedOut: false, elapsedMs: 0 })
   runStats.count++
   const timeoutMs = options.timeoutMs ?? 2_000
   const started = Date.now()
   return new Promise(resolve => {
     execFile(file, args, {
+      signal: commands.signal,
       timeout: timeoutMs,
       killSignal: 'SIGKILL',
       maxBuffer: options.maxBuffer ?? 8 * 1024 * 1024,

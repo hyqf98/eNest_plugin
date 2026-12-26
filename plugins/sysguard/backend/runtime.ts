@@ -215,12 +215,14 @@ export function beginShutdown(): Promise<void> {
       pending.reject(new Error('backend shutdown'))
     }
     pendingHost.clear()
-    postMessage({
-      type: 'shutdown.complete',
-      ok: !failure,
-      ...(failure ? { error: String(failure.reason instanceof Error ? failure.reason.message : failure.reason).slice(0, 4096) } : {}),
-    })
-    setTimeout(() => process.exit(0), 50).unref()
+    try {
+      postMessage({
+        type: 'shutdown.complete',
+        ok: !failure,
+        ...(failure ? { error: String(failure.reason instanceof Error ? failure.reason.message : failure.reason).slice(0, 4096) } : {}),
+      })
+    } catch { /* 主进程可能已关闭消息端口，仍需退出本代后端。 */ }
+    setImmediate(() => process.exit(failure ? 1 : 0))
   })()
   return shutdownPromise
 }

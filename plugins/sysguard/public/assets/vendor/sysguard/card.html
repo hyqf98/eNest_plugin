@@ -15,7 +15,7 @@
       <span id="status">正在采样…</span>
       <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
     </span>
-    <span id="metrics" hidden>
+    <span id="metrics" aria-busy="true">
       <span class="meters">
         <span class="meter cpu">
           <svg viewBox="0 0 44 44" aria-hidden="true">
@@ -26,13 +26,13 @@
             <path id="needle" d="M22 22V10"/>
             <circle cx="22" cy="22" r="2.6" fill="currentColor" stroke="none"/>
           </svg>
-          <span class="reading">处理器<strong id="cpu"></strong></span>
+          <span class="reading">处理器<strong id="cpu">—</strong></span>
         </span>
         <span class="meter memory">
           <span class="sg-water" aria-hidden="true">
             <span class="sg-water__glass"><span id="level" class="sg-water__level"></span></span>
           </span>
-          <span class="reading">内存<strong id="memory"></strong></span>
+          <span class="reading">内存<strong id="memory">—</strong></span>
         </span>
         <span class="meter gpu">
           <svg viewBox="0 0 44 44" aria-hidden="true">
@@ -54,14 +54,14 @@
               <circle id="latest" cx="40" r="2.5" fill="currentColor" stroke="none"/>
             </g>
           </svg>
-          <span class="reading">显卡<strong id="gpu"></strong></span>
+          <span class="reading">显卡<strong id="gpu">—</strong></span>
         </span>
       </span>
       <span class="rates">
         <span class="label disk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 12h18M7 16h.1M12 16h5"/></svg>磁盘</span>
-        <span>读 <b id="read"></b></span><span>写 <b id="write"></b></span>
+        <span>读 <b id="read">—</b></span><span>写 <b id="write">—</b></span>
         <span class="label network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.1"/></svg>网络</span>
-        <span>收 <b id="receive"></b></span><span>发 <b id="send"></b></span>
+        <span>收 <b id="receive">—</b></span><span>发 <b id="send">—</b></span>
       </span>
     </span>
     <span id="error" role="status"></span>

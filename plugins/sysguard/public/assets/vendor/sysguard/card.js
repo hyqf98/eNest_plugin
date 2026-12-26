@@ -64,6 +64,7 @@
   document.addEventListener('visibilitychange', syncMotion)
 
   const offData = tray.onData((_reqId, data) => {
+    field('metrics').removeAttribute('aria-busy')
     field('metrics').hidden = !data
     field('status').textContent = data?.time ? '更新于 ' + data.time : '暂时无法读取'
     animated = Boolean(data?.animate)
@@ -86,7 +87,6 @@
         field(id).textContent = data[id] === '0' ? '0 B/s' : data[id] ?? '—'
       }
     }
-    observer.observe(card)
   })
 
   card.addEventListener('click', async () => {
@@ -108,5 +108,7 @@
     visibility.disconnect()
     document.removeEventListener('visibilitychange', syncMotion)
   }, { once: true })
+  // 先排好仪表和读写行，再填入两帧计数器算出的真值。主题改变时继续同步高度。
+  observer.observe(card)
   tray.ready()
 })()

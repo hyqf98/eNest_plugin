@@ -1,0 +1,64 @@
+/* 概览以本机实例为入口，按窗口宽度排列，详情独占工作区。 */
+#root .workspace { display: flex; flex-direction: column; min-height: 0; }
+#root .workspace > * { flex: 1; min-width: 0; min-height: 0; }
+.environment-overview { overflow-y: auto; padding: 2px 3px 16px; }
+.environment-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.environment-actions .add-env { margin-left: auto; border: 1px solid var(--glass-border); background: var(--glass-surface-1); border-radius: var(--glass-control-radius-sm); }
+.environment-actions svg { width: 16px; height: 16px; }
+.environment-grid { columns: 265px; column-gap: 12px; }
+.environment-grid .family-group { break-inside: avoid; }
+.environment-grid .family-group, .environment-custom {
+  margin: 0 0 12px;
+  padding: 14px;
+  min-width: 0;
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-1);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-soft);
+}
+.environment-grid .family-head, .environment-custom h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 650;
+  font-size: 15px;
+  color: var(--text);
+}
+.environment-grid .family-head .muted { margin-left: auto; font-size: 12px; font-weight: 400; }
+.family-icon { display: grid; place-items: center; width: 34px; height: 34px; background: var(--glass-row-selected); color: var(--glass-accent-ink); border-radius: 10px; }
+.family-icon svg { width: 19px; height: 19px; }
+.environment-grid .family-group[data-installed="false"] { opacity: .72; }
+.environment-grid .env-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin-top: 8px;
+  padding: 10px;
+  min-width: 0;
+  cursor: pointer;
+  background: var(--glass-surface-2);
+}
+.environment-grid .env-row:is(:hover,:focus-visible) { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+.environment-grid .env-name { font-weight: 550; }
+.env-path, .env-version { font: 11.5px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-version { color: var(--glass-accent-ink); max-width: 12ch; }
+.env-path { grid-column: 1 / -1; color: var(--text-2); }
+.environment-custom { margin-top: 14px; }
+.environment-custom .custom-row { display: grid; grid-template-columns: minmax(64px, .4fr) minmax(0, 1fr) auto; }
+.environment-custom .env-path { grid-column: 2; }
+#root .head-title .env-back { white-space: nowrap; }
+@media (max-width: 690px), (max-height: 430px) {
+  .environment-grid { columns: 204px; column-gap: 8px; }
+  .environment-actions { margin-bottom: 8px; }
+  .environment-grid .family-group { padding: 9px; }
+  .environment-grid .family-head { gap: 6px; font-size: 13px; }
+  .family-icon { width: 25px; height: 25px; border-radius: 7px; }
+  .environment-grid .env-row { margin-top: 5px; padding: 6px; }
+  .env-version { max-width: 8ch; }
+  #root .head-title:has(.env-back) :is(.dev-brand-name, .dev-brand-glyph, .dev-brand-sep, .muted) { display: none; }
+}
+

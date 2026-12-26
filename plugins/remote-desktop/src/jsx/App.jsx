@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { logWarn } from '@enest/plugin-kit/log'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { MoreMenu } from '../ui/index.jsx'
+import { MoreMenu, SettingsGear } from '../ui/index.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { createNativeSurfaces } from '@enest/native-surfaces'
 import '../js/novnc-loader.js'
@@ -42,6 +42,7 @@ export function App() {
   const [tick, setTick] = useState(0)
   const [activeId, setActiveId] = useState(null)
   const [hasSessions, setHasSessions] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const [notice, setNotice] = useState(null) // { text, type }
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settings, setSettings] = useState({ viewOnly: false, quality: 'auto' })
@@ -52,7 +53,6 @@ export function App() {
   const sessionsElRef = useRef(null)
   const dialogRef = useRef(null)
   const searchRef = useRef(null)
-  const profileMenuTriggerRef = useRef(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
   const recentRef = useRef([])
@@ -305,6 +305,7 @@ export function App() {
   }, [bump, safely, toast]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const activateSession = useCallback((id) => {
+    setLibraryOpen(false)
     for (const [key, entry] of sessionsRef.current) entry.wrap.classList.toggle('active', key === id)
     setActiveId(id)
   }, [])
@@ -542,6 +543,7 @@ export function App() {
   }
   const treeEmpty = buckets && treeGroups.every((g) => g.items.length === 0)
   const isQuick = mode === 'quick'
+  const showLibrary = !hasSessions || (!isQuick && libraryOpen)
   const newProfile = () => openProfileDialog(null)
   const settingsAction = { key: 'settings', label: '设置', onSelect: () => setSettingsOpen(true) }
   const profileMenu = [
@@ -549,34 +551,33 @@ export function App() {
     isQuick
       ? { key: 'expand', label: '在主窗口展开', onSelect: () => host?.ui?.openInShell?.() }
       : { key: 'export', label: '导出 JSON（密码为空）', onSelect: safely(exportFlow) },
-    'sep',
   ]
   compactSessionActionsRef.current = compactTools ? [
     { key: 'new', label: '新建连接', onSelect: newProfile },
     ...profileMenu,
+    'sep',
     settingsAction,
   ] : []
-  const openSettingsFromProfileMenu = () => {
-    profileMenuTriggerRef.current?.focus({ preventScroll: true })
-    settingsAction.onSelect()
-  }
   const profileTools = (
     <div className="connection-actions">
       <button type="button" className="pk-btn pk-btn-ghost" aria-label="新建连接" title="新建连接" onClick={newProfile}>＋ 新建</button>
-      <MoreMenu ariaLabel="连接更多操作" triggerProps={{ ref: profileMenuTriggerRef }}
-        items={[...profileMenu, { ...settingsAction, onSelect: openSettingsFromProfileMenu }]} />
+      <MoreMenu ariaLabel="连接更多操作" items={profileMenu} />
+      <SettingsGear className="pk-set-inline" onClick={settingsAction.onSelect} />
     </div>
   )
 
   return (
     <div className="app" id="app" data-mode={mode}>
       {!isQuick && hasSessions && <header className="topbar" id="topbar">
+        <button type="button" className="pk-btn library-toggle" aria-pressed={showLibrary} onClick={() => setLibraryOpen(open => !open)}>
+          {showLibrary ? '返回会话' : '连接簿'}
+        </button>
         <nav className="tabs" id="tabs" aria-label="会话">
           {[...sessionsRef.current.values()].map((entry) => {
             const phase = entry.session?.state?.phase || 'connecting'
             return (
-              <div key={entry.id} className={'tab' + (entry.id === activeId ? ' active' : '')}>
-                <button type="button" className="tab-select" aria-pressed={entry.id === activeId} onClick={() => activateSession(entry.id)}>
+              <div key={entry.id} className={'tab' + (!showLibrary && entry.id === activeId ? ' active' : '')}>
+                <button type="button" className="tab-select" aria-pressed={!showLibrary && entry.id === activeId} onClick={() => activateSession(entry.id)}>
                   <span className={`dot ${phase}`}></span>
                   <span className="label">{entry.profile.name}</span>
                   <span className="proto">{entry.profile.protocol.toUpperCase()}</span>
@@ -587,19 +588,19 @@ export function App() {
             )
           })}
         </nav>
-        {!compactTools && profileTools}
+        {!compactTools && !showLibrary && profileTools}
       </header>}
 
-      <div className="workspace" id="workspace">
-        {/* 左侧：资产侧栏（shell 模式） */}
-        <aside className="side" id="side">
+      <div className="workspace" id="workspace" data-library={showLibrary || undefined}>
+        {/* 连接簿只在浏览或选择连接时显示，已开的远程会话继续复用原画布。 */}
+        <section className="side" id="side" aria-label="已保存的连接" hidden={!showLibrary || isQuick}>
           <div className="side-tools">
+            <h2>已保存的连接</h2>
             <input
               id="search" ref={searchRef} type="search" placeholder="搜索连接"
               aria-label="搜索连接资产" title="按名称、主机或标签搜索" data-input-context="editor"
               onInput={safely(async (event) => { await store.setUi({ search: event.target.value }); bump() })}
             />
-            {!isQuick && !hasSessions && profileTools}
           </div>
           <div className="tree" id="tree">
             {!loaded ? <div className="pk-empty-state" role="status">正在读取连接…</div> : treeEmpty ? (
@@ -627,23 +628,16 @@ export function App() {
               {store.state.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
           </div>
-        </aside>
+        </section>
 
         {/* 主区：未连接=欢迎/最近；连接后=会话画布 */}
         <main className="main" id="main">
-          <section className="welcome" id="welcome" hidden={hasSessions}>
-            <div className={!isQuick && recentHidden ? 'hero pk-empty-state' : 'hero'}>
-              {isQuick ? (
-                <div className="quick-connect-head">
-                  <h2>快速连接</h2>
-                  {!hasSessions && profileTools}
-                </div>
-              ) : (
-                <>
-                  {recentHidden && <strong className="pk-empty-title">尚未连接远程桌面</strong>}
-                  <p className="pk-empty-hint hero-hint">{store.state.profiles.length ? '选择连接，或粘贴地址。' : '粘贴地址，或新建连接。'}</p>
-                </>
-              )}
+          <section className="welcome" id="welcome" hidden={!showLibrary}>
+            <div className="hero">
+              <div className="quick-connect-head">
+                <h2>快速连接</h2>
+                {showLibrary && profileTools}
+              </div>
               <div className="quick-uri">
                 <input
                   id="uri-input" type="text" placeholder="粘贴 vnc://host:5901 或 rdp://user@host:3389"
@@ -679,7 +673,7 @@ export function App() {
               </div>
             </div>
           </section>
-          <div className="sessions" id="sessions" ref={sessionsElRef} hidden={!hasSessions}></div>
+          <div className="sessions" id="sessions" ref={sessionsElRef} hidden={showLibrary}></div>
         </main>
       </div>
 
@@ -705,7 +699,7 @@ export function App() {
    行内更多菜单与右键共用连接 / 测试 / 编辑 / 复制地址 / 删除动作。 */
 function GroupBlock({ label, items, groupId, collapsed, onToggle, onItemClick, onItemKeyDown, onItemMenu, menuItems }) {
   return (
-    <>
+    <section className="connection-group">
       <button type="button" className="group-head" aria-expanded={!collapsed} onClick={() => onToggle(groupId)}>
         <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span><span className="group-label" title={label}>{label}</span><span className="count mono">{items.length}</span>
       </button>
@@ -720,11 +714,11 @@ function GroupBlock({ label, items, groupId, collapsed, onToggle, onItemClick, o
           <span className="name" title={p.name}>{p.name}</span>
           {p.tunnel.enabled ? <span className="tunnel" title="经 SSH 隧道">隧道</span> : null}
           <span className="meta mono" title={`${p.host}:${p.port}`}>{p.host}:{p.port}</span>
-          <span className="pk-row-actions">
+          <span className="pk-row-actions" onClick={event => event.stopPropagation()}>
             <MoreMenu buttonClassName="pk-btn-sm" ariaLabel={p.name + ' 的更多操作'} items={menuItems(p)} />
           </span>
         </div>
       ))}
-    </>
+    </section>
   )
 }

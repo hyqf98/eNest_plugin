@@ -1,14 +1,14 @@
 /**
- * Sidebar —— 左栏：新建按钮、固定两项（系统当前、公共）、环境列表。
- * 点一行是「切换查看」，不是「切换生效」。改名和删除在环境行的右键菜单里。
+ * 环境标签栏。切换标签只改变编辑目标，改名和删除也可从当前标签的菜单打开。
  */
 import { useEffect, useRef } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { Button } from '../ui/index.jsx'
+import { Button, MoreMenu } from '../ui/index.jsx'
 import { COMMON_ID, SYSTEM_ID } from '../js/model.js'
 import { isLive } from '../js/fab.js'
 
-export function Sidebar({ environments, selected, switchedTo, busy, onSelect, onCreate, onRename, onDelete }) {
+export function EnvironmentTabs({ environments, selected, switchedTo, busy, onSelect, onCreate, onRename, onDelete }) {
+  const active = environments.find(environment => environment.id === selected)
   const openMenu = (event, environment) => {
     event.preventDefault()
     if (busy) return
@@ -24,11 +24,15 @@ export function Sidebar({ environments, selected, switchedTo, busy, onSelect, on
   return (
     <nav className="hm-list" aria-label="环境列表">
       <div className="hm-list-head">
+        {active && <MoreMenu ariaLabel="当前环境操作" items={[
+          { key: 'rename', label: '改名', disabled: busy, onSelect: () => onRename(active) },
+          { key: 'delete', label: '删除', danger: true, disabled: busy, onSelect: () => onDelete(active) },
+        ]} />}
         <Button size="sm" className="hm-new" disabled={busy} onClick={onCreate}>
           <span dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} /> 新建
         </Button>
       </div>
-      <div className="hm-list-scroll" role="listbox" aria-label="环境">
+      <div className="hm-list-scroll" role="listbox" aria-label="环境" aria-orientation="horizontal">
         <Row disabled={busy} selected={selected === SYSTEM_ID} label="系统当前" onSelect={() => onSelect(SYSTEM_ID)} />
         <Row disabled={busy} selected={selected === COMMON_ID} label="公共" onSelect={() => onSelect(COMMON_ID)} />
         <div className="hm-list-sep" role="separator" />
@@ -43,7 +47,6 @@ export function Sidebar({ environments, selected, switchedTo, busy, onSelect, on
             onContextMenu={event => openMenu(event, environment)}
           />
         ))}
-        {!environments.length && <p className="hm-list-empty">还没有环境，点「新建」加一个</p>}
       </div>
     </nav>
   )
@@ -52,7 +55,7 @@ export function Sidebar({ environments, selected, switchedTo, busy, onSelect, on
 function Row({ selected, disabled, label, live = false, onSelect, onContextMenu }) {
   const button = useRef(null)
   useEffect(() => {
-    if (selected) button.current?.scrollIntoView({ block: 'nearest' })
+    if (selected) button.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [selected])
   return (
     <button
