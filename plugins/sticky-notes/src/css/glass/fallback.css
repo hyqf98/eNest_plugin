@@ -79,3 +79,82 @@ html[data-anim="low"] #app *::after {
 @media (forced-colors: active) {
   html[data-appearance-layout="glass"] .note-row.selected { outline: 1px solid Highlight; outline-offset: -1px; }
 }
+
+@media (max-height: 440px) {
+  html[data-appearance-layout="glass"] .library .library-head,
+  html[data-appearance-layout="glass"] .app .editor-top { height: 42px; padding-block: 4px; }
+  html[data-appearance-layout="glass"] .app .document { padding: 12px 18px; gap: 5px; }
+  html[data-appearance-layout="glass"] .app .document #title { font-size: 19px; }
+  html[data-appearance-layout="glass"] .app .library-tools {
+    padding: 4px 8px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  html[data-appearance-layout="glass"] .app .library-tools > * { flex: none; }
+  html[data-appearance-layout="glass"] .app .tabs { padding: 2px 6px; }
+  html[data-appearance-layout="glass"] .app .color-filter { padding-block: 5px 10px; }
+  html[data-appearance-layout="glass"] .app .note-row { padding-block: 9px; }
+}
+
+/* 便签墙与横向最近笔记共用列表，切换到编辑时按笔记颜色给纸面着色。 */
+#note-library .library-collapse[hidden] { display: none; }
+#app #editor.open { background: linear-gradient(175deg, color-mix(in srgb, var(--sheet-color) 10%, var(--surface)), var(--surface) 34%); }
+#app #editor.open .editor-top { border-top: 3px solid var(--sheet-color); }
+#app .note-row { background: color-mix(in srgb, var(--note-color) 10%, var(--surface)); }
+#app .note-row.selected { background: color-mix(in srgb, var(--note-color) 23%, var(--surface)); border-color: var(--note-color); }
+#app .shelf-title { font-size: 18px; margin-right: 10px; white-space: nowrap; }
+@media (min-width: 581px) {
+  html[data-mode=shell] #app[data-compact=false] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #app[data-compact=false][data-writing=false] #editor { display: none; }
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) { grid-template-rows: auto minmax(0, 1fr); }
+  #app[data-compact=false]:not(.sidebar-collapsed) #note-library {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 12px 16px;
+    border: 0;
+    min-height: 0;
+  }
+  #app[data-compact=false]:not(.sidebar-collapsed) #note-library > :is(.library-head, .library-command, .library-tools, .color-filter) { padding: 0; min-width: 0; border: none; }
+  #app[data-compact=false] #note-library .tabs { padding: 0; justify-content: flex-end; }
+  #app[data-compact=false]:not(.sidebar-collapsed) .library-tools { justify-content: flex-end; flex-wrap: nowrap; }
+  #app[data-compact=false]:not(.sidebar-collapsed) #notes { grid-column: 1 / -1; min-width: 0; align-self: stretch; padding: 8px 2px 4px; }
+  #app[data-compact=false][data-writing=false] #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); align-content: start; gap: 14px; }
+  #app[data-compact=false][data-writing=false] #notes.grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
+  #app[data-writing=false] #notes > .pk-empty-state { grid-column: 1 / -1; }
+  #app[data-writing=false] #notes .note-row { min-height: 134px; padding: 20px; align-items: start; border-radius: 14px; }
+  #app[data-writing=false] #notes .note-title { font-size: 16px; }
+  #app[data-writing=false] #notes.grid .note-excerpt { -webkit-line-clamp: 6; }
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes {
+    display: flex;
+    overflow: auto hidden;
+    gap: 8px;
+    height: 82px;
+    padding-block: 4px;
+    scroll-snap-type: x proximity;
+  }
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes .note-row { flex: 0 0 244px; min-height: 0; padding: 7px 10px 7px 14px; scroll-snap-align: start; }
+  #app[data-compact=false][data-writing=true] #notes .note-excerpt { -webkit-line-clamp: 1; margin-block: 3px; }
+  #app[data-compact=false][data-writing=true] #notes .note-meta { display: none; }
+  #app[data-compact=false] .library-head .search-wrap { max-width: 380px; }
+}
+@media (min-width: 581px) and (max-width: 800px) {
+  #app[data-compact=false]:not(.sidebar-collapsed) #note-library { padding: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #app .shelf-title { display: none; }
+  #app[data-compact=false] #note-library .library-tools { justify-content: start; overflow-x: auto; scrollbar-width: thin; }
+  #app[data-compact=false] #note-library .library-tools > * { flex: none; }
+}
+@media (min-width: 581px) and (max-height: 500px) {
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #note-library { grid-template-rows: auto auto; padding: 6px 10px; gap: 4px; }
+  #app[data-compact=false][data-writing=true] #note-library :is(.color-filter, .library-tools, .note-excerpt) { display: none; }
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes { height: 42px; }
+  #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes .note-row { padding-block: 0; }
+}

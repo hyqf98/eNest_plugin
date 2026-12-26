@@ -60,3 +60,65 @@ html[data-scheme="dark"] body {
 .g-col { border-color: var(--glass-line); }
 .g-col-row:hover { background: var(--glass-row-hover); }
 
+
+/* 底栏的统计数字同时控制筛选，颜色沿用任务条色板。 */
+.gt-app .gantt-foot { gap: 6px; padding: 5px 10px; flex-wrap: nowrap; overflow-x: auto; }
+.gt-app .gt-status-filter {
+  flex: none;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--gt-text-2);
+  background: var(--gt-surface);
+  font: inherit;
+  cursor: pointer;
+}
+.gt-status-filter strong { color: var(--gt-accent); font-variant-numeric: tabular-nums; }
+.gt-status-filter[data-status=overdue] strong { color: var(--gt-c5); }
+.gt-app .gt-status-filter:is(:hover, [aria-pressed=true]) { background: var(--gt-accent-soft); color: var(--gt-accent); }
+.gt-app .gt-gran.is-active { color: var(--gt-accent); background: color-mix(in srgb, var(--gt-accent) 16%, var(--gt-surface)); border-color: transparent; }
+@media (max-width: 760px), (max-height: 440px) {
+  .gt-app > header { flex-wrap: nowrap; padding: 5px 8px; gap: 6px; }
+  .gt-app .gt-plan-title { flex: 1; overflow: hidden; }
+  .gt-app .gt-tools { flex: none; }
+  .gt-app .gt-footer-tips { display: none; }
+  .gt-app .gantt-foot { gap: 4px; padding: 4px 6px; }
+  .gt-app .gt-body { padding-inline: 6px; }
+}
+@media (max-width: 600px) {
+  .gt-app .gt-plan-meta { display: none; }
+  .gt-app .gt-gran { min-width: 28px; padding-inline: 6px; }
+  .gt-app .g-head-left { flex-direction: column; gap: 2px; padding: 3px 5px; }
+  .gt-app .g-task-search { width: 100%; }
+  .gt-app .g-task-search input { padding-block: 2px; }
+  .gt-app .gt-zoom-group { width: 100%; justify-content: space-around; }
+}
+
+/* 工期和状态放在图表上方，时间轴沿窗口底边铺满。 */
+.gt-app > header { position: relative; z-index: 65; }
+.gt-app .gt-plan-title { align-items: center; }
+.gt-plan-progress { width: clamp(60px, 10vw, 140px); height: 7px; border: none; border-radius: 8px; overflow: hidden; }
+.gt-plan-progress::-webkit-progress-bar { background: var(--gt-accent-soft); }
+.gt-plan-progress::-webkit-progress-value { background: var(--gt-accent); border-radius: 8px; }
+.gt-app .gt-body { order: 2; }
+.gt-app .gantt-foot { order: 1; border: 0; gap: 8px; padding: 3px 14px 12px; }
+.gt-plan-time { margin-inline-start: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gt-app .gt-status-filter { padding-inline: 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 7px; }
+.gt-app .gt-status-filter strong { font-size: 15px; }
+.gt-status-filter[data-status=ongoing] strong { color: var(--gt-c1); }
+.gt-status-filter[data-status=todo] strong { color: var(--gt-text-2); }
+.gt-app .gt-status-filter[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--gt-accent); }
+@media (min-width: 901px) {
+  .gt-app > header { padding: 14px 16px; }
+  .gt-app .gt-plan-title h1 { font-size: 19px; max-width: min(28vw, 380px); }
+  .gt-app .gt-plan-title { gap: 14px; }
+}
+@media (max-width: 1150px) { .gt-footer-tips { display: none; } }
+@media (max-width: 800px) {
+  .gt-plan-progress, .gt-plan-time, .gt-plan-meta { display: none; }
+  .gt-app .plan-side-handle { padding-inline: 6px; }
+  .gt-app .gt-plan-title h1 { font-size: 13px; }
+  .gt-app .gt-status-filter { font-size: 11px; padding: 3px 6px; }
+  .gt-app .gt-status-filter strong { font-size: 12px; }
+  .gt-app .gantt-foot { padding: 2px 8px 6px; }
+}

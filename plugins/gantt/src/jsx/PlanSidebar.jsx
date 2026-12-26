@@ -1,9 +1,4 @@
-/**
- * PlanSidebar.jsx —— 左侧计划列表（hover 自动展开）：搜索、切换、右键菜单、新建。
- * 默认收起成 18px 热区竖条，mouseenter 滑出面板、mouseleave 收回；面板浮在
- * 甘特区之上不挤压右侧。用原生事件监听（React 合成 enter/leave 在部分合成
- * 事件链下不触发，原生最稳）。
- */
+/** 计划切换器悬停可预览，点击后固定，Escape 返回计划按钮。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { planStats } from '../js/model.mjs'
 
@@ -65,11 +60,17 @@ export function PlanSidebar({ state, activePlan, api, onExport, askText }) {
   }
 
   return (
-    <aside ref={rootRef} className={`plan-sidebar${pinned || open ? ' is-open' : ''}`}>
+    <aside ref={rootRef} onKeyDown={event => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setPinned(false)
+      setOpen(false)
+      rootRef.current?.querySelector('.plan-side-handle')?.focus()
+    }} className={`plan-sidebar${pinned || open ? ' is-open' : ''}`}>
       <button type="button" className="plan-side-handle"
         aria-expanded={pinned || open} aria-label={pinned ? '收起计划列表' : '展开计划列表'}
         title={pinned ? '收起计划列表' : '展开计划列表（点击固定）'}
-        onClick={() => setPinned(p => !p)}>
+        onClick={() => { setPinned(!pinned); setOpen(false) }}>
         <span className="plan-handle-glyph">▤</span>
         <span className="plan-handle-badge">{state.plans.length}</span>
       </button>

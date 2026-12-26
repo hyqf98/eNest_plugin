@@ -178,7 +178,7 @@ html[data-appearance-layout="glass"] .tabs::-webkit-scrollbar { display: none; }
 
 html[data-appearance-layout="glass"] .tabs button {
   min-height: 28px;
-  padding: 3px 9px;
+  padding: 3px 7px;
   border: 1px solid transparent;
   border-radius: var(--glass-radius-pill);
   color: var(--text-2);

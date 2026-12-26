@@ -123,7 +123,7 @@ export function MindMapCanvas({
       const onScreen = worldToScreen(prev, node.x + node.w / 2, node.y + node.h / 2)
       // 已经在视野里就不动，避免每输入一个字画布都跳。
       const margin = 40
-      if (onScreen.x > margin && onScreen.x < size.w - margin && onScreen.y > margin && onScreen.y < size.h - margin) return prev
+      if (!focusId.center && onScreen.x > margin && onScreen.x < size.w - margin && onScreen.y > margin && onScreen.y < size.h - margin) return prev
       return centerOn(prev, { x: node.x + node.w / 2, y: node.y + node.h / 2 }, size.w, size.h)
     })
   }, [focusId, size.w, size.h, scene])

@@ -24,11 +24,11 @@ export function SettingsFab({ onClick }) {
 export function SettingsDialog({ open, onOpenChange, settings, setSettings, desktopEnabled, desktopPending, desktopStatus, desktopAvailable, onDesktopChange }) {
   return (
     <SettingsFrame open={open} onClose={() => onOpenChange(false)} title="画板设置" status={desktopStatus?.error ? { error: true, message: desktopStatus.error } : undefined}>
-      <SettingsGroup title="桌面组件">
+      {desktopAvailable && <SettingsGroup title="桌面组件">
         <SettingsRow label="桌面浮动工具" note={desktopPending ? '正在切换…' : undefined}>
-            <Switch aria-label="桌面浮动工具" checked={desktopEnabled} disabled={!desktopAvailable || desktopPending} onCheckedChange={onDesktopChange} />
+            <Switch aria-label="桌面浮动工具" checked={desktopEnabled} disabled={desktopPending} onCheckedChange={onDesktopChange} />
         </SettingsRow>
-      </SettingsGroup>
+      </SettingsGroup>}
       <SettingsGroup title="纸面与画笔">
         <SettingsRow label="纸感主题">
           <div className="db-theme-grid" role="radiogroup" aria-label="纸感主题">

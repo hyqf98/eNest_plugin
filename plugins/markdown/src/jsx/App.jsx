@@ -132,6 +132,13 @@ export function App() {
     return pending
   }, [storeScratch, syncDirty])
 
+  // 从桌面缩到紧凑窗口时先让出正文空间，用户仍可点状态栏展开。
+  useEffect(() => {
+    const small = matchMedia('(max-width: 619px)')
+    const collapse = () => { if (small.matches) setSidebarOpen(false) }
+    small.addEventListener('change', collapse)
+    return () => small.removeEventListener('change', collapse)
+  }, [])
   const toggleSidebar = () => setSidebarOpen(open => !open)
 
   const syncHeading = useCallback(position => {
@@ -602,7 +609,8 @@ export function App() {
       }
       // 恢复最近文件
       try {
-        const { list } = await call('recent.list')
+        const recent = await call('recent.list')
+        const list = Array.isArray(recent?.list) ? recent.list.filter(file => typeof file?.path === 'string') : []
         if (alive && list.length) {
           setRecentFiles(current => [...current, ...list.filter(item => !current.some(file => file.path === item.path))].slice(0, 30))
         }
@@ -760,7 +768,7 @@ export function App() {
         </div>
       )}
       {docDialog && <DocumentDialog dialog={docDialog} choose={documents.resolveDialog} viewRef={viewRef} />}
-      <div className="md-body" inert={docDialog ? '' : undefined}>
+      <div className="md-body" data-section={sidebarTab} inert={docDialog ? '' : undefined}>
         <SidebarFrame
           open={sidebarOpen}
           toggle={toggleSidebar}
@@ -794,6 +802,10 @@ export function App() {
           <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(docPath && saveState === 'saved' ? 'check' : saveState === 'error' ? 'warn' : 'save') }} />
           {saveLabel}
         </button>
+        <span className="md-grow" />
+        {activeHeading != null && <button type="button" className="md-location" title="回到当前章节标题" onClick={() => jumpTo(activeHeading)}>
+          {outline.find(heading => heading.from === activeHeading)?.text}
+        </button>}
         <span className="md-grow" />
         <span className="md-stats" title={counts} aria-label={counts}>{stats.words} 字<span> · {stats.lines} 行</span></span>
         <EditorActions viewRef={viewRef} newDoc={newDoc} openWithPicker={documents.pick} doSave={documents.save} saveAs={documents.saveAs}

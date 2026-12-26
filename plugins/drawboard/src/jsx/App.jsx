@@ -34,6 +34,7 @@ export function App() {
   const fileInputRef = useRef(null)
   const binderRef = useRef(null)
   const stageRef = useRef(null)
+  const fittedView = useRef(null)
   const lastPointerRef = useRef(null)
 
   const [ready, setReady] = useState(false)
@@ -736,11 +737,30 @@ export function App() {
     const bounds = stageRef.current?.getBoundingClientRect()
     if (bounds) setVp(prev => zoomAt(prev, bounds.width / 2, bounds.height / 2, factor))
   }
-  const focusContent = () => {
+  // 预留左侧浮动工具栏的空间，窄窗也能完整展示选区。
+  const focusContent = useCallback((selectedOnly = false) => {
     const bounds = stageRef.current?.getBoundingClientRect()
-    const bbox = contentBBox(objectsRef.current.filter(object => object.kind !== 'erase'), 24)
-    if (bbox && bounds) setVp(prev => fitToContent(prev, bbox, bounds.width, bounds.height))
-  }
+    if (!bounds?.width || !bounds.height) return
+    const objects = objectsRef.current.filter(object => object.kind !== 'erase' && (!selectedOnly || selectionRef.current.includes(object.id)))
+    const bbox = contentBBox(objects, 24)
+    if (!bbox) return
+    const left = (stageRef.current.querySelector('.db-tool-dock')?.offsetWidth ?? 0) + 14
+    const next = fitToContent(vpRef.current, bbox, bounds.width - left, bounds.height, { padding: Math.min(44, bounds.height * .08) })
+    const viewport = { ...next, x: next.x + left }
+    fittedView.current = { viewport, selectedOnly }
+    setVp(viewport)
+  }, [])
+
+  // 切换窗口大小后延续用户上次选择的适配模式。手动缩放、平移或换草稿后退出。
+  useEffect(() => {
+    if (!ready || !presented) return
+    const resize = () => {
+      const fit = fittedView.current
+      if (fit?.viewport === vpRef.current) focusContent(fit.selectedOnly)
+    }
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [ready, presented, focusContent])
 
   /* ---------- 演示内容（市场截图场景注入，日常不触发） ---------- */
 
@@ -772,15 +792,10 @@ export function App() {
       objectsRef.current.push({ id: uid(), kind: 'text', x: -270, y: 210, text: '滚轮缩放 · 空格平移 · 右键换工具', size: 18, color: theme.ink })
       notifyObjects()
       syncDraftDoc()
-      // 视口对准内容：初始视口原点在屏幕左上角，把内容平移到画面中央
-      const el = document.querySelector('.db-stage')
-      if (el) {
-        const r = el.getBoundingClientRect()
-        setVp((prev) => ({ ...prev, x: r.width / 2 - 40, y: r.height / 2 - 30 }))
-      }
+      focusContent()
     }
     return () => { delete window.__drawboardDemo }
-  }, [ready, theme, notifyObjects, syncDraftDoc])
+  }, [ready, theme, notifyObjects, syncDraftDoc, focusContent])
 
   if (!presented) return null
   if (loadError) return <div className="db-app db-loading" role="alert">草稿读取失败，未改动原数据。请重新打开画板。{loadError}</div>
@@ -862,9 +877,10 @@ export function App() {
       <div className="db-status">
         <span>{objectsRef.current.filter((o) => o.kind !== 'erase').length} 项 · 已选 {selection.length}{tool === 'eraser-partial' ? ' · 局部橡皮' : ''}</span>
         <span className="db-status-zoom">
+          {selection.length > 0 && <button type="button" className="db-zoom-btn db-fit-selection" onClick={() => focusContent(true)}>聚焦选区</button>}
           <button type="button" className="db-zoom-btn" aria-label="缩小" onClick={() => zoomBy(1 / ZOOM_STEP)}>−</button>
           <button type="button" className="db-zoom-btn db-zoom-value" title="适配全部内容"
-            aria-label={`适配全部内容，当前缩放 ${Math.round(vp.zoom * 100)}%`} onClick={focusContent}>
+            aria-label={`适配全部内容，当前缩放 ${Math.round(vp.zoom * 100)}%`} onClick={() => focusContent()}>
             {Math.round(vp.zoom * 100)}%<span className="db-zoom-fit-icon" aria-hidden="true">⤢</span>
           </button>
           <button type="button" className="db-zoom-btn" aria-label="放大" onClick={() => zoomBy(ZOOM_STEP)}>+</button>

@@ -47,15 +47,26 @@
   color: var(--text-2);
 }
 .md-sidebar :is(.md-sidebar-tabs button, .md-outline-item, .md-tree-dir, .md-tree-file, .md-recent-item, .md-open-file, .md-asset-card):hover { background: var(--md-hover); }
-.md-sidebar .md-sidebar-tabs [aria-selected='true'] { color: var(--accent); font-weight: 600; }
-.md-sidebar-tabs [aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  bottom: calc(-1 * var(--md-inset) - 1px);
-  width: var(--pk-control-size);
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
+.md-sidebar .md-sidebar-tabs [aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  border-radius: 8px;
+}
+.md-sidebar .md-outline-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 4px 0 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.md-sidebar .md-outline-toggle button { flex: none; }
+@media (max-height: 440px) {
+  .md-sidebar .md-sidebar-tabs { padding-block: 5px; }
+  .md-sidebar .md-outline-empty { padding-block: 8px; }
+  .md-sidebar .md-sidebar-panel { padding-block: 5px; }
 }
 .md-sidebar-panel {
   flex: 1;
@@ -188,3 +199,59 @@ body.md-sidebar-resizing * { cursor: col-resize !important; }
 @media (forced-colors: active) { .md-outline-search:focus-within { outline: 2px solid Highlight; } }
 @media print { .md-sidebar-docked, .md-sidebar-handle, .md-sidebar-peek { display: none !important; } }
 html.md-printing :is(.md-sidebar-docked, .md-sidebar-handle, .md-sidebar-peek) { display: none !important; }
+
+/* 写作时把大纲排成可滚动的章节带。文件和资源页继续使用可拖宽的面板。 */
+.md-app .md-location {
+  max-width: 30%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: var(--md-selected);
+  color: var(--accent);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+@media (max-width: 680px) { .md-app .md-location { display: none; } }
+@media screen and (min-width: 620px) {
+  .md-app[data-sidebar=open] .md-body[data-section=outline] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 9px;
+  }
+  .md-body[data-section=outline] .md-sidebar-docked { flex: none; }
+  .md-body[data-section=outline] .md-sidebar-handle { display: none; }
+  .md-sidebar-docked .md-sidebar[data-tab=outline] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 5px 10px;
+    gap: 10px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .md-sidebar-docked .md-sidebar[data-tab=outline] .md-sidebar-tabs {
+    padding: 0 10px 0 0;
+    border: 0;
+    border-right: 1px solid var(--line);
+  }
+  .md-sidebar-docked .md-sidebar[data-tab=outline] .md-sidebar-tabs button { padding-inline: 10px; }
+  .md-sidebar-docked .md-outline { display: flex; align-items: center; gap: 10px; padding: 0; min-width: 0; }
+  .md-sidebar-docked .md-outline-search { width: clamp(105px, 13vw, 180px); flex: none; margin: 0; }
+  .md-sidebar-docked .md-outline-toggle { order: 2; margin: 0; flex: none; }
+  .md-sidebar-docked .md-outline-empty { padding: 0; display: flex; gap: 10px; align-items: center; }
+  .md-sidebar-docked .md-outline [role=tree] { display: flex; flex: 1; gap: 5px; overflow-x: auto; scrollbar-width: thin; }
+  .md-sidebar-docked .md-outline .md-outline-item { flex: none; padding-inline: 6px; max-width: 210px; }
+  .md-sidebar-docked .md-outline .md-outline-item:not(.md-outline-l1)::before { content: '›'; margin-right: 6px; color: var(--text-2); }
+  .md-sidebar-docked .md-outline .md-outline-fold-space { display: none; }
+  .md-body[data-section=outline] .md-editor-pane { min-height: 0; border-radius: 14px; }
+  .md-body[data-section=outline] .md-editor-host .cm-scroller { padding-inline: max(16px, (100% - 840px) / 2); }
+}
+@media (min-width: 620px) and (max-width: 860px) {
+  .md-sidebar-docked .md-outline-toggle > span { display: none; }
+  .md-sidebar-docked .md-sidebar[data-tab=outline] .md-sidebar-tabs button { padding-inline: 6px; }
+}

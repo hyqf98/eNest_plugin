@@ -158,7 +158,7 @@ export function App() {
   const libraryBindingRef = useRef(null)
   const quick = mode === 'quick'
   const compact = quick || narrow
-  const libraryCollapsed = compact ? editorOpen && !libraryPinned : sidebarCollapsed
+  const libraryCollapsed = compact ? editorOpen && !libraryPinned : sidebarCollapsed && editorOpen
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 580px)')
@@ -260,9 +260,13 @@ export function App() {
     setEditorOpen(true)
   }, [])
 
-  const create = useCallback((text = '', titleText = '') => {
+  const create = useCallback((text = '', titleText = '', source = null) => {
     if (!readyRef.current) return
-    const n = normalize({ id: uid(), text, title: titleText, color: kitRef.current.settings.defaultColor })
+    const n = normalize({
+      id: uid(), text, title: titleText,
+      color: source?.color ?? kitRef.current.settings.defaultColor,
+      tags: source?.tags,
+    })
     notesRef.current = [n, ...notesRef.current]
     setNotes(notesRef.current)
     setFilter('all')
@@ -342,7 +346,8 @@ export function App() {
     libraryBindingRef.current?.hide()
     if (compact) setLibraryPinned(libraryCollapsed)
     else {
-      const next = !sidebarCollapsed
+      if (!editorOpen && selected) open(selected)
+      const next = !libraryCollapsed
       setSidebarCollapsed(next)
       void kitRef.current?.save('notes.view.v1', { sidebarCollapsed: next }).catch((e) => kitRef.current?.toast(e.message, 'error'))
     }
@@ -564,7 +569,8 @@ export function App() {
     }
   }
 
-  const closeQuickEditor = () => {
+  const returnToLibrary = () => {
+    setLibraryPinned(false)
     setEditorOpen(false)
     requestAnimationFrame(() => {
       const row = libraryRef.current?.querySelector(`[data-id="${CSS.escape(selectedRef.current)}"]`)
@@ -609,6 +615,7 @@ export function App() {
   const noteMenu = current
     ? [
         ...(compact ? [{ key: 'pin', label: current.pinned ? '取消置顶' : '置顶', onSelect: togglePin }, { sep: true }] : []),
+        { key: 'duplicate', label: '创建副本', onSelect: () => create(current.text, (current.title || '未命名').slice(0, 195) + ' 副本', current) },
         { key: 'export-md', label: '导出 .md', onSelect: () => exportNote(current, 'md') },
         { key: 'export-txt', label: '导出 .txt', onSelect: () => exportNote(current, 'txt') },
         { sep: true },
@@ -629,7 +636,7 @@ export function App() {
 
   return (
     <div className={`app${grid ? ' grid-layout' : ''}${libraryCollapsed ? ' sidebar-collapsed' : ''}`} id="app"
-      data-compact={compact ? 'true' : 'false'} data-library-pinned={libraryPinned ? 'true' : 'false'}>
+      data-writing={editorOpen && !!current} data-compact={compact ? 'true' : 'false'} data-library-pinned={libraryPinned ? 'true' : 'false'}>
       <button ref={libraryToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm library-toggle" hidden={quick || !libraryCollapsed}
         aria-label={libraryCollapsed ? '展开笔记列表' : '收起笔记列表'} aria-controls="note-library"
         aria-expanded={!libraryCollapsed || libraryPeek} title={libraryCollapsed ? '展开笔记列表' : '收起笔记列表'}
@@ -638,7 +645,8 @@ export function App() {
       </button>
       <section className="library" id="note-library" ref={libraryRef} aria-label="笔记导航">
         <header className="shell-only library-head">
-          <button type="button" className="pk-btn pk-btn-ghost library-collapse" aria-label="收起笔记列表" title="收起笔记列表"
+          {!compact && !editorOpen && <strong className="shelf-title">我的笔记</strong>}
+          <button type="button" hidden={!editorOpen} className="pk-btn pk-btn-ghost library-collapse" aria-label="收起笔记列表" title="收起笔记列表"
             onClick={toggleLibrary}>
             <span aria-hidden="true" dangerouslySetInnerHTML={glyph('sidebar', 16)} />
           </button>
@@ -759,19 +767,19 @@ export function App() {
           )}
         </div>
       </section>
-      <section className={`editor${editorOpen ? ' open' : ''}`} id="editor">
+      <section className={`editor${editorOpen ? ' open' : ''}`} id="editor" style={{ '--sheet-color': current?.color }}>
         {!current ? (
           <div className="pk-empty-state" id="editor-empty">
             <span className="empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={glyph('edit', 26)} />
             <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : ready ? '尚未选择笔记' : '正在读取笔记…'}</strong>
             {ready && !loadError && <p className="pk-empty-hint">{rows.length ? '从左侧选一条，或新建一条。' : '新建一条笔记开始记录。'}</p>}
             {ready && !loadError && !quick && <Button className="empty-action" onClick={() => create()}>新建笔记</Button>}
-            {quick && <Button variant="ghost" onClick={closeQuickEditor}>返回列表</Button>}
+            {quick && <Button variant="ghost" onClick={returnToLibrary}>返回列表</Button>}
           </div>
         ) : (
           <>
             <div className="editor-top">
-              {quick && <Button variant="ghost" onClick={closeQuickEditor}>返回列表</Button>}
+              <Button className="return-to-notes" variant="ghost" onClick={returnToLibrary}>返回列表</Button>
               <DropdownMenu open={colorMenuOpen} onOpenChange={setColorMenuOpen}>
                 <DropdownMenuTrigger asChild>
                   <button type="button" className="pk-btn pk-btn-ghost color-trigger" aria-label="切换便签颜色" title="切换便签颜色"

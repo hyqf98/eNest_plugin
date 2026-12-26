@@ -153,11 +153,30 @@ function iconsPage() {
 
 function colorPage() {
   const grid = h('div', { class: 'sk-swatches' })
+  const feedback = h('div', { class: 'sk-copy-feedback', role: 'status' })
+  const clipboard = (window.enest || window.zapi)?.clipboard
   const values = THEME_TOKENS.map(([token, label]) => {
     const code = h('code')
-    grid.append(h('div', { class: 'sk-swatch' }, h('i', { style: { backgroundColor: 'var(' + token + ')' } }), label, code))
+    const swatch = h(clipboard?.writeText ? 'button' : 'div', { class: 'sk-swatch' },
+      h('i', { style: { backgroundColor: 'var(' + token + ')' } }), label, code)
+    if (clipboard?.writeText) {
+      swatch.type = 'button'
+      swatch.title = '复制' + label + '色值'
+      swatch.addEventListener('click', async () => {
+        const color = code.textContent
+        if (!color) return
+        try {
+          await clipboard.writeText(color)
+          setText(feedback, '已复制' + label + ' ' + color)
+        } catch {
+          setText(feedback, '复制失败，请选中色值后手动复制')
+        }
+      })
+    }
+    grid.append(swatch)
     return { token, code }
   })
+  grid.append(feedback)
   return {
     grid,
     sync(tokens) {

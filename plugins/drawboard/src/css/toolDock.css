@@ -92,3 +92,8 @@
     scale: none !important;
   }
 }
+
+/* 图标按钮独立于文字按钮内边距，避免共享按钮规则挤掉画笔图标。 */
+#root .db-app .pk-btn.db-tool-button { padding: 0; display: grid; place-items: center; }
+#root .db-tool-button svg { width: 18px; height: 18px; min-width: 18px; flex: none; }
+#root .db-history .db-tool-button svg { width: 16px; height: 16px; min-width: 16px; }

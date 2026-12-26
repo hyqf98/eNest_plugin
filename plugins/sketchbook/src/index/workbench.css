@@ -18,7 +18,7 @@
 .sk-work-inner {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(224px, 28vw, 276px) minmax(0, 1fr);
+  grid-template-columns: clamp(192px, 22vw, 254px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   width: min(1080px, 100%);
   height: min(760px, 100%);
@@ -135,7 +135,7 @@
   padding: clamp(16px, 4vh, 32px) 0 8px;
 }
 .sk-index button { color: var(--sk-ink-soft); font-size: 16px; }
-.sk-index button::after { background: var(--sk-honey); }
+.sk-index { gap: clamp(4px, 1vw, 12px); }
 .sk-work-scroll { padding: 0 var(--gutter); }
 .sk-work-scroll > section { padding-block: 20px 24px; }
 .sk-work-scroll > section:focus-visible { outline-offset: -2px; }
@@ -247,7 +247,11 @@
 .sk-icon-cell svg { width: var(--icon-size); height: var(--icon-size); color: var(--sk-ink); }
 .sk-icon-cell:hover svg { color: var(--sk-marker); }
 .sk-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(102px, 1fr)); gap: 18px 14px; }
-.sk-swatch { display: grid; gap: 2px; font-size: 13px; }
+.sk-swatch { display: grid; gap: 2px; padding: 5px; text-align: left; font-size: 13px; color: var(--sk-ink); background: transparent; border: 0; border-radius: 10px; }
+button.sk-swatch { cursor: pointer; }
+button.sk-swatch:hover { background: var(--sk-paper-shade); }
+.sk-swatch code { overflow-wrap: anywhere; font-size: 12px; }
+.sk-copy-feedback { grid-column: 1 / -1; color: var(--sk-marker); font-size: 12px; }
 .sk-swatch:first-child { grid-column: 1 / -1; }
 .sk-swatch i {
   height: 52px;
@@ -310,3 +314,15 @@
   .sk-work-desks label { transition: none; }
 }
 :root[data-anim='low'] .sk-work-desks label { transition: none; }
+
+/* 小窗收短纸张顶部的留白，便签操作和色板保持可滚动。 */
+@media (max-height: 440px) {
+  .sk-work-inner { --gutter: 12px; }
+  .sk-work-rail { padding: 5px 10px; gap: 3px; }
+  .sk-index { padding-top: 4px; }
+  .sk-index button { padding-block: 4px; }
+  .sk-work-scroll > section { padding-block: 10px; }
+  .sk-note-bar, .sk-note-tools { padding-block: 5px; }
+  .sk-work-desks { min-width: 0; overflow-x: auto; }
+  .sk-work-desks > * { flex: none; }
+}

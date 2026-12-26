@@ -16,7 +16,7 @@ import { InspectorPanel } from './InspectorPanel.jsx'
 import { ExportDialog, ImportDialog, MapSwitchDialog, ConfirmDialog } from './Dialogs.jsx'
 import { SearchBar } from './SearchBar.jsx'
 import { NodeEditor } from './NodeEditor.jsx'
-import { MindmapIcon, OutlineIcon, ExportIcon, ImportIcon } from './icons.jsx'
+import { MindmapIcon, OutlineIcon, ExportIcon, ImportIcon, SearchIcon } from './icons.jsx'
 import { buildScene, sceneStats } from '../js/scene.mjs'
 import { DEFAULT_TOPIC_TEXT, findNode, findPath } from '../js/model.mjs'
 import { createStore } from '../js/store.mjs'
@@ -76,6 +76,24 @@ export function App() {
   const [doc, setDoc] = useState(null)
   const [maps, setMaps] = useState([])
   const [selectedId, setSelectedId] = useState(null)
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 600px)').matches)
+  const [detailId, setDetailId] = useState(null)
+  const [outlineOpen, setOutlineOpen] = useState(false)
+  useEffect(() => {
+    const dismissPanel = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.target.closest('input, textarea, [role=dialog]')) return
+      if (detailId) setDetailId(null)
+      else setOutlineOpen(false)
+    }
+    document.addEventListener('keydown', dismissPanel)
+    return () => document.removeEventListener('keydown', dismissPanel)
+  }, [detailId])
+  useEffect(() => {
+    const media = matchMedia('(max-width: 600px)')
+    const onResize = () => { setNarrow(media.matches); setDetailId(null) }
+    media.addEventListener('change', onResize)
+    return () => media.removeEventListener('change', onResize)
+  }, [])
   const [editingId, setEditingId] = useState(null)
   const [dialog, setDialog] = useState(null) // null | 'export' | 'import' | 'maps'
   const [prompt, setPrompt] = useState(null) // { title, defaultValue, resolve }
@@ -231,20 +249,30 @@ export function App() {
   }, [ready, doc, selectedId, editingId, store, addChild, addSibling, remove, toggleFold, undo, redo])
 
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
-  const showInspector = prefs.value.showInspector && Boolean(selectedNode)
+  // 大纲和详情需要时浮在画布上，切换节点不会自动挤压画布或重置缩放。
+  const showInspector = prefs.value.showInspector && Boolean(selectedNode) && detailId === selectedId
+  const showOutline = prefs.value.showOutline && outlineOpen
 
   if (!ready || !doc || !scene) {
     return <div className="mm-app mm-app-loading"><div className="pk-empty-state" role="status">{ready ? '' : '正在读取导图…'}</div></div>
   }
 
   return (
-    <div className={`mm-app${prefs.value.showOutline ? '' : ' no-outline'}${showInspector ? '' : ' no-inspector'}`}>
+    <div className={`mm-app${showOutline ? '' : ' no-outline'}${showInspector ? '' : ' no-inspector'}`}>
       <header className="mm-topbar">
         <button type="button" className="mm-map-switch" onClick={() => setDialog('maps')} aria-label="切换导图">
           <span className="mm-map-switch-name">{doc.name}</span>
           <span className="mm-map-switch-count">{stats.visible} 项</span>
         </button>
+        {prefs.value.showOutline && (
+          <Button size="sm" variant="ghost" className="mm-outline-trigger" aria-expanded={showOutline} aria-label="主题目录" title="主题目录" onClick={() => {
+            setOutlineOpen(open => !open)
+            if (narrow) setDetailId(null)
+          }}><OutlineIcon size={15} /><span>目录</span></Button>
+        )}
         <span className="mm-topbar-spacer" />
+        {!search.open && <Button size="sm" variant="ghost" className="mm-search-trigger" title="查找主题" aria-label="查找主题"
+          onClick={() => setSearch(prev => ({ ...prev, open: true }))}><SearchIcon size={15} /></Button>}
         <SearchBar
           open={search.open}
           query={search.query}
@@ -254,7 +282,7 @@ export function App() {
           onClose={() => setSearch({ open: false, query: '', ids: [], index: 0 })}
           onStep={delta => stepSearch(delta)}
         />
-        <div className="mm-topbar-group">
+        <div className="mm-topbar-group mm-layout-controls">
           {LAYOUTS.map(([value, label, Icon]) => (
             <Button key={value} size="sm" variant={doc.layout === value ? 'primary' : 'ghost'} pressed={doc.layout === value} onClick={() => sync(store.setLayout(doc.id, value))} aria-label={`${label}布局`} title={`${label}布局`}><Icon size={14} /> {label}</Button>
           ))}
@@ -267,7 +295,11 @@ export function App() {
         </div>
       </header>
       <div className="mm-body">
-        {prefs.value.showOutline && <OutlinePanel root={doc.root} selectedId={selectedId} colorOf={id => branchColors.get(id) || theme.accent} onSelect={id => { setSelectedId(id); setFocus({ id, nonce: Date.now() }) }} onToggleFold={toggleFold} onEdit={setEditingId} />}
+        {showOutline && <OutlinePanel root={doc.root} selectedId={selectedId} colorOf={id => branchColors.get(id) || theme.accent} onSelect={id => {
+          setSelectedId(id)
+          setFocus({ id, nonce: Date.now(), center: true })
+          if (narrow) setOutlineOpen(false)
+        }} onToggleFold={toggleFold} onEdit={setEditingId} />}
         <MindMapCanvas
           scene={scene}
           theme={theme}
@@ -300,7 +332,7 @@ export function App() {
             color={colorOfSelected}
             depth={selectedDepth}
             onChange={(id, patch) => sync(store.updateNode(id, patch))}
-            onClose={() => prefs.setPreference('showInspector', false)}
+            onClose={() => setDetailId(null)}
           />
         )}
       </div>
@@ -308,6 +340,13 @@ export function App() {
         <span>{stats.total} 个主题</span>
         <span>最深 {stats.maxDepth} 层</span>
         <span className="mm-statusbar-spacer" />
+        {selectedNode && <button type="button" className="mm-locate" onClick={() => setFocus({ id: selectedId, nonce: Date.now(), center: true })}>定位选中主题</button>}
+        {selectedNode && prefs.value.showInspector && (
+          <button type="button" className="mm-locate" aria-pressed={showInspector} onClick={() => {
+            setDetailId(showInspector ? null : selectedId)
+            if (narrow) setOutlineOpen(false)
+          }}>主题详情</button>
+        )}
         {prefs.value.showTips && <span className="mm-statusbar-hint">{shortcutHints(isMac).slice(0, 5).map(([keys, label]) => <span key={keys}><kbd>{keys}</kbd> {label}</span>)}</span>}
       </footer>
 
@@ -341,7 +380,7 @@ export function App() {
       )}
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="思维导图设置" status={prefs.status}>
         <SettingsGroup title="界面">
-          <SettingsSwitch label="显示大纲面板" note="在左侧按缩进列出全部可见主题。" checked={prefs.value.showOutline} disabled={!prefs.ready} onChange={value => prefs.setPreference('showOutline', value)} />
+          <SettingsSwitch label="显示大纲面板" note="从工具栏打开目录，可以定位和折叠主题。" checked={prefs.value.showOutline} disabled={!prefs.ready} onChange={value => prefs.setPreference('showOutline', value)} />
           <SettingsSwitch label="显示详情面板" note="选中主题后在右侧编辑备注、链接、优先级与标签。" checked={prefs.value.showInspector} disabled={!prefs.ready} onChange={value => prefs.setPreference('showInspector', value)} />
           <SettingsSwitch label="显示快捷键提示" note="在底部状态栏显示常用快捷键。" checked={prefs.value.showTips} disabled={!prefs.ready} onChange={value => prefs.setPreference('showTips', value)} />
         </SettingsGroup>

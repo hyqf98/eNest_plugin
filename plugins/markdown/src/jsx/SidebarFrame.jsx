@@ -3,7 +3,7 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import { Sidebar } from './Sidebar.jsx'
 
 const widthKey = 'md.sidebarWidth'
-const defaultWidth = 232
+const defaultWidth = 210
 const minWidth = 180
 const maxWidth = 480
 

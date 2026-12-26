@@ -142,3 +142,63 @@ html[data-scheme="dark"] body {
   box-shadow: var(--glass-shadow);
   text-align: center;
 }
+
+/* 窗口宽度优先留给画布。窄窗搜索时临时借用工具栏整行。 */
+.mm-app { --outline-w: clamp(152px, 20vw, 226px); --statusbar-h: var(--glass-status-h); }
+.mm-layout-controls { gap: 2px; padding: 3px; border-radius: 10px; background: var(--glass-surface-2); }
+.mm-layout-controls .pk-btn[aria-pressed=true], .mm-layout-controls .pk-btn-primary {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--glass-accent-ink);
+  border-color: transparent;
+}
+.mm-statusbar .mm-locate { flex: none; background: transparent; border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--glass-accent-ink); }
+.mm-statusbar .mm-locate[aria-pressed=true] { background: var(--glass-row-selected); }
+.mm-statusbar .mm-locate:hover { background: var(--glass-row-selected); }
+@media (max-width: 900px) {
+  .mm-app .mm-statusbar-hint { display: none; }
+  .mm-topbar:has(.mm-search) > :not(.mm-search) { display: none; }
+  .mm-topbar .mm-search, .mm-topbar .mm-search input { flex: 1; min-width: 0; }
+}
+@media (max-width: 600px) {
+  .mm-map-switch-count, .mm-topbar-sep, .mm-outline-trigger span { display: none; }
+  .mm-app .mm-topbar { gap: 5px; padding-inline: 6px; }
+  .mm-topbar .mm-map-switch { padding-inline: 7px; }
+  .mm-topbar .pk-btn { padding-inline: 6px; }
+  .mm-app .mm-statusbar { padding-right: 46px; }
+}
+@media (max-height: 440px) {
+  #root:has(.mm-app) { padding: 6px; }
+  .mm-app { --topbar-h: 42px; --statusbar-h: 26px; gap: 5px; }
+  .mm-app .mm-topbar { min-height: 0; padding-block: 3px; }
+  .mm-app .mm-statusbar { min-height: 0; padding-block: 2px; }
+  .mm-app .mm-inspector, .mm-app .mm-outline { padding: 8px; }
+}
+
+/* 整块导图画布下方保留缩放工具，目录与属性从画布两侧浮出。 */
+#root .mm-app > .mm-body { position: relative; grid-template-columns: minmax(0, 1fr); }
+#root .mm-body .mm-canvas {
+  grid-area: 1 / 1;
+  background-color: var(--glass-surface-1);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 11%, transparent) .85px, transparent 1px);
+  background-size: 20px 20px;
+}
+#root .mm-body :is(.mm-outline, .mm-inspector) {
+  display: flex;
+  position: absolute;
+  z-index: 7;
+  top: 12px;
+  max-height: calc(100% - 24px);
+  width: min(260px, 72%);
+  background: var(--surface, var(--wash));
+  box-shadow: var(--glass-shadow);
+  border-radius: 14px;
+  overflow: hidden;
+}
+#root .mm-body .mm-outline { left: 12px; }
+#root .mm-body .mm-inspector { right: 12px; width: min(292px, 75%); }
+#root .mm-outline-trigger[aria-expanded=true] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root .mm-app .mm-topbar { width: fit-content; max-width: 100%; margin-inline: auto; border-radius: 16px; }
+@media (max-width: 760px) {
+  #root .mm-app .mm-topbar { width: 100%; }
+  #root .mm-app .mm-map-switch { min-width: 48px; }
+}

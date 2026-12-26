@@ -22,7 +22,7 @@
 .md-app.md-settings { display: grid; }
 .md-grow { flex: 1; }
 .md-body {
-  --md-dock-width: clamp(180px, var(--md-sidebar-width, 232px), min(480px, 100% - 300px));
+  --md-dock-width: clamp(180px, var(--md-sidebar-width, 210px), min(480px, 100% - 300px));
   position: relative;
   flex: 1;
   display: flex;

@@ -44,6 +44,7 @@ export function App() {
 
   const [ready, setReady] = useState(false)
   const [state, setState] = useState(null)
+  const [statusFilter, setStatusFilter] = useState('')
   const [granularity, setGranularity] = useState('day')
   const [dayWidth, setDayWidth] = useState(DEFAULT_WIDTHS.day)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -59,6 +60,8 @@ export function App() {
     setGranularity(initialScale)
     setDayWidth(DEFAULT_WIDTHS[initialScale])
   }, [preferences.ready, initialScale])
+
+  useEffect(() => { setStatusFilter('') }, [state?.activePlanId])
 
   /* ---------- 载入 ---------- */
   useEffect(() => {
@@ -388,8 +391,10 @@ export function App() {
   return (
     <div className="gt-app">
       <header>
+        <PlanSidebar state={state} activePlan={plan} api={api} onExport={doExport} askText={askText} />
         <div className="gt-plan-title">
-          <h1>{plan.name}</h1>
+          <h1 title={plan.name}>{plan.name}</h1>
+          <progress className="gt-plan-progress" max={100} value={stats.progress} aria-label="计划进度" />
           <span className="gt-plan-meta">
             {stats.leaves} 项任务 · {stats.progress}%{stats.milestones ? ` · ${stats.milestones} 里程碑` : ''}
           </span>
@@ -421,9 +426,9 @@ export function App() {
       </header>
 
       <div className="gt-body">
-        <PlanSidebar state={state} activePlan={plan} api={api} onExport={doExport} askText={askText} />
         <GanttChart
           plan={plan}
+          statusFilter={statusFilter}
           granularity={granularity}
           dayWidth={dayWidth}
           setDayWidth={setDayWidth}
@@ -435,13 +440,16 @@ export function App() {
       </div>
 
       <footer className="gantt-foot">
-        <span>{stats.status.done} 已完成</span>
-        <span>{stats.status.ongoing} 进行中</span>
-        <span>{stats.status.todo} 待开始</span>
-        {stats.status.overdue > 0 && <span className="gt-foot-warn">{stats.status.overdue} 已逾期</span>}
+        {Object.entries({ done: '已完成', ongoing: '进行中', todo: '待开始', overdue: '已逾期' }).map(([status, label]) => (
+          <button type="button" key={status} className="gt-status-filter" data-status={status}
+            aria-pressed={statusFilter === status} title={statusFilter === status ? '取消筛选' : '仅显示' + label + '任务'}
+            onClick={() => setStatusFilter(statusFilter === status ? '' : status)}>
+            <strong>{stats.status[status]}</strong> {label}
+          </button>
+        ))}
         {violations > 0 && <span className="gt-foot-warn">{violations} 依赖冲突</span>}
-        <span style={{ flex: 1 }} />
-        {preferences.value.showTips && <span>拖动条移动 · 拖两端改期 · 拖条尾圆点连线 · 右键更多 · ⌘Z 撤销</span>}
+        <span className="gt-plan-time">{stats.range.start} 至 {stats.range.end}</span>
+        {preferences.value.showTips && <span className="gt-footer-tips">拖动条移动 · 拖两端改期 · 拖条尾圆点连线 · 右键更多 · ⌘Z 撤销</span>}
       </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="甘特图设置" status={preferences.status}>

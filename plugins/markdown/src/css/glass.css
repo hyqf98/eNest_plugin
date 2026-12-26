@@ -28,6 +28,9 @@ html[data-scheme="dark"] body {
 /* ── 外壳 ─────────────────────────────────────────────────── */
 
 #root {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 0;
   padding: var(--glass-frame-inset);
   background: transparent;
 }
@@ -109,4 +112,12 @@ html[data-scheme="dark"] body {
   background: var(--glass-surface-2);
   box-shadow: var(--glass-shadow);
   text-align: center;
+}
+
+/* 固定到底部的文档操作条在卡片内收边，兼容宿主提供的窗口高度。 */
+#root > .md-app.md-scope { height: 100%; }
+#root .md-statusbar { border-radius: 12px; gap: 7px; }
+@media (max-height: 440px) {
+  .md-body .md-editor-host .cm-scroller { padding-block: 8px; }
+  .md-app.md-scope { gap: 5px; }
 }

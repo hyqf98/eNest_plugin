@@ -17,8 +17,6 @@
 
 ## 界面预览
 
-以下为早期版式截图，当前界面以主题实际显示为准。
-
 ![插件市场](./screenshots/01-market.jpg)
 
 ![插件详情](./screenshots/02-detail.jpg)

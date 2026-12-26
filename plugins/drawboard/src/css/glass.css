@@ -39,27 +39,24 @@ html[data-scheme="dark"] body {
   text-align: center;
 }
 
-/* 顶部工具条：固定 50px */
+/* 草稿栏、纸面和状态栏共用外框，内部只保留 main.css 的上下分隔线。 */
+.db-app[data-paper-theme] {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow);
+}
+
 .db-tabs {
   min-height: var(--glass-toolbar-h);
   padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%), var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
 }
 
-/* 画布主区：一张完整玻璃卡 */
-.db-stage {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%), var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  overflow: hidden;
+.db-status {
+  flex: none;
+  min-height: var(--glass-status-h);
+  padding: var(--glass-space-1) var(--glass-space-3);
+  font-size: var(--glass-text-sm);
 }
 
 /* 侧边面板 */
@@ -74,13 +71,19 @@ html[data-scheme="dark"] body {
   overflow: auto;
 }
 
-/* 状态条：固定 30px */
-.db-status {
-  min-height: var(--glass-status-h);
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-sm);
-  background: var(--glass-surface-2);
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
+/* 草稿页签、浮动工具和底部视图控件共同适配矮窗。 */
+#root .db-tab.active { color: var(--paper); background: var(--ink); font-weight: 600; }
+#root .db-tab.active .db-tab-close { color: inherit; }
+#root .db-tab-rename { min-height: 21px; padding: 0 6px; }
+#root .db-fit-selection { width: auto; padding-inline: 8px; }
+#root .db-aside { width: clamp(190px, 23vw, 280px); min-height: 0; }
+#root .db-draft.active { background: color-mix(in srgb, var(--selection) 15%, var(--paper)); }
+@media (max-width: 670px), (max-height: 460px) {
+  html #root { padding: 5px; }
+  .db-app[data-paper-theme] { border-radius: var(--glass-radius-md); }
+  #root .db-tabs { min-height: 36px; padding: 4px 6px; gap: 6px; }
+  #root .db-status { min-height: 28px; padding: 3px 7px; }
+  #root .db-tool-dock { gap: 2px; padding: 4px; left: 6px; grid-template-columns: repeat(2, 28px); }
+  #root .db-tool-button.pk-btn { width: 28px; height: 28px; min-height: 28px; }
+  #root .db-aside { position: absolute; inset: 0 auto 0 0; z-index: 18; width: min(290px, 84vw); }
 }

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  flattenTasks, summarize, dependencyViolations, wouldCycle,
+  flattenTasks, summarize, dependencyViolations, wouldCycle, taskStatus, leafMap,
   addDays, diffDays, fmtDate, parseDate, toDateStr, PALETTE_SIZE
 } from '../js/model.mjs'
 import {
@@ -26,7 +26,7 @@ const MAX_LEFT_COL = 420
 const EDGE_SCROLL_ZONE = 56
 const EDGE_SCROLL_STEP = 14
 
-export function GanttChart({ plan, granularity, dayWidth, setDayWidth, api, openTaskDialog, onCreateAt, askText }) {
+export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWidth, api, openTaskDialog, onCreateAt, askText }) {
   const summaries = useMemo(() => summarize(plan.tasks), [plan.tasks])
   const allRows = useMemo(() => flattenTasks(plan.tasks), [plan.tasks])
   const violations = useMemo(
@@ -45,7 +45,10 @@ export function GanttChart({ plan, granularity, dayWidth, setDayWidth, api, open
   const todayColKey = useMemo(() => todayKey(frame.todayIndex, granularity), [frame.todayIndex, granularity])
 
   /* ---------- 左列宽度（可拖拽） ---------- */
-  const [leftCol, setLeftCol] = useState(200)
+  const [preferredWidth, setLeftCol] = useState(200)
+  const [scrollState, setScrollState] = useState({ left: 0, width: 0, height: 0 })
+  const availableWidth = scrollState.width || window.innerWidth
+  const leftCol = Math.min(preferredWidth, Math.max(MIN_LEFT_COL, Math.floor(availableWidth * .36)))
   const colDragRef = useRef(null)
   const [colDragging, setColDragging] = useState(false)
 
@@ -74,31 +77,25 @@ export function GanttChart({ plan, granularity, dayWidth, setDayWidth, api, open
   const [query, setQuery] = useState('')
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return allRows
+    if (!q && !statusFilter) return allRows
     const byId = new Map(plan.tasks.map(t => [t.id, t]))
+    // 命中父任务时包含后代，命中子任务时只补祖先。筛选临时展开折叠分支。
+    const expanded = flattenTasks(plan.tasks, { respectCollapsed: false })
+    const leaves = leafMap(plan.tasks)
+    const matchedText = new Set()
     const hit = new Set()
-    for (const t of plan.tasks) {
-      if (t.name.toLowerCase().includes(q) || (t.note || '').toLowerCase().includes(q)) hit.add(t.id)
-    }
-    if (hit.size === 0) return []
-    // 向上补祖先：保证层级缩进正确
-    for (const id of [...hit]) {
-      let cur = byId.get(id)
-      while (cur?.parentId) {
-        hit.add(cur.parentId)
-        cur = byId.get(cur.parentId)
+    for (const { task } of expanded) {
+      if (q && !matchedText.has(task.parentId) && !task.name.toLowerCase().includes(q) && !(task.note || '').toLowerCase().includes(q)) continue
+      matchedText.add(task.id)
+      if (statusFilter && (!leaves.has(task.id) || taskStatus(task, summaries.get(task.id)) !== statusFilter)) continue
+      let current = task
+      while (current && !hit.has(current.id)) {
+        hit.add(current.id)
+        current = byId.get(current.parentId)
       }
     }
-    // 向下补后代：命中父任务时展开其子任务
-    let grew = true
-    while (grew) {
-      grew = false
-      for (const t of plan.tasks) {
-        if (t.parentId && hit.has(t.parentId) && !hit.has(t.id)) { hit.add(t.id); grew = true }
-      }
-    }
-    return allRows.filter(r => hit.has(r.task.id))
-  }, [allRows, query, plan.tasks])
+    return expanded.filter(row => hit.has(row.task.id))
+  }, [allRows, query, plan.tasks, statusFilter, summaries])
 
   /* 行号映射（依赖连线定位用）：taskId -> 可视行序 */
   const rowIndex = useMemo(() => {
@@ -109,7 +106,6 @@ export function GanttChart({ plan, granularity, dayWidth, setDayWidth, api, open
 
   /* ---------- 滚动投影与视口 ---------- */
   const scrollRef = useRef(null)
-  const [scrollState, setScrollState] = useState({ left: 0, width: 0, height: 0 })
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -689,7 +685,7 @@ export function GanttChart({ plan, granularity, dayWidth, setDayWidth, api, open
 
               {/* 搜索无结果：提示条占掉的高度已在 fillerRows 里扣除 */}
               {rows.length === 0 && (
-                <div className="g-no-match">没有匹配「{query}」的任务</div>
+                <div className="g-no-match">{query ? '没有匹配「' + query + '」的任务' : '当前状态下没有任务'}</div>
               )}
 
               {/* 补位空行：延续列网格直到缩略带，右键/双击与任务行的空白泳道一致 */}

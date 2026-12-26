@@ -182,6 +182,11 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
     return nodes.map((n) => ({ ...n, hidden: hidden.has(n.idx) }))
   }, [outline, outlineQuery, collapsedOutline])
 
+  const parentHeadings = useMemo(() => outline.flatMap((heading, index) =>
+    outline[index + 1]?.level > heading.level ? [index] : []
+  ), [outline])
+  const allFolded = parentHeadings.every(index => collapsedOutline.has(index))
+
   const KIND_ORDER = ['image', 'web', 'doc', 'file', 'anchor', 'mail', 'tel']
 
   return (
@@ -222,6 +227,15 @@ export function Sidebar({ tab, onTab, outline, activeHeading, docPath, textRef, 
                 if (e.key === 'Escape') setOutlineQuery('')
               }} aria-label="大纲检索" />
           </div>}
+          {parentHeadings.length > 0 && !outlineQuery.trim() && (
+            <div className="md-outline-toggle">
+              <span>{outline.length} 个标题</span>
+              <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost"
+                onClick={() => setCollapsedOutline(new Set(allFolded ? [] : parentHeadings))}>
+                {allFolded ? '全部展开' : '全部折叠'}
+              </button>
+            </div>
+          )}
           {!outline.length ? (
             <div className="md-outline-empty">
               <SidebarIcon name="list" />

@@ -101,7 +101,7 @@
 .sk-round[aria-busy='true'] svg { animation: sk-spin 1.05s linear infinite; }
 @keyframes sk-spin { to { rotate: 360deg; } }
 
-/* ── 手写页签：文字 + 底下一笔，选中时那一笔划开 ── */
+/* ── 手写页签：用浅色纸签标记当前页 ── */
 .sk-tabs {
   display: inline-flex;
   align-items: center;
@@ -111,7 +111,8 @@
 }
 .sk-tabs button {
   position: relative;
-  padding: 3px 2px 8px;
+  padding: 5px 12px;
+  border-radius: 9px 12px 8px 11px;
   font-family: var(--font-heading, var(--font));
   font-size: calc(15px * var(--appearance-font-scale, 1));
   font-weight: 600;
@@ -121,21 +122,12 @@
   cursor: pointer;
   transition: color .16s var(--sk-ease);
 }
-.sk-tabs button::after {
-  content: '';
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  bottom: 0;
-  height: 3px;
-  background: var(--sk-marker);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform .24s var(--sk-ease);
+.sk-tabs button:hover { color: var(--sk-ink-soft); background: var(--sk-paper-shade); }
+.sk-tabs button[aria-selected='true'] {
+  color: var(--sk-ink);
+  background: color-mix(in srgb, var(--sk-honey) 46%, var(--sk-paper));
+  box-shadow: inset 0 0 0 1px var(--sk-edge-faint);
 }
-.sk-tabs button:hover { color: var(--sk-ink-soft); }
-.sk-tabs button[aria-selected='true'] { color: var(--sk-ink); }
-.sk-tabs button[aria-selected='true']::after { transform: scaleX(1); }
 
 /* ── 分类贴：小纸条，带一枚自己的墨点 ── */
 .sk-chip {
