@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdir, readFile, lstat } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { resolve, join, dirname, extname, posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { init, parse } from 'es-module-lexer'
@@ -22,7 +22,8 @@ export async function validateDistribution(directory, { release = true, requireR
   async function walk(path, prefix = '') {
     for (const entry of await readdir(path, { withFileTypes: true })) {
       const relative = prefix + entry.name, absolute = join(path, entry.name)
-      if ((await lstat(absolute)).isSymbolicLink()) throw new Error(`Symlink forbidden: ${relative}`)
+      // withFileTypes 已返回目录项类型，遇到符号链接直接中止，避免为每个文件再查一次属性。
+      if (entry.isSymbolicLink()) throw new Error(`Symlink forbidden: ${relative}`)
       const runtime = !!manifest.backend && (relative === 'runtime' || relative.startsWith('runtime/'))
       const backend = !!manifest.backend && (relative === 'backend' || relative.startsWith('backend/'))
       const declaredHome = homeEntries.has(relative) || (entry.isDirectory() && [...homeEntries].some(home => home.startsWith(`${relative}/`)))

@@ -8,8 +8,16 @@ import { resolveMarketAssets } from './market-assets.mjs'
 import { backendPackageFileExclusions, backendRuntimeExclusions } from './backend-package-files.mjs'
 import { homeContributionErrors, mcpContributionErrors, launchContributionErrors } from '../packages/plugin-sdk/src/validate.mjs'
 
+// 同一次构建反复校验源码及各平台包。只在契约内容变化时重新编译，避免重复生成校验代码。
+let schemaText
+let compiledValidator
 export function loadManifestValidator() {
-  return new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(readFileSync(join(root, 'docs/plugin-manifest.schema.json'), 'utf8')))
+  const text = readFileSync(join(root, 'docs/plugin-manifest.schema.json'), 'utf8')
+  if (text !== schemaText) {
+    compiledValidator = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(text))
+    schemaText = text
+  }
+  return compiledValidator
 }
 export function validateManifest(validator, manifest, label) {
   return validator(manifest) ? [...homeContributionErrors(manifest), ...mcpContributionErrors(manifest), ...launchContributionErrors(manifest)].map(error => `${label}: ${error}`) : validator.errors.map(error => `${label}: ${error.instancePath || '(root)'} ${error.message}`)

@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, loadConfigFromFile, mergeConfig } from 'vite'
-import { repositoryRoot as root, pluginIds, resolvePluginSource, pluginHtmlEntries } from './plugin-contract.mjs'
+import { repositoryRoot as root, pluginIds, pluginSourceIndex, resolvePluginSource, pluginHtmlEntries } from './plugin-contract.mjs'
 import { validateSource } from './validate-manifests.mjs'
 import { validateDistribution } from './validate-dist.mjs'
 import { buildBackend } from './build-backend.mjs'
@@ -12,9 +12,9 @@ import { loadPluginBuildHooks } from './plugin-build-hooks.mjs'
 import { trimUnusedGalleryImages } from './market-assets.mjs'
 
 /** Business index plus manifest-declared Home entries use the same portable Vite build. */
-export async function buildPlugin(id, { release = true, runtime = false, repositoryRoot = root, target = 'universal' } = {}) {
+export async function buildPlugin(id, { release = true, runtime = false, repositoryRoot = root, target = 'universal', sourceIndex } = {}) {
   normalizeTarget(target)
-  const { source, manifest } = resolvePluginSource(id, repositoryRoot)
+  const { source, manifest } = resolvePluginSource(id, repositoryRoot, sourceIndex)
   const destination = distributionDirectory(source, target, repositoryRoot)
   const errors = validateSource(source, { release })
   if (errors.length) throw new Error(errors.join('\n'))
@@ -47,5 +47,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const target = normalizeTarget(input.find(value => value.startsWith('--target='))?.slice('--target='.length))
   const args = input.filter(value => value !== '--runtime' && !value.startsWith('--target='))
   const runtime = process.argv.includes('--runtime')
-  for (const id of args.length ? args : pluginIds()) console.log(`Built ${id}: ${await buildPlugin(id, { runtime, target })}`)
+  const sourceIndex = pluginSourceIndex()
+  for (const id of args.length ? args : pluginIds()) console.log(`Built ${id}: ${await buildPlugin(id, { runtime, target, sourceIndex })}`)
 }

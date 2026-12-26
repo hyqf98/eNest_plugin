@@ -7,15 +7,26 @@ export const MAX_README_BYTES = 512 * 1024
 export function pluginIds(root = repositoryRoot) {
   return readdirSync(join(root, 'plugins'), { withFileTypes: true }).filter(entry => entry.isDirectory() && existsSync(join(root, 'plugins', entry.name, 'plugin.json'))).map(entry => entry.name).sort()
 }
-export function resolvePluginSource(identifier, root = repositoryRoot) {
-  if (typeof identifier !== 'string' || !identifier || /[\\/\u0000-\u001f\u007f]/.test(identifier) || identifier === '.' || identifier === '..') throw new Error(`Invalid plugin identifier: ${identifier}`)
-  const matches = pluginIds(root).map(slug => {
+/** 批量构建只枚举一次源码目录。索引仅在该批次中使用，避免长驻开发服务读到旧清单。 */
+export function pluginSourceIndex(root = repositoryRoot) {
+  const index = new Map()
+  for (const slug of pluginIds(root)) {
     const source = join(root, 'plugins', slug)
-    return { slug, source, manifest: readManifest(source) }
-  }).filter(plugin => plugin.slug === identifier || plugin.manifest.id === identifier)
-  if (matches.length === 0) throw new Error(`Unknown plugin: ${identifier}`)
-  if (matches.length > 1) throw new Error(`Ambiguous plugin identifier: ${identifier}`)
-  return matches[0]
+    const id = readManifest(source).id
+    for (const key of new Set([slug, id])) index.set(key, index.has(key) ? null : { slug, source, id })
+  }
+  return index
+}
+
+export function resolvePluginSource(identifier, root = repositoryRoot, index) {
+  if (typeof identifier !== 'string' || !identifier || /[\\/\u0000-\u001f\u007f]/.test(identifier) || identifier === '.' || identifier === '..') throw new Error(`Invalid plugin identifier: ${identifier}`)
+  const entry = (index ?? pluginSourceIndex(root)).get(identifier)
+  if (entry === undefined) throw new Error(`Unknown plugin: ${identifier}`)
+  if (!entry) throw new Error(`Ambiguous plugin identifier: ${identifier}`)
+  const { slug, source, id } = entry
+  const manifest = readManifest(source)
+  if (manifest.id !== id) throw new Error(`Plugin identity changed during build: ${slug}`)
+  return { slug, source, manifest }
 }
 export function validPath(value) {
   return typeof value === 'string' && value.length > 0 && !/[:\\?#%\u0000-\u001f\u007f]/.test(value) && !isAbsolute(value) && value.split('/').every(part => part && !part.startsWith('.'))
