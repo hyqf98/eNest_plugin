@@ -172,12 +172,12 @@ html[data-appearance-layout="glass"] .filters #types button:hover {
   background: color-mix(in srgb, var(--surface, #ffffff) 56%, transparent);
 }
 
+html[data-appearance-layout="glass"] .filters .history-latest { flex: none; color: var(--glass-accent-ink); }
 html[data-appearance-layout="glass"] .filters #types button.active {
   color: var(--glass-accent-ink);
   border-color: color-mix(in srgb, var(--accent, #3579dd) 22%, transparent);
   background:
-    linear-gradient(150deg, color-mix(in srgb, #ffffff 46%, transparent), transparent 58%),
-    color-mix(in srgb, var(--surface, #ffffff) 74%, transparent);
+    color-mix(in srgb, var(--accent) 14%, var(--surface));
   box-shadow:
     0 2px 7px color-mix(in srgb, var(--text, #252a32) 9%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
@@ -624,12 +624,22 @@ html[data-appearance-layout="glass"][data-mode="quick"] #list > .pk-empty-state 
   /* 窄屏下把顺序改成「分段 + 齿轮」一行、「搜索框」单独一行。
      齿轮原本排在搜索框后面，换行后会掉到第三行，和分段控件分家。 */
   html[data-appearance-layout="glass"] .filters #types { order: 1; }
+  html[data-appearance-layout="glass"] .filters .history-latest { order: 2; }
   html[data-appearance-layout="glass"] .filters .pk-set-trigger { order: 2; margin-left: auto; }
   html[data-appearance-layout="glass"] .filters .grow { order: 3; display: none; }
   html[data-appearance-layout="glass"] .filter-search {
     flex: 1 1 100%;
     order: 4;
   }
+}
+
+@media (max-height: 440px) {
+  html[data-appearance-layout="glass"] .filters { padding: 6px 9px; gap: 6px; }
+  html[data-appearance-layout="glass"] .filters #types button { padding-inline: 8px; }
+  html[data-appearance-layout="glass"] #list { padding: 4px 7px; }
+}
+@media (min-width: 456px) and (max-width: 640px) {
+  html[data-appearance-layout="glass"] .filters:not(:has(.history-latest)) .filter-search { flex: 1 1 120px; order: 1; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
@@ -678,8 +688,43 @@ html[data-anim="low"] #root * {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
-  html[data-appearance-layout="glass"] .filters #types button.active {
+  html[data-appearance-layout="glass"] .filters .history-latest { flex: none; color: var(--glass-accent-ink); }
+html[data-appearance-layout="glass"] .filters #types button.active {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
+}
+
+/* 桌面按类型铺开内容，小窗沿用首行可直接回贴的紧凑列表。 */
+.clip-layout { flex: none; white-space: nowrap; }
+@media (min-width: 690px) and (min-height: 400px) {
+  #list.clip-cards {
+    display: grid;
+    align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    padding: 20px;
+  }
+  #list.clip-cards .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    min-height: 154px;
+    padding: 15px;
+    background: var(--surface);
+    border: 1px solid var(--glass-line);
+    border-radius: 15px;
+  }
+  #list.clip-cards .entry.active { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, var(--surface)); }
+  #list.clip-cards .entry::before, #list.clip-cards .entry::after { display: none; }
+  #list.clip-cards .entry .kind-mark { justify-self: start; }
+  #list.clip-cards .entry .pk-row-actions { grid-area: 1 / 2; }
+  #list.clip-cards .entry .summary { grid-column: 1 / -1; }
+  #list.clip-cards .entry .preview { -webkit-line-clamp: 4; max-height: 6.4em; font-size: 14px; }
+  #list.clip-cards .entry img { width: 100%; height: 88px; object-fit: cover; border-radius: 9px; }
+  #list.clip-cards .entry[data-kind=image] .preview { font-size: 12px; color: var(--text-2); }
+}
+@media (max-width: 689px), (max-height: 399px) {
+  #root .clip-layout { display: none; }
 }

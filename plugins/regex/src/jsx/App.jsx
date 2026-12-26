@@ -104,9 +104,10 @@ export function App() {
     const elapsed = performance.now() - t0
     return { source, text, matches, error, elapsed }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced, flags])
+  }, [debounced.pattern, debounced.samples, flags])
 
   const { matches, error } = result
+  useEffect(() => { setActiveIndex(-1) }, [matches])
 
   /* ── 输入防抖（等价原 scheduleRender） ── */
   const timerRef = useRef(null)
@@ -438,6 +439,15 @@ export function App() {
         <section className="pane pane-result" aria-label="匹配结果">
           <div className="result-head">
             <h2>匹配预览</h2>
+            {matches.length > 1 && <div className="match-nav">
+              <button type="button" className="pk-iconbtn" title="上一处匹配" aria-label="上一处匹配" disabled={previewPending}
+                onClick={() => selectMatch(activeIndex <= 0 ? matches.length - 1 : activeIndex - 1, true)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp') }} />
+              <span>{Math.max(0, activeIndex) + 1} / {matches.length}</span>
+              <button type="button" className="pk-iconbtn" title="下一处匹配" aria-label="下一处匹配" disabled={previewPending}
+                onClick={() => selectMatch((Math.max(0, activeIndex) + 1) % matches.length, true)}
+                dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown') }} />
+            </div>}
             <span id="run-stats" className="mono" role="status">
               {runStats}
             </span>
@@ -456,6 +466,10 @@ export function App() {
             <section className="result-panel">
               <h2>
                 匹配列表 <span id="match-badge" className="badge">{matches.length ? String(matches.length) : ''}</span>
+                <button className="pk-iconbtn pk-iconbtn--sm" type="button" title="每行复制一条匹配文本" aria-label="复制全部匹配"
+                  disabled={!matches.length || previewPending}
+                  onClick={() => kitRef.current.copy(matches.map(match => match.text).join('\n')).catch(error => kitRef.current.toast(error.message, 'error'))}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
               </h2>
               <ol id="match-list" className="match-list" ref={matchListRef}>
                 {!matches.length ? (

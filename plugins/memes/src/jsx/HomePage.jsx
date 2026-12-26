@@ -6,14 +6,13 @@ import { MemeCard } from './MemeCard.jsx'
 import { Lightbox } from './Lightbox.jsx'
 import { SkeletonMasonry, LoadingMore, ErrorState, EmptyState, FilterChips } from './widgets.jsx'
 
-const TILE_WIDTHS = { compact: 128, regular: 168, large: 216 }
 
 /**
  * HomePage — 浏览/搜索主页面。
  * 源 Segmented 切换 → 按源渲染筛选条件（BQB:分类+动图；发表情:热门词）；
  * 搜索回车触发；触底无限加载；点击卡片复制、hover 快捷收藏/放大。
  */
-export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = 'regular' }) {
+export function HomePage({ showToast, isFavorite, onFavoriteChange, navigation, tileWidth }) {
   const [sourceId, setSourceId] = useState(SOURCES[0].id)
   const [filters, setFilters] = useState([]) // FilterGroup[]
   const [filterValues, setFilterValues] = useState({}) // { [key]: value }
@@ -31,7 +30,6 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = '
   const scrollRef = useRef(null)
 
   // 瀑布流按列分桶：翻页只往列尾追加，已显示的卡片不重排。
-  const tileWidth = TILE_WIDTHS[tileSize] ?? TILE_WIDTHS.regular
   const masonry = useMasonry(items, { tileWidth, gap: 12 })
 
   const source = getSource(sourceId)
@@ -114,7 +112,7 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = '
           key: src.id,
           type: 'button',
           className: `mm-tab${sourceId === src.id ? ' is-active' : ''}`,
-          title: src.description,
+          'aria-pressed': sourceId === src.id, title: src.description,
           onClick: () => setSourceId(src.id),
         }, src.name)),
       ),
@@ -138,6 +136,7 @@ export function HomePage({ showToast, isFavorite, onFavoriteChange, tileSize = '
       }, refreshing ? createElement('span', { className: 'mm-spinner' }) : createElement('span', {
         dangerouslySetInnerHTML: { __html: pkIcon('refresh', 15) },
       })),
+      navigation,
     ),
 
     filters.length > 0 && createElement('div', { className: 'mm-filters' },

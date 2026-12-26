@@ -1,5 +1,9 @@
-export function zoneParts(ms, zone) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+// 世界时钟每秒重绘，多行共用同一时区的格式器。限制缓存以容纳手工输入的时区。
+const zoneFormatters = new Map();
+
+function zoneFormatter(zone) {
+  if (zoneFormatters.has(zone)) return zoneFormatters.get(zone);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,
     year: "numeric",
     month: "2-digit",
@@ -8,7 +12,14 @@ export function zoneParts(ms, zone) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(ms);
+  });
+  if (zoneFormatters.size >= 16) zoneFormatters.delete(zoneFormatters.keys().next().value);
+  zoneFormatters.set(zone, formatter);
+  return formatter;
+}
+
+export function zoneParts(ms, zone) {
+  const parts = zoneFormatter(zone).formatToParts(ms);
   return Object.fromEntries(parts.map((p) => [p.type, p.value]));
 }
 export function formatZoned(

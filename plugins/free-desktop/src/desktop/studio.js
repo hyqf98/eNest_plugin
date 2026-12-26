@@ -6,6 +6,7 @@ const api=window.enest, store=api&&workspaceStore(api.storage), icons=new Map(),
 // 启动模式镜像由入口 src/entry.js 统一处理（它先于本模块加载），这里不再重复订阅。
 let layout=initial(),screens=[primaryScreen],editScreen='primary',session=null,locked=true,queue=Promise.resolve(),wallpaper=null,backendUsed=false,visible=true
 let appearance=null
+let canTakeDesktop = false
 const appearanceTokens={text:'text',muted:'text-2',surface:'surface',wash:'surface-2',accent:'accent',contrast:'accent-contrast'}
 function readAppearance({mode,tokens}={}) {
   if(mode!=='light'&&mode!=='dark')return null
@@ -28,7 +29,7 @@ const surface=window.FreeDesktopSurface(document.querySelector('#desk'),action=>
   enqueue(action)
 },false)
 const renderedLayout=()=>({...layout,dock:{...layout.dock,targets:layout.dock.targets.map(target=>icons.has(target.id)?{...target,icon:icons.get(target.id)}:target)}})
-const state=()=>({layout:renderedLayout(),screen:homeScreen(editScreen,screens),screens,running:!!session,listings,regions:regionMenu})
+const state=()=>({canTakeDesktop,layout:renderedLayout(),screen:homeScreen(editScreen,screens),screens,running:!!session,listings,regions:regionMenu})
 const draw=()=>surface.render(state())
 const call=(method,args=[])=>{if(!api?.backend)throw Error('此操作需要在 eNest 里使用');backendUsed=true;return api.backend.call(method,args,{timeoutMs:120000})}
 function nativeSnapshot(){
@@ -157,6 +158,12 @@ let desktopStarted = false
 export function mountDesktop(){
   if(desktopStarted)return
   desktopStarted=true
+  if (api?.backend?.call) {
+    void call('desktop.available').then(available => {
+      canTakeDesktop = available === true
+      draw()
+    }).catch(() => { /* 普通工作区仍可使用。 */ })
+  }
   void (async()=>{
     try {layout=store?await store.read():initial();locked=false;draw();if(layout.wallpaper){const image=await api.storage.assets.get(layout.wallpaper);if(image)await wall(image.dataUrl)}
       for(const target of layout.dock.targets.filter(item=>item.iconAsset)){const image=await api.storage.assets.get(target.iconAsset);if(image)icons.set(target.id,image.dataUrl)}draw()

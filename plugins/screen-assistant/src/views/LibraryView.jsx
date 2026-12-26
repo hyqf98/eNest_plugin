@@ -11,14 +11,10 @@ const FILTERS = [
   { value: 'record', label: '录屏' }
 ]
 
-function matchesFilter(item, filter) {
-  if (filter === 'image') return item.kind === 'image'
-  if (filter === 'record') return item.kind === 'video' || item.kind === 'gif'
-  return true
-}
-
 export function LibraryView({
-  items,
+  items: filtered,
+  query,
+  onQuery,
   loading,
   filter,
   onFilter,
@@ -33,8 +29,6 @@ export function LibraryView({
 }) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState(() => new Set())
-
-  const filtered = useMemo(() => items.filter(item => matchesFilter(item, filter)), [items, filter])
 
   // 筛选或搜索变化后，已不在列表里的选中项自动剔除；列表清空则退出多选。
   useEffect(() => {
@@ -85,6 +79,11 @@ export function LibraryView({
           </Button>
         )}
         <Segmented value={filter} options={FILTERS} onChange={onFilter} ariaLabel="媒体类型" />
+        {!onBack && <label className="sa-search">
+          <Icon name="search" />
+          <input type="search" value={query} onChange={event => onQuery(event.target.value)}
+            aria-label="搜索媒体库" placeholder="按名称或日期搜索" />
+        </label>}
         {selecting ? (
           <div className="sa-lib-select" role="toolbar" aria-label="批量操作">
             <Button variant="ghost" size="sm" onClick={selectAll} disabled={!filtered.length}>全选</Button>
@@ -101,8 +100,8 @@ export function LibraryView({
         {loading ? (
           <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在读取媒体库…</div>
         ) : !filtered.length ? (
-          <Empty icon="library" text={filter === 'record' ? '暂无录屏' : filter === 'image' ? '暂无截图' : '媒体库暂无内容'}>
-            {filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : null}
+          <Empty icon="library" text={query.trim() ? '没有匹配的项目' : filter === 'record' ? '暂无录屏' : filter === 'image' ? '暂无截图' : '媒体库暂无内容'}>
+            {query.trim() ? <Button onClick={() => onQuery('')}>清空搜索</Button> : filter !== 'record' ? <button type="button" className="pk-btn pk-btn-primary" onClick={onCapture}>区域截图</button> : null}
           </Empty>
         ) : (
           <div className="sa-grid">

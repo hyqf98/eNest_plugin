@@ -36,6 +36,7 @@ export function App() {
   const [editingField, setEditingField] = useState('')
   // 主换算区的目标单位：从「输入单位」指向它，交换钮对调两边。
   const [targetUnit, setTargetUnit] = useState('')
+  const [targetDraft, setTargetDraft] = useState(null)
   const [radixValues, setRadixValues] = useState({ 2: '0', 8: '0', 10: '0', 16: '0' })
   const [fxBase, setFxBase] = useState('USD')
   const [fxAmount, setFxAmount] = useState('1')
@@ -47,7 +48,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   const stateRef = useRef({})
-  stateRef.current = { ...stateRef.current, activeTab, favorites, precision, scientific, editingField, targetUnit, fxBase, fxAmount, fxRates, fxInfo }
+  stateRef.current = { ...stateRef.current, activeTab, favorites, precision, scientific, editingField, fxBase, fxAmount, fxRates, fxInfo }
   useEffect(() => {
     const syncLayout = () => setCompact(compactLayout.matches)
     compactLayout.addEventListener('change', syncLayout)
@@ -92,30 +93,19 @@ export function App() {
   const onUnitInput = useCallback(
     (unit, value) => {
       const tab = stateRef.current.activeTab
+      setTargetDraft(null)
       setInputs(previous => ({ ...previous, [tab]: { unit, value } }))
       setEditingField(unit)
       // 首次输入时把目标单位定成列表里下一个单位，主换算区才有「从 → 到」可读。
       setTargetUnit((prev) => {
-        if (prev && prev !== unit) return prev
         const rows = core.TAB_ORDER.includes(tab) ? unitRows(tab) : []
+        if (prev !== unit && rows.some(row => row.id === prev)) return prev
         const next = rows.find((row) => row.id !== unit)
         return next?.id ?? ''
       })
     },
     [unitRows],
   )
-
-  /** 交换主换算区两侧单位：把目标单位变成输入单位，数值按换算结果带过去。 */
-  const swapUnits = useCallback(() => {
-    const tab = stateRef.current.activeTab
-    const current = inputs[tab]
-    if (!current?.unit || !stateRef.current.targetUnit) return
-    const amount = core.parseInput(core.normalizeDigits(current.value))
-    const converted = Number.isFinite(amount)
-      ? core.convertAll(tab, current.unit, amount, { precision })[stateRef.current.targetUnit]
-      : NaN
-    onUnitInput(stateRef.current.targetUnit, Number.isFinite(converted) ? String(converted) : '')
-  }, [inputs, onUnitInput, precision])
 
   const onRadixInput = useCallback(
     (baseId, value) => {
@@ -210,6 +200,8 @@ export function App() {
     if (next === stateRef.current.activeTab) return
     stateRef.current.activeTab = next
     setActiveTab(next)
+    setTargetUnit('')
+    setTargetDraft(null)
     saveDisplayPrefs({ lastTab: next })
     setEditingField('')
   }, [saveDisplayPrefs])
@@ -227,11 +219,12 @@ export function App() {
   }
 
   const applyPreset = (value) => {
-    const [amount, unit] = value.split(' ')
+    const [amount, unit, , , destination] = value.split(' ')
     const tab = core.TAB_ORDER.find(id => core.CATEGORIES[id].units.some(item => item.id === unit))
     if (!tab) return
     pickTab(tab)
     onUnitInput(unit, amount)
+    setTargetUnit(destination)
     setPresetFocus({ unit })
   }
 
@@ -344,13 +337,25 @@ export function App() {
   const target = rows.some((row) => row.id === targetUnit && row.id !== fromUnit)
     ? targetUnit
     : rows.find((row) => row.id !== fromUnit)?.id
-  const targetValue = input && target && Number.isFinite(converted[target])
-    ? core.formatNumber(converted[target], { scientific }).replace(/,/g, '')
-    : ''
+  const targetValue = target && Number.isFinite(converted[target])
+    ? core.formatNumber(converted[target], { scientific, precision }).replace(/,/g, '') : ''
+
+  // 在右侧输入时固定两侧单位，保留负号、小数点等尚未输完的内容。
+  function editTarget(value) {
+    const amount = core.parseInput(value)
+    const sourceValue = core.convertAll(activeTab, target, amount, { precision })[fromUnit]
+    setTargetDraft(value)
+    setInputs(previous => ({ ...previous, [activeTab]: { unit: fromUnit, value: Number.isFinite(sourceValue) ? String(sourceValue) : '' } }))
+  }
+
+  function swapUnits() {
+    onUnitInput(target, Number.isFinite(converted[target]) ? String(converted[target]) : '')
+    setTargetUnit(fromUnit)
+  }
   const rowValue = (id) => {
     if (isRadix) return radixValues[id] ?? ''
     if (input?.unit === id) return input.value
-    return Number.isFinite(converted[id]) ? core.formatNumber(converted[id], { scientific }).replace(/,/g, '') : ''
+    return Number.isFinite(converted[id]) ? core.formatNumber(converted[id], { scientific, precision }).replace(/,/g, '') : ''
   }
   const formula = computeFormula()
 
@@ -448,7 +453,8 @@ export function App() {
                     value={fromUnit ?? ''}
                     onChange={(event) => {
                       const nextUnit = event.target.value
-                      onUnitInput(nextUnit, targetValue || rowValue(nextUnit))
+                      onUnitInput(nextUnit, input?.value ?? '')
+                      if (nextUnit === target) setTargetUnit(fromUnit)
                     }}
                   >
                     {rows.map((row) => (
@@ -467,12 +473,8 @@ export function App() {
                 onChange={(event) => onUnitInput(fromUnit ?? '', event.target.value)}
               />
             </div>
-            <button type="button" className="uc-swap" aria-label="交换单位" title="交换单位" onClick={swapUnits}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 9h13m0 0-3.2-3.2M17 9l-3.2 3.2" />
-                <path d="M20 15H7m0 0 3.2-3.2M7 15l3.2 3.2" />
-              </svg>
-            </button>
+            <button type="button" className="uc-swap" aria-label="交换单位" title="交换单位" onClick={swapUnits}
+              dangerouslySetInnerHTML={{ __html: pkIcon('convert', 18) }} />
             <div className="uc-field">
               <label className="uc-field-label" htmlFor="uc-to-value">
                 <span className="uc-unit-select">
@@ -493,11 +495,9 @@ export function App() {
                 inputMode="decimal"
                 placeholder="0"
                 spellCheck={false}
-                value={targetValue}
-                onChange={(event) => {
-                  if (!target) return
-                  onUnitInput(target, event.target.value)
-                }}
+                value={targetDraft ?? targetValue}
+                onChange={event => editTarget(event.target.value)}
+                onBlur={() => setTargetDraft(null)}
                 onFocus={() => target && setEditingField(target)}
               />
             </div>
@@ -535,6 +535,13 @@ export function App() {
                   <input
                     className="mono"
                     inputMode="decimal"
+                    aria-label={r.name}
+                    onKeyDown={event => {
+                      if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+                      const value = rowValue(r.id)
+                      if (value) void copyText(value, '已复制' + r.name + '数值')
+                    }}
+                    title="按回车复制当前数值"
                     data-unit={r.id}
                     value={rowValue(r.id)}
                     key={activeTab + ':' + r.id}

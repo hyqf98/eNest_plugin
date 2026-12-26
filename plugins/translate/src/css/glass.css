@@ -98,3 +98,45 @@ html[data-scheme="dark"] body {
 .entry.active { background: var(--glass-row-selected); }
 .entry-result { color: var(--text); font-weight: var(--glass-weight-medium); }
 
+
+/* 使用一行工具和对齐的双栏，低窗中保证原文、译文和操作始终各有空间。 */
+.app { padding: clamp(4px, 1.2vh, 12px); }
+.app .pane-label { min-height: 34px; font-size: 12px; font-weight: 600; }
+.input-tools { display: flex; align-items: center; gap: 4px; }
+.app .pane-bottom { min-height: 38px; align-items: center; padding-top: 4px; }
+.app #swap { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+.app .translation-tools { padding: 0; background: transparent; border: none; box-shadow: none; }
+.app #output.placeholder { font-size: 14px; padding: 0; text-align: start; }
+.app .actions { min-height: 28px; padding-block: 4px; box-shadow: none; }
+.app .history :is(.pk-empty-state, .pk-empty-state:only-child) { width: 100%; padding: 10px; box-shadow: none; border: none; background: transparent; }
+@media (min-width: 455px) and (max-height: 540px) {
+  html[data-mode] .app .translator .panes { flex: 1 0 156px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  html[data-mode] .app .panes .pane { padding: 6px 10px; }
+  html[data-mode] .app .panes .pane + .pane { border-top: 0; border-left: 1px solid var(--line); }
+  .app .pane-bottom { flex-wrap: wrap; gap: 4px; }
+  .app .pane-bottom :is(#counter, #translate) { font-size: 11px; }
+}
+@media (max-width: 454px), (min-height: 541px) and (max-width: 890px) {
+  html[data-mode] .app .translator .panes { flex: 1 0 350px; grid-template-rows: repeat(2, minmax(168px, 1fr)); }
+}
+
+/* 历史是一层可展开的翻译卡片。首条翻译完成时，原文与译文宽度保持稳定。 */
+@media (min-width: 891px) {
+  html[data-mode="shell"] #root .app .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  html[data-mode="shell"] .workspace:not([data-history-open]) .history { display: none; }
+  html[data-mode="shell"] .workspace :is(#history-toggle, #close-history) { display: inline-flex; align-items: center; justify-content: center; }
+  .app .history { height: clamp(168px, 30vh, 310px); border: 0; border-top: 1px solid var(--glass-line); }
+  .app .history-head { padding: 6px 10px; }
+  .app .history-search { padding: 0 10px 6px; }
+  .app #history-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 8px; align-content: start; }
+  .app #history-list .pk-empty-state { grid-column: 1 / -1; }
+  .app .entry { border: 1px solid var(--glass-line); border-radius: 10px; padding: 9px 12px; background: var(--surface); min-width: 0; }
+  .app .entry:hover { border-color: var(--accent); }
+  .app .translator .language-bar { justify-content: center; gap: 14px; }
+  .app .language-bar .spacer { display: none; }
+  .translator .language-bar { padding: 12px 16px; }
+  .translator .panes { gap: 12px; padding: 8px; }
+  .translator .pane { border: 1px solid var(--glass-line); border-radius: 12px; background: var(--surface); }
+  .translator .pane + .pane { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+  .translator .pane-label { font-size: 14px; }
+}

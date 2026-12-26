@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { MoreMenu, PromptDialog, SettingsGear } from '../ui/index.jsx'
+import { MoreMenu, PromptDialog, Select, SettingsGear } from '../ui/index.jsx'
 import { CompactNavigation } from './CompactNavigation.jsx'
 import { SettingsDialog } from './SettingsDialog.jsx'
 import { SwitchDialog } from './SwitchDialog.jsx'
@@ -151,10 +151,6 @@ export function App() {
   const [modalMcpTpl, setModalMcpTpl] = useState(false)
   const [modalConfirm, setModalConfirm] = useState(null) // { title, text, hint, okText, danger, resolve }
   const drawerRef = useRef(null)
-  const navRef = useRef(null)
-  const navCollapseRef = useRef(null)
-  const navigationRef = useRef(null)
-  const [navCollapsed, setNavCollapsed] = useState(false)
 
   const showToast = useCallback((msg, type) => {
     AToast(msg, type)
@@ -276,10 +272,11 @@ export function App() {
     const app = state.currentApp
     if (!state.installed.has(app)) {
       setTagChips([])
-      setProviderCards({ kind: 'guide', text: APP_MAP[app]?.name + ' 尚未安装或未初始化', hint: '首次运行该 CLI 后即可管理供应商。' })
+      setProviderCards({ kind: 'guide', text: APP_MAP[app]?.name + ' 尚未安装或未初始化', hint: '首次运行该应用后即可管理供应商。' })
       return
     }
     await Promise.all([loadProviders(), ensureSnapshot(app), ensureLive(app)])
+    if (app !== state.currentApp) return
     const all = sortedProviders().filter((p) => !p.apps || p.apps.length === 0 || p.apps.includes(app))
     // 应用配置文件里已经配好的供应商（不属于插件供应商库）
     const liveAll = liveToCards(app, state.live.get(app))
@@ -1033,7 +1030,6 @@ export function App() {
     if (loader) Promise.resolve(loader()).catch((e) => console.warn('[ccswitch] page load:', e))
   }, [loadSessionsPage, loadUsagePage, refreshCurrentApp, renderMcp]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  navigationRef.current = { navApps, page, onNavApp, navigate }
   useEffect(() => {
     const query = window.matchMedia(COMPACT_NAV_QUERY)
     const sync = () => setCompact(query.matches)
@@ -1041,32 +1037,6 @@ export function App() {
     sync()
     return () => query.removeEventListener('change', sync)
   }, [])
-
-  useEffect(() => {
-    const anchor = navCollapseRef.current
-    if (compact || !anchor) return
-    const flyout = window.PluginKit.hoverFlyout(anchor, () => {
-      const current = navigationRef.current
-      return [
-        ...current.navApps.map((app) => ({ key: 'app:' + app.id, label: app.name, disabled: !app.installed, checked: app.current })),
-        'sep',
-        ...APP_PAGES.map(([id, , label]) => ({ key: 'page:' + id, label, checked: current.page === id })),
-      ]
-    }, {
-      enabled: () => (navRef.current?.getBoundingClientRect().width || Infinity) <= 60,
-      handleClick: false,
-      side: 'right', delay: 120, hideDelay: 300, ariaLabel: '收起导航快捷入口',
-      onPick: (key) => {
-        const current = navigationRef.current
-        if (key.startsWith('page:')) current.navigate(key.slice(5))
-        if (key.startsWith('app:')) {
-          const app = current.navApps.find((item) => item.id === key.slice(4))
-          if (app?.installed) current.onNavApp(app)
-        }
-      },
-    })
-    return () => flyout.destroy()
-  }, [compact])
 
   /* ================ Quick provider ================ */
   async function registerQuick() {
@@ -1255,6 +1225,11 @@ export function App() {
     if (providerCards.kind === 'guide') {
       return (
         <EmptyState title={providerCards.text} hint={providerCards.hint}>
+          {!providerCards.actions && state.installed.size > 0 && <div className="empty-actions">
+            {navApps.filter(app => app.installed).map(app => (
+              <button key={app.id} type="button" className="pk-btn pk-btn-ghost" onClick={() => onNavApp(app)}>查看 {app.name}</button>
+            ))}
+          </div>}
           {providerCards.actions && (
             <div className="empty-actions">
               <button className="pk-btn pk-btn-primary" onClick={openPresetLib}>打开预设库</button>
@@ -1594,63 +1569,28 @@ export function App() {
 
   return (
     <div className="app" id="app">
-      {/* 三区之一：左导航 */}
-      {!compact && <aside className={'nav' + (navCollapsed ? ' collapsed' : '')} id="nav" ref={navRef}>
-        <div className="nav-head">
-          <div className="nav-logo" dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
-          <div className="nav-title">供应商切换</div>
+      {/* 先选择当前应用，再切换该应用的供应商、工具、会话和用量。 */}
+      {!compact && <nav className="cc-app-switcher" aria-label="应用与功能">
+        <Select
+          ariaLabel="选择应用" value={state.currentApp} disabled={!appsReady}
+          options={navApps.map(app => ({
+            value: app.id,
+            label: app.installed ? app.name : `${app.name}（未初始化）`,
+            disabled: !app.installed,
+          }))}
+          onChange={value => {
+            const app = navApps.find(item => item.id === value)
+            if (app?.installed) onNavApp(app)
+          }}
+        />
+        <div className="cc-pages">
+          {APP_PAGES.map(([key, glyph, label]) => <button key={key} type="button" aria-current={page === key ? 'page' : undefined}
+            data-page={key} onClick={() => navigate(key)}>
+            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(glyph, 16) }} />{label}
+          </button>)}
         </div>
-        <div className="nav-scroll">
-          <div className="nav-group" id="nav-apps" data-label="应用">
-            {!appsReady ? <div className="pk-empty-state" role="status">加载中…</div> : navApps.map((meta) => (
-              <div className="nav-app-block" key={meta.id}>
-                <button
-                  className={'nav-item app-item' + (meta.current ? ' active' : '') + (meta.installed ? '' : ' disabled')}
-                  data-app={meta.id}
-                  title={meta.name + (meta.installed ? '' : '（未安装/未初始化）')}
-                  aria-label={meta.name + (meta.installed ? '' : '（未安装或未初始化）')}
-                  aria-current={meta.current ? 'true' : undefined}
-                  aria-expanded={meta.current ? true : undefined}
-                  onClick={() => onNavApp(meta)}
-                >
-                  <span className={'dot' + (meta.active ? '' : ' off')} aria-hidden="true"></span>
-                  <span className="nav-initial" aria-hidden="true">{meta.name.slice(0, 1)}</span>
-                  <span className="t">{meta.name}</span>
-                  {meta.current && <span className="nav-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />}
-                </button>
-                {meta.current && meta.installed && (
-                  <div className="nav-sub" role="group" aria-label={meta.name + ' 功能'}>
-                    {APP_PAGES.map(([pg, glyph, label]) => (
-                      <button
-                        key={pg}
-                        className={'nav-item app-sub-item' + (page === pg ? ' active' : '')}
-                        data-page={pg}
-                        aria-label={meta.name + ' ' + label}
-                        title={label}
-                        aria-current={page === pg ? 'page' : undefined}
-                        onClick={() => navigate(pg)}
-                      >
-                        <span className="glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(glyph, 16) }} /><span className="t">{label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="nav-foot">
-          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-          <button className="pk-iconbtn" id="nav-collapse" ref={navCollapseRef}
-            title={navCollapsed ? '展开导航（悬停查看快捷入口）' : '收起导航'}
-            aria-label={navCollapsed ? '展开导航' : '收起导航'} aria-controls="nav" aria-expanded={!navCollapsed}
-            onClick={() => setNavCollapsed((value) => !value)}
-            dangerouslySetInnerHTML={{ __html: pkIcon(navCollapsed ? 'chevronRight' : 'chevronLeft') }}
-          />
-        </div>
-      </aside>}
-
-      {/* 三区之二：内容区 */}
+        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+      </nav>}
       <main className="main">
         {compact && <CompactNavigation appName={APP_MAP[state.currentApp]?.name ?? state.currentApp} page={page} pages={COMPACT_PAGES}
           apps={navApps} appsReady={appsReady} actions={pageActions[page] ?? []} primary={compactPrimary} onApp={onNavApp}
@@ -2042,6 +1982,7 @@ export function App() {
 
       <SettingsDialog
         open={settingsOpen}
+        apps={navApps}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onChange={(key, value) => {

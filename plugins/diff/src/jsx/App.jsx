@@ -46,6 +46,7 @@ export function App() {
   })
   const [view, setView] = useState('split') // split | unified
   const [hexMode, setHexMode] = useState(false)
+  const [focusResult, setFocusResult] = useState(false)
   const [statsHtml, setStatsHtml] = useState('')
   const [navPos, setNavPos] = useState('')
   const [diffHtml, setDiffHtml] = useState('')
@@ -561,8 +562,8 @@ export function App() {
   )
 
   return (
-    <main className="diff-app">
-      <section className="editor" id="editor">
+    <main className="diff-app" data-focus-result={focusResult || undefined}>
+      <section className="editor" id="editor" hidden={focusResult}>
         {paneFor('source', '源文本', 'source', source, onSourceChange, sourceRef)}
         {paneFor('target', '目标文本', 'target', target, onTargetChange, targetRef)}
       </section>
@@ -579,6 +580,9 @@ export function App() {
             <span id="stats" className="stats mono" role="status" aria-live="polite" dangerouslySetInnerHTML={{ __html: statsHtml }}></span>
           </div>
           <div className="result-tools" role="group" aria-label="差异操作">
+            <button type="button" className="pk-iconbtn" title={focusResult ? '恢复编辑区' : '放大差异结果'}
+              aria-label="放大差异结果" aria-pressed={focusResult} onClick={() => setFocusResult(value => !value)}
+              dangerouslySetInnerHTML={{ __html: pkIcon(focusResult ? 'collapse' : 'expand') }} />
             <div className="change-tools" role="group" aria-label="差异导航" hidden={!navPos}>
               <button id="nav-prev" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="上一处差异" title="上一处差异 (Ctrl/⌘+↑)"
                 onClick={() => jump(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronUp', 14) }} />

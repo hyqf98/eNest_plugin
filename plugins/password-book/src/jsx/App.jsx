@@ -1,6 +1,6 @@
 /**
  * 密码本主界面（重做版）：
- *   Shell（大窗）：顶部搜索 + 标签芯片 + 单栏列表 + 右侧详情抽屉；新建/设置/同步都在这里。
+ *   桌面按条目卡片或列表浏览。选中后展开详情，编辑和同步从这里进入。
  *   Quick（小窗）：只有搜索 + 列表，↑↓ 选择、Enter 复制密码并收窗，不提供编辑。
  * 数据层复用 js/store.js（KV 密文 + 主密钥）；MCP handler 复用同一 store。
  */
@@ -9,6 +9,7 @@ import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { Button, Dialog, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import '@enest/plugin-kit/tool-settings.css'
 import * as store from '../js/store.js'
 import { EntryList, TagChips } from './EntryList.jsx'
@@ -18,7 +19,7 @@ import { SettingsPanel } from './SettingsPanel.jsx'
 import { Icon } from './icons.jsx'
 
 const api = () => window.enest || window.zapi
-const DEFAULT_PREFERENCES = { sort: 'recent', length: 20 }
+const DEFAULT_PREFERENCES = { sort: 'recent', length: 20, layout: 'cards' }
 
 const kitApi = window.PluginKit
 /** 建立一个 kit 实例：统一处理 quick 占位符、高度、模式与 toast。 */
@@ -54,6 +55,7 @@ export function App() {
 
   const prefs = usePreferences('password-book.view.v2', DEFAULT_PREFERENCES, (value) => ({
     sort: value.sort === 'title' ? 'title' : 'recent',
+    layout: value.layout === 'list' ? 'list' : 'cards',
     length: Number.isInteger(value.length) && value.length >= 8 && value.length <= 64 ? value.length : 20,
   }))
 
@@ -216,7 +218,7 @@ export function App() {
   }
 
   return (
-    <main className={'pb-app' + (quick ? ' pb-quick' : '')}>
+    <main className={'pb-app' + (quick ? ' pb-quick' : '')} data-view={quick ? 'list' : prefs.value.layout}>
       <header className="pb-head">
         <span className="pb-brand" aria-hidden="true">{Icon.lock(16)}</span>
         <div className="pb-search">
@@ -227,6 +229,10 @@ export function App() {
         </div>
         {!quick && (
           <div className="pb-head-actions">
+            <button type="button" className="pk-iconbtn" aria-label="卡片视图" aria-pressed={prefs.value.layout === 'cards'} disabled={!prefs.ready}
+              title={prefs.value.layout === 'cards' ? '切换到列表' : '切换到卡片'}
+              onClick={() => void prefs.setPreference('layout', prefs.value.layout === 'cards' ? 'list' : 'cards')}
+              dangerouslySetInnerHTML={{ __html: pkIcon(prefs.value.layout === 'cards' ? 'list' : 'grid') }} />
             <Button variant="primary" size="sm" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建</Button>
             <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="密码本设置" title="设置" onClick={() => setSettingsOpen(true)}>{Icon.settings(15)}</button>
           </div>
@@ -262,6 +268,11 @@ export function App() {
                 <span className="pb-empty-glyph" aria-hidden="true">{Icon.search(22)}</span>
                 <p className="pk-empty-title">没有匹配</p>
                 <p className="pk-empty-hint">换个关键词或标签。</p>
+                <Button size="sm" onClick={() => {
+                  setKeyword('')
+                  setActiveTag(null)
+                  searchRef.current?.focus()
+                }}>清除筛选</Button>
               </div>
             ) : quick ? (
               <EntryList entries={filtered} selectedId={filtered[quickIndex]?.id}
@@ -303,6 +314,8 @@ export function App() {
               onToast={toast}
             />
             <SettingsGroup title="列表">
+              <SettingsSelect label="桌面视图" value={prefs.value.layout} choices={[[ 'cards', '卡片' ], [ 'list', '列表' ]]}
+                disabled={!prefs.ready} onChange={value => void prefs.setPreference('layout', value)} />
               <SettingsSelect label="默认排序" value={prefs.value.sort}
                 choices={[['recent', '最近更新'], ['title', '标题正序']]}
                 disabled={!prefs.ready} onChange={value => void prefs.setPreference('sort', value)} />

@@ -119,3 +119,25 @@ html[data-anim='low'] #root .pk-btn:active { transform: none; }
   #root * { transition: none; animation: none; }
   #root .pk-btn:active { transform: none; }
 }
+
+/* 从文件导入到剪辑共用深浅色工作区，轨道始终给画面留出预览空间。 */
+#root .ve-app:has(.ve-empty) {
+  background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--ve-accent) 14%, transparent), transparent 70%), var(--ve-wash);
+}
+#root .ve-empty { width: min(640px, 96%); padding: clamp(14px, 7vh, 64px) 20px; border-radius: 20px; }
+#root .ve-empty-icon { width: clamp(36px, 9vh, 66px); height: auto; }
+#root .ve-audio-toggle { position: absolute; left: 12px; }
+@media (max-width: 620px) {
+  #root .ve-audio-toggle { position: static; order: -1; }
+  #root .ve-transport { padding-inline: 4px; gap: 2px; }
+  #root .ve-toolbar { gap: 4px; padding-inline: 4px; }
+  #root .ve-toolbar .ve-tool-btn { padding-inline: 6px; }
+}
+@media (max-height: 460px) {
+  #root .ve-app { --ve-gap: 4px; }
+  #root .ve-toolbar { min-height: 36px; padding-block: 3px; }
+  #root .ve-timeline { --ve-track-h: clamp(34px, 10vh, 46px); --ve-ruler-h: 26px; }
+  #root .ve-transport { height: 38px; }
+  #root .ve-empty { gap: 10px; }
+  #root .ve-app:has(.ve-export) .ve-timeline { display: none; }
+}

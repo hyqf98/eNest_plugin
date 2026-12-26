@@ -72,3 +72,41 @@ html[data-scheme="dark"] body {
 .builder { padding: var(--glass-space-3); border: 1px solid var(--glass-line); border-radius: var(--glass-radius-sm); background: color-mix(in srgb, var(--surface) 46%, transparent); }
 .chips button { min-height: var(--glass-control-sm); padding: 0 var(--glass-space-2); border-radius: var(--glass-radius-pill); font-size: var(--glass-text-sm); }
 
+
+/* 窄屏先显示表达式和即将执行的时间，预设移到可横向浏览的一行。 */
+.cron-app .builder > * { flex-shrink: 0; }
+.cron-app .preview-controls { flex-wrap: wrap; justify-content: flex-end; }
+.cron-app .fire-table tbody tr:first-child { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cron-app .preset-list li:has([aria-pressed="true"]) { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 8px; }
+@media (max-height: 480px), (max-width: 640px) {
+  .cron-app { padding: 4px; }
+  .cron-app .presets :is(.presets-head, .presets-foot) { padding: 2px 6px; }
+  .cron-app .presets .preset-list { padding-inline: 2px; }
+  .cron-app .preset-list .preset-action { padding-block: 2px; }
+  html[data-mode] .cron-app .builder { padding: 6px 8px; gap: 6px; }
+  .cron-app .builder .panel-head { gap: 6px; margin-bottom: 4px; }
+  .cron-app .panel-head h2 { font-size: 12px; }
+  .cron-app .builder .panel { padding: 6px; }
+  .cron-app .builder .fields { order: 1; }
+  .cron-app .builder .crontab-panel { order: 2; }
+}
+
+/* 接下来的执行点按先后排列，第一格显示倒计时。每个点都能直接复制。 */
+.next-runs { display: grid; grid-template-columns: 1.18fr repeat(4, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.next-runs li { min-width: 0; }
+.next-runs button { width: 100%; height: 100%; padding: 10px 12px; display: grid; gap: 5px; justify-items: start; border-color: transparent; background: color-mix(in srgb, var(--brand) 6%, var(--surface)); }
+.next-runs span { color: var(--text-2); font-size: 12px; white-space: normal; }
+.next-runs time { font: 600 clamp(16px, 2vw, 25px)/1.16 var(--mono); letter-spacing: -.035em; }
+.next-runs li:first-child button { color: var(--accent-contrast); background: var(--brand); }
+.next-runs li:first-child span { color: inherit; }
+@media (min-width: 960px) and (min-height: 520px) {
+  .cron-app .builder .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; }
+  .cron-app .builder .expression-head, .cron-app .builder #expr-error { grid-column: 1 / -1; margin: 0; }
+  .cron-app .builder .expr-row { grid-column: 1; grid-row: 2; }
+  .cron-app #humanize { grid-column: 2; grid-row: 2; margin: 0; max-width: 36vw; }
+}
+@media (max-height: 520px), (max-width: 740px) {
+  .cron-app .next-runs { display: none; }
+  .cron-app .presets-head .hint { display: none; }
+}
+@media (max-width: 375px) { .cron-app .presets-foot .pk-iconbtn:not(.pk-more-trigger) { display: none; } }

@@ -115,3 +115,19 @@ html[data-scheme="dark"] body {
 .code-block, .code-render { background: transparent; border: 0; box-shadow: none; }
 .diff-row { min-height: var(--glass-row-h); }
 
+
+/* 窄窗口优先给代码留高度，视图切换独立横向滚动。 */
+.json-workspace .editors { padding: clamp(4px, 1vh, 12px); gap: 8px; }
+.json-workspace :is(.source-pane, .result-pane) { border: 1px solid var(--glass-line); border-radius: 10px; overflow: hidden; }
+.json-workspace .pane-head { align-items: center; min-height: 38px; gap: 4px; }
+.json-workspace #view-switch { min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.json-workspace #view-switch button { flex: none; }
+.json-workspace .pane-actions { flex-shrink: 0; }
+.json-workspace .code-tools .pk-btn { min-height: 26px; padding: 2px 8px; }
+@media (max-width: 740px), (max-height: 480px) {
+  .json-workspace .app-head { min-height: 0; padding: 3px 6px; }
+  .json-workspace .pane-head { padding: 2px 6px; }
+  .json-workspace .code-tools { padding: 3px 6px; column-gap: 3px; }
+  .json-workspace .code-tools .pk-btn { padding-inline: 6px; }
+  .json-workspace .toolbar { gap: 2px; padding: 1px; box-shadow: none; }
+}

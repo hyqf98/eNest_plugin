@@ -2,7 +2,7 @@ import * as React from 'react'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
-import { icon } from './widgets.jsx'
+import { pkIcon } from '@enest/plugin-kit/icons'
 import * as UI from '../ui/index.jsx'
 import { listFavorites } from '../js/favorites.mjs'
 import { HomePage } from './HomePage.jsx'
@@ -13,19 +13,8 @@ const TILE_SIZES = [['compact', '紧凑'], ['regular', '标准'], ['large', '大
 const DISPLAY_DEFAULTS = { tileSize: 'regular' }
 const normalizeDisplay = prefs => ({ tileSize: TILE_SIZES.some(([value]) => value === prefs.tileSize) ? prefs.tileSize : 'regular' })
 
-/**
- * App — 视图状态机：browse（浏览/搜索）| favorites（收藏夹）。
- * 收藏状态全局共享（跨页星标同步），复制反馈 toast 全局。
- *
- * 浏览/收藏夹/设置不再占一条顶栏：表情包是满屏看图的地方，顶栏那一行常驻会把卡片区
- * 一直往下推，而且三个入口里有俩（收藏、设置）是低频的。这里收进右下角一个悬浮钮，
- * 点开的菜单里同时列出现有页面和设置，页内不再单独放切换器。
- */
-
-/** 悬浮钮图标：三横线，表示「收起的功能都在这」。 */
-function MenuIcon() {
-  return icon('list', 17)
-}
+// 浏览与收藏共用顶部入口，缩略图大小在两个页面同步生效。
+const TILE_WIDTHS = { compact: 128, regular: 168, large: 216 }
 
 export function App() {
   const [view, setView] = useState('browse')
@@ -72,13 +61,21 @@ export function App() {
     })
   }, [])
 
+  const tileWidth = TILE_WIDTHS[display.value.tileSize]
+  const navigation = (
+    <nav className="mm-navigation" aria-label="表情包">
+      <button type="button" aria-pressed={view === 'browse'} onClick={() => setView('browse')}>浏览</button>
+      <button type="button" aria-pressed={view === 'favorites'} onClick={() => setView('favorites')}>收藏夹</button>
+      <button type="button" className="pk-iconbtn" aria-label="表情包设置" title="设置" onClick={() => setSettingsOpen(true)}
+        dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
+    </nav>
+  )
   const body = view === 'favorites'
-    ? createElement(FavoritesPage, { showToast, syncFavorites })
-    : createElement(HomePage, { showToast, isFavorite, onFavoriteChange, tileSize: display.value.tileSize })
+    ? createElement(FavoritesPage, { showToast, syncFavorites, navigation, tileWidth })
+    : createElement(HomePage, { showToast, isFavorite, onFavoriteChange, navigation, tileWidth })
 
   return createElement('div', { className: 'mm-app', 'data-tile-size': display.value.tileSize },
     body,
-    menuButton(view, setView, () => setSettingsOpen(true)),
     createElement(SettingsFrame, { open: settingsOpen, onClose: () => setSettingsOpen(false), title: '表情包设置', status: display.status },
       createElement(SettingsGroup, { title: '浏览与收藏' },
         createElement(SettingsSelect, { label: '缩略图大小',
@@ -88,34 +85,4 @@ export function App() {
     ),
     toast && createElement('div', { key: toast.at, className: `mm-toast mm-toast-${toast.kind}` }, toast.text),
   )
-}
-
-/**
- * 右下角悬浮菜单：当前页面打勾，另有设置入口。
- * 菜单向上弹（side=top），避免贴着窗口底边被裁。
- */
-function menuButton(view, setView, openSettings) {
-  return createElement(UI.DropdownMenu, { modal: false },
-    createElement(UI.DropdownMenuTrigger, { asChild: true },
-      createElement('button', {
-        type: 'button',
-        className: 'pk-iconbtn pk-iconbtn--floating mm-menu-btn',
-        'aria-label': '更多功能',
-        title: '收藏夹 / 设置',
-      }, createElement(MenuIcon, null)),
-    ),
-    createElement(UI.DropdownMenuContent, { side: 'top', align: 'end', sideOffset: 8, 'aria-label': '更多功能' },
-      createElement(UI.DropdownMenuLabel, null, '页面'),
-      pageItem('browse', '表情包', view, setView),
-      pageItem('favorites', '收藏夹', view, setView),
-      createElement(UI.DropdownMenuSeparator, null),
-      createElement(UI.DropdownMenuItem, { onSelect: openSettings }, '设置'),
-    ),
-  )
-}
-
-function pageItem(name, label, view, setView) {
-  return createElement(UI.DropdownMenuCheckboxItem, {
-    key: name, checked: view === name, onSelect: () => setView(name),
-  }, label)
 }

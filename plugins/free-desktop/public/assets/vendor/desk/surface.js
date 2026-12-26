@@ -208,6 +208,7 @@
       if (!tools.hasChildNodes()) tools.append(heading, add, native ? button('打开工作区','在 eNest 中打开本插件工作区',()=>inStudio('workspace')) : take, options)
       heading.textContent = native ? '自由桌面' : running ? '自由桌面 · 接管中' : '普通工作区'
       if (!native) {
+        take.hidden = !running && !state.canTakeDesktop
         take.textContent = running ? '退出接管' : '接管系统桌面'
         take.title = running ? '恢复系统桌面' : '选择并确认桌面托管'
         take.setAttribute('aria-label', take.title)

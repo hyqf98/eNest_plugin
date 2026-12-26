@@ -156,12 +156,19 @@ export function CaptureView({
             <div className="sa-stage-controls">
               {active
                 ? <SessionPill active={active} onAction={onSessionAction} />
-                : <CaptureCommand className="sa-stage-merge" busy={busy} onAction={onAction} />}
+                : <div className="sa-dock" role="group" aria-label="拍摄方式">
+                    {CAPTURE_ACTIONS.map(action => (
+                      <button key={action.id} type="button" className="sa-dock-btn" data-action={action.id}
+                        disabled={busy} onClick={() => void onAction(action.id)}>
+                        <Icon name={action.icon} />{action.label}
+                      </button>
+                    ))}
+                  </div>}
             </div>
           </section>
         )}
 
-        <div className="sa-capture-bottom">
+        {(quick || recent.length > 0) && <div className="sa-capture-bottom">
           <section className="sa-side-card recent">
             <div className="sa-side-head">
               <span>{quick ? '最近项目' : '最近'}</span>
@@ -183,7 +190,7 @@ export function CaptureView({
               </div>
             )}
           </section>
-        </div>
+        </div>}
       </div>
     </div>
   )

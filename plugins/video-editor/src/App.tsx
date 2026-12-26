@@ -8,10 +8,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { ArrowClockwise, ArrowCounterClockwise, Export, FilmSlate, FolderOpen, Scissors, Trash } from '@phosphor-icons/react'
 import type { ExportSettings, SystemStatus } from './shared/contracts'
+import { startActivity } from '@enest/plugin-kit/activity'
 import { Button } from './ui/index'
 import { backend, host, onBackendExit } from './js/api'
 import { buildExportPlan, canStreamCopy } from './js/export/plan'
-import { chooseDestination, probeWebEncoders, startExport, type ExportOutcome, type RunningExport, type WebEncoders } from './js/exportController'
+import { chooseDestination, probeWebEncoders, startExport, type RunningExport, type WebEncoders } from './js/exportController'
 import { exportTracks } from './shared/exportTracks'
 import { openMedia, readSaved, restoreSaved, serializeProject, writeSaved } from './js/mediaSession'
 import { clipAt, GAP, timelineLength } from './js/model/clips'
@@ -40,6 +41,15 @@ export function App() {
   const [exportOpen, setExportOpen] = useState(false)
   const [settings, setSettings] = useState<ExportSettings>(DEFAULT_SETTINGS)
   const runningExport = useRef<RunningExport | null>(null)
+  const choosingDestination = useRef(false)
+  const exportActivity = useRef<ReturnType<typeof startActivity> | null>(null)
+
+  useEffect(() => () => {
+    choosingDestination.current = false
+    exportActivity.current?.end()
+    runningExport.current?.cancel()
+    runningExport.current = null
+  }, [])
   const [exporting, setExporting] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [stage, setStage] = useState<string | null>(null)
@@ -81,6 +91,8 @@ export function App() {
       }
     })()
     const off = onBackendExit(() => {
+      exportActivity.current?.end('error')
+      runningExport.current?.cancel()
       setNotice({ level: 'error', text: '后台服务意外退出，预览和导出已不可用，请点「换视频」重新导入' })
     })
     return () => { alive = false; off() }
@@ -202,11 +214,16 @@ export function App() {
   const fastCopy = useMemo(() => canStreamCopy(project), [project])
 
   const startExportFlow = useCallback(() => {
-    if (!media || duration <= 0) return
+    if (!media || duration <= 0 || runningExport.current || choosingDestination.current) return
+    choosingDestination.current = true
     void (async () => {
       const destination = await chooseDestination(settings, project.name).catch(error => { fail(error, '选择保存位置失败'); return null })
+      if (!choosingDestination.current) return
+      choosingDestination.current = false
       if (!destination) return
-      const outcome = await new Promise<ExportOutcome>(resolve => {
+      const activity = startActivity('视频导出')
+      exportActivity.current = activity
+      try {
         const run = startExport({
           mediaId: media.mediaId,
           videoUrl: media.videoUrl,
@@ -218,21 +235,30 @@ export function App() {
           height: media.info.height,
           useFfmpeg: status.ffmpeg,
         }, destination.handleId, {
-          onProgress: setProgress,
+          onProgress: ratio => { setProgress(ratio); activity.update(ratio) },
           onStage: setStage,
         })
         runningExport.current = run
         setExporting(true)
-        void run.done.then(resolve)
-      })
-      runningExport.current = null
-      setExporting(false)
-      setProgress(null)
-      setStage(null)
-      if (outcome.ok) {
-        setNotice({ level: 'info', text: `导出完成，共 ${(outcome.bytes / 1048576).toFixed(1)} MB${outcome.engine === 'web' ? '（内置引擎）' : ''}` })
-      } else if (!outcome.cancelled) {
-        setNotice({ level: 'error', text: `导出失败：${outcome.message}` })
+        const outcome = await run.done
+        if (runningExport.current !== run) return
+        if (outcome.ok) {
+          activity.end('success')
+          setNotice({ level: 'info', text: '导出完成，共 ' + (outcome.bytes / 1048576).toFixed(1) + ' MB' + (outcome.engine === 'web' ? '（内置引擎）' : '') })
+        } else if (!outcome.cancelled) {
+          activity.end('error')
+          setNotice({ level: 'error', text: '导出失败：' + outcome.message })
+        }
+      } catch (error) {
+        activity.end('error')
+        fail(error, '导出失败')
+      } finally {
+        activity.end()
+        exportActivity.current = null
+        runningExport.current = null
+        setExporting(false)
+        setProgress(null)
+        setStage(null)
       }
     })()
   }, [media, duration, plan, settings, project.name, fastCopy, status.ffmpeg, fail])
@@ -300,8 +326,8 @@ export function App() {
               </Button>
             </div>
             <div className="ve-toolbar-group">
-              <Button variant="ghost" className="ve-icon-btn" onClick={editor.undo} disabled={!editor.canUndo || exporting} aria-label="撤销" title="撤销（⌘Z）"><ArrowCounterClockwise /></Button>
-              <Button variant="ghost" className="ve-icon-btn" onClick={editor.redo} disabled={!editor.canRedo || exporting} aria-label="重做" title="重做（⇧⌘Z）"><ArrowClockwise /></Button>
+              <Button variant="ghost" className="ve-icon-btn" onClick={editor.undo} disabled={!editor.canUndo || exporting} aria-label="撤销" title={status.platform === 'darwin' ? '撤销（⌘Z）' : '撤销（Ctrl Z）'}><ArrowCounterClockwise /></Button>
+              <Button variant="ghost" className="ve-icon-btn" onClick={editor.redo} disabled={!editor.canRedo || exporting} aria-label="重做" title={status.platform === 'darwin' ? '重做（⇧⌘Z）' : '重做（Ctrl Shift Z）'}><ArrowClockwise /></Button>
             </div>
             <Button variant="ghost" className="ve-tool-btn" onClick={pick} disabled={exporting || loading} aria-label="换一个视频">
               <FolderOpen /> {loading ? '正在读取…' : '换视频'}
@@ -310,7 +336,7 @@ export function App() {
               if (!exportOpen) setPlaying(false)
               setExportOpen(open => !open)
             }} disabled={exporting || loading} aria-expanded={exportOpen}>
-              <Export /> 导出
+              <Export /> {exportOpen ? '收起设置' : '导出设置'}
             </Button>
           </header>
 

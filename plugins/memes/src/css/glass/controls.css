@@ -176,44 +176,35 @@ html[data-appearance-layout="glass"] .mm-body > .pk-empty-state > :where(button,
   margin-block-start: var(--glass-space-2);
 }
 
-/* ── 右下角悬浮菜单钮 ─────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] #root .mm-menu-btn {
-  right: 20px;
-  bottom: 20px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 52%, transparent), transparent 52%),
-    color-mix(in srgb, var(--surface, #ffffff) 82%, transparent);
-  color: var(--text);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+/* 浏览、收藏夹和设置紧靠搜索区，小窗保留同一行入口。 */
+#root .mm-navigation { display: flex; align-items: center; gap: 3px; flex: none; margin-left: auto; }
+#root .mm-navigation button {
+  border: 0;
+  border-radius: 10px;
+  height: 32px;
+  padding: 0 10px;
+  color: var(--text-2);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
 }
-
-html[data-appearance-layout="glass"] #root .mm-menu-btn:hover:not(:disabled) {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--glass-border));
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 58%, transparent), transparent 52%),
-    color-mix(in srgb, var(--surface, #ffffff) 94%, transparent);
-}
-
-html[data-appearance-layout="glass"] #root .mm-menu-btn:active:not(:disabled) { transform: scale(0.94); }
-html[data-appearance-layout="glass"] .mm-menu-btn svg { width: 17px; height: 17px; }
-
-/* 悬浮钮里的图标不参与行内基线对齐，避免把圆形钮撑高 1px */
-html[data-appearance-layout="glass"] .mm-glyph { display: grid; place-items: center; line-height: 0; }
-html[data-appearance-layout="glass"] .mm-glyph svg { display: block; }
-
-/* 共享层把 .pk-iconbtn 统一压到 30×30；悬浮主入口要保持 40px 圆钮，
-   特异性必须压过共享层那条 (0,1,1) 的 .pk-iconbtn 规则。 */
-html[data-appearance-layout="glass"] #root .mm-app .pk-iconbtn--floating {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: var(--glass-radius-pill);
+#root .mm-navigation .pk-iconbtn { width: 32px; padding: 0; }
+#root .mm-navigation button:hover { background: var(--glass-row-hover); }
+#root .mm-navigation button[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); font-weight: 600; }
+#root .mm-app { height: 100dvh; }
+#root .mm-filters { max-height: min(240px, 27vh); overflow-y: auto; }
+#root .mm-fav-search { min-width: 0; flex: 1; }
+#root .mm-source-tabs { overflow-x: auto; flex-shrink: 1; min-width: 0; scrollbar-width: none; }
+#root .mm-source-tabs .mm-tab { flex: none; }
+#root .mm-search { min-width: 0; }
+#root .mm-glyph { display: grid; place-items: center; line-height: 0; }
+@media (max-width: 740px) {
+  #root .mm-top { gap: 6px; padding: 6px 8px; height: auto; flex-wrap: wrap; }
+  #root .mm-search, #root .mm-fav-search { flex: 1 1 100%; max-width: none; order: 3; }
+  #root .mm-fav-tools { gap: 4px; }
+  #root .mm-navigation button { padding: 0 7px; }
+  #root .mm-navigation .pk-iconbtn { padding: 0; }
+  #root .mm-filters { padding: 5px 8px; gap: 4px; }
+  #root .mm-body { padding: 8px; }
+  #root .mm-app { padding: 6px; }
 }

@@ -640,6 +640,11 @@ export function App() {
           <div className="field-head">
             <label htmlFor="hash-input">输入内容</label>
             <span className="field-actions">
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制全部摘要" title="复制算法名和摘要"
+                disabled={!HASH_ALGOS.some(({ id }) => hashValues[id]?.value && !hashValues[id].empty)}
+                onClick={() => copy(HASH_ALGOS.filter(({ id }) => hashValues[id]?.value && !hashValues[id].empty)
+                  .map(({ label, id }) => label + '  ' + hashValues[id].value).join('\n'))}
+                dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <button id="hash-paste" onClick={pasteHash}>粘贴</button>
               <button id="hash-clear" className="pk-iconbtn pk-iconbtn--sm" aria-label="清空" title="清空"
                 onClick={() => setHashText('')}

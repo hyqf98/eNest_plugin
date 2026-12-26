@@ -49,14 +49,29 @@ export function createSession(context,host,emit,assertLive){
     if(desk.requests.size>=20){send(desk,'notice',{text:'操作较多，请稍候重试。'},message.screen);return}
     const request=randomUUID(),deadline=Date.now()+8000,timer=setTimeout(()=>{desk.requests.delete(request);send(desk,'notice',{text:'未收到工作区回应。请在 eNest 中打开自由桌面，或从桌面设置退出接管。'},message.screen)},8000);desk.requests.set(request,{timer,screen:message.screen});emit('desktop.action',{session:desk.id,screen:message.screen,request,deadline,action})
   }
+  // 查询只检查当前平台的显示服务和包内文件。真正开始接管前重新校验并请求确认。
+  async function desktopResources() {
+    const { platform, arch, env } = process
+    const target = platform + '-' + arch
+    if (!['darwin', 'win32', 'linux'].includes(platform)) return { reason: '该平台仅支持普通工作区' }
+    if (platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY) return { reason: '没有可用的显示服务，保留普通工作区' }
+    try {
+      const name = platform === 'win32' ? 'desktop-host.exe' : 'desktop-host'
+      const executable = await packaged(context.packagePath, ['runtime', 'helpers', target, name], 'file')
+      const assets = await packaged(context.packagePath, ['assets', 'vendor', 'desk'], 'dir')
+      for (const file of ['native.html', 'native.js', 'surface.js', 'surface.css']) await packaged(assets, [file], 'file')
+      return { executable, assets }
+    } catch {
+      return { reason: '当前安装包未包含可用的 ' + target + ' 桌面组件，普通工作区仍可使用。' }
+    }
+  }
   async function start(){
     assertLive();if(current?.attached&&!current.retiring)return status(current);if(starting||current)return failure('正在切换桌面，请稍候');starting=true;const attempt=++generation;let token,desk
     try{
-      const platform=process.platform,target=`${platform}-${process.arch}`;if(!['darwin','win32','linux'].includes(platform))return failure('该平台仅支持普通工作区')
-      if(platform==='linux'&&!process.env.DISPLAY&&!process.env.WAYLAND_DISPLAY)return failure('没有可用的显示服务，保留普通工作区')
-      let executable,assets;try{executable=await packaged(context.packagePath,['runtime','helpers',target,platform==='win32'?'desktop-host.exe':'desktop-host'],'file');assets=await packaged(context.packagePath,['assets','vendor','desk'],'dir');for(const name of ['native.html','native.js','surface.js','surface.css'])await packaged(assets,[name],'file')}catch{return failure(`当前安装包未包含可用的 ${target} 桌面组件；普通工作区仍可使用。`)}
+      const { executable, assets, reason } = await desktopResources()
+      if (reason) return failure(reason)
       if(!await host('dialog.confirm',{title:'接管系统桌面',message:'在普通应用下方启用自由桌面？',detail:'不会替换系统外壳或修改系统壁纸。此次会话可在桌面设置、插件工作区或关闭插件时退出。'}))return failure('未启用接管，保留普通工作区')
-      assertLive();if(attempt!==generation)return failure('接管已取消');if(platform!=='win32'){const info=await lstat(executable);if(!(info.mode&0o100))await chmod(executable,(info.mode&0o777)|0o100)}token=`free-desktop:${randomUUID()}`;await host('activity.acquire',{token,reason:'用户已启用的自由桌面'});assertLive();if(attempt!==generation)return failure('接管已取消')
+      assertLive();if(attempt!==generation)return failure('接管已取消');if(process.platform!=='win32'){const info=await lstat(executable);if(!(info.mode&0o100))await chmod(executable,(info.mode&0o777)|0o100)}token=`free-desktop:${randomUUID()}`;await host('activity.acquire',{token,reason:'用户已启用的自由桌面'});assertLive();if(attempt!==generation)return failure('接管已取消')
       const child=spawn(executable,[assets],{stdio:['pipe','pipe','ignore'],windowsHide:true,shell:false,env:nativeEnvironment()});let resolveStart,rejectStart,resolveExit;const attached=new Promise((resolve,reject)=>{resolveStart=resolve;rejectStart=reject});void attached.catch(()=>{})
       desk={id:randomUUID(),child,token,screens:[],requests:new Map(),exited:new Promise(resolve=>{resolveExit=resolve}),resolveExit,resolveStart,rejectStart};current=desk;const owned=desk;let buffer=''
       child.once('error',()=>finish(owned,'原生桌面组件无法启动，保留普通工作区'));child.once('exit',()=>finish(owned,owned.reason||'原生桌面已退出，已恢复系统桌面'));child.stdin.on('error',()=>{void end(owned,'原生通道已断开，已恢复系统桌面')});child.stdout.setEncoding('utf8');child.stdout.on('data',chunk=>{if(owned.retiring)return;buffer+=chunk;let newline;try{while((newline=buffer.indexOf('\n'))>=0){if(newline>24000)throw Error();const line=buffer.slice(0,newline);buffer=buffer.slice(newline+1);if(line)receive(owned,JSON.parse(line))}if(buffer.length>24000)throw Error()}catch{void end(owned,'原生桌面返回了无效数据，已恢复系统桌面')}})
@@ -65,7 +80,10 @@ export function createSession(context,host,emit,assertLive){
     }catch(error){if(desk)await end(desk,error.message);return failure(error.message||'当前环境不能接管桌面，保留普通工作区')}
     finally{if(token&&!desk)await host('activity.release',{token}).catch(()=>{});starting=false}
   }
-  return {async run(method,args){if(method==='desktop.start')return start();if(!current||current.id!==args[0]||current.retiring){if(method==='desktop.stop')return false;throw Error('桌面会话已结束')}
+  return {async run(method,args){
+    if (method === 'desktop.available') return Boolean((await desktopResources()).executable)
+    if (method === 'desktop.start') return start()
+    if(!current||current.id!==args[0]||current.retiring){if(method==='desktop.stop')return false;throw Error('桌面会话已结束')}
     const desk=current;if(method==='desktop.stop'){++generation;await end(desk);return true}
     if(method==='desktop.render'){const layout=readLayout(args[1]?.layout);if(desk.state?.layout.revision>layout.revision)return false;desk.state={layout,listings:listingOf(args[1]?.listings,layout),compact:args[1]?.compact===true,appearance:appearanceOf(args[1]?.appearance)};clearTimeout(desk.renderTimer);for(const screen of desk.screens)display(desk,screen.id);return true}
     if(method==='desktop.wallpaper'){const data=args[1];if(data!==null&&(typeof data!=='string'||data.length>3*1024*1024||!/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(data)))throw Error('壁纸格式无效');desk.wallpaper=data;send(desk,'wallpaper',{data});return true}

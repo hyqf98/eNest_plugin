@@ -10,7 +10,7 @@ import { Lightbox } from './Lightbox.jsx'
  * FavoritesPage — 收藏夹：网格浏览（离线可用）、点击复制、
  * 导入本地图片（文件选择 + 拖拽）、多选删除、清空。
  */
-export function FavoritesPage({ showToast, syncFavorites }) {
+export function FavoritesPage({ showToast, syncFavorites, navigation, tileWidth }) {
   const [entries, setEntries] = useState(null)
   const [images, setImages] = useState({}) // id -> dataUrl
   const [error, setError] = useState('')
@@ -112,7 +112,7 @@ export function FavoritesPage({ showToast, syncFavorites }) {
 
   const filtered = entries ? entries.filter(entry => !search.trim() || (entry.label || '').toLowerCase().includes(search.trim().toLowerCase())) : null
   const visible = filtered ? filtered.slice(0, visibleCount.current) : []
-  const masonry = useMasonry(visible, { tileWidth: 168, gap: 12 })
+  const masonry = useMasonry(visible, { tileWidth, gap: 12 })
 
   return createElement('div', { className: 'mm-page' },
     createElement('div', { className: 'mm-top' },
@@ -133,6 +133,7 @@ export function FavoritesPage({ showToast, syncFavorites }) {
         className: 'mm-search-input mm-fav-search', type: 'text', placeholder: '筛选收藏',
         value: search, onChange: e => setSearch(e.target.value),
       }),
+      navigation,
     ),
     createElement('div', { className: 'mm-body', onDragOver: e => { e.preventDefault(); setDragOver(true) }, onDragLeave: () => setDragOver(false), onDrop: handleDrop },
       entries === null && !error && createElement(SkeletonMasonry, { count: 12 }),

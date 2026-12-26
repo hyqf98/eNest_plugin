@@ -692,7 +692,9 @@ export function App() {
             ) : null}
             {view === 'library' ? (
               <LibraryView
-                items={library.items}
+                items={filtered}
+                query={query}
+                onQuery={changeQuery}
                 loading={!library.ready}
                 filter={filter}
                 onFilter={setFilter}

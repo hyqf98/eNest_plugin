@@ -120,3 +120,23 @@ html[data-scheme="dark"] body {
 .history-item:hover { background: var(--glass-row-hover); }
 .history-item.selected { background: var(--glass-row-selected); }
 
+
+/* 矮窗让两块编辑区域平分剩余高度，优先给原文与结果留出输入行。 */
+.codec { gap: 8px; padding: clamp(4px, 1.25vh, 12px); }
+.codec .chrome { padding: 0; min-height: 0; }
+.codec .topbar { gap: 6px; padding: 6px 8px; }
+.codec .pane-head { min-height: 42px; }
+.codec .codec-result-tools { gap: 2px; padding: 0; border: none; box-shadow: none; background: transparent; }
+.codec .pane > textarea { padding: 12px 14px; }
+@media (max-width: 700px) {
+  html[data-mode] .codec .topbar { padding: 4px; gap: 4px; }
+  .codec .topbar .modes { width: clamp(86px, 23vw, 132px); }
+  .codec .topbar .dir button { padding-inline: 6px; min-width: 0; }
+  .codec #history { padding-inline: 6px; }
+  .codec #mode-help { display: none; }
+  html[data-mode] .codec .panes { padding: 0; gap: 6px; grid-template-rows: repeat(2, minmax(90px, 1fr)); grid-template-columns: 1fr; overflow: auto; }
+  .codec .pane-head { min-height: 34px; padding: 1px 6px; }
+  .codec .pane > textarea { padding: 5px 9px; }
+  .codec footer { padding: 2px 8px; }
+}
+@media (max-height: 400px) { .codec { gap: 4px; } }

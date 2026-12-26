@@ -866,13 +866,14 @@ export function App() {
               ))}
             </nav>
             <div className="pane-actions" role="group" aria-label="文本结果操作">
+              <button type="button" className="pk-iconbtn pk-iconbtn--sm" title="用结果替换原文" aria-label="回填原文"
+                disabled={!output} onClick={refill} dangerouslySetInnerHTML={{ __html: pkIcon('back', 14) }} />
               <button id="copy" type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="复制" title="复制文本结果"
                 onClick={() => (resultRef.current ? copy(resultRef.current) : kitRef.current.toast('先生成结果', 'info'))}
                 dangerouslySetInnerHTML={{ __html: pkIcon('copy', 14) }} />
               <MoreMenu
                 ariaLabel="结果操作" buttonClassName="pk-btn-sm"
                 items={[
-                  { key: 'refill', label: '回填', onSelect: refill },
                   { key: 'save', label: '导出', onSelect: () => resultRef.current && saveText('formatted.json', resultRef.current) },
                 ]}
               />

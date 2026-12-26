@@ -12,6 +12,7 @@ import '@enest/plugin-kit/tool-settings.css'
 import { fmtBytes } from '../js/util.mjs'
 import { loadHistory, pushHistory, recordFromShare, historyLine, historyMeta } from '../js/history.mjs'
 import { createShareApi } from '../js/share-api.mjs'
+import { startActivity } from '@enest/plugin-kit/activity'
 import { ShareDetails } from './ShareDetails.jsx'
 
 const api = window.enest || window.zapi
@@ -154,6 +155,7 @@ export function App() {
   }, [])
 
   const finishShareRef = useRef(null)
+  const activityRef = useRef(null)
 
   const startShare = useCallback(async () => {
     if (!picked.length || pickingRef.current || startingRef.current || shareRef.current) return
@@ -167,6 +169,9 @@ export function App() {
       })
       if (!mountedRef.current) { await shareApi.stop(started.shareId); return }
       shareRef.current = started
+      const activity = startActivity('局域网分享')
+      activityRef.current = activity
+      activity.update(null, picked.length)
       setShare(started)
       status('')
       setLogs([])
@@ -185,7 +190,7 @@ export function App() {
           : event.reason === 'backend exited' ? '分享后端已退出，分享已停止' : '分享已停止'
         // 非到期停止对用户只显示「分享已停止」，这里把真实原因留进运行日志便于排查服务故障。
         if (event.reason !== 'expired') void logWarn('share-stopped', `分享停止，原因：${event.reason || '未知'}`)
-        finishShareRef.current?.(message, event.status)
+        finishShareRef.current?.(message, event.status, event.reason === 'backend exited')
       })
       let checking = false
       timerRef.current = setInterval(async () => {
@@ -212,9 +217,11 @@ export function App() {
     }
   }, [picked, minutes, saveHistory, status])
 
-  const finishShare = useCallback((message, finalStatus) => {
+  const finishShare = useCallback((message, finalStatus, failed = false) => {
     if (!shareRef.current) return
     const done = finalStatus || shareRef.current
+    activityRef.current?.end(failed ? 'error' : 'cancelled')
+    activityRef.current = null
     shareRef.current = null
     stopTick()
     setShare(null)
@@ -298,6 +305,7 @@ export function App() {
     return () => {
       alive = false
       mountedRef.current = false
+      activityRef.current?.end()
       offBeforeClose?.()
       clearTimeout(nameTimerRef.current)
       stopTick()

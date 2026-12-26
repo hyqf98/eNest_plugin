@@ -36,14 +36,19 @@ html[data-scheme="dark"] body {
   background: transparent;
 }
 
+.calculator {
+  width: min(1040px, 100%);
+  min-height: 0;
+  background: transparent;
+}
+
 .workbench {
-  width: min(880px, 100%);
-  max-height: calc(100dvh - 24px);
+  width: 100%;
   overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 31vw, 360px);
   gap: var(--glass-frame-gap);
-  padding: var(--glass-space-4);
+  padding: clamp(6px, 1.75vh, 16px);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
   background:
@@ -61,6 +66,8 @@ html[data-scheme="dark"] body {
   flex-direction: column;
   gap: var(--glass-space-2);
   min-width: 0;
+  min-height: 0;
+  padding: clamp(6px, 2vh, 20px);
 }
 
 .calculation .sub {
@@ -103,17 +110,18 @@ html[data-scheme="dark"] body {
 
 /* ── 键盘 ─────────────────────────────────────────────────── */
 
-/* 按键是这个插件的专用尺寸：4 列、56×56，比标准控件大一档，
-   因为计算器的主要交互全在这里，键太小会误触。 */
+/* 六行五列，数字固定为前三列，窄窗也不打散数字区。 */
 .keypad {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--glass-space-2);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(30px, 1fr);
+  gap: clamp(4px, 1vh, 10px);
+  flex: 1 0 auto;
 }
 
 .keypad button {
-  height: 56px;
-  min-height: 56px;
+  height: auto;
+  min-height: 30px;
   padding: 0;
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
@@ -132,7 +140,7 @@ html[data-scheme="dark"] body {
 .keypad button:active:not(:disabled) { transform: scale(0.95); }
 
 /* 运算符与等号：强调色实底 */
-.keypad button:is(.operator, .equals) {
+.keypad button.equal {
   color: var(--accent-contrast, #ffffff);
   border-color: color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
   background:
@@ -141,7 +149,7 @@ html[data-scheme="dark"] body {
   box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
-.keypad button:is(.operator, .equals):hover {
+.keypad button.equal:hover {
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
     color-mix(in srgb, var(--accent) 88%, #ffffff 12%);
@@ -150,7 +158,19 @@ html[data-scheme="dark"] body {
 /* 功能键（清除、退格、百分比）：浅底 */
 .keypad button.function {
   color: var(--text-2);
+  font-size: 15px;
   background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.keypad button[data-operation] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  font-size: 21px;
+}
+.history .example {
+  width: 100%;
+  min-height: 32px;
+  white-space: normal;
+  font-family: var(--mono);
 }
 
 /* ── 历史记录 ─────────────────────────────────────────────── */
@@ -230,13 +250,45 @@ html[data-scheme="dark"] body {
 
 /* ── 窄屏 ─────────────────────────────────────────────────── */
 
-@media (max-width: 760px) {
-  .workbench {
+@media (max-width: 660px) {
+  html[data-mode="shell"] .calculator .workbench {
     grid-template-columns: minmax(0, 1fr);
-    width: min(480px, 100%);
-    max-height: calc(100dvh - 24px);
+    grid-template-rows: minmax(100%, auto) minmax(165px, auto);
     overflow: auto;
   }
+  .calculation { overflow: visible; }
+  html[data-mode="shell"] .jump-history { display: inline-flex; }
+}
+@media (max-height: 480px) {
+  .workbench { padding: 0; }
+  /* 六行按键共同分配读数区剩余的高度，避免矮窗把等号裁掉。 */
+  html[data-mode="shell"] .calculator .calculation,
+  html[data-mode="quick"] .calculator .calculation:has(.keypad.expanded) {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    height: 100%;
+  }
+  .keypad { align-self: stretch; grid-auto-rows: minmax(21px, 1fr); gap: 3px; }
+  .keypad button { min-height: 0; border-radius: 7px; }
+  .history { padding: 6px; }
+  .history .history-head { padding: 0 4px; }
+  .calculation .memory { min-width: 0; }
+  html[data-mode] .calculator .calculation { padding: 4px 6px; }
+}
+@media (max-height: 480px) and (max-width: 660px) {
+  html[data-mode="shell"] .calculator .workbench { grid-template-rows: 100% minmax(165px, auto); }
+}
 
-  .history { max-height: 180px; }
+/* 宽屏使用一整块读数区，让输入、即时结果和存储与数字键的边缘对齐。 */
+@media (min-height: 500px) {
+  html[data-mode="shell"] .calculator .calculation {
+    background: linear-gradient(147deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface-2) 62%);
+    border-radius: var(--glass-radius-md);
+  }
+  .calculation .answer { justify-content: end; padding-inline: 6px; }
+  .calculation #expr { border-color: transparent; background: color-mix(in srgb, var(--surface) 78%, transparent); }
+  .calculation .answer > #result:not(.error) { font-size: clamp(26px, 4.3vh, 40px); text-align: end; }
+  .calculation .answer:has(#copy:disabled) > #result { font-size: 18px; text-align: start; }
+  .calculation .keypad .digit { background: var(--surface); font-size: 21px; }
+  .calculation .keypad .function:not([data-operation]) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+  .calculator .history { padding: 12px 8px; }
 }

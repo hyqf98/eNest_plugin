@@ -98,7 +98,16 @@ export function App() {
     return `${(dayCount / 365).toFixed(1)} 年`
   }
 
-  document.title = schedule ? `Cron · ${expression}` : 'Cron 工具'
+  useEffect(() => {
+    document.title = schedule ? `Cron · ${expression}` : 'Cron 工具'
+  }, [expression, schedule])
+
+  const presetsRef = useRef(null)
+  const [showPresets, setShowPresets] = useState(true)
+  const movePresets = direction => {
+    const strip = presetsRef.current
+    if (strip) strip.scrollBy({ left: direction * Math.max(128, strip.clientWidth - 130) })
+  }
 
   /* ── 域构建器联动（等价原 syncExpressionFromFields / chip 点击 / 手动输入） ── */
   function setField(index, value) {
@@ -236,13 +245,16 @@ export function App() {
   return (
     <main className="cron-app">
       <section className="workbench">
-        {/* 预设库侧栏（桌面形态） */}
-        <aside className="presets shell-only" id="presets" aria-label="预设库">
+        {/* 常用规则按时间横向浏览，可收起给表达式与预览腾出高度。 */}
+        <section className="presets shell-only" id="presets" aria-label="预设库">
           <div className="presets-head">
-            <h2>预设库</h2>
+            <button className="preset-toggle" type="button" aria-expanded={showPresets} aria-controls="preset-list"
+              onClick={() => setShowPresets(value => !value)}>预设库
+              <span dangerouslySetInnerHTML={{ __html: pkIcon(showPresets ? 'chevronUp' : 'chevronDown', 14) }} />
+            </button>
             <span className="hint" id="preset-source">{userPresets.length ? `自定义 ${userPresets.length}` : `内置 ${PRESETS.length}`}</span>
           </div>
-          <ul id="preset-list" className="preset-list">
+          <ul ref={presetsRef} id="preset-list" className="preset-list" hidden={!showPresets}>
             {PRESETS.map((p, i) => (
               <li key={`b${i}`} data-preset={`b${i}`}>
                 <button type="button" className="preset-action" title={p.expr} aria-pressed={p.expr === expression.trim()} onClick={() => onPresetClick(p)}>
@@ -261,6 +273,10 @@ export function App() {
             ))}
           </ul>
           <div className="presets-foot">
+            {showPresets && <>
+              <button type="button" className="pk-iconbtn" aria-label="上一组预设" onClick={() => movePresets(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronLeft') }} />
+              <button type="button" className="pk-iconbtn" aria-label="下一组预设" onClick={() => movePresets(1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight') }} />
+            </>}
             <button id="preset-save" type="button" disabled={!schedule || !preferencesReady || savingPresets} onClick={savePreset}>保存当前为预设</button>
             <MoreMenu
               ariaLabel="预设库操作"
@@ -269,7 +285,7 @@ export function App() {
               ]}
             />
           </div>
-        </aside>
+        </section>
 
         <section className="builder">
           {/* 表达式行 */}
@@ -296,6 +312,18 @@ export function App() {
             <p id="humanize" className="humanize">{humanize}</p>
           </div>
 
+          {fireRows?.length > 0 && <ol className="next-runs shell-only" aria-label="接下来五次执行，点击复制时间">
+            {fireRows.slice(0, 5).map((date, index) => {
+              const time = utcMode ? formatUtc(date) : formatLocal(date)
+              return <li key={date.getTime()}>
+                <button type="button" title={`复制 ${time}`} onClick={() => kitRef.current?.copy(time).catch(error => kitRef.current?.toast(error.message, 'error'))}>
+                  <span>{index === 0 ? '下一次 · ' + countdown(date.getTime() - now) + '后' : time.slice(5, 10)}</span>
+                  <time dateTime={date.toISOString()}>{time.slice(11)}</time>
+                </button>
+              </li>
+            })}
+          </ol>}
+
           {/* 五/六域构建器 */}
           <div id="fields" className="fields" data-fields={order.length}>
             {order.map((domain, index) => {
@@ -321,6 +349,11 @@ export function App() {
             <div className="panel-head">
               <h2>未来执行 <span id="upcoming-count" className="mono">{fireRows ? `· ${fireRows.length} 次` : ''}</span></h2>
               <div className="preview-controls">
+                <button type="button" className="pk-iconbtn" disabled={!fireRows?.length}
+                  aria-label="复制执行时间" title="按当前时区复制执行时间"
+                  onClick={() => kitRef.current?.copy(fireRows.map(utcMode ? formatUtc : formatLocal).join('\n'))
+                    .catch(error => kitRef.current?.toast(error.message, 'error'))}
+                  dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
                 <div className="segmented compact" id="count-switch" role="group" aria-label="预览次数">
                   {PREVIEW_COUNTS.map((count) => (
                     <button key={count} type="button" data-count={count}

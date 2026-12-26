@@ -8,10 +8,15 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 
 const VARS_KEY = 'calculator.vars.v1'
 const KEYS = [
-  'sin(', 'cos(', 'tan(', 'sqrt(', '^', '7', '8', '9', '/', 'AC',
-  '4', '5', '6', '*', '⌫', '1', '2', '3', '-', '(', '0', '.', '%', '+', ')',
-  'log(', 'ln(', 'π', 'g', '=',
+  'sin(', 'cos(', 'tan(', 'log(', 'ln(',
+  '(', ')', '^', '⌫', 'AC',
+  '7', '8', '9', '/', 'sqrt(',
+  '4', '5', '6', '*', 'π',
+  '1', '2', '3', '-', 'g',
+  '0', '.', '%', '+', '=',
 ]
+const KEY_LABELS = { 'sqrt(': '√', 'sin(': 'sin', 'cos(': 'cos', 'tan(': 'tan', 'log(': 'log', 'ln(': 'ln', '*': '×', '/': '÷', '-': '−' }
+const EXAMPLES = ['(1280 + 720) × 0.85', 'sqrt(144) × 32', 'x = 2^10']
 
 const api = window.enest || window.zapi
 
@@ -321,9 +326,10 @@ export function App() {
             </nav>
             <div id="keypad" className={'keypad' + (padOpen ? ' expanded' : '')}>
               {KEYS.map((key) => (
-                <button key={key} type="button" className={key === '=' ? 'equal' : /^[0-9.]$/.test(key) ? 'digit' : undefined}
+                <button key={key} type="button" data-operation={'+-*/'.includes(key) || undefined}
+                  className={key === '=' ? 'equal' : /^[0-9.]$/.test(key) ? 'digit' : 'function'}
                   title={key === 'π' ? '圆周率' : key === 'g' ? '重力加速度 9.80665' : undefined}
-                  onClick={() => applyKey(key)}>{key}</button>
+                  onClick={() => applyKey(key)}>{KEY_LABELS[key] ?? key}</button>
               ))}
             </div>
           </div>
@@ -358,6 +364,9 @@ export function App() {
                 <div className="pk-empty-state">
                   <strong className="pk-empty-title">{!history.length ? '暂无计算记录' : historySearch ? '没有匹配的记录' : '暂无收藏'}</strong>
                   <p className="pk-empty-hint">{!history.length ? '输入表达式并按 Enter 保存结果。' : historySearch ? '试试更短的表达式或结果。' : '收藏一条计算记录后，就能在这里找到。'}</p>
+                  {!history.length && !quickMode && !expr && EXAMPLES.map(example => (
+                    <button type="button" key={example} className="example" onClick={() => { setExpr(example); focusExpression() }}>{example}</button>
+                  ))}
                   {historySearch && history.length > 0 && <button type="button" className="pk-iconbtn pk-iconbtn--sm"
                     aria-label="清除搜索" title="清除搜索"
                     onClick={() => { setSearch(''); setSelected(-1) }}
@@ -391,9 +400,6 @@ export function App() {
             </div>
           </aside>
         </section>
-        <footer className="shell-only">
-          <span id="selection-hint">↑ ↓ 选择历史</span>
-        </footer>
         <SettingsDialog
           open={settingsOpen}
           onClose={() => setSettingsOpen(false)}

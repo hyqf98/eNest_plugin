@@ -587,7 +587,8 @@ export function App() {
               onChange={(e) => { setSrc(e.target.value); changeDirection({ srcLang: e.target.value }) }}>
               {LANG_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <button id="swap" aria-label="交换语言" onClick={swap}>⇄</button>
+            <button id="swap" aria-label="交换语言" title="交换语言" onClick={swap}
+              dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
             <select id="tgt" className="lang-pick" aria-label="目标语言" value={tgt}
               onChange={(e) => { setTgt(e.target.value); changeDirection({ tgtLang: e.target.value }) }}>
               {LANG_OPTIONS_NO_AUTO.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -615,7 +616,7 @@ export function App() {
             <section className="pane">
               <div className="pane-label">
                 <span>原文</span>
-                <div>
+                <div className="input-tools">
                   <button id="paste" onClick={paste}>粘贴</button>
                   <button id="clear" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
                     aria-label="清空" title="清空" onClick={clear}
@@ -671,12 +672,12 @@ export function App() {
                 <span>译文</span><span id="engine-tag">{output.engineTag}</span>
                 <div className="translation-tools pk-float-tools" role="group" aria-label="翻译工具">
                   <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
-                    aria-controls="history" aria-expanded={historyOpen} onClick={showHistory}>历史</button>
+                    aria-controls="history" aria-expanded={historyOpen} onClick={historyOpen ? closeHistory : showHistory}>历史</button>
                   <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
                 </div>
               </div>
               <div id="output" role="status" aria-live="polite" className={output.cls} tabIndex={0}>
-                {output.cls === 'placeholder' ? <div className="pk-empty-state">{output.text}</div> : output.text}
+                {output.text}
               </div>
               <div className="pane-bottom">
                 <div className="output-row" id="output-state" hidden={!busy}>

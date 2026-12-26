@@ -187,3 +187,27 @@ html[data-scheme="dark"] body {
 }
 
 .error-bar:empty { display: none; }
+
+/* 横向安排文本与文件入口，结果区域显示完整摘要，窄窗口按行滚动。 */
+.hash-app .topbar { min-height: 0; padding: 5px 10px; }
+.hash-app .tabs { min-height: 0; padding: 2px; box-shadow: none; }
+.hash-app .field-head { align-items: center; }
+.hash-app .hash-card { border: 1px solid var(--glass-line); border-radius: 10px; }
+.hash-app .hash-card .value { user-select: text; }
+@media (min-width: 780px) {
+  html[data-mode="shell"] #page-hash:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 32%);
+    grid-template-rows: minmax(140px, 1fr) auto auto; align-items: stretch; gap: 12px;
+  }
+  #page-hash :is(.hash-grid, .verify) { grid-column: 1 / -1; }
+  #page-hash .hash-file { min-width: 0; display: flex; flex-direction: column; }
+  #page-hash .dropzone { flex: 1; min-height: 92px; display: grid; place-items: center; }
+}
+@media (max-height: 480px), (max-width: 600px) {
+  .hash-app .page { padding: 6px 8px; gap: 6px; }
+  .hash-app #page-hash > .field { flex: none; min-height: 0; }
+  .hash-app #page-hash > .field #hash-input { flex: none; min-height: 58px; height: clamp(58px, 19vh, 108px); }
+  .hash-app .dropzone { min-height: 34px; padding: 6px; }
+  .hash-app .hash-card .card-head { min-height: 28px; }
+  .hash-app .tabs button { padding: 2px 7px; }
+}

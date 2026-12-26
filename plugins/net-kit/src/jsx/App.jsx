@@ -87,6 +87,7 @@ function newSessionData(kind) {
 export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [compactCollectionsOpen, setCompactCollectionsOpen] = useState(false)
+  const [compactResponseId, setCompactResponseId] = useState(null)
   const responsePrefs = usePreferences('net-kit.view.v1', DEFAULT_VIEW, value => ({ wrapResponse: value.wrapResponse !== false }))
   const kitRef = useRef(null)
   const dlgRef = useRef(null)
@@ -940,7 +941,7 @@ export function App() {
     const curTab = s.__subTab ?? 'params'
     const tabs = [['params', 'Params'], ['headers', 'Headers'], ['body', 'Body'], ['asserts', '断言']]
     return (
-      <div className="nk-col">
+      <div className="nk-col nk-builder">
         <div className="nk-card">
           <div className="nk-card-head">
             <span>请求构建</span>
@@ -1075,7 +1076,7 @@ export function App() {
   const renderHttpRespCol = (s) => {
     const r = s.resp
     const card = (children) => (
-      <div className="nk-col">
+      <div className="nk-col nk-response">
         <div className="nk-card">{children}</div>
       </div>
     )
@@ -1429,12 +1430,12 @@ export function App() {
   // mode 镜像到 <html data-mode>（kit 已负责），body 布局类名与原一致
   const bodyClass = modeRef.current === 'shell' ? 'nk-split' : 'nk-single'
   return (
-    <main className="nk" id="app" data-tick={tick}>
+    <main className="nk" id="app" data-tick={tick} data-response={activeId && compactResponseId === activeId || undefined}>
       {/* 顶栏：模式切换 + 环境 + 会话 Tab */}
       <header className="nk-top">
         <nav className="nk-modes" id="modes" aria-label="模式">
           {MODES.map(([kind, label]) => (
-            <button key={kind} type="button" data-kind={kind} className={active?.kind === kind ? 'active' : ''}
+            <button key={kind} type="button" data-kind={kind} aria-pressed={active?.kind === kind} className={active?.kind === kind ? 'active' : ''}
               onClick={() => switchKind(kind)}>{label}</button>
           ))}
         </nav>
@@ -1503,6 +1504,11 @@ export function App() {
       <footer className="nk-foot">
         <span id="foot-status">{active?.kind === 'http' ? httpStatus(active.resp) : foot}</span>
         <span className="nk-foot-hint shell-only">出站连接由宿主代理</span>
+        {active?.kind === 'http' && <div className="nk-compact-selector">
+          <UI.Segmented ariaLabel="查看请求或响应" value={compactResponseId === activeId ? 'response' : 'request'}
+            onChange={value => { setCompactCollectionsOpen(false); setCompactResponseId(value === 'response' ? activeId : null) }}
+            options={[{ value: 'request', label: '请求' }, { value: 'response', label: '响应' }]} />
+        </div>}
       </footer>
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="网络调试设置" status={responsePrefs.status}>

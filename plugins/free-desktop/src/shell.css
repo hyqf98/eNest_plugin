@@ -11,22 +11,46 @@
 html, body { margin: 0; height: 100%; }
 #root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .fd-tabs {
-  flex: none; display: flex; gap: 2px; padding: 6px 10px 0;
+  flex: none; display: flex; gap: 4px; padding: 6px 10px;
+  /* 宿主配色就绪前，使用与系统画布配套的文字色。 */
+  color: var(--text, CanvasText);
   border-bottom: 1px solid var(--fd-line); background: var(--fd-sheet);
 }
 .fd-tabs button {
-  appearance: none; border: 1px solid transparent; border-bottom: 0; background: transparent;
-  color: inherit; font: inherit; cursor: pointer; padding: 7px 14px;
-  border-radius: 8px 8px 0 0; color: color-mix(in srgb, currentColor 70%, transparent);
+  appearance: none; border: 1px solid transparent; background: transparent;
+  font: inherit; cursor: pointer; padding: 7px 14px;
+  border-radius: 9px; color: var(--text-2, color-mix(in srgb, currentColor 78%, transparent));
 }
 .fd-tabs button:hover { background: var(--fd-wash); }
 .fd-tabs button[aria-selected="true"] {
-  color: inherit; background: var(--bg, Canvas);
-  border-color: var(--fd-line); border-bottom: 1px solid var(--bg, Canvas);
-  margin-bottom: -1px; font-weight: 600;
+  color: var(--accent-contrast, #fff);
+  background: var(--fd-accent);
+  font-weight: 600;
 }
 .fd-tabs button:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: -2px; }
 .fd-panel { flex: 1; min-height: 0; position: relative; }
 .fd-panel[hidden] { display: none; }
 .fd-panel[data-panel="desktop"] #desk { height: 100%; }
 .fd-panel[data-panel="canvas"] { overflow: auto; }
+
+/* 工作区使用柔和层次区分悬浮区域和桌面。用户选择的壁纸由表面优先绘制。 */
+#root #desk {
+  --desk-default-wall: linear-gradient(156deg,
+    color-mix(in srgb, var(--desk-accent) 15%, var(--desk-surface)),
+    color-mix(in srgb, var(--desk-accent) 26%, var(--desk-surface)) 39%,
+    color-mix(in srgb, var(--desk-accent) 40%, var(--desk-surface)) 39.2%,
+    color-mix(in srgb, var(--desk-accent) 48%, var(--desk-surface)) 62%,
+    color-mix(in srgb, var(--desk-accent) 72%, var(--desk-surface)) 62.2%,
+    color-mix(in srgb, var(--desk-accent) 75%, #102435));
+}
+#desk .studio-tools button[hidden] { display: none; }
+#desk .desk-preferences { max-height: calc(100dvh - 20px); max-width: calc(100vw - 20px); overflow: auto; }
+@media (max-height: 450px), (max-width: 680px) {
+  #root .fd-tabs { padding: 3px 8px; }
+  #root .fd-tabs button { padding: 4px 14px; }
+  #desk .studio-tools { top: 5px; left: 6px; max-width: calc(100% - 12px); gap: 3px; padding: 3px; }
+  #desk .studio-tools button { font-size: 12px; padding-inline: 7px; }
+  #desk .dock { padding: 3px; }
+  #desk .card header { padding: 3px 7px; }
+  #desk .desk-preferences-body { overflow: auto; }
+}

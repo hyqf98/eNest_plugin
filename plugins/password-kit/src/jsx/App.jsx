@@ -170,11 +170,11 @@ export function App() {
     }
   }
 
-  const formatted = () => {
+  const formatted = (rows = stateRef.current.values) => {
     const s = stateRef.current
-    if (s.kind !== 'uuid' || s.separator === 'newline') return s.values.join('\n')
-    if (s.separator === 'json') return JSON.stringify(s.values, null, 2)
-    return s.values.join(',')
+    if (s.kind !== 'uuid' || s.separator === 'newline') return rows.join('\n')
+    if (s.separator === 'json') return JSON.stringify(rows, null, 2)
+    return rows.join(',')
   }
 
   // —— 生成（等价原 generate()）——//
@@ -200,7 +200,11 @@ export function App() {
           return rows
         })
       }
-      if (copyAfter) copy(formatted())
+      // 本次生成早于下一次界面刷新，直接复制这批结果。
+      if (copyAfter) void copy(formatted(next))
+      if (window.matchMedia('(max-width: 565px)').matches) {
+        requestAnimationFrame(() => boardTitleRef.current?.scrollIntoView({ block: 'start' }))
+      }
     } catch (e) {
       setValues([])
       setErrorText(e.message)

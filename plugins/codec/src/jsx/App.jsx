@@ -229,6 +229,7 @@ export function App() {
             ]} />
           <span id="mode-help" className="hint">{modeHelp}</span>
           <span className="flex"></span>
+          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
           <Button
             id="history"
             variant="ghost"
@@ -325,11 +326,11 @@ export function App() {
                 onClick={() => sendResult('copy', view)}
                 dangerouslySetInnerHTML={{ __html: pkIcon('copy') }} />
               <MoreMenu ariaLabel="结果操作" buttonClassName="pk-btn-sm" items={[
-                { key: 'swap', label: '回填反转', disabled: !canSwap, onSelect: swap },
                 { key: 'save-file', label: '存为文件', disabled: !file, onSelect: () => sendResult('file', view) },
                 { key: 'export', label: '导出', disabled: !output, onSelect: () => sendResult('export', view) },
               ]} />
-              <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+              <button type="button" className="pk-iconbtn" aria-label="回填反转" title="回填结果并切换方向"
+                disabled={!canSwap} onClick={swap} dangerouslySetInnerHTML={{ __html: pkIcon('convert') }} />
             </div>
           </div>
           <textarea

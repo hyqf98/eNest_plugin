@@ -131,7 +131,7 @@ button, input { font: inherit; }
 @media (prefers-reduced-transparency: reduce) { .swatch-chip { background: var(--cp-raise); backdrop-filter: none; } }
 
 /* Quick 小窗：去掉多余留白，色块保留可点区域。 */
-:root[data-mode="quick"] .color-app { padding: 10px; gap: 10px; grid-template-rows: minmax(96px, 1fr) auto auto auto auto; }
+:root[data-mode="quick"] .color-app { padding: 10px; gap: 10px; }
 
 /* 窄窗：数值行改单列，避免长色值被挤压。 */
 @container colorpick (max-width: 380px) {

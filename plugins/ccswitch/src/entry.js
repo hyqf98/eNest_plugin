@@ -1,9 +1,12 @@
 import '@enest/plugin-kit'
-document.documentElement.dataset.appearanceLayout = 'glass'
-window.PluginKit.useAppearanceLayout({
+import { lockGlassLayout } from '@enest/plugin-kit/glass'
+
+// 宿主启动后会异步推送主题。颜色跟随宿主，供应商页面始终使用自己的玻璃布局。
+const appearance = window.PluginKit.useAppearanceLayout({
   plugin: 'ccswitch', family: 'collection', scope: '#root',
-  regions: { navigation: '.nav', toolbar: '.toolbar', main: '.content', auxiliary: '.drawer-panel', status: '.toasts' }
+  regions: { navigation: '.cc-app-switcher, .cc-compact-nav', toolbar: '.toolbar', main: '.content', auxiliary: '.drawer-panel', status: '.toasts' }
 })
+lockGlassLayout(appearance)
 import './css/main.css'
 import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'

@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { CaretLeft, CaretRight, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, Pause, Play, SkipBack, SkipForward, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react'
 import { Button } from '../ui/index'
 import type { Clip } from '../shared/contracts'
 import { clipAt } from '../js/model/clips'
@@ -38,6 +38,11 @@ export function Preview(props: PreviewProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLVideoElement>(null)
   const handle: PlayerHandle = { videoRef, audioRef }
+  // 播放循环会根据轨道空隙切换 muted。预览音量单独处理，导出仍读取原声轨。
+  const [silent, setSilent] = useState(false)
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = silent ? 0 : 1
+  }, [silent, hasAudio])
   const [ready, setReady] = useState(false)
   // 时钟起点：开始播放那一刻的播放头和时刻
   const clock = useRef({ playhead: 0, at: 0 })
@@ -99,6 +104,10 @@ export function Preview(props: PreviewProps) {
         </Button>
         <Button variant="ghost" className="ve-icon-btn" aria-label="前进一秒" onClick={() => step(1)}><CaretRight /></Button>
         <Button variant="ghost" className="ve-icon-btn" aria-label="到结尾" onClick={() => step(length - playhead)}><SkipForward /></Button>
+        {hasAudio && <Button variant="ghost" className="ve-icon-btn ve-audio-toggle" pressed={silent}
+          title={silent ? '恢复预览声音' : '静音预览'} aria-label={silent ? '恢复预览声音' : '静音预览'} onClick={() => setSilent(value => !value)}>
+          {silent ? <SpeakerSlash /> : <SpeakerHigh />}
+        </Button>}
         <span className="ve-time">{formatTime(playhead)} <span className="ve-time-total">/ {formatTime(length)}</span></span>
       </div>
     </div>

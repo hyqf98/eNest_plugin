@@ -1,273 +1,43 @@
-/* ── 左导航 ────────────────────────────────────────────────────
-   kit 用 .pk-appearance[data-plugin="ccswitch"] .nav:not(.collapsed) 定了宽度，
-   选择器特异性 (0,4,0)；这里带 html 前缀，(0,5,1)，稳压。 */
-
-/* kit 在 @container 里用 (0,6,1) 的选择器给导航定了宽度，这里必须压过它。 */
-html[data-appearance-layout="glass"] #root.pk-appearance[data-plugin="ccswitch"] .nav,
-html[data-appearance-layout="glass"] #root.pk-appearance[data-plugin="ccswitch"] .nav:not(.collapsed) {
-  width: var(--cc-nav-w);
-  flex: none;
-  overflow: hidden;
-  border: 1px solid var(--glass-border);
-  border-right: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(170deg, color-mix(in srgb, #fff 16%, transparent), transparent 54%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-html[data-appearance-layout="glass"] #root.pk-appearance[data-plugin="ccswitch"] .nav.collapsed {
-  width: var(--cc-nav-w-collapsed);
-}
-
-html[data-appearance-layout="glass"] .pk-appearance .nav::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, #fff 22%, transparent), transparent 30%);
-  opacity: 0.6;
-}
-
-html[data-appearance-layout="glass"] .nav {
-  position: relative;
-}
-
-/* ── 品牌区 ──────────────────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .nav-head {
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-3) var(--glass-space-3) var(--glass-space-2);
-}
-
-html[data-appearance-layout="glass"] .nav-logo {
-  width: 28px;
-  height: 28px;
-  font-weight: var(--glass-weight-regular);
-  border-radius: var(--glass-radius-xs);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 48%),
-    var(--accent);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-html[data-appearance-layout="glass"] .nav-logo > svg {
-  width: 16px;
-  height: 16px;
-}
-
-html[data-appearance-layout="glass"] .nav-title {
-  font-size: var(--glass-text-md);
-  font-weight: var(--glass-weight-semibold);
-  letter-spacing: -0.01em;
-}
-
-/* ── 导航滚动区 ──────────────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .nav-scroll {
-  padding: var(--glass-space-1) var(--glass-space-2) var(--glass-space-2);
-}
-
-html[data-appearance-layout="glass"] .nav-group {
-  margin-bottom: var(--glass-space-2);
-}
-
-html[data-appearance-layout="glass"] .nav-group[data-label]::before {
-  padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-semibold);
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-}
-
-/* ── 应用行：单行 34px ───────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .nav-item {
-  min-height: var(--glass-nav-h);
-  gap: var(--glass-space-2);
-  padding: var(--glass-space-1) var(--glass-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  color: var(--text-2);
-  font-size: var(--glass-text-base);
-  font-weight: var(--glass-weight-medium);
-}
-
-html[data-appearance-layout="glass"] .nav-item:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface, #ffffff) 54%, transparent);
-}
-
-/* 当前应用：强调底 + 左侧光条。kit 的 .active 是实心橙底，和玻璃风格不搭。 */
-html[data-appearance-layout="glass"] .nav-item.app-item.active {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent, #3579dd) 24%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #fff 34%, transparent), transparent 52%),
-    var(--glass-row-selected);
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
-  font-weight: var(--glass-weight-semibold);
-}
-
-html[data-appearance-layout="glass"] .nav-item {
-  position: relative;
-}
-
-html[data-appearance-layout="glass"] .nav-item .dot {
-  width: 6px;
-  height: 6px;
-  background: var(--ok);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 50%, transparent);
-}
-
-html[data-appearance-layout="glass"] .nav-item .dot.off {
-  background: var(--text-3);
-  box-shadow: none;
-  opacity: 0.6;
-}
-
-html[data-appearance-layout="glass"] .nav-item.disabled {
-  opacity: 0.45;
-}
-
-html[data-appearance-layout="glass"] .nav-caret {
-  margin-left: auto;
-  color: var(--glass-accent-ink);
-  opacity: 0.9;
-}
-
-html[data-appearance-layout="glass"] .nav-caret > svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* ── 子页签：单行 34px，缩进并带左侧引导线 ───────────────────── */
-
-html[data-appearance-layout="glass"] .nav-app-block {
-  margin-bottom: var(--glass-space-1);
-}
-
-html[data-appearance-layout="glass"] .nav-sub {
-  gap: 1px;
-  margin: var(--glass-space-1) 0 var(--glass-space-2) var(--glass-space-3);
-  padding-left: var(--glass-space-2);
-  border-left: 1px solid var(--glass-line);
-}
-
-html[data-appearance-layout="glass"] .nav-item.app-sub-item {
-  min-height: var(--glass-nav-h);
-  padding: var(--glass-space-1) var(--glass-space-2);
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-regular);
-}
-
-html[data-appearance-layout="glass"] .nav-item.app-sub-item.active {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent, #3579dd) 18%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #fff 28%, transparent), transparent 52%),
-    var(--glass-row-selected);
-  box-shadow: none;
-  font-weight: var(--glass-weight-semibold);
-}
-
-html[data-appearance-layout="glass"] .nav-item .glyph {
-  width: 16px;
-  height: 16px;
+/* 应用选择与四个功能页并排；窄窗的单一菜单由 CompactNavigation 负责。 */
+#root .app { display: flex; flex-direction: column; gap: 10px; }
+#root .app > .main { flex: 1; width: 100%; min-height: 0; }
+.cc-app-switcher {
   display: grid;
-  place-items: center;
-  opacity: 0.85;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(150px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--glass-surface-1, var(--surface));
+  border: 1px solid var(--glass-border, var(--border));
+  border-radius: var(--glass-radius-md, 12px);
+  box-shadow: var(--glass-shadow-soft);
 }
-
-html[data-appearance-layout="glass"] .nav-item .glyph > svg {
-  width: 16px;
-  height: 16px;
-}
-
-html[data-appearance-layout="glass"] .nav-item.app-sub-item .glyph {
-  width: 14px;
-  height: 14px;
-}
-
-html[data-appearance-layout="glass"] .nav-item.app-sub-item .glyph > svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* ── 底部工具行 ──────────────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .nav-foot {
-  gap: var(--glass-space-1);
-  padding: var(--glass-space-2);
-  border-top: 1px solid var(--glass-line);
-}
-
-/* 底部折叠钮和导航项同高，收起后整列才对得齐。
-   controls.css 里 .pk-appearance :is(.pk-iconbtn) 是 (0,3,1) 且更晚加载，这里要多带一层类。 */
-html[data-appearance-layout="glass"] .pk-appearance .nav-foot .pk-iconbtn.pk-iconbtn {
-  width: var(--glass-nav-h);
-  height: var(--glass-nav-h);
-  min-width: var(--glass-nav-h);
-  min-height: var(--glass-nav-h);
-}
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-foot {
-  flex-direction: column;
-}
-
-html[data-appearance-layout="glass"] .nav.collapsed :is(.nav-title, .nav-item .t, .nav-group[data-label]::before, .nav-sub, .nav-caret) {
-  display: none;
-}
-
-/* 折叠态只剩图标：文字隐藏后显示应用首字，否则整列只有 6px 的状态点，分不清是哪个应用。 */
-html[data-appearance-layout="glass"] .nav-item .nav-initial {
-  display: none;
-}
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-item .nav-initial {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--glass-radius-xs);
-  background: color-mix(in srgb, var(--text, #1d2126) 8%, transparent);
+.cc-app-switcher .pk-select-trigger { justify-self: start; width: min(100%, 240px); min-width: 0; }
+.cc-app-switcher .pk-set-trigger { justify-self: end; }
+.cc-pages { display: flex; gap: 4px; align-items: center; }
+.cc-pages button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 15px;
+  white-space: nowrap;
+  border-radius: var(--glass-control-radius, 10px);
   color: var(--text-2);
-  font-size: var(--glass-text-xs);
-  font-weight: var(--glass-weight-semibold);
-  text-transform: uppercase;
+  font-size: 13px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
 }
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-item.app-item.active .nav-initial {
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
+.cc-pages button:hover { background: var(--glass-row-hover, var(--hover)); }
+.cc-pages button[aria-current="page"] { color: var(--glass-accent-ink, var(--accent)); background: var(--glass-row-selected, var(--hover)); font-weight: 600; }
+.cc-pages span { display: flex; }
+.cc-pages svg { width: 16px; height: 16px; }
+@media (max-width: 940px) {
+  .cc-app-switcher { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .cc-pages button { padding: 8px 10px; }
 }
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-item {
-  justify-content: center;
-  gap: var(--glass-space-1);
-  padding-inline: 0;
-}
-
-/* 折叠态不再画状态点：6px 的点贴在字母旁边像脏点，改用首字底色区分是否已激活。 */
-html[data-appearance-layout="glass"] .nav.collapsed .nav-item .dot {
-  display: none;
-}
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-item.app-item:not(.active) .nav-initial {
-  opacity: 0.55;
-}
-
-html[data-appearance-layout="glass"] .nav.collapsed .nav-head {
-  justify-content: center;
-  padding-inline: 0;
-}
-
-html[data-appearance-layout="glass"] .nav-scroll .pk-empty-state {
-  flex: 0 0 auto;
-  padding: var(--glass-space-2);
+@media (max-height: 460px) {
+  #root .app { gap: 6px; }
+  .cc-app-switcher { padding: 4px 10px; }
 }

@@ -162,34 +162,47 @@ button.ghost:hover:not(:disabled) {
 #seconds-switch button.active { background: var(--soft); color: var(--accent); }
 .workbench {
   display: grid;
-  grid-template-columns: clamp(174px, 25%, 240px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
   min-height: 0;
 }
 
-/* ── 预设侧栏 ─────────────────────────── */
+/* 横向预设条，键盘焦点可沿全部预设移动。 */
 .presets {
-  border-right: 1px solid var(--line);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
   min-height: 0;
+  min-width: 0;
 }
 .presets-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 12px 14px 8px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
 }
-.presets-head h2 {
+.presets-head .preset-toggle {
+  background: transparent;
+  border: none;
+  padding-inline: 2px;
   font-size: 12px;
-  color: var(--text-2, #6b7686);
+  color: var(--text);
+  font-weight: 650;
 }
 .preset-list {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
   list-style: none;
   margin: 0;
-  padding: 0 8px;
+  padding: 0 6px 6px;
   overflow: auto;
 }
+.preset-list[hidden] { display: none; }
 .preset-list li {
+  flex: 0 0 clamp(122px, 14vw, 186px);
+  border: 1px solid var(--line);
   min-width: 0;
   border-radius: 6px;
   display: grid;
@@ -215,7 +228,7 @@ button.ghost:hover:not(:disabled) {
 }
 .preset-list .preset-action[aria-pressed='true'] {
   background: color-mix(in srgb, var(--brand) 10%, transparent);
-  box-shadow: inset 2px 0 var(--brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 32%, transparent);
 }
 .preset-list .preset-action[aria-pressed='true'] .name { color: var(--brand); font-weight: 600; }
 .preset-list .preset-action:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
@@ -245,14 +258,15 @@ button.ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger, #c4544a) 8%, transparent);
 }
 .presets-foot {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
+  padding: 3px 6px;
 }
 .presets-foot button {
-  flex: 1;
+  flex: none;
   font-size: 11px;
 }
 .presets-foot .pk-btn {
@@ -481,7 +495,7 @@ button.ghost:hover:not(:disabled) {
 
 /* ── Quick 紧凑形态 ─────────────────────────── */
 html[data-mode="quick"] .workbench {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 html[data-mode="quick"] .builder {
   padding: 12px 14px;

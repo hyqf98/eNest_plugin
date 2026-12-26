@@ -174,9 +174,7 @@ export function convertAll(category, sourceId, value, opts = {}) {
 function round(n, precision = 12) {
   if (!Number.isFinite(n)) return n
   if (n === 0) return 0
-  const abs = Math.abs(n)
-  const digits = abs >= 1e12 || abs < 1e-9 ? 8 : Math.max(0, precision - Math.floor(Math.log10(abs)) - 1)
-  return Number(n.toFixed(Math.min(digits, precision)))
+  return Number(n.toPrecision(precision))
 }
 
 /** 换算公式展示文本：1 fromUnit = r toUnit（含公式链说明；温度用表达式） */
@@ -186,7 +184,7 @@ export function formulaText(category, fromId, toId) {
     const to = TEMP_UNITS.find((u) => u.id === toId)
     if (!from || !to || fromId === toId) return ''
     const expr = { C: '°C', F: '°F', K: 'K' }
-    if (fromId === 'C') return `°F = °C × 9/5 + 32；K = °C + 273.15 中的 ${to.name.split(' ')[0]}`
+    if (fromId === 'C') return toId === 'F' ? '°F = °C × 9/5 + 32' : 'K = °C + 273.15'
     if (fromId === 'F' && toId === 'C') return '°C = (°F − 32) × 5/9'
     if (fromId === 'F' && toId === 'K') return 'K = (°F − 32) × 5/9 + 273.15'
     if (fromId === 'K' && toId === 'C') return '°C = K − 273.15'
@@ -208,8 +206,8 @@ export function formatNumber(n, opts = {}) {
   if (!Number.isFinite(n)) return '—'
   if (Object.is(n, -0)) n = 0
   if (opts.scientific || Math.abs(n) >= 1e15 || (Math.abs(n) !== 0 && Math.abs(n) < 1e-9)) return n.toExponential(6)
-  // 先按 12 位有效数字收敛，消除浮点噪声（0.1+0.2 → 0.3）
-  let s = String(Number(n.toPrecision(12)))
+  const precision = Math.max(4, Math.min(15, Number(opts.precision) || 12))
+  let s = String(Number(n.toPrecision(precision)))
   if (s.includes('e')) {
     s = n.toFixed(12)
     if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '')
@@ -228,7 +226,7 @@ export function parseInput(text) {
     .replace(/[．。]/g, '.')
     .replace(/[,，\s]/g, '')
   if (!cleaned) return NaN
-  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(cleaned)) return NaN
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cleaned)) return NaN
   return Number(cleaned)
 }
 

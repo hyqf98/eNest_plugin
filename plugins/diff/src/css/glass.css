@@ -120,3 +120,24 @@ html[data-scheme="dark"] body {
 /* 编辑器不套第二层卡 */
 .editor, .editor-wrap { background: transparent; border: 0; box-shadow: none; }
 
+
+/* 内容与工具分层，短窗口可以把差异结果放大到完整工作区。 */
+html[data-mode] .diff-app[data-focus-result] { grid-template-rows: minmax(0, 1fr); }
+.diff-app .editor[hidden] { display: none; }
+.diff-app .change-tools { min-height: 0; padding: 1px 3px; box-shadow: none; }
+.diff-app .pane-head .pk-iconbtn { padding: 0; }
+.diff-app .result-head { gap: 4px; }
+.diff-app .result-tools { gap: 2px; }
+.diff-app .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+@media (max-width: 720px), (max-height: 480px) {
+  .diff-app { padding: 4px; }
+  .diff-app .result-context { gap: 4px; }
+  .diff-app .change-tools { gap: 0; padding: 0; }
+  .diff-app .pane-head { padding: 3px 6px; }
+  .diff-app .seg button { padding-inline: 6px; }
+  .diff-app .result-head .hint { display: none; }
+}
+@media (max-width: 600px) {
+  .diff-app .result-context h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .diff-app .nav-pos { min-width: 0; }
+}

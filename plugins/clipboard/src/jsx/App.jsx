@@ -28,6 +28,7 @@ export function App() {
 
   const [query, setQuery] = useState('')
   const [type, setType] = useState('all')
+  const [cards, setCards] = useState(true)
   const [items, setItems] = useState([])
   const [hasLoaded, setHasLoaded] = useState(false)
   const [hasCursor, setHasCursor] = useState(false)
@@ -554,9 +555,16 @@ export function App() {
       return
     }
     if (inField && !inQuick) return
+    const board = !inQuick && listRef.current?.classList.contains('clip-cards')
+    if (board && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault()
+      moveRef.current(event.key === 'ArrowRight' ? 1 : -1)
+      return
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      moveRef.current(event.key === 'ArrowDown' ? 1 : -1)
+      const columns = board ? getComputedStyle(listRef.current).gridTemplateColumns.split(' ').length : 1
+      moveRef.current(event.key === 'ArrowDown' ? columns : -columns)
       return
     }
     if (event.key === 'Enter') {
@@ -600,6 +608,11 @@ export function App() {
           ))}
         </div>
         <span className="grow"></span>
+        {filtered && <button className="pk-btn pk-btn-sm history-latest" onClick={() => {
+          clearTimeout(queryTimer.current)
+          resetToLatest()
+          listRef.current?.focus({ preventScroll: true })
+        }}>回到最新</button>}
         <input
           id="search"
           className="filter-search shell-only"
@@ -612,11 +625,15 @@ export function App() {
             search(event.target.value)
           }}
         />
+        <button type="button" className="clip-layout shell-only pk-btn pk-btn-sm" onClick={() => setCards(value => !value)}>
+          {cards ? '列表视图' : '卡片视图'}
+        </button>
         <SettingsGear onClick={() => setSettingsOpen(true)} />
       </nav>
       <section className="history" data-paged={hasCursor || undefined}>
         <div
           id="list"
+          className={cards && mode === 'shell' && items.length ? 'clip-cards' : ''}
           ref={listRef}
           role="listbox"
           tabIndex={0}
@@ -635,15 +652,17 @@ export function App() {
           }}
         >
           {items.length ? (
-            items.map((item) => (
+            items.map((item, index) => (
               <div
                 key={item.id}
                 className={`entry${item.id === current ? ' active' : ''}`}
                 data-id={esc(item.id)}
+                data-kind={item.type}
                 data-row-actions
                 id={`entry-${esc(item.id)}`}
                 role="option"
                 aria-selected={item.id === current}
+                aria-posinset={index + 1}
                 onContextMenu={(e) => itemMenu(item, e)}
               >
                 {item.type === 'image' ? (

@@ -368,7 +368,7 @@ export function App() {
           <aside className="clock-panel" data-expanded={clockOpen}>
             <div className="clock-meta">
               <p className="eyebrow">当前时间</p>
-              <time id="clock">{clock}</time>
+              <time id="clock"><span>{clock.slice(0, 10)}</span> {clock.slice(11)}</time>
               <span id="clock-zone">{clockZone}</span>
               <span id="clock-offset" className="pk-badge-mini">{clockOffset}</span>
               <button
@@ -377,9 +377,9 @@ export function App() {
                 className="ghost-wide"
                 title="把当前时间填进转换框"
                 onClick={() => {
-                  setInput(String(Math.floor(nowRef.current / 1000)))
-                  setSelected(0)
                   nowRef.current = Date.now()
+                  setInput(String(unit === 'ms' ? nowRef.current : Math.floor(nowRef.current / 1000)))
+                  setSelected(0)
                   setTab('convert')
                   tick()
                 }}

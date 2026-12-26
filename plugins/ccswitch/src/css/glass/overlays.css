@@ -332,24 +332,24 @@ html[data-transparency="opaque"] :is(.main, .nav, .drawer-panel, .modal-card, .p
 
 /* ── Quick 小窗 ──────────────────────────────────────────────── */
 
-:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .app {
+html[data-mode="quick"][data-appearance-layout="glass"] .pk-appearance .app {
   gap: 0;
   padding: 0;
 }
 
-:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .main {
+html[data-mode="quick"][data-appearance-layout="glass"] .pk-appearance .main {
   border-radius: 0;
   border: 0;
 }
 
-:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .page-head {
+html[data-mode="quick"][data-appearance-layout="glass"] .pk-appearance .page-head {
   padding: 0 var(--glass-space-3);
 }
 
-:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .toolbar {
+html[data-mode="quick"][data-appearance-layout="glass"] .pk-appearance .toolbar {
   padding: var(--glass-space-1) var(--glass-space-3);
 }
 
-:root[data-mode="quick"] html[data-appearance-layout="glass"] .pk-appearance .content {
+html[data-mode="quick"][data-appearance-layout="glass"] .pk-appearance .content {
   padding-inline: var(--glass-space-3);
 }

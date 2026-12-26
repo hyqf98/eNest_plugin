@@ -132,7 +132,7 @@ html[data-appearance-layout="glass"] .workspace {
 }
 
 html[data-appearance-layout="glass"] .pane-scroll {
-  width: min(100%, 560px);
+  width: min(100%, 960px);
   flex: none;
   min-height: 0;
   height: auto;
@@ -903,4 +903,43 @@ html[data-anim="low"] .time-studio * {
 }
 @media (forced-colors: active) {
   html[data-appearance-layout="glass"] #root .result-row.selected { outline: 1px solid Highlight; }
+}
+
+/* 宽窗把输入和时区结果并排，单行时间戳不再独占整个工作区。 */
+html[data-appearance-layout="glass"] .clock-meta { flex-wrap: wrap; }
+html[data-appearance-layout="glass"] .pane-scroll > * { flex-shrink: 0; }
+@media (min-width: 820px) {
+  html[data-appearance-layout="glass"] .converter:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(300px, .92fr) minmax(0, 1.08fr);
+    gap: 12px 24px;
+    align-items: start;
+    grid-template-rows: auto auto 1fr;
+  }
+  html[data-appearance-layout="glass"] .converter .results { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+  html[data-appearance-layout="glass"] .converter .conversion-extras { grid-column: 1 / -1; }
+  html[data-appearance-layout="glass"] .clock-panel { padding-bottom: 12px; border-bottom: 1px solid var(--glass-line); }
+}
+@media (max-height: 490px), (max-width: 620px) {
+  html[data-appearance-layout="glass"] .workspace { align-items: flex-start; padding-block: 0; }
+  html[data-appearance-layout="glass"] .clock-panel { padding: 8px 10px 0; }
+  html[data-appearance-layout="glass"] .pane-scroll > :is(.converter, .batch, .date-math) { padding: 8px 10px; }
+  html[data-appearance-layout="glass"][data-mode] #root .swap-field:first-child .swap-input { min-height: 36px; font-size: 16px; }
+  html[data-appearance-layout="glass"] .swap-field { gap: 3px; }
+  html[data-appearance-layout="glass"] .options { flex-wrap: wrap; gap: 4px 8px; }
+  html[data-appearance-layout="glass"][data-mode] .results { margin-top: 6px; }
+  html[data-appearance-layout="glass"] .swap { gap: 4px; }
+}
+
+/* 当前时区和日期放在同一个色带上，时间变化时数字等宽，其他控件保持位置。 */
+@media (min-width: 820px) and (min-height: 510px) {
+  html[data-appearance-layout="glass"][data-mode="shell"] .clock-panel {
+    background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), color-mix(in srgb, var(--accent) 3%, var(--surface)));
+    padding: 20px;
+  }
+  html[data-appearance-layout="glass"] #clock { display: inline-flex; gap: 14px; align-items: baseline; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
+  html[data-appearance-layout="glass"] #clock span { color: var(--text-2); font-size: 14px; letter-spacing: 0; }
+  html[data-appearance-layout="glass"] .clock-meta > .eyebrow { display: none; }
+  html[data-appearance-layout="glass"] .converter .swap { gap: 12px; }
+  html[data-appearance-layout="glass"] .results { padding-inline-start: 14px; border-inline-start: 1px solid var(--glass-line); }
 }

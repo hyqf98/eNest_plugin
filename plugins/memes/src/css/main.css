@@ -16,11 +16,6 @@
   color: var(--text);
 }
 
-/* 右下角悬浮菜单钮：入口（表情包/收藏夹/设置）全在这一个钮里，
-   页面内不再留常驻顶栏。40px 圆形详见 .pk-iconbtn--floating，
-   这里只补一点阴影与安全内缩，避免贴着窗口边缘。 */
-.mm-menu-btn { right: 20px; bottom: 20px; }
-
 .mm-tab {
   border: 0;
   background: transparent;

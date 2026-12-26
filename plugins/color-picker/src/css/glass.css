@@ -76,7 +76,7 @@ html[data-appearance-layout="glass"] #root {
   position: relative;
   z-index: 1;
   isolation: isolate;
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   padding: var(--glass-frame-inset);
   /* 容器查询不能作用于容器自身，所以挂在外层 #root 上，由 .color-app 查询可用宽度。 */
@@ -90,21 +90,22 @@ html[data-appearance-layout="glass"] #root::before,
 html[data-appearance-layout="glass"] #root::after { content: none; }
 
 html[data-appearance-layout="glass"] .color-app {
-  width: min(100%, 860px);
+  width: min(100%, 1120px);
   max-width: none;
   height: auto;
   margin: auto;
   padding: var(--glass-space-5);
   gap: var(--glass-space-4);
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  grid-template-rows: auto auto auto auto auto;
+  grid-template-columns: minmax(0, 1fr) clamp(264px, 38vw, 448px);
+  grid-template-rows: repeat(6, auto);
   grid-template-areas:
     "swatch action"
     "swatch values"
     "swatch input"
+    "swatch ramp"
     "swatch history"
     "swatch status";
-  align-content: center;
+  align-content: safe center;
   align-items: start;
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
@@ -264,36 +265,28 @@ html[data-appearance-layout="glass"] .glass-empty-card .cp-empty-hint {
 
 /* ── 窄窗与 Quick 小窗 ────────────────────────────────────── */
 
-@container colorpick (max-width: 900px) {
-  html[data-appearance-layout="glass"] .color-app {
-    width: min(100%, 560px);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(200px, 32vh, 280px) auto auto auto auto auto;
-    grid-template-areas: "swatch" "action" "values" "input" "history" "status";
-  }
-  html[data-appearance-layout="glass"] .values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html[data-appearance-layout="glass"] .value::after { content: none; }
-  html[data-appearance-layout="glass"] .value[data-copied] code { padding-right: 0; }
+#root .cp-actions { grid-area: action; display: flex; gap: 8px; align-items: center; justify-content: end; }
+#root .cp-actions .pk-iconbtn { width: 34px; height: 34px; flex: none; }
+#root .cp-ramp { grid-area: ramp; display: flex; overflow: hidden; border-radius: var(--glass-radius-sm); }
+#root .cp-ramp button { flex: 1; height: clamp(30px, 7vh, 54px); border: 0; cursor: pointer; border-radius: 0; padding: 0; }
+#root .cp-ramp button:is(:focus-visible, :hover, [aria-pressed="true"]) { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px #0006; }
+#root .swatch-copied { display: none; }
+#root .swatch[data-copied] .swatch-copied { display: inline; }
+#root .swatch-chip { font-size: clamp(13px, 2vw, 23px); padding: 6px 12px; }
+#root .value { min-height: clamp(36px, 7vh, 64px); padding-block: 4px; align-content: center; }
+#root .value code { font-size: clamp(11px, 1.2vw, 15px); }
+@media (max-height: 480px), (max-width: 710px) {
+  html[data-appearance-layout="glass"] #root { padding: 6px; }
+  #root .color-app { padding: 10px; gap: 8px; grid-template-areas: "swatch action" "swatch values" "swatch input" "swatch ramp" "swatch status" "history history"; }
+  #root .swatch-chip { left: 6px; bottom: 6px; font-size: 12px; }
+  #root .swatch-copied, #root .swatch[data-copied] .swatch-copied { display: none; }
+  #root .value[data-copied] code { padding-right: 0; }
+  #root .value::after { content: none; }
+  #root #status { min-height: 16px; padding: 0; }
 }
-@container colorpick (max-width: 380px) {
-  html[data-appearance-layout="glass"] .color-app { padding: var(--glass-space-4); }
-  html[data-appearance-layout="glass"] .values { grid-template-columns: minmax(0, 1fr); }
-  html[data-appearance-layout="glass"] .swatch-chip { font-size: var(--glass-text-sm); }
+@container colorpick (max-width: 410px) {
+  #root .color-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 82px repeat(6,auto); grid-template-areas: "swatch" "action" "values" "input" "ramp" "history" "status"; }
 }
-
-html[data-appearance-layout="glass"][data-mode="quick"] .color-app {
-  padding: var(--glass-space-3);
-  gap: var(--glass-space-2);
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: clamp(120px, 30vh, 180px) auto auto auto auto auto;
-  grid-template-areas: "swatch" "action" "values" "input" "history" "status";
-}
-html[data-appearance-layout="glass"][data-mode="quick"] .values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-appearance-layout="glass"][data-mode="quick"] .cp-history { display: none; }
 html[data-appearance-layout="glass"][data-mode="quick"] body::before { opacity: 0.55; }
 

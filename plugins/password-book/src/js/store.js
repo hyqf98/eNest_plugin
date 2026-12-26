@@ -32,6 +32,7 @@ export const uid = prefix => `${prefix}_${Math.random().toString(36).slice(2, 10
 let state = { entries: [], tags: [], masterKey: '', locked: false, syncConfigured: false }
 let loaded = false
 let loading = null
+let preparingKey = null
 const listeners = new Set()
 function notify(event) { for (const listener of listeners) listener(event) }
 export function onChange(listener) {
@@ -106,12 +107,6 @@ export async function flush() {
   try { await api()?.storage?.flush?.() } catch { /* 旧宿主无 flush，忽略 */ }
 }
 
-/** 本机系统钥匙串里取主密钥（页面侧拿不到明文，这里只判断是否存在）。 */
-async function localMasterRef() {
-  const ref = await readKV(KEY_MASTER_REF)
-  return typeof ref === 'string' && ref.startsWith('sv:') ? ref : null
-}
-
 export async function load() {
   if (isDemo()) {
     const demo = demoState()
@@ -124,27 +119,28 @@ export async function load() {
   if (loading) return loading
   loading = (async () => {
     try {
-      const [entriesRaw, tagsRaw, keyState] = await Promise.all([
-        readKV(KEY_ENTRIES), readKV(KEY_TAGS), backend.keyState().catch(() => null),
+      const [entriesRaw, tagsRaw, local, sync] = await Promise.all([
+        api().storage.get(KEY_ENTRIES), api().storage.get(KEY_TAGS),
+        api().storage.get(KEY_MASTER_REF), api().storage.get(KEY_KEYBLOB),
       ])
       const entries = (Array.isArray(entriesRaw?.entries) ? entriesRaw.entries : []).map(normalizeEntry).filter(Boolean)
       const tags = (Array.isArray(tagsRaw) ? tagsRaw : []).map(normalizeTag).filter(Boolean)
-      // 「先判断密钥是否存在」：本机钥匙串有 → 解析出来放内存；KV 有同步密钥但本机没有 → 锁定待解锁；
-      // 两者都没有 → 全新安装，生成主密钥写进钥匙串。
+      // 恢复旧密码本时，仍由后端检查引用格式与同步包结构。
+      const keyState = local || sync ? await backend.keyState() : null
+      if (sync && !keyState?.hasSyncKey) throw new Error('同步密钥文件无法读取，请从原设备重新同步。')
+      // 首次浏览空密码本只读私有存储。需要保存条目或配置同步时再创建钥匙串记录。
       let masterKey = ''
       let locked = false
       if (keyState?.hasLocalRef) {
-        const ref = await localMasterRef()
         try {
-          masterKey = ref ? (await backend.resolveMaster({ ref })).masterKey : ''
+          masterKey = (await backend.resolveMaster({ ref: local })).masterKey
         } catch { masterKey = '' }
-        if (!masterKey) locked = Boolean(keyState?.hasSyncKey)
-      } else if (keyState?.hasSyncKey) {
+        if (!masterKey && !sync) throw new Error('无法读取本机钥匙串。请解锁钥匙串后重试。')
+        locked = !masterKey
+      } else if (sync) {
         locked = true
-      } else {
-        const created = await backend.createMasterKey()
-        await persistMasterKey(created.masterKey)
-        masterKey = created.masterKey
+      } else if (local || entries.length) {
+        throw new Error('本机缺少这份密码本的密钥。请从原设备同步密钥后重试。')
       }
       state = { entries, tags, masterKey, locked, syncConfigured: Boolean(keyState?.hasSyncKey) }
       loaded = true
@@ -162,8 +158,25 @@ async function persistMasterKey(base64) {
   const result = await api()?.vault?.set?.('pb.master', base64)
   const ref = result?.secretRef
   if (!ref) throw new Error('系统钥匙串不可用，无法保存主密钥')
-  await writeKV(KEY_MASTER_REF, ref)
+  await api().storage.commit([{ op: 'set', key: KEY_MASTER_REF, value: ref }])
   return ref
+}
+
+/** 并发的首条保存共用同一次初始化。同步或恢复后，先重读归属，避免覆盖已有密钥。 */
+async function ensureMasterKey() {
+  if (!loaded) await load()
+  if (state.masterKey || state.locked) return activeMasterKey()
+  if (!preparingKey) {
+    preparingKey = (async () => {
+      const [ref, blob] = await Promise.all([api().storage.get(KEY_MASTER_REF), api().storage.get(KEY_KEYBLOB)])
+      if (ref || blob) throw new Error('密码本的密钥已更新，请重新打开密码本。')
+      const { masterKey } = await backend.createMasterKey()
+      await persistMasterKey(masterKey)
+      state.masterKey = masterKey
+      return masterKey
+    })().finally(() => { preparingKey = null })
+  }
+  return preparingKey
 }
 
 /** 加解密用的主密钥：内存里必须已有 base64（启动时解析或解锁后写入）。 */
@@ -197,7 +210,7 @@ export function tagName(id) {
 /* —— 密码读写 —— */
 /** 用主密钥加密一条密码，返回密文块。 */
 async function sealPassword(password) {
-  return backend.sealEntry({ masterKey: activeMasterKey(), password })
+  return backend.sealEntry({ masterKey: await ensureMasterKey(), password })
 }
 
 /** 解密一条密码（返回明文，仅本次调用）。 */
@@ -316,9 +329,8 @@ export async function renameTag(id, name) {
 export async function deleteTag(id) {
   const index = state.tags.findIndex(item => item.id === id)
   if (index < 0) throw new Error('未找到该标签')
-  state.tags.splice(index, 1)
+  const [removed] = state.tags.splice(index, 1)
   // 条目上按名字存标签，删标签时同步清掉同名标签。
-  const removed = state.tags[index]
   for (const entry of state.entries) {
     if (removed && entry.tags.includes(removed.name)) entry.tags = entry.tags.filter(name => name !== removed.name)
   }
@@ -345,7 +357,7 @@ export async function setSyncPassword(password) {
   if (typeof password !== 'string' || password.length < 8) throw new Error('同步密码至少 8 位')
   if (state.locked) throw new Error('密码本已锁定，请先解锁')
   if (isDemo()) { state.syncConfigured = true; notify({ kind: 'sync' }); return }
-  const { blob } = await backend.sealKeyblob({ masterKey: activeMasterKey(), password })
+  const { blob } = await backend.sealKeyblob({ masterKey: await ensureMasterKey(), password })
   await writeKV(KEY_KEYBLOB, blob)
   state.syncConfigured = true
   await flush()

@@ -21,9 +21,9 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 .filter-search{flex:0 1 280px;min-width:86px;padding:3px 8px;font-size:12px}
 .filter-search:focus{outline:none;box-shadow:none;border-color:color-mix(in srgb,var(--blue) 70%,var(--line))}
 @media(forced-colors:active){.filter-search:focus{outline:2px solid Highlight;outline-offset:1px}}
-.filters #types button{flex:none;white-space:nowrap;padding:9px 12px;min-height:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted-c);font-size:12.5px}
+.filters #types button{flex:none;white-space:nowrap;padding:9px 12px;min-height:0;border:0;border-radius:8px;background:transparent;color:var(--muted-c);font-size:12.5px}
 .filters #types button:hover{color:var(--text,#252a32);background:transparent}
-.filters #types button.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}
+.filters #types button.active{color:var(--blue);background:color-mix(in srgb,var(--blue) 13%,var(--paper));font-weight:600}
 .filters > button{flex:none}
 .filters .pk-set-trigger{width:26px;min-height:24px;padding:0}
 

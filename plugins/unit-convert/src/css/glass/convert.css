@@ -398,3 +398,27 @@ html[data-appearance-layout="glass"] .preset:hover {
   background: color-mix(in srgb, var(--surface) 86%, transparent);
 }
 html[data-appearance-layout="glass"] .preset:active:not(:disabled) { transform: scale(0.95); }
+
+/* 让各单位数值在同一轴线上比较，宽窗限制单行密度。 */
+@media (min-width: 760px) {
+  html[data-appearance-layout="glass"] .uc-content .uc-convert {
+    flex: none;
+    padding: clamp(12px, 3.4vh, 36px);
+    gap: clamp(10px, 2vw, 24px);
+    background: linear-gradient(118deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface));
+  }
+  html[data-appearance-layout="glass"] .uc-convert .uc-value {
+    height: clamp(44px, 8vh, 72px);
+    font: 550 clamp(21px, 3vw, 34px)/1.25 var(--mono-font);
+  }
+  html[data-appearance-layout="glass"] .pane:not(:has(.radix-row)) #rows {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+    gap: 8px 12px;
+  }
+  html[data-appearance-layout="glass"] #rows .row {
+    height: clamp(42px, 6vh, 60px);
+    border: 1px solid var(--glass-line);
+    background: color-mix(in srgb, var(--surface) 56%, transparent);
+  }
+  html[data-appearance-layout="glass"] #rows .row:focus-within { border-color: var(--accent); }
+}

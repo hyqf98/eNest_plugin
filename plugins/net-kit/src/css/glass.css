@@ -68,3 +68,48 @@ html[data-scheme="dark"] body {
 .hx-byte { font-variant-numeric: tabular-nums; }
 .hx-ascii { color: var(--text-2); }
 
+/* 中窗并排阅读，窄窗通过底部切换，保留表单及响应正文的滚动位置。 */
+.nk-compact-selector { display: none; }
+#app .nk-top .nk-collections-toggle[aria-expanded="true"] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
+/* 请求与响应并排，已保存的集合只在用户需要时占用第三列。 */
+@container net-workbench (width > 820px) {
+  #app .nk-top .nk-collections-toggle { display: inline-flex; }
+  #app .nk-split:not([data-collections-open]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #app .nk-split:not([data-collections-open]) .nk-col-tree { display: none; }
+  #app .nk-split:not([data-collections-open]) .nk-session { grid-column: 1 / -1; }
+}
+#app .nk-split > .nk-col > .nk-card { gap: 0; }
+#app .nk-split > .nk-col > .nk-card > .nk-card-head { min-height: 44px; }
+#app .nk-tree > .pk-empty-state { width: 100%; padding-inline: 10px; border: none; background: transparent; box-shadow: none; }
+#app :is(.nk-modes, .nk-seg) button.active { background: var(--glass-row-selected); color: var(--glass-accent-ink); box-shadow: none; }
+#app .nk-card-body > .pk-empty-state:only-child { width: 100%; padding: 12px; border: 0; background: transparent; box-shadow: none; }
+@container net-workbench (600px < width <= 820px) {
+  #app .nk-split:has(.nk-request):not([data-collections-open]), #app .nk-quick-http {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@container net-workbench (max-width: 600px) {
+  #app .nk-compact-selector { display: flex; margin-left: auto; flex: none; }
+  #app .nk-foot:has(.nk-compact-selector) .nk-foot-hint { display: none; }
+  #app .nk-split:has(.nk-request):not([data-collections-open]), #app .nk-quick-http { grid-template-rows: minmax(0, 1fr); }
+  #app .nk-split:has(.nk-request)[data-collections-open] { grid-template-rows: minmax(124px, 1fr) minmax(190px, 1.5fr); }
+  #app[data-response] .nk-builder, #app:not([data-response]) .nk-response { display: none; }
+}
+@media (max-height: 460px) {
+  #root { padding: 6px; }
+  #app .nk-body { padding: 6px 0; gap: 6px; }
+  #app .nk-card-head, #app .nk-split > .nk-col > .nk-card > .nk-card-head { padding: 3px 8px; min-height: 36px; }
+  #app .nk-request { padding: 6px 8px; }
+  #app .nk-request > .nk-seg { margin-block: 4px; }
+  #app .nk-request .nk-empty { padding: 4px 0; }
+  #app .nk-foot { padding-block: 2px; }
+}
+@media (max-height: 360px) {
+  /* 矮窗把构建菜单移到地址栏旁，给请求参数多留一整行。 */
+  #app .nk-builder > .nk-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
+  #app .nk-builder > .nk-card > .nk-card-head { grid-area: 1 / 2; align-self: start; border: 0; padding: 5px 4px 0 0; }
+  #app .nk-builder .nk-card-head > span { display: none; }
+  #app .nk-builder .nk-request { grid-area: 1 / 1; padding-right: 4px; }
+}
+

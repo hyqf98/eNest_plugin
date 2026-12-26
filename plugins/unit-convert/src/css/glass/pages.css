@@ -206,15 +206,15 @@ html[data-appearance-layout="glass"] .rmb-row .mono {
 }
 @media (max-width: 620px) {
   html[data-appearance-layout="glass"] .uc { padding: var(--glass-space-2); }
-  /* 窄屏：卡头拆成两行，分段控件横向滚动，工具钮留在第一行右侧。 */
+  /* 窄屏：类目可横向滚动，复制和设置一直在右边。 */
   html[data-appearance-layout="glass"] .uc-head {
     height: auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: var(--glass-space-2);
     padding: var(--glass-space-2) var(--glass-space-3);
   }
   html[data-appearance-layout="glass"] .uc-head .pk-float-tools {
-    order: -1;
+    order: 2;
     margin-left: 0;
   }
   html[data-appearance-layout="glass"] .tabs {
@@ -232,18 +232,6 @@ html[data-appearance-layout="glass"] .rmb-row .mono {
     padding: 0 var(--glass-space-2);
     font-size: var(--glass-text-sm);
   }
-  html[data-appearance-layout="glass"] .uc-convert {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--glass-space-2);
-  }
-  html[data-appearance-layout="glass"] .uc-swap {
-    justify-self: center;
-    transform: rotate(90deg);
-  }
-  html[data-appearance-layout="glass"] .uc-swap:active:not(:disabled) { transform: rotate(90deg) scale(0.9); }
-  html[data-appearance-layout="glass"] .uc-swap svg { transform: none; }
-  html[data-appearance-layout="glass"] .uc-swap:hover svg { transform: none; }
-  html[data-appearance-layout="glass"] .uc-swap:active svg { transform: none; }
   html[data-appearance-layout="glass"] .rows { grid-template-columns: minmax(0, 1fr); }
   html[data-appearance-layout="glass"] .display-bar { height: auto; min-height: 38px; padding: var(--glass-space-2) var(--glass-space-3); }
   html[data-appearance-layout="glass"] .formula { display: none; }
@@ -254,5 +242,13 @@ html[data-appearance-layout="glass"] .rmb-row .mono {
 /* 窗口很矮时收紧换算区的上下留白，保证列表能露出更多行。 */
 @media (max-height: 520px) {
   html[data-appearance-layout="glass"] .pane { gap: var(--glass-space-2); }
-  html[data-appearance-layout="glass"] .uc-convert { padding: var(--glass-space-3); }
+  html[data-appearance-layout="glass"] .uc-convert { padding: 6px 8px; }
+  html[data-appearance-layout="glass"] .uc-head { padding: 4px 8px; }
+  html[data-appearance-layout="glass"] .pane { padding: 6px; }
+  html[data-appearance-layout="glass"] .uc-field { gap: 4px; }
+  html[data-appearance-layout="glass"] .uc-value { font-size: 17px; min-height: 34px; height: 36px; }
+}
+@media (max-width: 399px) {
+  html[data-appearance-layout="glass"] .uc-convert { grid-template-columns: minmax(0, 1fr); }
+  html[data-appearance-layout="glass"] .uc-swap { justify-self: center; rotate: 90deg; }
 }

@@ -106,7 +106,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   transition: background-color var(--speed), color var(--speed);
 }
 .nk-tab:hover:not(.active) { background: var(--surface-2, #eeefed); color: var(--text, #292c2e); }
-.nk-tab.active { color: var(--text, #292c2e); background: var(--bg, #f6f6f4); box-shadow: inset 0 -2px 0 var(--accent, #bd542b); }
+.nk-tab.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .nk-tab-select { align-self: stretch; border: 0; padding: 6px 10px; background: transparent; color: inherit; font-size: inherit; white-space: nowrap; }
 .nk-tab-x {
   border: 0; padding: 0 2px; background: transparent; color: var(--text-3, #82888b);
