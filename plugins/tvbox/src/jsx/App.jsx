@@ -14,7 +14,7 @@ const PlayerPage = lazy(() => import('./PlayerPage.jsx').then(module => ({ defau
 const LivePage = lazy(() => import('./LivePage.jsx').then(module => ({ default: module.LivePage })))
 const loadingPlayer = <div role="status">正在加载播放器…</div>
 
-/** 左侧导航：图标取自 kit 共享图标表，文字标签只在够宽时显示（CSS 收窄时只留图标）。 */
+/** 顶部导航：图标取自 kit 共享图标表，文字标签只在够宽时显示（CSS 收窄时只留图标）。 */
 const RAIL = [
   { name: 'home', label: '首页', icon: 'film' },
   { name: 'vod', label: '分类', icon: 'grid' },
@@ -58,7 +58,7 @@ export function App() {
   const refreshSites = useCallback(async () => {
     try {
       const list = await call('site.list')
-      setSites(list)
+      setSites(Array.isArray(list) ? list : [])
       try {
         const current = await call('config.current')
         setNotice(current?.notice ?? '')
@@ -143,7 +143,7 @@ export function App() {
           ))}
         </div>
 
-        {/* 搜索：收进侧栏，不再飘在画布顶部 */}
+        {/* 搜索与主导航同行 */}
         <div className="tb-rail-search">
           <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
         </div>

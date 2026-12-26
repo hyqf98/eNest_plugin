@@ -17,6 +17,8 @@ const kit = window.PluginKit?.useAppearanceLayout({
   regions: { navigation: '.wh-rail', main: '.wh-main' },
 })
 
+lockGlassLayout(kit)
+
 const root = document.getElementById('root')
 if (!root) throw new Error('wallpaper-wall root element is missing')
 createRoot(root).render(createElement(App))

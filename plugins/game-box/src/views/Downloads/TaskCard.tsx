@@ -107,7 +107,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
         {task.state === 'install_failed' || task.error ? (
           <div className="gh-dl-error" role="alert">
             {task.state === 'install_failed'
-              ? `安装失败（重试仅重新解压，不会重新下载）：${task.installError || '未知错误'}`
+              ? `安装失败：${task.installError || '未知错误'}`
               : task.error}
           </div>
         ) : null}
@@ -122,7 +122,7 @@ export function TaskCard({ task, onRemove, onRelogin }: {
           </div>
           <div className="gh-dl-paths">
             {task.downloadDir ? <span className="gh-dl-path" title={task.downloadDir}>下载：{task.downloadDir}</span> : null}
-            {task.installDir ? <span className="gh-dl-path" title={task.installDir}>安装：{task.installDir}</span> : null}
+            {task.autoInstall && task.installDir ? <span className="gh-dl-path" title={task.installDir}>安装：{task.installDir}</span> : null}
           </div>
         </div>
       </div>
@@ -184,7 +184,9 @@ export function TaskCard({ task, onRemove, onRelogin }: {
       case 'install_failed':
         return (
           <>
-            <Button size="sm" onClick={retry} disabled={disabledAll}><Glyph icon={ArrowClockwise} size={13} /><span>重试</span></Button>
+            {app.canInstall
+              ? <Button size="sm" onClick={retry} disabled={disabledAll}><Glyph icon={ArrowClockwise} size={13} /><span>重试</span></Button>
+              : <Button size="sm" onClick={reveal} disabled={disabledAll}><Glyph icon={FolderOpen} size={13} /><span>打开目录</span></Button>}
             <Button size="sm" variant="danger" onClick={remove} disabled={disabledAll}><Glyph icon={Trash} size={13} /><span>删除</span></Button>
           </>
         )

@@ -17,8 +17,8 @@ interface DetailProps {
   defaultFit: WallpaperFit
   busy: boolean
   onClose: () => void
-  onSetStatic: (entry: GridItem, fit: WallpaperFit, displays: string[]) => void
-  onSetDynamic: (entry: GridItem) => void
+  onSetStatic?: (entry: GridItem, fit: WallpaperFit, displays: string[]) => void
+  onSetDynamic?: (entry: GridItem) => void
   onDownload?: (entry: GridItem) => void
   onFavorite?: (entry: GridItem, favorite: boolean) => void
   onRemove?: (entry: GridItem) => void
@@ -118,6 +118,7 @@ export function DetailSheet({
 
   const description = typeof item?.meta?.description === 'string' ? item.meta.description : undefined
   const previewSource = preview?.dataUrl || thumb.dataUrl
+  const canApply = entry?.library || item?.downloadAllowed
   const showUnsupportedExport = item && !item.exportAllowed
 
   return (
@@ -150,7 +151,7 @@ export function DetailSheet({
                 ) : (
                   <div className="wh-detail-placeholder"><Icon name={dynamic ? 'play' : 'image'} size={36} /><span>{preview?.message || t('state.empty')}</span></div>
                 )}
-                {dynamic ? <span className="wh-detail-dynamic"><Icon name="play" size={12} />{t('action.setDynamic')}</span> : null}
+                {dynamic && onSetDynamic && canApply ? <span className="wh-detail-dynamic"><Icon name="play" size={12} />{t('action.setDynamic')}</span> : null}
               </div>
 
               <div className="wh-detail-side">
@@ -163,7 +164,7 @@ export function DetailSheet({
                 {item.tags?.length ? <div className="wh-tags">{item.tags.slice(0, 12).map(tag => <span key={tag}>{tag}</span>)}</div> : null}
                 {showUnsupportedExport ? <p className="wh-hint"><Icon name="info" size={14} />{t('hint.exportBlocked')}</p> : null}
 
-                <div className="wh-detail-controls">
+                {!dynamic && onSetStatic && canApply && <div className="wh-detail-controls">
                   {fits.length > 1 ? (
                     <label className="wh-inline-field">
                       <span>{t('label.fit')}</span>
@@ -187,19 +188,20 @@ export function DetailSheet({
                       ))}
                     </div>
                   ) : null}
-                </div>
+                </div>}
 
                 <div className="wh-detail-actions">
-                  {!dynamic ? (
+                  {!dynamic && onSetStatic && canApply && (
                     <Button variant="primary" onClick={() => onSetStatic(entry, fit, selectedDisplays)} disabled={busy}>
                       <Icon name="monitor" />{t('action.setWallpaper')}
                     </Button>
-                  ) : (
+                  )}
+                  {dynamic && onSetDynamic && canApply && (
                     <Button variant="primary" onClick={() => onSetDynamic(entry)} disabled={busy}>
                       <Icon name="play" />{t('action.setDynamic')}
                     </Button>
                   )}
-                  {!entry.library && onDownload ? (
+                  {!entry.library && item.downloadAllowed && onDownload ? (
                     <Button onClick={() => onDownload(entry)} disabled={busy}><Icon name="download" />{t('action.download')}</Button>
                   ) : null}
                   {entry.library && onFavorite ? (

@@ -181,7 +181,8 @@ function toItem(raw: WallhavenWallpaper): WallpaperItem | null {
   const fullUrl = raw.path
   if (!id || !fullUrl) return null
   const thumbUrl = raw.thumbs?.large || raw.thumbs?.original || raw.thumbs?.small || fullUrl
-  const previewUrl = raw.thumbs?.original || thumbUrl
+  // 首屏和详情使用高清图，超出预览上限时仍可展示来源缩略图。
+  const previewUrl = raw.file_size && raw.file_size <= 24 * 1024 * 1024 ? fullUrl : thumbUrl
   return {
     sourceId: 'wallhaven',
     remoteId: id,

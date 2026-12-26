@@ -51,7 +51,7 @@ export async function flushStorage(): Promise<void> {
 /* ---------------- 领域接口 ---------------- */
 
 export const system = {
-  hello: () => call<{ pluginId: string; platform: string; node: string }>(METHODS.systemHello),
+  hello: () => call<{ pluginId: string; platform: string; node: string; canInstall: boolean }>(METHODS.systemHello),
 }
 
 export const settings = {

@@ -119,7 +119,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
       {state === 'install_failed' || state === 'failed' ? (
         <div className="gh-state-error" role="alert">
           {state === 'install_failed'
-            ? `安装失败（重试仅重新解压，不会重新下载）： ${task?.installError || task?.error || '未知错误'}`
+            ? `安装失败： ${task?.installError || task?.error || '未知错误'}`
             : `下载失败： ${task?.error || '未知错误'}`}
         </div>
       ) : null}
@@ -169,6 +169,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
           <button type="button" className="pk-btn gh-icon-btn" disabled={busy !== ''} onClick={pause} aria-label="暂停" title="暂停"><Glyph icon={Pause} size={14} /></button>
         )
       case 'install_failed':
+        if (!app.canInstall) return <button type="button" className="pk-btn" onClick={reveal}>打开目录</button>
         return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={retryInstall}><span>{busy === 'retry' ? '重试中…' : '重试安装'}</span></button>
       case 'failed':
         return <button type="button" className="pk-btn pk-btn-primary" disabled={busy !== ''} onClick={resume}><span>{busy === 'resume' ? '重试中…' : '重试'}</span></button>
@@ -183,7 +184,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
             : (
               <button type="button" className="pk-btn pk-btn-primary" onClick={launch} disabled={launching || busy !== ''} aria-busy={launching || undefined}>
                 <Glyph icon={Play} size={14} />
-                <span>{launching || busy === 'launch' ? '启动中…' : '运行中'}</span>
+                <span>{launching || busy === 'launch' ? '启动中…' : isSoftware ? '打开' : '启动游戏'}</span>
               </button>
             )
       default:

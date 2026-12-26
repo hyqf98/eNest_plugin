@@ -17,7 +17,7 @@ interface CardProps {
   sourceName?: string
   t: (key: I18nKey) => string
   onOpen: (entry: GridItem) => void
-  onSet: (entry: GridItem) => void
+  onSet?: (entry: GridItem) => void
   onDownload?: (entry: GridItem) => void
   onFavorite?: (entry: GridItem, favorite: boolean) => void
   onRemove?: (entry: GridItem) => void
@@ -52,13 +52,13 @@ export const WallpaperCard = memo(function WallpaperCard({ entry, sourceName, t,
         </span>
       </button>
       <div className="wh-card-actions">
-        <Button size="sm" variant="primary" onClick={() => onSet(entry)} disabled={busy}>{isDynamic ? t('action.setDynamic') : t('action.setWallpaper')}</Button>
+        {onSet && (entry.library || entry.item.downloadAllowed) && <Button size="sm" variant="primary" onClick={() => onSet(entry)} disabled={busy}>{isDynamic ? t('action.setDynamic') : t('action.setWallpaper')}</Button>}
         {entry.library ? (
           <>
             {onFavorite ? <Button size="sm" variant="ghost" aria-label={t('label.favorites')} title={t('label.favorites')} onClick={() => onFavorite(entry, !entry.library?.favorite)}><Icon name="star" filled={entry.library.favorite} /></Button> : null}
             {onRemove ? <Button size="sm" variant="ghost" aria-label={t('action.remove')} title={t('action.remove')} onClick={() => onRemove(entry)}><Icon name="trash" /></Button> : null}
           </>
-        ) : onDownload ? (
+        ) : onDownload && entry.item.downloadAllowed ? (
           <Button size="sm" variant="ghost" aria-label={t('action.download')} title={t('action.download')} onClick={() => onDownload(entry)} disabled={busy}><Icon name="download" /></Button>
         ) : null}
       </div>

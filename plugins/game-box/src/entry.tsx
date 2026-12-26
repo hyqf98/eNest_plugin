@@ -18,6 +18,8 @@ const kit = window.PluginKit?.useAppearanceLayout({
   regions: { navigation: '.gh-nav', main: '.gh-view' },
 })
 
+lockGlassLayout(kit)
+
 const root = document.getElementById('root')
 if (!root) throw new Error('game-box root element is missing')
 createRoot(root).render(createElement(App))

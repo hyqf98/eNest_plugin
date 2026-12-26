@@ -146,7 +146,7 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
 
 /* ── 窄窗口：侧栏转顶部横条 ─────────────────────────────────── */
 
-@media (max-width: 640px), (max-height: 390px) {
+@media (max-width: 780px), (max-height: 490px) {
   html[data-appearance-layout="glass"] .tb-app {
     flex-direction: column;
     padding: var(--glass-space-2);
@@ -163,7 +163,6 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
   }
 
   html[data-appearance-layout="glass"] .tb-rail-brand,
-  html[data-appearance-layout="glass"] .tb-rail-search,
   html[data-appearance-layout="glass"] .tb-rail-label {
     display: none;
   }
@@ -224,3 +223,79 @@ html[data-anim="low"] .tb-app * {
     outline: 1px solid Highlight;
   }
 }
+
+/* 将搜索移到侧栏上方，让下拉建议拥有足够的可用高度。 */
+#root .tb-rail { position: relative; z-index: 2; }
+#root .tb-rail-brand { order: -2; }
+#root .tb-rail-search { order: -1; margin: 0; padding: 0; min-width: 0; }
+#root .tb-rail:has(.tb-searchbox-drop) { overflow: visible; }
+#root .tb-searchbox input { padding: 0; min-height: 26px; }
+#root .tb-searchbox-drop { max-height: min(400px, 55dvh); overflow-y: auto; }
+#root .tb-main { min-height: 0; }
+#root .tb-library-tabs .tb-rail-btn.pk-active { background: var(--accent); color: var(--accent-contrast); box-shadow: none; }
+@media (max-width: 780px), (max-height: 490px) {
+  #root .tb-app:not(.tb-app-floating) { gap: 6px; padding: 6px; }
+  #root .tb-rail { padding: 6px 8px; gap: 6px; }
+  #root .tb-rail .tb-rail-btn { width: 30px; padding: 0; justify-content: center; }
+  #root .tb-rail-inner { flex: none; }
+  #root .tb-rail-search { display: block; flex: 1; order: 0; }
+  #root .tb-searchbox-drop { left: auto; right: 0; width: min(330px, 72vw); }
+  #root .tb-searchbox-hint { display: none; }
+  #root .tb-main { padding: 10px; }
+}
+
+/* 仓内浏览用横向频道栏。历史记录突出最近一部，可直接续播。 */
+#root .tb-app:not(.tb-app-floating) { flex-direction: column; padding: 0; gap: 0; }
+#root .tb-app .tb-rail {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  overflow: visible;
+  padding: 10px clamp(12px, 2.5vw, 32px);
+  gap: 16px;
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--glass-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+#root .tb-rail .tb-rail-brand { padding: 0; flex: none; }
+#root .tb-rail .tb-rail-actions, #root .tb-rail .tb-rail-inner { flex-flow: row nowrap; margin: 0; padding: 0; border: 0; flex: none; gap: 4px; }
+#root .tb-app .tb-rail .tb-rail-btn { flex: none; width: auto; min-height: 32px; padding-inline: 12px; border-radius: 99px; }
+#root .tb-rail .tb-rail-search { margin-left: auto; flex: 1; max-width: 400px; order: 0; border: 0; }
+#root .tb-rail .tb-searchbox { border-radius: 99px; }
+#root .tb-rail .tb-searchbox-drop { left: auto; right: 0; }
+#root .tb-app .tb-main { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#root .tb-library-page[data-library="history"] .tb-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 216px),1fr)); align-items: stretch; gap: 16px; }
+#root .tb-library-page[data-library="history"] .tb-card { position: relative; min-width: 0; overflow: hidden; border-radius: 15px; background: #182337; color: #fff; aspect-ratio: 1.52; width: 100%; }
+#root .tb-library-page[data-library="history"] .tb-card:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+#root .tb-library-page[data-library="history"] .tb-card-poster { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
+#root .tb-library-page[data-library="history"] .tb-card-info { position: absolute; inset: auto 0 0; padding: 34px 14px 14px; color: white; background: linear-gradient(transparent, #050d1bde); pointer-events: none; }
+#root .tb-library-page[data-library="history"] .tb-card-name { color: white; font-size: 15px; font-weight: 650; }
+#root .tb-library-page[data-library="history"] .tb-card:first-child .tb-card-name { font-size: clamp(21px, 2.4vw, 34px); }
+#root .tb-library-page[data-library="history"] .tb-card:first-child .tb-card-info { padding: 64px 24px 24px; }
+#root .tb-library-page[data-library="history"] .tb-card-sub { color: #e7edf8; }
+#root .tb-library-page[data-library="history"] .tb-card-remark { top: 10px; bottom: auto; right: 12px; }
+#root .tb-resume { display: grid; width: 32px; height: 32px; color: #192035; background: white; border-radius: 50%; float: right; place-items: center; margin-left: 6px; }
+#root .tb-card:first-child .tb-resume { width: 44px; height: 44px; }
+#root .tb-library-page[data-library="history"] .tb-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@media (max-width: 970px) {
+  #root .tb-app .tb-rail { gap: 7px; padding: 6px 9px; }
+  #root .tb-app .tb-rail .tb-rail-btn { min-width: 30px; padding-inline: 5px; justify-content: center; }
+  #root .tb-app .tb-rail-brand, #root .tb-app .tb-rail .tb-rail-label { display: none; }
+}
+@media (max-width: 795px), (max-height: 500px) {
+  #root .tb-library-page[data-library="history"] .tb-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 174px),1fr)); gap: 9px; }
+  #root .tb-library-page[data-library="history"] .tb-card:first-child { grid-column: auto; grid-row: auto; aspect-ratio: 1.52; }
+  #root .tb-library-page[data-library="history"] .tb-card:first-child .tb-card-name { font-size: 15px; }
+  #root .tb-library-page[data-library="history"] .tb-card:first-child .tb-card-info { padding: 34px 14px 14px; }
+  #root .tb-library-page[data-library="history"] .tb-resume { width: 28px; height: 28px; }
+  #root .tb-library-page .tb-library-meta { margin-block: 6px; }
+  #root .tb-app .tb-library-tabs { margin-bottom: 0; }
+}
+
+#root .tb-library-page[data-library="history"] .tb-card-poster { margin: 0; }
+#root .tb-library-page[data-library="history"] .tb-card-info { display: block; }
+#root .tb-library-page[data-library="history"] .tb-card:first-child:only-child { grid-row: auto; aspect-ratio: 1.9; }
+#root .tb-library-page[data-library="history"] .tb-card:hover .tb-card-remark { opacity: 0; }

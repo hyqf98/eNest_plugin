@@ -17,6 +17,21 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
   const timerRef = useRef(0)
   const seqRef = useRef(0)
 
+  // 在浏览页面用系统常用查找键定位搜索框，播放器、弹窗和编辑区自行处理快捷键。
+  useEffect(() => {
+    const focusSearch = event => {
+      if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+      if (event.target.closest?.('input, textarea, [contenteditable], [role="dialog"]') || document.querySelector('video')) return
+      const input = boxRef.current?.querySelector('input')
+      if (!input || !input.getClientRects().length) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
+
   // 聚焦时拉历史
   useEffect(() => {
     if (!focused) return
@@ -63,13 +78,14 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
   }
 
   const onKeyDown = (e) => {
+    if (e.nativeEvent.isComposing) return
     if (!open || !flatItems.length) { if (e.key === 'Enter') onSearch(keyword); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIndex(i => Math.min(i + 1, flatItems.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIndex(i => Math.max(i - 1, -1)) }
     else if (e.key === 'Enter') {
       e.preventDefault()
-      if (activeIndex >= 0) doGo(flatItems[activeIndex])
-      else onSearch(keyword)
+      if (flatItems[activeIndex]) doGo(flatItems[activeIndex])
+      else { setFocused(false); onSearch(keyword) }
     } else if (e.key === 'Escape') setFocused(false)
   }
 
@@ -77,7 +93,7 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
     <div className="tb-searchbox" ref={boxRef}>
       <span className="tb-searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
       <input
-        placeholder="搜索影片"
+        type="search" placeholder="搜索影片" aria-label="搜索影片" aria-keyshortcuts="Control+k Meta+k"
         value={keyword}
         onFocus={() => setFocused(true)}
         onChange={e => { setKeyword(e.target.value); setActiveIndex(-1) }}

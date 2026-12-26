@@ -3,7 +3,6 @@ import { logDebug } from '@enest/plugin-kit/log'
 import type {
   AppSettings,
   DiagnosticsReport,
-  DownloadProgress,
   EngineSettings,
   LibraryFolderResult,
   LibraryListResult,
@@ -34,6 +33,9 @@ import { defaultFilters, FacetBar } from './FacetBar'
 import { DetailSheet } from './DetailSheet'
 import { EnginesView } from './EnginesView'
 import { SettingsView } from './SettingsView'
+import { useDownloads } from '../js/useDownloads'
+import { useWallpaperPages } from '../js/useWallpaperPages'
+import { Spotlight } from './Spotlight'
 import { WallpaperGrid } from './WallpaperGrid'
 import type { GridItem } from './WallpaperCard'
 
@@ -54,6 +56,7 @@ export function App() {
   const [activeSourceId, setActiveSourceId] = useState('')
   const [facets, setFacets] = useState<SourceFacets>({ items: [] })
   const [filters, setFilters] = useState<Record<string, SourceFilterValue>>({})
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<GridItem[]>([])
   const [page, setPage] = useState(1)
@@ -70,13 +73,13 @@ export function App() {
   const [detail, setDetail] = useState<GridItem | null>(null)
   const [busyKey, setBusyKey] = useState('')
   const [busy, setBusy] = useState(false)
-  const [downloads, setDownloads] = useState<Record<string, DownloadProgress>>({})
   const [confirm, setConfirm] = useState<ConfirmState>(null)
   const [importUrlOpen, setImportUrlOpen] = useState(false)
   const [importUrl, setImportUrl] = useState('')
-  const searchField = useRef<HTMLInputElement>(null)
+  const { pages, featured, browsed, searchField, browse, onScroll } = useWallpaperPages(nav, booting)
   const searchRequest = useRef(0)
-  const downloadWaiters = useRef(new Map<string, { resolve: (libraryId: string) => void; reject: (error: Error) => void }>())
+  const libraryRequest = useRef(0)
+  const folderPicker = useRef<Promise<boolean> | null>(null)
 
   const notify = useCallback(async (body: string, level: 'info' | 'success' | 'error' = 'info') => {
     try { await api.host.toast(body, level) } catch { /* 提示失败不影响业务 */ }
@@ -105,8 +108,9 @@ export function App() {
 
   const applySource = useCallback((source: SourceListEntry) => {
     setActiveSourceId(source.id)
-    setFacets(source.facets)
-    setFilters(defaultFilters(source.facets))
+    const sourceFacets = source.facets ?? { items: [] }
+    setFacets(sourceFacets)
+    setFilters(defaultFilters(sourceFacets))
     setQuery('')
     setItems([])
     setPage(1)
@@ -167,7 +171,13 @@ export function App() {
   useEffect(() => { void loadInitial() }, [loadInitial])
 
   const refreshLibrary = useCallback(async () => {
-    try { setLibraryData(await api.library.list()) } catch (error) { void notify(humanError(error), 'error') }
+    const request = ++libraryRequest.current
+    try {
+      const data = await api.library.list()
+      if (request === libraryRequest.current) setLibraryData(data)
+    } catch (error) {
+      if (request === libraryRequest.current) void notify(humanError(error), 'error')
+    }
   }, [humanError, notify])
 
   const refreshSources = useCallback(async () => {
@@ -232,8 +242,8 @@ export function App() {
 
   const refreshAll = useCallback(() => {
     setReloadSeq(value => value + 1)
+    // 更新来源后由下方同一处触发查询，否则刷新会连发两次并取消前一次。
     void refreshSources()
-    if (nav === 'discover') void loadPage(1, true)
     if (nav === 'library' || nav === 'favorites') void refreshLibrary()
     if (nav === 'engines') void refreshCapabilities()
     if (nav === 'settings') {
@@ -242,13 +252,16 @@ export function App() {
       void refreshScripts()
       void refreshDiagnostics()
     }
-  }, [loadPage, nav, refreshBackground, refreshCapabilities, refreshDiagnostics, refreshLibrary, refreshScripts, refreshSources])
+  }, [nav, refreshBackground, refreshCapabilities, refreshDiagnostics, refreshLibrary, refreshScripts, refreshSources])
 
   useEffect(() => {
-    if (nav !== 'discover' || !activeSourceId) return
+    if (!browsed || nav !== 'discover' || !activeSourceId) return
     const timer = window.setTimeout(() => { void loadPage(1, true) }, 280)
-    return () => window.clearTimeout(timer)
-  }, [activeSourceId, filters, loadPage, nav, query])
+    return () => {
+      window.clearTimeout(timer)
+      searchRequest.current++
+    }
+  }, [activeSourceId, browsed, filters, loadPage, nav, query])
 
   useEffect(() => {
     if (nav !== 'discover' || !activeSourceId) return
@@ -270,19 +283,6 @@ export function App() {
     let off: (() => void) | undefined
     try {
       off = api.onBackendEvent(payload => {
-        if (payload.event === 'download.progress') {
-          const progress = payload.data as DownloadProgress
-          setDownloads(current => ({ ...current, [progress.jobId]: progress }))
-          if (progress.phase === 'done' && progress.libraryId) {
-            downloadWaiters.current.get(progress.jobId)?.resolve(progress.libraryId)
-            downloadWaiters.current.delete(progress.jobId)
-            void api.flushStorage()
-            void refreshLibrary()
-          } else if (progress.phase === 'failed' || progress.phase === 'cancelled') {
-            downloadWaiters.current.get(progress.jobId)?.reject(new Error(progress.message || '下载失败'))
-            downloadWaiters.current.delete(progress.jobId)
-          }
-        }
         if (payload.event === 'engine.status') {
           void refreshCapabilities()
           void refreshBackground()
@@ -292,7 +292,7 @@ export function App() {
       // 后端不可用时由 bootError 呈现。
     }
     return () => off?.()
-  }, [notify, refreshBackground, refreshCapabilities, refreshLibrary, t])
+  }, [refreshBackground, refreshCapabilities])
 
   useEffect(() => {
     const apiObject = window.enest || window.zapi
@@ -324,32 +324,54 @@ export function App() {
     })
   }, [])
 
-  const waitForDownload = useCallback((jobId: string) => new Promise<string>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      if (downloadWaiters.current.delete(jobId)) reject(new Error('下载等待超时'))
-    }, 300_000)
-    const wrappedResolve = (libraryId: string) => { window.clearTimeout(timer); resolve(libraryId) }
-    const wrappedReject = (error: Error) => { window.clearTimeout(timer); reject(error) }
-    downloadWaiters.current.set(jobId, { resolve: wrappedResolve, reject: wrappedReject })
-  }), [])
+  const folder: LibraryFolderResult | null = libraryData?.folder ?? (settingsState?.libraryPath ? { path: settingsState.libraryPath, exists: true, writable: true } : null)
 
-  const ensureDownloaded = useCallback(async (entry: GridItem): Promise<string> => {
+  // 首次下载和设置页共用目录选择。只在主动操作时调用，取消后停在当前图片。
+  const chooseFolder = useCallback((useDefault = false) => {
+    if (folderPicker.current) return folderPicker.current
+    setBusy(true)
+    const pick = async () => {
+      const handle = useDefault ? null : await api.host.pickDirectory()
+      if (!handle && !useDefault) return false
+      const selected = handle ? await api.library.setFolder(handle) : await api.library.useDefaultFolder()
+      await api.flushStorage()
+      setSettingsState(current => current && { ...current, libraryPath: selected.path })
+      await refreshLibrary()
+      if (!selected.writable) throw new Error(selected.message || t('error.libraryNotWritable'))
+      return true
+    }
+    folderPicker.current = pick().catch(error => {
+      void notify(humanError(error), 'error')
+      return false
+    }).finally(() => {
+      folderPicker.current = null
+      setBusy(false)
+    })
+    return folderPicker.current
+  }, [humanError, notify, refreshLibrary, t])
+
+  const handlePickFolder = useCallback(async () => {
+    if (await chooseFolder()) void notify(t('message.folderSet'), 'success')
+  }, [chooseFolder, notify, t])
+
+  const handleUseDefaultFolder = useCallback(async () => {
+    if (await chooseFolder(true)) void notify(t('message.folderSet'), 'success')
+  }, [chooseFolder, notify, t])
+
+  const { activeDownload, download } = useDownloads(refreshLibrary)
+  const ensureDownloaded = useCallback(async (entry: GridItem): Promise<string | null> => {
     if (entry.library) return entry.library.id
-    const started = await api.library.download(entry.item)
-    setDownloads(current => ({
-      ...current,
-      [started.jobId]: { jobId: started.jobId, sourceId: entry.item.sourceId, remoteId: entry.item.remoteId, title: entry.item.title, phase: 'queued' },
-    }))
-    void notify(t('message.downloadStarted'), 'info')
-    const libraryId = await waitForDownload(started.jobId)
+    if (!folder?.writable && !await chooseFolder()) return null
+    const id = await download(entry.item)
     void notify(t('message.downloadDone'), 'success')
-    return libraryId
-  }, [notify, t, waitForDownload])
+    return id
+  }, [chooseFolder, download, folder?.writable, notify, t])
 
   const handleSetStatic = useCallback(async (entry: GridItem, fit: WallpaperFit, displayIds: string[]) => {
     setBusyKey(entry.key)
     try {
       const libraryId = await ensureDownloaded(entry)
+      if (!libraryId) return
       const result = await api.wallpaper.setStatic(libraryId, fit, displayIds.length ? displayIds : undefined)
       void notify(result.message ? `${t('message.wallpaperApplied')}: ${result.message}` : t('message.wallpaperApplied'), 'success')
       void refreshBackground()
@@ -357,7 +379,7 @@ export function App() {
     } catch (error) {
       void notify(`${t('message.wallpaperFailed')}: ${humanError(error)}`, 'error')
     } finally {
-      setBusyKey('')
+      setBusyKey(current => current === entry.key ? '' : current)
     }
   }, [ensureDownloaded, humanError, notify, refreshBackground, refreshCapabilities, t])
 
@@ -365,6 +387,7 @@ export function App() {
     setBusyKey(entry.key)
     try {
       const libraryId = await ensureDownloaded(entry)
+      if (!libraryId) return
       const status = await api.engines.start(libraryId)
       void notify(status.message || t('message.dynamicStarted'), status.message ? 'info' : 'success')
       void refreshBackground()
@@ -372,7 +395,7 @@ export function App() {
     } catch (error) {
       void notify(`${t('message.wallpaperFailed')}: ${humanError(error)}`, 'error')
     } finally {
-      setBusyKey('')
+      setBusyKey(current => current === entry.key ? '' : current)
     }
   }, [ensureDownloaded, humanError, notify, refreshBackground, refreshCapabilities, t])
 
@@ -380,13 +403,12 @@ export function App() {
     setBusyKey(entry.key)
     try {
       await ensureDownloaded(entry)
-      await refreshLibrary()
     } catch (error) {
       void notify(`${t('message.downloadFailed')}: ${humanError(error)}`, 'error')
     } finally {
-      setBusyKey('')
+      setBusyKey(current => current === entry.key ? '' : current)
     }
-  }, [ensureDownloaded, humanError, notify, refreshLibrary, t])
+  }, [ensureDownloaded, humanError, notify, t])
 
   const handleFavorite = useCallback(async (entry: GridItem, favorite: boolean) => {
     if (!entry.library) return
@@ -434,32 +456,6 @@ export function App() {
   const handleOpenExternal = useCallback(async (url: string) => {
     try { await api.host.openExternal(url) } catch (error) { void notify(humanError(error), 'error') }
   }, [humanError, notify])
-
-  const handlePickFolder = useCallback(async () => {
-    setBusy(true)
-    try {
-      const handleId = await api.host.pickDirectory()
-      if (!handleId) return
-      await api.library.setFolder(handleId)
-      await api.flushStorage()
-      await refreshLibrary()
-      void notify(t('message.folderSet'), 'success')
-    } catch (error) {
-      void notify(humanError(error), 'error')
-    } finally { setBusy(false) }
-  }, [humanError, notify, refreshLibrary, t])
-
-  const handleUseDefaultFolder = useCallback(async () => {
-    setBusy(true)
-    try {
-      await api.library.useDefaultFolder()
-      await api.flushStorage()
-      await refreshLibrary()
-      void notify(t('message.folderSet'), 'success')
-    } catch (error) {
-      void notify(humanError(error), 'error')
-    } finally { setBusy(false) }
-  }, [humanError, notify, refreshLibrary, t])
 
   const handleImportLocal = useCallback(async () => {
     setBusy(true)
@@ -668,12 +664,16 @@ export function App() {
   const favoriteGrid = useMemo(() => libraryGrid.filter(entry => entry.library?.favorite), [libraryGrid])
   const activeSource = sources.find(source => source.id === activeSourceId)
   const sourceNames = useMemo(() => Object.fromEntries(sources.map(source => [source.id, source.name])), [sources])
-  const folder: LibraryFolderResult | null = libraryData?.folder ?? (settingsState?.libraryPath ? { path: settingsState.libraryPath, exists: true, writable: true } : null)
   const settingsWithEngine = settingsState ? { ...settingsState, engineSettings: settingsState.engineSettings } : null
   const fits = capabilities?.static.fits ?? (['fill', 'fit', 'stretch', 'center', 'tile', 'span'] as WallpaperFit[])
-  const activeDownloads = Object.values(downloads).filter(progress => progress.phase !== 'done' && progress.phase !== 'failed' && progress.phase !== 'cancelled')
-  const activeDownload = activeDownloads.at(-1)
-  const quickSet = useCallback((entry: GridItem) => { void handleSetStatic(entry, settingsState?.defaultFit ?? 'fill', []) }, [handleSetStatic, settingsState?.defaultFit])
+  const canSetStatic = Boolean(capabilities?.static.supported)
+  const engine = capabilities?.engines.find(item => item.descriptor.id === capabilities.activeEngineId) ?? capabilities?.engines[0]
+  const canSetDynamic = Boolean(engine?.detection.supported && engine.detection.installed)
+  const defaultFit = fits.find(fit => fit === settingsState?.defaultFit) ?? fits[0] ?? 'fill'
+  const quickSet = useCallback((entry: GridItem) => {
+    if (entry.item.mediaType === 'image') void handleSetStatic(entry, defaultFit, [])
+    else void handleSetDynamic(entry)
+  }, [defaultFit, handleSetDynamic, handleSetStatic])
 
   if (booting) {
     return <div className="wh-boot"><Spinner label={t('state.loading')} /></div>
@@ -694,12 +694,28 @@ export function App() {
 
   return (
     <TooltipProvider>
+    <div className="wh-pages" ref={pages} onScroll={onScroll}>
+    <Spotlight
+      active={featured}
+      providers={sources}
+      library={libraryGrid}
+      busyKey={busyKey}
+      download={activeDownload}
+      canSet={canSetStatic}
+      t={t}
+      onBrowse={() => { setNav('discover'); browse() }}
+      onSettings={() => { setNav('settings'); pages.current?.scrollTo({ top: pages.current.clientHeight }) }}
+      onLibrary={() => { setNav('library'); pages.current?.scrollTo({ top: pages.current.clientHeight }) }}
+      onOpen={setDetail}
+      onSet={quickSet}
+      onDownload={handleDownload}
+    />
     <div className={`wh-app${railCollapsed ? ' rail-collapsed' : ''}`}>
       <nav className="wh-rail" aria-label={t('app.name')}>
-        <div className="wh-rail-brand">
+        <button type="button" className="wh-rail-brand" aria-label={t('feature.title')} title={t('feature.title')} onClick={() => pages.current?.scrollTo({ top: 0 })}>
           <span className="wh-rail-brand-mark" aria-hidden="true"><Icon name="wallpaper" size={15} /></span>
-          <span className="wh-rail-brand-name">{t('app.name')}</span>
-        </div>
+          <span className="wh-rail-brand-name">{t('feature.title')}</span>
+        </button>
         <div className="wh-rail-nav">
           {([
             ['discover', 'nav.discover', 'search'],
@@ -707,8 +723,8 @@ export function App() {
             ['favorites', 'nav.favorites', 'star'],
             ['engines', 'nav.engines', 'engine'],
             ['settings', 'nav.settings', 'settings'],
-          ] as const).map(([id, label, icon]) => (
-            <button key={id} type="button" className={`wh-rail-item${nav === id ? ' active' : ''}`} onClick={() => setNav(id)} aria-label={t(label)} aria-current={nav === id ? 'page' : undefined}>
+          ] as const).filter(([id]) => id !== 'engines' || engine?.detection.supported).map(([id, label, icon]) => (
+            <button key={id} type="button" className={`wh-rail-item${nav === id ? ' active' : ''}`} onClick={() => setNav(id)} title={t(label)} aria-label={t(label)} aria-current={nav === id ? 'page' : undefined}>
               <Icon name={icon} />
               <span>{t(label)}</span>
             </button>
@@ -737,7 +753,12 @@ export function App() {
                 {query ? <button type="button" className="wh-search-clear" onClick={() => { setQuery(''); searchField.current?.focus() }} aria-label={t('action.clearSearch')}><Icon name="close" size={12} /></button> : null}
               </div>
             ) : null}
-            {nav === 'library' ? (
+            {nav === 'discover' && facets.items.length > 0 && (
+              <Button size="sm" className="wh-filter-toggle" pressed={filtersOpen} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+                <Icon name="settings" size={14} />{t('label.filters')}
+              </Button>
+            )}
+            {nav === 'library' && folder?.writable ? (
               <>
                 <Button size="sm" variant="ghost" onClick={handleImportLocal} disabled={busy}><Icon name="upload" />{t('action.importFile')}</Button>
                 <MoreMenu ariaLabel={t('action.libraryMore')} items={libraryActions} disabled={busy} />
@@ -767,7 +788,7 @@ export function App() {
 
         <main className="wh-main-content" key={reloadSeq}>
         {nav === 'discover' ? (
-          <div className="wh-view wh-discover">
+          <div className="wh-view wh-discover" data-filters-open={filtersOpen}>
             {!sources.some(source => source.enabled) ? (
               <EmptyState title={t('discover.noSources')} body={t('discover.enableSource')} action={<Button onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
             ) : activeSource?.requiresKey && !activeSource.hasKey ? (
@@ -787,6 +808,9 @@ export function App() {
                   onLoadMore={() => { if (!searchLoading && hasMore) void loadPage(page + 1, false) }}
                   onOpen={setDetail}
                   onSet={quickSet}
+                  canSetStatic={canSetStatic}
+                  canSetDynamic={canSetDynamic}
+                  busyKey={busyKey}
                   onDownload={handleDownload}
                   emptyTitle={t('discover.noMatches')}
                   emptyBody={t(activeSource?.supportsSearch || facets.items.length ? 'discover.trySearch' : 'discover.trySource')}
@@ -799,13 +823,13 @@ export function App() {
 
         {nav === 'library' ? (
           <div className="wh-view">
-            <div className="wh-library-head">
+            {folder?.path && <div className="wh-library-head">
               <div>
                 <p>{libraryData?.items.length ?? 0} {t('unit.items')} · {formatBytes(libraryData?.totalBytes ?? 0)}</p>
-                <code className="wh-path">{folder?.path || t('state.notConfigured')}</code>
+                <code className="wh-path">{folder.path}</code>
               </div>
-            </div>
-            {folder?.path && folder.writable === false ? <ErrorBox message={folder.message || t('error.libraryNotWritable')} /> : null}
+            </div>}
+            {!folder?.writable && libraryGrid.length > 0 ? <ErrorBox message={folder?.message || t('error.libraryNotWritable')} onRetry={handlePickFolder} retryLabel={t('action.chooseFolder')} /> : null}
             <WallpaperGrid
               items={libraryGrid}
               sourceNames={sourceNames}
@@ -815,10 +839,16 @@ export function App() {
               onLoadMore={() => {}}
               onOpen={setDetail}
               onSet={quickSet}
+              canSetStatic={canSetStatic}
+              canSetDynamic={canSetDynamic}
+              busyKey={busyKey}
               onFavorite={handleFavorite}
               onRemove={confirmRemove}
               emptyTitle={t('library.empty')}
-              emptyBody={!folder?.path ? t('library.chooseFolderHint') : folder.writable === false ? undefined : t('library.emptyHint')}
+              emptyBody={!folder?.path ? t('library.chooseFolderHint') : folder.writable ? t('library.emptyHint') : folder.message || t('error.libraryNotWritable')}
+              emptyAction={!folder?.writable
+                ? <Button onClick={handlePickFolder} disabled={busy}><Icon name="folder" />{t('action.chooseFolder')}</Button>
+                : <Button onClick={() => setNav('discover')}><Icon name="search" />{t('nav.discover')}</Button>}
             />
           </div>
         ) : null}
@@ -834,10 +864,14 @@ export function App() {
               onLoadMore={() => {}}
               onOpen={setDetail}
               onSet={quickSet}
+              canSetStatic={canSetStatic}
+              canSetDynamic={canSetDynamic}
+              busyKey={busyKey}
               onFavorite={handleFavorite}
               onRemove={confirmRemove}
               emptyTitle={t('favorites.empty')}
               emptyBody={t('favorites.emptyHint')}
+              emptyAction={<Button onClick={() => setNav('library')}><Icon name="folder" />{t('nav.library')}</Button>}
             />
           </div>
         ) : null}
@@ -893,13 +927,13 @@ export function App() {
         entry={detail}
         sourceName={detail ? sourceNames[detail.item.sourceId] : undefined}
         t={t}
-        displays={capabilities?.displays ?? []}
+        displays={capabilities?.static.multiMonitor ? capabilities.displays : []}
         fits={fits}
-        defaultFit={settingsState?.defaultFit ?? 'fill'}
+        defaultFit={defaultFit}
         busy={Boolean(detail && busyKey === detail.key)}
         onClose={() => setDetail(null)}
-        onSetStatic={handleSetStatic}
-        onSetDynamic={handleSetDynamic}
+        onSetStatic={canSetStatic ? handleSetStatic : undefined}
+        onSetDynamic={canSetDynamic ? handleSetDynamic : undefined}
         onDownload={handleDownload}
         onFavorite={handleFavorite}
         onRemove={confirmRemove}
@@ -933,6 +967,7 @@ export function App() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
     </div>
     </TooltipProvider>
   )

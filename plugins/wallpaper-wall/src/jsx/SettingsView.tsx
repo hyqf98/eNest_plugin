@@ -80,6 +80,7 @@ export function SettingsView({
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({})
   const [scriptUrl, setScriptUrl] = useState('')
   const fits = capabilities?.static.fits ?? ['fill', 'fit', 'stretch', 'center', 'tile', 'span']
+  const engine = capabilities?.engines[0]
   const engineSettings = settings?.engineSettings ?? DEFAULT_ENGINE_SETTINGS
 
   return (
@@ -90,7 +91,7 @@ export function SettingsView({
           <Row label={t('label.background')}>
             <Switch checked={settings?.backgroundEnabled ?? false} onCheckedChange={onToggleBackground} disabled={busy} aria-label={t('label.background')} />
           </Row>
-          <Row label={t('label.fit')}>
+          {fits.length > 1 && <Row label={t('label.fit')}>
             <Select
               value={settings?.defaultFit ?? 'fill'}
               options={fitOptions(t, fits as WallpaperFit[])}
@@ -98,7 +99,7 @@ export function SettingsView({
               ariaLabel={t('label.fit')}
               minWidth={180}
             />
-          </Row>
+          </Row>}
         </div>
       </section>
 
@@ -106,7 +107,7 @@ export function SettingsView({
         <h2>{t('settings.library')}</h2>
         <div className="wh-setting-list">
           <Row label={t('label.directory')} wide>
-            <code className="wh-path">{settings?.libraryPath || t('state.notConfigured')}</code>
+            <code className="wh-path">{folder?.path || settings?.libraryPath || t('state.notConfigured')}</code>
             <Button size="sm" onClick={onPickFolder} disabled={busy}><Icon name="folder" />{t('action.chooseFolder')}</Button>
             <Button size="sm" variant="ghost" onClick={onUseDefaultFolder} disabled={busy}>{t('action.useDefaultFolder')}</Button>
           </Row>
@@ -150,7 +151,7 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="wh-settings-section">
+      {capabilities?.static.supported && <section className="wh-settings-section">
         <div className="wh-section-bar">
           <h2>{t('settings.rotation')}</h2>
           <Button size="sm" onClick={onNextRotation} disabled={busy || !rotation?.enabled}>{t('action.next')}</Button>
@@ -173,15 +174,15 @@ export function SettingsView({
             <Row label={t('label.order')}>
               <Select value={rotation.order} options={[{ value: 'sequential', label: t('order.sequential') }, { value: 'random', label: t('order.random') }]} onChange={value => onUpdateRotation({ order: value as RotationSettings['order'] })} ariaLabel={t('label.order')} minWidth={160} />
             </Row>
-            <Row label={t('label.fit')}>
+            {fits.length > 1 && <Row label={t('label.fit')}>
               <Select value={rotation.fit} options={fitOptions(t, fits as WallpaperFit[])} onChange={value => onUpdateRotation({ fit: value as WallpaperFit })} ariaLabel={t('label.fit')} minWidth={160} />
-            </Row>
-            <Row label={t('label.includeDynamic')}><Switch checked={rotation.includeDynamic} onCheckedChange={value => onUpdateRotation({ includeDynamic: value })} aria-label={t('label.includeDynamic')} /></Row>
+            </Row>}
+            {engine?.detection.installed && <Row label={t('label.includeDynamic')}><Switch checked={rotation.includeDynamic} onCheckedChange={value => onUpdateRotation({ includeDynamic: value })} aria-label={t('label.includeDynamic')} /></Row>}
           </div>
         ) : null}
-      </section>
+      </section>}
 
-      <section className="wh-settings-section">
+      {engine?.detection.supported && <section className="wh-settings-section">
         <h2>{t('settings.performance')}</h2>
         <div className="wh-setting-list">
           <Row label={t('label.fps')}>
@@ -206,12 +207,12 @@ export function SettingsView({
             />
           </Row>
           <Row label={t('label.mute')}><Switch checked={engineSettings.mute} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, mute: value } })} aria-label={t('label.mute')} /></Row>
-          <Row label={t('label.pauseFullscreen')}><Switch checked={engineSettings.pauseOnFullscreen} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, pauseOnFullscreen: value } })} aria-label={t('label.pauseFullscreen')} /></Row>
-          <Row label={t('label.pauseBattery')}><Switch checked={engineSettings.pauseOnBattery} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, pauseOnBattery: value } })} aria-label={t('label.pauseBattery')} /></Row>
+          {engine?.capabilities.pauseOnFullscreen && <Row label={t('label.pauseFullscreen')}><Switch checked={engineSettings.pauseOnFullscreen} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, pauseOnFullscreen: value } })} aria-label={t('label.pauseFullscreen')} /></Row>}
+          {engine?.capabilities.pauseOnBattery && <Row label={t('label.pauseBattery')}><Switch checked={engineSettings.pauseOnBattery} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, pauseOnBattery: value } })} aria-label={t('label.pauseBattery')} /></Row>}
           <Row label={t('label.pauseLock')}><Switch checked={engineSettings.pauseOnLock} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, pauseOnLock: value } })} aria-label={t('label.pauseLock')} /></Row>
           <Row label={t('label.lowPower')}><Switch checked={engineSettings.lowPower} onCheckedChange={value => onUpdate({ engineSettings: { ...engineSettings, lowPower: value } })} aria-label={t('label.lowPower')} /></Row>
         </div>
-      </section>
+      </section>}
 
       <section className="wh-settings-section">
         <div className="wh-section-bar">

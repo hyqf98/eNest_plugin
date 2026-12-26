@@ -3,6 +3,7 @@ import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import './css/glass.css'
+import './css/bookshelf.css'
 import '@enest/plugin-kit'
 import { lockGlassLayout } from '@enest/plugin-kit/glass'
 const kit = window.PluginKit.useAppearanceLayout({

@@ -1,0 +1,91 @@
+/* 小说阅读台。书名与作者用书刊层级，长简介随纸页宽度收缩。 */
+#root .nh-app {
+  --paper: color-mix(in srgb, var(--surface) 93%, #d2b785);
+  --ink: color-mix(in srgb, var(--text) 85%, #805336);
+  --book-font: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  background: var(--paper);
+}
+#root .nh-app .nh-rail { width: 100%; flex: none; padding: 0; }
+#root .nh-app .nh-rail-inner {
+  flex-flow: row nowrap;
+  align-items: center;
+  padding: 10px clamp(14px, 4vw, 56px);
+  gap: 16px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--glass-line);
+  background: transparent;
+  box-shadow: none;
+  overflow: auto hidden;
+}
+#root .nh-rail .nh-rail-brand { padding: 0; }
+#root .nh-app .nh-rail-name { font: 700 22px/1.4 var(--book-font); color: var(--ink); }
+#root .nh-rail .nh-rail-group, #root .nh-rail .nh-rail-foot { flex-direction: row; gap: 5px; flex: none; padding: 0; border: none; margin: 0; }
+#root .nh-rail .nh-rail-btn { width: auto; min-height: 32px; padding: 0 13px; color: var(--ink); }
+#root .nh-rail .nh-rail-btn.pk-active, #root .nh-app .nh-main .nh-seg.pk-active { background: var(--ink); color: var(--paper); border-color: transparent; box-shadow: none; }
+#root .nh-app .nh-rail-search { order: 1; margin: 0 0 0 auto; max-width: 170px; }
+#root .nh-rail .nh-rail-foot { order: 2; }
+#root .nh-app .nh-main { border: 0; background: transparent; border-radius: 0; box-shadow: none; }
+#root .nh-main .nh-browse { gap: 6px; padding: 14px clamp(14px, 4vw, 56px) 0; }
+#root .nh-browse-tabs { justify-content: space-between; }
+#root .nh-app .nh-searchbox { max-width: 400px; }
+#root .nh-filterbar { flex-flow: row wrap; align-items: center; gap: 8px; }
+#root .nh-hot { border: 0; margin: 0 0 22px; padding: 0; }
+#root .nh-parts .nh-part-title { font: 700 clamp(20px, 2.3vw, 30px)/1.35 var(--book-font); color: var(--ink); margin: 0 0 14px; }
+#root .nh-parts .nh-part-title::after { content: none; }
+#root .nh-parts .nh-part-title .nh-timeline-count { font: 400 12px/1.35 var(--font, system-ui); }
+#root .nh-app .nh-parts .nh-grid-hot { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,295px),1fr)); gap: 0 28px; }
+#root .nh-app .nh-hot .nh-card-hot { border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding: 18px 0; }
+#root .nh-app .nh-card-hot .nh-card {
+  display: grid;
+  grid-template-columns: clamp(76px, 8vw, 119px) minmax(0,1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#root .nh-app .nh-card-hot .nh-card-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow: 2px 1px var(--paper), 3px 2px var(--glass-line), 4px 3px var(--paper), 7px 9px 15px #36261524;
+}
+#root .nh-app .nh-card-hot .nh-card-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0003, #fff3 4%, #0002 7%, transparent 9%);
+}
+#root .nh-app .nh-card-hot .nh-card-info { padding: 0; min-width: 0; gap: 6px; }
+#root .nh-app .nh-card-hot .nh-card-title { font: 700 clamp(18px, 1.7vw, 24px)/1.4 var(--book-font); color: var(--ink); }
+#root .nh-book-author { color: var(--text-2); font-size: 12px; }
+#root .nh-card-hot .nh-card-info p { margin: 6px 0; color: var(--text-2); font: 14px/1.8 var(--book-font); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#root .nh-card-hot small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
+#root .nh-app .nh-card-hot .nh-fav-toggle { top: 9px; right: 0; bottom: auto; }
+@media (max-width: 810px) {
+  #root .nh-app .nh-rail-inner { padding: 6px 12px; gap: 8px; }
+  #root .nh-rail .nh-rail-group { flex: 1; }
+  #root .nh-rail .nh-rail-btn { padding-inline: 8px; }
+}
+@media (max-width: 740px), (max-height: 500px) {
+  #root .nh-app .nh-main .nh-browse { padding: 8px 14px 0; gap: 4px; }
+  #root .nh-app .nh-parts .nh-part-title { margin: 0; font-size: 18px; }
+  #root .nh-app .nh-parts .nh-grid-hot { grid-template-columns: repeat(auto-fill, minmax(193px,1fr)); gap: 0 18px; }
+  #root .nh-app .nh-card-hot .nh-card { grid-template-columns: 66px minmax(0, 1fr); gap: 12px; }
+  #root .nh-app .nh-hot .nh-card-hot { padding: 11px 0; }
+  #root .nh-app .nh-card-hot .nh-card-title { font-size: 16px; }
+  #root .nh-app .nh-card-hot .nh-card-info { gap: 3px; }
+  #root .nh-card-hot .nh-card-info p { margin: 3px 0; font-size: 12px; line-height: 1.5; -webkit-line-clamp: 2; }
+}
+
+#root .nh-rail-inner:not(:has(.nh-rail-search)) .nh-rail-foot { margin-left: auto; }

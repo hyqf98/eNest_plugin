@@ -36,7 +36,7 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
   const [installDir, setInstallDir] = useState('')
   const [downloadTarget, setDownloadTarget] = useState<DirTarget | null>(null)
   const [installTarget, setInstallTarget] = useState<DirTarget | null>(null)
-  const [autoInstall, setAutoInstall] = useState(true)
+  const [autoInstall, setAutoInstall] = useState(false)
   const [removePackage, setRemovePackage] = useState(true)
   const [picking, setPicking] = useState<'download' | 'install' | ''>('')
   const [submitting, setSubmitting] = useState(false)
@@ -57,9 +57,9 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
     if (!settings) return
     setDownloadDir(current => current || settings.downloadDir)
     setInstallDir(current => current || settings.installDir)
-    setAutoInstall(settings.autoInstall)
+    setAutoInstall(app.canInstall && settings.autoInstall)
     setRemovePackage(settings.removePackage)
-  }, [settings, open])
+  }, [settings, open, app.canInstall])
 
   const allSelected = useMemo(
     () => share !== null && share.files.length > 0 && share.files.every(file => selected.has(file.id)),
@@ -118,18 +118,18 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
   }
 
   async function submit(): Promise<void> {
-    if (!share || !selected.size || !downloadTarget || !installTarget) return
+    if (!share || !selected.size || !downloadTarget || (autoInstall && !installTarget)) return
     setSubmitting(true)
     try {
       await api.tasks.create({
         itemId: '',
         packageIds: [],
         downloadDir: downloadTarget.displayPath,
-        installDir: installTarget.displayPath,
+        installDir: autoInstall ? installTarget?.displayPath ?? '' : '',
         downloadTarget,
-        installTarget,
+        installTarget: autoInstall && installTarget ? installTarget : undefined,
         autoInstall,
-        removePackage,
+        removePackage: autoInstall && removePackage,
         share: { url: url.trim(), accessCode: code.trim(), title: title.trim() || share.title },
         shareFileIds: [...selected],
       })
@@ -140,8 +140,8 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
     } finally { setSubmitting(false) }
   }
 
-  // 句柄即授权：两个目录都有句柄才能建任务
-  const canSubmit = step === 'confirm' && Boolean(downloadTarget && installTarget) && selected.size > 0
+  // 只有自动安装时才需要用户授权安装目录。
+  const canSubmit = step === 'confirm' && Boolean(downloadTarget && (!autoInstall || installTarget)) && selected.size > 0
 
   return (
     <Dialog open={open} onOpenChange={value => { if (!value && !submitting && !parsing) onClose() }}>
@@ -234,7 +234,7 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
               </div>
               {downloadTarget ? null : <p className="gh-field-hint">点击选择以授权目录</p>}
             </div>
-            <div className="gh-field">
+            {autoInstall && <div className="gh-field">
               <span className="gh-field-label">安装目录</span>
               <div className="gh-field-row">
                 <input className="pk-input gh-path-input" value={installDir} placeholder="尚未选择" readOnly aria-label="安装目录" />
@@ -243,21 +243,21 @@ export function PasteLinkDialog({ open, onClose, initialUrl = '', initialCode = 
                 </Button>
               </div>
               {installTarget ? null : <p className="gh-field-hint">点击选择以授权目录</p>}
-            </div>
-            <label className="gh-switch-row">
+            </div>}
+            {app.canInstall && <label className="gh-switch-row">
               <div>
                 <strong>下载后自动安装</strong>
                 <small>下载完成后自动解压到安装目录</small>
               </div>
               <Switch checked={autoInstall} onCheckedChange={setAutoInstall} aria-label="下载后自动安装" />
-            </label>
-            <label className="gh-switch-row">
+            </label>}
+            {autoInstall && <label className="gh-switch-row">
               <div>
                 <strong>安装后删除安装包</strong>
                 <small>解压成功后清理下载的压缩包</small>
               </div>
               <Switch checked={removePackage} onCheckedChange={setRemovePackage} aria-label="安装后删除安装包" />
-            </label>
+            </label>}
             <div className="gh-dialog-actions">
               <Button variant="ghost" onClick={() => setStep('input')} disabled={submitting}>上一步</Button>
               <Button variant="primary" onClick={() => void submit()} disabled={!canSubmit || submitting}>

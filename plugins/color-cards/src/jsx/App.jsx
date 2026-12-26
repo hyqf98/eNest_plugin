@@ -1,7 +1,7 @@
 /**
- * 配色卡主界面（三栏工作台）。
+ * 配色卡主界面（顶部分类、色系筛选与可开合的检查器）。
  *
- * 三个区域：左分类导航、中色卡网格、右详情。数据流集中在这里——
+ * 三个区域：分类导航、色卡网格和检查器。数据流集中在这里——
  *   records  分类 ID → 卡片数组，来自 library.js 的内置库或 online.js 的联网页
  *   cards     当前分类的卡片（「全部」是五个内置分类的拼接）
  *   favorites 收藏快照，与卡片数据分离，取消收藏不影响正在浏览的列表
@@ -20,11 +20,24 @@ import {
 } from '../js/library.js'
 import { describeFailure, fetchList } from '../js/online.js'
 import { exportBaseName, renderPalettePng, saveImage, saveText, toCss, toJson, toMarkdown } from '../js/exporter.js'
-import { parseColor, toHex, toHslString, toRgbString } from '../js/color.js'
+import { parseColor, rgbToHsl, toHex, toHslString, toRgbString } from '../js/color.js'
 import { registerColorCardsMcp } from '../js/mcp.mjs'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
 
 const BUILTIN_IDS = CATEGORIES.filter(item => !item.remote).map(item => item.id)
+
+// 按每张卡包含的颜色筛选，中性色独立成组，红色区间跨越零度。
+const HUES = [
+  ['红', '#e15e63'], ['橙', '#eb914f'], ['黄', '#ebcd50'], ['绿', '#62b477'],
+  ['青', '#41bebe'], ['蓝', '#5085e1'], ['紫', '#a073d5'], ['粉', '#da72a4'], ['灰', '#92979d']
+]
+function colorFamily(value) {
+  const rgb = parseColor(value)
+  if (!rgb) return -1
+  const { h, s, l } = rgbToHsl(rgb)
+  if (s < 0.12 || l < 0.05 || l > 0.96) return 8
+  return [16, 44, 74, 159, 194, 253, 293, 345, 361].findIndex(end => h < end) % 8
+}
 
 const DEFAULT_SETTINGS = {
   copyFormat: 'hex-upper',
@@ -57,6 +70,7 @@ export function App() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [active, setActive] = useState('all')
+  const [family, setFamily] = useState(-1)
   const [query, setQuery] = useState('')
   const [records, setRecords] = useState({})
   const [loading, setLoading] = useState(true)
@@ -77,7 +91,11 @@ export function App() {
     return records[active] ?? []
   }, [active, favorites, records])
 
-  const visibleCards = useMemo(() => filterCards(currentCards, query), [currentCards, query])
+  const visibleCards = useMemo(() => {
+    const matches = filterCards(currentCards, query)
+    if (family < 0) return matches
+    return matches.filter(card => card.colors.some(color => colorFamily(color) === family))
+  }, [currentCards, query, family])
   const selected = useMemo(() => visibleCards.find(card => card.id === selectedId) ?? null, [selectedId, visibleCards])
 
   const counts = useMemo(() => {
@@ -203,7 +221,7 @@ export function App() {
    * 所以选中项只在两种情况下改：用户主动换了分类/搜索词，或当前选中已不在列表里。
    * 数据陆续到达期间不抢占用户已经选好的卡。
    */
-  const selectionKey = `${active}\u0000${query}`
+  const selectionKey = family + `${active}\u0000${query}`
   const lastKeyRef = useRef('')
   useEffect(() => {
     const keyChanged = lastKeyRef.current !== selectionKey
@@ -283,9 +301,16 @@ export function App() {
     }
   }, [api, selected])
 
-  // 点卡片一律记为「详情已点开」：宽窗下详情是常驻第三栏，这个标记不产生视觉作用；
-  // 窄窗下它决定抽屉是否盖在网格上。是否抽屉完全由 CSS 媒体查询判定，JS 不读断点，
-  // 这样窗口在两档之间拉伸时不会出现状态与布局对不上的情况。
+  // 检查器在大窗内联，窄窗覆盖色卡，按 Escape 可返回浏览。
+  useEffect(() => {
+    if (!detailOpen || settingsOpen) return
+    const close = event => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setDetailOpen(false)
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [detailOpen, settingsOpen])
+
   const chooseCard = useCallback((card) => {
     setSelectedId(card.id)
     setDetailOpen(true)
@@ -293,6 +318,8 @@ export function App() {
 
   /* —— 联网分类的逐个加载入口 —— */
 
+  const scrollRef = useRef(null)
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }) }, [selectionKey])
   const sentinelRef = useRef(null)
   useEffect(() => {
     if (active !== 'online' || online.state !== 'ready') return
@@ -311,7 +338,7 @@ export function App() {
   const displayError = onlineFailed ? online.error : loadError
 
   return (
-    <div className="cc-app">
+    <div className="cc-app" data-inspecting={detailOpen}>
       <CategoryNav
         categories={CATEGORIES}
         counts={counts}
@@ -319,6 +346,7 @@ export function App() {
         onlinePages={online.totalPages}
         onSelect={(id) => {
           setActive(id)
+          setFamily(-1)
           setQuery('')
           setDetailOpen(false)
           setPref('lastCategory', id)
@@ -327,6 +355,13 @@ export function App() {
 
       <section className="cc-main" aria-label="配色卡列表">
         <header className="cc-toolbar">
+          <div className="cc-hues" role="group" aria-label="按色系筛选">
+            <button type="button" aria-pressed={family < 0} onClick={() => setFamily(-1)}>全部色系</button>
+            {HUES.map(([label, color], index) => (
+              <button key={label} type="button" title={label + '色系'} aria-label={label + '色系'}
+                aria-pressed={index === family} style={{ '--hue': color }} onClick={() => setFamily(index === family ? -1 : index)} />
+            ))}
+          </div>
           <Input
             type="search"
             value={query}
@@ -341,11 +376,13 @@ export function App() {
                 {onlineLoading ? '加载中…' : '刷新'}
               </Button>
             )}
+            <Button size="sm" variant="ghost" className="cc-inspect-toggle" pressed={detailOpen}
+              aria-expanded={detailOpen} onClick={() => setDetailOpen(open => !open)} disabled={!selected}>检查器</Button>
             <SettingsGear onClick={() => setSettingsOpen(true)} />
           </div>
         </header>
 
-        <div className="cc-scroll">
+        <div className="cc-scroll" ref={scrollRef}>
           {onlineIdle ? (
             <div className="cc-state">
               <p className="cc-state-title">配色大全需要联网</p>

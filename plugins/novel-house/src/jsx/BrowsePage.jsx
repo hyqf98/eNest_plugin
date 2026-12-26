@@ -5,12 +5,12 @@ import { notifyError } from '../js/notify.js'
 import { BookGrid, GridSkeleton, ErrorBox, LoadMore, FavToggle, CoverImage } from './widgets.jsx'
 
 /** 浏览页：顶行（页签 + 搜索框）；内容 = 聚合发现 / 聚合分类 / 聚合搜索结果（流式） */
-export function BrowsePage({ sources, onOpenSources, onOpenBook }) {
+export function BrowsePage({ sources, latest, onOpenSources, onOpenBook }) {
   const [tab, setTab] = useState('explore')          // explore | ranking
   const [searching, setSearching] = useState(null)   // 搜索关键词（非 null 时内容区显示结果）
   const searchRef = useRef(null)
 
-  // 侧栏搜索框点进来：聚焦浏览页的搜索输入，顺带把结果态切回发现页
+  // 顶部搜索入口点进来：聚焦浏览页的搜索输入，顺带把结果态切回发现页
   useEffect(() => {
     const focus = () => {
       if (!sources.filter(s => s.enabled).length) {
@@ -58,6 +58,12 @@ export function BrowsePage({ sources, onOpenSources, onOpenBook }) {
         <SearchBox onSearching={setSearching} inputRef={searchRef} />
       </div>
       <div className="nh-browse-scroll">
+        {latest && activeTab === 'explore' && (
+          <button className="nh-latest" type="button" onClick={() => onOpenBook(latest)}>
+            <span>最近阅读</span><strong>{latest.title}</strong>
+            <span>{latest.lastChTitle || latest.author}</span>
+          </button>
+        )}
         {searching !== null ? (
           <SearchResults keyword={searching} onOpen={onOpenBook} />
         ) : tab === 'explore' ? (
@@ -508,12 +514,16 @@ function ExplorePane({ onOpen }) {
                 <span className="pk-muted nh-timeline-count">{item.sourceName}</span>
               </h3>
               <div className="nh-grid nh-grid-hot">
-                {sec.books.slice(0, 12).map((b, idx) => (
+                {sec.books.slice(0, 12).map(b => (
                   <div className="nh-card-wrap nh-card-hot" key={`${b.sourceKey}:${b.id}`}>
                     <button className="nh-card" onClick={() => onOpen(b)} title={b.title}>
-                      <span className="nh-rank-no" aria-hidden>{idx + 1}</span>
                       <div className="nh-card-cover"><CoverImage book={b} /></div>
-                      <div className="nh-card-info"><div className="nh-card-title">{b.title}</div></div>
+                      <div className="nh-card-info">
+                        <div className="nh-card-title">{b.title}</div>
+                        {b.author && <span className="nh-book-author">{b.author}</span>}
+                        {typeof b.description === 'string' && b.description && <p>{b.description}</p>}
+                        {b.lastChapter && <small>{b.lastChapter}</small>}
+                      </div>
                     </button>
                     <FavToggle book={b} size="sm" />
                   </div>

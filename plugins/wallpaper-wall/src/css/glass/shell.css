@@ -12,8 +12,8 @@
 
 /* ── 侧栏：贴左边缘的完整导航卡 ───────────────────────────── */
 .wh-rail {
-  flex: 0 0 200px;
-  width: 200px;
+  flex: 0 0 clamp(146px, 15vw, 186px);
+  width: clamp(146px, 15vw, 186px);
   min-width: 0;
   gap: var(--glass-space-2);
   padding: 12px 10px;
@@ -32,6 +32,9 @@
 .wh-rail::-webkit-scrollbar { display: none; }
 
 .wh-rail-brand {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
@@ -61,9 +64,9 @@
 .wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-brand { justify-content: center; padding-inline: 0; }
 .wh-app.rail-collapsed .wh-rail:not(:hover) .wh-rail-brand-name { display: none; }
 
-/* 收起态：只留 56px 的图标条，悬停展开。原规则把展开宽度写成 208px，与新的 200px 不符。 */
+/* 收起态：只留 56px 的图标条，悬停展开。原规则把展开宽度写成 208px，与新的 clamp(146px, 15vw, 186px) 不符。 */
 .wh-app.rail-collapsed .wh-rail { flex-basis: 56px; width: 56px; align-items: center; padding-inline: 8px; }
-.wh-app.rail-collapsed .wh-rail:hover { flex-basis: 200px; width: 200px; align-items: stretch; padding-inline: 10px; }
+.wh-app.rail-collapsed .wh-rail:hover { flex-basis: clamp(146px, 15vw, 186px); width: clamp(146px, 15vw, 186px); align-items: stretch; padding-inline: 10px; }
 
 .wh-rail-nav { display: flex; flex-direction: column; gap: 2px; }
 
@@ -224,62 +227,27 @@ html[data-scheme="dark"] .wh-rail {
 .wh-main-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wh-view { padding: var(--glass-space-3) var(--glass-space-4) 0; }
 
-/* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
-/* kit 给空态容器 flex:1 会撑满整列，这里改成绝对居中的一张 460px 卡片。 */
-:is(.wh-grid-scroll, .wh-view):has(> .pk-empty-state) {
-  position: relative;
-  padding: 0;
-  overflow: hidden;
-}
-.wh-view:has(> .pk-empty-state) { display: block; }
-:is(.wh-grid-scroll, .wh-view) > .pk-empty-state {
-  position: absolute;
-  inset: 0;
+/* 网格和整页空态使用内容本身的高度。矮窗允许滚动，操作按钮始终可达。 */
+#root :is(.wh-grid-scroll, .wh-view):has(> .pk-empty-state) {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  overflow: auto;
+  padding: clamp(6px, 2vh, 20px);
+}
+#root :is(.wh-grid-scroll, .wh-view) > .pk-empty-state {
+  flex: none;
+  width: min(100%, 448px);
+  min-block-size: 0;
+  margin: auto;
+  padding: clamp(12px, 4vh, 36px) clamp(12px, 3vw, 28px);
   gap: var(--glass-space-2);
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%), var(--glass-surface-2);
+  box-shadow: var(--glass-shadow-soft);
   color: var(--text-2);
   font-size: var(--glass-text-base);
   line-height: 1.55;
-  text-align: center;
-  pointer-events: none;
-}
-:is(.wh-grid-scroll, .wh-view) > .pk-empty-state > * {
-  position: relative;
-  z-index: 1;
-  max-width: 460px;
-  pointer-events: auto;
-}
-:is(.wh-grid-scroll, .wh-view) > .pk-empty-state > :is(.pk-empty-title, .pk-empty-hint) {
-  width: min(460px, calc(100% - 48px));
-  padding-inline: var(--glass-space-5);
-}
-:is(.wh-grid-scroll, .wh-view) > .pk-empty-state::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: min(460px, calc(100% - 48px));
-  height: min(196px, calc(100% - 48px));
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 44%),
-    var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  pointer-events: none;
 }
 :is(.wh-grid-scroll, .wh-view) > .pk-empty-state .pk-empty-title {
   color: var(--text);

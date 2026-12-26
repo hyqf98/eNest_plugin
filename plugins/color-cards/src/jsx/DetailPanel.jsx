@@ -116,7 +116,7 @@ export function DetailPanel({
       <aside className={panelClass} aria-label="色卡详情">
         <div className="cc-detail-empty">
           <p className="cc-detail-empty-title">选一张配色卡</p>
-          <p className="cc-detail-empty-body">点左侧任意卡片，这里显示色值、和谐色与对比度检查。</p>
+          <p className="cc-detail-empty-body">点任意卡片，这里显示色值、和谐色与对比度检查。</p>
         </div>
       </aside>
     )

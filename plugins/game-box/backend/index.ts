@@ -11,6 +11,7 @@
 import { beginShutdown, currentScope, initializeRuntime, installSignalHandlers, isClosing, logMessage, onShutdown, parentPort, receiveHostResponse } from './runtime.ts'
 import { flushStore, loadSettings, saveSettings } from './store.ts'
 import { errorMessage, requireString } from './util.ts'
+import { getAdapter } from './adapters/current.ts'
 import { setPackagePath } from './adapters/live.ts'
 import { METHODS } from './contracts.ts'
 import { authForget, authInfo, authSaveSession, authLogout, shareParse } from './api/cloud.ts'
@@ -96,7 +97,7 @@ async function handleRequest(id: number, method: string, rawArgs: unknown): Prom
 async function dispatch(method: string, args: unknown[]): Promise<unknown> {
   switch (method) {
     case METHODS.systemHello:
-      return { pluginId: currentScope().pluginId, platform: process.platform, arch: process.arch, node: process.version }
+      return { pluginId: currentScope().pluginId, platform: process.platform, arch: process.arch, node: process.version, canInstall: await getAdapter().archive.available() }
 
     case METHODS.settingsGet:
       return loadSettings()

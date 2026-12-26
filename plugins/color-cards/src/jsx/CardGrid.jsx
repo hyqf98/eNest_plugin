@@ -5,7 +5,7 @@
  * 单击选中、双击复制主色；键盘用方向键在网格里移动、Enter 选中、空格收藏。
  * 卡片颜色全部来自数据，只有排版在这层负责；不使用模板字符串写样式表。
  */
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { readableTextColor } from '../js/color.js'
 import { cardLabel, cardTitle } from '../js/title.js'
 
@@ -94,9 +94,9 @@ export function CardGrid({
           card={card}
           active={card.id === activeId}
           favorite={favoriteIds.has(card.id)}
-          onSelect={() => onSelect(card)}
-          onCopy={() => onCopy(card)}
-          onToggleFavorite={() => onToggleFavorite(card)}
+          onSelect={onSelect}
+          onCopy={onCopy}
+          onToggleFavorite={onToggleFavorite}
         />
       ))}
       {loading && (
@@ -110,7 +110,8 @@ export function CardGrid({
   )
 }
 
-function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
+// 数千张色卡共用稳定回调，改变选区时只重绘当前与上一张卡片。
+const Card = memo(function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return undefined
@@ -129,8 +130,8 @@ function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
       role="listitem"
       aria-current={active ? 'true' : undefined}
       tabIndex={active ? 0 : -1}
-      onClick={onSelect}
-      onDoubleClick={() => { onCopy(); setCopied(true) }}
+      onClick={() => onSelect(card)}
+      onDoubleClick={() => { onCopy(card); setCopied(true) }}
       title={`${title}${single ? ` · ${card.colors[0].toUpperCase()}` : ''}`}
     >
       <div
@@ -162,10 +163,10 @@ function Card({ card, active, favorite, onSelect, onCopy, onToggleFavorite }) {
           title={favorite ? '取消收藏' : '加入收藏'}
           onClick={(event) => {
             event.stopPropagation()
-            onToggleFavorite()
+            onToggleFavorite(card)
           }}
         ><Glyph path={favorite ? HEART_FILLED : HEART_OUTLINE} /></button>
       </div>
     </div>
   )
-}
+})

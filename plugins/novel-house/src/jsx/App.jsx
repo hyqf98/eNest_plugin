@@ -55,6 +55,7 @@ function AppInner() {
   const refreshSources = useCallback(async () => {
     try {
       const list = await callSafe('sources.list')
+      if (!Array.isArray(list)) throw new Error('书源列表无法读取，请刷新书源')
       setSources(list)
     } catch (error) {
       notifyError(error)
@@ -90,12 +91,32 @@ function AppInner() {
     void refreshHistory()
   }, [refreshHistory])
 
+  // 其他页面也可以直接跳到发现页搜索，等待搜索框挂载后再聚焦。
+  const focusSearch = useCallback(() => {
+    if (!sources.some(source => source.enabled)) {
+      setView({ name: 'sources' })
+      return
+    }
+    setView({ name: 'browse' })
+    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('nh:focus-search')))
+  }, [sources])
+  useEffect(() => {
+    if (view.name === 'reader') return
+    const onKey = event => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.defaultPrevented) return
+      event.preventDefault()
+      focusSearch()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focusSearch, view.name])
+
   if (view.name === 'reader') {
     return <ReaderPage params={view} onExit={exitReader} />
   }
 
   const NAV_ITEMS = [
-    { key: 'browse', label: '发现', icon: 'star' },
+    { key: 'browse', label: '书架', icon: 'star' },
     { key: 'mine', label: '我的', icon: 'folder' },
     { key: 'sources', label: '书源', icon: 'list' },
     { key: 'settings', label: '设置', icon: 'settings' },
@@ -109,15 +130,17 @@ function AppInner() {
             <span className="nh-rail-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
             <span className="nh-rail-name">小说屋</span>
           </div>
-          <button type="button" className="nh-rail-search" onClick={() => window.dispatchEvent(new CustomEvent('nh:focus-search'))}>
+          {view.name !== 'browse' && <button type="button" className="nh-rail-search" onClick={focusSearch}>
             <span className="nh-rail-search-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
             <span>搜索书名</span>
-            <kbd>⌘K</kbd>
-          </button>
+            <kbd>{/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>}
           <div className="nh-rail-group">
             {NAV_ITEMS.map(item => (
               <button
                 key={item.key}
+                title={item.label}
+                aria-label={item.label}
                 type="button"
                 className={railClass(view, item.key)}
                 aria-current={railActive(view, item.key) ? 'page' : undefined}
@@ -129,7 +152,7 @@ function AppInner() {
             ))}
           </div>
           <div className="nh-rail-foot">
-            <button type="button" className="nh-rail-btn" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
+            <button type="button" className="nh-rail-btn" aria-label="刷新" title="刷新" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
               <span className="nh-rail-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />
               <span>刷新</span>
             </button>
@@ -141,6 +164,7 @@ function AppInner() {
           <BrowsePage
             sources={sources}
             onOpenSources={() => setView({ name: 'sources' })}
+            latest={history.find(item => item.bookId && item.title && sources.some(source => source.enabled && source.key === item.sourceKey))}
             onOpenBook={openBook}
           />
         )}

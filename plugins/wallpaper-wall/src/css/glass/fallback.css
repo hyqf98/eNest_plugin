@@ -78,3 +78,77 @@ html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transitio
 @media (forced-colors: active) {
   .wh-rail-item.active, .wh-source-chip.active, .wh-chip.active { outline: 1px solid Highlight; }
 }
+
+/* 矮窗为搜索结果保留完整行，只有主动展开筛选时才显示筛选栏。 */
+#root .wh-app .wh-filter-toggle { display: none; }
+#root .wh-search input { min-height: 26px; padding: 0; }
+#root .wh-rail-brand { color: var(--text); background: transparent; border: 0; box-shadow: none; }
+#root .wh-app .wh-source-chip.active { background: var(--glass-row-selected); border-color: transparent; box-shadow: none; }
+#root .wh-app .wh-source-chip.active::after { content: none; }
+#root .wh-app .wh-rail-collapse { flex: none; }
+@media (max-height: 530px), (max-width: 700px) {
+  #root .wh-app { padding: 6px; gap: 6px; }
+  #root .wh-rail-brand { padding-block: 0; }
+  #root .wh-app .wh-filter-toggle { display: inline-flex; white-space: nowrap; }
+  #root .wh-app .wh-filter-toggle[aria-pressed="true"] { color: var(--glass-accent-ink); background: var(--glass-row-selected); }
+  #root .wh-discover[data-filters-open="false"] .wh-facets { display: none; }
+  #root .wh-main .wh-discover { padding-top: 4px; }
+  #root .wh-main .wh-discover .wh-facets { max-height: 29vh; margin-bottom: 3px; overflow: auto; }
+  #root .wh-main .wh-discover .wh-notices { max-height: 16vh; overflow: auto; }
+  #root .wh-main .wh-grid-scroll { padding-top: 5px; }
+  #root .wh-main .wh-source-bar { padding-top: 4px; }
+  #root .wh-main .wh-topbar { min-height: 40px; padding-block: 4px; }
+  #root .wh-detail-side > * { grid-column: 1; grid-row: auto; }
+  #root .wh-detail-side { grid-template-columns: minmax(0, 1fr); }
+  #root .wh-detail-media { min-height: 140px; }
+  #root .wh-main .wh-settings-view { columns: 1; }
+}
+@media (max-width: 680px) {
+  #root .wh-app .wh-rail-item span { display: none; }
+  #root .wh-app .wh-rail-nav { margin-inline: auto; }
+  #root .wh-app .wh-rail-item { padding-inline: 9px; }
+  #root .wh-app .wh-rail-item, #root .wh-rail-brand { min-height: 30px; }
+  #root .wh-rail-item svg { width: 17px; height: 17px; }
+}
+
+/* 第二屏以检索为中心。顶部菜单保留旧版的精简偏好，精简后仅显示图标。 */
+#root .wh-pages .wh-app { flex-direction: column; gap: 0; padding: 0; background: var(--surface); }
+#root .wh-pages .wh-app .wh-rail,
+#root .wh-pages .wh-app.rail-collapsed .wh-rail:hover {
+  flex: none;
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px clamp(12px, 3vw, 38px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: auto hidden;
+}
+#root .wh-rail .wh-rail-brand { display: flex; align-items: center; flex: none; padding: 0; }
+#root .wh-pages .wh-rail-nav { flex-direction: row; flex: none; gap: 5px; margin-inline: auto; }
+#root .wh-pages .wh-rail-item { flex: none; justify-content: center; width: auto; min-height: 34px; padding: 0 16px; border-radius: 99px; }
+#root .wh-rail .wh-rail-foot { flex: none; margin: 0; padding: 0; border: 0; }
+#root .wh-pages .wh-app.rail-collapsed .wh-rail-item span { display: none; }
+#root .wh-pages .wh-app .wh-main { border-radius: 0; border: 0; box-shadow: none; background: transparent; }
+#root .wh-main .wh-topbar:has(.wh-search) { justify-content: center; padding-block: 10px; background: transparent; border: 0; }
+#root .wh-main .wh-topbar:has(.wh-search) .wh-topbar-title { display: none; }
+#root .wh-main .wh-topbar-actions:has(.wh-search) { flex: 0 1 740px; min-width: 0; }
+#root .wh-main .wh-search { flex: 1; min-width: 0; max-width: none; height: 42px; padding-inline: 16px; border-radius: 99px; }
+#root .wh-main .wh-search input { font-size: 14px; }
+#root .wh-app .wh-main .wh-filter-toggle { display: inline-flex; height: 38px; border-radius: 99px; }
+#root .wh-app .wh-filter-toggle[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root .wh-app .wh-discover[data-filters-open="false"] .wh-facets { display: none; }
+#root .wh-app .wh-discover .wh-facets { max-height: 27vh; overflow: auto; }
+#root .wh-main .wh-source-bar { justify-content: safe center; padding-top: 2px; gap: 5px; }
+#root .wh-main .wh-grid-scroll { padding-inline-end: 0; }
+#root .wh-main .wh-discover { padding-top: 7px; }
+@media (max-width: 860px), (max-height: 470px) {
+  #root .wh-pages .wh-rail-item { min-height: 30px; padding-inline: 9px; }
+  #root .wh-pages .wh-app .wh-rail { gap: 5px; }
+  #root .wh-main .wh-topbar:has(.wh-search) { min-height: 38px; padding-block: 3px; }
+  #root .wh-main .wh-search, #root .wh-app .wh-main .wh-filter-toggle { height: 32px; }
+  #root .wh-main .wh-discover { padding-top: 4px; }
+}

@@ -41,7 +41,7 @@ html[data-theme="dark"], html[data-scheme="dark"] {
 
 /* ── 画布：环境光 ─────────────────────────────────────────── */
 
-#root:has(> .wh-app) {
+#root:has(> .wh-pages) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -75,8 +75,8 @@ body::after {
   mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
   -webkit-mask-image: radial-gradient(circle at 28% 8%, #000, transparent 66%);
 }
-html[data-theme="dark"] #root:has(> .wh-app),
-html[data-scheme="dark"] #root:has(> .wh-app) {
+html[data-theme="dark"] #root:has(> .wh-pages),
+html[data-scheme="dark"] #root:has(> .wh-pages) {
   background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 82%, var(--glass-ambient-a) 18%));
 }
 html[data-theme="dark"] body::before,

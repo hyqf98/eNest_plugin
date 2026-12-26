@@ -56,13 +56,14 @@ function AppInner() {
   const [history, setHistory] = useState([])
   const [favorites, setFavorites] = useState([])
   const [reloadSeq, setReloadSeq] = useState(0)               // 手动刷新：递增强制当前页重挂载重拉
-  const [searching, setSearching] = useState(null)            // 侧栏搜索词，非 null 时浏览页显示结果
+  const [searching, setSearching] = useState(null)            // 顶部搜索词，非 null 时浏览页显示结果
   const kit = useKit()
 
   const refreshSources = useCallback(async () => {
     setSourcesError('')
     try {
       const list = await call('sources.list')
+      if (!Array.isArray(list)) throw new Error('漫画源列表无法读取，请刷新数据源')
       setSources(list)
       setActiveSource(prev => {
         if (prev && list.some(s => s.key === prev && s.enabled)) return prev
@@ -111,7 +112,7 @@ function AppInner() {
     [sources, activeSource]
   )
 
-  // 侧栏搜索只对「发现」页生效：输入关键词时自动切到发现页
+  // 顶部搜索只对「发现」页生效：输入关键词时自动切到发现页
   const submitSearch = useCallback((keyword) => {
     setSearching(keyword)
     setView({ name: 'browse' })
@@ -129,12 +130,12 @@ function AppInner() {
           <span className="ch-rail-brand-mark" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
           <span className="ch-rail-brand-name">漫画屋</span>
         </div>
-        {/* 站内搜索：与发现页共用同一个组件，结果仍落在主区 */}
+        {/* 顶部搜索可从任意页面切回发现页 */}
         <SearchBox sourceKey={activeSource} onSearching={submitSearch} onOpenComic={openComic} />
         <div className="ch-rail-items">
-          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} aria-label="发现" title="发现" onClick={() => setView({ name: 'browse' })}>
+          <button type="button" className={railClass(view, 'browse')} aria-current={view.name === 'browse' ? 'page' : undefined} aria-label="漫画架" title="漫画架" onClick={() => setView({ name: 'browse' })}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('grid') }} />
-            <span className="ch-rail-label">发现</span>
+            <span className="ch-rail-label">漫画架</span>
           </button>
           <button type="button" className={railClass(view, 'sources')} aria-current={view.name === 'sources' ? 'page' : undefined} aria-label="数据源" title="数据源" onClick={() => setView({ name: 'sources' })}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('link') }} />
@@ -158,7 +159,9 @@ function AppInner() {
         </div>
       </nav>
       <main className="ch-main ch-body" key={reloadSeq}>
-        {view.name === 'browse' && (
+        {view.name === 'browse' && sourcesError && !sources.length ? (
+          <ErrorBox message={sourcesError} onRetry={refreshSources} />
+        ) : view.name === 'browse' && (
           <BrowsePage
             sources={sources}
             activeSource={activeSource}
@@ -166,6 +169,7 @@ function AppInner() {
             onSourceChange={setActiveSource}
             onOpenSources={() => setView({ name: 'sources' })}
             onOpenComic={openComic}
+            latest={history.find(item => item.comicId && item.title && sources.some(source => source.enabled && source.key === item.sourceKey))}
             searching={searching}
             onSearching={setSearching}
           />

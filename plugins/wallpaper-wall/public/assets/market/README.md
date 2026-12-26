@@ -1,6 +1,8 @@
 # 壁纸社
 
-![发现页](./screenshots/01-main.png)
+![热门壁纸全屏预览](./screenshots/01-main.png)
+
+![下滑搜索壁纸](./screenshots/06-discover.png)
 
 ![引擎页](./screenshots/02-engines.png)
 

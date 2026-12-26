@@ -60,6 +60,7 @@ function NavBar() {
   return (
     <header className="gh-nav" role="navigation" aria-label="游戏盒子导航">
       <div className="gh-nav-bar">
+        <strong className="gh-catalog-name">游戏盒子</strong>
         <div className="gh-seg" role="tablist" aria-label="页面">
           {PAGES.map(page => {
             const active = page.id === current

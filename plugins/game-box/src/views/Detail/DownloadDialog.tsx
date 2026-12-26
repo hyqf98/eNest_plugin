@@ -25,7 +25,7 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
   const [installDir, setInstallDir] = useState('')
   const [downloadTarget, setDownloadTarget] = useState<DirTarget | null>(null)
   const [installTarget, setInstallTarget] = useState<DirTarget | null>(null)
-  const [autoInstall, setAutoInstall] = useState(true)
+  const [autoInstall, setAutoInstall] = useState(false)
   const [removePackage, setRemovePackage] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -41,9 +41,9 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
     const leaf = sanitizeLeaf(detail.item.title || detail.item.id)
     setDownloadDir(joinDir(downloadRoot, leaf))
     setInstallDir(joinDir(installRoot, leaf))
-    setAutoInstall(settings?.autoInstall ?? true)
+    setAutoInstall(app.canInstall && (settings?.autoInstall ?? true))
     setRemovePackage(settings?.removePackage ?? true)
-  }, [open, detail.item.id, detail.item.title, settings])
+  }, [open, detail.item.id, detail.item.title, settings, app.canInstall])
 
   const totalBytes = useMemo(() => packages.reduce((sum, pkg) => sum + (pkg.size > 0 ? pkg.size : 0), 0), [packages])
   const sizeHint = useMemo(() => {
@@ -76,9 +76,9 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
         downloadDir,
         installDir,
         downloadTarget: downloadTarget ?? undefined,
-        installTarget: installTarget ?? undefined,
+        installTarget: autoInstall && installTarget ? installTarget : undefined,
         autoInstall,
-        removePackage,
+        removePackage: autoInstall && removePackage,
       })
       await app.refreshTasks()
       void app.notify('已加入下载队列', 'success')
@@ -117,13 +117,13 @@ export function DownloadDialog({ detail, packages, open, onClose, onCreated }: {
             </>
           ) : null}
 
-          <div className="gh-switch-row">
+          {app.canInstall && <div className="gh-switch-row">
             <div>
               <strong>下载后自动安装</strong>
               <small>下载完成后自动解压到安装路径</small>
             </div>
             <Switch checked={autoInstall} onCheckedChange={setAutoInstall} disabled={busy} aria-label="下载后自动安装" />
-          </div>
+          </div>}
           {/* 不自动安装就没有"安装后"，删包这一项也就无从谈起 */}
           {autoInstall ? (
             <div className="gh-switch-row">

@@ -75,12 +75,12 @@ export function DownloadSettings() {
           onPick={() => void pick('download')}
           disabled={picking !== '' || saving}
         />
-        <PathField
+        {app.canInstall && <PathField
           label="默认安装目录"
           value={settings.installDir}
           onPick={() => void pick('install')}
           disabled={picking !== '' || saving}
-        />
+        />}
       </div>
 
       <div className="gh-set-slider gh-set-pref-row">
@@ -131,7 +131,7 @@ export function DownloadSettings() {
         </div>
       </div>
 
-      <label className="gh-switch-row">
+      {app.canInstall && <label className="gh-switch-row">
         <div>
           <strong>下载后自动安装</strong>
           <small>新任务默认自动解压，可在建任务时修改</small>
@@ -142,9 +142,9 @@ export function DownloadSettings() {
           disabled={saving}
           aria-label="下载后自动安装"
         />
-      </label>
+      </label>}
 
-      <label className="gh-switch-row">
+      {app.canInstall && <label className="gh-switch-row">
         <div>
           <strong>安装后删除安装包</strong>
           <small>解压成功后清理下载的压缩包</small>
@@ -155,7 +155,7 @@ export function DownloadSettings() {
           disabled={saving}
           aria-label="安装后删除安装包"
         />
-      </label>
+      </label>}
 
       {picking !== '' || saving ? <Spinner label={picking ? '请选择目录…' : '正在保存…'} /> : null}
     </section>

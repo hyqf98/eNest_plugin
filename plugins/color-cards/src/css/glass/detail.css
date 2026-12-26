@@ -227,3 +227,19 @@ html[data-appearance-layout="glass"] .cc-scrim {
 @media (prefers-reduced-transparency: reduce) {
   html[data-appearance-layout="glass"] .cc-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* 紧凑色值行在抽屉内保持成对排列，增加底色不透明度，隔离背景卡片颜色。 */
+#root .cc-detail .cc-swatches:not(.is-single) { grid-template-columns: repeat(auto-fill,minmax(min(100%, 118px),1fr)); }
+#root .cc-detail .cc-swatch { width: 100%; min-width: 0; padding: 0 7px; gap: 4px; }
+@media (max-width: 1080px) {
+  #root .cc-app .cc-detail { background: var(--surface, #fff); }
+  #root .cc-detail .cc-section-head { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-height: 450px) {
+  #root .cc-detail .cc-section { padding-block: 7px; }
+  #root .cc-detail .cc-detail-head { padding-block: 8px; }
+}
+
+@media (max-width: 1080px) {
+  body:has(.cc-detail.is-open) .pk-set-fab { display: none; }
+}

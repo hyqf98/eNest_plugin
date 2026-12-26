@@ -174,7 +174,7 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
   useEffect(() => { setList(null); void refresh() }, [refresh])
 
   return (
-    <div className="tb-body tb-empty-page tb-library-page">
+    <div className="tb-body tb-empty-page tb-library-page" data-library={mode}>
       {list?.length ? (
         <div className="tb-library-meta">
           <span className="tb-page-title">{mode === 'history' ? '观看历史' : '我的收藏'}</span>
@@ -222,6 +222,14 @@ function ListCard({ item, mode, onOpen, onRemove }) {
   return (
     <div
       className="tb-card"
+      role="button"
+      tabIndex={0}
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
       onClick={onOpen}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -245,6 +253,7 @@ function ListCard({ item, mode, onOpen, onRemove }) {
         ) : null}
       </div>
       <div className="tb-card-info">
+        {mode === 'history' && <span className="tb-resume" aria-label="继续播放" dangerouslySetInnerHTML={{ __html: pkIcon('play', 17) }} />}
         <div className="tb-card-name">{item.vodName || item.vod_name}</div>
         {sub ? <div className="tb-card-sub">{sub}</div> : null}
         <div className="tb-card-sub is-muted">{formatDate(item.at)}</div>

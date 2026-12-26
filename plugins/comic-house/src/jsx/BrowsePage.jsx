@@ -5,7 +5,7 @@ import { notifyError } from '../js/notify.js'
 import { ComicGrid, ComicParts, GridSkeleton, ErrorBox, LoadMore, CoverImage, FavToggle } from './widgets.jsx'
 
 /** 浏览页：顶行（页签 + 搜索框 + 源切换）；内容 = 发现 / 排行 / 搜索结果（内联） */
-export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, onOpenSources, onOpenComic, searching, onSearching }) {
+export function BrowsePage({ latest, sources, activeSource, sourceName, onSourceChange, onOpenSources, onOpenComic, searching, onSearching }) {
   const [tab, setTab] = useState('explore')          // explore | ranking
   // 搜索词由侧栏搜索框持有：App 传入时用传入值，否则回落到本页旧的内联搜索态
   const [localSearching, setLocalSearching] = useState(null)
@@ -35,6 +35,11 @@ export function BrowsePage({ sources, activeSource, sourceName, onSourceChange, 
           className={activeTab === 'ranking' ? 'ch-seg pk-active' : 'ch-seg'}
           onClick={() => { setTab('ranking'); setSearchKeyword(null) }}
         >排行</button>
+        {latest && <button type="button" className="ch-latest" title={latest.title}
+          onClick={() => onOpenComic({ sourceKey: latest.sourceKey, id: latest.comicId, title: latest.title })}>
+          <span>最近浏览</span><strong>{latest.title}</strong>
+          {latest.lastEpTitle && <small>{latest.lastEpTitle}</small>}
+        </button>}
       </div>
       <div className="ch-browse-scroll">
         {searchKeyword !== null ? (
@@ -479,29 +484,49 @@ function ExplorePane({ onOpen }) {
       {shown.map(item => (
         <div key={item.sourceKey}>
           {item.sections.map((sec, si) => (
-            <section className="ch-part ch-hot" key={`${item.sourceKey}-${si}`}>
-              <h3 className="ch-part-title">
-                {sec.title}
-                <span className="pk-muted ch-timeline-count">{item.sourceName}{item.adult ? ' · 成人' : ''}</span>
-              </h3>
-              <div className="ch-grid ch-grid-hot">
-                {sec.comics.slice(0, 12).map((c, idx) => (
-                  <div className="ch-card-wrap ch-card-hot" key={`${c.sourceKey}:${c.id}`}>
-                    <button className="ch-card" onClick={() => onOpen(c)} title={c.title}>
-                      <span className="ch-rank-no" aria-hidden>{idx + 1}</span>
-                      <div className="ch-card-cover"><CoverImage comic={c} /></div>
-                      <div className="ch-card-info"><div className="ch-card-title">{c.title}</div></div>
-                    </button>
-                    <FavToggle comic={c} size="sm" />
-                  </div>
-                ))}
-              </div>
-            </section>
+            <ComicShelf key={item.sourceKey + ':' + si} section={sec} source={item} onOpen={onOpen} />
           ))}
         </div>
       ))}
       </div>
     </div>
+  )
+}
+
+/** 书架按接口次序排版。首个封面横向展开，其他作品沿横轴浏览。 */
+function ComicShelf({ section, source, onOpen }) {
+  const track = useRef(null)
+  const books = section.comics.slice(0, 12)
+  const move = direction => {
+    const row = track.current
+    if (row) row.scrollBy({ left: row.clientWidth * 0.78 * direction })
+  }
+  if (!books.length) return null
+  return (
+    <section className="ch-part ch-hot">
+      <div className="ch-shelf-heading">
+        <h3 className="ch-part-title">{section.title}<span className="pk-muted ch-timeline-count">{source.sourceName}{source.adult ? ' · 成人' : ''}</span></h3>
+        {books.length > 1 && <div className="ch-shelf-controls">
+          <button type="button" aria-label="向前浏览" onClick={() => move(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronLeft', 16) }} />
+          <button type="button" aria-label="向后浏览" onClick={() => move(1)} dangerouslySetInnerHTML={{ __html: pkIcon('chevronRight', 16) }} />
+        </div>}
+      </div>
+      <div ref={track} className="ch-grid ch-grid-hot" tabIndex={0} aria-label={section.title}>
+        {books.map((comic, index) => (
+          <div className="ch-card-wrap ch-card-hot" key={comic.sourceKey + ':' + comic.id}>
+            <button type="button" className="ch-card" onClick={() => onOpen(comic)} title={comic.title}>
+              <div className="ch-card-cover"><CoverImage comic={comic} /></div>
+              <div className="ch-card-info">
+                <div className="ch-card-title">{comic.title}</div>
+                {comic.author && <span>{comic.author}</span>}
+                {index === 0 && typeof comic.description === 'string' && <p>{comic.description}</p>}
+              </div>
+            </button>
+            <FavToggle comic={comic} size="sm" />
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

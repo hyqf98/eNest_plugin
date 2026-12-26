@@ -25,11 +25,11 @@
   --radius-sm: max(2px, calc(var(--pk-radius, 8px) - 2px));
   --radius-panel: var(--appearance-panel-radius, calc(var(--pk-radius, 8px) + 2px));
   --card-h: 120px;
-  --detail-w: 336px;
+  --detail-w: clamp(300px, 28vw, 370px);
   --pad: 14px;
   --toolbar-h: 53px;
   --gap: var(--collection-gap, 10px);
-  --nav-w: var(--collection-nav, 208px);
+  --nav-w: clamp(145px, 15vw, 185px);
   /* 色块的内描边：跟随文字色而不是写死黑色，深色模式下才是浅色描边，白色块在深面板上也看得见轮廓。 */
   --swatch-edge: color-mix(in srgb, var(--text, #292c2e) 14%, transparent);
 }
@@ -189,7 +189,7 @@ button, input { font: inherit; color: inherit; }
 /* ── 中栏 ── */
 .cc-main {
   display: grid;
-  grid-template-rows: var(--toolbar-h) minmax(0, 1fr);
+  grid-template-rows: var(--toolbar-h) auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--line);

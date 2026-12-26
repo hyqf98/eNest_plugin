@@ -89,6 +89,7 @@ function storeCookiesFromResponse(ownerKey: string, url: string, headers: Header
   let jar = cookieJars.get(ownerKey)
   if (!jar) { jar = {}; cookieJars.set(ownerKey, jar) }
   const list = jar[origin] ?? []
+  let changed = false
   for (const line of raw) {
     const [pair] = line.split(';')
     const idx = pair.indexOf('=')
@@ -96,11 +97,13 @@ function storeCookiesFromResponse(ownerKey: string, url: string, headers: Header
     const name = pair.slice(0, idx).trim()
     const value = pair.slice(idx + 1).trim()
     const existing = list.findIndex(c => c.name === name)
+    if (existing >= 0 && list[existing].value === value) continue
     if (existing >= 0) list[existing].value = value
     else list.push({ name, value, domain: origin })
+    changed = true
   }
   jar[origin] = list
-  persistHook?.()
+  if (changed) persistHook?.()
 }
 
 /** 请求体归一：字符串直传、Map/数组走 urlencoded、对象走 JSON */

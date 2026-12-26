@@ -15,6 +15,8 @@ interface GridProps {
   hasMore: boolean
   onLoadMore: () => void
   onOpen: (entry: GridItem) => void
+  canSetStatic: boolean
+  canSetDynamic: boolean
   onSet: (entry: GridItem) => void
   onDownload?: (entry: GridItem) => void
   onFavorite?: (entry: GridItem, favorite: boolean) => void
@@ -38,6 +40,8 @@ export function WallpaperGrid({
   onLoadMore,
   onOpen,
   onSet,
+  canSetStatic,
+  canSetDynamic,
   onDownload,
   onFavorite,
   onRemove,
@@ -73,6 +77,7 @@ export function WallpaperGrid({
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
+    gap: GAP,
     overscan: 3,
   })
 
@@ -123,7 +128,7 @@ export function WallpaperGrid({
                   sourceName={sourceNames[entry.item.sourceId]}
                   t={t}
                   onOpen={onOpen}
-                  onSet={onSet}
+                  onSet={(entry.item.mediaType === 'image' ? canSetStatic : canSetDynamic) ? onSet : undefined}
                   onDownload={onDownload}
                   onFavorite={onFavorite}
                   onRemove={onRemove}

@@ -693,3 +693,68 @@ html[data-transparency="opaque"] :is(.gh-my-row, .gh-dl-card, .gh-row, .gh-ps-ro
     -webkit-backdrop-filter: none;
   }
 }
+
+/* 内容筛选随宽度换行，栏目保持横向滚动。 */
+#root .gh-seg-item[aria-selected="true"] { background: var(--accent, #356cbd); color: var(--accent-contrast, #fff); box-shadow: none; border-color: transparent; }
+#root .gh-seg-item::after { content: none; }
+#root .gh-search input { padding-inline: 32px; }
+#root .gh-reset { height: var(--gh-row); border: 0; padding-inline: 10px; border-radius: 9px; background: var(--glass-row-selected); color: var(--glass-accent-ink); white-space: nowrap; cursor: pointer; }
+#root .gh-toolbar .gh-search { flex: 1 1 200px; min-width: 140px; }
+#root .gh-lib-card { overflow: hidden; }
+#root .gh-lib-cover { background: linear-gradient(145deg, #26233d, #493853); }
+@media (max-width: 790px), (max-height: 440px) {
+  html #root .gh-app { --gh-pad: 8px; --gh-gap: 8px; }
+  #root .gh-page { padding: 6px; }
+  #root .gh-page .gh-nav { padding: 6px 8px; gap: 4px; }
+  #root .gh-page .gh-nav-bar { min-height: 32px; }
+  #root .gh-seg-item { padding-inline: 10px; }
+  #root .gh-chip-row { margin-top: 3px; padding-top: 3px; gap: 3px; }
+  #root .gh-app .gh-chip { padding-inline: 9px; white-space: nowrap; }
+  #root .gh-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+  #root .gh-toolbar { gap: 5px; margin-bottom: 8px; }
+  #root .gh-view { padding: 8px; overflow-y: auto; }
+  #root .gh-toolbar .pk-select-trigger { min-width: 88px; }
+  #root .gh-toolbar .pk-segmented { max-width: 100%; overflow-x: auto; }
+}
+
+#root .gh-app .gh-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #356cbd) 16%, var(--surface, white)); color: var(--text, #243858); }
+#root .gh-app .gh-nav .gh-chip-row { border-top: none; }
+#root .gh-card-fav { background: rgb(0 0 0 / 42%); color: white; }
+#root .gh-card-fav[aria-pressed="true"] { background: #ffe0e6; color: #b32c4d; }
+@media (max-height: 490px) {
+  #root .gh-nav { min-height: 0; }
+  #root .gh-page { gap: 6px; }
+  #root .gh-app .gh-nav .gh-chip-row { margin-top: 2px; padding-block: 0; }
+  #root .gh-app .gh-chip { height: 26px; }
+}
+
+/* 首屏展开第一款游戏，其余封面按行紧凑排列；搜索后恢复等宽网格。 */
+#root .gh-catalog-name { flex: none; margin-right: 12px; font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
+#root .gh-nav { margin-bottom: 0; }
+#root .gh-app .gh-nav .gh-chip-row { gap: 6px; border: 0; }
+#root .gh-app .gh-view { border-radius: 15px; }
+#root .gh-app .gh-lib .gh-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill,minmax(min(100%,210px),1fr)); }
+#root .gh-app .gh-lib-card { padding: 0; background: var(--surface, #fff); align-self: stretch; border-radius: 14px; }
+#root .gh-app .gh-lib-cover { border-radius: 0; }
+#root .gh-app .gh-lib-card .gh-card-badges > span { background: #090f229e; color: white; border: 1px solid #ffffff2b; }
+@media (min-width: 880px) and (min-height: 500px) {
+  #root .gh-app .gh-lib .gh-grid[data-showcase="true"] { grid-template-columns: repeat(auto-fill,minmax(min(100%,clamp(180px,17vw,260px)),1fr)); }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child { grid-column: span 2; grid-row: span 2; background: #142039; border: none; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-lib-cover { position: absolute; inset: 0; height: 100%; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-card-body { position: absolute; inset: auto 0 0; padding: 90px 26px 24px; background: linear-gradient(transparent, #081022ee 53%, #081022); pointer-events: none; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-card-title { color: white; font-size: clamp(22px, 2.4vw, 34px); line-height: 1.2; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-card-meta { color: #d4dcec; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-card-fav { width: 36px; height: 36px; inset: 12px 12px auto auto; }
+  #root .gh-grid[data-showcase="true"] .gh-lib-card:first-child .gh-lib-card-progress { z-index: 2; }
+}
+@media (min-width: 1000px) {
+  #root .gh-app .gh-nav { flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; }
+  #root .gh-app .gh-nav-bar { display: contents; }
+  #root .gh-app .gh-nav-tools { order: 2; margin: 0; }
+  #root .gh-app .gh-nav .gh-chip-row { margin: 0 0 0 auto; padding: 0; }
+  #root .gh-app .gh-nav .gh-chip { padding: 0 10px; }
+}
+@media (max-width: 879px), (max-height: 499px) {
+  #root .gh-catalog-name { display: none; }
+  #root .gh-app .gh-lib .gh-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,136px),1fr)); gap: 9px; }
+}

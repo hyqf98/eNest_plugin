@@ -111,18 +111,29 @@ const store: ConfigStore = {
   get: async <T,>(key: string) => (await hostRequest('storage.get', { key })) as T | null,
   set: async (key: string, value: unknown) => { await hostRequest('storage.set', { key, value: value === null ? null : jsonSafe(value) }) },
 }
-/* cookie 持久化钩子（net.ts 写 jar 后异步落盘） */
-let cookiePersistTimer: ReturnType<typeof setTimeout> | null = null
+/* 收到变更立即写入。写入期间只保留一次后续快照，避免关闭时仍有延迟写入排队。 */
+let closing = false
+let savingCookies = false
+let cookiesChanged = false
 onCookiePersist(() => {
-  if (cookiePersistTimer) return
-  cookiePersistTimer = setTimeout(() => {
-    cookiePersistTimer = null
-    void store.set('cookies.jar', exportCookieJar()).catch(error => {
-      console.warn('[tvbox] cookie jar persist failed:', error instanceof Error ? error.message : String(error))
-    })
-  }, 300)
-  cookiePersistTimer.unref?.()
+  if (closing) return
+  cookiesChanged = true
+  if (savingCookies) return
+  savingCookies = true
+  void persistCookies()
 })
+
+async function persistCookies(): Promise<void> {
+  try {
+    while (cookiesChanged && !closing) {
+      cookiesChanged = false
+      try { await store.set('cookies.jar', exportCookieJar()) }
+      catch (error) {
+        if (!closing) console.warn('[tvbox] cookie jar persist failed:', error instanceof Error ? error.message : String(error))
+      }
+    }
+  } finally { savingCookies = false }
+}
 
 /* ---------------- ext/脚本缓存（spider 运行时与规则） ---------------- */
 const extMemCache = new Map<string, string>()
@@ -980,6 +991,8 @@ port.on('message', ({ data: request }) => {
     return
   }
   if (request.type === 'shutdown') {
+    closing = true
+    invalidateSites()
     void stopMediaProxy().finally(() => {
       port.postMessage({ type: 'shutdown.complete', ok: true })
       process.exit(0)

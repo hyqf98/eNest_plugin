@@ -76,6 +76,7 @@ export function LibraryView({ section }: { section: Section }) {
     api.library.facets(sectionKey)
       .then(result => {
         if (!alive || seq !== requestSeq.current) return
+        if (!Array.isArray(result?.categories)) throw new Error('分类加载失败，请重新选择栏目')
         setFacets(result)
       })
       .catch(error => {
@@ -92,6 +93,7 @@ export function LibraryView({ section }: { section: Section }) {
     api.library.list({ section: sectionKey, source, page, keyword, category, sort })
       .then(result => {
         if (seq !== requestSeq.current) return
+        if (!Array.isArray(result?.items)) throw new Error('内容列表加载失败，请重试')
         setState({ loading: false, error: '', page: result })
       })
       .catch(error => {
@@ -123,6 +125,15 @@ export function LibraryView({ section }: { section: Section }) {
     }
     return map
   }, [app.taskList])
+
+  const filtered = Boolean(keyword || category || sort)
+  const resetFilters = () => {
+    setKeyword('')
+    setKeywordDraft('')
+    setCategory('')
+    setSort('')
+    setPage(1)
+  }
 
   const onSearchSubmit = () => {
     const next = keywordDraft.trim()
@@ -156,10 +167,10 @@ export function LibraryView({ section }: { section: Section }) {
           <i><Glyph icon={MagnifyingGlass} size={15} /></i>
           <input
             value={keywordDraft}
-            placeholder="搜索你想玩的游戏…"
+            placeholder={section === 'software' ? '搜索软件…' : '搜索游戏或资源…'}
             aria-label="搜索"
             onChange={event => setKeywordDraft(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Enter') onSearchSubmit() }}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) onSearchSubmit() }}
             onBlur={onSearchSubmit}
           />
           {keywordDraft ? (
@@ -198,6 +209,7 @@ export function LibraryView({ section }: { section: Section }) {
             }}
           />
         ) : null}
+        {filtered && <button type="button" className="gh-reset" onClick={resetFilters}>重置筛选</button>}
       </div>
 
       {sourceHint ? (
@@ -219,7 +231,7 @@ export function LibraryView({ section }: { section: Section }) {
         <Empty title="暂无数据" body={keyword ? `没有找到与「${keyword}」相关的内容，换个关键词试试` : '这个分类下暂时没有内容'} />
       ) : (
         <>
-          <div className="gh-grid">
+          <div className="gh-grid" data-showcase={!filtered && page === 1 && state.page.items.length >= 5}>
             {state.page.items.map(item => (
               <GameCardView
                 key={item.id}
@@ -268,7 +280,7 @@ function GameCardView({ item, progress, favoriteBusy, onOpen, onFavorite }: {
   return (
     <div className="gh-card gh-lib-card" role="button" tabIndex={0} aria-label={item.title}
       onClick={onOpen}
-      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen() } }}
+      onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onOpen() } }}
     >
       <div className="gh-lib-cover" style={{ aspectRatio: ratio }}>
         <Cover token={item.coverToken} alt={item.title} onRatio={value => setRatio(coverRatio(value))} />

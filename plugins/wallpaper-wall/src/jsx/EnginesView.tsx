@@ -89,8 +89,8 @@ export function EnginesView({
             />
           </Row>
           <Row label={t('label.mute')}><Switch checked={settings?.mute ?? true} onCheckedChange={value => onApplySettings({ mute: value })} aria-label={t('label.mute')} /></Row>
-          <Row label={t('label.pauseFullscreen')}><Switch checked={settings?.pauseOnFullscreen ?? true} onCheckedChange={value => onApplySettings({ pauseOnFullscreen: value })} aria-label={t('label.pauseFullscreen')} /></Row>
-          <Row label={t('label.pauseBattery')}><Switch checked={settings?.pauseOnBattery ?? true} onCheckedChange={value => onApplySettings({ pauseOnBattery: value })} aria-label={t('label.pauseBattery')} /></Row>
+          {engine?.capabilities.pauseOnFullscreen && <Row label={t('label.pauseFullscreen')}><Switch checked={settings?.pauseOnFullscreen ?? true} onCheckedChange={value => onApplySettings({ pauseOnFullscreen: value })} aria-label={t('label.pauseFullscreen')} /></Row>}
+          {engine?.capabilities.pauseOnBattery && <Row label={t('label.pauseBattery')}><Switch checked={settings?.pauseOnBattery ?? true} onCheckedChange={value => onApplySettings({ pauseOnBattery: value })} aria-label={t('label.pauseBattery')} /></Row>}
           <Row label={t('label.pauseLock')}><Switch checked={settings?.pauseOnLock ?? true} onCheckedChange={value => onApplySettings({ pauseOnLock: value })} aria-label={t('label.pauseLock')} /></Row>
           <Row label={t('label.lowPower')}><Switch checked={settings?.lowPower ?? false} onCheckedChange={value => onApplySettings({ lowPower: value })} aria-label={t('label.lowPower')} /></Row>
         </div>

@@ -7,11 +7,13 @@
 
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppSettings, AuthInfo, ManagedEntry, Task } from '../shared/contracts'
+import { createTransferActivity } from '@enest/plugin-kit/activity'
 import { ACTIVE_STATES } from '../shared/contracts'
 import * as api from './api'
 
 export interface AppState {
   ready: boolean
+  canInstall: boolean
   bootError: string
   settings: AppSettings | null
   tasks: Record<string, Task>
@@ -87,6 +89,7 @@ export function useApp(): AppState {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  const [canInstall, setCanInstall] = useState(false)
   const [bootError, setBootError] = useState('')
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [tasks, setTasks] = useState<Record<string, Task>>({})
@@ -123,11 +126,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshTasks = useCallback(async () => {
     const list = await api.tasks.list()
-    setTasks(Object.fromEntries(list.map(task => [task.id, task])))
+    if (Array.isArray(list)) setTasks(Object.fromEntries(list.map(task => [task.id, task])))
   }, [])
 
   const refreshEntries = useCallback(async () => {
-    setEntries(await api.library.managed())
+    const entries = await api.library.managed()
+    if (Array.isArray(entries)) setEntries(entries)
   }, [])
 
   const refreshAuth = useCallback(async () => {
@@ -147,21 +151,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let disposed = false
     const offs: Array<() => void> = []
+    const activity = createTransferActivity('资源下载')
+    let early: Map<string, Task> | null = new Map()
+    let exited = false
+    const report = (task: Task) => {
+      if (disposed) return
+      if (early) {
+        early.set(task.id, task)
+        return
+      }
+      applyTask(task)
+      if (ACTIVE_STATES.includes(task.state)) {
+        // 解压和解析没有可计算的进度，只让下载中的字节数决定百分比。
+        const percent = task.state === 'downloading' && task.totalBytes > 0 ? task.completedBytes / task.totalBytes * 100 : undefined
+        activity.report(task.id, task.state, percent)
+      } else if (task.state === 'complete') activity.report(task.id, 'done')
+      else if (task.state === 'paused' || task.state === 'cancelled') activity.report(task.id, 'cancelled')
+      else activity.report(task.id, 'failed')
+    }
     void (async () => {
       try {
-        const [loadedSettings, taskList, entryList, authInfo] = await Promise.all([
+        offs.push(api.onTaskUpdated(report))
+        offs.push(api.onTaskFinished(task => {
+          // 移除正在运行的任务时，结束事件携带的是删除前的状态。
+          report(ACTIVE_STATES.includes(task.state) ? { ...task, state: 'cancelled' } : task)
+          if (!early) void refreshEntries()
+        }))
+        offs.push(api.onBackendEvent(payload => {
+          if (payload.event !== 'backend.exit') return
+          exited = true
+          early?.clear()
+          activity.end('error')
+        }))
+        const [loadedSettings, taskList, entryList, authInfo, system] = await Promise.all([
           api.settings.get(),
           api.tasks.list().catch(() => [] as Task[]),
           api.library.managed().catch(() => [] as ManagedEntry[]),
           api.auth.info().catch(() => null),
+          api.system.hello().catch(() => null),
         ])
         if (disposed) return
+        setCanInstall(system?.canInstall === true)
         setSettings(loadedSettings)
-        setTasks(Object.fromEntries(taskList.map(task => [task.id, task])))
-        setEntries(entryList)
+        const snapshot = new Map<string, Task>()
+        if (!exited && Array.isArray(taskList)) for (const task of taskList) snapshot.set(task.id, task)
+        for (const task of early.values()) snapshot.set(task.id, task)
+        early = null
+        for (const task of snapshot.values()) report(task)
+        if (Array.isArray(entryList)) setEntries(entryList)
         if (authInfo) setAuth(authInfo)
-        offs.push(api.onTaskUpdated(applyTask))
-        offs.push(api.onTaskFinished(task => { applyTask(task); void refreshEntries() }))
         offs.push(api.onLibraryChanged(setEntries))
         offs.push(api.onAuthChanged(setAuth))
         // 设置入口：从壳的设置页点"打开游戏盒子设置"进来时切到设置栏目。
@@ -175,6 +213,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
     return () => {
       disposed = true
+      activity.end()
+      pendingTasks.current.clear()
       for (const off of offs) { try { off() } catch { /* 已释放 */ } }
       if (flushTimer.current) { window.clearTimeout(flushTimer.current); flushTimer.current = 0; flushScheduled.current = false }
     }
@@ -186,7 +226,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lastDiscover, setLastDiscover] = useState<NavId>('pc')
 
   const value = useMemo<AppState>(() => ({
-    ready, bootError, settings, tasks, taskList, activeCount, entries, auth,
+    ready, bootError, canInstall, settings, tasks, taskList, activeCount, entries, auth,
     reload: () => { void refreshTasks(); void refreshEntries(); void refreshAuth() },
     setSettings, updateSettings, refreshTasks, refreshEntries, refreshAuth, notify,
     detailId, openDetail: setDetailId, closeDetail: () => setDetailId(''),
@@ -198,7 +238,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (pageOf(next) === 'discover') setLastDiscover(next)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [ready, bootError, settings, tasks, taskList, activeCount, entries, auth, notify, updateSettings, refreshTasks, refreshEntries, refreshAuth, detailId, nav, lastDiscover])
+  }), [ready, bootError, canInstall, settings, tasks, taskList, activeCount, entries, auth, notify, updateSettings, refreshTasks, refreshEntries, refreshAuth, detailId, nav, lastDiscover])
 
   return createElement(Context.Provider, { value }, children)
 }
