@@ -99,7 +99,7 @@
     scrollbar-width: thin;
   }
   .wb-settings-page .wb-settings-layout > nav > button { flex: none; width: auto; margin: 0; white-space: nowrap; }
-  :root[data-paper] .wb-settings-page .wb-settings-layout > nav > button:is(.active, [aria-current='page']) { box-shadow: inset 0 -2px var(--accent); }
+  :root[data-paper] .wb-settings-page .wb-settings-layout > nav > button:is(.active, [aria-current='page']) { box-shadow: none; }
   .wb-settings-content { grid-area: 2 / 1 / 3 / -1; }
 }
 .wb-settings-content .wb-settings-form { max-inline-size: none; min-inline-size: 0; gap: 0; }

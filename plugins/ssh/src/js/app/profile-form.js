@@ -18,16 +18,43 @@ import { normalizeHexColor } from '../services/color.js'
 let formMode = null
 let returnFocus = null
 
-export function openProfileForm(profile) {
+/** 总览与新建连接共用地址识别，只拆分用户名、主机与端口。 */
+function connectionTarget(text) {
+  if (!text) return null
+  const match = /^(?:ssh:\/\/)?(?:([\w.-]+)@)?(?:([\w.-]+)|\[([\da-f:]+)\])(?::(\d{1,5}))?$/i.exec(text)
+  if (!match || (match[4] && (Number(match[4]) < 1 || Number(match[4]) > 65535))) return null
+  return { username: match[1], host: match[2] || match[3], port: match[4] }
+}
+
+export function pasteConnectionTarget(event) {
+  const host = event.currentTarget
+  if (formMode !== 'create' || host.selectionEnd - host.selectionStart !== host.value.length) return
+  const text = event.clipboardData?.getData('text/plain').trim()
+  const target = connectionTarget(text)
+  if (!target || target.host === text) return
+  event.preventDefault()
+  host.value = target.host
+  if (target.username) $('f-username').value = target.username
+  if (target.port) $('f-port').value = target.port
+  if (!$('f-name').value.trim()) $('f-name').value = host.value
+  host.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+export function openProfileForm(profile, address = '') {
+  const target = !profile && typeof address === 'string' && address.trim() ? connectionTarget(address.trim()) : null
+  if (!profile && typeof address === 'string' && address.trim() && !target) {
+    toast('请输入主机名或 用户名@主机:端口，端口范围为 1 到 65535。', 'warn')
+    return
+  }
   returnFocus = document.activeElement
   formMode = profile ? 'edit' : 'create'
   state.formProfileId = profile ? profile.id : null
   const p = profile || {
     id: '',
-    name: '',
-    host: '',
-    port: 22,
-    username: '',
+    name: target?.host || '',
+    host: target?.host || '',
+    port: target?.port || 22,
+    username: target?.username || '',
     authType: 'password',
     privateKeyHint: '',
     secretRef: '',
@@ -47,6 +74,7 @@ export function openProfileForm(profile) {
   $('form-title').textContent = profile ? '编辑连接' : '新建连接'
   $('f-name').value = p.name || ''
   $('f-host').value = p.host || ''
+  $('f-host').placeholder = profile ? '主机名或地址' : '可粘贴 用户名@主机:端口'
   $('f-port').value = p.port || 22
   $('f-username').value = p.username || ''
   $('f-auth').value = p.authType || 'password'
@@ -87,7 +115,8 @@ export function openProfileForm(profile) {
   $('form-root').querySelector('.modal-body').scrollTop = 0
   // 回填走原生 .value，kit 触发器标签需要显式同步
   syncSelectLabels()
-  $('f-name').focus({ preventScroll: true })
+  const firstField = target ? (target.username ? 'f-password' : 'f-username') : 'f-name'
+  $(firstField).focus({ preventScroll: true })
 }
 
 /** 已保存凭据的提示与「清除」按钮：按认证方式切换密码 / 私钥口令 */
@@ -169,7 +198,12 @@ export async function browseLocalFile(inputEl) {
 }
 
 // Saving and testing share the same connection draft so their route/auth never diverge.
-export function readConnectionDraft(id, existing) {  const username = $('f-username').value.trim(), authType = $('f-auth').value
+export function readConnectionDraft(id, existing) {
+  const username = $('f-username').value.trim(), authType = $('f-auth').value
+  const port = Number($('f-port').value || 22)
+  if (!$('f-port').validity.valid || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('端口应为 1 到 65535 之间的整数。')
+  }
   const jumpNames = $('f-jumps').value.split('\n').map(x => x.trim()).filter(Boolean)
   const jumps = jumpNames.map(name => {
     const item = store.state.profiles.find(p => p.id !== id && p.name === name) || existing?.jumps?.find(h => `${h.username}@${h.host}:${h.port || 22}` === name)
@@ -186,7 +220,7 @@ export function readConnectionDraft(id, existing) {  const username = $('f-usern
     proxy = { type, host, port, username: proxyUser, secretRef: proxyUser && sameCredentialScope ? old.secretRef : undefined }
   }
   return {
-    id, host: $('f-host').value.trim(), port: Number($('f-port').value) || 22, username, authType,
+    id, host: $('f-host').value.trim(), port, username, authType,
     secretRef: (existing?.authType || 'password') === authType ? existing?.secretRef : undefined,
     privateKeyHandleId: $('f-keypath').dataset.handleId || undefined, privateKeyHint: $('f-keypath').value || undefined,
     keepAliveSec: Number($('f-keepalive').value) || 30, timeoutMs: Number($('f-timeout').value) || 20000,
@@ -289,7 +323,13 @@ export async function saveProfileForm() {
 
   let connection
   try { connection = readConnectionDraft(id, existing) }
-  catch (error) { errEl.textContent = err(error); errEl.classList.add('show'); return }
+  catch (error) {
+    errEl.textContent = err(error)
+    errEl.classList.add('show')
+    if (!$('f-port').validity.valid) $('f-port').focus()
+    errEl.scrollIntoView({ block: 'nearest' })
+    return
+  }
   const profile = {
     ...(existing || {}),
     id,

@@ -34,22 +34,19 @@ export function quickSessionMarkup() {
   return '<span class="wb-session-note" role="status">桌面控制台，请在桌面执行</span><span class="spacer"></span><button class="btn" data-action="newQuick" title="创建空白、独立、只读的快捷控制台">新建快捷查询</button>'
 }
 
-export function welcomeMarkup({ hasConnections, recent, history, mode }) {
-  if (!hasConnections) {
-    return `<section class="ide-welcome ide-welcome-empty">
-      <div class="ide-home-empty-card">
-        <div class="ide-home-empty-icon">${svgIcon('connection', { size: 28 })}</div>
-        <h1>添加数据库连接</h1>
-        <p>选择数据库类型并填写连接信息，即可浏览表和编写查询。账号信息由 eNest 密钥库保护。</p>
-        <div class="ide-home-empty-actions">
-          <button type="button" class="btn primary" data-empty-new>${svgIcon('plus', { size: 15 })}<span>新建连接</span></button>
-          <button type="button" class="btn" data-empty-driver>安装驱动</button>
-        </div>
-      </div>
-    </section>`
-  }
+export function welcomeMarkup({ hasConnections, recent, history, mode, drivers = [] }) {
+  const driverTiles = drivers.map(driver => `<button type="button" data-start-driver="${esc(driver.id)}">
+    <span class="ide-recent-mark">${connectionIcon(driver.id)}</span>
+    <strong>${esc(driver.label || driver.id)}</strong>
+    <small>${driver.defaultPort ? '端口 ' + esc(String(driver.defaultPort)) : driver.transport === 'file' ? '本地文件' : '新建连接'}</small>
+    ${svgIcon('plus', { size: 16 })}
+  </button>`).join('')
+  const driverShelf = `<section class="ide-driver-shelf">
+    <div class="ide-welcome-section-head"><h2>按类型新建连接</h2><button type="button" class="btn ghost sm" data-empty-driver>驱动市场</button></div>
+    <div class="ide-home-drivers">${driverTiles || '<p class="ide-home-section-empty">请在驱动市场启用数据库驱动。</p>'}</div>
+  </section>`
   const actions = [
-    { icon: 'plus', title: '新建查询', attr: 'data-empty-query' },
+    { icon: 'plus', title: hasConnections ? '新建查询' : mode === 'quick' ? '在桌面离线写查询' : '离线写查询', attr: 'data-empty-query' },
     { icon: 'connection', title: '新建连接', attr: 'data-empty-new' },
     { icon: 'import', title: '导入数据', attr: 'data-empty-import', shell: true },
     { icon: 'swap', title: '数据同步', attr: 'data-empty-sync', shell: true },
@@ -71,22 +68,31 @@ export function welcomeMarkup({ hasConnections, recent, history, mode }) {
     </button>`
   }).join('')
   return `<section class="ide-welcome ide-welcome-ready">
-    <div class="ide-home-action-grid">
-      ${actions.filter(action => mode === 'shell' || !action.shell).map(action => `
+    <header class="ide-starter">
+      <h1>${hasConnections ? '数据库工作台' : '连接你的数据库'}</h1>
+      <div class="ide-home-action-grid">
+      ${actions.filter(action => hasConnections ? mode === 'shell' || !action.shell : !action.shell).map(action => `
         <button type="button" class="ide-home-action" ${action.attr}>
           <span class="ide-home-action-icon">${svgFilled(action.icon)}</span>${action.title}
         </button>`).join('')}
     </div>
+    </header>
+    ${!hasConnections ? driverShelf : ''}
     <div class="ide-home-columns">
-      <section class="ide-home-section">
+      ${hasConnections ? `<section class="ide-home-section">
         <div class="ide-welcome-section-head"><h2>最近连接</h2><button type="button" class="btn ghost sm" data-home-connections>全部连接 ›</button></div>
         ${recentHtml}
-      </section>
+      </section>` : `<section class="ide-home-section">
+        <div class="ide-welcome-section-head"><h2>常用工具</h2></div>
+        <button class="ide-start-link" type="button" data-documents>${svgIcon('documents')} 查询文档</button>
+        <button class="ide-start-link" type="button" data-driver-settings>${svgIcon('settings')} 工作台设置</button>
+      </section>`}
       <section class="ide-home-section">
         <div class="ide-welcome-section-head"><h2>最近查询</h2><button type="button" class="btn ghost sm" data-home-all-history>查询历史 ›</button></div>
         ${historyHtml || '<p class="ide-home-section-empty">执行查询后，最近的语句会显示在这里。</p>'}
       </section>
     </div>
+    ${hasConnections ? driverShelf : ''}
     <div class="ide-welcome-hint"><span><kbd>⌘/Ctrl + T</kbd> 新建查询</span><span><kbd>⌘/Ctrl + Enter</kbd> 执行当前语句</span></div>
   </section>`
 }

@@ -64,10 +64,12 @@ export function renderEmpty(wb) {
   const hasConnections = state.connections.length > 0
   // 保存、移动和删除连接后列表会被替换，首页只在列表变更时重建。
   wb.welcomeConnections = state.connections
+  wb.welcomeDrivers = state.runtime.dialects
   const recent = [...state.connections].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0) || (a.name || '').localeCompare(b.name || '')).slice(0, 6)
   const history = [...state.queryHistory].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 4)
   wb.pageRoot.innerHTML = welcomeMarkup({
     hasConnections,
+    drivers: state.runtime.dialects,
     recent: recent.map(conn => ({ ...conn, groupName: getConnectionGroup(conn.groupId)?.name, driverLabel: driverLabel(conn.driver) })),
     history: history.map((item) => ({
       ...item,
@@ -77,6 +79,11 @@ export function renderEmpty(wb) {
     })),
     mode: wb.mode,
   })
+  wb.pageRoot.querySelectorAll('[data-start-driver]').forEach(button => {
+    button.onclick = () => wb.newConnection(null, { driver: button.dataset.startDriver })
+  })
+  wb.pageRoot.querySelector('[data-documents]')?.addEventListener('click', () => wb.navigate('documents'))
+  wb.pageRoot.querySelector('[data-driver-settings]')?.addEventListener('click', () => wb.navigate('settings'))
   const create = wb.pageRoot.querySelector('[data-empty-new]')
   if (create) create.onclick = () => wb.newConnection()
   const driverMarket = wb.pageRoot.querySelector('[data-empty-driver]')

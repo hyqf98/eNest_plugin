@@ -3,26 +3,13 @@
  * 指标每 5 秒静默采样一次，节点状态变化时同步刷新列表，每项保留最近 60 个点；
  * 页面 destroy 时清掉定时器。quick 模式下不自动采样，只读一次。
  */
-import { fmt, chip, el, emptyState, simpleGrid, escapeHtml, fmtMetricValue, overviewNotes } from '@mw/components.js'
+import { chip, el, emptyState, simpleGrid, escapeHtml, overviewNotes } from '@mw/components.js'
 import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
+import { metricCard, metricSpecs, updateMetricValue } from '@mw/components/metrics.js'
 
 const SAMPLE_MS = 5_000
 const MAX_SAMPLES = 60
-
-function fmtMetric(specMap, key, value) {
-  const spec = specMap.get(key)
-  if (value == null || value === '') return '—'
-  if (spec) return fmtMetricValue(spec, value)
-  // 兜底：动态键（$SYS 等）猜单位
-  if (typeof value === 'boolean') return value ? '是' : '否'
-  if (typeof value === 'string') return escapeHtml(value)
-  const n = Number(value)
-  if (!Number.isFinite(n)) return escapeHtml(String(value ?? '—'))
-  if (/(bytes|size|disk|storage)/i.test(key) && !/rate/i.test(key)) return fmt.bytes(n)
-  if (/(latency|duration|ms|time)\b/i.test(key)) return fmt.ms(n)
-  return fmt.compact(n)
-}
 
 export default {
   id: 'overview',
@@ -33,6 +20,7 @@ export default {
     let destroyed = false
     let timer = null
     let pending = false
+    let paused = false
     let rendered = false // 首次成功后置真：之后采样只更新指标卡，不整页重画
     let series = new Map() // 指标键 → number[]（最近 MAX_SAMPLES 个采样）
     let specMap = new Map()
@@ -43,7 +31,14 @@ export default {
     const loading = el('div', { class: 'loading-bar' })
     const sampleTime = el('span', { class: 'overview-sample' })
     const refresh = el('button', { class: 'btn', onclick: () => load(true) }, '刷新')
-    const toolbar = el('div', { class: 'toolbar mw-toolbar-end' }, [sampleTime, charts.controls, refresh])
+    const pause = mode === 'quick' ? null : el('button', { class: 'btn', 'aria-pressed': 'false' }, '暂停采样')
+    pause?.addEventListener('click', () => {
+      paused = !paused
+      pause.textContent = paused ? '继续采样' : '暂停采样'
+      pause.setAttribute('aria-pressed', String(paused))
+      if (!paused) void load(false)
+    })
+    const toolbar = el('div', { class: 'toolbar mw-toolbar-end overview-toolbar' }, [sampleTime, charts.controls, pause, refresh])
 
     const body = el('div', { class: 'mw-scroll-body' })
 
@@ -63,8 +58,7 @@ export default {
         const n = Number(metrics[key])
         if (!Number.isFinite(n)) continue
         pushSample(key, n)
-        const value = fmtMetric(specMap, key, metrics[key])
-        if (card.value.textContent !== value) card.value.textContent = value
+        updateMetricValue(card.value, specMap.get(key), metrics[key])
       }
       applySparklines()
     }
@@ -100,26 +94,16 @@ export default {
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       // 指标卡按描述符顺序；未声明回落 metrics 原始键序
       const specList = ov?.metricSpecs?.length ? ov.metricSpecs : (metricsSpecOf(conn?.kind) ?? [])
-      specMap = new Map(specList.map(s => [s.key, s]))
-      const entries = specList.length
-        ? specList.map(s => [s.key, metrics[s.key]]).filter(([, v]) => v !== undefined)
-        : Object.entries(metrics)
-      if (entries.length) {
+      specMap = metricSpecs(conn?.kind, metrics, specList)
+      if (specMap.size) {
         const grid = el('div', { class: 'metric-grid' })
-        for (const [key, value] of entries) {
+        for (const [key, spec] of specMap) {
+          const value = metrics[key]
           const n = Number(value)
-          // 本次采样推进序列：首次就是第一个点，手动刷新则接在旧序列后面
           if (value != null && value !== '' && Number.isFinite(n)) pushSample(key, n)
-          const valueNode = el('div', { class: 'v' }, fmtMetric(specMap, key, value))
-          const spark = el('div', { class: 'spark', 'aria-hidden': 'true' })
-          spark.hidden = true
-          const card = el('div', { class: 'metric-card' }, [
-            el('div', { class: 'k', title: key }, specMap.get(key)?.label ?? key),
-            valueNode,
-            spark
-          ])
-          cards.set(key, { value: valueNode, spark })
-          grid.appendChild(card)
+          const card = metricCard(spec, value)
+          cards.set(key, card)
+          grid.appendChild(card.card)
         }
         body.appendChild(grid)
         applySparklines()
@@ -130,7 +114,7 @@ export default {
       if (brokers.length) {
         const section = el('div', { class: 'broker-list' }, [
           el('div', { class: 'broker-title' },
-            ['Broker（' + brokers.length + '）', brokerHealth(brokers)])
+            ['消息节点（' + brokers.length + '）', brokerHealth(brokers)])
         ])
         const grid = simpleGrid({
           columns: [
@@ -169,6 +153,7 @@ export default {
       if (destroyed || pending) return
       pending = true
       if (manual || !rendered) refresh.disabled = true
+      if (pause) pause.disabled = true
       // 自动采样不盖住页面：只有第一次或手动刷新才显示加载条
       if ((!rendered || manual) && loading.parentNode !== root) {
         if (!rendered) body.innerHTML = ''
@@ -180,7 +165,9 @@ export default {
         if (destroyed) return
         ctx.reportLatency(performance.now() - started)
         const time = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-        sampleTime.textContent = '最近采样 ' + time + (mode === 'quick' ? '' : ' · 每 ' + SAMPLE_MS / 1000 + ' 秒采样')
+        sampleTime.textContent = '最近采样 ' + time
+        sampleTime.title = mode === 'quick' ? '手动刷新' : '每 ' + SAMPLE_MS / 1000 + ' 秒采样'
+        sampleTime.removeAttribute('data-stale')
         // 只比较列表展示的字段，节点有变化时才重新绘制分布和表格。
         const brokers = Array.isArray(ov?.brokers) ? ov.brokers : []
         const snapshot = JSON.stringify(brokers.map(({ id, host, roles, alive }) => [id, host, roles, alive]))
@@ -194,6 +181,8 @@ export default {
         if (destroyed) return
         // 自动采样失败不把整页替换成错误态，只在已有内容时静默跳过；首次失败才整页报错
         if (rendered) {
+          sampleTime.dataset.stale = 'true'
+          sampleTime.title = err?.message || '刷新失败'
           if (manual) api.toast(err?.message || '刷新失败', 'error')
           return
         }
@@ -201,6 +190,7 @@ export default {
       } finally {
         pending = false
         refresh.disabled = false
+        if (pause) pause.disabled = false
         loading.remove()
       }
     }
@@ -210,7 +200,7 @@ export default {
     // 只在页面真的看得见时才采样：插件窗口被切到后台（document.hidden），或者用户切到了别的工作标签
     // 且本页已被隐藏时，这一轮就跳过，不发请求；定时器本身保留，回来后自然续上。
     if (mode !== 'quick') timer = setInterval(() => {
-      if (destroyed || document.hidden || !root.isConnected) return
+      if (destroyed || paused || document.hidden || !root.isConnected) return
       if (!ctx.isVisible()) return
       void load(false)
     }, SAMPLE_MS)

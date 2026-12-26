@@ -107,22 +107,45 @@ export function createWorkbenchLayout(deps) {
     <div class="sov-hero">
       <h2>服务器总览 <span class="sov-hero-total"></span></h2>
       <div class="sov-hero-actions">
+        <input class="sov-search" type="search" aria-label="筛选服务器" placeholder="服务器或主机名" />
+        ${bridge.canOpenLocal() ? '<button type="button" class="sov-btn" data-overview-local>本机终端</button>' : ''}
         <button type="button" class="sov-btn sov-btn-primary" data-overview-new>${icon('plus', { size: 15, className: 'sov-icon' })}<span>新建连接</span></button>
         <button type="button" class="wb-icon-action" data-overview-more aria-label="总览操作" aria-haspopup="menu" aria-expanded="false" title="总览操作">${icon('more', { size: 16 })}</button>
       </div>
-      <div class="sov-summary"></div>
+      <div class="sov-summary" role="group" aria-label="按连接状态筛选">
+        ${[
+          ['', '全部', ''], ['live', '在线', ''], ['waiting', '采集中', 'off'], ['manual', '待登录', 'warn'],
+          ['failed', '连接失败', 'danger'], ['stale', '已中断', 'warn'], ['off', '已关闭', 'off'],
+        ].map(([key, label, level]) => `<button type="button" class="sov-stat" data-overview-state="${key}" aria-pressed="false" hidden>
+          ${key ? `<i class="sov-dot" data-level="${level}" aria-hidden="true"></i>` : ''}${label}<strong></strong>
+        </button>`).join('')}
+      </div>
       <p class="sov-lead" hidden></p>
     </div>
-    <div class="sov-scroller"><div class="sov-list"></div><div class="sov-sentinel-slot"></div><div class="sov-empty pk-empty-state" role="status" hidden><strong class="pk-empty-title"></strong></div></div>
+    <div class="sov-scroller">
+      <div class="sov-list"></div><div class="sov-sentinel-slot"></div>
+      <div class="sov-empty pk-empty-state" hidden>
+        <strong class="pk-empty-title" role="status"></strong>
+        <form class="sov-address" hidden>
+          <input aria-label="服务器地址" autocomplete="off" spellcheck="false" placeholder="用户名@主机:端口" required />
+          <button class="sov-btn sov-btn-primary" type="submit">填写连接信息</button>
+        </form>
+      </div>
+    </div>
     <footer class="sov-recent" hidden><span class="sov-recent-title">最近连接</span><div class="sov-recent-list" hidden></div></footer>
   `
   workspace.prepend(overview)
   const overviewEmpty = overview.querySelector('.sov-empty')
   const overviewTitle = overviewEmpty.querySelector('.pk-empty-title')
+  const address = overviewEmpty.querySelector('.sov-address')
+  address.onsubmit = event => {
+    event.preventDefault()
+    bridge.openProfileForm(null, address.querySelector('input').value)
+  }
   overview.querySelector('[data-overview-new]').onclick = safe(deps.onOverviewNew)
+  overview.querySelector('[data-overview-local]')?.addEventListener('click', safe(deps.onOverviewLocal))
   const overviewMore = overview.querySelector('[data-overview-more]')
   const overviewActions = () => [
-    ...(bridge.canOpenLocal() ? [{ label: '打开本机终端', onAct: safe(deps.onOverviewLocal) }] : []),
     { label: '刷新总览', disabled: !store.state.profiles.length, onAct: safe(deps.onOverviewRefresh) },
     { label: '打开服务器资源小组件', onAct: safe(deps.onResourceWidget) }
   ]

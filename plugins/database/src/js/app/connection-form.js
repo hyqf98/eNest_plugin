@@ -54,9 +54,38 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
   const privateOptions = ['env', 'requireConfirm', 'readOnly']
   const managedOptions = new Set(['file', 'filePath', 'sqlitePath', ...privateOptions, ...fields.map(field => field.key)])
   const kvRows = optionsToKv(Object.fromEntries(Object.entries(c.options || {}).filter(([key]) => !managedOptions.has(key))))
-  host.innerHTML = connectionFormMarkup(c, dialects, !!(existing || seed), { embedded, groups: state.connectionGroups })
+  const lockedDriver = !!existing || !!seed && Object.keys(seed).some(key => key !== 'driver')
+  host.innerHTML = connectionFormMarkup(c, dialects, lockedDriver, { embedded, groups: state.connectionGroups })
   const root = host.querySelector('.db-connection-page'), footer = root.querySelector('.wb-connection-footer')
   const get = key => root.querySelector(`[data-k=${key}]`)
+  const suggest = root.querySelector('[data-act=suggest-name]')
+  function proposedName() {
+    const file = driverDescriptor(get('driver').value)?.transport === 'file'
+    if (file) return get('fileLabel').value.split(/[\\/]/).at(-1)
+    const host = get('host').value.trim()
+    const database = get('database').value.trim()
+    return [database, /^[a-zA-Z0-9._:-]+$/.test(host) ? host : ''].filter(Boolean).join(' · ')
+  }
+  function updateSuggestion() {
+    suggest.hidden = !!get('name').value.trim() || !proposedName()
+  }
+  suggest.onclick = () => {
+    get('name').value = proposedName()
+    get('name').dispatchEvent(new Event('input', { bubbles: true }))
+    get('name').focus()
+  }
+  // 只拆分完整的主机与端口，带协议、凭据或路径的地址不作为主机名解析。
+  get('host').addEventListener('paste', event => {
+    const input = get('host')
+    if (input.selectionEnd - input.selectionStart !== input.value.length) return
+    const address = event.clipboardData?.getData('text/plain').trim()
+    const pair = /^(?:([a-zA-Z0-9._-]+)|\[([a-fA-F0-9:]+)\]):(\d{1,5})$/.exec(address)
+    if (!pair || Number(pair[3]) < 1 || Number(pair[3]) > 65535) return
+    event.preventDefault()
+    input.value = pair[1] || pair[2]
+    get('port').value = pair[3]
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   const hint = footer.querySelector('[data-el=form-hint]')
   const setHint = (kind, message = '') => {
     hint.dataset.state = kind
@@ -66,6 +95,7 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
   const fail = message => setHint('error', message)
   const markChanged = () => {
     dirty = true
+    updateSuggestion()
     requestRevision++
     if (hint.dataset.state === 'success') setHint('idle', '配置已修改，可重新测试')
     else if (!submitting && ['error', 'warning'].includes(hint.dataset.state)) setHint('idle')
@@ -84,6 +114,10 @@ function mountInto(host, existing, seed, { embedded = false, onClose, onSaved } 
   const sync = (draftFields) => {
     const selected = get('driver').value, descriptor = driverDescriptor(selected), file = descriptor?.transport === 'file'
     const visible = { file, net: !file }
+    updateSuggestion()
+    root.querySelector('[data-el=driver-symbol]').innerHTML = connectionIcon(selected)
+    root.querySelector('[data-el=driver-name]').textContent = descriptor?.label || selected
+    root.querySelector('[data-el=driver-port]').textContent = descriptor?.defaultPort ? '默认端口 ' + descriptor.defaultPort : ''
     root.querySelectorAll('[data-f]').forEach((field) => field.hidden = !visible[field.dataset.f])
     root.querySelector('[data-el=driver-field]').classList.toggle('span2', !!file)
     const description = root.querySelector('[data-description]')

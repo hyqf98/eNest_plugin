@@ -229,7 +229,7 @@ export function renderSessionTabs() {
   // 无会话且没有总览的小窗保留新增终端入口。
   el.innerHTML = sessions.size
     ? html + '<button type="button" class="wb-add-terminal" data-add-terminal aria-label="新增终端" title="新增终端">＋</button>'
-    : '<div class="wb-tabs-empty"><button type="button" class="wb-add-terminal wb-add-terminal-hero" data-add-terminal aria-label="新增终端" title="新增终端"><span class="wb-add-terminal-plus" aria-hidden="true">＋</span><span><strong>新建终端</strong><small>本机终端或已保存的 SSH 连接</small></span></button></div>'
+    : '<div class="wb-tabs-empty"><button type="button" class="wb-add-terminal wb-add-terminal-hero" data-add-terminal aria-label="新增终端" title="新增终端"><span class="wb-add-terminal-plus" aria-hidden="true">＋</span><span><strong>新建终端</strong><small>' + (canOpenLocal() ? '本机终端或远程连接' : '新建 SSH 连接') + '</small></span></button></div>'
   el.querySelectorAll('[data-tab]').forEach(tab => {
     tab.onkeydown = event => {
       if (event.target !== tab) return

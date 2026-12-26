@@ -255,10 +255,22 @@ export function gridAction(action) {
 }
 
 export async function newQueryDocument() {
+  if (!state.connections.length && rt.workbench?.mode === 'quick') {
+    return rt.workbench.openShellAnd(null, newQueryDocument)
+  }
   captureVisibleGrid()
   const session = currentSession()
-  if (session && !quickDesktopPreview()) { createEditorTab(session); openCurrentQuery(); rt.ui.renderAll() }
-  else await newSession(currentConnection()?.id)
+  if (session && !quickDesktopPreview()) {
+    if (!createEditorTab(session)) return
+  } else if (!state.connections.length && rt.workbench?.mode === 'shell') {
+    // 无连接时也允许从工作入口写离线草稿，执行前仍需选择并验证真实连接。
+    if (!createSession({ name: '离线查询' })) return
+  } else {
+    await newSession(currentConnection()?.id)
+    return
+  }
+  openCurrentQuery()
+  rt.ui.renderAll()
 }
 
 export function openDocument(sessionId, editorId) {

@@ -16,7 +16,7 @@ body:has(#app) { background: var(--wb-canvas); }
   padding: var(--wb-frame-gap, 8px);
   background: var(--wb-canvas);
   /* 连接列宽：默认 240，窗口窄时最多占 28vw，不把主区挤没 */
-  --mw-side-clamped: clamp(220px, var(--mw-side-width, 240px), max(220px, 28vw));
+  --mw-side-clamped: clamp(192px, var(--mw-side-width, 220px), max(192px, 26vw));
 }
 /* 第一行是三张卡，第二行状态栏跨满整行；浮钮 / 遮罩绝对定位，不参与自动放置 */
 .app > .mw-frame { grid-column: 1; grid-row: 1; }
@@ -57,8 +57,8 @@ body:has(#app) { background: var(--wb-canvas); }
   transition: left var(--wb-feedback);
 }
 #app.is-resizing .mw-frame > .tree-resizer { transition: none; }
-/* 收起态：连接列收到 0，主区铺到第二列；连接列卡淡出后再不可见 */
-#app.navigation-hidden:not(.navigation-compact) .mw-frame { grid-template-columns: var(--mw-rail-width) 0px minmax(0, 1fr); }
-#app.navigation-hidden:not(.navigation-compact) .mw-frame > .content { grid-column: 2 / 4; }
+/* 只有工作标签页收起侧栏时保留竖向工具栏。连接首页隐藏同一侧栏，但使用整行导航。 */
+#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame { grid-template-columns: var(--mw-rail-width) 0px minmax(0, 1fr); }
+#app.navigation-hidden:not(.navigation-compact, .connection-home) .mw-frame > .content { grid-column: 2 / 4; }
 #app.navigation-hidden:not(.navigation-compact) .mw-frame > .mw-side { opacity: 0; visibility: hidden; }
 #app.navigation-hidden:not(.navigation-compact) .mw-frame > .tree-resizer { opacity: 0; visibility: hidden; }

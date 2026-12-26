@@ -78,7 +78,7 @@
   .mw-settings-tools, .mw-settings-tools > input, .mw-settings-tools > [data-shortcut-search] { inline-size: 100%; }
   .mw-shortcut-row, .mw-legacy-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 5px; }
 }
-@media (max-height: 300px) {
+@media (max-height: 440px) {
   .mw-settings-header:has(.mw-settings-actions:not([hidden])) { position: static; }
   .mw-settings-page:has(.mw-settings-actions:not([hidden])) .wb-prefs-content { scroll-padding-block-start: 0; }
 }

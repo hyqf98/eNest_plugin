@@ -28,7 +28,7 @@ import { actions } from './actions.js'
 import { setSidebarCollapsed, toggleSidebar, setDrawerOpen, openCollection, toggleDrawer, fabAction } from './drawers.js'
 import { fillHint, runHint } from './commands.js'
 import { openTermSearch } from './term-search.js'
-import { openProfileForm, updateAuthFields, updateProxyFields, saveProfileForm, testConnection, closeProfileForm, browseLocalFile } from './profile-form.js'
+import { openProfileForm, updateAuthFields, updateProxyFields, saveProfileForm, testConnection, closeProfileForm, browseLocalFile, pasteConnectionTarget } from './profile-form.js'
 import { updateJumpAuthFields, handleJumpSelect, jumpSelectItems } from './jump-form.js'
 import { openDropdown, bindDropdownDismiss, syncSelectLabels, groupSelectItems, handleGroupSelect, GROUP_NEW_SENTINEL } from './dropdown.js'
 import { setColorValue, syncWheelFromValue, renderColorSwatches, renderColorTrigger, bindColorPop, setColorPopOpen } from './color-picker.js'
@@ -179,6 +179,7 @@ function bindUi() {
   })
 
   $('f-auth').addEventListener('change', updateAuthFields)
+  $('f-host').addEventListener('paste', pasteConnectionTarget)
   const jumpAuthEl = $('f-jump-auth')
   if (jumpAuthEl) jumpAuthEl.addEventListener('change', updateJumpAuthFields)
 
@@ -430,7 +431,8 @@ export async function boot() {
   const openDefault = async () => {
     if (!state.defaultPending || state.defaultConsidered || !foreground()) return
     state.defaultConsidered = true; state.defaultPending = false
-    if (!sessions.size) await openLocal()
+    // 无会话时先显示服务器总览。仅在用户启用自动打开后启动本机登录进程。
+    if (!sessions.size && store.state.ui.openLocalOnStart && canOpenLocal()) await openLocal()
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void openDefault() })
   api.raw?.onOut?.(() => { state.defaultPending = false; state.completionController?.hide() })

@@ -303,7 +303,7 @@ export async function boot() {
     connect: () => toggleConnect(false),
     selectConnection: async (id) => { await onConnectionAction(id, 'connect'); if (!currentConnected()) throw new Error('连接未成功，请检查连接配置') },
     switchDatabase,
-    resetLayout: () => { rt.ui.applySidebarCollapsed(false); rt.dom.app?.style.setProperty('--side-w', '272px'); rt.dom.rightPanel.style.width = '280px'; rt.dom.bottom.style.height = '300px'; state.ui.bottomHidden = false; setUiPref('bottomHidden', false); setUiPref('bottomRatio', null); rt.ui.applyBottomVisibility() }
+    resetLayout: () => { rt.ui.applySidebarCollapsed(false); rt.dom.app?.style.setProperty('--side-w', '236px'); rt.dom.rightPanel.style.width = '280px'; rt.dom.bottom.style.height = '300px'; state.ui.bottomHidden = false; setUiPref('bottomHidden', false); setUiPref('bottomRatio', null); rt.ui.applyBottomVisibility() }
   })
   await rt.workbench.initialize()
   if (rt.workbench.mode === 'shell' && state.ui.rightOpen && ['ai', 'library'].includes(rt.rightMode)) {
@@ -323,7 +323,7 @@ export async function boot() {
     rt.dom.bottom.style.height = `${Math.round(Math.max(120, Math.min(available * 0.78, available * state.ui.bottomRatio)))}px`
   } else if (state.ui.bottomHeight) rt.dom.bottom.style.height = `${state.ui.bottomHeight}px`
   // 侧栏宽度走 --side-w（网格列读它），不直接写 style.width，见 applySidebarCollapsed
-  rt.dom.app?.style.setProperty('--side-w', `${state.ui.leftWidth || 272}px`)
+  rt.dom.app?.style.setProperty('--side-w', `${state.ui.leftWidth || 236}px`)
 
   rt.ui.renderAll()
   rt.side.render()

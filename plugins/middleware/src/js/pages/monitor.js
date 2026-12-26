@@ -1,35 +1,11 @@
 /** 监控页：30s 轮询 overview（自动刷新默认关，用户开了才跑），指标卡从 metricsSpec 描述符渲染并带流体折线（最近 12 个采样）；采样存 api.session；quick 模式禁自动轮询 */
-import { fmt, chip, el, emptyState, escapeHtml, simpleGrid, fmtMetricValue, overviewNotes } from '@mw/components.js'
+import { chip, el, emptyState, escapeHtml, simpleGrid, overviewNotes } from '@mw/components.js'
 import { brokerHealth, createMetricCharts } from '@mw/metricCharts.js'
 import { metricsSpecOf } from '@mw/kinds.js'
+import { metricCard, metricSpecs } from '@mw/components/metrics.js'
 
 const POLL_MS = 30_000
 const MAX_SAMPLES = 12
-/* 描述符未覆盖的动态键（EMQX $SYS）回落猜单位 */
-const BYTES_KEYS = /(bytes|size|disk|storage)/i
-const MS_KEYS = /(latency|duration|ms\b|time)/i
-
-function labelOf(specEntry, key) {
-  if (specEntry?.label) return specEntry.label
-  const pretty = String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-  return pretty.charAt(0).toUpperCase() + pretty.slice(1)
-}
-function fmtMetric(specMap, key, value) {
-  const spec = specMap.get(key)
-  if (value == null || value === '') return '—'
-  if (spec) return fmtMetricValue(spec, value)
-  // 兜底：动态键猜单位
-  if (typeof value === 'boolean') return value ? '是' : '否'
-  if (typeof value === 'string') return escapeHtml(value)
-  const n = Number(value)
-  if (!Number.isFinite(n)) return escapeHtml(String(value ?? '—'))
-  if (BYTES_KEYS.test(key) && !/rate/i.test(key)) return fmt.bytes(n)
-  if (MS_KEYS.test(key)) return fmt.ms(n)
-  return fmt.compact(n)
-}
-
-/* 模块级实例清理句柄：路由 destroy() 时回调（清 interval） */
-
 export default {
   id: 'monitor',
   render(root, ctx) {
@@ -157,29 +133,17 @@ export default {
       const metrics = ov?.metrics && typeof ov.metrics === 'object' ? ov.metrics : {}
       // 指标描述：运行时 metricSpecs 优先（EMQX 探测后），缺省用 kinds 描述符 metricsSpec
       const specList = ov?.metricSpecs?.length ? ov.metricSpecs : (metricsSpecOf(conn?.kind) ?? [])
-      const specMap = new Map(specList.map(s => [s.key, s]))
-      const entries = specList.length
-        // 描述符有声明：按声明顺序渲染（未出现在 metrics 的跳过）
-        ? specList.map(s => [s.key, metrics[s.key]]).filter(([, v]) => v !== undefined)
-        : Object.entries(metrics)
-      // 仅在当前没有数据时回显本页历史，切换图表只重新绘制采样。
-      if (!entries.length) {
-        for (const [key, values] of Object.entries(series)) {
-          if (values.length) entries.push([key, values.at(-1)])
-        }
-      }
-      if (entries.length) {
+      // 切换标签时，可从当前会话最近一次有效采样恢复读数。
+      const values = Object.keys(metrics).length ? metrics : Object.fromEntries(
+        Object.entries(series).filter(([, samples]) => samples.length).map(([key, samples]) => [key, samples.at(-1)])
+      )
+      const specs = metricSpecs(conn?.kind, values, specList)
+      if (specs.size) {
         const grid = el('div', { class: 'metric-grid' })
-        for (const [key, value] of entries) {
-          const spec = specMap.get(key)
-          const warn = spec?.warnThreshold !== undefined && Number(value) > spec.warnThreshold
-          const card = el('div', { class: `metric-card${warn ? ' metric-warn' : ''}` }, [
-            el('div', { class: 'k', title: key }, labelOf(spec, key)),
-            el('div', { class: 'v' }, fmtMetric(specMap, key, value))
-          ])
-          const spark = el('div', { class: 'spark', 'aria-hidden': 'true' })
+        for (const [key, spec] of specs) {
+          const { card, spark } = metricCard(spec, values[key])
+          if (spec.warnThreshold !== undefined && Number(values[key]) > spec.warnThreshold) card.classList.add('metric-warn')
           charts.draw(spark, series[key] ?? [])
-          card.append(spark)
           grid.appendChild(card)
         }
         body.appendChild(grid)

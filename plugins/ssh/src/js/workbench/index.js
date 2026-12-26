@@ -132,7 +132,9 @@ async function boot() {
      用户的显隐偏好记在 ui.rightOpen；quick 小窗放不下并列，改整屏接管。 */
   function paintRight() {
     const local = bridge.activeSession()?.kind === 'local'
-    navigation.setRoom(state.focusOnly || (local && !store.state.profiles.length))
+    const overviewVisible = !nodes.overview.hidden && !state.settingsOpen && state.mode === 'shell'
+    app.classList.toggle('overview-visible', overviewVisible)
+    navigation.setRoom(overviewVisible || state.focusOnly || (local && !store.state.profiles.length))
     layout.paintRight({
       mode: state.mode, view: state.view, rightOpen: state.rightOpen, settingsOpen: state.settingsOpen,
       focusOnly: state.focusOnly, connected: connected(), local, terminalReady: terminalReady()
@@ -188,13 +190,15 @@ async function boot() {
     }
   }
   function setMode(next) {
+    // 宿主仅调整桌面尺寸时也可能重发模式，保留用户固定的服务器总览。
+    const keepOverview = next === 'shell' && state.mode === next && state.view === 'terminal' && !nodes.overview.hidden
     state.mode = next; document.documentElement.dataset.launchMode = state.mode
     bridge.renderLeft()
     bridge.renderRight()
     navigation.setMode(state.mode)
     if (state.mode === 'quick') void host?.ui?.resize?.({ width: 720, height: 420 })
     paintRight()
-    if (!state.settingsOpen) changeView(state.view, false)
+    if (!state.settingsOpen) changeView(keepOverview ? 'overview' : state.view, false)
     if (!terminalReady() && state.mode === 'quick' && !state.settingsOpen && !app.querySelector('#drawer.open')) navigation.revealConnections()
     bridge.mountActiveTerminal()
     requestAnimationFrame(() => bridge.activeSession()?.term?.fit())

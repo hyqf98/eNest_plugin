@@ -1,7 +1,7 @@
 /** 左侧工具栏与连接树的显示和调宽。收起连接树时保留工作区和当前会话。 */
 import { icon, iconFilled } from './icons.js'
 
-export const sidebarWidth = value => Math.max(220, Math.min(360, Number(value) || 272))
+export const sidebarWidth = value => Math.max(208, Math.min(360, Number(value) || 236))
 
 export function createWorkspaceNavigation({ app, bridge, changeView, closeToolView, openSettings, onLayout }) {
   const store = bridge.store, sidebar = app.querySelector('#sidebar'), rail = app.querySelector('#side-rail')
@@ -12,7 +12,7 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
   let width = sidebarWidth(store.state.ui.sidebarWidth)
   rail.setAttribute('role', 'navigation'); rail.setAttribute('aria-label', 'SSH 工作区导航')
   const railButton = ([id, label, glyph = id]) =>
-    `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${iconFilled(glyph)}</button>`
+    `<button type="button" class="rail-btn" data-navigation="${id}" aria-label="${label}" data-tip="${label}">${iconFilled(glyph)}<span class="rail-name">${label}</span></button>`
   const primary = [
     ['overview', '服务器总览', 'home'], ['connections', '连接', 'server'], ['terminal', '终端'],
     ['files', '文件'], ['resources', '资源'], ['library', '命令库', 'snippets'], ['ai', 'AI 助手', 'sparkles']
@@ -31,14 +31,14 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
   historyButton.setAttribute('aria-controls', 'drawer')
   const connectionButton = rail.querySelector('[data-navigation="connections"]')
   connectionButton.setAttribute('aria-controls', 'side-body')
-  const resize = document.createElement('div'); resize.className = 'wb-sidebar-resize'; resize.tabIndex = 0; resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', '连接面板宽度'); resize.setAttribute('aria-orientation', 'vertical'); resize.setAttribute('aria-valuemin', '220'); resize.setAttribute('aria-valuemax', '360'); sidebar.append(resize)
+  const resize = document.createElement('div'); resize.className = 'wb-sidebar-resize'; resize.tabIndex = 0; resize.setAttribute('role', 'separator'); resize.setAttribute('aria-label', '连接面板宽度'); resize.setAttribute('aria-orientation', 'vertical'); resize.setAttribute('aria-valuemin', '208'); resize.setAttribute('aria-valuemax', '360'); sidebar.append(resize)
   const scrim = document.createElement('button'); scrim.className = 'wb-navigation-scrim'; scrim.setAttribute('aria-label', '关闭连接面板'); scrim.hidden = true; app.append(scrim)
   const compact = () => mode === 'quick' || roomLimited || narrowQuery.matches
   const collectionOpen = () => drawer.classList.contains('open')
   function unavailable(target) {
     const session = bridge.activeSession(), live = session?.status === 'connected' && session.sessionId
     if (target === 'terminal' && !session) return '请先打开终端'
-    if (target === 'files' && !live) return '请先打开本机终端或连接 SSH 服务器'
+    if (target === 'files' && !live) return bridge.canOpenLocal() ? '请先打开本机终端或连接 SSH 服务器' : '请先连接 SSH 服务器'
     if (target === 'resources' && (!live || session.kind === 'local')) return '资源监控仅适用于已连接的 SSH 服务器'
     return ''
   }
@@ -165,13 +165,13 @@ export function createWorkspaceNavigation({ app, bridge, changeView, closeToolVi
     connectionButton.setAttribute('aria-controls', `side-body ${connectionButton.getAttribute('aria-controls')}`)
   }
   scrim.onclick = () => closeConnections()
-  resize.ondblclick = () => setWidth(272)
+  resize.ondblclick = () => setWidth(236)
   function setWidth(value, persist = true) { width = sidebarWidth(value); layout(); if (persist) store.setUi({ sidebarWidth: width }) }
   resize.onpointerdown = event => { if (event.button !== 0) return; event.preventDefault(); drag = { pointerId: event.pointerId, x: event.clientX, width }; resize.setPointerCapture(event.pointerId); app.classList.add('resizing-sidebar') }
   resize.onpointermove = event => { if (drag?.pointerId === event.pointerId) setWidth(drag.width + event.clientX - drag.x, false) }
   function stopResize(cancel = false) { if (!drag) return; const before = drag; drag = null; if (cancel) setWidth(before.width, false); else store.setUi({ sidebarWidth: width }); if (resize.hasPointerCapture(before.pointerId)) resize.releasePointerCapture(before.pointerId); app.classList.remove('resizing-sidebar') }
   resize.onpointerup = () => stopResize(); resize.onpointercancel = () => stopResize(true); resize.onlostpointercapture = () => stopResize()
-  resize.onkeydown = event => { const value = { ArrowLeft: width - 10, ArrowRight: width + 10, Home: 220, End: 360 }[event.key]; if (value !== undefined) { event.preventDefault(); setWidth(value) } }
+  resize.onkeydown = event => { const value = { ArrowLeft: width - 10, ArrowRight: width + 10, Home: 208, End: 360 }[event.key]; if (value !== undefined) { event.preventDefault(); setWidth(value) } }
   function onKey(event) {
     if (event.target.closest?.('.ssh-inline-draft,.xterm') && (bridge.completionVisible?.() || bridge.activeSession()?.draft?.active)) return
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('#ctx-menu.show,.pk-flyout:not([hidden]),.modal-root.show,dialog[open]') || event.target.closest?.('[role="menu"],[role="listbox"],[aria-expanded="true"][aria-haspopup="listbox"]')) return

@@ -20,7 +20,8 @@ export function createMetricCharts() {
     controls.append(button)
   }
   function draw(node, values) {
-    const html = type === 'line' ? sparkline(values) : sampleBars(values)
+    // 单个采样值没有趋势，释放卡片宽度给读数与单位。
+    const html = values.length < 2 ? '' : type === 'line' ? sparkline(values) : sampleBars(values)
     node.hidden = !html
     node.innerHTML = html
     if (!html) {

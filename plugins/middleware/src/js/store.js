@@ -32,7 +32,7 @@ const state = {
   /** 当前激活 Tab 的连接 id | null */
   activeTab: null,
   ui: {
-    treeWidth: 240,
+    treeWidth: 220,
     paper: 'glass',
     collapsedGroups: [],
     lastPage: {} // { connId: pageId }
@@ -258,7 +258,7 @@ export async function load() {
     .filter(c => c && c.id && typeof c.kind === 'string')
     .slice(0, LIMITS.connections)
   state.ui = {
-    treeWidth: 240,
+    treeWidth: 220,
     paper: 'glass',
     collapsedGroups: [],
     lastPage: {},

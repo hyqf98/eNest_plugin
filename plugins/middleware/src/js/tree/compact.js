@@ -16,7 +16,7 @@ export { isSettingsActive, updateNavigation, closeNavigation }
 export function focusConnectionNavigation(search = false) {
   if (isSettingsActive()) return
   const toggle = document.getElementById('nav-toggle')
-  if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
+  if (!toggle.hidden && toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
   const tree = document.getElementById('tree')
   const input = tree.querySelector('#connection-search')
   if (input && (search || !tree.querySelector('[data-connection-group]'))) {
@@ -59,7 +59,7 @@ export function initializeNavigation(mode) {
       { key: 'new', label: '新建连接' }
     ]
   }, {
-    enabled: () => !isSettingsActive() && kindList().length > 0 && (isCompact() ? !nav.drawerOpen : !!store.ui.navigationCollapsed),
+    enabled: () => !isSettingsActive() && kindList().length > 0 && toggle.getAttribute('aria-expanded') === 'false',
     handleClick: false,
     side: 'right', delay: 120, hideDelay: 300, ariaLabel: '收起连接导航快捷入口',
     onPick: key => {
@@ -83,7 +83,14 @@ export function initializeNavigation(mode) {
       updateNavigation()
     }
   }
-  const onConnections = () => selectNavigation(connectionsButton, isSettingsActive(), showConnections)
+  const onConnections = () => {
+    if (document.querySelector('.mw-connection-home')) {
+      const target = document.querySelector('#workspace-empty #connection-search') || document.querySelector('#workspace-empty button')
+      target?.focus()
+      return
+    }
+    selectNavigation(connectionsButton, isSettingsActive(), showConnections)
+  }
   const onSettings = () => selectNavigation(settingsButton, !isSettingsActive(), openSettings)
   const onToggle = () => {
     flyout.hide()
@@ -97,12 +104,12 @@ export function initializeNavigation(mode) {
     }
   }
   const onRailKey = event => {
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     const buttons = [...rail.querySelectorAll('button:not([hidden])')]
     const current = buttons.indexOf(event.target)
     if (current < 0) return
     event.preventDefault()
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 1) + buttons.length) % buttons.length
     buttons[index]?.focus()
   }
   const onCategory = event => {

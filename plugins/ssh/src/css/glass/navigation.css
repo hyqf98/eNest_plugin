@@ -32,7 +32,7 @@
 .app[data-workbench][data-compact-navigation=false] .sidebar[data-collapsed="1"] > .side-body { display: none; }
 :root:not([data-launch-mode="quick"]) .app[data-workbench][data-compact-navigation=true] .sidebar > .side-body {
   left: calc(var(--ssh-rail) + var(--wb-frame-gap, 8px));
-  width: min(max(264px, var(--ssh-sidebar-width)), calc(100vw - var(--ssh-rail) - 32px));
+  width: min(max(224px, var(--ssh-sidebar-width)), calc(100vw - var(--ssh-rail) - 32px));
   background: var(--ssh-glass-1);
   box-shadow: var(--ssh-overlay-shadow);
   transition: transform var(--wb-feedback), opacity var(--wb-feedback), visibility var(--wb-feedback);
@@ -247,4 +247,41 @@
   border-radius: var(--ssh-radius-pill);
   font-size: 10px;
   font-weight: var(--ssh-weight-semibold);
+}
+
+/* 服务器总览横向使用整个窗口，连接树沿用现有抽屉控制器。 */
+#app[data-workbench].overview-visible {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#app.overview-visible > #sidebar { grid-area: 1 / 1; display: contents; }
+#app.overview-visible > .main { grid-area: 2 / 1; }
+#app.overview-visible #side-rail {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  height: 46px;
+  padding: 6px 10px;
+  overflow: auto hidden;
+}
+#app.overview-visible #side-rail .rail-divider { width: 1px; height: 20px; }
+#app.overview-visible #side-rail .rail-collapse { display: none; }
+#app.overview-visible > #sidebar > #side-body { position: absolute; inset: 60px auto 8px 8px; background: var(--surface); }
+#app.overview-visible .wb-navigation-scrim { inset: 55px 0 0; }
+#side-rail .rail-name { display: none; }
+@media (min-width: 890px) {
+  #app.overview-visible #side-rail [data-navigation] {
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+  }
+  #app.overview-visible #side-rail .rail-name { display: inline; white-space: nowrap; font-size: 12px; }
+}
+@media (max-height: 440px) {
+  #app.overview-visible #side-rail { height: 38px; padding: 3px 7px; gap: 3px; }
+  #app.overview-visible .session-tabs { min-height: 38px; height: 38px; padding-block: 2px; }
 }

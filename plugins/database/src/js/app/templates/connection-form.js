@@ -12,7 +12,10 @@ export function connectionFormMarkup(c, dialects, locked, { embedded = false, gr
       ${embedded ? '<header class="connection-heading"><h1>' + esc(c.name || '新建连接') + '</h1></header>' : ''}
       <div class="db-connection-form">
         <div class="form-grid">
-          <label>连接名称<input data-k="name" autocomplete="off" value="${value('name')}" aria-required="true"></label>
+          <div class="connection-with-action">
+            <label>连接名称<input placeholder="例如：订单库" data-k="name" autocomplete="off" value="${value('name')}" aria-required="true"></label>
+            <button type="button" class="btn" data-act="suggest-name" title="使用数据库名、主机名或文件名" hidden>自动命名</button>
+          </div>
           <div class="connection-with-action">
             <label>分组<select data-k="groupId" aria-label="分组"><option value="">未分组</option>${groupOptions}</select></label>
             <button type="button" class="btn connection-add-group" data-act="new-group" aria-haspopup="dialog" aria-label="新建分组" title="新建分组">${svgIcon('plus', { size: 16, strokeWidth: 1.7 })}</button>
@@ -23,8 +26,9 @@ export function connectionFormMarkup(c, dialects, locked, { embedded = false, gr
           </div>
           <label data-f="net">数据库<input data-k="database" value="${value('database')}" placeholder="默认数据库"></label>
           <p class="span2 form-driver-help muted" data-description hidden></p>
+          <div class="span2 connection-target" data-f="net"><span data-el="driver-symbol"></span><strong data-el="driver-name"></strong><span data-el="driver-port"></span></div>
           <div class="span2 connection-address" data-f="net">
-            <label>主机<input data-k="host" value="${value('host')}" placeholder="主机名或地址" spellcheck="false"></label>
+            <label>主机<input data-k="host" value="${value('host')}" placeholder="主机名，也可粘贴 主机:端口" spellcheck="false"></label>
             <label>端口<input data-k="port" type="number" min="1" max="65535" value="${value('port')}"></label>
           </div>
           <label data-f="net">用户名<input data-k="username" value="${value('username')}" autocomplete="off" spellcheck="false"></label>

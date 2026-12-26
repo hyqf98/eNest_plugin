@@ -58,8 +58,29 @@ export function createSettings(ctx) {
       if (next === 'library') renderPackLibrary(content,{ library:bridge.library,host,confirm:bridge.confirmDialog,menu:bridge.showContextMenu,copy:bridge.api.copyText })
       if (next === 'terminal') {
         content.innerHTML = `<h2>终端与历史</h2><form class="wb-settings-form"><label>终端字号<input name="fontSize" type="number" min="10" max="28" value="${store.state.ui.fontSize || 13}"></label><label><input type="checkbox" name="selectCopy" ${store.state.ui.selectCopy ? 'checked' : ''}>选中后复制</label><label><input type="checkbox" name="recordHistory" ${store.state.ui.recordHistory ? 'checked' : ''}>记录识别到的命令历史</label><label><input type="checkbox" name="maskHistory" ${store.state.ui.maskHistory ? 'checked' : ''}>历史中的常见密钥字段脱敏</label><label><input type="checkbox" name="openFileCommands" ${store.state.ui.openFileCommands?'checked':''}>在侧栏打开单文件 cat / vim 等命令</label><button class="btn primary" type="submit">保存</button></form><details class="ssh-inline-help"><summary>历史采集与侧栏文件范围</summary><p>历史仅采集识别到的 Bash / Zsh 命令提示符，跳过密码输入和全屏程序。</p><p>侧栏打开仅接管空闲 Bash / Zsh 中的单个字面路径；管道、选项和多文件命令仍在终端执行。也可按 <kbd>${mac?'⌘':'Ctrl'}+Shift+O</kbd> 单次打开。</p></details>`
-        const form=content.querySelector('form')
-        form.onsubmit = event => { event.preventDefault(); store.setUi({ fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))), selectCopy: form.selectCopy.checked, recordHistory: form.recordHistory.checked, maskHistory: form.maskHistory.checked, openFileCommands:form.openFileCommands.checked }, true); for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize); toast('设置已保存') }
+        const form = content.querySelector('form')
+        if (bridge.canOpenLocal()) {
+          const option = document.createElement('label')
+          const input = document.createElement('input')
+          input.type = 'checkbox'
+          input.name = 'openLocalOnStart'
+          input.checked = store.state.ui.openLocalOnStart === true
+          option.append(input, '空工作区启动时打开本机终端')
+          form.prepend(option)
+        }
+        form.onsubmit = event => {
+          event.preventDefault()
+          store.setUi({
+            fontSize: Math.min(28, Math.max(10, Number(form.fontSize.value))),
+            selectCopy: form.selectCopy.checked,
+            recordHistory: form.recordHistory.checked,
+            maskHistory: form.maskHistory.checked,
+            openFileCommands: form.openFileCommands.checked,
+            ...(form.openLocalOnStart ? { openLocalOnStart: form.openLocalOnStart.checked } : {})
+          }, true)
+          for (const session of bridge.sessions.values()) session.term?.setFontSize(store.state.ui.fontSize)
+          toast('设置已保存')
+        }
       }
       if (next === 'shortcuts') {
         content.innerHTML = `<h2>快捷键</h2><details class="ssh-inline-help"><summary>修改方法与常用按键</summary><p>聚焦输入框后按组合键；按 <kbd>Backspace</kbd> 清除。此平台使用 ${mac ? 'Command / Option' : 'Ctrl / Alt'}，系统及终端保留键不可覆盖。</p><p>文件编辑：<kbd>Ctrl / ⌘ + S</kbd> 保存，写入前校验文件版本。</p><p>远端 shell：<kbd>Ctrl+C</kbd> 中断 · <kbd>Ctrl+D</kbd> EOF / 退出 · <kbd>Ctrl+Z</kbd> 挂起 · <kbd>Ctrl+L</kbd> 清屏<br><kbd>Ctrl+A / E</kbd> 行首 / 行尾 · <kbd>Ctrl+U / K</kbd> 删至行首 / 行尾 · <kbd>Ctrl+W</kbd> 删前词 · <kbd>Ctrl+R</kbd> 搜索历史。实际行为由远端 shell 决定。</p></details><div class="wb-shortcut-list">${registry.list().map(command => `<label><span>${esc(command.label)}</span><input readonly data-binding="${command.id}" value="${esc(displaySshShortcut(registry.shortcut(command.id), mac))}" placeholder="未设置"></label>`).join('')}</div><button data-reset>恢复默认快捷键</button>`

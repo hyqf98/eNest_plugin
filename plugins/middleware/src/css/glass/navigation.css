@@ -12,7 +12,7 @@
   padding: 6px;
   background: var(--mw-glass-1);
 }
-#app .mw-rail #nav-connections { margin-block-end: 6px; }
+#app:not(.connection-home) .mw-rail #nav-connections { margin-block-end: 6px; }
 .mw-rail-spacer { flex: 1; }
 #app .mw-rail .wb-toolrail-button {
   color: var(--text-2);

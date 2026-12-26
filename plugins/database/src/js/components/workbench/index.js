@@ -170,7 +170,7 @@ export class DatabaseWorkbench {
       { key: 'home', label: '工作入口' },
       { key: 'connections', label: '连接与对象', hint: `${state.connections.length} 个连接`, checked: ['query', 'object', 'empty'].includes(this.page) },
       { key: 'query', label: '工作标签', disabled: !this.currentQueryTab() },
-      { key: 'newQuery', label: '新建查询', disabled: !state.connections.length },
+      { key: 'newQuery', label: state.connections.length ? '新建查询' : '离线写查询', hint: !state.connections.length ? hint : undefined },
       'sep',
       { key: 'history', label: '文档与历史', checked: false, hint },
       { key: 'resources', label: '资源中心', checked: false, hint }
@@ -226,7 +226,7 @@ export class DatabaseWorkbench {
     }
     if (page) this.navigate(page); await run?.()
   }
-  newConnection(existing) { return this.openShellAnd(null, () => this.ctx.newConnection(existing)) }
+  newConnection(existing, seed) { return this.openShellAnd(null, () => this.ctx.newConnection(existing, seed)) }
   renderTabs() {
     const workspace = getWorkspace(), active = this.page === 'empty' ? null : activeWorkspaceTab()
     const tabs = workspace.tabs.filter(tab => isWorkTab(tab.kind))
@@ -302,7 +302,7 @@ export class DatabaseWorkbench {
   update() {
     this.renderTabs()
     if (['query', 'object'].includes(this.page)) this.renderObjectBar()
-    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && this.welcomeConnections !== state.connections) this.renderEmpty()
+    else if ((this.page === 'empty' || this.page === 'home') && this.pageRoot && (this.welcomeConnections !== state.connections || this.welcomeDrivers !== state.runtime.dialects)) this.renderEmpty()
     this.navigation.update()
     void this.ctx.editor().setSurface(this.mode, this.ctx.isConnected() && this.page === 'query')
   }

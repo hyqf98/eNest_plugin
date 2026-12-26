@@ -61,9 +61,22 @@
   cursor: pointer;
 }
 .sov-hero-actions .wb-icon-action:hover { background: var(--ssh-row-hover); color: var(--text); }
-.sov-summary { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-2); }
-.sov-summary:empty { display: none; }
-.sov-stat { display: inline-flex; align-items: center; gap: 6px; }
+.sov-summary { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-2); }
+.sov-summary:not(:has(button:not([hidden]))), .sov-stat[hidden] { display: none; }
+.sov-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: var(--ssh-glass-2);
+  cursor: pointer;
+}
+.sov-stat:hover { background: var(--ssh-row-hover); }
+.sov-stat[aria-pressed=true] { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); font-weight: 650; }
 .sov-stat strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .sov-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .sov-dot[data-level='warn'] { background: var(--warn); }
@@ -103,7 +116,7 @@
   padding: 12px 14px;
   border: 1px solid var(--ssh-line);
   border-radius: 12px;
-  background: var(--ssh-glass-1);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 7%, transparent), transparent 48%), var(--ssh-glass-1);
   content-visibility: auto;
   contain-intrinsic-size: auto 42px;
   transition: border-color var(--wb-feedback), background-color var(--wb-feedback);
@@ -336,6 +349,14 @@
 .sov-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); flex: none; }
 .sov-chip small { font-size: 11px; font-weight: 500; color: var(--text-3); margin-left: 2px; }
 
+/* 矮窗把状态筛选留在单独一行，列表滚动时仍可直接切换。 */
+@media (max-height: 440px) {
+  .sov .sov-hero { padding-block: 6px; gap: 5px 8px; }
+  .sov-summary { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .sov-stat { flex: none; min-height: 26px; padding: 3px 8px; }
+  .sov .sov-recent { padding-block: 4px; }
+  .sov .sov-card { gap: 8px; }
+}
 @container sov (max-width: 680px) {
   .sov-card-head { flex-wrap: wrap; }
   .sov-note { order: 1; flex-basis: 100%; max-width: none; }
@@ -366,4 +387,55 @@
   .sov-rings { --diameter: 22cqi; }
   .sov-foot dd { font-size: 12px; }
   .sov-actions { flex-wrap: wrap; }
+}
+
+/* 每张卡片按自身宽度布局。横向大屏同时显示多台主机，实时读数始终紧邻主机名。 */
+.sov { background: linear-gradient(145deg, color-mix(in srgb, var(--ssh-brand) 6%, transparent), transparent 56%); }
+.sov-hero { padding: clamp(12px, 2.6cqi, 30px); gap: 18px; }
+.sov-hero h2 { font-size: clamp(18px, 2.3cqi, 26px); }
+.sov-hero-actions .sov-search { width: clamp(132px, 20cqi, 232px); height: 32px; }
+.sov-hero-actions .sov-search[hidden] { display: none; }
+.sov-scroller { padding-inline: clamp(12px, 2.6cqi, 30px); }
+.sov-list { grid-template-columns: repeat(auto-fill, minmax(min(448px, 100%), 1fr)); gap: 14px; align-items: start; }
+.sov-card { container: server-card / inline-size; min-height: 116px; padding: 16px; border-radius: 16px; }
+.sov-card-head { flex-wrap: wrap; }
+.sov-card .sov-identity { min-width: min(140px, 60%); }
+.sov-card .sov-note { order: 1; flex: 1 1 125px; max-width: none; }
+.sov-card:not(.is-live) .sov-card-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.sov-card:not(.is-live) .sov-card-head .sov-identity { min-width: 0; }
+.sov-card:not(.is-live) .sov-note { grid-area: 2 / 1 / 3 / 3; }
+.sov-card:not(.is-live) .sov-actions { grid-area: 2 / 3; }
+.sov-card .sov-actions { order: 2; margin-left: auto; flex-wrap: wrap; }
+.sov-quick-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.sov-scroller:has(.sov-empty:not([hidden])) { flex: 1; display: grid; align-content: start; }
+.sov-empty:not([hidden]) { padding: 26px; border-radius: 16px; background: var(--ssh-glass-2); }
+@container server-card (max-width: 540px) {
+  .sov-card .sov-ring { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; }
+  .sov-card .sov-ring svg, .sov-card .sov-ring-value { grid-area: 1 / 1; }
+  .sov-card .sov-ring-detail { max-width: 100%; text-align: center; white-space: normal; }
+  .sov-card .sov-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 440px) {
+  .sov .sov-hero { gap: 5px; padding: 6px 10px; }
+  .sov .sov-hero h2 { font-size: 15px; }
+  .sov .sov-card { min-height: 0; padding: 9px; }
+}
+
+/* 首次使用时，直接在总览中填写服务器地址。地址只预填表单，确认连接仍由用户操作。 */
+.sov-scroller:has(.sov-address:not([hidden])) { align-content: safe center; }
+.sov-empty:has(.sov-address:not([hidden])) {
+  width: min(680px, 100%);
+  margin-inline: auto;
+  padding: clamp(16px, 6cqi, 52px);
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent) 14%, transparent), transparent 84%), var(--ssh-glass-2);
+}
+.sov-empty .pk-empty-title { font-size: clamp(16px, 3cqi, 28px); letter-spacing: -.025em; }
+.sov-address:not([hidden]) { width: 100%; display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.sov-address input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 9px; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.sov-address input:focus { outline: 2px solid var(--accent); }
+.sov-address .sov-btn, .sov-address input { height: 40px; }
+@container (width < 500px) {
+  .sov-empty:has(.sov-address:not([hidden])) { padding: 10px; }
+  .sov-address:not([hidden]) { flex-wrap: wrap; margin-block: 3px; }
+  .sov-address .sov-btn, .sov-address input { height: 32px; }
 }

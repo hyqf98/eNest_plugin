@@ -9,6 +9,7 @@ export class NavigationMotion {
     this.context = root.querySelector('#context-shell')
     this.main = root.querySelector('.mid-col')
     this.onCollapse = onCollapse
+    this.temporarySidebarOpen = false
     this.opened = false
     this.scrim = document.createElement('button')
     this.scrim.type = 'button'
@@ -18,10 +19,10 @@ export class NavigationMotion {
     root.querySelector('.workspace').append(this.scrim)
     this.scrim.onclick = () => this.close()
     this.toggle.onclick = this.headerToggle.onclick = () => this.toggleContext()
-    this.handle.tabIndex = 0; this.handle.setAttribute('role', 'separator'); this.handle.setAttribute('aria-label', '调整连接面板宽度'); this.handle.setAttribute('aria-orientation', 'vertical'); this.handle.setAttribute('aria-valuemin', '220'); this.handle.setAttribute('aria-valuemax', '360')
+    this.handle.tabIndex = 0; this.handle.setAttribute('role', 'separator'); this.handle.setAttribute('aria-label', '调整连接面板宽度'); this.handle.setAttribute('aria-orientation', 'vertical'); this.handle.setAttribute('aria-valuemin', '196'); this.handle.setAttribute('aria-valuemax', '360')
     this.handle.addEventListener('pointerdown', (event) => {
       if (this.isCompact()) return
-      event.preventDefault(); this.handle.setPointerCapture(event.pointerId); this.drag = { x: event.clientX, width: this.width }; this.root.classList.add('is-resizing')
+      event.preventDefault(); this.handle.setPointerCapture(event.pointerId); this.drag = { x: event.clientX, width: this.context.getBoundingClientRect().width }; this.root.classList.add('is-resizing')
     })
     this.handle.addEventListener('pointermove', (event) => { if (this.drag) this.setWidth(this.drag.width + event.clientX - this.drag.x, false) })
     const release = () => { if (!this.drag) return; this.drag = null; this.root.classList.remove('is-resizing'); setUiPref('leftWidth', this.width) }
@@ -30,23 +31,23 @@ export class NavigationMotion {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       const step = Math.max(10, Math.round(window.innerWidth * 0.03))
-      this.setWidth(event.key === 'Home' ? 220 : event.key === 'End' ? 360 : this.width + (event.key === 'ArrowRight' ? step : -step))
+      this.setWidth(event.key === 'Home' ? 196 : event.key === 'End' ? 360 : this.width + (event.key === 'ArrowRight' ? step : -step))
     })
-    this.handle.addEventListener('dblclick', () => this.setWidth(272))
+    this.handle.addEventListener('dblclick', () => this.setWidth(236))
     this.flyouts = []
     if (items && window.PluginKit?.hoverFlyout) {
       const bindFlyout = (anchor, enabled) => window.PluginKit.hoverFlyout(anchor, items, {
         enabled, handleClick: false, onPick, side: 'right', delay: 120, hideDelay: 300, ariaLabel: '数据库工作区导航'
       })
       this.flyouts.push(bindFlyout(this.side, () => !this.isCompact() && !!state.ui.sidebarCollapsed))
-      this.flyouts.push(bindFlyout(this.toggle, () => this.isCompact() ? !this.opened : !!state.ui.sidebarCollapsed))
+      this.flyouts.push(bindFlyout(this.toggle, () => this.isCompact() ? !this.opened : !this.expanded))
     }
     this.onResize = () => this.update(); window.addEventListener('resize', this.onResize); this.update()
   }
   isCompact() { return this.root.dataset.surface === 'quick' || window.innerWidth < 760 }
   isOpen() { return this.isCompact() && this.opened }
   setWidth(value, persist = true) {
-    this.width = Math.round(Math.max(220, Math.min(360, value || 272)))
+    this.width = Math.round(Math.max(196, Math.min(360, value || 236)))
     this.root.style.setProperty('--side-w', this.width + 'px')
     this.handle.setAttribute('aria-valuenow', this.width)
     if (persist) setUiPref('leftWidth', this.width)
@@ -56,8 +57,15 @@ export class NavigationMotion {
     this.onCollapse?.(value)
     this.update()
   }
+  usesTemporarySidebar() {
+    const page = this.root.dataset.page
+    return page === 'empty' || page === 'home' || (!state.connections.length && (page === 'query' || page === 'connection'))
+  }
   toggleContext() {
-    if (!this.isCompact()) this.collapse(!state.ui.sidebarCollapsed)
+    if (!this.isCompact() && this.usesTemporarySidebar()) {
+      this.temporarySidebarOpen = !this.expanded
+      this.update()
+    } else if (!this.isCompact()) this.collapse(!state.ui.sidebarCollapsed)
     else if (this.opened) this.close()
     else this.open()
   }
@@ -65,7 +73,11 @@ export class NavigationMotion {
     if (!this.drag) this.setWidth(state.ui.leftWidth, false)
     const compact = this.isCompact()
     if (!compact || this.root.dataset.surface === 'quick') this.opened = false
-    const expanded = compact ? this.opened : !state.ui.sidebarCollapsed
+    // 入口页、首个连接草稿和离线查询按需展开对象树，不覆盖有连接时的折叠偏好。
+    const temporary = this.usesTemporarySidebar()
+    if (!temporary) this.temporarySidebarOpen = false
+    const desktopOpen = temporary ? this.temporarySidebarOpen : !state.ui.sidebarCollapsed
+    const expanded = compact ? this.opened : desktopOpen
     if (compact === this.compact && expanded === this.expanded) return
     this.hideFlyouts()
     this.compact = compact
@@ -92,7 +104,10 @@ export class NavigationMotion {
     this.hideFlyouts()
     if (this.root.dataset.surface === 'quick') return
     if (!this.isCompact()) {
-      if (state.ui.sidebarCollapsed) this.collapse(false)
+      if (this.usesTemporarySidebar()) {
+        this.temporarySidebarOpen = true
+        this.update()
+      } else if (state.ui.sidebarCollapsed) this.collapse(false)
     } else if (!this.opened) {
       this.returnFocus = document.activeElement
       this.opened = true

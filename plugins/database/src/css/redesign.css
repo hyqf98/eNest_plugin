@@ -135,7 +135,7 @@ button { border: 0; }
 #app > .workspace {
   position: relative;
   height: 100%;
-  --side-w-clamped: clamp(220px, var(--side-w, 272px), max(220px, 28vw));
+  --side-w-clamped: clamp(196px, var(--side-w, 236px), max(196px, 26vw));
   grid-template-columns: var(--wb-toolrail-width) var(--side-w-clamped) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) max(32px, calc(var(--db-type-unit) * 2.55));
   grid-auto-columns: auto;
@@ -2599,3 +2599,41 @@ html[data-scheme='dark'] .ide-side .nav-object-icon {
 .db-palette-swatch:focus-visible { outline: 2px solid var(--db-accent); outline-offset: 2px; }
 /* 最近连接的只读标记 */
 .ide-recent-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--text-2, #586276); background: color-mix(in srgb, var(--text) 7%, transparent); vertical-align: 1px; }
+
+/* 桌面入口页横排工具，工作页保留原生可调宽对象树与编辑区。 */
+@media (min-width: 760px) {
+  #app.ide-shell[data-surface=shell]:is([data-page=home], [data-page=empty])[data-nav-collapsed=true] > .workspace {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 46px minmax(0, 1fr) auto;
+    column-gap: 0;
+  }
+  #app.ide-shell[data-surface=shell]:is([data-page=home], [data-page=empty])[data-nav-collapsed=true] > .workspace > .ide-rail.left {
+    grid-area: 1 / 1 / 2 / -1;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    overflow-x: auto;
+  }
+  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav] {
+    width: auto;
+    padding-inline: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) .ide-rail-button[data-shell-nav]::after {
+    content: attr(aria-label);
+    position: static;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > .mid-col { grid-area: 2 / 1; }
+  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > #right-panel { grid-area: 2 / 2; }
+  #app.ide-shell[data-nav-collapsed=true][data-surface=shell]:is([data-page=home], [data-page=empty]) > .workspace > .ide-statusbar { grid-area: 3 / 1 / 4 / -1; }
+}
+@container welcome (max-width: 580px) {
+  .ide-starter .ide-home-action { padding: 5px 8px; min-height: 34px; gap: 5px; }
+  .ide-starter .ide-home-action-icon { width: 17px; height: 17px; }
+}

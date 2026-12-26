@@ -17,7 +17,7 @@ export const state = {
   queryHistory: [],
   completionUsage: {},
   ui: {
-    leftWidth: 272,
+    leftWidth: 236,
     rightWidth: 280,
     rightOpen: false,
     bottomHeight: 300,

@@ -73,10 +73,20 @@
 .app[data-workbench] .wb-settings-layout > nav > button:is(.active, [aria-current="page"]) {
   color: var(--ssh-accent-ink);
   background: var(--ssh-row-selected);
-  box-shadow: inset 2px 0 var(--ssh-brand);
+  box-shadow: none;
   font-weight: var(--ssh-weight-semibold);
 }
 .app[data-workbench] .wb-settings-content { background: transparent; }
+@media (max-width: 760px), (max-height: 380px) {
+  .app[data-workbench] .wb-settings-page > header { padding: 4px 8px; }
+  .app[data-workbench] .wb-settings-page .wb-settings-layout > nav { padding: 4px; border: 0; }
+  .app[data-workbench] .wb-settings-page .wb-settings-layout > nav > button { width: auto; margin: 0; }
+  .app[data-workbench] .wb-settings-content { padding: 8px 10px; }
+}
+@media (max-height: 440px) {
+  .app[data-workbench] .wb-settings-content { --ssh-prefs-gap: 8px; --ssh-prefs-inset: 10px; }
+  .app[data-workbench] .wb-settings-page .wb-settings-content > h2 { font-size: 16px; }
+}
 .app[data-workbench] .wb-settings-content > h2 {
   margin: 0 0 4px;
   color: var(--text);

@@ -17,7 +17,7 @@
   color: var(--text);
   background: var(--wb-selection, var(--accent-soft));
   border-color: transparent;
-  box-shadow: inset 0 -2px var(--accent);
+  box-shadow: none;
 }
 :root[data-paper] .app[data-workbench] .session-tab.active::after { content: none; }
 :root[data-paper] .app[data-workbench] .rail-btn.active {

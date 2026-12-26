@@ -24,9 +24,9 @@ export function App() {
         {/* 实心图标按 20×20 视图框绘制，渲染尺寸固定 20。 */}
         <nav id="mw-nav-rail" className="wb-toolrail mw-rail" aria-label="工作台导航">
           <button type="button" id="nav-connections" className="wb-toolrail-button" aria-label="连接" title="连接" aria-controls="tree" aria-current="page" dangerouslySetInnerHTML={{ __html: svgFilled('connections') }} />
-          <button type="button" id="nav-settings" className="wb-toolrail-button" aria-label="设置" title="设置" aria-controls="mw-settings-nav" data-open-settings="" dangerouslySetInnerHTML={{ __html: svgFilled('settings') }} />
           <span className="mw-rail-spacer" aria-hidden="true"></span>
           <button type="button" id="mw-ai-rail" className="wb-toolrail-button mw-rail-ai" aria-label="AI 助手" title="AI 助手" aria-controls="mw-ai-pane" aria-pressed="false" dangerouslySetInnerHTML={{ __html: svgFilled('sparkles') }} />
+          <button type="button" id="nav-settings" className="wb-toolrail-button" aria-label="设置" title="设置" aria-controls="mw-settings-nav" data-open-settings="" dangerouslySetInnerHTML={{ __html: svgFilled('settings') }} />
           <button type="button" id="nav-toggle" className="wb-toolrail-button mw-rail-collapse" aria-label="收起侧栏" title="收起侧栏" aria-controls="mw-nav-panel" dangerouslySetInnerHTML={{ __html: svgFilled('collapse') }} />
         </nav>
         <aside id="mw-side" className="mw-side" aria-label="工作台侧栏">

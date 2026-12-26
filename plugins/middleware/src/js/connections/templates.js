@@ -12,7 +12,7 @@ export function connectionFormTemplate(kinds, fields, c, editing) {
     <div class="form-row">
       <span class="form-label" id="mw-connection-driver">连接类型</span>
       <div class="type-seg" data-el="typeSeg" role="group" aria-labelledby="mw-connection-driver">
-        ${kinds.map(driver => `<button type="button" data-kind="${esc(driver.kind)}" aria-pressed="${c.kind === driver.kind}" title="${esc(driver.label)}${driver.defaultPort ? ` · ${esc(driver.defaultPort)}` : ''}"><span>${esc(driver.label)}</span></button>`).join('')}
+        ${kinds.map(driver => `<button type="button" data-kind="${esc(driver.kind)}" aria-pressed="${c.kind === driver.kind}" title="${esc(driver.label)}${driver.defaultPort ? ` · ${esc(driver.defaultPort)}` : ''}"><span>${esc(driver.label)}</span>${driver.defaultPort ? `<small>${esc(String(driver.defaultPort))}</small>` : ''}</button>`).join('')}
       </div>
     </div>
     <div class="form-cols connection-identity">

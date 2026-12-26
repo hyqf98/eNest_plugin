@@ -18,7 +18,10 @@ export function updateNavigation() {
     nav.drawerOpen = false
     nav.drawerTrigger = null
   }
-  const hidden = compact ? !nav.drawerOpen : !!store.ui.navigationCollapsed
+  const home = !!document.querySelector('.mw-connection-home')
+  app.classList.toggle('connection-home', home)
+  if (home) nav.drawerOpen = false
+  const hidden = home || (compact ? !nav.drawerOpen : !!store.ui.navigationCollapsed)
   app.classList.toggle('settings-active', settings)
   app.classList.toggle('navigation-compact', compact)
   app.classList.toggle('navigation-hidden', hidden)
@@ -42,6 +45,7 @@ export function updateNavigation() {
     button.setAttribute('aria-expanded', String(current && !hidden))
   }
   const toggle = document.getElementById('nav-toggle')
+  toggle.hidden = home
   toggle.setAttribute('aria-expanded', String(!hidden))
   toggle.title = hidden ? '展开侧栏' : '收起侧栏'
   toggle.setAttribute('aria-label', toggle.title)

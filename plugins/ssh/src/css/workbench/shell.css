@@ -14,7 +14,7 @@
 .wb-tool-tabs button,.wb-pane-title button,.wb-file-actions button,.wb-file-path button,.wb-data-table button,.wb-editor-tabs button,.wb-resource-strip button,.wb-table-actions button { border: 1px solid transparent; background: transparent; padding: 6px 9px; border-radius: 5px; font-size: calc(var(--ssh-ui-size) * 0.923077); cursor: pointer; white-space: nowrap; transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .08s ease; }
 .wb-tool-tabs button:hover,.wb-pane-title button:hover,.wb-file-actions button:hover,.wb-file-path button:hover,.wb-data-table button:hover,.wb-editor-tabs button:hover,.wb-table-actions button:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .wb-tool-tabs button:active,.wb-pane-title button:active,.wb-file-actions button:active,.wb-file-path button:active,.wb-data-table button:active,.wb-editor-tabs button:active,.wb-resource-strip button:active,.wb-table-actions button:active { transform: scale(.97); }
-.wb-tool-tabs button.active,.wb-editor-tabs button.active { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+.wb-tool-tabs button.active,.wb-editor-tabs button.active { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); font-weight: 600; box-shadow: none; }
 .wb-open-shell { display: none; }
 /* 纯图标工具条按钮：工具条按钮基类是给文字留的内边距，图标要塞进方盒并居中。
    只调盒模型与图标尺寸，悬停/焦点沿用上面按钮基类的规则。 */

@@ -2,8 +2,7 @@
  * format.js — 数字 / 字节 / 时长 / 日期格式化器与描述符指标格式化
  * 纯函数，无 DOM 依赖。
  */
-import { escapeHtml } from '@enest/plugin-kit/workbench'
-import { placeholder } from './templates.js'
+const compactNumber = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
 
 export const fmt = {
   num(value) {
@@ -14,14 +13,13 @@ export const fmt = {
   compact(value) {
     const n = Number(value)
     if (!Number.isFinite(n)) return '—'
-    if (Math.abs(n) >= 1e8) return (n / 1e8).toFixed(1) + ' 亿'
-    if (Math.abs(n) >= 1e4) return (n / 1e4).toFixed(1) + 'w'
+    if (Math.abs(n) >= 1e4) return compactNumber.format(n)
     return n.toLocaleString('zh-CN')
   },
   bytes(value) {
     const n = Number(value)
     if (!Number.isFinite(n) || n < 0) return '—'
-    if (n < 1024) return n + ' B'
+    if (n < 1024) return Number(n.toFixed(2)) + ' B'
     const units = ['KB', 'MB', 'GB', 'TB']
     let v = n / 1024, i = 0
     while (v >= 1024 && i < units.length - 1) { v /= 1024; i++ }
@@ -46,17 +44,17 @@ export const fmt = {
   }
 }
 
-/** 描述符指标 → 卡片文本（overview/monitor 共用）；spec 缺失时回落 LABELS+智能猜测，保证 EMQX $SYS 动态键仍可显示 */
+/** 指标卡只写入文本节点。系统主题中的数值常由驱动按字符串返回。 */
 export function fmtMetricValue(specEntry, value) {
   const unit = specEntry?.unit
-  if (value === undefined || value === null || value === '') return placeholder()
+  if (value == null || String(value).trim() === '') return '—'
   if (typeof value === 'boolean') return value ? '是' : '否'
-  if (typeof value === 'string') return escapeHtml(value)
+  if (unit === 'text') return String(value)
   const n = Number(value)
-  if (!Number.isFinite(n)) return escapeHtml(String(value))
+  if (!Number.isFinite(n)) return String(value)
   if (unit === 'bytes') return fmt.bytes(n)
   if (unit === 'ms') return fmt.ms(n)
-  if (unit === 'percent') return n < 0 ? placeholder() : `${Math.round(n)}%`
+  if (unit === 'percent') return n < 0 ? '—' : `${Math.round(n)}%`
   if (unit === 'rate') return fmt.compact(n) + '/s'
   return fmt.compact(n)
 }

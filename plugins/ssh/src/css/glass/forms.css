@@ -25,10 +25,20 @@
 #form-root .modal-foot { background: var(--ssh-glass-2); border-radius: 0 0 var(--ssh-radius) var(--ssh-radius); }
 #form-root :is(.field, .field-lbl, .adv-block > summary) { font-size: 12px; }
 #form-root .connection-auth { border: 0; padding: 0; }
+#form-root .connection-address {
+  padding: 12px;
+  border-radius: var(--ssh-radius-sm);
+  background: var(--ssh-row-selected);
+}
+#form-root .host-status { overflow-wrap: anywhere; }
+#form-root .host-status:empty { display: none; }
 #form-root .adv-block > summary::before { margin-right: 6px; }
 #form-root .modal-body { padding: 16px 22px 10px; gap: 10px; }
 #form-root .adv-block + .adv-block { margin-top: -8px; border: 0; }
 @media (max-height: 540px) {
+  #form-root { padding: 8px; }
+  #form-root .connection-address { padding: 8px; }
+  #form-root .host-status { max-height: 3em; }
   #form-root .modal-head { min-height: 36px; }
   #form-root .modal-body { padding-block: 10px 6px; gap: 6px; }
   #form-root .form-grid { row-gap: 7px; }

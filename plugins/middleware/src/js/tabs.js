@@ -388,6 +388,57 @@ function arrangePanels(tasks, active) {
   return shown
 }
 
+function connectionHome(tree) {
+  const issue = driverCatalogIssue()
+  const drivers = kindList()
+  const connections = store.connections.filter(item => descriptorOf(item.kind))
+  const report = error => api.toast(error.message, 'error')
+  const create = kind => import('./connections.js').then(module => module.openConnectionDrawer(null, kind)).catch(report)
+  const market = el('button', {
+    type: 'button', class: drivers.length || issue ? 'btn' : 'btn primary',
+    onclick: () => void showDriverMarket().catch(report)
+  }, '驱动市场')
+  const home = el('section', { id: 'workspace-empty', class: 'mw-connection-home' })
+  const legacy = store.connections.some(item => item.kind === 'redis')
+    ? el('button', { type: 'button', class: 'btn', onclick: () => openSettings('legacy') }, '迁移旧 Redis 连接')
+    : null
+
+  // 首次使用和驱动读取失败时，把说明和可用操作放在同一处。已有连接仍按原协议提示。
+  if (issue || !drivers.length) {
+    const missing = [...new Set(store.connections.filter(item => item.kind !== 'redis').map(item => item.kind))]
+    const title = issue?.title ?? (missing.length ? '已有连接需要启用驱动' : '连接消息服务')
+    const hint = issue?.hint ?? (missing.length ? missing.join(' · ') : '在驱动市场选择消息协议，或导入本地 ZIP 驱动包。')
+    const actions = issue ? [
+      el('button', { type: 'button', class: 'btn primary', onclick: event => {
+        event.currentTarget.disabled = true
+        void refreshDrivers().catch(report)
+      } }, '重试读取'),
+      market
+    ] : [market, el('button', { type: 'button', class: 'btn', onclick: () => openSettings('drivers') }, '管理已安装驱动'), legacy]
+    home.append(el('div', { class: 'mw-start-guide' }, [
+      el('img', { src: './assets/market/icon.svg', alt: '', draggable: 'false' }),
+      el('h1', {}, title),
+      el('p', {}, hint),
+      el('div', { class: 'mw-start-actions' }, actions)
+    ]))
+    return home
+  }
+  home.append(el('div', { class: 'mw-start-heading' }, [
+    el('h1', {}, connections.length ? '消息工作台' : '连接消息服务'),
+    market,
+    el('button', { type: 'button', class: 'btn primary', onclick: () => create() }, '新建连接'),
+  ]))
+  if (connections.length) home.append(tree)
+  const choices = drivers.map(driver => el('button', { type: 'button', onclick: () => create(driver.kind) }, [
+    el('strong', {}, driver.label || driver.kind),
+    el('small', {}, driver.defaultPort ? '端口 ' + driver.defaultPort : '新建连接'),
+    el('span', { 'aria-hidden': 'true' }, '＋'),
+  ]))
+  home.append(el('h2', {}, '按协议新建连接'), el('div', { class: 'mw-start-options' }, choices))
+  if (legacy) home.append(legacy)
+  return home
+}
+
 export function renderAll() {
   closeContextMenu(false)
   const availableTasks = store.tasks.filter(taskAvailable)
@@ -401,33 +452,16 @@ export function renderAll() {
   renderContext(connection, task, subnavDeps)
   // 没有工作标签时，标签条只有空壳：收起它，把整块画布留给空态。
   document.querySelector('.content')?.classList.toggle('is-idle', !availableTasks.length)
+  // 首页复用同一棵连接树，进入任务时交还可调宽的侧栏。搜索、菜单和选中状态均随节点保留。
+  const tree = document.getElementById('tree')
+  if (tree.closest('#workspace-empty')) document.getElementById('mw-nav-panel').prepend(tree)
   document.getElementById('workspace-empty')?.remove()
   if (task?.pageId === 'settings') {
     void mountSettings(task)
   } else if (task && connection) {
     void mountTask(task, connection)
   } else {
-    const issue = driverCatalogIssue()
-    const hasDrivers = !issue && kindList().length > 0
-    const hasConnections = hasDrivers && store.connections.some(item => descriptorOf(item.kind))
-    const action = issue ? el('button', { class: 'btn primary', onclick: async event => {
-      const button = event.currentTarget
-      button.disabled = true
-      button.textContent = '正在读取…'
-      await refreshDrivers().catch(() => {})
-      if (document.activeElement === document.body) document.querySelector('#workspace-empty button')?.focus()
-    } }, '重试读取') : el('button', { class: 'btn primary', onclick: () => {
-      if (!hasDrivers) { openSettings('drivers'); return }
-      const open = hasConnections ? import('./tree.js').then(module => module.focusConnectionNavigation()) : import('./connections.js').then(module => module.openConnectionDrawer())
-      void open.catch(error => api.toast(error.message, 'error'))
-    } }, hasConnections ? '选择连接' : hasDrivers ? '新建连接' : '前往驱动设置')
-    const empty = emptyState(issue?.title ?? (hasConnections ? '未打开连接' : hasDrivers ? '暂无连接' : '暂无可用驱动'), {
-      id: 'workspace-empty',
-      icon: 'connections',
-      hint: issue?.hint ?? (!hasDrivers ? '在「设置 → 驱动」中打开市场，安装并启用驱动后即可创建连接。' : undefined),
-      action
-    })
-    document.getElementById('page-host').append(empty)
+    document.getElementById('page-host').append(connectionHome(tree))
   }
   const shown = arrangePanels(availableTasks, task)
   notifyNavigation()

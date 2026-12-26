@@ -17,6 +17,12 @@ import { MONITOR_INTERVAL_DEFAULT, MONITOR_INTERVAL_MIN, WARN_THRESHOLD, DANGER_
 export function createOverview(ctx) {
   const { bridge, store, host, workspace, nodes, onVisibilityChange, prefs, isDisposed } = ctx
   const overview = nodes.overview, overviewTitle = nodes.overviewTitle
+  let statusFilter = ''
+  const search = overview.querySelector('.sov-search')
+  search.oninput = () => {
+    paintOverview()
+    overview.querySelector('.sov-scroller').scrollTop = 0
+  }
   let trustedHosts = null, overviewShown = false, overviewPinned = false
   const monitorApi = () => host?.ssh?.monitor
 
@@ -58,20 +64,19 @@ export function createOverview(ctx) {
 
   function paintOverview(snapshot) {
     if (!overviewShown || isDisposed()) return
-    const rows = snapshot || overviewData.snapshot()
     const byId = Object.fromEntries(store.state.profiles.map(profile => [profile.id, profile]))
-    if (!rows.length) {
-      const hasProfiles = store.state.profiles.length > 0
-      const title = hasProfiles ? '没有匹配的服务器' : '暂无服务器连接'
-      if (overviewTitle.textContent !== title) overviewTitle.textContent = title
-    }
-    overviewView.render(rows, id => byId[id] || { id }, () => byId)
+    const query = search.value.trim().toLowerCase()
+    search.hidden = !store.state.profiles.length
+    const rows = (snapshot || overviewData.snapshot()).filter(row => {
+      const profile = byId[row.profileId]
+      return !query || [profile?.name, profile?.host, profile?.username, profile?.group].join(' ').toLowerCase().includes(query)
+    })
     const warn = Number(store.state.ui.warnThreshold) || WARN_THRESHOLD
     const alertNames = []
     const counts = { live: 0, manual: 0, failed: 0, stale: 0, off: 0, waiting: 0 }
+    const stateOf = row => Object.hasOwn(counts, row.state) ? row.state : 'waiting'
     for (const row of rows) {
-      const key = Object.hasOwn(counts, row.state) ? row.state : 'waiting'
-      counts[key]++
+      counts[stateOf(row)]++
       if (row.state !== 'live' || !row.sample) continue
       const alert = peakAlert(row.sample, warn)
       if (alert) {
@@ -79,14 +84,34 @@ export function createOverview(ctx) {
         alertNames.push(`${profile?.name || profile?.host || row.profileId} · ${alert}`)
       }
     }
-    const stats = [
-      ['在线', counts.live, ''], ['采集中', counts.waiting, 'off'], ['待登录', counts.manual, 'warn'],
-      ['连接失败', counts.failed, 'danger'], ['已中断', counts.stale, 'warn'], ['已关闭', counts.off, 'off'],
-    ].filter(([, count]) => count > 0).map(([label, count, level]) =>
-      `<span class="sov-stat"><i class="sov-dot" data-level="${level}" aria-hidden="true"></i>${label}<strong>${count}</strong></span>`
-    ).join('')
-    const summary = overview.querySelector('.sov-summary')
-    if (summary.dataset.html !== stats) { summary.innerHTML = stats; summary.dataset.html = stats }
+    // 统计按钮只筛选展示，不触碰监控订阅或正在运行的会话。
+    const shown = statusFilter ? rows.filter(row => stateOf(row) === statusFilter) : rows
+    if (!shown.length) {
+      const empty = !store.state.profiles.length
+      overviewTitle.textContent = empty ? '连接到服务器' : statusFilter ? '这个状态下暂无服务器' : '没有匹配的服务器'
+      overview.querySelector('.sov-address').hidden = !empty
+    }
+    if (!shown.length && !overview.querySelector('.sov-quick-actions')) {
+      const actions = document.createElement('div')
+      actions.className = 'sov-quick-actions'
+      for (const [name, label] of [['connections', '连接列表'], ['library', '命令库'], ['history', '历史与常用']]) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'sov-btn'
+        button.textContent = label
+        button.onclick = () => bridge.navigate(name)
+        actions.append(button)
+      }
+      overviewTitle.parentElement.append(actions)
+    }
+    overviewView.render(shown, id => byId[id] || { id }, () => byId)
+    for (const button of overview.querySelectorAll('[data-overview-state]')) {
+      const key = button.dataset.overviewState
+      const count = key ? counts[key] : rows.length
+      button.hidden = !count && key !== statusFilter || !key && !rows.length && !statusFilter
+      button.setAttribute('aria-pressed', String(key === statusFilter))
+      button.querySelector('strong').textContent = count
+    }
     const total = overview.querySelector('.sov-hero-total')
     const totalText = `${rows.length} 台`
     if (total.textContent !== totalText) total.textContent = totalText
@@ -146,7 +171,14 @@ export function createOverview(ctx) {
     syncOverviewVisibility()
     if (overviewShown) overviewView.focusFirst()
   }
-  const handleAction = event => overviewView.handleAction(event)
+  function handleAction(event) {
+    const button = event.target.closest('[data-overview-state]')
+    if (!button) return overviewView.handleAction(event)
+    statusFilter = button.dataset.overviewState
+    paintOverview()
+    overview.querySelector('.sov-scroller').scrollTop = 0
+    return true
+  }
   /** Enter 激活聚焦的服务器卡片（按钮/链接上的 Enter 由控件自己处理） */
   function handleKeydown(event) {
     if (event.key !== 'Enter' || isSshCompositionEvent(event) || event.target.closest('[data-act],button')) return

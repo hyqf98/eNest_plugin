@@ -5,7 +5,7 @@
  * 同名基类的后置覆写，必须排在其后、settings.css 之前加载。
  */
 /* Workspace navigation: persistent tool rail, optional connection panel, focused task surface. */
-:root { --ssh-rail: 50px; --ssh-sidebar-width: 272px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
+:root { --ssh-rail: 50px; --ssh-sidebar-width: 236px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
 .app[data-workbench] { --ssh-left-track: calc(var(--ssh-rail) + var(--wb-frame-gap, 8px) + var(--ssh-sidebar-width)); }
 .app[data-workbench]:is(.side-collapsed,[data-compact-navigation=true]) { --ssh-left-track: var(--ssh-rail); }
 :root .app[data-workbench], :root[data-launch-mode=quick] .app[data-workbench] { display: grid; position: relative; grid-template-columns: var(--ssh-left-track) minmax(0,1fr); }
@@ -41,7 +41,7 @@
 .app[data-workbench] .session-tab { min-width: 140px; max-width: 240px; padding: 8px 10px; flex-shrink: 0; gap: 7px; border: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .app[data-workbench] .session-tab:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .app[data-workbench] .session-tab .title { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; }
-.app[data-workbench] .session-tab.active { background: var(--wb-selection, var(--accent-soft)); box-shadow: inset 0 -2px var(--accent); }
+.app[data-workbench] .session-tab.active { background: var(--wb-selection, var(--accent-soft)); box-shadow: none; }
 .app[data-workbench] .workspace { order: 3; }
 .app[data-workbench] .wb-statusbar { order: 5; }
 

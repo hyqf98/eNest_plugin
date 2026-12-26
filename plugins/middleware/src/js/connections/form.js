@@ -31,7 +31,7 @@ function fieldVisible(root, field) {
   return cond.not ? !matches : matches
 }
 
-export function openConnectionDrawer(existing = null) {
+export function openConnectionDrawer(existing = null, preferredKind = null) {
   if (drawerState?.open) return
   const kinds = kindList()
   if (!kinds.length || existing && !descriptorOf(existing.kind)) {
@@ -41,7 +41,7 @@ export function openConnectionDrawer(existing = null) {
   const editing = !!existing
   const c = existing
     ? structuredClone(existing)
-    : { id: store.uid('mwc'), kind: kinds[0].kind, name: '', env: 'dev', readOnly: false, note: '' }
+    : { id: store.uid('mwc'), kind: descriptorOf(preferredKind)?.kind ?? kinds[0].kind, name: '', env: 'dev', readOnly: false, note: '' }
 
   const fields = connectionFieldsOf(c.kind)
 
@@ -79,31 +79,50 @@ export function openConnectionDrawer(existing = null) {
 
   root.querySelector('[data-act=cancel]').addEventListener('click', close)
 
-  // 类型宫格：切换后整组重渲染（各类型已填值暂不跨类型保留，与旧版一致）
+  // 草稿仅保留在当前弹窗中。切换驱动后，凭据需要重新填写。
+  const drafts = new Map()
+  let revision = 0
+  const invalidateTest = () => {
+    revision++
+    setTip('')
+  }
   root.querySelector('[data-el=typeSeg]').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-kind]')
     if (!btn || btn.dataset.kind === c.kind) return
+    const draft = {}
+    for (const field of connectionFieldsOf(c.kind)) {
+      if (field.type === 'password') continue
+      const control = fieldHost.querySelector('[data-fk="' + CSS.escape(field.key) + '"]')
+      if (!control) continue
+      setByPath(draft, field, field.type === 'switch' ? control.classList.contains('on') : control.value)
+    }
+    drafts.set(c.kind, draft)
+    invalidateTest()
     c.kind = btn.dataset.kind
     root.querySelectorAll('[data-el=typeSeg] button').forEach(button => button.setAttribute('aria-pressed', String(button === btn)))
-    fieldHost.innerHTML = renderFieldsHtml(connectionFieldsOf(c.kind), c, editing)
+    const values = drafts.get(c.kind) ?? {}
+    if (existing?.kind === c.kind) {
+      for (const field of connectionFieldsOf(c.kind)) {
+        if (field.type !== 'password') continue
+        const path = field.secretRefPath ?? 'secretRef'
+        setByPath(values, { path }, pathValue(existing, path))
+      }
+    }
+    fieldHost.innerHTML = renderFieldsHtml(connectionFieldsOf(c.kind), values, existing?.kind === c.kind)
     fieldHelp.open = false
-    bindFieldEvents()
+    applyVisibility()
   })
 
-  function bindFieldEvents() {
-    // switch 通用切换 + 条件显隐联动
-    root.querySelectorAll('[data-el=kindFields] .switch').forEach((sw) => {
-      sw.addEventListener('click', () => {
-        sw.classList.toggle('on')
-        sw.setAttribute('aria-checked', sw.classList.contains('on'))
-        applyVisibility()
-      })
-    })
-    applyVisibility()
-  }
+  root.addEventListener('click', event => {
+    const control = event.target.closest('button.switch[data-fk]')
+    if (!control) return
+    control.setAttribute('aria-checked', String(control.classList.toggle('on')))
+    control.dispatchEvent(new Event('change', { bubbles: true }))
+  })
 
   const updateDependentFields = event => {
     const key = event.target.dataset?.fk
+    if (key) invalidateTest()
     if (key && connectionFieldsOf(c.kind).some(field => field.visibleWhen?.field === key)) applyVisibility()
   }
   root.addEventListener('input', updateDependentFields)
@@ -122,7 +141,7 @@ export function openConnectionDrawer(existing = null) {
     helpList.replaceChildren(...notes.map(note => el('li', {}, note)))
   }
 
-  bindFieldEvents()
+  applyVisibility()
 
   /** 从表单读取连接对象（不含明文密码；密码单独处理） */
   function readForm() {
@@ -135,7 +154,7 @@ export function openConnectionDrawer(existing = null) {
       env: root.querySelector('[data-fk=env]')?.value || 'dev',
       readOnly: root.querySelector('[data-fk=readOnly]')?.classList.contains('on') ?? false,
       note: val('note'),
-      secretRef: c.secretRef
+      secretRef: existing?.kind === kind ? c.secretRef : undefined
     }
     for (const field of connectionFieldsOf(kind)) {
       if (!fieldVisible(root, field)) continue
@@ -153,7 +172,7 @@ export function openConnectionDrawer(existing = null) {
       }
     }
     for (const field of connectionFieldsOf(kind)) {
-      if (field.type === 'password' && field.secretRefPath) {
+      if (existing?.kind === kind && field.type === 'password' && field.secretRefPath) {
         const ref = pathValue(c, field.secretRefPath)
         if (typeof ref === 'string') setByPath(conn, { path: field.secretRefPath }, ref)
       }
@@ -204,6 +223,7 @@ export function openConnectionDrawer(existing = null) {
   }
 
   root.querySelector('[data-act=test]').addEventListener('click', async (e) => {
+    const request = revision
     const btn = e.currentTarget
     btn.disabled = true
     const old = btn.textContent
@@ -213,14 +233,15 @@ export function openConnectionDrawer(existing = null) {
       const conn = readForm()
       validate(conn)
       const res = await api.testConnection(applyTemporaryCredentials(api.toMwConfig(conn)))
+      if (request !== revision || !root.open) return
       const detail = [res?.message, res?.latencyMs ? `${res.latencyMs}ms` : null].filter(Boolean).join(' · ')
       if (res?.ok === true) {
-        setTip(`✅ 连接成功${detail ? ' · ' + detail : ''}`, 'ok')
+        setTip(`连接成功${detail ? ' · ' + detail : ''}`, 'ok')
       } else {
-        setTip(`❌ 连接失败：${res?.message || '未知原因'}`, 'err')
+        setTip(`连接失败：${res?.message || '未知原因'}`, 'err')
       }
     } catch (err) {
-      setTip(`❌ ${err?.message || err}`, 'err')
+      if (request === revision && root.open) setTip(err?.message || String(err), 'err')
     } finally {
       btn.disabled = false
       btn.textContent = old
@@ -228,6 +249,7 @@ export function openConnectionDrawer(existing = null) {
   })
 
   root.querySelector('[data-act=save]').addEventListener('click', async (e) => {
+    invalidateTest()
     const btn = e.currentTarget
     btn.disabled = true
     try {
@@ -241,7 +263,7 @@ export function openConnectionDrawer(existing = null) {
       await openConnTab(conn.id)
       void api.toast(`连接「${conn.name}」已保存`, 'success')
     } catch (err) {
-      setTip(`❌ ${err?.message || err}`, 'err')
+      setTip(err?.message || String(err), 'err')
       btn.disabled = false
     }
   })

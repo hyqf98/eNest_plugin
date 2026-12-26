@@ -74,7 +74,7 @@
 /* 右侧抽屉沿用对话框材质。 */
 :root .wb-dialog.drawer {
   inset: 10px 10px 10px auto;
-  inline-size: min(430px, calc(100vw - 20px));
+  inline-size: min(504px, calc(100vw - 20px));
   block-size: calc(100dvh - 20px);
   max-block-size: calc(100dvh - 20px);
   padding: 0;
@@ -86,7 +86,13 @@
   from { opacity: 0; transform: translateX(16px); }
   to   { opacity: 1; transform: none; }
 }
-.wb-dialog.drawer .wb-dialog-body { flex: 1; min-block-size: 0; padding: 12px 18px 14px; }
+.wb-dialog.drawer .wb-dialog-body { flex: 1; min-block-size: 0; padding: 12px 18px 14px; overflow: auto; }
+@media (max-height: 440px) {
+  :root .wb-dialog.drawer { inset: 6px 6px 6px auto; block-size: calc(100dvh - 12px); max-block-size: calc(100dvh - 12px); }
+  .wb-dialog.drawer .wb-dialog-body { padding: 8px 14px; }
+  .wb-dialog.drawer .form-row { margin-block-end: 6px; }
+  .wb-dialog.drawer .connection-status { max-height: 3em; overflow: auto; }
+}
 .mw-dialog-footer { border-block-start-color: var(--mw-glass-line); background: transparent; }
 /* 表单行：标签与控件间距统一，折叠块箭头与文字基线对齐。 */
 .form-row { margin-block-end: 10px; }
@@ -152,10 +158,12 @@
 }
 .wb-dialog .mw-disclosure-body li { margin-block-end: 2px; }
 /* 驱动类型分段按钮：选中态用强调描边，未选保持轻底。 */
-.type-seg { gap: 6px; }
+.type-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr)); gap: 6px; }
+.type-seg button { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.type-seg small { font: 11px var(--mw-glass-mono); opacity: .8; }
 .type-seg button {
-  min-block-size: 32px;
-  padding: 4px 11px;
+  min-block-size: 36px;
+  padding: 6px 10px;
   border: 1px solid var(--mw-glass-line);
   border-radius: var(--mw-radius-xs);
   background: color-mix(in srgb, var(--surface) 44%, transparent);

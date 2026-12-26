@@ -82,11 +82,11 @@ input, textarea { user-select: text; }
 #workspace-empty .pk-empty-title { font-size: 1.23em; font-weight: 650; }
 #workspace-empty .pk-empty-hint { text-wrap: pretty; }
 #nav-scrim { position: absolute; inset: 0; z-index: 80; background: rgb(10 18 20 / 24%); }
-.navigation-compact #mw-nav-rail { position: relative; z-index: 91; }
+/* 仅在抽屉打开时把工具栏抬到遮罩上方，首页要让出右上角的「在桌面打开」。 */
+.navigation-open #mw-nav-rail { position: relative; z-index: 91; }
 body[data-mode='quick'] { --mw-inset: 3px; --mw-pad: 8px; }
 body[data-mode='quick'] .conn-tabs { padding-inline-end: max(94px, 8em); }
 body[data-mode='quick'] .write { display: none !important; }
-body[data-mode='quick'] #workspace-empty { padding-block-start: 37px; }
 @media (max-width: 719px) { :root { --mw-pad: 8px; } }
 @media (max-height: 420px) {
   .conn-tabs { min-block-size: 34px; padding-block: 2px; }

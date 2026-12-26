@@ -225,12 +225,12 @@ export function initShellController() {
     }
   })
   rail.addEventListener('keydown', (event) => {
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     const buttons = [...rail.querySelectorAll('button')]
     const current = buttons.indexOf(event.target)
     if (current < 0) return
     event.preventDefault()
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + buttons.length) % buttons.length
     buttons[next]?.focus()
   })
   const initial = activeWorkspaceTab()

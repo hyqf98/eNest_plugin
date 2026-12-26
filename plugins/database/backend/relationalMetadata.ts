@@ -56,6 +56,8 @@ export function attachRelationalMetadata(driver: DbDriver, flavor: 'mysql' | 'po
     const references = await driver.execute(h, flavor === 'mysql'
       ? 'SELECT TABLE_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=? AND REFERENCED_TABLE_NAME IS NOT NULL'
       : `SELECT c.relname,a.attname,rc.relname,ra.attname FROM pg_constraint fk JOIN pg_class c ON c.oid=fk.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_class rc ON rc.oid=fk.confrelid CROSS JOIN LATERAL unnest(fk.conkey,fk.confkey) k(attnum,refnum) JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.attnum JOIN pg_attribute ra ON ra.attrelid=rc.oid AND ra.attnum=k.refnum WHERE fk.contype='f' AND n.nspname=$1`, { params: [schema], maxRows: 10000 })
-    return { dialect: driver.dialect, databases: await driver.listDatabases(h), schemas: await driver.listSchemas(h, scope.database), tables: tables.map(table => ({ name: table.name, schema, type: table.type, columns: columns.rows.filter(row => row[0] === table.name).map(row => ({ name: String(row[1]), type: String(row[2]), pk: row[3] === 'PRI' })), fks: references.rows.filter(row => row[0] === table.name).map(row => ({ column: String(row[1]), refTable: String(row[2]), refColumn: String(row[3]) })) })) }
+    // PostgreSQL 的对象树还携带库备注，编辑器补全目录只接受库名。
+    const databases = (await driver.listDatabases(h)).map(entry => typeof entry === 'string' ? entry : entry.name)
+    return { dialect: driver.dialect, databases, schemas: await driver.listSchemas(h, scope.database), tables: tables.map(table => ({ name: table.name, schema, type: table.type, columns: columns.rows.filter(row => row[0] === table.name).map(row => ({ name: String(row[1]), type: String(row[2]), pk: row[3] === 'PRI' })), fks: references.rows.filter(row => row[0] === table.name).map(row => ({ column: String(row[1]), refTable: String(row[2]), refColumn: String(row[3]) })) })) }
   }
 }

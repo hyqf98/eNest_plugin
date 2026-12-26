@@ -15,31 +15,35 @@
   gap: 20px;
 }
 .ide-welcome > * { flex: none; }
-.ide-welcome-empty { margin-block: auto; }
-.ide-home-empty-card {
-  width: min(100%, 380px);
-  margin: auto;
-  text-align: center;
-  padding: 12px;
+/* 首页将对象树让出的宽度用于连接、查询和可用驱动。 */
+.ide-starter {
+  border-radius: 18px;
+  padding: clamp(14px, 2.5cqi, 28px);
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--wb-blue) 16%, transparent), transparent 65%), var(--wb-sidebar);
 }
-.ide-home-empty-icon {
-  display: grid;
-  place-items: center;
-  margin: 0 auto 16px;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: var(--wb-selected);
-  color: var(--wb-blue-ink);
-}
-.ide-home-empty-card p, .ide-home-section-empty {
-  margin: 8px 0 16px;
-  color: var(--text-2);
+.ide-starter h1 { margin: 0 0 16px; font-size: clamp(18px, 2.6cqi, 28px); font-weight: 680; }
+.ide-starter .ide-home-action-grid { display: flex; flex-wrap: wrap; }
+.ide-starter .ide-home-action { min-height: 44px; padding: 7px 13px; gap: 8px; flex-direction: row; }
+.ide-home-drivers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(214px, 100%), 1fr)); gap: 10px; }
+.ide-home-drivers button, .ide-start-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  background: var(--wb-panel);
+  color: var(--text);
+  border-radius: 12px;
+  border: 1px solid var(--db-line);
   font-size: 13px;
-  line-height: 1.65;
+  text-align: start;
+  min-width: 0;
 }
-.ide-home-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.ide-home-empty-actions .btn { min-height: 34px; padding-inline: 14px; }
+.ide-start-link { width: 100%; border: 0; }
+.ide-start-link:hover, .ide-home-drivers button:hover { background: var(--wb-hover); }
+.ide-home-drivers strong { overflow-wrap: anywhere; }
+.ide-home-drivers small { margin-left: auto; font-size: 12px; color: var(--text-2); }
+.ide-home-drivers button > svg, .ide-start-link svg { color: var(--wb-blue-ink); flex: none; }
+.ide-home-section-empty { color: var(--text-2); font-size: 13px; line-height: 1.6; margin: 12px 6px; }
 .ide-home-action-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
@@ -139,9 +143,21 @@
 }
 @container welcome (max-width: 575px) {
   .ide-home-columns { grid-template-columns: minmax(0, 1fr); }
-  .ide-home-action-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr)); }
+  .ide-home-action-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 62px), 1fr)); gap: 5px; }
+  .ide-home-action { padding-inline: 2px; white-space: nowrap; }
+  .ide-home-action-grid:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ide-home-action { font-size: 12px; }
   .ide-welcome-hint { display: none; }
+}
+
+@container welcome (max-width: 320px) {
+  .ide-home-action-grid:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 440px) {
+  .ide-welcome { gap: 12px; }
+  .ide-home-action { min-height: 50px; padding-block: 5px; }
+  .ide-home-action-icon { width: 24px; height: 24px; }
+  .ide-home-drivers { margin-block: 10px; }
 }
 
 /* ───────── 左侧「会话」「驱动」工具窗口内容 ───────── */

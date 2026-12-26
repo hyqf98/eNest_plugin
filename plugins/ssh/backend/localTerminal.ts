@@ -20,7 +20,10 @@ export function localTerminals(context: SshWorkerExtensionContext) {
       if (!(lstatSync(helper).mode & 0o100)) chmodSync(helper, 0o755)
       const account = userInfo(), shell = account.shell || '/bin/zsh', name = basename(shell)
       const env: NodeJS.ProcessEnv = { ...process.env, HOME: account.homedir, USER: account.username, LOGNAME: account.username, SHELL: shell, TERM: 'xterm-256color' }
-      for (const key of Object.keys(env)) if (/^(ENEST_|ELECTRON_|NODE_OPTIONS$|NODE_CHANNEL_FD$)/i.test(key)) delete env[key]
+      // 本机登录终端独立于启动宿主的 npm 脚本。继承 npm_config_prefix 会阻止 nvm 选择 Node 版本。
+      for (const key of Object.keys(env)) {
+        if (/^(ENEST_|ELECTRON_|NODE_OPTIONS$|NODE_CHANNEL_FD$|npm_|INIT_CWD$)/i.test(key)) delete env[key]
+      }
       let startup = ''
       if (name === 'zsh') {
         startup = mkdtempSync(join(tmpdir(), 'enest-ssh-'))

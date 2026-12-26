@@ -31,7 +31,7 @@ export function renderSettings(wb) {
   void wb.bindAiSettings().catch(error => wb.ctx.message(error.message, 'error'))
   void wb.bindCompletionSettings().catch(error => wb.ctx.message(error.message, 'error'))
   wb.pageRoot.querySelector('[data-reset-layout]').onclick = () => {
-    const defaults = { leftWidth: 272, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
+    const defaults = { leftWidth: 236, rightWidth: 280, bottomHeight: 300, bottomRatio: null, bottomHidden: false, rightOpen: false, sidebarCollapsed: false, statusBarVisible: true }
     for (const [key, value] of Object.entries(defaults)) setUiPref(key, value)
     wb.pageRoot.querySelector('[data-pref="statusBarVisible"]').checked = true
     wb.ctx.resetLayout()
