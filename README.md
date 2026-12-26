@@ -100,7 +100,7 @@
 
 | 插件 | 简介 |
 | --- | --- |
-| [<img src="plugins/media-browser/public/assets/market/icon.svg" width="20" alt=""> **媒体浏览**](plugins/media-browser) | 关联多个文件夹，树形浏览图片与视频：相机 RAW（NEF 等）、HEIC、视频缩略图，拖拽整理与批量删除 |
+| [<img src="plugins/media-browser/public/assets/market/icon.svg" width="20" alt=""> **媒体浏览**](plugins/media-browser) | 浏览本地照片和视频，支持相机原片配对、选片对比、智能相册、照片查重和本地搜图 |
 | [<img src="plugins/video-editor/public/assets/market/icon.svg" width="20" alt=""> **视频剪辑**](plugins/video-editor) | 导入视频在时间轴上裁剪、剪开、挪动片段，声音独立成轨，导出 MP4 或 MP3；本机有 ffmpeg 时更快 |
 | [<img src="plugins/comic-house/public/assets/market/icon.svg" width="20" alt=""> **漫画屋**](plugins/comic-house) | 聚合漫画阅读：多源管理、跨源搜索、沉浸式竖向阅读与整部缓存 |
 | [<img src="plugins/novel-house/public/assets/market/icon.svg" width="20" alt=""> **小说屋**](plugins/novel-house) | Legado 书源聚合阅读：多源搜索、舒适排版阅读器、整本缓存 |
