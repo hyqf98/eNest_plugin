@@ -294,17 +294,18 @@ html[data-appearance-layout="glass"] :is(.glass-field, .glass-button-primary) {
   min-height: var(--glass-control-lg, 34px);
 }
 
-html[data-appearance-layout="glass"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea) {
+/* 控件只提供缺省值，允许专用键盘、颜色选择和编辑器独立定高。 */
+:where(html[data-appearance-layout="glass"]) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea) {
   box-sizing: border-box;
-  min-height: var(--glass-control-lg, 34px);
+  min-height: max(1.6em, var(--glass-control-lg, 34px));
 }
 
-html[data-appearance-layout="glass"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+:where(html[data-appearance-layout="glass"]) :where(input, select):not(:where([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])) {
   padding-block: 0;
   padding-inline: 11px;
 }
 
-html[data-appearance-layout="glass"] textarea {
+:where(html[data-appearance-layout="glass"]) textarea {
   padding-block: 8px;
   min-height: 68px;
 }
@@ -327,7 +328,7 @@ html[data-appearance-layout="glass"] :is(.pk-btn-sm, .pk-more-trigger) {
 }
 
 /* 按钮内边距统一：左右 12px，高度由 min-height 决定，不靠 padding 撑 */
-html[data-appearance-layout="glass"] :is(.pk-btn, .glass-button-primary, button.pk-btn) {
+html[data-appearance-layout="glass"] :is(.pk-btn, .glass-button-primary, button.pk-btn):not(.pk-iconbtn) {
   font-size: var(--glass-text-base);
   padding-block: 0;
   padding-inline: var(--glass-space-3);
@@ -355,17 +356,32 @@ html[data-appearance-layout="glass"] .glass-empty-card {
   text-align: center;
 }
 
-/* 顶栏与状态条：固定高度，内容垂直居中。只作用于显式带 glass 类名的元素。 */
+/* 工具条与状态条给大字号和换行留出实际高度。 */
 html[data-appearance-layout="glass"] .glass-toolbar {
-  height: var(--glass-toolbar-h);
-  padding-inline: var(--glass-space-4);
+  min-height: var(--glass-toolbar-h);
+  padding-inline: clamp(8px, 2vw, var(--glass-space-4));
+  align-items: center;
 }
 html[data-appearance-layout="glass"] .glass-statusbar {
-  height: var(--glass-status-h);
+  min-height: var(--glass-status-h);
   padding-inline: var(--glass-space-4);
 }
 
 /* 顶栏内的按钮统一 30px：避免搜索框 34、图标钮 28、文字钮 26 挤在一行高度不齐 */
-html[data-appearance-layout="glass"] :is(header, .glass-toolbar) :is(button, .pk-btn, .pk-iconbtn):not(.glass-field) {
+:where(html[data-appearance-layout="glass"]) :where(header, .glass-toolbar) :where(button, .pk-btn, .pk-iconbtn):not(:where(.glass-field)) {
   min-height: var(--glass-control-md);
+}
+
+@media (max-height: 460px), (max-width: 560px) {
+  html[data-appearance-layout="glass"] {
+    --glass-frame-inset: 6px;
+    --glass-frame-gap: 6px;
+    --glass-toolbar-h: 40px;
+  }
+  html[data-appearance-layout="glass"] :is(.pk-empty-state:only-child, .glass-empty-card) {
+    width: min(380px, calc(100% - 16px));
+    min-block-size: 0;
+    padding: 10px 12px;
+    box-shadow: none;
+  }
 }

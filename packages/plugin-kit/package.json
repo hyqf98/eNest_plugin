@@ -20,6 +20,7 @@
     "./launch-index": "./launch-index.js",
     "./mode-mirror": "./mode-mirror.js",
     "./log": "./log.js",
+    "./activity": "./activity.js",
     "./icons": "./icons.js"
   },
   "dependencies": {

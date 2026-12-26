@@ -25,10 +25,12 @@
   --tool-settings-line: var(--line, var(--border, color-mix(in srgb, CanvasText 15%, Canvas)));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  inline-size: min(540px, calc(100% - 24px));
+  inline-size: min(560px, calc(100% - 24px));
   min-inline-size: 0;
   max-inline-size: none;
   max-block-size: calc(100dvh - 24px);
+  min-block-size: 0;
+  overflow: hidden;
   padding: 0;
   font-family: var(--font, system-ui);
   background: var(--surface, Canvas);
@@ -36,7 +38,7 @@
 }
 .pk-tool-settings .pk-tool-settings-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   min-inline-size: 0;
@@ -71,12 +73,14 @@
 }
 .pk-tool-settings .pk-set-group-title {
   margin: 4px 0 0;
-  color: var(--text-2, CanvasText);
-  font-size: .87em;
+  color: var(--accent, CanvasText);
+  font-size: .94em;
+  letter-spacing: .02em;
 }
 .pk-tool-settings .pk-set-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, 210px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(48%, 224px));
+  align-items: center;
   gap: 5px 14px;
   padding: 8px 0;
   border-color: var(--tool-settings-line);
@@ -90,6 +94,14 @@
 }
 .pk-tool-settings .pk-set-control :is(.pk-select, .pk-select-trigger, .pk-set-slider, .pk-input:not([type="number"])) { inline-size: 100%; }
 .pk-tool-settings .pk-set-control .pk-input:not([type="number"]) { text-align: start; }
+.pk-tool-settings .pk-set-control :is(input.pk-input, .pk-select-trigger) { min-block-size: max(32px, 2em); }
+.pk-tool-settings .pk-set-control .pk-segmented { flex-wrap: wrap; }
+@media (max-height: 440px) {
+  .pk-tool-settings .pk-tool-settings-head { padding-block: 6px; }
+  .pk-tool-settings .pk-tool-settings-body { padding-block: 4px 8px; }
+  .pk-tool-settings .pk-set-row { padding-block: 5px; }
+  .pk-tool-settings .pk-set-group + .pk-set-group { margin-block-start: 4px; padding-block-start: 4px; }
+}
 .pk-tool-settings .pk-tool-settings-status {
   margin: 0;
   padding: 8px var(--tool-settings-gutter);

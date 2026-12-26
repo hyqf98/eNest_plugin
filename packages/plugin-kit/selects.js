@@ -253,6 +253,8 @@ export function createSelectAdapter() {
   }
   function ensureSelect(native, refresh = false) {
     if (!native.parentNode || native.ownerDocument !== document || native.closest('template') || native.hasAttribute('data-pk-native')) return null
+    // Radix 为表单提交生成的隐藏 select 已有可见触发器，再升级会多出一排重复下拉框。
+    if (native.getAttribute('aria-hidden') === 'true' && native.tabIndex === -1) return null
     const existing = selectInstances.get(native)
     if (existing) {
       existing.attached ||= selectAttached(native)

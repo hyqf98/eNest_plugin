@@ -52,6 +52,15 @@ function DriverRow({ driverId, name, origin, badge, ready, version, releaseCount
   </li>
 }
 
+function sourceSummary(source, target) {
+  const counts = source.counts
+  if (!counts) return '尚未读取目录'
+  if (!counts.published) return '来源索引为空，尚未列出驱动包'
+  if (!counts.forTarget) return '此来源未列出' + (target === 'middleware' ? '中间件' : '数据库') + '驱动'
+  if (!counts.compatible) return '此来源的驱动与当前系统或处理器不兼容'
+  return '适用于当前系统的驱动包 ' + counts.compatible + ' 个'
+}
+
 function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSettings }) {
   const [{ state, problem }, setSnapshot] = useState({ state: null, problem: null })
   const loaded = !!state
@@ -160,7 +169,15 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
         if (current && active(scope)) setRefreshError(errorText(error))
         return
       }
-      if (await reconcile(scope) && active(scope)) setRefreshError('')
+      const current = await reconcile(scope)
+      if (!current || !active(scope)) return
+      setRefreshError('')
+      if (!ifStale) {
+        const time = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+        const failed = current.errors.filter(error => current.sources.some(source => source.id.toLowerCase() === catalogFailureSource(error)))
+        const count = new Set(current.catalog.map(item => item.id)).size
+        setMessage(time + ' · 已检查 ' + current.sources.length + ' 个来源，' + (failed.length ? failed.length + ' 个读取失败' : '找到 ' + count + ' 种在线驱动'))
+      }
     } finally {
       scope.refreshing = false
       if (active(scope)) setRefreshing(false)
@@ -273,6 +290,8 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
   const sourceIds = new Set(state?.sources.map(source => source.id.toLowerCase()))
   const onlineErrors = state?.errors.filter(error => sourceIds.has(catalogFailureSource(error))) ?? []
   const catalogErrors = state?.errors.filter(error => !sourceIds.has(catalogFailureSource(error))) ?? []
+  const emptyCatalog = tab === 'catalog' && !query && !entries.length
+  const failed = source => refreshError || onlineErrors.find(error => source.id.toLowerCase() === catalogFailureSource(error))
   const remoteBlocked = resource => busy.local?.resource === resource || busy.remote.length >= maxRemoteOperations || busy.remote.includes(resource)
   const localBlocked = resource => !!busy.local || busy.remote.includes(resource)
 
@@ -322,7 +341,7 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     </div>
   </section>
 
-  return <section className="dm-panel" data-short-list={tab !== 'sources' && entries.length <= 2 ? Math.max(1, entries.length) : undefined} aria-label="驱动管理">
+  return <section className="dm-panel" data-short-list={tab !== 'sources' && entries.length > 0 && entries.length <= 2 ? entries.length : undefined} aria-label="驱动管理">
     <div className="dm-controls">
       <div className="dm-toolbar"><ToggleGroup.Root className="pk-segmented" type="single" value={tab} onValueChange={value => { if (value) { setTab(value); setMessage('') } }} aria-label="市场分类">
         {Object.entries(labels).map(([value, label]) => <ToggleGroup.Item className="pk-segmented-item" key={value} value={value}>{label}</ToggleGroup.Item>)}
@@ -332,13 +351,13 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
     <div role="status" aria-live="polite" className="dm-status">{message}</div>
     <div className="dm-results" ref={results} role="region" tabIndex={0} aria-label={tab === 'sources' ? '驱动来源' : '驱动列表'}>
       {tab !== 'installed' && <>
-        {onlineErrors.length > 0 && <details className="dm-notice"><summary>部分在线来源未能更新</summary>{onlineErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
+        {onlineErrors.length > 0 && <details className="dm-notice" open={emptyCatalog}><summary>在线来源读取失败</summary>{onlineErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
         {catalogErrors.length > 0 && <details className="dm-notice"><summary>驱动目录提示</summary>{catalogErrors.map((error, index) => <small key={index}>{errorText(error)}</small>)}</details>}
-        {refreshError && <details className="dm-notice"><summary>未能刷新在线来源</summary><small>{refreshError}</small></details>}
+        {refreshError && <details className="dm-notice" open={emptyCatalog}><summary>未能刷新在线来源</summary><small>{refreshError}</small></details>}
         {folderError && <details className="dm-notice"><summary>无法读取本地目录，请重新选择</summary><small>{folderError}</small></details>}
       </>}
       {tab === 'sources' ? <>
-        {!!state.sources.length && <ul className="dm-list" aria-label="GitHub 发布源">{state.sources.map(source => <DriverRow key={source.id} name={source.label || source.id} badge={source.official ? '官方' : '第三方'}>{!source.official && <Button disabled={localBlocked(sourceResource(source.id))} onClick={() => run('removeSource', { source: source.id })}>移除来源</Button>}</DriverRow>)}</ul>}
+        {!!state.sources.length && <ul className="dm-list" aria-label="GitHub 发布源">{state.sources.map(source => <DriverRow key={source.id} name={source.label || source.id} origin={failed(source) ? '读取失败，请检查网络和代理设置' : sourceSummary(source, target)} badge={source.official ? '官方' : '第三方'}>{!source.official && <Button disabled={localBlocked(sourceResource(source.id))} onClick={() => run('removeSource', { source: source.id })}>移除来源</Button>}</DriverRow>)}</ul>}
         <form className="dm-add" onSubmit={async event => {
           event.preventDefault()
           const selected = repository.trim(), scope = authority.current
@@ -347,7 +366,18 @@ function MarketPanel({ target, call, onChange, onReadStatus, hasSettings, onSett
           <label htmlFor="dm-repository">GitHub 仓库</label><div className="dm-toolbar"><input id="dm-repository" className="pk-input" placeholder="owner/repository" value={repository} onChange={event => setRepository(event.target.value)} required maxLength={256} /><button type="submit" className="pk-btn" disabled={!repository.trim() || remoteBlocked(sourceResource(repository.trim()))}>添加来源</button></div>
         </form>
         <div className="dm-folder"><div><strong>本地包目录</strong>{folder && <small>{folder.name} · {folder.packages.length} 个包</small>}</div><div className="dm-actions"><Button disabled={!!busy.local} onClick={chooseFolder}>{folder ? '更换目录' : '选择目录'}</Button>{folder && <Button disabled={!!busy.local} onClick={removeFolder}>移除来源</Button>}</div></div>
-      </> : rows.length ? <ul className={`dm-list${tab === 'catalog' ? ' dm-catalog' : ''}`} aria-label={tab === 'installed' ? '已安装驱动' : '驱动目录'}>{rows.map(driverRow)}</ul> : <p className="dm-empty">{query ? '没有匹配的驱动' : tab === 'installed' ? '暂无已安装驱动' : '暂无驱动'}</p>}
+      </> : rows.length ? <ul className={`dm-list${tab === 'catalog' ? ' dm-catalog' : ''}`} aria-label={tab === 'installed' ? '已安装驱动' : '驱动目录'}>{rows.map(driverRow)}</ul> : emptyCatalog ? (
+        <div className="dm-catalog-empty" role="status">
+          {refreshing ? <strong>正在读取驱动目录…</strong> : <>
+            <strong>{onlineErrors.length || refreshError ? '请检查网络和代理设置后重试' : '当前没有可安装的驱动'}</strong>
+            {state.sources.filter(source => !failed(source)).map(source => (
+              <span key={source.id}>{source.label || source.id} · {sourceSummary(source, target)}</span>
+            ))}
+            <p>可在「来源」中添加其他仓库、选择本地驱动目录，或直接导入 ZIP 驱动包。</p>
+            <Button onClick={() => { setTab('sources'); setMessage('') }}>管理来源</Button>
+          </>}
+        </div>
+      ) : <p className="dm-empty">{query ? '没有匹配的驱动' : '暂无已安装驱动'}</p>}
     </div>
   </section>
 }

@@ -736,12 +736,10 @@ select:not(.pk-select-native) {
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="codex-pets"] .cp-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(190px, calc(var(--appearance-sidebar-width) * var(--appearance-rail-factor)), 310px)), 1fr));
   }
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="calculator"] .workbench,
+  /* 计算器、定时表达式和密码工具箱各自定义键盘、预设和参数栏宽度。 */
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="pomodoro"] .workspace {
     grid-template-columns: minmax(340px, var(--appearance-primary-track)) minmax(280px, var(--appearance-secondary-track));
   }
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="cron"] .workbench,
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="password-kit"] .layout,
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="timestamp"] .workspace {
     grid-template-columns: var(--instrument-column) minmax(0, 1fr);
   }

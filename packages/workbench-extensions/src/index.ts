@@ -43,7 +43,7 @@ export interface ExtensionRuntimeOptions {
 export interface ExtensionState {
   installed: (ExtensionDescriptor & { enabled: boolean, trusted: boolean, source: string, sha256: string, canRollback: boolean, installedBytes: number, rollbackBytes: number, builtin: boolean, builtinVersion?: string, bundledBytes?: number })[]
   catalog: (ExtensionAsset & { source: string })[]
-  sources: { id: string, label: string, official: boolean }[]
+  sources: { id: string, label: string, official: boolean, counts?: { published: number, forTarget: number, compatible: number } }[]
   errors: string[]
 }
 
@@ -96,6 +96,14 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
     }
   }
   const abort = new AbortController(), versions = new Map<string, number>(), catalogs = new Map<string, ExtensionAsset[]>()
+  // 仅保留通过平台校验的可安装包，另外记录各阶段数量，便于区分空索引、其他工作台和平台差异。
+  const sourceCounts = new Map<string, { published: number, forTarget: number, compatible: number }>()
+  const updateCatalog = (sourceKey: string, entries: ExtensionAsset[]) => {
+    const forTarget = entries.filter(item => item.target === target)
+    const available = forTarget.filter(compatible)
+    sourceCounts.set(sourceKey, { published: entries.length, forTarget: forTarget.length, compatible: available.length })
+    catalogs.set(sourceKey, available)
+  }
   const modules = new Map<string, { default: Provider, completion?: (input: unknown) => unknown }>()
   const remoteRequests = new Map<string, { changed: boolean }>()
   const fetch = options.host.fetch ?? createExtensionFetch(options.host.resolveProxy)
@@ -146,7 +154,9 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
       })
     ],
     catalog: listedSources(state).flatMap(source => (catalogs.get(source.toLowerCase()) ?? []).map(item => ({ ...item, source }))),
-    sources: listedSources(state).map(source => ({ id: source, label: source, official: sameSource(source, OFFICIAL_REPOSITORY) })),
+    sources: listedSources(state).map(source => ({
+      id: source, label: source, official: sameSource(source, OFFICIAL_REPOSITORY), counts: sourceCounts.get(source.toLowerCase()),
+    })),
     errors
   })
   const selectedVersion = (state: ExtensionStore, id: string): DriverVersion | undefined => state.drivers[id]?.active ?? builtins.get(id)
@@ -261,9 +271,10 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
         errors = []
         for (const result of results) {
           const sourceKey = result.source.toLowerCase()
-          if (result.registry) catalogs.set(sourceKey, result.registry.extensions.filter(item => item.target === target && compatible(item)))
+          if (result.registry) updateCatalog(sourceKey, result.registry.extensions)
           else {
             catalogs.delete(sourceKey)
+            sourceCounts.delete(sourceKey)
             errors.push(`${result.source}: ${result.error}`)
           }
         }
@@ -353,7 +364,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
         state.sources.push(source)
         await persist(state)
         sourcesRevision++; refreshedAt = 0
-        catalogs.set(source.toLowerCase(), registry.extensions.filter(item => item.target === target && compatible(item)))
+        updateCatalog(source.toLowerCase(), registry.extensions)
         return snapshot(state)
       })
     })
@@ -452,6 +463,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
           invalidate(`source:${key}`)
           sourcesRevision++; refreshedAt = 0
           catalogs.delete(key)
+          sourceCounts.delete(key)
         } else if (action === 'importLocal') {
           if (!options.host.readLocal) throw new Error('Local driver ZIP import is not available')
           const expected = params.id === undefined && params.version === undefined ? undefined : { id: extensionId(params.id), version: versionNumber(params.version) }
@@ -467,6 +479,7 @@ export function createExtensionRuntime<Provider = unknown>(options: ExtensionRun
       modules.clear()
       versions.clear()
       catalogs.clear()
+      sourceCounts.clear()
     }
   }
 }

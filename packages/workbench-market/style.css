@@ -54,6 +54,25 @@
 .driver-market [data-versions-toggle][aria-expanded=true]::after { transform: translateY(1px) rotate(225deg); }
 .driver-market .dm-notice { padding: 6px 3px; }
 .driver-market .dm-empty { align-self: start; padding: 22px 0; color: var(--text-2); text-align: center; }
+/* 来源为空或不兼容时解释当前结果，保留来源管理与本地导入入口。 */
+.driver-market .dm-catalog-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: center;
+  gap: 9px;
+  padding: clamp(10px, 5dvh, 35px) 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.driver-market .dm-catalog-empty strong { color: var(--text); font-size: 15px; }
+.driver-market .dm-catalog-empty p { margin: 0; line-height: 1.65; }
+.driver-market .dm-status:not(:empty) { padding: 4px 16px 8px; }
+@media (max-height: 420px) {
+  .driver-market .dm-catalog-empty { padding: 6px; gap: 6px; }
+  .driver-market .dm-controls { padding: 6px 10px; gap: 5px; }
+}
 .driver-market summary { width: fit-content; cursor: pointer; }
 .driver-market :is(.dm-notice, .dm-problem) small { display: block; margin-block-start: 4px; }
 .driver-market :is(.dm-folder, .dm-versions li) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
