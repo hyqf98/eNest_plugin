@@ -1,12 +1,11 @@
-/* 批量重命名 — 工作台布局：宽窗并排规则和结果，窄窗按操作顺序堆叠。
-   主题 token + 8px 栅格；预览 diff 用公共前后缀淡化 / 变化段着色。 */
+/* 文件选择、规则与改名对照在同一列中。改名前只展示用户的授权文件和预览结果。 */
 :root { --rn-radius: 8px; --rn-speed: 120ms; }
 :root[data-anim='low'] { --rn-speed: 0ms; }
 @media (prefers-reduced-motion: reduce) { :root { --rn-speed: 0ms; } }
 html, body, #root { height: 100%; margin: 0; }
 
 .rn-app {
-  --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr) minmax(4.2em, 9em);
+  --rename-preview-columns: minmax(0, 1fr) 16px minmax(0, 1fr) 86px minmax(70px, 11%) 28px;
   display: flex;
   flex-direction: column;
   gap: var(--glass-frame-gap, 9px);
@@ -17,35 +16,28 @@ html, body, #root { height: 100%; margin: 0; }
 }
 
 .rn-workbench {
-  display: grid;
-  grid-template-columns: clamp(275px, 40%, 420px) minmax(0, 1fr);
-  gap: var(--glass-frame-gap, 9px);
-  align-items: stretch;
-  flex: 1;
-  min-height: 0;
-}
-.rn-side { display: flex; flex-direction: column; gap: var(--glass-frame-gap, 9px); min-width: 0; min-height: 0; }
-
-.panel {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: var(--rn-radius);
-  background: var(--surface, #fff);
+  gap: 12px;
+  overflow: auto;
 }
-.rn-side > .panel, .preview-panel { padding: 0; }
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: var(--glass-space-2, 8px);
-  flex-wrap: wrap;
+.rn-app[data-stage="start"] .rn-workbench {
+  width: min(960px, 100%);
+  margin-inline: auto;
+  justify-content: safe center;
+  gap: clamp(14px, 3vh, 28px);
+  padding: 8px;
 }
-.panel-head h2 { margin: 0; font-size: var(--glass-text-md, 13px); font-weight: var(--glass-weight-semibold, 600); }
-.panel-head .pk-float-tools button { min-height: var(--glass-control-md, 24px); padding: 0 var(--glass-space-3, 6px); font-size: var(--glass-text-sm, 11px); }
-.head-actions { display: flex; gap: 8px; align-items: center; }
+.rn-header, .rn-header-actions, .rn-rule-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.rn-header { padding-inline: 4px; }
+.rn-header h1, .rn-rule-head h2 { margin: 0; font: 600 15px/1.4 var(--font, system-ui); color: var(--text); }
+.rn-header-actions, .rn-rule-head .pk-more-trigger { margin-left: auto; }
+.rn-header-actions .pk-btn, #pick-btn, .rn-actionbar .pk-btn { flex: none; white-space: nowrap; }
+.rn-header-actions { flex-wrap: wrap; justify-content: end; gap: 6px; }
+#queue-count, .rn-example-label, .preview-size, #preview-meta { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rn-app.is-dragging .rn-workbench { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
 
 button.ghost {
   display: inline-flex;
@@ -70,64 +62,6 @@ button.ghost:hover:not(:disabled) {
 button.ghost:active:not(:disabled) { transform: scale(0.97); }
 button.danger:disabled { opacity: 0.45; }
 
-/* 「添加规则」下拉：panel 头部内与 ghost 按钮同高 */
-.head-actions .pk-select-trigger {
-  min-height: var(--glass-control-md, 28px);
-  font-size: var(--glass-text-sm, 12px);
-}
-
-/* —— 队列：空队列时投放区撑满面板，有文件后列表占满并在内部滚动 —— */
-.queue-panel { flex: 1; }
-.drop-zone {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 1;
-  padding: 20px 16px;
-  border: 1px dashed var(--border-strong, #b8c2cf);
-  border-radius: calc(var(--rn-radius) - 1px);
-  text-align: center;
-  font-size: 13px;
-  transition: border-color var(--rn-speed), background-color var(--rn-speed);
-}
-.drop-zone p { margin: 0 0 4px; overflow-wrap: break-word; word-break: break-word; }
-.drop-zone .pk-muted { margin: 0; font-size: 11px; }
-.drop-zone.armed {
-  border-color: var(--accent, #3579dd);
-  background: color-mix(in srgb, var(--accent, #3579dd) 8%, transparent);
-}
-.file-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--glass-space-1, 3px);
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  font-size: var(--glass-text-sm, 12px);
-}
-.file-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: var(--glass-space-1, 4px) var(--glass-space-2, 8px);
-  border-radius: var(--glass-radius-xs, 6px);
-}
-.file-list li:nth-child(odd) { background: color-mix(in srgb, var(--text, #252a32) 4%, transparent); }
-.file-list .f-index { color: var(--text-2, #747c88); min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
-.file-list .f-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-.file-list .f-size { color: var(--text-2, #747c88); font-variant-numeric: tabular-nums; }
-.file-list .pk-row-actions { flex: none; }
-
 /* —— 规则链 —— */
 .rule-list {
   margin: 0;
@@ -140,8 +74,8 @@ button.danger:disabled { opacity: 0.45; }
 .rule-item { cursor: grab; }
 .rule-error { overflow-wrap: break-word; word-break: break-word; }
 
-/* —— 预览：占满右栏全高，列头吸顶、行在内部滚动（不透明度梯度弱化不变行，变化行才亮）—— */
-.preview-panel { min-height: 0; }
+/* 列头与每个预览行使用同一份网格定义，表格独自滚动。 */
+.preview-panel { display: flex; flex-direction: column; min-height: 132px; flex: 1 0 132px; overflow: hidden; }
 .preview-head {
   position: sticky;
   top: 0;
@@ -198,16 +132,29 @@ dialog menu { display: flex; justify-content: flex-end; }
 
 #status { margin: 0; overflow-wrap: break-word; word-break: break-word; }
 
-/* 响应式：中窄收为上下结构（堆叠后退回自然高度，预览表格定高滚动）；更窄单列 */
-@container (max-width: 720px) {
-  .preview-panel { --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr); }
-  .rn-workbench { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(150px, 0.9fr); }
-  .queue-panel { flex: none; }
-  .drop-zone { flex: none; }
-  .preview-table:not(:has(> .pk-empty-state)) { max-height: 300px; }
-  .pv-row .pv-note { grid-column: 1 / -1; text-align: left; padding-left: 4px; }
-  .pv-row .pv-note:empty { display: none; }
-  .preview-head-note { display: none; }
-  .rn-app { overflow: auto; }
+@container (max-width: 660px) {
+  .preview-panel { --rename-preview-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 26px; }
+  .preview-head-note, .preview-size { display: none; }
+  .pv-row .pv-note { grid-row: 2; grid-column: 1 / -1; text-align: left; }
+  .pv-row:not(.blocked) .pv-note { display: none; }
+  .rn-header { gap: 6px; }
+  .rn-header h1 { font-size: 14px; flex: none; }
+  .rn-header-actions .pk-btn { padding-inline: 8px; }
+  .rn-header-actions .pk-iconbtn { padding: 0; }
+  .rn-header-actions .rn-undo span { display: none; }
+  .rn-workbench { gap: 8px; }
+  .rn-rule-head h2 { font-size: 13px; }
+  .rn-example-label { font-size: 11px; }
+}
+@container (max-width: 460px) {
+  .rn-app[data-stage="preview"] h1 { display: none; }
+  #queue-count { flex: none; }
+  .rn-rule-head { flex-wrap: wrap; }
+  .rn-actionbar #status:empty { display: none; }
+}
+@media (max-height: 460px) {
+  #root .rn-app { padding: 8px; gap: 6px; }
+  #root .rn-actionbar { min-height: 38px; padding: 2px 8px; gap: 8px; }
+  #root .rn-app[data-stage="start"] .rn-workbench { padding: 2px; gap: 10px; }
 }
 :root[data-mode='quick'] .rn-app { padding: 8px; }

@@ -1,22 +1,26 @@
-/**
- * 批量重命名主界面 —— React 版（原 src/js/main.js 命令式逻辑等价迁移）
- * DOM 结构 / 类名 / id 与原 index.html 完全一致，样式零改变；
- * 业务核心 applyRules/hasBlocked 复用 core.mjs（未改动）；
- * fs.renameBatch / localFiles.fromDrop / localFiles.pick 调用管线原样保留。
- * 规则链每条规则的参数控件用受控原生元素（select/input/checkbox 由 kit upgradeSelects 接管外观）。
- */
+/** 批量重命名：先选择文件或追加规则，再核对改名前后名称。文件操作只提交宿主授权的句柄。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as React from 'react'
 import * as UI from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
 import '@enest/plugin-kit/tool-settings.css'
 import { pkIcon } from '@enest/plugin-kit/icons'
+import { startActivity } from '@enest/plugin-kit/activity'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
 import { applyRules, hasBlocked } from '../js/core.mjs'
 
 const api = window.enest || window.zapi
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 const DEFAULT_VIEW = { wrapNames: false }
+
+/** 释放离开队列的授权。成功改名的句柄先留给撤销，宿主每批最多释放 100 个。 */
+async function releaseHandles(ids) {
+  if (!api?.localFiles?.release) return
+  for (let index = 0; index < ids.length; index += 100) {
+    try { await api.localFiles.release(ids.slice(index, index + 100)) }
+    catch { return } // 关闭实例时宿主统一回收。
+  }
+}
 
 const fmtBytes = (n) => {
   if (n < 1024) return `${n} B`
@@ -42,15 +46,26 @@ const RULE_LABEL = {
   replace: '查找替换', number: '序号', date: '日期', case: '大小写',
   insert: '插入', remove: '删除', ext: '扩展名',
 }
-/* 规则的一句话摘要：列表行只显示它，参数收进展开区。 */
-const RULE_SUMMARY = {
-  replace: (r) => (r.find ? `把「${r.find}」换成「${r.replaceWith || '空'}」` : '还没填查找内容'),
-  number: () => '按顺序加编号',
-  date: () => '加上日期时间',
-  case: () => '转换字母大小写',
-  insert: (r) => (r.text ? `插入「${r.text}」` : '还没填插入内容'),
-  remove: () => '删掉一段字符',
-  ext: (r) => (r.ext ? `扩展名改成 ${r.ext}` : '去掉扩展名'),
+// 模板只追加一条可编辑的规则。卡片示例和用户的预览共用同一套规则引擎。
+const TEMPLATES = [
+  { label: '连续编号', mark: '01', options: { type: 'number' } },
+  { label: '添加日期', mark: '日', options: { type: 'date', source: 'now', position: 'prefix' } },
+  { label: '空格转下划线', mark: 'a_b', options: { type: 'replace', find: ' ', replaceWith: '_' } },
+  { label: '转为小写', mark: 'Aa', options: { type: 'case', mode: 'lower' } },
+]
+const sampleName = 'My File.pdf'
+
+function ruleSummary(rule) {
+  switch (rule.type) {
+    case 'replace': return rule.find ? `“${rule.find}” → “${rule.replaceWith || ''}”` : '填写查找内容'
+    case 'number': return `从 ${rule.start} 开始 · ${rule.width} 位`
+    case 'date': return rule.pattern || 'YYYYMMDD'
+    case 'case': return { upper: '大写', lower: '小写', title: '首字母大写' }[rule.mode]
+    case 'insert': return rule.text || '填写内容'
+    case 'remove': return `删除 ${rule.length} 个字符`
+    case 'ext': return rule.ext || '去掉扩展名'
+    default: return ''
+  }
 }
 
 function ruleTemplate(type) {
@@ -81,33 +96,47 @@ function PvName({ name, diff = false, against = '' }) {
   )
 }
 
+/** 文件较多时，输入参数只更新编辑器。预览真正换代时再重绘这份列表。 */
+const PreviewRows = React.memo(function PreviewRows({ rows, files, locked, onRemove }) {
+  return <div id="preview-table" className="preview-table" role="list">
+    {rows.map((row, index) => <div key={row.id} className={`pv-row${row.error ? ' blocked' : ''}`} role="listitem">
+      <PvName name={row.oldName} />
+      <span className="pv-arrow" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(row.changed ? 'forward' : 'minus', 14) }} />
+      <PvName name={row.newName} diff={row.changed && !row.error} against={row.oldName} />
+      <span className="preview-size">{fmtBytes(files[index].size)}</span>
+      <span className="pv-note">{row.error || (row.changed ? '将改名' : '不变')}</span>
+      <button className="pk-iconbtn pk-iconbtn--sm" type="button" disabled={locked} onClick={() => onRemove(index)}
+        aria-label={`移除 ${row.oldName}`} title="从队列中移除" dangerouslySetInnerHTML={{ __html: pkIcon('close', 14) }} />
+    </div>)}
+  </div>
+})
+
 export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+  const [picking, setPicking] = useState(false)
+  const pickingRef = useRef(false)
   const previewPrefs = usePreferences('rename.preview.v1', DEFAULT_VIEW, (value) => ({ wrapNames: value.wrapNames === true }))
   const kitRef = useRef(null)
   const appRef = useRef(null)
-  const dropZoneRef = useRef(null)
+  const ruleListRef = useRef(null)
   const dialogRef = useRef(null)
-  const ruleAddRef = useRef(null)
 
-  /* —— 与原版 state 对象等价 —— */
+  /* 文件、规则与当前预览 */
   const [files, setFiles] = useState([]) // { handleId, name, size, dir }
   const [rules, setRules] = useState([]) // 规则链（core.mjs 结构 + UI 状态）
   const [rows, setRows] = useState([]) // 预览行
-  const [lastRun, setLastRun] = useState(null) // 撤销映射
   const [status, setStatus] = useState('')
   const [ruleError, setRuleError] = useState('')
   const [expandedRule, setExpandedRule] = useState(null)
   const [runDisabled, setRunDisabled] = useState(true)
   const [previewMeta, setPreviewMeta] = useState('')
   const [undoHidden, setUndoHidden] = useState(true)
-  const [clearQueueHidden, setClearQueueHidden] = useState(true)
-  const [fileListHidden, setFileListHidden] = useState(true)
   const [confirmSummary, setConfirmSummary] = useState('')
   const [confirmList, setConfirmList] = useState([])
 
-  /* 命令式管线 ref 镜像 */
-  const stateRef = useRef({})
+  /* 选择器、拖入与延迟预览共用同一份最新状态。 */
   const rulesRef = useRef(rules)
   rulesRef.current = rules
   const filesRef = useRef(files)
@@ -115,42 +144,63 @@ export function App() {
   const rowsRef = useRef([])
   const dragIdxRef = useRef(-1)
   const previewTimerRef = useRef(0)
-  const dropDepthRef = useRef(0)
+  const previewPendingRef = useRef(false)
 
-  /* —— 文件队列 —— */
-  const addFiles = useCallback(async (fileList, selected = false) => {
-    const list = Array.from(fileList || [])
-    if (!list.length) return
+  // 一次只允许一个选择或拖入请求。用显示路径去重，提交改名时仍只传宿主签发的句柄。
+  const addFiles = useCallback(async (dropped) => {
+    if (busyRef.current || pickingRef.current) return
+    const inputs = dropped ? Array.from(dropped) : null
+    if (inputs && !inputs.length) return
+    pickingRef.current = true
+    setPicking(true)
     try {
-      const handles = selected ? list : await api.localFiles.fromDrop(list)
-      let added = 0
+      const handles = inputs ? await api.localFiles.fromDrop(inputs)
+        : await api.localFiles.pick({ kind: 'file', access: 'read', multiple: true })
+      if (!handles?.length) return
       const next = [...filesRef.current]
-      for (const h of handles) {
-        if (h.kind !== 'file') continue
-        if (next.some((f) => f.name === h.name && f.size === h.size)) continue
-        next.push({ handleId: h.id, name: h.name, size: h.size, dir: '' })
-        added++
+      const seen = new Set(next.map(file => file.identity))
+      const unused = []
+      for (const [index, handle] of handles.entries()) {
+        const identity = handle.displayPath || handle.id
+        if (handle.kind !== 'file' || seen.has(identity)) {
+          unused.push(handle.id)
+          continue
+        }
+        seen.add(identity)
+        const input = inputs?.[index]
+        const mtime = input?.name === handle.name && input.size === handle.size ? input.lastModified : undefined
+        const directory = handle.displayPath?.slice(0, -handle.name.length) || '/batch'
+        next.push({ identity, handleId: handle.id, name: handle.name, size: handle.size, dir: directory, mtime })
       }
+      if (unused.length) {
+        const retained = new Set(next.map(file => file.handleId))
+        void releaseHandles(unused.filter(id => !retained.has(id)))
+      }
+      const added = next.length - filesRef.current.length
+      setStatusText(added ? `已加入 ${added} 个文件` : '没有可加入的新文件')
+      if (!added) return
       filesRef.current = next
       setFiles(next)
-      setStatusText(`已加入 ${added} 个文件`)
-      renderAll(next, rulesRef.current)
-    } catch (err) {
-      kitRef.current?.toast(err?.message || '拖入失败', 'error')
+      renderPreview(next, rulesRef.current)
+    } catch (error) {
+      kitRef.current?.toast(error?.message || '添加文件失败', 'error')
+    } finally {
+      pickingRef.current = false
+      setPicking(false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const setStatusText = (text) => setStatus(text || '')
 
-  /* —— 预览（等价原 renderPreview，120ms 防抖） —— */
+  /* 连续输入规则参数时，等待 120 毫秒再重算整批文件。 */
   const renderPreview = useCallback((currentFiles, currentRules) => {
+    clearTimeout(previewTimerRef.current)
+    previewPendingRef.current = false
     setRuleError('')
     let computed = []
     try {
-      // fromDrop 不回目录：同名冲突保守按同一目录分组（批量改名通常发生在同一目录）
       computed = applyRules(
-        currentFiles.map((f) => ({ id: f.handleId, name: f.name, mtime: f.mtime, dir: '/batch' })),
+        currentFiles.map((f) => ({ id: f.handleId, name: f.name, mtime: f.mtime, dir: f.dir })),
         currentRules.filter((rule) => rule.enabled !== false),
       )
     } catch (err) {
@@ -171,38 +221,47 @@ export function App() {
     const parts = [`${changed} 个将改名`]
     if (conflictCount) parts.push(`${conflictCount} 个冲突`)
     if (invalidCount) parts.push(`${invalidCount} 个非法名`)
+    if (changed > 1000) parts.push('每次最多改名 1000 个文件')
     if (blocked) parts.push('已禁止执行')
     setPreviewMeta(parts.join(' · '))
-    setRunDisabled(blocked || changed === 0)
+    setRunDisabled(blocked || changed === 0 || changed > 1000)
   }, [])
 
   const schedulePreview = useCallback(() => {
     clearTimeout(previewTimerRef.current)
+    previewPendingRef.current = true
+    setRunDisabled(true)
     previewTimerRef.current = setTimeout(() => renderPreview(filesRef.current, rulesRef.current), 120)
   }, [renderPreview])
 
-  const renderAll = useCallback(
-    (currentFiles, currentRules) => {
-      const has = currentFiles.length > 0
-      setFileListHidden(!has)
-      setClearQueueHidden(!has)
-      setQueueCount(has ? `（${currentFiles.length}）` : '')
-      setUndoHidden(!lastRunRef.current)
-      renderPreview(currentFiles, currentRules)
-    },
-    [renderPreview],
-  )
   const lastRunRef = useRef(null)
-  const [queueCount, setQueueCount] = useState('')
+  const activityRef = useRef(null)
+  useEffect(() => () => activityRef.current?.end(), [])
+
+  // 批量操作仅上报数量与完成状态。宿主返回每个文件的结果后再结束活动。
+  async function renameFiles(items, title) {
+    const task = startActivity(title)
+    activityRef.current = task
+    task.update(null, items.length)
+    try {
+      const result = await api.fs.renameBatch({ items, confirmed: true })
+      task.end(result.failed ? 'error' : 'success')
+      return result
+    } catch (error) {
+      task.end('error')
+      throw error
+    } finally {
+      if (activityRef.current === task) activityRef.current = null
+    }
+  }
 
   /* —— 规则参数更新（受控输入直改 rules 数组） —— */
   const updateRule = useCallback(
     (idx, key, value) => {
-      setRules((prev) => {
-        const next = prev.map((r, i) => (i === idx ? { ...r, [key]: value } : r))
-        rulesRef.current = next
-        return next
-      })
+      if (busyRef.current) return
+      const next = rulesRef.current.map((rule, index) => index === idx ? { ...rule, [key]: value } : rule)
+      rulesRef.current = next
+      setRules(next)
       schedulePreview()
     },
     [schedulePreview],
@@ -210,10 +269,11 @@ export function App() {
 
   /* —— 执行（确认摘要 → renameBatch）—— */
   const run = useCallback(async () => {
+    if (busyRef.current || pickingRef.current || previewPendingRef.current || hasBlocked(rowsRef.current)) return
     const items = rowsRef.current
       .filter((r) => r.newName !== r.oldName && !r.error)
       .map((r) => ({ handleId: r.id, newName: r.newName }))
-    if (!items.length) return
+    if (!items.length || items.length > 1000) return
     const dlg = dialogRef.current
     const total = filesRef.current.length
     const skipped = total - items.length
@@ -223,22 +283,28 @@ export function App() {
         '（仅同目录，不移动）',
     )
     setConfirmList(items.slice(0, 60).map((item) => item.newName).concat(items.length > 60 ? [`… 共 ${items.length} 项`] : []))
-    const choice = await new Promise((resolve) => {
-      dlg.addEventListener('close', () => resolve(dlg.returnValue), { once: true })
-      // React 重渲染不触碰 dialog（非受控原生元素），直接 showModal
-      dlg.showModal()
-    })
-    if (choice !== 'ok') return
-    setRunDisabled(true)
+    busyRef.current = true
+    setBusy(true)
     try {
-      const result = await api.fs.renameBatch({ items, confirmed: true })
+      // 原生 dialog 会记住上次确认值，按 Esc 退出本轮必须按取消处理。
+      dlg.returnValue = 'cancel'
+      const choice = await new Promise((resolve) => {
+        dlg.addEventListener('close', () => resolve(dlg.returnValue), { once: true })
+        dlg.showModal()
+      })
+      if (choice !== 'ok') return
+      setRunDisabled(true)
+      const result = await renameFiles(items, '批量重命名')
       // 撤销映射：成功项记录 to → from（句柄在宿主侧已跟随新名）
       const mapping = result.results
         .filter((r) => r.ok)
         .map((r) => ({ handleId: r.handleId, from: r.oldName, to: r.newName }))
-      lastRunRef.current = mapping
-      setLastRun(mapping)
-      setUndoHidden(false)
+      if (mapping.length) {
+        const oldMapping = lastRunRef.current
+        lastRunRef.current = mapping
+        if (oldMapping) void releaseHandles(oldMapping.map(item => item.handleId))
+        setUndoHidden(false)
+      }
       if (result.failed > 0) {
         kitRef.current?.toast(`完成：成功 ${result.succeeded}，失败 ${result.failed}`, 'warn')
         const failedRows = result.results.filter((r) => !r.ok)
@@ -247,38 +313,48 @@ export function App() {
         kitRef.current?.toast(`已改名 ${result.succeeded} 个文件`, 'success')
         setStatusText('')
       }
-      await kitRef.current?.save('undoMap', mapping).catch((e) => logWarn('undo', `撤销映射保存失败，重启后无法撤销本次改名：${errorText(e)}`))
+      if (mapping.length) await kitRef.current?.save('undoMap', mapping).catch((e) => logWarn('undo', `撤销映射保存失败，重启后无法撤销本次改名：${errorText(e)}`))
       // 成功项移出队列
       const okIds = new Set(result.results.filter((r) => r.ok).map((r) => r.handleId))
       const next = filesRef.current.filter((f) => !okIds.has(f.handleId))
       filesRef.current = next
       setFiles(next)
-      renderAll(next, rulesRef.current)
+      renderPreview(next, rulesRef.current)
     } catch (err) {
       kitRef.current?.toast(err?.message || '执行失败', 'error')
       setRunDisabled(false)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [renderAll])
+  }, [renderPreview])
 
   /* —— 撤销 —— */
   const undo = useCallback(async () => {
     const mapping = lastRunRef.current
-    if (!mapping?.length) return
+    if (!mapping?.length || busyRef.current || pickingRef.current) return
+    busyRef.current = true
+    setBusy(true)
     const items = mapping.map((m) => ({ handleId: m.handleId, newName: m.from }))
     try {
-      const result = await api.fs.renameBatch({ items, confirmed: true })
+      const result = await renameFiles(items, '撤销重命名')
       const undone = result.results.filter((r) => r.ok).length
       kitRef.current?.toast(
         undone === items.length ? `已撤销 ${undone} 个` : `撤销 ${undone}/${items.length}（其余文件已变化）`,
         undone === items.length ? 'success' : 'warn',
       )
-      lastRunRef.current = null
-      setLastRun(null)
-      setUndoHidden(true)
-      await kitRef.current?.save('undoMap', []).catch((e) => logWarn('undo', `撤销映射清除失败，可能残留旧映射：${errorText(e)}`))
+      const completed = new Set(result.results.filter(item => item.ok).map(item => item.handleId))
+      const remaining = mapping.filter(item => !completed.has(item.handleId))
+      lastRunRef.current = remaining.length ? remaining : null
+      void releaseHandles([...completed])
+      setUndoHidden(!remaining.length)
+      await kitRef.current?.save('undoMap', remaining).catch((e) => logWarn('undo', `撤销映射清除失败，可能残留旧映射：${errorText(e)}`))
     } catch (err) {
       kitRef.current?.toast(err?.message || '撤销失败（文件可能已被移动）', 'error')
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -331,7 +407,7 @@ export function App() {
       case 'date':
         return (
           <>
-            {select(rule.source, 'source', [['mtime', '原文件时间'], ['now', '当前时间']])}
+            {select(rule.source, 'source', [['mtime', '修改时间（缺失时用当前时间）'], ['now', '当前时间']])}
             {field('格式', t(rule.pattern, 'pattern', 'YYYYMMDD'))}
             {select(rule.position, 'position', [['prefix', '前缀'], ['suffix', '后缀']])}
             {field('分隔', t(rule.separator, 'separator', '_'))}
@@ -362,90 +438,58 @@ export function App() {
     }
   }
 
-  /* —— 拖拽排序（等价原 dragstart/drop） —— */
-  const onRuleDragStart = useCallback((e, idx) => {
-    dragIdxRef.current = idx
-    e.dataTransfer.setData('text/rule-idx', String(idx))
-  }, [])
-  const onRuleDrop = useCallback(
-    (e, idx) => {
-      e.preventDefault()
-      const from = Number(e.dataTransfer.getData('text/rule-idx'))
-      if (!Number.isInteger(from) || from === idx) return
-      setRules((prev) => {
-        const next = [...prev]
-        const [moved] = next.splice(from, 1)
-        next.splice(idx, 0, moved)
-        rulesRef.current = next
-        renderAllRef.current(filesRef.current, next)
-        return next
-      })
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
+  // 所有增删、移动都同步重算预览。只有连续输入参数时才延迟计算。
+  const commitRules = (next, expanded) => {
+    if (busyRef.current) return
+    rulesRef.current = next
+    setRules(next)
+    setExpandedRule(expanded)
+    renderPreview(filesRef.current, next)
+  }
 
-  /* —— 队列移除 —— */
-  const removeFile = useCallback(
-    (i) => {
-      const next = filesRef.current.filter((_, j) => j !== i)
-      filesRef.current = next
-      setFiles(next)
-      renderAll(next, rulesRef.current)
-    },
-    [renderAll],
-  )
+  const appendRule = (options) => {
+    const base = ruleTemplate(options.type)
+    if (!base) return
+    const next = [...rulesRef.current, { ...base, ...options }]
+    commitRules(next, next.length - 1)
+  }
 
-  const pickFiles = useCallback(() => {
-    void api.localFiles
-      .pick({ kind: 'file', access: 'read', multiple: true })
-      .then((handles) => addFiles(handles, true))
-      .catch((error) => kitRef.current?.toast(error.message, 'error'))
-  }, [addFiles])
+  useEffect(() => {
+    if (expandedRule === null) return
+    ruleListRef.current?.children[expandedRule]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [expandedRule, rules.length])
 
-  const clearQueue = useCallback(() => {
-    filesRef.current = []
-    setFiles([])
-    renderAll([], rulesRef.current)
-  }, [renderAll])
+  const deleteRule = index => {
+    const expanded = expandedRule === index ? null : expandedRule > index ? expandedRule - 1 : expandedRule
+    commitRules(rules.filter((_, position) => position !== index), expanded)
+  }
 
-  const onRuleAddChange = useCallback(
-    (e) => {
-      const type = e.target.value
-      e.target.value = ''
-      PluginKit.upgradeSelects() // 重置为占位项后同步自定义下拉触发器文案
-      if (!type) return
-      const rule = ruleTemplate(type)
-      if (rule) {
-        // 新加的规则直接展开参数区，否则用户点了「查找替换」只看到一行摘要，不知道去哪填内容。
-        setExpandedRule(rulesRef.current.length)
-        setRules((prev) => {
-          const next = [...prev, rule]
-          rulesRef.current = next
-          renderAllRef.current(filesRef.current, next)
-          return next
-        })
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
-  const renderAllRef = useRef(renderAll)
-  renderAllRef.current = renderAll
+  const moveRule = (from, to) => {
+    if (from < 0 || to < 0 || from >= rules.length || to >= rules.length || from === to) return
+    const expanded = rules[expandedRule]
+    const next = [...rules]
+    next.splice(to, 0, ...next.splice(from, 1))
+    commitRules(next, expanded ? next.indexOf(expanded) : null)
+  }
 
-  const deleteRule = useCallback(
-    (idx) => {
-      setExpandedRule((current) => (current === null ? null : current > idx ? current - 1 : current === idx ? null : current))
-      setRules((prev) => {
-        const next = prev.filter((_, i) => i !== idx)
-        rulesRef.current = next
-        renderAllRef.current(filesRef.current, next)
-        return next
-      })
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
+  const onRuleDrop = (event, index) => {
+    if (dragIdxRef.current < 0 || !event.dataTransfer.types.includes('text/rule-idx')) return
+    event.preventDefault()
+    event.stopPropagation()
+    moveRule(dragIdxRef.current, index)
+    dragIdxRef.current = -1
+  }
+
+  const removeFiles = useCallback(index => {
+    if (busyRef.current || pickingRef.current) return
+    const removed = index === undefined ? filesRef.current : filesRef.current.slice(index, index + 1)
+    const next = index === undefined ? [] : filesRef.current.filter((_, i) => i !== index)
+    void releaseHandles(removed.map(file => file.handleId))
+    filesRef.current = next
+    setFiles(next)
+    setStatus('')
+    renderPreview(next, rulesRef.current)
+  }, [renderPreview])
 
   /* —— 双形态（等价原 kit.onMode） —— */
   useEffect(() => {
@@ -455,23 +499,20 @@ export function App() {
       document.documentElement.dataset.mode = mode
       if (mode === 'quick') void api.ui.setHeight(filesRef.current.length ? 620 : 480).catch(() => {})
     })
-    // 全区拖入（等价原 .rn-app dragover/dragleave/drop）
+    // 只接收用户拖入的文件，规则排序拖拽不触发文件授权。
     const app = appRef.current
-    const zone = dropZoneRef.current
-    let depth = 0
-    const onDragOver = (e) => {
-      e.preventDefault()
-      zone?.classList.add('armed')
+    const onDragOver = (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      app.classList.add('is-dragging')
     }
-    const onDragLeave = () => {
-      depth = Math.max(0, depth - 1)
-      if (!depth) zone?.classList.remove('armed')
+    const onDragLeave = (event) => {
+      if (!app.contains(event.relatedTarget)) app.classList.remove('is-dragging')
     }
-    const onDrop = (e) => {
-      e.preventDefault()
-      depth = 0
-      zone?.classList.remove('armed')
-      void addFilesRef.current(e.dataTransfer?.files)
+    const onDrop = (event) => {
+      event.preventDefault()
+      app.classList.remove('is-dragging')
+      if (event.dataTransfer?.files.length) void addFiles(event.dataTransfer.files)
     }
     app.addEventListener('dragover', onDragOver)
     app.addEventListener('dragleave', onDragLeave)
@@ -486,164 +527,121 @@ export function App() {
         return
       }
       const mapping = Array.isArray(saved) && saved.length ? saved : null
+      if (lastRunRef.current || busyRef.current) return
       lastRunRef.current = mapping
-      setLastRun(mapping)
       setUndoHidden(!mapping)
     })()
     return () => {
       app.removeEventListener('dragover', onDragOver)
       app.removeEventListener('dragleave', onDragLeave)
       app.removeEventListener('drop', onDrop)
+      clearTimeout(previewTimerRef.current)
+      kit.destroy?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const addFilesRef = useRef(addFiles)
-  addFilesRef.current = addFiles
-
+  }, [addFiles])
   const hasFiles = files.length > 0
+  const hasRules = rules.length > 0
+  const currentRule = expandedRule === null ? null : rules[expandedRule]
+  const locked = picking || busy
+  const pickButton = <UI.Button id="pick-btn" variant="primary" disabled={locked} onClick={() => void addFiles()}>
+    <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 16) }} />
+    {picking ? '正在添加…' : '添加文件'}
+  </UI.Button>
 
   return (
-    <main className="rn-app" ref={appRef} data-wrap-preview={previewPrefs.value.wrapNames || undefined}>
-      <div className="rn-workbench">
-        {/* 左：文件队列 + 规则构建器 */}
-        <aside className="rn-side">
-          <section className="panel queue-panel">
-            <div className="panel-head">
-              <h2>
-                <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('file', 14) }} />
-                文件队列 <span id="queue-count" className="pk-muted">{queueCount}</span>
-              </h2>
-              <div className="rn-head pk-float-tools" role="group" aria-label="文件队列操作">
-                <button id="pick-btn" className="ghost rn-pick" onClick={pickFiles}>
-                  <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 15) }} />添加文件
-                </button>
-                <button id="clear-queue" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" hidden={clearQueueHidden} onClick={clearQueue} aria-label="清空" title="清空"
-                  dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
-                <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-              </div>
-            </div>
-            <div id="drop-zone" className="drop-zone" ref={dropZoneRef} hidden={hasFiles}>
-              <p>把文件拖到这里</p>
-              <p className="pk-muted">也可以点「添加文件」从文件夹里选</p>
-            </div>
-            <ul id="file-list" className="file-list" hidden={fileListHidden}>
-              {files.map((f, i) => (
-                <li key={f.handleId + i} data-row-actions>
-                  <span className="f-index">{i + 1}</span>
-                  <span className="f-name" title={f.name}>{f.name}</span>
-                  <span className="f-size">{fmtBytes(f.size)}</span>
-                  <span className="pk-row-actions">
-                    <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" onClick={() => removeFile(i)} aria-label="移除" title="移除"
-                      dangerouslySetInnerHTML={{ __html: pkIcon('close') }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="panel rules-panel">
-            <div className="panel-head">
-              <h2>
-                <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('list', 14) }} />
-                规则链
-              </h2>
-              <div className="head-actions">
-                <select id="rule-add" aria-label="添加规则" ref={ruleAddRef} onChange={onRuleAddChange}>
-                  <option value="">添加规则</option>
-                  <option value="replace">查找替换</option>
-                  <option value="number">序号</option>
-                  <option value="date">日期</option>
-                  <option value="case">大小写转换</option>
-                  <option value="insert">插入片段</option>
-                  <option value="remove">删除片段</option>
-                  <option value="ext">扩展名替换</option>
-                </select>
-              </div>
-            </div>
-            <ol id="rule-list" className="rule-list">
-              {!rules.length ? (
-                <li className="glass-empty-card rule-empty">
-                  <p className="pk-empty-title">暂无规则</p>
-                  <p className="pk-empty-hint">从上面选一条规则开始</p>
-                </li>
-              ) : (
-                rules.map((rule, idx) => (
-                  <li key={idx} className={'rule-item' + (rule.enabled === false ? ' is-off' : '') + (expandedRule === idx ? ' is-open' : '')} draggable
-                    onDragStart={(e) => onRuleDragStart(e, idx)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => onRuleDrop(e, idx)}>
-                    <span className="r-order" title="拖动调整顺序">{idx + 1}</span>
-                    <div className="r-main">
-                      <div className="r-line">
-                        <span className="r-kind">{RULE_LABEL[rule.type] || rule.type}</span>
-                        <span className="r-summary">{RULE_SUMMARY[rule.type]?.(rule) || ''}</span>
-                      </div>
-                      {expandedRule === idx ? (
-                        <div className="r-params">{renderRuleControls(rule, idx)}</div>
-                      ) : null}
-                    </div>
-                    <span className="r-actions">
-                      <button className="pk-iconbtn pk-iconbtn--sm" onClick={() => setExpandedRule(expandedRule === idx ? null : idx)}
-                        aria-label="编辑规则" title="编辑规则" aria-expanded={expandedRule === idx}
-                        dangerouslySetInnerHTML={{ __html: pkIcon('edit') }} />
-                      <button className="pk-iconbtn pk-iconbtn--sm" data-tone="danger" onClick={() => deleteRule(idx)} aria-label="删除" title="删除"
-                        dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
-                      <label className="r-switch" title={rule.enabled === false ? '规则已停用' : '规则已启用'}>
-                        <input type="checkbox" checked={rule.enabled !== false}
-                          onChange={(e) => updateRule(idx, 'enabled', e.target.checked)} />
-                        <span className="r-switch-track" aria-hidden="true"><span className="r-switch-thumb" /></span>
-                        <span className="visually-hidden">启用这条规则</span>
-                      </label>
-                    </span>
-                  </li>
-                ))
-              )}
-            </ol>
-            <p id="rule-error" className="rule-error" role="alert" hidden={!ruleError}>{ruleError}</p>
-          </section>
-        </aside>
-
-        {/* 右：实时预览（新名 vs 旧名 diff） */}
-        <section className="panel preview-panel">
-          <div className="panel-head">
-            <h2>
-              <span className="rn-head-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('eye', 14) }} />
-              预览 <span id="preview-meta" className="pk-muted">{previewMeta}</span>
-            </h2>
-          </div>
-          <div className="preview-head" hidden={!hasFiles}>
-            <span>原名</span><span></span><span>新名</span><span className="preview-head-note">状态</span>
-          </div>
-          <div id="preview-table" className="preview-table" role={hasFiles ? 'list' : undefined}>
-            {!hasFiles ? (
-              <div className="glass-empty-card preview-empty">
-                <p className="pk-empty-title">暂无预览</p>
-                <p className="pk-empty-hint">加入文件后这里会逐行对照新旧名字</p>
-              </div>
-            ) : (
-              rows.map((row, i) => (
-                <div key={i} className={'pv-row' + (row.error ? ' blocked' : '')} role="listitem">
-                  <PvName name={row.oldName} />
-                  <span className="pv-arrow" aria-hidden="true"
-                    dangerouslySetInnerHTML={{ __html: row.newName === row.oldName ? pkIcon('minus', 13) : pkIcon('forward', 13) }} />
-                  <PvName name={row.newName} diff={row.newName !== row.oldName && !row.error} against={row.oldName} />
-                  <span className="pv-note">{row.error || (row.newName === row.oldName ? '不变' : '')}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      </div>
-
-      <footer className="rn-actionbar">
-        <p id="status" role="status" className="pk-muted">{status}</p>
-        <div className="rn-actionbar-tools" role="group" aria-label="改名操作">
-          <button id="undo-btn" className="pk-btn pk-btn-ghost rn-undo" hidden={undoHidden} onClick={() => void undo()}>
+    <main className="rn-app" ref={appRef} data-wrap-preview={previewPrefs.value.wrapNames || undefined}
+      data-stage={hasFiles ? 'preview' : hasRules ? 'editing' : 'start'}>
+      <header className="rn-header">
+        <h1>批量重命名</h1>
+        {hasFiles && <span id="queue-count">{files.length} 个文件</span>}
+        <div className="rn-header-actions">
+          {(hasFiles || hasRules) && pickButton}
+          {hasFiles && <UI.Button id="clear-queue" variant="ghost" onClick={() => removeFiles()} disabled={locked}>清空队列</UI.Button>}
+          {!undoHidden && <UI.Button id="undo-btn" variant="ghost" className="rn-undo" disabled={locked} onClick={() => void undo()}>
             <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('undo', 15) }} />撤销
-          </button>
-          <button id="run-btn" className="pk-btn pk-btn-primary rn-run" disabled={runDisabled} onClick={() => void run()}>开始重命名</button>
+          </UI.Button>}
+          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
         </div>
-      </footer>
+      </header>
+
+      <div className="rn-workbench">
+        {!hasFiles && <section id="drop-zone" className="drop-zone" aria-label="添加文件">
+          <span className="rn-drop-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('upload', 30) }} />
+          <h2>把文件拖到这里</h2>
+          {!hasRules && <>
+            <p>先预览新文件名，确认后再改名。</p>
+            {pickButton}
+          </>}
+        </section>}
+
+        <section className="rn-rules" aria-label="重命名规则">
+          <div className="rn-rule-head">
+            <h2>{hasRules ? '规则顺序' : '常用规则'}</h2>
+            {!hasRules && !hasFiles && <span className="rn-example-label">示例文件 · {sampleName}</span>}
+            <UI.MoreMenu label="＋ 添加规则" ariaLabel="添加规则" disabled={busy} triggerProps={{ id: 'rule-add' }}
+              items={Object.entries(RULE_LABEL).map(([type, label]) => ({ key: type, label, onSelect: () => appendRule({ type }) }))} />
+          </div>
+          <div className="rn-templates">
+            {TEMPLATES.map(template => {
+              const example = applyRules([{ name: sampleName }], [{ ...ruleTemplate(template.options.type), ...template.options }])[0].newName
+              return <button key={template.label} className="rn-template" type="button" disabled={busy}
+                title={`追加${template.label} · ${sampleName} → ${example}`} onClick={() => appendRule(template.options)}>
+                <span className="rn-template-mark" aria-hidden="true">{template.mark}</span>
+                <span className="rn-template-label">{template.label}</span>
+                {!hasRules && !hasFiles && <span className="rn-template-example">{example}</span>}
+              </button>
+            })}
+          </div>
+
+          {hasRules && <ol id="rule-list" ref={ruleListRef} className="rule-list" aria-label="按顺序应用的规则">
+            {rules.map((rule, index) => <li key={index} className={`rule-item${index === expandedRule ? ' is-open' : ''}${rule.enabled ? '' : ' is-off'}`}
+              draggable={!busy} onDragStart={event => {
+                dragIdxRef.current = index
+                event.dataTransfer.setData('text/rule-idx', String(index))
+              }} onDragEnd={() => { dragIdxRef.current = -1 }}
+              onDragOver={event => { if (dragIdxRef.current >= 0) event.preventDefault() }} onDrop={event => onRuleDrop(event, index)}>
+              <button type="button" className="rn-rule-select" title={ruleSummary(rule)} aria-expanded={index === expandedRule}
+                onClick={() => setExpandedRule(index === expandedRule ? null : index)}>
+                <span className="r-order">{index + 1}</span>
+                <span>{RULE_LABEL[rule.type]}</span>
+                <span className="r-summary">{ruleSummary(rule)}</span>
+              </button>
+              <label className="r-switch" title={rule.enabled ? '停用这条规则' : '启用这条规则'}>
+                <input type="checkbox" checked={rule.enabled} disabled={busy} onChange={event => updateRule(index, 'enabled', event.target.checked)} />
+                <span className="r-switch-track" aria-hidden="true"><span className="r-switch-thumb" /></span>
+                <span className="visually-hidden">启用第 {index + 1} 条规则</span>
+              </label>
+              <UI.MoreMenu ariaLabel={`第 ${index + 1} 条规则操作`} disabled={busy} items={[
+                { key: 'edit', label: '编辑规则', onSelect: () => setExpandedRule(index) },
+                { key: 'before', label: '向前移', disabled: index === 0, onSelect: () => moveRule(index, index - 1) },
+                { key: 'after', label: '向后移', disabled: index === rules.length - 1, onSelect: () => moveRule(index, index + 1) },
+                { key: 'remove', label: '删除规则', danger: true, onSelect: () => deleteRule(index) },
+              ]} />
+            </li>)}
+          </ol>}
+          {currentRule && <fieldset className="rn-rule-editor" disabled={busy} key={`${expandedRule}-${currentRule.type}`}>
+            <legend className="visually-hidden">编辑{RULE_LABEL[currentRule.type]}规则</legend>
+            <div className="r-params">{renderRuleControls(currentRule, expandedRule)}</div>
+            <UI.Button variant="ghost" size="sm" onClick={() => setExpandedRule(null)}>收起</UI.Button>
+          </fieldset>}
+          {ruleError && <p id="rule-error" className="rule-error" role="alert">{ruleError}</p>}
+        </section>
+
+        {hasFiles && <section className="panel preview-panel" aria-label="改名预览">
+          <div className="preview-head">
+            <span>原文件名</span><span /><span>新文件名</span><span className="preview-size">大小</span><span className="preview-head-note">状态</span><span />
+          </div>
+          <PreviewRows rows={rows} files={files} locked={locked} onRemove={removeFiles} />
+        </section>}
+      </div>
+      {(hasFiles || status) && <footer className="rn-actionbar">
+        <p id="status" role="status" title={status}>{status}</p>
+        {hasFiles && <>
+          <span id="preview-meta" aria-live="polite">{previewMeta}</span>
+          <UI.Button id="run-btn" className="rn-run" variant="primary" disabled={locked || runDisabled} onClick={() => void run()}>开始重命名</UI.Button>
+        </>}
+      </footer>}
 
       <SettingsFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="批量重命名设置" status={previewPrefs.status}>
         <SettingsGroup title="预览">
@@ -653,9 +651,9 @@ export function App() {
       </SettingsFrame>
 
       {/* 危险确认对话框：应用前摘要 */}
-      <dialog id="confirm-dialog" ref={dialogRef}>
+      <dialog id="confirm-dialog" ref={dialogRef} aria-labelledby="confirm-title">
         <form method="dialog">
-          <h3>确认执行改名？</h3>
+          <h3 id="confirm-title">确认执行改名？</h3>
           <p className="pk-muted" id="confirm-summary">{confirmSummary}</p>
           <ul id="confirm-list" className="confirm-list pk-mono">
             {confirmList.map((name, i) => (

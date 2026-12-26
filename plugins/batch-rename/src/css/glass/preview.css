@@ -57,32 +57,24 @@ html[data-appearance-layout="glass"] .pv-row.blocked .pv-new {
   text-decoration: line-through;
 }
 
-html[data-appearance-layout="glass"] .preview-table > .glass-empty-card {
-  /* 预览区空态独占整个卡内区域，靠绝对定位居中，避免把滚动容器撑宽。 */
-  position: absolute;
-  inset: 0;
-  width: min(460px, calc(100% - 48px));
-  height: fit-content;
-  margin: auto;
+/* 文件队列与预览共用一组行，移除操作独立于实际文件。 */
+#root .preview-panel {
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background: var(--glass-surface-1);
+  box-shadow: var(--glass-shadow-soft);
 }
-
-html[data-appearance-layout="glass"] .preview-panel { position: relative; }
-
-/* 窄屏堆叠：两栏改成上下，预览区只占下半。带 #root 是因为上面那条列宽规则特异性更高。 */
-@container (max-width: 760px) {
-  html[data-appearance-layout="glass"] #root .rn-workbench {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(150px, 0.9fr);
-  }
-  html[data-appearance-layout="glass"] .rn-app { overflow: auto; }
-  html[data-appearance-layout="glass"] .preview-table > .glass-empty-card {
-    position: static;
-    height: auto;
-    margin: var(--glass-space-3) auto;
-  }
-  html[data-appearance-layout="glass"] .r-actions { flex-wrap: wrap; }
-  html[data-appearance-layout="glass"] .rule-item { flex-wrap: wrap; }
-  html[data-appearance-layout="glass"] .r-params { width: 100%; }
+#root .preview-panel .preview-head { flex: none; align-items: center; min-height: 34px; }
+#root .preview-size { text-align: right; color: var(--text-3); }
+#root .pv-row { min-height: 40px; }
+#root .pv-row .pk-iconbtn:hover { color: var(--danger); }
+#root .preview-panel .pv-new { font-weight: 550; }
+#root #preview-meta { text-align: right; color: var(--text); }
+#root #run-btn { flex: none; }
+@media (max-height: 460px) {
+  #root .preview-panel .preview-head { min-height: 28px; padding: 4px 9px; }
+  #root .pv-row { min-height: 32px; padding: 2px 9px; }
 }
 
 /* ── 底部操作条：固定高度，左状态右按钮 ────────────────────── */
@@ -178,46 +170,6 @@ html[data-appearance-layout="glass"] .rn-undo:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text, #252a32) 8%, transparent);
 }
 
-/* 卡头上的「添加文件」和工具组同高 */
-html[data-appearance-layout="glass"] .rn-pick {
-  min-height: var(--glass-control-md);
-  padding: 0 var(--glass-space-3);
-  gap: var(--glass-space-1);
-  color: var(--text-2);
-  border-color: transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  font-size: var(--glass-text-sm);
-}
-
-html[data-appearance-layout="glass"] .rn-pick:hover:not(:disabled) {
-  color: var(--text);
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
-}
-
-html[data-appearance-layout="glass"] .rn-pick svg { display: block; }
-
-/* ── 添加规则下拉 ─────────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .head-actions .pk-select-trigger {
-  min-height: var(--glass-control-md);
-  padding: 0 var(--glass-space-3);
-  color: var(--text-2);
-  border-color: transparent;
-  border-radius: var(--glass-radius-xs);
-  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-  font-size: var(--glass-text-sm);
-}
-
-html[data-appearance-layout="glass"] .head-actions .pk-select-trigger:hover {
-  color: var(--text);
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text, #252a32) 8%, transparent);
-}
-
-html[data-appearance-layout="glass"] .head-actions .pk-select-trigger::after { display: none; }
-
 /* ── 确认对话框 ───────────────────────────────────────────── */
 
 html[data-appearance-layout="glass"] dialog {
@@ -236,6 +188,12 @@ html[data-appearance-layout="glass"] dialog::backdrop {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
+
+#confirm-dialog { width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+#confirm-dialog form { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; max-height: calc(100dvh - 26px); padding: 16px; box-sizing: border-box; background: var(--surface); }
+#confirm-dialog .confirm-list { min-height: 0; overflow-wrap: anywhere; }
+#confirm-dialog #confirm-summary { margin: 0; }
+#confirm-dialog menu { margin: 12px 0 0; padding: 0; }
 
 html[data-appearance-layout="glass"] dialog h3 {
   margin: 0 0 var(--glass-space-2);
@@ -289,13 +247,13 @@ html[data-appearance-layout="glass"] dialog button.danger {
   border: 0;
 }
 
-html[data-transparency="opaque"] :is(.rn-side > .panel, .preview-panel, .rn-actionbar) {
+html[data-transparency="opaque"] :is(.preview-panel, .rn-actionbar) {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  html[data-appearance-layout="glass"] :is(.rn-side > .panel, .preview-panel, .rn-actionbar) {
+  html[data-appearance-layout="glass"] :is(.preview-panel, .rn-actionbar) {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }

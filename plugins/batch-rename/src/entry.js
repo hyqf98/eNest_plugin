@@ -7,7 +7,7 @@ import { lockGlassLayout } from '@enest/plugin-kit/glass'
 
 const kit = window.PluginKit.useAppearanceLayout({
   plugin: 'batch-rename', family: 'flow', scope: '#root',
-  regions: { navigation: '.rule-list', toolbar: '.panel-head', main: '.rn-workbench', auxiliary: '.rn-side', status: '#status' }
+  regions: { navigation: '.rule-list', toolbar: '.rn-header', main: '.rn-workbench', auxiliary: '.rn-rules', status: '#status' }
 })
 lockGlassLayout(kit)
 
