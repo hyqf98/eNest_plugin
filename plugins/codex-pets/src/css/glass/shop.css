@@ -1,0 +1,157 @@
+/* 商店橱窗按当前排序取前三只，左侧放大首张，右侧并排展示动作预览和安装入口。 */
+#root .cp-toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+}
+#root .cp-search { flex: 1; max-width: 600px; }
+#root .cp-search input { border-radius: 12px; background: var(--surface); }
+#root .cp-filters-row { margin-left: auto; min-width: 0; flex-wrap: nowrap; }
+#root .cp-sorts { flex-wrap: nowrap; white-space: nowrap; background: transparent; border: 0; box-shadow: none; }
+#root .cp-sort { padding-inline: 10px; min-height: 31px; }
+#root .cp-sort.is-active { background: var(--surface); color: var(--text); box-shadow: 0 2px 6px #15132c12; }
+#root .cp-tag-filters { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: thin; }
+#root .cp-tag-filters .cp-tag { flex: none; min-height: 28px; padding: 0 13px; font-size: 12px; }
+#root .cp-tag[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: transparent; }
+#root .cp-card-tags { overflow: auto hidden; flex-wrap: nowrap; scrollbar-width: thin; }
+#root .cp-card-tags .cp-tag { flex: none; }
+#root .cp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr));
+  gap: clamp(12px, 1.5vw, 22px);
+}
+#root .cp-grid:has(> .pk-empty-state) { display: flex; justify-content: center; }
+#root .cp-showcase {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0,1fr));
+  gap: inherit;
+}
+#root .cp-card {
+  position: relative;
+  padding: 10px;
+  gap: 11px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 18px #18191909;
+}
+#root .cp-showcase .cp-card:first-child { grid-row: 1 / 3; }
+#root .cp-showcase .cp-card:not(:first-child) {
+  display: grid;
+  grid-template-columns: minmax(145px, 43%) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 12px 18px;
+  padding-right: 16px;
+}
+#root .cp-card-stage {
+  min-width: 0;
+  border-radius: 12px;
+  aspect-ratio: 1.16;
+  background: radial-gradient(ellipse at 50% 72%, var(--surface) 5%, var(--surface-3) 90%);
+  container-type: size;
+}
+#root .cp-showcase .cp-card-stage { min-height: 174px; aspect-ratio: auto; }
+#root .cp-showcase .cp-card:first-child .cp-card-stage { flex: 1; min-height: clamp(240px, 40vh, 408px); }
+#root .cp-showcase .cp-card:not(:first-child) .cp-card-stage { grid-row: 1 / 3; }
+#root .cp-card-poster { object-fit: contain; image-rendering: auto; }
+#root .cp-card-stage:has(.is-playing) .cp-card-poster { visibility: hidden; }
+#root .cp-card-sprite { place-items: center; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+#root .cp-card-sprite .sprite { transform: scale(min(1.45, calc(90cqw / 192px), calc(92cqh / 208px))); }
+#root .cp-card-info { gap: 5px; padding: 0 3px; }
+#root .cp-card-title { font-size: 16px; color: var(--text); font-weight: 700; }
+#root .cp-showcase .cp-card:first-child .cp-card-title { font-size: clamp(20px, 2.1vw, 28px); }
+#root .cp-showcase .cp-card:first-child .cp-card-info { padding-inline: 8px; }
+#root .cp-showcase .cp-card:not(:first-child) .cp-card-info { align-self: center; }
+#root .cp-card-desc { font-size: 13px; }
+#root .cp-card-stats, #root .cp-card-by { font-size: 12px; color: var(--text-2); }
+#root .cp-card-actions { margin-top: auto; align-items: center; }
+#root .cp-card-actions .cp-btn { border-radius: 11px; min-height: 33px; font-weight: 600; }
+#root .cp-grid .cp-card-actions .cp-btn.primary { box-shadow: none; background: var(--text); border: 0; color: var(--surface); }
+#root .cp-grid .cp-card-actions .cp-btn.primary:hover { background: var(--accent); color: var(--accent-contrast); }
+#root .cp-grid .cp-card-actions .cp-btn.ghost { background: var(--surface-2); }
+#root .cp-card-stage .cp-enlarge {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 10px;
+  cursor: zoom-in;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  border: 0;
+  background: transparent;
+  color: white;
+}
+#root .cp-enlarge svg { width: 30px; height: 30px; padding: 6px; background: #10162082; border-radius: 50%; opacity: .8; }
+#root .cp-enlarge:is(:hover, :focus-visible) svg { opacity: 1; background: #101620c9; }
+
+/* 大图预览使用原生对话框保留焦点、键盘退出和遮罩。 */
+#root .cp-pet-preview {
+  width: min(600px, 94vw);
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  border-radius: 20px;
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 28px 70px #070b183d;
+  overflow: auto;
+}
+#root .cp-pet-preview::backdrop { background: #0a0f1c99; }
+#root .cp-pet-preview header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px 9px 20px; font-size: 16px; }
+#root .cp-pet-preview header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .cp-preview-stage { height: clamp(140px, calc(100dvh - 164px), 480px); display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; overflow: hidden; background: var(--surface-2); container-type: size; }
+#root .cp-preview-stage img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+#root .cp-preview-stage .sprite { transform: scale(min(2.2, calc(100cqw / 192px), calc(100cqh / 208px))); }
+#root .cp-preview-actions:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 12px; }
+#root .cp-preview-actions button { height: 28px; font-size: 12px; }
+
+@media (max-width: 910px), (max-height: 460px) {
+  #root .cp-toolbar { gap: 8px; }
+  #root .cp-toolbar .cp-btn { padding-inline: 9px; }
+  #root .cp-sorts, #root #g-count { display: none; }
+  html:root[data-mode="shell"] #root #g-sort { display: inline-flex !important; }
+  #root .cp-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,165px),1fr)); gap: 10px; }
+  #root .cp-showcase { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: auto; }
+  #root .cp-showcase .cp-card:nth-child(n) { display: flex; grid-row: auto; padding: 8px; gap: 8px; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-info { align-self: stretch; padding: 0; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { flex: none; min-height: 0; aspect-ratio: 1.12; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 15px; }
+  #root .cp-card-actions .cp-btn { padding-inline: 6px; }
+  #root .cp-card-desc { font-size: 12px; }
+}
+@media (max-height: 480px), (max-width: 620px) {
+  #root .cp-card-info { gap: 3px; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { aspect-ratio: 1.46; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 13px; }
+  #root .cp-card .cp-card-desc, #root .cp-card .cp-card-tags { display: none; }
+  #root .cp-card-stage .cp-enlarge { padding: 5px; }
+  #root .cp-enlarge svg { height: 22px; width: 22px; padding: 4px; }
+  #root .cp-card .cp-card-stats { gap: 7px; font-size: 10px; }
+  #root .cp-grid .cp-card-actions .cp-btn { min-height: 26px; font-size: 12px; padding-inline: 8px; }
+  #root .cp-tag-filters { gap: 4px; }
+  #root .cp-tag-filters .cp-tag { padding-inline: 9px; min-height: 24px; }
+}
+@media (max-height: 375px) {
+  #root .cp-showcase .cp-card:nth-child(n) { padding: 6px; gap: 5px; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-stage { height: clamp(70px, 22vh, 84px); aspect-ratio: auto; }
+  #root .cp-card:not(.cp-installed-card) .cp-card-by { display: none; }
+  #root .cp-card-stage .cp-legacy-mark { display: none; }
+  #root .cp-stage-frame { max-height: 58dvh; }
+  #root .cp-stage-frame .sprite { transform: scale(.8); }
+}
+@media (max-width: 500px) {
+  #root .cp-grid, #root .cp-showcase { gap: 6px; }
+  #root .cp-showcase .cp-card:nth-child(n) { padding: 5px; }
+  #root .cp-showcase .cp-card:nth-child(n) .cp-card-title { font-size: 12px; }
+  #root .cp-toolbar .cp-btn { padding-inline: 7px; }
+  #root .cp-filters-row, #root .cp-search { gap: 4px; }
+}

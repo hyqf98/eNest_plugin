@@ -4,7 +4,7 @@
  * 左轨拖放/点击加节点；点阵纸底；V/H 双操作模式；拖拽对齐吸附 + 辅助线；
  * 右键菜单与运行期只读由 props 传入，删除快捷键统一交 App 编排。
  */
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { ReactFlow, Background, BackgroundVariant, MiniMap, ViewportPortal, useReactFlow } from '@xyflow/react'
 import { getNodeDef } from '../js/nodeRegistry.mjs'
 import { compatibleKinds, findPort } from '../js/nodeSchema.mjs'
@@ -21,9 +21,40 @@ export function CanvasStage({ nodes, edges, paper, onNodesChange, onEdgesChange,
   actions, runningEdges, mode, readOnly, nodesRef, onDropNode, ghost,
   onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu }) {
 
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()
   const guides = useAlignGuides(nodesRef)
   const stageRef = useRef(null)
+
+  // 改窗口尺寸时保留画布中心。单节点场景仅在内容原本完整可见时收缩到新视口。
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    let previous = stage.getBoundingClientRect()
+    const observer = new ResizeObserver(() => {
+      const next = stage.getBoundingClientRect()
+      if (!next.width || !next.height) return
+      const { width, height } = previous
+      previous = next
+      if (!width || !height || (width === next.width && height === next.height)) return
+      const nodes = nodesRef.current
+      if (!nodes.length) return
+      const { x, y, zoom } = getViewport()
+      const centerX = (width / 2 - x) / zoom
+      const centerY = (height / 2 - y) / zoom
+      let scale = zoom
+      const node = nodes[0]
+      if (nodes.length === 1 && node.measured?.width && node.measured?.height) {
+        const spanX = node.measured.width + 2 * Math.abs(node.position.x - centerX)
+        const spanY = node.measured.height + 2 * Math.abs(node.position.y - centerY)
+        if (spanX * zoom <= width && spanY * zoom <= height) {
+          scale = Math.max(0.25, Math.min(zoom, (next.width - 128) / spanX, (next.height - 20) / spanY))
+        }
+      }
+      void setViewport({ x: next.width / 2 - centerX * scale, y: next.height / 2 - centerY * scale, zoom: scale })
+    })
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [getViewport, setViewport, nodesRef])
 
   const isValidConnection = useCallback((connection) => {
     if (!connection.sourceHandle && !connection.targetHandle) return false
@@ -118,8 +149,8 @@ export function CanvasStage({ nodes, edges, paper, onNodesChange, onEdgesChange,
             proOptions={{ hideAttribution: false }}
           >
             <Background variant={BackgroundVariant.Dots} gap={26} size={1.6} color="var(--ac-grid)" className="ac-paper-grid" />
-            <MiniMap pannable zoomable className="ac-minimap" bgColor="var(--ac-card)"
-              nodeColor="var(--ac-minimap-node)" maskColor="var(--ac-minimap-mask)" />
+            {nodes.length > 0 && <MiniMap pannable zoomable className="ac-minimap" bgColor="var(--ac-card)"
+              nodeColor="var(--ac-minimap-node)" maskColor="var(--ac-minimap-mask)" />}
             <ViewportPortal>{guides.guideElements}{ghost && <ConnectionGhost {...ghost} />}</ViewportPortal>
           </ReactFlow>
         </RunningEdgesContext.Provider>

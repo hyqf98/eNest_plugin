@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '@dsh/js/api.js'
 import '@dsh/js/state.js'
-import { Button, MoreMenu } from '@dsh/ui/index.jsx'
+import { Button, Input, MoreMenu } from '@dsh/ui/index.jsx'
 import { SettingsView } from './SettingsView.jsx'
 import { KernelSetupDialog } from './KernelSetupDialog.jsx'
-import { IconGear, IconExternal, IconPlus, IconPower } from './icons.jsx'
+import { KernelWelcome } from './KernelWelcome.jsx'
+import { IconGear, IconExternal, IconPlus, IconPower, IconPulse } from './icons.jsx'
 
 const api = window.enest || window.zapi
 const errorText = (error) => String(error?.message || error)
@@ -31,9 +32,10 @@ function renderEvent(event, index) {
   let className = 'evt'
   if (type === 'user/message') {
     className += ' evt-user'
-    body = pickText(event.message ?? event).slice(0, 600)
+    body = pickText(event.message ?? event)
   } else if (type === 'assistant/message') {
-    body = pickText(event.message ?? event).slice(0, 1200)
+    className += ' evt-assistant'
+    body = pickText(event.message ?? event)
   } else if (type === 'tool/call' || type === 'tool/result') {
     const name = String(event.name || event.tool || event.toolName || 'tool')
     const result = type === 'tool/result' ? event.ok === false || event.error != null ? ' 失败' : ' 完成' : ''
@@ -47,25 +49,45 @@ function renderEvent(event, index) {
   }
   return (
     <div key={index} className={className}>
-      <span className="evt-meta">{meta}</span>
+      <span className="evt-meta">{type === 'user/message' ? '我' : type === 'assistant/message' ? '助手' : '任务'}{timestamp && <time>{meta}</time>}</span>
       <div className="evt-body">{body || '…'}</div>
     </div>
   )
 }
 
-function CockpitView({ state, onGoSettings, onGoShell, onNewSession, onPickSession, onSend }) {
+function CockpitView({ state, draftRef, onGoSettings, onModelSettings, onVersions, onGoShell, onNewSession, onPickSession, onSend }) {
   const running = Object.values(state.liveStatus).filter((status) => status === 'running').length
   const inputRef = useRef(null)
   const activityRef = useRef(null)
   const [sending, setSending] = useState(false)
+  const [chatOnly, setChatOnly] = useState(false)
+  const [query, setQuery] = useState('')
+  const keyword = query.trim().toLowerCase()
+  const sessions = state.sessions.filter(session => (session.title || session.sessionId).toLowerCase().includes(keyword))
+  const readingHistory = state.currentSessionId && state.currentSessionId !== state.prefs.quickSessionId
+  const visibleEvents = chatOnly
+    ? state.events.filter(event => ['user/message', 'assistant/message'].includes(event?.type ?? event?.kind))
+    : state.events
+  // 提示词只填入草稿，已有输入作为正文保留。
+  const insertPrompt = (prompt) => {
+    const input = inputRef.current
+    if (!input || input.value.startsWith(prompt)) return input?.focus()
+    input.value = prompt + input.value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.focus()
+  }
+
+  useEffect(() => {
+    if (draftRef.current) inputRef.current?.dispatchEvent(new Event('input', { bubbles: true }))
+  }, [draftRef])
 
   useEffect(() => {
     const activity = activityRef.current
     if (activity) activity.scrollTop = activity.scrollHeight
-  }, [state.events, state.sdkError])
+  }, [state.events, state.sdkError, chatOnly])
 
   const send = async () => {
-    if (sending || !inputRef.current?.value.trim()) return
+    if (sending || !state.runtime?.available || !inputRef.current?.value.trim()) return
     setSending(true)
     try { await onSend(inputRef.current) } finally { setSending(false) }
   }
@@ -77,12 +99,15 @@ function CockpitView({ state, onGoSettings, onGoShell, onNewSession, onPickSessi
         <span className="cockpit-title">DSH 驾驶舱</span>
         <span className="cockpit-sub">{running ? `${running} 个会话运行中` : state.runtime?.version ? `v${state.runtime.version}` : ''}</span>
         <span className="dsh-spacer" />
+        {state.events.length > 0 && <Button size="sm" variant="ghost" className="chat-filter" aria-pressed={chatOnly} onClick={() => setChatOnly(!chatOnly)}>仅对话</Button>}
         <button className="icon-btn" title="新快速会话" aria-label="新快速会话" onClick={onNewSession}><IconPlus /></button>
-        <button className="icon-btn" title="打开完全体" aria-label="打开完全体" onClick={onGoShell}><IconExternal /></button>
+        <button className="icon-btn" title="打开桌面工作区" aria-label="打开桌面工作区" onClick={onGoShell}><IconExternal /></button>
         <button className="icon-btn" title="管理中心" aria-label="管理中心" onClick={onGoSettings}><IconGear /></button>
       </header>
       {state.sessions.length > 0 && <div className="sessions" aria-label="会话列表">
-        {state.sessions.map((session) => (
+        {(state.sessions.length > 3 || query) && <Input type="search" aria-label="查找会话" placeholder="查找会话" value={query} onChange={event => setQuery(event.target.value)} />}
+        {!sessions.length && <span className="no-session">没有匹配的会话</span>}
+        {sessions.map((session) => (
           <button
             key={session.sessionId}
             className={`session-chip${session.sessionId === state.currentSessionId ? ' active' : ''}`}
@@ -95,10 +120,22 @@ function CockpitView({ state, onGoSettings, onGoShell, onNewSession, onPickSessi
         ))}
       </div>}
       <main className="activity" ref={activityRef}>
-        {state.events.length ? state.events.map(renderEvent) : !state.sdkError && (
-          <p className="pk-empty-state">{state.sessions.length ? '暂无会话消息' : '在下方输入消息开始对话'}</p>
+        {visibleEvents.length ? visibleEvents.map(renderEvent) : state.ready && !state.runtime?.available ? (
+          <KernelWelcome onVersions={onVersions} onRefresh={() => void window.DshState.detect()} />
+        ) : !state.sdkError && (
+          <section className="conversation-start">
+            <IconPulse />
+            <h1>{state.events.length ? '还没有对话消息' : '想让助手帮你做什么？'}</h1>
+            {state.events.length ? <Button onClick={() => setChatOnly(false)}>显示任务记录</Button> : (
+              <div className="prompt-choices">
+                <Button onClick={() => insertPrompt('请提炼以下内容的要点，列出待办事项：\n')}>整理要点</Button>
+                <Button onClick={() => insertPrompt('请结合上下文解释这段代码：\n')}>解释代码</Button>
+                <Button onClick={() => insertPrompt('请保留原意，把这段话改得简洁自然：\n')}>润色文字</Button>
+              </div>
+            )}
+          </section>
         )}
-        {state.sdkError && (
+        {state.sdkError && state.runtime?.available && (
           <div className="dsh-error" role="alert">
             <p>{state.sdkError}</p>
             <Button size="sm" onClick={onGoSettings}>管理运行环境</Button>
@@ -108,8 +145,8 @@ function CockpitView({ state, onGoSettings, onGoShell, onNewSession, onPickSessi
       <footer className="composer">
         <div className="composer-row">
           <textarea
-            id="composer-input" ref={inputRef} aria-label="快速对话内容"
-            placeholder="快速对话" rows={1}
+            id="composer-input" ref={inputRef} defaultValue={draftRef.current} aria-label="快速对话内容"
+            placeholder="输入消息，Shift + Enter 换行" rows={1}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
@@ -119,19 +156,24 @@ function CockpitView({ state, onGoSettings, onGoShell, onNewSession, onPickSessi
             onInput={() => {
               const input = inputRef.current
               if (!input) return
+              draftRef.current = input.value
               input.style.height = 'auto'
               input.style.height = `${Math.min(120, input.scrollHeight)}px`
             }}
           />
-          <Button variant="primary" disabled={sending} onClick={() => void send()}>{sending ? '发送中' : '发送'}</Button>
+          <Button variant="primary" disabled={sending || !state.runtime?.available} onClick={() => void send()}>{sending ? '发送中' : '发送'}</Button>
         </div>
-        <div className="composer-hint">{state.prefs.provider} / {state.prefs.model}</div>
+        <div className="composer-hint">
+          <span>{state.prefs.provider} / {state.prefs.model}</span>
+          {readingHistory && <span>正在查看历史，消息将发往快速对话</span>}
+          <button type="button" className="composer-settings" onClick={onModelSettings}>模型设置</button>
+        </div>
       </footer>
     </div>
   )
 }
 
-function ShellView({ state, onGoSettings, autoStartRef, kernelGuide }) {
+function ShellView({ state, onGoSettings, onVersions, autoStartRef, kernelGuide }) {
   const web = state.status?.web
   const ready = Boolean(web?.running && web?.readyUrl)
   const [pending, setPending] = useState('')
@@ -144,42 +186,44 @@ function ShellView({ state, onGoSettings, autoStartRef, kernelGuide }) {
   useEffect(() => {
     if (!state.ready || !autoStartRef.current) return
     autoStartRef.current = false
-    // The first-run kernel guide owns the install flow; auto-start only once a runtime exists.
+    // 仅自动启动现有内核。版本列表和安装流程必须由用户打开。
     if (kernelGuide) return
     if (state.runtime?.available) void run('start', () => window.DshState.ensureWeb())
   }, [state.ready, kernelGuide]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const error = web?.lastError || state.webTail || state.statusError
+  const missing = state.ready && !state.runtime?.available && !web?.running
   const booting = Boolean(state.webBooting || pending === 'start' || pending === 'restart')
   return (
     <div className="dsh-shell dsh-enter">
       <header className="shellbar">
         <span className={`dot${ready ? ' dot-ok' : booting ? ' dot-run' : error ? ' dot-err' : ''}`} />
-        <span>DSH 完全体</span>
-        <span className="port">{web?.running ? (web?.profile || '运行中') : booting ? '启动中' : '已停止'}</span>
+        <strong>DSH 工作区</strong>
+        <span className="port">{web?.running ? (web?.profile || '运行中') : booting ? '启动中' : missing ? '待选择内核' : '已停止'}</span>
         <span className="sep" />
-        <button
+        {!missing && <button
           className="icon-btn" title={web?.running ? '停止服务' : '启动服务'} aria-label={web?.running ? '停止服务' : '启动服务'} disabled={Boolean(pending)}
           onClick={() => void run(web?.running ? 'stop' : 'start', () => web?.running ? window.DshState.stopWeb() : window.DshState.ensureWeb())}
-        ><IconPower /></button>
+        ><IconPower /></button>}
         <button className="icon-btn" title="管理中心" aria-label="管理中心" onClick={onGoSettings}><IconGear /></button>
-        <MoreMenu ariaLabel="服务更多操作" items={[
+        {!missing && <MoreMenu ariaLabel="服务更多操作" items={[
           { key: 'restart', label: '重启服务', disabled: Boolean(pending), onSelect: () => void run('restart', () => window.DshState.restartWeb()) },
           { key: 'browser', label: '在浏览器打开', disabled: !ready, onSelect: () => void window.DshApi.openExternal(web.readyUrl) },
-        ]} />
+        ]} />}
       </header>
       {ready ? <iframe className="web-frame" title="DeepSeek Harness Web UI" src={web.readyUrl} allow="clipboard-read; clipboard-write" /> : (
         <main className="guide">
+          {missing ? <KernelWelcome onVersions={onVersions} busy={!!pending} onRefresh={() => void run('detect', () => window.DshState.detect())} /> : (
           <section className="guide-card" aria-live="polite">
+            <IconPulse />
             <h1 className="guide-title">{!state.ready ? '正在检测 DSH 内核' : !state.runtime?.available ? '尚未找到可用内核' : booting ? '正在启动 DSH' : error ? 'DSH 启动未完成' : 'DSH 已停止'}</h1>
             <p className="guide-text">{!state.runtime?.available ? '进入管理中心，检查内核安装与版本选择。' : booting ? '正在等待本地服务就绪，首次启动可能需要初始化 Profile。' : '启动将使用管理中心选择的 Profile。'}</p>
             {error && <pre className="guide-log dsh-error-text">{String(error).slice(-1600)}</pre>}
             <div className="guide-actions">
-              <Button variant="primary" disabled={!state.ready || !state.runtime?.available || Boolean(pending) || state.webBooting} onClick={() => void run(error ? 'restart' : 'start', () => error ? window.DshState.restartWeb() : window.DshState.ensureWeb())}>{booting ? '启动中' : error ? '重新启动' : '启动服务'}</Button>
-              {/* 顶栏齿轮已常驻；只有完全没有内核时才在 guide 里补一个出口，有内核就不重复 */}
-              {!state.runtime?.available && <Button onClick={onGoSettings}>管理中心</Button>}
+              {state.runtime?.available && <Button variant="primary" disabled={!state.ready || Boolean(pending) || state.webBooting} onClick={() => void run(error ? 'restart' : 'start', () => error ? window.DshState.restartWeb() : window.DshState.ensureWeb())}>{booting ? '启动中' : error ? '重新启动' : '启动服务'}</Button>}
             </div>
           </section>
+          )}
         </main>
       )}
     </div>
@@ -191,6 +235,8 @@ export function App() {
   const [route, setRoute] = useState(initialCode === 'manage' ? 'settings' : 'main')
   const [mode, setMode] = useState(api.getLaunchMode?.() || 'shell')
   const [kernelGuide, setKernelGuide] = useState(false)
+  const [initialForm, setInitialForm] = useState('launch')
+  const draftRef = useRef('')
   const [, setRevision] = useState(0)
   const kitRef = useRef(null)
   const routeRef = useRef(route)
@@ -201,13 +247,17 @@ export function App() {
 
   const sendComposer = useCallback(async (input) => {
     const text = input?.value?.trim()
-    if (!text || inputSendingRef.current) return
+    if (!text || inputSendingRef.current || !window.DshState.state.runtime?.available) return
     inputSendingRef.current = true
     try {
       await window.DshState.sendPrompt(text)
-      if (input.value.trim() === text) {
-        input.value = ''
-        input.style.height = 'auto'
+      if (draftRef.current.trim() === text) {
+        draftRef.current = ''
+        const activeInput = document.getElementById('composer-input')
+        if (activeInput) {
+          activeInput.value = ''
+          activeInput.style.height = 'auto'
+        }
       }
     } catch (error) {
       window.DshApi.notice(`发送失败：${errorText(error)}`, 'error')
@@ -225,6 +275,7 @@ export function App() {
         const input = document.getElementById('composer-input')
         if (input) {
           input.value = String(value ?? '').slice(0, 4000)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
           if (value) input.focus()
         }
       },
@@ -239,6 +290,8 @@ export function App() {
     const offEnter = api.onEnter?.((event) => {
       if (event.mode) setMode(event.mode)
       if (event.code === 'manage') {
+        setInitialForm('launch')
+        setKernelGuide(false)
         autoStartRef.current = false
         setRoute('settings')
       }
@@ -250,12 +303,7 @@ export function App() {
     void window.DshState.boot().then(async () => {
       if (disposed) return
       window.DshState.startPolling()
-      const guideMark = await window.DshApi.getPref('kernelGuide', '')
-      if (!window.DshState.state.runtime?.available && !guideMark && routeRef.current === 'main') {
-        setKernelGuide(true)
-        return
-      }
-      if (routeRef.current === 'main' && api.getLaunchMode?.() === 'quick') {
+      if (state.runtime?.available && routeRef.current === 'main' && api.getLaunchMode?.() === 'quick') {
         void window.DshState.ensureSdk().catch((error) => window.DshApi.notice(errorText(error), 'error'))
       }
     }).catch((error) => window.DshApi.notice(errorText(error), 'error'))
@@ -267,8 +315,9 @@ export function App() {
     }
   }, [sendComposer])
 
-  const goSettings = () => {
+  const goSettings = (form = 'launch') => {
     autoStartRef.current = false
+    setInitialForm(form)
     setRoute('settings')
   }
   const closeKernelGuide = () => {
@@ -276,13 +325,17 @@ export function App() {
     autoStartRef.current = false
     void Promise.allSettled([window.DshState.detect(), window.DshState.refreshStatus()])
   }
-  const overlay = kernelGuide && route !== 'settings' ? <KernelSetupDialog state={state} onClose={closeKernelGuide} /> : null
-  if (route === 'settings') return <SettingsView state={state} onBack={() => setRoute('main')} />
+  const goVersions = () => {
+    autoStartRef.current = false
+    setKernelGuide(true)
+  }
+  const overlay = kernelGuide && route === 'main' ? <KernelSetupDialog state={state} onClose={closeKernelGuide} /> : null
+  if (route === 'settings') return <SettingsView state={state} initialForm={initialForm} onBack={() => setRoute('main')} />
   if (mode === 'quick') return (
     <>
       {overlay}
       <CockpitView
-        state={state} onGoSettings={goSettings}
+        state={state} draftRef={draftRef} onGoSettings={() => goSettings()} onModelSettings={() => goSettings('model')} onVersions={goVersions}
         onGoShell={() => void Promise.resolve(api.ui.openInShell()).catch((error) => window.DshApi.notice(errorText(error), 'error'))}
         onNewSession={() => void window.DshState.newQuickSession().catch((error) => window.DshApi.notice(errorText(error), 'error'))}
         onPickSession={(sessionId) => void window.DshState.loadSession(sessionId)}
@@ -293,7 +346,7 @@ export function App() {
   return (
     <>
       {overlay}
-      <ShellView state={state} onGoSettings={goSettings} autoStartRef={autoStartRef} kernelGuide={kernelGuide} />
+      <ShellView state={state} onGoSettings={() => goSettings()} onVersions={goVersions} autoStartRef={autoStartRef} kernelGuide={kernelGuide} />
     </>
   )
 }

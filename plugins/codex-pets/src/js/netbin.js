@@ -144,8 +144,9 @@ export function decodeBase64Chunks(chunks) {
   }
 }
 
-/** blob LRU：poster 全缓存上限 240、spritesheet 上限 8（对齐原站 hover 才拉全图的行为） */
-const blobCache = new Map()
+/** blob LRU：poster 全缓存上限 240、spritesheet 上限 12（对齐原站 hover 才拉全图的行为） */
+const imageCaches = { poster: new Map(), spritesheet: new Map() }
+const imageLoads = new Map()
 const blobLimits = { poster: 240, spritesheet: 12 }
 
 export function cacheKey(kind, url) {
@@ -160,23 +161,28 @@ export async function fetchImageBlob(kind, url) {
     return demoImageFor(url)
   }
   const key = cacheKey(kind, url)
+  const blobCache = imageCaches[kind] ?? imageCaches.poster
   if (blobCache.has(key)) {
     const hit = blobCache.get(key)
     blobCache.delete(key)
     blobCache.set(key, hit)
     return hit
   }
-  const data = await downloadBinary(url)
-  const blobUrl = URL.createObjectURL(new Blob([data], { type: 'image/webp' }))
-  blobCache.set(key, blobUrl)
-  const limit = blobLimits[kind] ?? 60
-  while (blobCache.size > limit) {
-    const oldest = blobCache.keys().next().value
-    const oldestUrl = blobCache.get(oldest)
-    blobCache.delete(oldest)
-    if (oldestUrl) URL.revokeObjectURL(oldestUrl)
-  }
-  return blobUrl
+  // 悬停、放大预览与详情可能同时请求同一张图集。共用在途下载，避免重复分配和泄漏地址。
+  if (imageLoads.has(key)) return imageLoads.get(key)
+  const job = downloadBinary(url).then(data => {
+    const blobUrl = URL.createObjectURL(new Blob([data], { type: 'image/webp' }))
+    blobCache.set(key, blobUrl)
+    const limit = blobLimits[kind] ?? 60
+    while (blobCache.size > limit) {
+      const oldest = blobCache.keys().next().value
+      URL.revokeObjectURL(blobCache.get(oldest))
+      blobCache.delete(oldest)
+    }
+    return blobUrl
+  }).finally(() => imageLoads.delete(key))
+  imageLoads.set(key, job)
+  return job
 }
 
 /** Uint8Array → dataURL（安装校验 / 导出用） */

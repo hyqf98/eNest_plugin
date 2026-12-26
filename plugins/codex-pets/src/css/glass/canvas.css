@@ -11,7 +11,7 @@ html[data-appearance-layout="glass"] body {
 html[data-appearance-layout="glass"] body::before {
   content: "";
   position: fixed;
-  inset: -8%;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
@@ -28,64 +28,48 @@ html[data-appearance-layout="glass"][data-theme="dark"] body::before {
 html[data-appearance-layout="glass"] #root {
   position: relative;
   isolation: isolate;
-  height: 100%;
-}
-
-/* ── 骨架：侧栏卡 + 主区卡，四周留 12px ───────────────────── */
-
-html[data-appearance-layout="glass"] .cp {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: row;
-  gap: var(--glass-frame-gap);
-  box-sizing: border-box;
-  height: 100%;
+  width: 100%;
   min-width: 0;
-  padding: var(--glass-frame-inset);
+  height: 100%;
+  contain: layout paint;
 }
 
-html[data-appearance-layout="glass"] .cp-main {
+/* 全幅商店画布，所有路由都在导航和分页之间滚动。 */
+#root .cp {
+  --shop-gutter: clamp(16px, 3.5vw, 54px);
+  position: relative;
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #fff 14%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, var(--surface) 86%, #f4d7ae);
 }
-
-html[data-appearance-layout="glass"] .cp-body {
+#root .cp-main, #root .cp-body, #root .cp-route {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   flex: 1 1 auto;
   min-height: 0;
-  padding: var(--glass-space-5) var(--glass-space-6);
-  overflow-y: auto;
 }
-
-html[data-appearance-layout="glass"] .cp-foot {
+#root .cp-body { padding: 0; overflow: auto; }
+#root .cp-route { padding: 18px var(--shop-gutter); min-height: min-content; gap: 14px; }
+#root .cp-route > * { flex-shrink: 0; }
+#root .cp-body .pk-empty-state { margin: auto; }
+#root .cp-foot {
   flex: none;
-  gap: var(--glass-space-3);
-  padding: var(--glass-space-2) var(--glass-space-5);
-  color: var(--text-3);
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 6px;
+  padding: 7px var(--shop-gutter);
+  color: var(--text-2);
   font-size: var(--glass-text-sm);
   border-top: 1px solid var(--glass-line);
-  background: color-mix(in srgb, var(--surface) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
 }
-
-/* ── 降级 ─────────────────────────────────────────────────── */
-
-html[data-transparency="opaque"] :is(.cp-nav-inner, .cp-main) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .cp-nav-inner, .cp-main { backdrop-filter: none; -webkit-backdrop-filter: none; }
+#root .cp-foot:has(.cp-pager:empty) { display: none; }
+#root .cp-pager-num input { min-height: 24px; padding: 0 3px; }
+@media (max-width: 760px), (max-height: 460px) {
+  #root .cp { --shop-gutter: 10px; }
+  #root .cp-route { padding-block: 8px; gap: 8px; }
+  #root .cp-foot { padding-block: 3px; }
 }

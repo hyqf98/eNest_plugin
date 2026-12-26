@@ -610,7 +610,8 @@ html[data-appearance-layout="glass"] #root .detail > .pk-empty-state {
   box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #1d2126) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-html[data-appearance-layout="glass"] #root .detail {
+html[data-appearance-layout="glass"] #root .detail.open,
+html[data-appearance-layout="glass"][data-mode="shell"] #root .detail {
   display: flex;
   flex-direction: column;
 }
@@ -919,18 +920,43 @@ html[data-appearance-layout="glass"][data-mode="quick"] .task.selected:not(:hove
   font-weight: var(--glass-weight-regular);
 }
 
+/* 日期与常用期限共享一列，选中项对应编辑草稿的真实日期。 */
+.due-field { display: grid; gap: 6px; min-width: 0; }
+.detail .due-field > label { margin: 0; }
+.due-choices { display: flex; gap: 3px; flex-wrap: wrap; }
+.due-choices .pk-btn { flex: 1; padding-inline: 5px; white-space: nowrap; }
+.due-choices .pk-btn[aria-pressed=true], html[data-appearance-layout="glass"] #root .filters .pk-btn.active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--glass-accent-ink);
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (max-height: 440px) {
+  html[data-appearance-layout="glass"] #root header { height: 42px; padding-block: 4px; }
+  html[data-appearance-layout="glass"] #root > .workspace > .detail { padding: 0 14px 10px; }
+  html[data-appearance-layout="glass"] #root .detail .detail-fields label { margin: 0; }
+  html[data-appearance-layout="glass"] #root .detail-fields { gap: 9px 12px; }
+  html[data-appearance-layout="glass"] #root .detail-actions { padding-block: 7px; margin-block: 0; background: var(--surface); }
+  html[data-appearance-layout="glass"] #root .list-filters { padding-block: 5px; }
+  html[data-appearance-layout="glass"] #root .task { min-height: 44px; padding-block: 6px; }
+}
+
 /* 窄屏与 Quick 的详情是浮层：贴右缘留 12px，和卡片的画布留白对齐。 */
 @media (max-width: 900px) {
+  html[data-appearance-layout="glass"] #root > .workspace > .detail:not(.open) { display: none; }
   html[data-appearance-layout="glass"] #root > .workspace > .detail {
     top: var(--glass-frame-inset);
     right: var(--glass-frame-inset);
     bottom: var(--glass-frame-inset);
-    background:
-      linear-gradient(165deg, color-mix(in srgb, #fff 16%, transparent), transparent 50%),
-      var(--glass-surface-strong);
+    background: var(--surface, #fff);
     box-shadow: 0 18px 48px color-mix(in srgb, var(--text, #252a32) 22%, transparent), inset 0 1px 0 var(--glass-border);
   }
 
+  html[data-appearance-layout="glass"] #root > .workspace > .detail {
+    left: auto;
+    width: min(336px, calc(100% - 24px));
+    overflow-y: auto;
+  }
   html[data-appearance-layout="glass"][data-mode="quick"] #root > .workspace > .detail {
     top: var(--glass-frame-inset);
     right: var(--glass-frame-inset);
@@ -971,4 +997,74 @@ html[data-anim="low"] #root * {
   html[data-appearance-layout="glass"] .filters button.active {
     outline: 1px solid Highlight;
   }
+}
+
+/* 清单放到横向切换栏，待办正文始终占首列。点到任务后才让出详情宽度。 */
+#root .todo-head { display: flex; flex-wrap: nowrap; gap: 8px; padding-inline: clamp(12px, 2.5vw, 36px); }
+#root .todo-date { display: flex; align-items: baseline; flex: 1; gap: 12px; min-width: 0; }
+.todo-date strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
+.todo-date time { color: var(--text-2); white-space: nowrap; font-size: 12px; }
+#root .todo-head .search { min-width: 0; flex-basis: clamp(124px, 26vw, 310px); }
+.todo-overview { display: none; }
+@media (min-width: 541px) {
+  html[data-mode=shell] #root .workspace[data-nav-compact=false] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 8px clamp(12px, 2.5vw, 36px) 14px;
+    max-width: 1420px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  html[data-mode=shell] #root .workspace[data-nav-compact=false].sidebar-collapsed { grid-template-rows: minmax(0, 1fr); }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    border: none;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+  }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation :is(hr, .eyebrow) { display: none; }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #todo-navigation button { width: auto; flex: none; white-space: nowrap; max-width: 210px; }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #lists { display: flex; align-items: center; gap: 5px; }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #list-form:not([hidden]) { display: flex; align-items: center; gap: 6px; }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #list-name { width: 142px; }
+  #root .workspace[data-nav-compact=false]:not(.sidebar-collapsed) #import { margin-left: auto; }
+  #root .workspace[data-nav-compact=false] .list-pane { grid-column: 1; }
+}
+@media (min-width: 901px) {
+  html[data-mode=shell] #root .workspace[data-nav-compact=false][data-detail=true] { grid-template-columns: minmax(0, 1fr) clamp(312px, 30vw, 390px); }
+  html[data-mode=shell] #root .workspace[data-detail=false] > .detail { display: none; }
+  html[data-mode=shell] #root .workspace[data-detail=true] > .detail { grid-column: 2; }
+}
+@media (min-height: 485px) and (min-width: 541px) {
+  #root .todo-overview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px;
+    background: linear-gradient(105deg, color-mix(in srgb, var(--mark) 12%, var(--surface)), var(--surface));
+  }
+  #root .today-progress { display: inline-flex; align-items: center; gap: 13px; text-align: left; border: none; background: transparent; color: var(--text); cursor: pointer; }
+  .today-progress strong, .today-progress small { display: block; }
+  .today-progress strong { font-size: 16px; }
+  .today-progress small { color: var(--text-2); font-size: 12px; margin-top: 4px; }
+  .today-ring { width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--mark) var(--done-angle), var(--glass-line) 0); mask: radial-gradient(transparent 51%, black 53%); }
+  .task-add svg { width: 16px; height: 16px; }
+  html[data-mode=shell] #root :is(#composer-open, footer .progress-wrap) { display: none; }
+  html[data-mode=shell] #root .list-pane footer:has(#undo[hidden]) { display: none; }
+  #root .list-pane .list-filters { padding: 12px 18px; }
+  #root .list-pane #tasks { padding-inline: 14px; }
+  #root .list-pane .task { min-height: 64px; padding-inline: 12px; border-bottom: 1px solid var(--glass-line); }
+}
+@media (max-width: 710px) { .todo-date time { display: none; } }
+@media (max-height: 440px) {
+  #root .workspace:not(.sidebar-collapsed) #todo-navigation { max-height: 45px; }
+  #root .workspace[data-nav-compact=true]:not(.sidebar-collapsed) #todo-navigation { max-height: 100%; }
 }

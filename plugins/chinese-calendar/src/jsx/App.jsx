@@ -4,7 +4,7 @@
  */
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarSettings } from './CalendarSettings.jsx'
-import { addMonths, todayKey, toKey, diffDays } from '../core/index.js'
+import { MIN_YEAR, MAX_YEAR, addMonths, todayKey, toKey, diffDays } from '../core/index.js'
 import { monthCells, weekHead } from '../core/grid.js'
 import { ChevronLeft, ChevronRight, CalendarDays, Settings } from './icons.jsx'
 import { AlmanacPanel } from './AlmanacPanel.jsx'
@@ -48,7 +48,18 @@ const MonthGrid = forwardRef(function MonthGrid({ cells, head, today, selected, 
             aria-current={cell.key === toKey(today) ? 'date' : undefined}
             aria-pressed={cell.key === toKey(selected)}
             data-date={cell.key}
-            onClick={event => onPick({ y: cell.y, m: cell.m, d: cell.d }, event.currentTarget)}
+            onClick={() => onPick({ y: cell.y, m: cell.m, d: cell.d })}
+            onKeyDown={event => {
+              // 周视图按列移动，跨月后将焦点交给新月份中的目标日期。
+              const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key]
+              if (!delta || event.ctrlKey || event.altKey || event.metaKey) return
+              event.preventDefault()
+              const target = new Date(cell.y, cell.m - 1, cell.d + delta)
+              const next = { y: target.getFullYear(), m: target.getMonth() + 1, d: target.getDate() }
+              const grid = event.currentTarget.closest('.grid-wrap')
+              onPick(next)
+              requestAnimationFrame(() => grid?.querySelector('[data-selected]')?.focus({ preventScroll: true }))
+            }}
           >
             <span className="day-num">{cell.d}</span>
             <span className="day-sub" data-kind={cell.subKind || undefined}>{cell.sub}</span>
@@ -60,7 +71,7 @@ const MonthGrid = forwardRef(function MonthGrid({ cells, head, today, selected, 
   )
 })
 
-export function App() {
+export function App({ isForeground }) {
   const kitRef = useRef(null)
   const api = window.enest || window.zapi
   const [mode, setMode] = useState(() => api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
@@ -90,7 +101,8 @@ export function App() {
     const kit = PluginKit.create({ title: '中国日历', prefs: true, defaults: DEFAULTS })
     kitRef.current = kit
     kit.onMode(setMode)
-    let visible = false
+    // 界面按需加载时，宿主的进入或离开事件可能已在组件挂载前送达。
+    let visible = isForeground()
     const onEnter = () => { visible = true; if (kit.settings.showWeather !== false) weatherStore.start() }
     const onOut = () => { visible = false; weatherStore.stop() }
     const offEnter = api?.onEnter?.(onEnter)
@@ -115,6 +127,7 @@ export function App() {
 
   const cells = useMemo(() => monthCells(cursor, { startWeekday: settings.weekStart, visibleTypes }), [cursor, settings.weekStart, visibleTypes])
   const head = useMemo(() => weekHead(settings.weekStart), [settings.weekStart])
+  const highlights = cells.filter(cell => !cell.outside && cell.subKind && cell.sub && cell.tag !== 'work')
   const today = todayKey()
   const diff = diffDays(today, selected)
   const selectedCell = cells.find(cell => cell.key === toKey(selected))
@@ -130,6 +143,7 @@ export function App() {
   useWheelMonth(gridRef, prevMonth, nextMonth)
 
   const jumpTo = date => {
+    if (date.y < MIN_YEAR || date.y > MAX_YEAR) return
     setCursor({ y: date.y, m: date.m })
     setSelected({ y: date.y, m: date.m, d: date.d })
   }
@@ -167,7 +181,16 @@ export function App() {
       <div className="cal-body">
         <main className="cal-main">
           <MonthGrid ref={gridRef} cells={cells} head={head} today={today} selected={selected} slide={slide} gridHandlers={hoverCtl.gridHandlers}
-            onPick={date => setSelected(date)} />
+            onPick={jumpTo} />
+          {!quick && highlights.length > 0 && (
+            <nav className="month-events" aria-label="本月节日与节气">
+              {highlights.map(cell => (
+                <button type="button" key={cell.key} title={cell.sub} aria-pressed={cell.key === toKey(selected)} onClick={() => jumpTo(cell)}>
+                  <strong>{cell.d} 日</strong>{cell.sub}
+                </button>
+              ))}
+            </nav>
+          )}
         </main>
         {quick && (
           <aside className="dock" aria-label="当日信息">

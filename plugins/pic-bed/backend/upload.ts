@@ -142,7 +142,9 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
   const progress = (percent: number): void => {
     if (!taskId) return
     const task = tasks.get(taskId)
-    if (task) setTask({ ...task, progress: Math.round(percent) })
+    if (task && task.state !== 'done' && task.state !== 'failed' && task.state !== 'cancelled') {
+      setTask({ ...task, state: percent > 0 ? 'uploading' : 'reading', progress: Math.round(percent) })
+    }
   }
   let source: ByteSource | null = null
   let releasable: HandleSource | null = null
@@ -160,6 +162,7 @@ export async function runUpload(input: { bedId: string; handleId?: string; bytes
     } else {
       throw new ProviderError('缺少要上传的内容')
     }
+    progress(0)
     const size = await source.size()
     if (size > MAX_UPLOAD_BYTES) throw new ProviderError(`文件超过 64 MiB（当前 ${Math.round(size / 1048576)} MiB）`)
     if (size === 0) throw new ProviderError('文件是空的')

@@ -1,18 +1,8 @@
 import { useState } from 'react'
 import { Button, Segmented } from '@dsh/ui/index.jsx'
-import { IconArchive, IconRestart } from './icons.jsx'
+import { IconArchive } from './icons.jsx'
 import { EmptyState, Facts, InlineMessage, LoadingBlock, Panel, SectionHeading } from './SettingsPrimitives.jsx'
 import { formatBytes, formatTime, listData, sourceLabel } from './SettingsController.jsx'
-
-// Protect common credential shapes in process output without reading any config or environment.
-function redactLog(line) {
-  return String(line)
-    .replace(/((?:[a-z_]*api[_-]?key|authorization|access[_-]?token|password|secret)[\s"']*[:=][\s"']*)([^\s,"'}]+)/gi, '$1[已隐藏]')
-    .replace(/(bearer\s+)[\w.\-]+/gi, '$1[已隐藏]')
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[已隐藏]')
-    .replace(/([?&](?:token|key|auth|password)=)[^\s&]+/gi, '$1[已隐藏]')
-    .replace(/(\w+:\/\/)[^\s/@]+:[^\s/@]+@/g, '$1[已隐藏]@')
-}
 
 export function SettingsMaintenance({ state, controller }) {
   const { resources, pending, call, run, ask, requireLoad } = controller
@@ -82,11 +72,10 @@ export function SettingsMaintenance({ state, controller }) {
     },
     success: scope === 'config' ? '配置已清空，已有存储、会话与日志保留。重置前备份已保存；进程保持停止。' : 'DSH_HOME 已重置，重置前全量备份保留。进程保持停止。',
   })
-  const logs = listData(resources.logs.data)
 
   return (
     <>
-      <SectionHeading title="维护与诊断" description="先备份，再处理配置。所有操作只面向插件当前的 DSH_HOME。" />
+      <SectionHeading title="备份与恢复" />
       <div className="dsh-settings-target-home"><span>操作目标 / DSH_HOME</span><code>{home || '尚未探测到目标目录，维护操作暂不可用'}</code></div>
       <div className="dsh-settings-layout dsh-settings-maintenance-layout">
         <div className="dsh-settings-stack">
@@ -108,15 +97,6 @@ export function SettingsMaintenance({ state, controller }) {
                 </article>
               ))}
             </div> : !resources.backups.error && <EmptyState title={backups.length ? '此范围内没有备份' : '还没有本机备份'}>{backups.length ? '选择其他范围查看。' : '在修改内核或配置之前，建议先创建一次全量快照。'}</EmptyState>}
-          </Panel>
-          <Panel title="进程日志" description="读取宿主捕获的真实日志尾部，不主动启动进程。">
-            <div className="dsh-settings-backup-toolbar">
-              <Segmented value={controller.logKind} ariaLabel="日志进程" options={[{ value: 'web', label: 'Web' }, { value: 'sdk', label: 'SDK' }]} disabled={blocked} onChange={(kind) => void controller.selectLogs(kind)} />
-              <Button variant="ghost" disabled={blocked || resources.logs.loading} onClick={() => void controller.selectLogs(controller.logKind)}><span className="dsh-settings-icon" aria-hidden="true"><IconRestart /></span>刷新日志</Button>
-            </div>
-            <InlineMessage>{resources.logs.error}</InlineMessage>
-            {resources.logs.loading ? <LoadingBlock label="正在读取日志尾部…" /> : !resources.logs.error && (logs.length ? <pre className="dsh-settings-log" tabIndex={0} aria-label={`${controller.logKind === 'web' ? 'Web' : 'SDK'} 最多 100 行日志`}>{logs.map(redactLog).join('\n')}</pre> : <EmptyState title="当前没有日志输出">尚未启动、宿主重载或进程没有输出时，日志可能为空。</EmptyState>)}
-            <p className="dsh-settings-help">最多读取 100 行。已隐藏常见密钥与鉴权格式，但分享日志前仍请检查路径和业务信息。</p>
           </Panel>
         </div>
         <div className="dsh-settings-stack">

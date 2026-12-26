@@ -1,5 +1,4 @@
-/* Standalone DSH management. Host tokens remain authoritative in both color modes.
-   Local shape scale: panels 8px, controls 6px, badges 3px. No imagery or ambient motion. */
+/* 管理中心复用宿主的主题色和表面材质。 */
 .dsh-settings {
   /* 宿主 token 为权威；fallback 仅在壳外直开时生效（与主题预设同值） */
   --ds-bg: var(--bg, #f6f6f4);
@@ -23,7 +22,8 @@
   height: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: var(--ds-bg);
+  background: var(--glass-surface-1, var(--ds-bg));
+  border-radius: 14px;
   color: var(--ds-text);
   font-family: var(--font-ui, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', system-ui, sans-serif);
   font-size: 13px;
@@ -81,7 +81,13 @@
 .dsh-settings .pk-input::placeholder { color: var(--ds-muted); }
 .dsh-settings .pk-segmented { align-self: flex-start; max-width: 100%; border-radius: 6px; border-color: var(--ds-line); background: var(--ds-soft); }
 .dsh-settings .pk-segmented-item { min-height: 28px; padding: 4px 12px; border-radius: 4px; color: var(--ds-muted); white-space: nowrap; font-size: 12px; }
-.dsh-settings .pk-segmented-item[data-state='on'] { background: var(--ds-surface); color: var(--ds-text); box-shadow: inset 0 0 0 1px var(--ds-line); }
+.dsh-settings .pk-segmented-item[data-state='on'],
+.dsh-settings .dsh-log-search .pk-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ds-accent) 16%, var(--ds-surface));
+  color: var(--ds-accent);
+  font-weight: 650;
+  box-shadow: none;
+}
 .dsh-settings .pk-segmented-item:focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 20%, transparent); }
 .dsh-settings-icon { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 16px; aspect-ratio: 1; }
 .dsh-settings-icon svg { width: 100%; height: 100%; }
@@ -97,7 +103,7 @@
   width: 100%;
   max-width: 1336px;
   align-self: center;
-  padding: 22px clamp(18px, 3.3vw, 48px) 18px;
+  padding: 16px clamp(18px, 3.3vw, 48px) 12px;
   flex: 0 0 auto;
 }
 .dsh-settings-header-title { display: flex; gap: 14px; align-items: center; min-width: 0; }
@@ -105,23 +111,24 @@
 .dsh-settings-header h1 { display: flex; align-items: baseline; gap: 10px; font-size: clamp(20px, 2.1vw, 25px); font-weight: 650; line-height: 1.2; letter-spacing: -.045em; }
 .dsh-settings-header h1 > span { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; font-weight: 450; letter-spacing: -.02em; }
 .dsh-settings-header-title > div { display: flex; flex-direction: column; gap: 5px; }
-.dsh-settings-header-title p { color: var(--ds-muted); font-size: 11px; }
 .dsh-settings-header-status { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
 .dsh-settings-header-process { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; white-space: nowrap; }
 .dsh-settings-header-process strong { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 450; }
 .dsh-settings-header-process > span { width: 5px; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--ds-text) 32%, var(--ds-bg)); }
 .dsh-settings-header-process.is-running > span { background: var(--ds-accent); }
 .dsh-settings-navigation { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex: 0 0 auto; width: 100%; padding-inline: max(clamp(18px, 3.3vw, 48px), calc((100% - 1240px) / 2)); border-bottom: 1px solid var(--ds-line); }
-.dsh-settings-tabs { display: flex; gap: 24px; min-width: 0; }
-.dsh-settings .dsh-settings-tab { position: relative; min-height: 43px; padding: 8px 0 12px; gap: 7px; border-radius: 0; font-size: 12px; font-weight: 550; }
-.dsh-settings .dsh-settings-tab::after { content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--ds-accent); transform: scaleX(0); transition: transform var(--ds-speed) var(--ds-ease); transform-origin: left; }
-.dsh-settings .dsh-settings-tab[aria-selected='true'] { color: var(--ds-text); background: transparent; border-color: transparent; }
-.dsh-settings .dsh-settings-tab[aria-selected='true']::after { transform: scaleX(1); }
-.dsh-settings .dsh-settings-tab:hover:not(:disabled) { background: transparent; }
+.dsh-settings-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; padding-block: 4px 10px; scrollbar-width: thin; }
+.dsh-settings .dsh-settings-tab { flex: none; min-height: 34px; padding: 6px 12px; gap: 7px; border-radius: 9px; font-size: 12px; font-weight: 550; }
+.dsh-settings .dsh-settings-tab[aria-selected='true'], .dsh-settings .dsh-settings-tab[aria-selected='true']:hover:not(:disabled) {
+  color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 15%, var(--ds-surface));
+  border-color: transparent;
+  font-weight: 650;
+}
 .dsh-settings-nav-version { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; white-space: nowrap; }
 .dsh-settings-main { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ds-line) transparent; overscroll-behavior: contain; }
 .dsh-settings-main:focus { outline: none; }
-.dsh-settings-content { display: flex; flex-direction: column; gap: 24px; width: min(100%, 1336px); padding: 28px clamp(18px, 3.3vw, 48px) 52px; margin-inline: auto; }
+.dsh-settings-content { display: flex; flex-direction: column; gap: 16px; width: min(100%, 1336px); padding: 18px clamp(18px, 3.3vw, 48px) 24px; margin-inline: auto; }
 .dsh-settings-feedback:empty { display: none; }
 .dsh-settings-feedback { display: flex; flex-direction: column; gap: 10px; }
 .dsh-settings-operation { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 11px 14px; background: var(--ds-accent-wash); border: 1px solid var(--ds-line); border-radius: 6px; font-size: 12px; }
@@ -132,14 +139,13 @@
 
 /* Unequal working columns: primary task + a useful contextual rail, never a nav sidebar. */
 .dsh-settings-layout { display: grid; align-items: start; gap: 24px; grid-template-columns: minmax(0, 1.7fr) minmax(240px, .9fr); }
-.dsh-settings-profiles-layout { grid-template-columns: minmax(210px, .72fr) minmax(0, 1.6fr); }
 .dsh-settings-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .dsh-settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
 .dsh-settings-section-heading h2 { font-size: clamp(19px, 1.8vw, 22px); font-weight: 600; letter-spacing: -.035em; line-height: 1.3; }
 .dsh-settings-heading-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dsh-settings-heading-copy > p, .dsh-settings-panel-heading p { color: var(--ds-muted); font-size: 12px; line-height: 1.7; }
 .dsh-settings-section-heading > .dsh-settings-heading-copy > p { max-width: 64ch; }
-.dsh-settings-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: clamp(16px, 2vw, 24px); border-radius: 8px; border: 1px solid var(--ds-line); background: var(--ds-surface); }
+.dsh-settings-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: clamp(16px, 1.6vw, 22px); border-radius: 14px; border: 1px solid var(--ds-line); background: var(--ds-surface); }
 .dsh-settings-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dsh-settings-panel-heading h3 { font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .dsh-settings-panel-heading > .dsh-settings-heading-copy { flex: 1; }
@@ -153,12 +159,11 @@
 .dsh-settings-status { display: inline-flex; align-self: start; padding: 3px 7px; border: 1px solid var(--ds-line); border-radius: 3px; color: var(--ds-muted); font-size: 10px; line-height: 1.4; white-space: nowrap; }
 .dsh-settings-status.is-running { color: var(--ds-accent); background: var(--ds-accent-wash); border-color: color-mix(in srgb, var(--ds-accent) 30%, var(--ds-line)); }
 .dsh-settings-status.is-error { color: var(--ds-danger); border-color: color-mix(in srgb, var(--ds-danger) 35%, var(--ds-line)); }
-.dsh-settings-current-version { font-family: var(--font-mono, 'Menlo', monospace); font-size: clamp(23px, 2.8vw, 34px); font-weight: 450; line-height: 1.25; letter-spacing: -.07em; overflow-wrap: anywhere; }
-.dsh-settings-current-version > span { font-size: .6em; color: var(--ds-muted); padding-right: 3px; }
 .dsh-settings-facts { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
 .dsh-settings-facts > div { display: grid; grid-template-columns: minmax(62px, .6fr) minmax(0, 1.4fr); gap: 12px; align-items: baseline; }
 .dsh-settings-facts dt { color: var(--ds-muted); font-size: 11px; }
 .dsh-settings-facts dd { min-width: 0; color: var(--ds-text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; overflow-wrap: anywhere; }
+
 .dsh-settings-note { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; color: var(--ds-muted); font-size: 12px; line-height: 1.75; }
 .dsh-settings-note :where(h3, h4) { color: var(--ds-text); font-size: 12px; }
 
@@ -180,23 +185,85 @@
 .dsh-settings-runtime-layout fieldset > .dsh-settings-field > .pk-segmented { grid-column: 2; grid-row: 1 / span 2; }
 .dsh-settings-form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 16px; border-top: 1px solid var(--ds-line); }
 .dsh-settings-form-footer > span { color: var(--ds-muted); font-size: 11px; }
-.dsh-settings-processes { display: flex; flex-direction: column; gap: 22px; }
 .dsh-settings-process { display: flex; flex-direction: column; gap: 17px; min-width: 0; }
-.dsh-settings-process + .dsh-settings-process { padding-top: 22px; border-top: 1px solid var(--ds-line); }
 .dsh-settings-process-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dsh-settings-process-title { display: flex; align-items: flex-start; gap: 10px; }
-.dsh-settings-process-title > .dsh-settings-icon { width: 18px; color: var(--ds-muted); padding-top: 2px; }
 .dsh-settings-process-title > div { display: flex; flex-direction: column; gap: 3px; }
 .dsh-settings-process-title p { font-size: 11px; color: var(--ds-muted); }
 .dsh-settings-process-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .dsh-settings-process-facts > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.dsh-settings-process-facts dt { color: var(--ds-muted); font-size: 10px; }
-.dsh-settings-process-facts dd { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.dsh-settings-process-facts dt { color: var(--ds-muted); font-size: 11px; }
+.dsh-settings-process-facts dd { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 
-/* Local and remote versions are independent resources. */
+/* 工作区和快速对话分别受中央内核控制，圆环表示真实运行数量。 */
+.dsh-service-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(174px, 20%) minmax(0, 1fr);
+  grid-template-areas: 'workspace core chat';
+  background: var(--ds-surface);
+  border-radius: 16px;
+  border: 1px solid var(--ds-line);
+  overflow: hidden;
+}
+.dsh-runtime-core {
+  grid-area: core;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 10px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, var(--ds-surface), transparent 80%), var(--ds-accent-wash);
+}
+.dsh-runtime-meter {
+  --sweep: 0turn;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 100px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--ds-accent);
+  background: radial-gradient(closest-side, var(--ds-surface) 88%, transparent 90%),
+    conic-gradient(var(--ds-accent) var(--sweep), var(--ds-line) 0);
+}
+.dsh-runtime-meter[data-online='1'] { --sweep: .5turn; }
+.dsh-runtime-meter[data-online='2'] { --sweep: 1turn; }
+.dsh-runtime-meter svg { width: 20px; }
+.dsh-runtime-meter strong { font-size: 18px; line-height: 1.3; }
+.dsh-kernel-summary { display: grid; gap: 3px; min-width: 0; }
+.dsh-kernel-summary strong { font: 600 14px var(--font-mono); }
+.dsh-kernel-summary span, .dsh-runtime-meter span { font-size: 11px; color: var(--ds-muted); }
+.dsh-settings-process { grid-area: workspace; justify-content: center; padding: clamp(16px, 2.4vw, 32px); }
+.dsh-settings-process + .dsh-settings-process { grid-area: chat; }
+.dsh-settings-process-title h3 { font-size: 16px; }
+.dsh-settings-process-title > .dsh-settings-icon { width: 32px; padding: 7px; border-radius: 10px; background: var(--ds-accent-wash); color: var(--ds-accent); }
+.dsh-settings-process .dsh-settings-actions > :last-child { margin-left: auto; color: var(--ds-accent); }
+.dsh-settings-process-facts { padding-block: 14px; border-block: 1px solid var(--ds-line); }
+.dsh-settings-status { padding: 4px 8px; border-radius: 8px; font-size: 11px; }
+@media (max-width: 905px) {
+  .dsh-service-map { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'core core' 'workspace chat'; }
+  .dsh-runtime-core { flex-direction: row; justify-content: start; padding: 10px 14px; text-align: left; }
+  .dsh-runtime-core > .dsh-settings-actions { margin-left: auto; flex: none; }
+  .dsh-runtime-meter { flex: none; width: 52px; }
+  .dsh-runtime-meter strong { font-size: 13px; }
+  .dsh-runtime-meter :is(svg, span) { display: none; }
+  .dsh-settings-process + .dsh-settings-process { border-left: 1px solid var(--ds-line); }
+  .dsh-settings-process { gap: 12px; padding: 14px; }
+  .dsh-settings-process-facts { gap: 8px; padding-block: 10px; }
+  .dsh-settings-process .pk-btn { padding-inline: 8px; }
+}
+@media (max-width: 630px) {
+  .dsh-service-map { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'core' 'workspace' 'chat'; }
+  .dsh-settings-process + .dsh-settings-process { border-left: 0; border-top: 1px solid var(--ds-line); }
+  .dsh-settings-process-facts { border: 0; padding: 0; }
+}
+
+/* 本地和远程版本分别读取，安装进度放在长列表之前。 */
 .dsh-settings-version-list { display: flex; flex-direction: column; gap: 12px; }
 .dsh-settings-version { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 15px; border: 1px solid var(--ds-line); border-radius: 6px; }
-.dsh-settings-version.is-active { border-inline-start: 3px solid var(--ds-accent); background: var(--ds-accent-wash); padding-inline-start: 13px; }
+.dsh-settings-version.is-active { border-color: transparent; background: var(--ds-accent-wash); }
 .dsh-settings-version-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
 .dsh-settings-version-name strong { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; font-weight: 500; letter-spacing: -.025em; }
 .dsh-settings-version-name > span { color: var(--ds-muted); font-size: 11px; }
@@ -214,14 +281,23 @@
 .dsh-settings-install-progress > p { display: flex; flex-direction: column; gap: 5px; color: var(--ds-text); font-size: 12px; }
 .dsh-settings-progress-detail { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; overflow-wrap: anywhere; }
 .dsh-settings-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 0; list-style: none; }
-.dsh-settings-stages > li { padding-block: 5px; border-bottom: 2px solid var(--ds-line); color: var(--ds-muted); font-size: 10px; }
-.dsh-settings-stages > li[aria-current='step'] { color: var(--ds-text); border-color: var(--ds-accent); font-weight: 600; }
+.dsh-settings-stages > li { padding: 6px 9px; border-radius: 6px; background: var(--ds-soft); color: var(--ds-muted); font-size: 10px; }
+.dsh-settings-stages > li[aria-current='step'] { color: var(--ds-accent); background: var(--ds-accent-wash); font-weight: 600; }
 
 /* Profiles: role metadata is separate from file content and the environment editor. */
 .dsh-settings-create-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; }
-.dsh-settings-profile-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.dsh-settings .dsh-settings-profile-choice { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 7px; padding: 13px 12px; text-align: left; white-space: normal; border: 1px solid var(--ds-line); }
-.dsh-settings .dsh-settings-profile-choice.is-selected, .dsh-settings .dsh-settings-profile-choice[aria-pressed='true'] { border-color: var(--ds-accent); background: var(--ds-accent-wash); color: var(--ds-text); }
+.dsh-settings-profile-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.dsh-profile-sync { padding: 14px 16px; background: var(--ds-surface); border-radius: 12px; }
+.dsh-profile-sync summary { cursor: pointer; font-weight: 600; }
+.dsh-profile-sync p { margin-block: 10px; color: var(--ds-muted); font-size: 12px; }
+.dsh-profile-sync .dsh-settings-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); align-items: end; }
+.dsh-settings .dsh-settings-profile-choice { min-width: 0; background: var(--ds-surface); border-radius: 12px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 7px; padding: 13px 12px; text-align: left; white-space: normal; border: 1px solid var(--ds-line); }
+.dsh-settings .dsh-settings-profile-choice[aria-pressed='true'],
+.dsh-settings .dsh-settings-profile-choice[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 15%, var(--ds-surface));
+  color: var(--ds-text);
+}
 .dsh-settings-profile-choice-heading { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .dsh-settings-profile-choice-heading strong { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; font-weight: 550; }
 .dsh-settings-profile-choice-heading > span { color: var(--ds-muted); font-size: 10px; font-weight: 400; }
@@ -260,7 +336,11 @@
 .dsh-settings-backup-copy h4 { font-size: 12px; font-weight: 550; }
 .dsh-settings-backup-copy > p, .dsh-settings-backup-copy > span { color: var(--ds-muted); font-size: 10px; }
 .dsh-settings-backup > .dsh-settings-actions { flex-shrink: 0; }
-.dsh-settings-log { max-height: 360px; min-height: 120px; padding: 16px; border: 1px solid var(--ds-line); border-radius: 6px; overflow: auto; background: var(--ds-bg); color: var(--ds-muted); font-family: var(--font-mono, 'Menlo', monospace); font-size: 11px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; scrollbar-width: thin; }
+.dsh-log-search { display: flex; align-items: center; gap: 10px; }
+.dsh-log-search > :not(input) { flex: none; white-space: nowrap; }
+.dsh-log-search span { color: var(--ds-muted); font-size: 12px; }
+.dsh-settings-log .is-issue { color: var(--ds-danger); }
+.dsh-settings-log { max-height: max(140px, calc(100dvh - 348px)); min-height: 120px; padding: 16px; border: 1px solid var(--ds-line); border-radius: 6px; overflow: auto; background: var(--ds-bg); color: var(--ds-muted); font-family: var(--font-mono, 'Menlo', monospace); font-size: 11px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; scrollbar-width: thin; }
 .dsh-settings-danger-zone { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 4px 0 0; border-top: 1px solid color-mix(in srgb, var(--ds-danger) 30%, var(--ds-line)); }
 .dsh-settings-danger-zone > .dsh-settings-heading-copy { padding-top: 14px; }
 .dsh-settings-danger-zone h3 { font-size: 12px; }
@@ -305,24 +385,21 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
 
 @media (max-width: 1050px) {
   .dsh-settings-layout { gap: 18px; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); }
-  .dsh-settings-profiles-layout { grid-template-columns: minmax(200px, .8fr) minmax(0, 1.6fr); }
   .dsh-settings-panel { padding: 18px; }
   .dsh-settings-remote-version { flex-direction: column; align-items: stretch; }
-  .dsh-settings-form-grid { grid-template-columns: minmax(0, 1fr); }
   .dsh-settings-panel-heading { flex-wrap: wrap; }
 }
 
 @media (max-width: 759px) {
-  .dsh-settings-layout, .dsh-settings-profiles-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .dsh-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .dsh-settings-header { padding: 18px 20px 15px; gap: 12px; }
   .dsh-settings-header-status { gap: 12px; }
   .dsh-settings-navigation { padding-inline: 20px; gap: 12px; }
-  .dsh-settings-tabs { gap: 22px; }
-  .dsh-settings-content { gap: 22px; padding: 24px 20px 40px; }
+  .dsh-settings .dsh-settings-tab { padding-inline: 7px; }
+  .dsh-settings-content { gap: 14px; padding: 14px 16px 24px; }
   .dsh-settings-section-heading { flex-wrap: wrap; }
   .dsh-settings-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsh-settings-remote-version { flex-direction: row; align-items: center; }
-  .dsh-settings-profile-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsh-settings-profile-choice-heading { flex-wrap: wrap; }
   .dsh-settings-panel-heading { flex-wrap: nowrap; }
   .dsh-settings-maintenance-layout > .dsh-settings-stack:last-child { gap: 24px; }
@@ -331,13 +408,14 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
 @media (max-width: 559px) {
   .dsh-settings-header { padding: 17px 18px 15px; }
   .dsh-settings-header-title { gap: 10px; }
-  .dsh-settings-header-status { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .dsh-settings-header-status { gap: 8px; }
+  .dsh-settings-header-process { font-size: 10px; gap: 4px; }
   .dsh-settings-header h1 { font-size: 21px; }
-  .dsh-settings-header-title p { font-size: 10px; }
   .dsh-settings-navigation { padding-inline: 18px; }
-  .dsh-settings-tabs { flex: 1; justify-content: space-between; gap: 12px; }
+  .dsh-settings-tabs { flex: 1; justify-content: safe space-between; gap: 4px; }
   .dsh-settings .dsh-settings-tab { font-size: 12px; gap: 5px; }
-  .dsh-settings-tab .dsh-settings-icon { width: 14px; }
+  .dsh-settings-tab .dsh-settings-icon { display: none; }
+  .dsh-settings .dsh-settings-tab { padding-inline: 6px; flex: 1 0 auto; }
   .dsh-settings-nav-version { display: none; }
   .dsh-settings-content { padding-inline: 18px; }
   .dsh-settings-panel { padding: 17px; }
@@ -371,3 +449,25 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
 .dsh-kernel-setup-mount { display: contents; }
 .dsh-settings .dsh-kernel-setup-dialog { width: min(560px, calc(100vw - 32px)); max-width: min(560px, 92vw); }
 .dsh-settings .dsh-kernel-setup-dialog .dsh-settings-remote-list { max-height: 264px; overflow: auto; padding-inline: 2px; }
+
+/* 矮窗中导航与操作行保持可见，内核列表交由对话框统一滚动。 */
+@media (max-height: 440px) {
+  .dsh-settings-header { padding: 6px 12px; }
+  .dsh-settings-header h1 { font-size: 17px; }
+  .dsh-settings-navigation { padding-inline: 10px; }
+  .dsh-settings-tabs { padding: 2px 0 5px; }
+  .dsh-settings-content { padding: 12px; gap: 12px; }
+  .dsh-settings-panel { padding: 12px; gap: 10px; }
+  .dsh-settings .dsh-settings-dialog { padding: 14px; gap: 10px; max-height: calc(100dvh - 16px); }
+  .dsh-settings .dsh-kernel-setup-dialog .dsh-settings-remote-list { flex: none; max-height: none; overflow: visible; }
+  .dsh-settings-dialog-actions { position: sticky; bottom: -14px; padding-block: 8px; background: var(--ds-surface); }
+  .dsh-settings .dsh-kernel-setup-dialog { display: grid; grid-template-rows: auto auto; align-content: start; }
+  .dsh-settings .dsh-kernel-setup-dialog > * { min-width: 0; }
+  .dsh-kernel-setup-dialog .dsh-settings-dialog-actions { gap: 6px; }
+  .dsh-kernel-setup-dialog .dsh-settings-dialog-actions .pk-btn { padding-inline: 8px; }
+  .guide:has(.kernel-welcome), .activity:has(.kernel-welcome) { padding: 6px; }
+  .guide .kernel-welcome, .activity .kernel-welcome { gap: 8px; padding: 10px; }
+  .kernel-welcome .kernel-path { margin-bottom: 0; }
+  .kernel-welcome .kernel-path svg:nth-of-type(2) { width: 42px; height: 42px; border-radius: 14px; }
+  .activity .kernel-path { display: none; }
+}

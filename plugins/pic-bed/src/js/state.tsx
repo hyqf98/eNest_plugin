@@ -5,6 +5,7 @@
  */
 
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createTransferActivity } from '@enest/plugin-kit/activity'
 import type { AppSettings, BedDefinition, BedDraft, UploadTask } from '../shared/contracts'
 import type { PluginServiceStatus } from '@enest/plugin-sdk'
 import type { BedView } from './api'
@@ -41,6 +42,10 @@ export interface AppState {
   defaultBed: BedView | undefined
 }
 
+function isActive(task: UploadTask) {
+  return task.state === 'queued' || task.state === 'reading' || task.state === 'uploading'
+}
+
 const Context = createContext<AppState | null>(null)
 
 export function useApp(): AppState {
@@ -62,13 +67,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // 进度事件可能很密；内嵌视图里 requestAnimationFrame 不一定派发，用 setTimeout(0) 合并同一轮的更新
   const pending = useRef(new Map<string, UploadTask>())
-  const scheduled = useRef(false)
+  const scheduled = useRef<number | null>(null)
   const applyTask = useCallback((task: UploadTask) => {
     pending.current.set(task.id, task)
-    if (scheduled.current) return
-    scheduled.current = true
-    window.setTimeout(() => {
-      scheduled.current = false
+    if (scheduled.current !== null) return
+    scheduled.current = window.setTimeout(() => {
+      scheduled.current = null
       const batch = pending.current
       pending.current = new Map()
       setTasks(current => {
@@ -95,15 +99,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let disposed = false
     const offs: Array<() => void> = []
+    const uploads = createTransferActivity('图片上传')
+    const report = (task: UploadTask) => {
+      uploads.report(task.id, task.state, task.progress)
+      applyTask(task)
+    }
     void (async () => {
       try {
         await reloadConfig()
         if (disposed) return
-        // 页面重新挂载时把后端里仍在进行的上传任务接上
-        const tasks = await api.upload.list().catch(() => [])
+        // 先订阅再读快照，避免快照载入期间收到的完成事件被旧进度覆盖。
+        let early: Map<string, UploadTask> | null = new Map()
+        let exited = false
+        offs.push(api.onUploadProgress(task => {
+          if (disposed) return
+          if (early) early.set(task.id, task)
+          else report(task)
+        }))
+        offs.push(api.onBackendEvent(payload => {
+          if (disposed || payload.event !== 'backend.exit') return
+          exited = true
+          early?.clear()
+          uploads.end('error')
+          pending.current.clear()
+          setTasks(tasks => tasks.map(task => isActive(task) ? { ...task, state: 'failed', error: '上传服务已退出' } : task))
+        }))
+        const snapshot = await api.upload.list().catch(() => [])
         if (disposed) return
-        if (tasks.length) setTasks([...tasks].sort((a, b) => (a.id < b.id ? 1 : -1)))
-        offs.push(api.onUploadProgress(applyTask))
+        if (!exited && Array.isArray(snapshot)) {
+          for (const task of snapshot) if (!early.has(task.id)) report(task)
+        }
+        for (const task of early.values()) report(task)
+        early = null
         offs.push(api.host.onServiceChanged(status => { if (!disposed) setService(status) }))
         // 冷启动按入口参数定位：从壳的设置页或 Quick 进来时直接落到对应栏目
         const hostApi = window.enest || window.zapi
@@ -118,11 +145,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })()
     return () => {
       disposed = true
+      uploads.end()
+      if (scheduled.current !== null) window.clearTimeout(scheduled.current)
+      scheduled.current = null
+      pending.current.clear()
       for (const off of offs) { try { off() } catch { /* 已释放 */ } }
     }
   }, [applyTask, reloadConfig])
 
-  const activeCount = useMemo(() => tasks.filter(task => task.state === 'queued' || task.state === 'reading' || task.state === 'uploading').length, [tasks])
+  const activeCount = useMemo(() => tasks.filter(isActive).length, [tasks])
   const defaultBed = useMemo(() => (Array.isArray(beds) ? beds.find(bed => bed.id === settings?.defaultBedId) ?? beds[0] : undefined), [beds, settings])
 
   const value = useMemo<AppState>(() => ({

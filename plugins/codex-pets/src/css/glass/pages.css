@@ -296,32 +296,6 @@ html[data-transparency="opaque"] .cp-filters-dlg {
   html[data-appearance-layout="glass"] .cp-stage-frame { width: 100%; max-width: 288px; }
 }
 
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp { gap: var(--glass-space-2); padding: var(--glass-space-2); }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav { width: 52px; }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-brand { justify-content: center; padding: 0; }
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-name { display: none; }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-btn {
-  justify-content: center;
-  padding: 0;
-}
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-btn > span:last-child { display: none; }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-origin { width: 34px; padding: 0; justify-content: center; }
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-nav-origin > span:last-child { display: none; }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-origin { display: none; }
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-foot {
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding-inline: var(--glass-space-3);
-}
-
-:root[data-mode="quick"] .pk-appearance[data-plugin="codex-pets"] .cp-foot > .cp-pager { justify-self: end; }
-
 /* ── 降级 ─────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

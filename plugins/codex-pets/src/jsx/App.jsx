@@ -11,20 +11,20 @@ import { pkIcon } from '@enest/plugin-kit/icons'
 import * as UI from '../ui/index.jsx'
 import { createKit } from '../js/kit.js'
 import { logWarn, errorText } from '@enest/plugin-kit/log'
-import { renderGallery, refreshInstalledMarks } from '../js/gallery.js'
+import { renderGallery, runInstall } from '../js/gallery.js'
+import { bindPetPreview } from '../js/petPreview.js'
 import { getPet, normalizePet, formatCount, petImportCommand, INSTALL_HINT, listPets } from '../js/api.js'
 import { fetchImageBlob, downloadBinary, toDataUrl } from '../js/netbin.js'
-import { detailTabs, lookCell, applySpriteStyle, galleryCardState } from '../js/sprite.js'
+import { detailTabs, lookCell, applySpriteStyle } from '../js/sprite.js'
 import { SPRITE_CELL_W } from '../js/config.js'
 import { detectCodex, listInstalled, listInstalledAssets, deleteInstalled } from '../js/installer.js'
-import { runInstall } from '../js/gallery.js'
 
 const { SettingsFrame, SettingsGroup, SettingsSwitch, usePreferences } = createToolSettings(React, UI)
 const DISPLAY_DEFAULTS = { animatePreviews: true }
 const normalizeDisplay = prefs => ({ animatePreviews: prefs.animatePreviews !== false })
 
 const escapeHtmlLocal = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '&lt;': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 export function App() {
   const bodyRef = useRef(null)
@@ -46,6 +46,7 @@ export function App() {
     let pet
     try {
       pet = await getPet(petId)
+      if (!body.isConnected) return
     } catch (err) {
       body.innerHTML = `<div class="pk-empty-state" role="alert"><strong class="pk-empty-title">无法加载宠物详情</strong><p class="pk-empty-hint">${escapeHtmlLocal(err.message)}</p><button type="button" class="cp-btn" data-back>返回宠物市场</button></div>`
       body.querySelector('[data-back]').addEventListener('click', () => { location.hash = '#/' })
@@ -123,6 +124,7 @@ export function App() {
     } catch (err) {
       kit.toast(`spritesheet 加载失败：${err.message}`, 'error')
     }
+    if (!body.isConnected) return
     const playRow = (row) => {
       if (!sheetUrl) return
       applySpriteStyle(stageSprite, { url: sheetUrl, row: row.row, frames: row.frames, version: pet.spriteVersionNumber })
@@ -155,7 +157,9 @@ export function App() {
 
     // 16 视线罗盘
     const dial = body.querySelector('#d-dial')
-    body.querySelector('#d-look').addEventListener('click', () => {
+    const lookToggle = body.querySelector('#d-look')
+    lookToggle.hidden = pet.spriteVersionNumber !== 2
+    lookToggle.addEventListener('click', () => {
       dial.hidden = !dial.hidden
       if (!dial.hidden) buildLookDial(dial, stageSprite, sheetUrl, pet.spriteVersionNumber)
     })
@@ -272,6 +276,7 @@ export function App() {
     `
     const grid = body.querySelector('#i-grid')
     for (const item of items) {
+      if (!body.isConnected) return
       const card = document.createElement('article')
       card.className = 'cp-card cp-installed-card'
       card.innerHTML = `
@@ -293,28 +298,20 @@ export function App() {
       `
       grid.append(card)
 
-      // 线上数据补全（不存在则保持本地信息）
-      try {
-        const pet = await getPet(item.id)
+      // 安装信息和删除按钮可立即使用，线上补全在已有网络并发限额内排队。
+      const detail = card.querySelector('[data-detail]')
+      const reinstall = card.querySelector('[data-reinstall]')
+      detail.disabled = true
+      reinstall.disabled = true
+      void getPet(item.id).then(pet => {
+        if (!card.isConnected) return
         if (pet) {
           card.querySelector('.cp-card-title').textContent = pet.displayName
           card.querySelector('[data-meta]').textContent = `by ${pet.ownerName || pet.ownerHandle || '匿名'} · V${pet.spriteVersionNumber} · 浏览 ${formatCount(pet.viewCount)}`
           card.querySelector('[data-desc]').textContent = pet.description
-          const poster = card.querySelector('.cp-card-poster')
-          fetchImageBlob('poster', pet.posterUrl).then((url) => { poster.src = url }).catch(() => {})
-          const state = galleryCardState(pet)
-          card.addEventListener('pointerenter', () => {
-            fetchImageBlob('spritesheet', pet.spritesheetUrl)
-              .then((blobUrl) => {
-                if (!card.isConnected) return
-                applySpriteStyle((card.querySelector('.cp-card-sprite .sprite') ?? (() => { const el = document.createElement('div'); el.className = 'sprite'; card.querySelector('.cp-card-sprite').append(el); return el })()), {
-                  url: blobUrl, row: state.row, frames: state.frames, version: pet.spriteVersionNumber
-                })
-                card.querySelector('.cp-card-sprite').classList.add('is-playing')
-              })
-              .catch(() => {})
-          })
-          card.addEventListener('pointerleave', () => card.querySelector('.cp-card-sprite').classList.remove('is-playing'))
+          detail.disabled = false
+          reinstall.disabled = false
+          bindPetPreview(card, pet)
           card.querySelector('[data-detail]').addEventListener('click', () => onNavigate(`#/pets/${encodeURIComponent(pet.id)}`))
           card.querySelector('[data-reinstall]').addEventListener('click', () => runInstall(pet, kit, card))
         } else {
@@ -322,7 +319,9 @@ export function App() {
           card.querySelector('[data-reinstall]').disabled = true
           card.querySelector('[data-detail]').disabled = true
         }
-      } catch { /* 线上查询失败保持本地视图 */ }
+      }).catch(() => {
+        if (card.isConnected) card.querySelector('[data-desc]').textContent = '暂时无法读取线上详情'
+      })
 
       card.querySelector('[data-delete]').addEventListener('click', async (event) => {
         const btn = event.currentTarget
@@ -341,13 +340,20 @@ export function App() {
     }
   }, [kit, onNavigate])
 
+  // 路由每次使用单独容器。网络回包与动画只更新发起请求时那一页。
   const route = useCallback(async () => {
-    const body = bodyRef.current
+    const host = bodyRef.current
+    if (!host) return
+    const body = document.createElement('div')
+    body.className = 'cp-route'
+    host.firstElementChild?.dispatchEvent(new Event('dispose'))
+    host.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
+    host.replaceChildren(body)
+    host.scrollTop = 0
     const statusEl = document.getElementById('foot-status')
     // 底栏分页是常驻容器：非市场视图必须主动清空，否则切到「已安装」后
     // 上一次的页码会留在底栏（容器不随 body.innerHTML 重建）。
     const pagerEl = document.getElementById('g-pager')
-    if (!body) return
     const hash = location.hash || '#/'
     syncNav(hash)
     try {
@@ -362,8 +368,7 @@ export function App() {
         await renderInstalledInto(body)
       } else {
         statusEl.textContent = '宠物市场'
-        await refreshInstalledMarks()
-        if ((location.hash || '#/') === hash) await renderGallery(body, kit, { onNavigate })
+        await renderGallery(body, kit, { onNavigate })
       }
     } catch (err) {
       if ((location.hash || '#/') !== hash) return
@@ -373,16 +378,33 @@ export function App() {
   const routeRef = useRef(route)
   routeRef.current = route
 
+  useEffect(() => {
+    const onSearch = event => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || event.defaultPrevented || settingsOpen) return
+      if (document.querySelector('dialog[open]')) return
+      const input = bodyRef.current?.querySelector('#g-q')
+      if (!input?.getClientRects().length) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', onSearch)
+    return () => window.removeEventListener('keydown', onSearch)
+  }, [settingsOpen])
+
   const [navActive, setNavActive] = useState('#/')
   const syncNav = (hash) => {
     setNavActive(hash.startsWith('#/installed') ? '#/installed' : '#/')
   }
 
   useEffect(() => {
-    window.addEventListener('hashchange', routeRef.current)
-    void routeRef.current()
+    const host = bodyRef.current
+    const navigate = routeRef.current
+    window.addEventListener('hashchange', navigate)
+    void navigate()
     return () => {
-      window.removeEventListener('hashchange', routeRef.current)
+      host?.firstElementChild?.dispatchEvent(new Event('dispose'))
+      window.removeEventListener('hashchange', navigate)
     }
   }, [])
 
@@ -399,58 +421,34 @@ export function App() {
   return (
     <>
       <div className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
-        <aside className="cp-nav" aria-label="页面">
-          <div className="cp-nav-inner">
-            <div className="cp-nav-brand">
-              <span className="cp-nav-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('star') }} />
-              <span className="cp-nav-name">宠物市场</span>
-            </div>
-            <button
-              type="button"
-              className={`cp-nav-btn${navActive === '#/' ? ' is-active' : ''}`}
-              data-route="#/"
-              title="宠物市场"
-              onClick={() => onNavigate('#/')}
-            >
-              <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('grid') }} />
-              <span>宠物市场</span>
-            </button>
-            <button
-              type="button"
-              className={`cp-nav-btn${navActive === '#/installed' ? ' is-active' : ''}`}
-              data-route="#/installed"
-              title="已安装到本机 Codex"
-              onClick={() => onNavigate('#/installed')}
-            >
-              <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('check') }} />
-              <span>已安装</span>
-            </button>
-            <div className="cp-nav-foot">
-              <a className="cp-nav-origin" href="https://codex-pets.net/" title="在浏览器打开原站" onClick={openOrigin}>
-                <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external') }} />
-                <span>原站</span>
-              </a>
-              <button type="button" className="cp-nav-btn cp-nav-settings" title="设置" onClick={() => setSettingsOpen(true)}>
-                <span className="cp-nav-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
-                <span>设置</span>
-              </button>
-            </div>
+        <header className="cp-nav">
+          <div className="cp-nav-brand">
+            <img src="./assets/market/icon.svg" alt="" width="32" height="32" />
+            <strong>Codex Pets</strong>
           </div>
-        </aside>
+          <nav className="cp-nav-inner" aria-label="宠物页面">
+            <button type="button" className="cp-nav-btn" data-route="#/" aria-current={navActive === '#/' ? 'page' : undefined}
+              onClick={() => onNavigate('#/')}>宠物市场</button>
+            <button type="button" className="cp-nav-btn" data-route="#/installed" aria-current={navActive === '#/installed' ? 'page' : undefined}
+              onClick={() => onNavigate('#/installed')}>已安装</button>
+          </nav>
+          <div className="cp-nav-foot">
+            <a className="cp-nav-origin" id="origin-link" href="https://codex-pets.net/" title="打开 codex-pets.net" aria-label="在浏览器打开原站" onClick={openOrigin}>
+              <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external', 16) }} />
+              <span>原站</span>
+            </a>
+            <button type="button" className="cp-nav-settings" aria-label="宠物市场设置" title="宠物市场设置" onClick={() => setSettingsOpen(true)}>
+              <span aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('settings', 17) }} />
+            </button>
+          </div>
+        </header>
 
         <div className="cp-main">
-        <section className="cp-body" id="body" ref={bodyRef}>{/* 路由视图渲染 */}</section>
-
-        {/* 底栏：左=状态 / 中=分页（由 gallery.js 渲染进 #g-pager）/ 右=原站链接。
-            分页从内容区挪到这里，列表滚动时也能翻页，且不再占正文高度。 */}
-        <footer className="cp-foot">
-          <span id="foot-status">就绪</span>
-          <nav className="cp-pager" id="g-pager" aria-label="分页"></nav>
-          <a className="cp-origin" id="origin-link" href="https://codex-pets.net/" title="在浏览器打开原站" onClick={openOrigin}>
-            <span>codex-pets.net</span>
-            <span className="cp-origin-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('external') }} />
-          </a>
-        </footer>
+          <section className="cp-body" id="body" ref={bodyRef}>{/* 路由视图渲染 */}</section>
+          <footer className="cp-foot">
+            <span id="foot-status">就绪</span>
+            <nav className="cp-pager" id="g-pager" aria-label="分页"></nav>
+          </footer>
         </div>
       </div>
 

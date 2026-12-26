@@ -122,10 +122,10 @@ html[data-appearance-layout="glass"] .focus-panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 0;
-  padding: var(--glass-space-5) var(--glass-space-5) var(--glass-space-5);
-  overflow: hidden;
+  padding: var(--glass-space-5);
+  overflow: auto;
 }
 
 /* ── 任务输入 ─────────────────────────────────────────────── */
@@ -674,16 +674,43 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger {
 @container pomo (max-width: 860px) {
   html[data-appearance-layout="glass"] .app {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: max-content max-content;
+    align-content: start;
     overflow: auto;
   }
-  html[data-appearance-layout="glass"] .journal { max-height: 320px; }
+  html[data-appearance-layout="glass"] .journal { height: clamp(380px, 70dvh, 580px); }
+  html[data-appearance-layout="glass"][data-mode="quick"] .app { grid-template-rows: minmax(0, 1fr); }
 }
 @container pomo (max-width: 560px) {
   html[data-appearance-layout="glass"] .focus-panel { padding: var(--glass-space-4); }
   html[data-appearance-layout="glass"] .clock { width: min(100%, clamp(168px, 30vh, 220px)); }
   html[data-appearance-layout="glass"] #time { font-size: clamp(34px, 13cqi, 48px); }
   html[data-appearance-layout="glass"] .controls { flex-wrap: wrap; }
+}
+
+/* 矮窗保留完整的表盘和操作区，历史记录随页面滚动。 */
+html[data-appearance-layout="glass"][data-mode="quick"] .app { grid-template-columns: minmax(0, 1fr); }
+html[data-appearance-layout="glass"] .journal .record .reuse-task {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--glass-accent-ink);
+}
+html[data-appearance-layout="glass"] .journal .record .reuse-task:hover { background: var(--glass-row-hover); }
+@media (max-height: 490px) {
+  html[data-appearance-layout="glass"] #root { padding: 7px; }
+  html[data-appearance-layout="glass"] .app .focus-panel { padding: 10px 16px; gap: 6px; }
+  html[data-appearance-layout="glass"] .app .clock { width: clamp(140px, calc(100dvh - 182px), 194px); margin: 0; }
+  html[data-appearance-layout="glass"] .app .clock-center { gap: 3px; }
+  html[data-appearance-layout="glass"] .app #time { font-size: clamp(30px, 9dvh, 42px); }
+  html[data-appearance-layout="glass"] .app .clock-center::after, html[data-appearance-layout="glass"] .app .keys { display: none; }
+  html[data-appearance-layout="glass"] .app :is(.task-input, .duration-plan, .quick-today, .controls, .hint) { margin-block: 0; }
+  html[data-appearance-layout="glass"] .app .journal { padding: 12px; overflow: auto; }
+  html[data-appearance-layout="glass"] .app #records { min-height: 120px; }
+  html[data-appearance-layout="glass"] .app .journal > * { flex-shrink: 0; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
@@ -713,4 +740,54 @@ html[data-anim="low"] .app * {
 @media (forced-colors: active) {
   html[data-appearance-layout="glass"] .record:is(:hover, :focus-within),
   html[data-appearance-layout="glass"] .day.today { outline: 1px solid Highlight; }
+}
+
+/* 桌面计时牌在上，今日数据和最近任务共用下方记录区。 */
+#root .focus-panel { position: relative; }
+#root .journal-toggle { position: absolute; right: 14px; top: 14px; z-index: 1; font-size: 12px; }
+#root #journal[hidden] { display: none; }
+#root .app[data-journal=hidden] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+@media (min-width: 850px) and (min-height: 590px) {
+  html[data-mode=shell] #root .app[data-journal=shown] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(308px, 1.5fr) minmax(222px, 1fr);
+  }
+  html[data-mode=shell] #root .app[data-journal=shown] .focus-panel {
+    display: grid;
+    grid-template-columns: minmax(200px, 290px) minmax(285px, 400px);
+    grid-template-rows: repeat(5, auto);
+    justify-content: center;
+    justify-items: center;
+    align-content: center;
+    gap: 10px clamp(22px, 6vw, 96px);
+    background: radial-gradient(ellipse at 26% 42%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 54%), var(--glass-surface-1);
+  }
+  #root .app[data-journal=shown] .focus-panel > :not(.clock, .journal-toggle) { grid-column: 2; margin: 0; }
+  #root .app[data-journal=shown] .clock { grid-area: 1 / 1 / -1 / 2; width: clamp(216px, 33vh, 290px); margin: 0; }
+  #root .app[data-journal=shown] .journal {
+    display: grid;
+    grid-template-columns: minmax(265px, 1fr) minmax(0, 1.45fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    gap: 5px 34px;
+    padding: 16px 28px;
+    overflow: auto;
+  }
+  #root #journal .journal-head { grid-area: 1 / 1; margin: 0; }
+  #root #journal .stats { grid-area: 2 / 1; margin: 0; padding: 0; }
+  #root #journal .week-head { grid-area: 3 / 1; margin: 0; }
+  #root #journal .week { grid-area: 4 / 1; min-height: 82px; margin-bottom: 0; }
+  #root #journal .records-head { grid-area: 1 / 2; margin: 0; }
+  #root #journal #records { grid-area: 2 / 2 / -1 / 3; }
+  #root #journal #legacy { grid-area: 5 / 1; }
+}
+@media (max-width: 680px), (max-height: 480px) {
+  #root .journal-toggle { position: static; order: 10; padding: 3px 8px; }
+}
+@media (max-height: 440px) {
+  html[data-mode=shell] #root .app .focus-panel { display: grid; grid-template-columns: minmax(130px, 1fr) auto; justify-items: center; align-content: safe center; gap: 5px; }
+  html[data-mode=shell] #root .journal-toggle { grid-area: 1 / 2; }
+  html[data-mode=shell] #root .app .focus-panel .task-input { grid-area: 1 / 1; justify-self: end; }
+  html[data-mode=shell] #root .app .focus-panel > :not(.task-input, .journal-toggle) { grid-column: 1 / -1; }
+  html[data-mode=shell] #root #hint.shell-only { display: none; }
+  html[data-mode=shell] #root .app .clock { width: clamp(136px, calc(100dvh - 161px), 190px); }
 }

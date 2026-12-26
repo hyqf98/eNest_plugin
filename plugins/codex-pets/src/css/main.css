@@ -45,10 +45,9 @@ html, body {
 }
 
 /* ---------- 主体 ---------- */
-/* 侧栏（.cp-nav）与顶栏的视觉由 css/glass/nav.css 接管，这里只留几何。 */
+/* 顶部商店导航的视觉由 css/glass/nav.css 接管，这里只留几何。 */
 .cp-body { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 14px; }
-/* 底栏三等分：状态 / 分页 / 原站。分页居中，翻页时视线不用找。
-   中间的「数据来自 codex-pets.net 社区 · 安装目录 …」已移除（用户反馈占位置）。 */
+/* 底栏分页居中，状态靠左。 */
 .cp-foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -60,7 +59,6 @@ html, body {
 }
 .cp-foot > #foot-status { justify-self: start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cp-foot > .cp-pager { justify-self: center; }
-.cp-foot > .cp-origin { justify-self: end; }
 
 /* ---------- 工具栏 ---------- */
 .cp-toolbar {

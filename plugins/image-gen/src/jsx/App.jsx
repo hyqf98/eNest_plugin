@@ -4,6 +4,7 @@
  * Quick 模式：隐藏会话栏/预览库/设置齿轮，单会话直进，↗ 主窗口打开。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startActivity } from '@enest/plugin-kit/activity'
 import { SessionRail } from './SessionRail.jsx'
 import { ChatView } from './ChatView.jsx'
 import { LibraryView } from './LibraryView.jsx'
@@ -269,6 +270,8 @@ export function App() {
     abortRef.current?.abort()
   }, [])
 
+  useEffect(() => () => { abortRef.current?.abort() }, [])
+
   const send = useCallback(async ({ overridePrompt, overrideAttachments, overrideOptions } = {}) => {
     const prompt = (overridePrompt ?? input).trim()
     const atts = overrideAttachments ?? attachments
@@ -307,6 +310,10 @@ export function App() {
     if (!overrideOptions) { setInput(''); setAttachments([]) }
 
     const controller = new AbortController()
+    // 生成接口没有总字节数。只显示请求的张数，避免推测百分比或上传提示词。
+    const activity = startActivity('图片生成')
+    activity.update(null, requestOptions.n)
+    controller.signal.addEventListener('abort', () => activity.end(), { once: true })
     abortRef.current = controller
     runningRef.current = true
     setRunning(true)
@@ -320,6 +327,7 @@ export function App() {
         signal: controller.signal,
         onProgress: bytes => setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, receivedBytes: (m.receivedBytes ?? 0) + bytes } : m)))
       })
+      activity.end('success')
       patch({
         status: 'ok',
         images: result.images,
@@ -332,9 +340,11 @@ export function App() {
       if (err?.name === 'AbortError') {
         patch({ status: 'cancelled', error: null })
       } else {
+        activity.end('error')
         patch({ status: 'error', error: err instanceof Error ? err.message : String(err) })
       }
     } finally {
+      activity.end()
       abortRef.current = null
       runningRef.current = false
       setRunning(false)
@@ -731,7 +741,10 @@ export function App() {
     hasProvider: Boolean(currentProvider),
     contextTools: composerTools,
     historyPrompts,
-    onUsePrompt: text => setInput(text),
+    onUsePrompt: text => {
+      setInput(text)
+      setFocusRequest({ token: Date.now() })
+    },
     focusRequest
   }
 

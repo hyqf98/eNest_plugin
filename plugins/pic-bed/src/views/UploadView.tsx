@@ -136,6 +136,12 @@ function TaskRow({ task }: { task: UploadTask }) {
           <a className="pb-task-url" href={task.url} title={task.url} onClick={event => { event.preventDefault(); void api.getApi().shell.openExternal(task.url) }}>{task.url}</a>
         ) : null}
       </span>
+      {state === 'queued' || state === 'reading' || state === 'uploading' ? (
+        <button type="button" className="pb-icon-btn" aria-label="取消上传" title="取消上传"
+          onClick={() => { void api.upload.cancel(task.id).catch(() => api.host.toast('取消上传失败，请重试', 'error')) }}>
+          <Glyph icon={XCircle} size={16} />
+        </button>
+      ) : null}
       {state === 'failed' ? (
         <Tooltip content={task.error}>
           <span className="pb-task-error"><Glyph icon={Warning} size={14} />失败</span>

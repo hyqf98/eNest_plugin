@@ -9,7 +9,7 @@ import { TooltipProvider } from './ui'
 
 const PAGE_ICONS = { upload: UploadSimple, gallery: Images } as const
 const SETTINGS_SECTIONS = [
-  { id: 'beds', label: '图床' },
+  { id: 'beds', label: '图床设置' },
   { id: 'service', label: '上传服务' },
 ] as const
 
@@ -44,9 +44,8 @@ export function App() {
 }
 
 /*
- * 外壳是一侧栏加一主区：侧栏贴画布左缘、与主区等高，装导航、服务状态与设置入口；
+ * 顶部放导航、服务状态与设置入口，主区全宽显示上传、相册或设置。
  * 主区是一张完整的玻璃卡，视图内容直接落在卡内。
- * 设置不再替换整个外壳，而是侧栏的第三组导航，进入后主区换成设置内容，返回靠侧栏切回页面。
  */
 function Shell() {
   const app = useApp()
@@ -76,6 +75,8 @@ function Rail() {
         {PAGES.map(page => (
           <button
             key={page.id}
+            aria-label={page.label}
+            title={page.label}
             type="button"
             className={page.id === app.nav ? 'pb-rail-item is-active' : 'pb-rail-item'}
             aria-current={page.id === app.nav ? 'page' : undefined}
@@ -83,6 +84,7 @@ function Rail() {
           >
             <span className="pb-rail-glyph"><Glyph icon={PAGE_ICONS[page.id as keyof typeof PAGE_ICONS]} size={16} /></span>
             <span className="pb-rail-label">{page.label}</span>
+            {page.id === 'upload' && app.activeCount > 0 && <span className="pb-upload-count">{app.activeCount}</span>}
           </button>
         ))}
       </nav>
@@ -92,6 +94,9 @@ function Rail() {
         {SETTINGS_SECTIONS.map(section => (
           <button
             key={section.id}
+            title={section.label}
+            aria-label={section.label}
+            aria-current={app.nav === 'settings' && app.settingsPanel === section.id ? 'page' : undefined}
             type="button"
             className={app.nav === 'settings' && app.settingsPanel === section.id ? 'pb-rail-item is-active' : 'pb-rail-item'}
             onClick={() => { app.setSettingsPanel(section.id); app.setNav('settings') }}

@@ -3,6 +3,7 @@
  * 每个节点一行：标题、状态、耗时、输入摘要、输出摘要、错误。
  * 数据直接从节点的 state/lastRun 推导，不额外维护一份日志存储。
  */
+import { useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { getNodeDef } from '../js/nodeRegistry.mjs'
 import { PORT_KIND, PORT_KINDS } from '../js/nodeSchema.mjs'
@@ -21,16 +22,22 @@ function summarizeValue(port, value) {
 const STATE_LABEL = { idle: '待命', running: '运行中', success: '成功', error: '失败' }
 
 export function RunLogPanel({ nodes, onClose }) {
+  const [errorsOnly, setErrorsOnly] = useState(false)
   // 只列有运行记录或失败的节点，保持面板紧凑
   const rows = nodes
     .map(node => ({ node, def: getNodeDef(node.data?.type) }))
     .filter(({ node, def }) => def && (node.data?.lastRun || node.data?.error || node.data?.state === 'running'))
+
+  const failures = rows.filter(({ node }) => node.data.state === 'error')
+  const filtered = errorsOnly && failures.length > 0
 
   return (
     <div className="ac-logpanel" role="log" aria-label="节点执行日志">
       <header className="ac-log-head">
         <span className="ac-log-title">执行日志</span>
         <span className="ac-log-count">{rows.length} 个节点</span>
+        {failures.length > 0 && <button type="button" className="ac-log-filter" aria-pressed={filtered}
+          onClick={() => setErrorsOnly(!filtered)}>{filtered ? '显示全部' : '仅失败 ' + failures.length}</button>}
         <button type="button" className="ac-insp-close pk-iconbtn pk-iconbtn--sm" onClick={onClose} aria-label="收起" title="收起"
           dangerouslySetInnerHTML={{ __html: pkIcon('collapse') }} />
       </header>
@@ -41,9 +48,10 @@ export function RunLogPanel({ nodes, onClose }) {
             <p className="pk-empty-hint">运行节点后可查看输入、输出和错误。</p>
           </div>
         )}
-        {rows.map(({ node, def }) => {
-          const run = node.data.lastRun
+        {(filtered ? failures : rows).map(({ node, def }) => {
           const state = node.data.state || 'idle'
+          // 新一轮还在运行或已失败时，不展示上轮成功的耗时和输出。
+          const run = state === 'running' || state === 'error' ? null : node.data.lastRun
           return <div key={node.id} className={`ac-log-row ac-log-${state}`}>
             <div className="ac-log-rowhead">
               <span className={`ac-light ac-light-${state}`} aria-hidden />

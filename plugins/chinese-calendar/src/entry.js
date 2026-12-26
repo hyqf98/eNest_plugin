@@ -1,51 +1,66 @@
-import './css/main.css'
-import '@enest/plugin-kit/responsive.css'
-import '@enest/plugin-kit/style.css'
-// 玻璃拟态外观层：共享令牌与材质类，在业务样式之后加载。
-import '@enest/plugin-kit/glass.css'
-import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
-  plugin: 'chinese-calendar', family: 'collection', scope: '#root',
-  regions: { navigation: '.side', toolbar: '.cal-header', main: '.cal-main', auxiliary: '.almanac', status: 'footer' }
-})
-lockGlassLayout(kit)
-import './css/glass.css'
-import { createElement } from 'react'
-import { createRoot } from 'react-dom/client'
-import { App } from './jsx/App.jsx'
-import { startHolidayRefresh } from './services/holidayRefresh.js'
+/** 托盘只读节日表和缓存。打开日历时再加载界面、天气与节假日联网刷新。 */
 import { calendarCard } from './tray.mjs'
-import './ui/pk-ui.css'
 
-// 托盘只读本地节日表和缓存。等用户打开日历后才启动桌面视图、天气与节假日联网刷新。
-const trayApi = window.enest || window.zapi
-let mounted = false
-function showCalendar() {
-  if (mounted) return
-  mounted = true
-  createRoot(document.getElementById('root')).render(createElement(App))
-  void startHolidayRefresh()
-}
+const api = window.enest || window.zapi
+let snapshot = null
+let view
+let unmount
+let foreground = false
+let disposed = false
 
-if (trayApi?.launch?.getContext?.() !== 'command') showCalendar()
-else trayApi.onEnter?.(showCalendar)
-
-if (trayApi?.tray?.onCardQuery) {
-  let snapshot = null
-  trayApi.tray.onCardQuery(async ({ reqId }) => {
-    const data = snapshot
-    snapshot = null
-    await trayApi.tray.respondCard(reqId, data)
+async function showCalendar(request) {
+  if (disposed || unmount) return
+  const root = document.getElementById('root')
+  if (!root) throw new Error('日历缺少页面容器')
+  root.textContent = '正在加载中国日历…'
+  view ??= import('./view.js').catch(error => {
+    view = undefined
+    if (!disposed) root.textContent = '加载失败，请重新打开中国日历'
+    throw error
   })
-  trayApi.launch?.registerHandlers?.({
-    prepareView: showCalendar,
-    async command(request) {
-      if (request.code !== 'tray.card') throw new Error('不支持的功能')
-      const data = await calendarCard(trayApi.storage)
-      request.signal.throwIfAborted()
-      snapshot = data
-      return { type: 'done' }
-    },
-  }).catch(() => {})
+  const { mountCalendar } = await view
+  request?.signal.throwIfAborted()
+  // 打开请求和进入事件可以共用同一次加载，关闭后迟到的结果直接丢弃。
+  if (!disposed && !unmount) unmount = mountCalendar(root, () => foreground)
 }
+
+function openCalendar() {
+  void showCalendar().catch(() => {})
+}
+
+const offEnter = api?.onEnter?.(() => {
+  foreground = true
+  openCalendar()
+})
+const offOut = api?.onOut?.(() => { foreground = false })
+const offQuery = api?.tray?.onCardQuery?.(async ({ reqId }) => {
+  const data = snapshot
+  snapshot = null
+  await api.tray.respondCard(reqId, data).catch(() => false)
+})
+
+void api?.launch?.registerHandlers?.({
+  prepareView: showCalendar,
+  async command(request) {
+    if (request.code !== 'tray.card') throw new Error('不支持的功能')
+    snapshot = null
+    const data = await calendarCard(api.storage)
+    request.signal.throwIfAborted()
+    if (!disposed) snapshot = data
+    return { type: 'done' }
+  },
+}).catch(() => {})
+
+if (api?.launch?.getContext?.() !== 'command') openCalendar()
+
+function dispose() {
+  if (disposed) return
+  disposed = true
+  snapshot = null
+  offEnter?.()
+  offOut?.()
+  offQuery?.()
+  unmount?.()
+}
+api?.onDestroy?.(dispose)
+window.addEventListener('pagehide', dispose, { once: true })

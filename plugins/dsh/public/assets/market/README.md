@@ -90,6 +90,6 @@ npm run test:backend:migration --workspace dsh
 
 ## 界面预览
 
-![DSH 驾驶舱主界面](./screenshots/01-main.png)
+![DSH 管理中心与服务状态](./screenshots/01-main.png)
 
 现有截图展示驾驶舱，不代表本次管理中心的新布局。

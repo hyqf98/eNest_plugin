@@ -4,13 +4,13 @@
 import { listPets } from './api.js'
 import { normalizePet, formatCount } from './api.js'
 import { fetchImageBlob } from './netbin.js'
-import { galleryCardState, applySpriteStyle } from './sprite.js'
+import { bindPetPreview } from './petPreview.js'
 import { installPet, listInstalled } from './installer.js'
 import { logDebug, errorText } from '@enest/plugin-kit/log'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import {
   GALLERY_SORTS, FILTER_TAGS, KIND_OPTIONS, FORMAT_OPTIONS, CONTENT_MODES,
-  PAGE_SIZE, RANDOM_PAGE_SIZE, DEFAULT_GALLERY_STATE
+  DEFAULT_GALLERY_STATE
 } from './config.js'
 
 const installedIds = new Set()
@@ -68,8 +68,9 @@ export async function renderGallery(body, kit, { onNavigate }) {
   body.innerHTML = `
     <div class="cp-toolbar">
       <form class="cp-search shell-only" id="g-search" role="search">
-        <input id="g-q" type="search" placeholder="搜索宠物（名称 / 描述 / 作者 / 标签）" value="${escapeHtml(state.query)}" aria-label="搜索宠物" />
+        <input id="g-q" type="search" placeholder="搜索宠物、作者或标签" aria-keyshortcuts="Control+k Meta+k" value="${escapeHtml(state.query)}" aria-label="搜索宠物" />
         <button type="submit" class="cp-btn">查找</button>
+        ${filterCount ? '<button type="button" class="cp-btn ghost" id="g-reset">重置</button>' : ''}
       </form>
       <div class="cp-filters-row">
         <div class="cp-sorts shell-only" role="tablist" aria-label="排序">
@@ -79,6 +80,11 @@ export async function renderGallery(body, kit, { onNavigate }) {
         <span class="cp-meta" id="g-count" role="status"></span>
         <button type="button" class="cp-btn ghost" id="g-filters"><span class="shell-only">筛选</span><span class="quick-only">搜索与筛选</span>${filterCount ? `<span>${filterCount}</span>` : ''}</button>
       </div>
+    </div>
+    <div class="cp-tag-filters" role="group" aria-label="快捷筛选">
+      ${[['cute', '可爱'], ['pixel', '像素'], ['animated', '动态'], ['hand-drawn', '手绘'], ['robot', '机器人'], ['retro', '复古']].map(([tag, label]) =>
+        `<button type="button" class="cp-tag" data-tag="${tag}" aria-pressed="${state.tags.includes(tag)}">${label}</button>`
+      ).join('')}
     </div>
     <div class="cp-grid" id="g-grid"><div class="pk-empty-state" role="status">正在加载宠物…</div></div>
     <dialog id="g-filters-dlg" class="cp-filters-dlg" aria-labelledby="g-filter-title"><form class="cp-filters-body"></form></dialog>
@@ -97,10 +103,19 @@ export async function renderGallery(body, kit, { onNavigate }) {
     onNavigate(galleryHash({ ...state, query: q, page: 1 }))
   })
 
+  for (const button of body.querySelectorAll('.cp-tag-filters button')) {
+    button.addEventListener('click', () => {
+      const tag = button.dataset.tag
+      const tags = state.tags.includes(tag) ? state.tags.filter(current => current !== tag) : [...state.tags, tag]
+      onNavigate(galleryHash({ ...state, tags, page: 1 }))
+    })
+  }
+
   // 排序
   for (const btn of body.querySelectorAll('.cp-sort')) {
     btn.addEventListener('click', () => onNavigate(galleryHash({ ...state, sort: btn.dataset.sort, page: 1 })))
   }
+  body.querySelector('#g-reset')?.addEventListener('click', clearFilters)
   const sortButton = body.querySelector('#g-sort')
   sortButton.addEventListener('click', () => {
     window.PluginKit.openMenu(sortButton, GALLERY_SORTS.map(sort => ({ key: sort.id, label: sort.label, checked: sort.id === state.sort })),
@@ -110,10 +125,11 @@ export async function renderGallery(body, kit, { onNavigate }) {
   // 筛选抽屉
   body.querySelector('#g-filters').addEventListener('click', () => openFilters(body, state, onNavigate, clearFilters))
 
-  // 数据加载
+  // 先展示搜索栏，读取本地安装标记与请求市场列表并行。
   let data
   try {
-    data = await listPets(state)
+    const [result] = await Promise.all([listPets(state), refreshInstalledMarks()])
+    data = result
   } catch (err) {
     if (!grid.isConnected) return
     grid.innerHTML = `<div class="pk-empty-state" role="alert"><strong class="pk-empty-title">无法加载宠物</strong><p class="pk-empty-hint">${escapeHtml(err.message)}</p><button type="button" class="cp-btn" data-retry>重试</button></div>`
@@ -136,7 +152,7 @@ export async function renderGallery(body, kit, { onNavigate }) {
   renderCards(grid, pets, kit, { onNavigate })
   renderPager(pager, data.page ?? state.page, totalPages, next => onNavigate(galleryHash({ ...state, page: next })))
 
-  // 视口懒加载 poster
+  // 只观察当前列表，页面切换时断开旧观察器。
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue
@@ -145,14 +161,19 @@ export async function renderGallery(body, kit, { onNavigate }) {
     }
   }, { rootMargin: '200px' })
   for (const el of grid.querySelectorAll('.cp-card-poster[data-poster]')) observer.observe(el)
+  body.addEventListener('dispose', () => observer.disconnect(), { once: true })
 }
 
 function renderCards(grid, pets, kit, { onNavigate }) {
   grid.innerHTML = ''
-  for (const pet of pets) {
+  const showcase = document.createElement('div')
+  if (pets.length >= 3) {
+    showcase.className = 'cp-showcase'
+    grid.append(showcase)
+  }
+  for (const [index, pet] of pets.entries()) {
     const card = document.createElement('article')
     card.className = 'cp-card'
-    const state = galleryCardState(pet)
     card.innerHTML = `
       <div class="cp-card-stage">
         <img class="cp-card-poster" data-poster="${escapeHtml(pet.posterUrl)}" alt="" loading="lazy" decoding="async" draggable="false" />
@@ -172,7 +193,7 @@ function renderCards(grid, pets, kit, { onNavigate }) {
         <div class="cp-card-tags">${pet.tags.map(t => `<button type="button" class="cp-tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div>
       </div>
       <div class="cp-card-actions">
-        <button type="button" class="cp-btn primary" data-install>安装</button>
+        <button type="button" class="cp-btn primary" data-install>${installedIds.has(pet.id) ? '更新' : '安装'}</button>
         <button type="button" class="cp-btn ghost" data-detail>详情</button>
       </div>
     `
@@ -189,48 +210,24 @@ function renderCards(grid, pets, kit, { onNavigate }) {
         onNavigate(galleryHash({ ...grid2, tags, page: 1 }))
       })
     }
-    // hover 动效：拉全图播放 hash 选行动画（原站另有光标跟随宠物，小窗内易被窗口边缘裁切，不引入）
-    const spriteLayer = card.querySelector('.cp-card-sprite')
-    card.addEventListener('pointerenter', () => {
-      card.classList.add('is-hover')
-      fetchImageBlob('spritesheet', pet.spritesheetUrl)
-        .then(blobUrl => {
-          if (!card.isConnected) return
-          applySpriteStyle(spriteLayer.querySelector('.sprite') ?? mountSprite(spriteLayer), {
-            url: blobUrl,
-            row: state.row,
-            frames: state.frames,
-            version: pet.spriteVersionNumber
-          })
-          spriteLayer.classList.add('is-playing')
-        })
-        .catch(() => { /* 全图加载失败保持静帧 */ })
-    })
-    card.addEventListener('pointerleave', () => {
-      card.classList.remove('is-hover')
-      spriteLayer.classList.remove('is-playing')
-    })
+    bindPetPreview(card, pet)
     // 安装
     card.querySelector('[data-install]').addEventListener('click', async event => {
       event.stopPropagation()
       await runInstall(pet, kit, card)
     })
-    grid.append(card)
+    const container = pets.length >= 3 && index < 3 ? showcase : grid
+    container.append(card)
   }
-}
-
-function mountSprite(layer) {
-  const el = document.createElement('div')
-  el.className = 'sprite'
-  layer.append(el)
-  return el
 }
 
 async function loadPoster(img) {
   const url = img.dataset.poster
-  if (!url) return
+  if (!url || !img.isConnected) return
   try {
-    img.src = await fetchImageBlob('poster', url)
+    const src = await fetchImageBlob('poster', url)
+    if (!img.isConnected) return
+    img.src = src
     img.classList.add('is-loaded')
   } catch {
     img.classList.add('is-error')
@@ -327,6 +324,7 @@ function openFilters(body, state, onNavigate, clearFilters) {
 /** 卡片/详情共用安装流程（含确认对话框与状态反馈） */
 export async function runInstall(pet, kit, cardOrPanel) {
   const label = cardOrPanel?.querySelector('[data-install]')
+  if (label?.disabled) return
   const original = label?.textContent
   const steps = {
     detect: '检测 Codex…',
@@ -335,7 +333,7 @@ export async function runInstall(pet, kit, cardOrPanel) {
     write: '等待确认写入…'
   }
   try {
-    if (label) label.textContent = '检测中…'
+    if (label) { label.disabled = true; label.textContent = '检测中…' }
     const result = await installPet(pet, (step) => {
       if (label && steps[step]) label.textContent = steps[step]
     })

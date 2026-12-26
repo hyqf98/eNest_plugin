@@ -11,6 +11,7 @@ import { getNodeDef } from '../js/nodeRegistry.mjs'
 import { listUpstreamVariables, varSelector } from '../js/variables.mjs'
 import { assetPreviewUrl } from '../js/assets.mjs'
 import { VariablePicker } from './VariablePicker.jsx'
+import { useImagePreview } from './hooks/useImagePreview.jsx'
 
 const TOKEN_RE = /\{\{#([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)#\}\}/g
 
@@ -55,6 +56,7 @@ function describeRef(nodeId, portKey, nodes, getOutputs) {
 export const PromptEditor = forwardRef(function PromptEditor(
   { value, onChange, nodes, edges, nodeId, getOutputs, placeholder = '', className = '' }, ref) {
   const editableRef = useRef(null)
+  const { preview, previewEvents } = useImagePreview()
   const [picker, setPicker] = useState(null)   // { anchor }
   const savedRangeRef = useRef(null)           // @ 触发时的光标 Range（弹层抢焦点后恢复插入点）
   const composingRef = useRef(false)
@@ -115,20 +117,6 @@ export const PromptEditor = forwardRef(function PromptEditor(
       span.className = `ac-refchip ac-ref-${info.kind ?? 'text'}` + (info.invalid ? ' ac-ref-invalid' : '')
       span.textContent = `${info.kind === 'image' ? '图' : info.kind === 'json' ? '物' : '文'} ${info.label}`
     }
-    span.addEventListener('mouseenter', e => {
-      const imgEl = e.currentTarget.querySelector('img[data-asset-id]')
-      if (!imgEl?.src) return
-      const r = imgEl.getBoundingClientRect()
-      let tip = document.getElementById('ac-ref-zoom')
-      if (!tip) { tip = document.createElement('div'); tip.id = 'ac-ref-zoom'; tip.className = 'ac-ref-zoom'; document.body.appendChild(tip) }
-      tip.innerHTML = ''
-      const big = document.createElement('img'); big.src = imgEl.src
-      tip.appendChild(big)
-      tip.style.left = `${Math.min(r.right + 8, window.innerWidth - 340)}px`
-      tip.style.top = `${Math.max(8, r.top - 50)}px`
-      tip.hidden = false
-    })
-    span.addEventListener('mouseleave', () => { const t = document.getElementById('ac-ref-zoom'); if (t) t.hidden = true })
     return span
   }
 
@@ -212,11 +200,13 @@ export const PromptEditor = forwardRef(function PromptEditor(
       suppressContentEditableWarning
       data-placeholder={placeholder}
       role="textbox"
+      {...previewEvents}
       onInput={handleInput}
       onBlur={emit}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={() => { composingRef.current = false; handleInput() }}
     />
+    {preview}
     {picker && (
       <VariablePicker
         anchor={picker.anchor}

@@ -6,7 +6,7 @@
  * 覆盖表按年份整体替换，避免同一年的数据半新半旧。
  */
 import { addDays, diffDays, fromKey, isWeekend, toKey } from './dates.js'
-import { dayInfo } from './calendar.js'
+import { builtinHoliday } from './calendar.js'
 
 /** year → Map<'YYYY-MM-DD', { name, off: boolean }> */
 const overrides = new Map()
@@ -50,8 +50,8 @@ export function legalOfDay(date) {
   const key = toKey(date)
   const year = overrides.get(date.y)
   if (year?.has(key)) return { name: year.get(key).name, off: year.get(key).off, source: 'remote' }
-  const info = dayInfo(key)
-  if (info?.legal) return { name: info.legal.name, off: !info.legal.work, source: 'builtin' }
+  const legal = builtinHoliday(key)
+  if (legal) return { name: legal.name, off: !legal.work, source: 'builtin' }
   return null
 }
 

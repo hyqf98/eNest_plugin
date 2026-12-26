@@ -12,12 +12,7 @@ import {
   PencilIcon, RotateIcon, SparklesIcon, SquareIcon, TrashIcon
 } from '../ui/icons.jsx'
 
-/** 空态给出的起步提示：真实可用的短提示词，不是占位文案 */
-const STARTERS = [
-  { key: 'product', label: '商品图', text: '白底棚拍，柔和顶光，居中构图，浅灰渐变背景，高细节，4:5 竖构图' },
-  { key: 'scene', label: '场景图', text: '清晨的日式木质小屋厨房，窄窗透入斜射光，浅景深，安静氛围，写实摄影' },
-  { key: 'portrait', label: '人像', text: '侧脸半身人像，窗帘柔光，浅灰背景，35mm 镜头质感，自然肤色' }
-]
+import { STARTERS } from '../js/starters.mjs'
 
 function UserMessage({ message, onCopy, onRecall }) {
   const atts = Array.isArray(message.attachments) ? message.attachments : []
@@ -242,23 +237,24 @@ function Welcome({ onUsePrompt, onOpenSettings, hasProvider, hasContextTools }) 
       <p className="ig-welcome-desc">
         写清构图、光线和质感效果最好。
       </p>
-      {hasProvider ? (
+      {!hasProvider && !hasContextTools && (
+        <button type="button" className="ig-welcome-item" onClick={onOpenSettings}>
+          <span className="ig-welcome-item-label" data-tone="warn"><AlertIcon size={12} />添加生成渠道</span>
+          <span className="ig-welcome-item-text">设置接口地址、模型和密钥</span>
+          <ChevronRightIcon size={14} className="ig-welcome-item-arrow" />
+        </button>
+      )}
+      {onUsePrompt && (
         <div className="ig-welcome-list">
-          <span className="ig-welcome-list-title">试一条现成的</span>
           {STARTERS.map(item => (
-            <button key={item.key} type="button" className="ig-welcome-item" onClick={() => onUsePrompt?.(item.text)}>
+            <button key={item.key} type="button" className="ig-welcome-item" title={item.text} onClick={() => onUsePrompt(item.text)}>
+              <img className="ig-welcome-cover" src={'./assets/vendor/dsh-images-recipes/covers/' + item.cover + '.webp'} alt="" />
               <span className="ig-welcome-item-label">{item.label}</span>
               <span className="ig-welcome-item-text">{item.text}</span>
               <ChevronRightIcon size={14} className="ig-welcome-item-arrow" />
             </button>
           ))}
         </div>
-      ) : !hasContextTools && (
-        <button type="button" className="ig-welcome-item" onClick={onOpenSettings}>
-          <span className="ig-welcome-item-label" data-tone="warn"><AlertIcon size={12} />尚未配置渠道</span>
-          <span className="ig-welcome-item-text">添加接口地址、模型和密钥后即可开始生成。</span>
-          <ChevronRightIcon size={14} className="ig-welcome-item-arrow" />
-        </button>
       )}
     </div>
   )

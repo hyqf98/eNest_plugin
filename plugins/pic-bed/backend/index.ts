@@ -163,11 +163,13 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
     case METHODS.uploadHandle: {
       const input = (args[0] ?? {}) as { handleId: string; fileName: string; mime: string; bedId: string }
       // 句柄模式：整份字节先经宿主分块读入内存（上传管线需要先算摘要），请求本身立即返回任务 id
-      return runWithTask(input.bedId, input.fileName, taskId => runUpload({ taskId, bedId: input.bedId, handleId: requireString(input.handleId, '文件句柄', 512), fileName: input.fileName, mime: input.mime }))
+      const handleId = requireString(input.handleId, '文件句柄', 512)
+      return runWithTask(input.bedId, input.fileName, taskId => runUpload({ taskId, bedId: input.bedId, handleId, fileName: input.fileName, mime: input.mime }))
     }
     case METHODS.uploadBytes: {
       const input = (args[0] ?? {}) as { bytesBase64: string; fileName: string; mime: string; bedId: string }
-      return runWithTask(input.bedId, input.fileName, taskId => runUpload({ taskId, bedId: input.bedId, bytesBase64: requireString(input.bytesBase64, '图片数据', 96 * 1024 * 1024), fileName: input.fileName, mime: input.mime }))
+      const bytesBase64 = requireString(input.bytesBase64, '图片数据', 96 * 1024 * 1024)
+      return runWithTask(input.bedId, input.fileName, taskId => runUpload({ taskId, bedId: input.bedId, bytesBase64, fileName: input.fileName, mime: input.mime }))
     }
     case METHODS.uploadCancel:
       return { ok: cancelUpload(requireString(args[0], '任务', 64)) }

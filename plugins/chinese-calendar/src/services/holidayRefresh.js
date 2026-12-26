@@ -57,12 +57,14 @@ export function emptyOverrideCache() {
  * 刷新当前年与下一年。返回 { updated: [{year, days}], missing: number[], failed: number[] }。
  * 即使某年失败，另一年成功也会生效；updated 携带原始条目以便调用方缓存。
  */
-export async function refreshHolidays({ now = new Date() } = {}) {
+export async function refreshHolidays({ now = new Date(), signal } = {}) {
   const years = [now.getFullYear(), now.getFullYear() + 1]
   const result = { updated: [], missing: [], failed: [] }
   for (const year of years) {
+    if (signal?.aborted) break
     try {
       const response = await request(`${HOLIDAY_SOURCE_URL}${year}.json`)
+      if (signal?.aborted) break
       if (response.missing) { result.missing.push(year); continue }
       const days = parseYearFile(year, response.body)
       if (!days) { result.failed.push(year); continue }
@@ -103,17 +105,19 @@ function storageBridge() {
  * 每 12 小时一次；页面隐藏时跳过，避免无意义的后台请求。
  * 任何失败都不抛出——内置表始终打底，联网只是补充。
  */
-export async function startHolidayRefresh({ now = () => new Date() } = {}) {
+export async function startHolidayRefresh({ now = () => new Date(), signal } = {}) {
   const store = storageBridge()
   let cache = null
   try { cache = await store.get(HOLIDAY_STORAGE_KEY) } catch { cache = null }
+  if (signal?.aborted) return
   // 先把上次缓存灌进覆盖表：联网失败时今年数据也不会退回内置表。
   try { restoreOverrides(cache) } catch { /* 缓存损坏时用内置表 */ }
 
   const run = async () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     try {
-      const result = await refreshHolidays({ now: now() })
+      const result = await refreshHolidays({ now: now(), signal })
+      if (signal?.aborted) return
       // 失败年份只记录不打扰用户：下一年的文件在年中之前通常还不存在，属正常情况。
       if (result.failed.length) {
         try {
@@ -131,9 +135,10 @@ export async function startHolidayRefresh({ now = () => new Date() } = {}) {
 
   void run()
   const timer = setInterval(() => void run(), REFRESH_INTERVAL_MS)
-  // 页面卸载时清掉定时器，避免插件关闭后仍在轮询。
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => clearInterval(timer), { once: true })
-  return () => clearInterval(timer)
+  const stop = () => clearInterval(timer)
+  if (signal) signal.addEventListener('abort', stop, { once: true })
+  else if (typeof window !== 'undefined') window.addEventListener('pagehide', stop, { once: true })
+  return stop
 }
 
 export { HOLIDAY_STORAGE_KEY, REFRESH_INTERVAL_MS }

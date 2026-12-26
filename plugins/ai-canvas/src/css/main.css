@@ -11,6 +11,7 @@
   --ac-radius-ink: 14px 18px 15px 19px / 17px 14px 19px 15px;
   --ac-font: var(--hand);
   --ac-handle-ok: #3f9b57;
+  --ac-rail-width: calc(var(--pk-control-size-lg) + var(--pk-space-2) + 2px);
 }
 
 /* 控件字体兜底：plugin-kit 的 upgradeSelects 会把参数/设置里的原生 <select> 接管成
@@ -82,8 +83,6 @@
 /* —— 工具栏 —— */
 .ac-toolbar { display: flex; align-items: center; gap: var(--pk-space-2); min-height: 44px; padding: 0 var(--pk-space-3); border-bottom: 1px solid var(--line); background: var(--ac-card); }
 .ac-toolbar > .ac-toolbar-actions { display: flex; align-items: center; flex: none; gap: var(--pk-space-1); margin-inline-start: auto; }
-/* 工具栏里的图标按钮复用左轨样式，但提示要朝下（右侧会出屏） */
-.ac-toolbar .ac-rail-tip { left: 50%; top: calc(100% + var(--pk-space-2)); transform: translateX(-50%); z-index: 100; }
 .ac-toolbar-stat { font-size: 12px; color: var(--ac-ink-soft); white-space: nowrap; }
 .ac-toolbar-sep { width: 1px; height: 18px; background: color-mix(in srgb, var(--ac-ink) 20%, transparent); margin: 0 2px; }
 
@@ -100,7 +99,6 @@
 
 /* —— 主体：画布 + 左轨 —— */
 .ac-body {
-  --ac-rail-width: calc(var(--pk-control-size-lg) + var(--pk-space-2) + 2px);
   --ac-rail-inset: var(--pk-space-3);
   --ac-panel-offset: calc(var(--ac-rail-width) + 2 * var(--pk-space-2));
   position: relative; flex: 1; min-height: 0;
@@ -271,9 +269,6 @@
 .ac-refchip img { width: 20px; height: 20px; object-fit: cover; border-radius: 5px 7px 6px 8px; display: block; }
 .ac-ref-loading { color: var(--ac-ink-soft); }
 .ac-ref-invalid { border-style: dashed; opacity: .7; }
-#ac-ref-zoom { position: fixed; z-index: 500; pointer-events: none; padding: 4px; background: var(--ac-card);
-  border: 1.6px solid var(--ac-ink); border-radius: 10px 14px 11px 15px; box-shadow: 3px 4px 0 var(--ac-shadow); }
-#ac-ref-zoom img { display: block; max-width: 320px; max-height: 320px; border-radius: 7px 10px 8px 11px; }
 
 /* 本地图输入 */
 .ac-localimg { margin: 2px 0 6px; }
@@ -312,6 +307,9 @@
 /* —— 左缘浮动轨道 —— */
 .ac-rail, .ac-rrail { position: absolute; top: var(--ac-rail-inset); z-index: 60; }
 .ac-rail { left: var(--pk-space-2); bottom: var(--ac-rail-inset); pointer-events: none; }
+/* 节点库展开时临时让出同一位置的素材面板，移开后恢复原来的滚动位置。 */
+.ac-rail-peek { z-index: 100; }
+.ac-rail-peek ~ .ac-gallerypanel { visibility: hidden; }
 .ac-rail-strip, .ac-rrail { pointer-events: auto; display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
   gap: var(--pk-space-1); width: var(--ac-rail-width); padding: var(--pk-space-2) 0;
   background: color-mix(in srgb, var(--ac-card) 96%, transparent); border: 1px solid var(--ac-ink); border-radius: var(--ac-radius-ink);
@@ -319,13 +317,17 @@
 .ac-rail-btn, .ac-rrail-btn, .ac-rrail-run { position: relative; color: var(--ac-ink); }
 .ac-rail-btn[aria-expanded='true'] { background: var(--ac-soft); color: var(--ac-blue); }
 
-/* 即时功能名提示：零延迟显隐（hover 即出、移出即隐） */
-.ac-rail-tip { position: absolute; left: calc(100% + var(--pk-space-2)); top: 50%; transform: translateY(-50%);
-  white-space: nowrap; font-size: 11.5px; color: var(--ac-ink); background: var(--ac-card);
-  border: 1px solid var(--line); border-radius: var(--pk-control-radius); padding: var(--pk-space-1) var(--pk-space-2);
-  opacity: 0; pointer-events: none; box-shadow: 1px 2px 0 var(--ac-shadow); }
-.pk-iconbtn:is(:hover, :focus-visible) .ac-rail-tip { opacity: 1; }
-.ac-rrail .ac-rail-tip { left: auto; right: calc(100% + var(--pk-space-2)); }
+/* 公共提示在 body 下定位，沿用当前画布的纸色、字体和描边。 */
+:root[data-paper] .pk-tooltip {
+  max-width: min(260px, 100vw - 16px);
+  padding: var(--pk-space-1) var(--pk-space-2);
+  font-family: var(--ac-font);
+  line-height: 1.25;
+  color: var(--ac-ink);
+  background: var(--ac-card);
+  box-shadow: 1px 2px 0 var(--ac-shadow);
+  pointer-events: none;
+}
 
 /* —— 右侧悬浮运行轨 —— */
 .ac-rrail { right: var(--pk-space-2); }
@@ -556,10 +558,28 @@
 .ac-log-usage { justify-content: flex-end; }
 .ac-log-error { margin-top: 5px; font-size: 11px; color: var(--ac-accent); line-height: 1.5; }
 
-/* 图片悬停放大（ComfyUI 手感） */
-.ac-thumb-zoom { position: fixed; z-index: 400; pointer-events: none; padding: 4px; background: var(--ac-card);
-  border: 1.6px solid var(--ac-ink); border-radius: 10px 14px 11px 15px; box-shadow: 3px 4px 0 var(--ac-shadow); }
-.ac-thumb-zoom img { display: block; max-width: 320px; max-height: 320px; border-radius: 7px 10px 8px 11px; }
+/* 节点缩略图和提示词引用共用预览。按图片实际宽高限制位置，窗口边缘留出阴影。 */
+.ac-thumb-zoom {
+  --preview-x: calc(var(--ac-anchor-x) + 10px);
+  position: fixed;
+  top: 0;
+  left: 0;
+  translate: clamp(8px, var(--preview-x), 100vw - 100% - 8px) clamp(8px, var(--ac-anchor-y) - 50%, 100dvh - 100% - 8px);
+  z-index: 400;
+  pointer-events: none;
+  padding: 4px;
+  background: var(--ac-card);
+  border: 1.6px solid var(--ac-ink);
+  border-radius: 10px 14px 11px 15px;
+  box-shadow: 3px 4px 0 var(--ac-shadow);
+}
+.ac-thumb-zoom[data-side='left'] { --preview-x: calc(var(--ac-anchor-x) - 100% - 10px); }
+.ac-thumb-zoom img {
+  display: block;
+  max-width: min(320px, 100vw - 28px);
+  max-height: min(320px, 100dvh - 28px);
+  border-radius: 7px 10px 8px 11px;
+}
 
 /* 节点接收画廊拖入的高亮 */
 .ac-node-drop::before { border-color: var(--ac-blue) !important; opacity: 1 !important; }

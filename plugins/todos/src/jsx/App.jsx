@@ -6,10 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { Button, MoreMenu, Dialog, DialogContent, DialogOverlay, DialogTitle, Input } from '../ui/index.jsx'
 import { SettingsDialog, SettingsGear } from './SettingsDialog.jsx'
-import { registerTodosMcp } from '../js/mcp.mjs'
-import { todoCard } from '../tray.mjs'
+import { KEY, normalize, readTodos, uid } from '../js/tasks.js'
 
-const KEY = 'todos_v2'
 const LABELS = { all: '全部', today: '今天', important: '重要', done: '已完成', archived: '归档' }
 const EMPTY_VIEWS = { all: '暂无待办', today: '今天没有到期任务', important: '暂无重要任务', done: '暂无已完成任务', archived: '暂无归档任务' }
 
@@ -22,36 +20,18 @@ const GRIP_HTML = {
 /** 高优先级旗标：比字符 ⚑ 在不同字体下稳定。 */
 const FLAG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5h9l-1.2 3.2L14.5 11.5H5"/></svg>'
 
-const uid = () => globalThis.crypto.randomUUID()
-const today = () => {
+// 按本地日历递增，跨月或夏令时变更仍落在目标日期。
+const today = (offset = 0) => {
   const d = new Date()
+  d.setDate(d.getDate() + offset)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 const sameDay = (ts) => {
   const d = new Date(ts), n = new Date()
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
 }
-// order 为可选字段：旧数据没有 order 时走默认排序，完全向后兼容
-const normalize = (t) => ({
-  id: typeof t.id === 'string' ? t.id : uid(),
-  text: String(t.text || '').slice(0, 500),
-  done: !!t.done,
-  pinned: !!t.pinned,
-  createdAt: Number(t.createdAt) || Date.now(),
-  updatedAt: Number(t.updatedAt) || Date.now(),
-  due: /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '',
-  priority: ['normal', 'high', 'low'].includes(t.priority) ? t.priority : 'normal',
-  list: String(t.list || '收件箱'),
-  tags: Array.isArray(t.tags) ? t.tags.map(String) : [],
-  note: String(t.note || ''),
-  subtasks: Array.isArray(t.subtasks)
-    ? t.subtasks.filter((s) => s && typeof s.text === 'string').map((s) => ({ text: s.text, done: !!s.done }))
-    : [],
-  archived: !!t.archived,
-  order: Number.isFinite(t.order) ? t.order : null,
-})
 
-export function App() {
+export function App({ onReady }) {
   const kitRef = useRef(null)
   const api = window.enest || window.zapi
 
@@ -106,8 +86,6 @@ export function App() {
     return () => { binding.destroy(); navBindingRef.current = null }
   }, [navCollapsed, mode])
 
-  /** onEnter 在 addTask 之前注册，用 ref 取最新实现，避免把 effect 依赖拉长。 */
-  const addTaskRef = useRef((text) => {})
   const listNameRef = useRef(null)
   const tasksRef = useRef(null)
   const detailRef = useRef(null)
@@ -221,7 +199,6 @@ export function App() {
     },
     [checkpoint, saveNow],
   )
-  addTaskRef.current = addTask
 
   /** 勾选完成（等价原 toggle） */
   const toggle = useCallback(
@@ -476,7 +453,6 @@ export function App() {
     },
   }
 
-  const initializedRef = useRef(null)
   useEffect(() => {
     const kit = PluginKit.create({
       title: '待办清单',
@@ -508,7 +484,7 @@ export function App() {
       setNavPinned(false)
     })
     let alive = true
-    initializedRef.current = (async () => {
+    const initialized = (async () => {
       try {
         await kit.ready
         if (!alive) return
@@ -518,22 +494,15 @@ export function App() {
         const savedView = await kit.load('todos.view.v1', {})
         if (!alive) return
         setSidebarCollapsed(savedView?.sidebarCollapsed === true)
-        const data = await kit.load(KEY, null)
+        const { tasks, lists, legacy } = await readTodos(kit.load)
         if (!alive) return
-        if (data) {
-          if (data.version !== 2 || !Array.isArray(data.tasks)) throw Error('待办数据格式异常，未覆盖原数据')
-          const normalized = data.tasks.map(normalize)
-          setTasks(normalized)
-          setLists([...new Set(['收件箱', ...(data.lists || []), ...normalized.map((t) => t.list)])])
-        } else {
-          const old = await kit.load('todos_v1', [])
-          if (!Array.isArray(old)) throw Error('旧待办数据格式异常')
-          await kit.save('todos_v1_backup', old)
-          const normalized = old.filter((t) => t && typeof t.text === 'string').map(normalize)
-          setTasks(normalized)
-          await kit.save(KEY, { version: 2, tasks: normalized, lists: ['收件箱'] })
+        if (legacy) {
+          await kit.save('todos_v1_backup', legacy)
+          await kit.save(KEY, { version: 2, tasks, lists })
         }
         if (!alive) return
+        setTasks(tasks)
+        setLists(lists)
         setReady(true)
       } catch (e) {
         if (!alive) return
@@ -541,19 +510,15 @@ export function App() {
         kit.toast(e.message, 'error')
       }
     })()
-    api?.onEnter?.(async ({ payload }) => {
-      await initializedRef.current
-      const text = typeof payload === 'string' ? payload : payload?.type === 'text' ? payload.text : ''
-      // 带文本进入（如 Quick 里「加待办 xxx」）直接建任务，不再往输入框里塞。
-      if (text) addTaskRef.current(text.slice(0, 500))
-    })
-    api?.onBeforeClose?.(async () => {
-      await initializedRef.current
+    const offClose = api?.onBeforeClose?.(async () => {
+      await initialized
       clearTimeout(saveTimer.current)
       return persist(stateRef.current)
     })
     return () => {
       alive = false
+      offClose?.()
+      kit.destroy?.()
       clearTimeout(saveTimer.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -614,6 +579,12 @@ export function App() {
       },
       { align: 'end' },
     )
+  }
+
+  const openComposer = () => {
+    setComposerList(list === '全部清单' ? '收件箱' : list)
+    setComposerText('')
+    setComposerOpen(true)
   }
 
   const toggleNavigation = () => {
@@ -776,31 +747,11 @@ export function App() {
       },
     }
   }
+  // 首次提交后才能接收带文本的进入事件；卡片和工具始终读取同一份当前状态。
   useEffect(() => {
-    if (!ready) return
-    // 数据就绪后注册一次、不等页面可见（MCP 冷启动页面是隐藏的）；宿主不支持或握手失败静默降级
-    registerTodosMcp(mcpApiRef.current).catch(() => {})
-  }, [ready])
-
-  useEffect(() => {
-    if (!ready) return
-    // 托盘卡片：数据就绪后再登记，取内容时拿到的就是界面正在用的任务列表。
-    // 宿主唤起插件只是为了让它跑起来（原因是 launcher），处理器只按功能码应答。
-    const trayApi = api
-    if (!trayApi?.tray?.onCardQuery) return
-    const offQuery = trayApi.tray.onCardQuery(async ({ reqId }) => {
-      await initializedRef.current
-      const data = todoCard(stateRef.current.tasks)
-      await trayApi.tray.respondCard(reqId, data)
-    })
-    trayApi.launch?.registerHandlers?.({
-      async command(request) {
-        if (request.code === 'tray.card') return { type: 'done' }
-        throw new Error('不支持的功能')
-      },
-    }).catch(() => {})
-    return offQuery
-  }, [ready])
+    if (failed) onReady(null)
+    if (ready) onReady({ getTasks: () => stateRef.current.tasks, addTask, mcp: mcpApiRef.current })
+  }, [ready, failed, onReady, addTask])
 
   const importTasks = async () => {
     const kit = kitRef.current
@@ -851,7 +802,11 @@ export function App() {
 
   return (
     <>
-      <header className="shell-only">
+      <header className="shell-only todo-head">
+        <div className="todo-date">
+          <strong>{list === '全部清单' ? '我的任务' : list}</strong>
+          <time dateTime={day}>{new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}</time>
+        </div>
         <input
           className="search"
           id="search"
@@ -875,7 +830,7 @@ export function App() {
         />
         {!quick && <SettingsGear onClick={() => setSettingsOpen(true)} />}
       </header>
-      <div className={`workspace${navCollapsed ? ' sidebar-collapsed' : ''}`} data-nav-compact={compactNav ? 'true' : 'false'}>
+      <div className={`workspace${navCollapsed ? ' sidebar-collapsed' : ''}`} data-detail={detailOpen} data-nav-compact={compactNav ? 'true' : 'false'}>
         <nav className="list-navigation" id="todo-navigation" ref={navRef} aria-label="清单导航">
           <div className="eyebrow">清单</div>
           <div id="lists">
@@ -917,6 +872,15 @@ export function App() {
           </>}
         </nav>
         <section className="list-pane">
+          {!quick && ready && <section className="todo-overview" aria-label="今日进度">
+            <button type="button" className="today-progress" onClick={() => setView('today')} aria-label="查看今天到期和已过期的任务">
+              <span className="today-ring" style={{ '--done-angle': pct * 3.6 + 'deg' }} aria-hidden="true" />
+              <span><strong>今天完成 {doneToday} 项</strong><small>{pendingToday ? '还有 ' + pendingToday + ' 项待处理' : '今天没有待办到期'}</small></span>
+            </button>
+            <button type="button" className="pk-btn pk-btn-primary task-add" onClick={openComposer}>
+              <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} /> 新增任务
+            </button>
+          </section>}
           <div className="list-toolbar">
             <div className="list-filters">
               <button ref={navToggleRef} type="button" className="pk-btn pk-btn-ghost nav-toggle"
@@ -940,7 +904,7 @@ export function App() {
               <div className="list-filters-tail">
                 <button type="button" id="composer-open" className="pk-iconbtn"
                   aria-label="新增任务" title="新增任务" disabled={!ready}
-                  onClick={() => { setComposerList(list === '全部清单' ? '收件箱' : list); setComposerText(''); setComposerOpen(true) }}
+                  onClick={openComposer}
                   dangerouslySetInnerHTML={{ __html: pkIcon('plus') }} />
                 {quick && <MoreMenu ariaLabel="待办操作" items={[
                   { key: 'settings', label: '待办清单设置', onSelect: () => setSettingsOpen(true) },
@@ -1125,10 +1089,18 @@ export function App() {
                   任务
                   <input data-field="text" value={detailValue('text')} maxLength={500} onChange={(e) => onDetailField('text', e.target.value)} />
                 </label>
-                <label>
-                  截止日期
-                  <input data-field="due" type="date" value={detailValue('due')} onChange={(e) => onDetailField('due', e.target.value)} />
-                </label>
+                <div className="detail-wide due-field">
+                  <label>
+                    截止日期
+                    <input data-field="due" type="date" value={detailValue('due')} onChange={(e) => onDetailField('due', e.target.value)} />
+                  </label>
+                  <div className="due-choices" role="group" aria-label="快速设置截止日期">
+                    {[[day, '今天'], [today(1), '明天'], [today(7), '一周后'], ['', '无期限']].map(([date, label]) => (
+                      <button key={label} type="button" className="pk-btn pk-btn-ghost pk-btn-sm" aria-pressed={detailValue('due') === date}
+                        onClick={() => onDetailField('due', date)}>{label}</button>
+                    ))}
+                  </div>
+                </div>
                 <label>
                   优先级
                   <select data-field="priority" value={detailValue('priority')} onChange={(e) => onDetailField('priority', e.target.value)}>

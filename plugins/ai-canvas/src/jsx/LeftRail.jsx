@@ -1,7 +1,7 @@
 /**
  * LeftRail — 左缘浮动图标轨道（overlay，不占画布布局宽度）。
  * 窄条常驻：节点库（仅悬停该按钮浮出面板）/ 添加节点 / 图片素材 / 设置。
- * 每个按钮 hover 即时浮出功能名（零延迟 CSS 提示）；悬停其他按钮时节点库面板收起。
+ * 节点库的提示显示在按钮上方，让开右侧列表；悬停其他按钮时节点库面板收起。
  */
 import { useEffect, useRef, useState } from 'react'
 import { listNodeDefs, groupNodeDefs } from '../js/nodeRegistry.mjs'
@@ -32,7 +32,7 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
     <div className={`ac-rail ${peek ? 'ac-rail-peek' : ''}`}
       onMouseLeave={scheduleClose}>
       <div className="ac-rail-strip" role="navigation" aria-label="画布工具轨道">
-        <ToolButton className="ac-rail-btn" icon="library" label="节点库" aria-expanded={peek}
+        <ToolButton className="ac-rail-btn" icon="library" label="节点库" side="top" aria-expanded={peek}
           onMouseEnter={() => { hovered.current = !peek; cancelClose() }}
           onClick={() => {
             if (!peek || hovered.current) cancelClose()
@@ -40,11 +40,11 @@ export function LeftRail({ onAddNode, onOpenAddMenu, onOpenGallery, onOpenSettin
             hovered.current = false
           }}
           onKeyDown={event => { if (event.key === 'Escape' && peek) { event.stopPropagation(); closeNow() } }} />
-        <ToolButton className="ac-rail-btn" icon="plus" label="添加节点" onMouseEnter={closeNow} onClick={onOpenAddMenu} />
-        <ToolButton className="ac-rail-btn" icon="image" label="图片素材" aria-pressed={view === 'gallery'}
+        <ToolButton className="ac-rail-btn" icon="plus" label="添加节点" side="right" onMouseEnter={closeNow} onClick={onOpenAddMenu} />
+        <ToolButton className="ac-rail-btn" icon="image" label="图片素材" side="right" aria-pressed={view === 'gallery'}
           onMouseEnter={closeNow} onClick={onOpenGallery} />
         <div className="ac-rail-spacer" />
-        <ToolButton className="ac-rail-btn" icon="settings" label="设置" onMouseEnter={closeNow} onClick={onOpenSettings} />
+        <ToolButton className="ac-rail-btn" icon="settings" label="设置" side="right" onMouseEnter={closeNow} onClick={onOpenSettings} />
       </div>
       {peek && (
         <aside className="ac-rail-panel" onMouseEnter={cancelClose}>

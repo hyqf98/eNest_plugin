@@ -20,13 +20,14 @@ import { assetPreviewUrl, saveAsset } from '../../js/assets.mjs'
 import { fromDataUrl } from '../../js/netFetch.mjs'
 import { Button } from '../../ui/index.jsx'
 import { PromptEditor } from '../PromptEditor.jsx'
+import { useImagePreview } from '../hooks/useImagePreview.jsx'
 
 export const CanvasActionsContext = createContext(null)
 
 /** 图片预览块：blob URL 异步解析；悬停浮出大图（ComfyUI 手感），点击进灯箱 */
 function ImageThumb({ assetId, onOpen, large = false }) {
   const [url, setUrl] = useState(null)
-  const [hoverAt, setHoverAt] = useState(null)
+  const { preview, previewEvents } = useImagePreview()
   useEffect(() => {
     let alive = true
     assetPreviewUrl(assetId).then(u => { if (alive) setUrl(u) }).catch(() => {})
@@ -35,19 +36,10 @@ function ImageThumb({ assetId, onOpen, large = false }) {
   if (!url) return <div className={`ac-thumb ${large ? 'ac-thumb-lg' : ''} ac-thumb-loading`} aria-hidden>…</div>
   return <>
     <button type="button" className={`ac-thumb ${large ? 'ac-thumb-lg' : ''}`}
-      onClick={() => onOpen(assetId)} title="点击放大"
-      onMouseEnter={e => {
-        const r = e.currentTarget.getBoundingClientRect()
-        setHoverAt({ x: r.right + 10, y: Math.max(12, r.top - 60) })
-      }}
-      onMouseLeave={() => setHoverAt(null)}>
+      onClick={() => onOpen(assetId)} title="点击放大" {...previewEvents}>
       <img src={url} alt="" draggable={false} />
     </button>
-    {hoverAt && (
-      <span className="ac-thumb-zoom" style={{ left: hoverAt.x, top: hoverAt.y }} aria-hidden>
-        <img src={url} alt="" draggable={false} />
-      </span>
-    )}
+    {preview}
   </>
 }
 

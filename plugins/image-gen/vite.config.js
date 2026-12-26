@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { cp } from 'node:fs/promises'
+import { STARTERS } from './src/js/starters.mjs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +19,11 @@ export default defineConfig({
       await cp(publicRoot, dir, { recursive: true, filter: path => path !== covers })
       const credits = join(source, 'src/data/recipes')
       const notices = join(dir, 'assets/vendor/dsh-images-recipes')
+      // 首页只打包实际显示的起步图，灵感库其余图片继续按需获取。
+      for (const { cover } of STARTERS) {
+        const name = cover + '.webp'
+        await cp(join(covers, name), join(notices, 'covers', name))
+      }
       for (const name of ['CREDITS.md', 'LICENSE-dsh-images.txt', 'licenses']) {
         await cp(join(credits, name), join(notices, name), { recursive: true })
       }

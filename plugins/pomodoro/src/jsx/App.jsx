@@ -5,56 +5,24 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
-import { createPomodoroController } from '../timer/pomodoro.js'
-import { pomodoroCard } from '../tray.mjs'
+import { DEFAULTS, durationPlan } from '../timer/durations.js'
 import { DURATION_PRESETS, SettingsDialog } from './SettingsDialog.jsx'
 
 const api = window.enest || window.zapi
-const timer = createPomodoroController(api)
 const phaseLabels = { focus: '专注', break: '短休息', longBreak: '长休息' }
 const day = (ts) => new Date(ts).toLocaleDateString()
 const RING = 339.292
 const DEFAULT_HINT = '关闭插件标签后继续计时。退出 eNest 后暂停，重启可继续。'
-const DEFAULTS = { focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, autoStart: false, notify: true, preset: '25,5', sound: true }
 const EMPTY_RECORDS = []
 
-function durationPlan(settings) {
-  const preset = String(settings.preset ?? DEFAULTS.preset)
-  const durations = /^\d+,\d+$/.test(preset) ? preset.split(',') : [settings.focusMin, settings.breakMin]
-  return { focusMin: Number(durations[0]), breakMin: Number(durations[1]) }
-}
-
-// 启动命令只负责唤起。卡片在设置就绪后读取下一轮时长，已启动的计时沿用原计划。
-function registerTrayCard(kit) {
-  if (!api?.tray?.onCardQuery) return
-  const offQuery = api.tray.onCardQuery(async ({ reqId }) => {
-    let data = null
-    try {
-      await kit.ready
-      const snapshot = await timer.get()
-      const idleMinutes = durationPlan(kit.settings).focusMin || DEFAULTS.focusMin
-      data = pomodoroCard(snapshot, Date.now(), idleMinutes)
-    } catch {
-      // 读取失败时返回空状态，卡片仍可打开插件。
-    }
-    await api.tray.respondCard(reqId, data)
-  })
-  api.launch?.registerHandlers?.({
-    async command(request) {
-      if (request.code === 'tray.card') return { type: 'done' }
-      throw new Error('不支持的功能')
-    },
-  }).catch(() => {})
-  return offQuery
-}
-
-export function App() {
+export function App({ timer, onReady }) {
   const kitRef = useRef(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settings, setSettings] = useState(DEFAULTS)
   const [snapshot, setSnapshot] = useState(null)
   const [now, setNow] = useState(Date.now)
   const [task, setTask] = useState('')
+  const [journalHidden, setJournalHidden] = useState(false)
   const [hint, setHint] = useState(DEFAULT_HINT)
   const [legacy, setLegacy] = useState(null)
   const [ready, setReady] = useState(false)
@@ -209,7 +177,6 @@ export function App() {
       },
     })
     kitRef.current = kit
-    const offTray = registerTrayCard(kit)
     // 设置变化仅更新待启参数；运行中的计时归 deadlineTasks，按启动时快照走完本阶段
     const offSettings = kit.onSettings(next => setSettings({ ...next }))
     const offChange = timer.onChange(setSnapshot, error => kit.toast(error.message, 'error'))
@@ -223,9 +190,9 @@ export function App() {
       document.addEventListener('keydown', onKeyDown)
       return () => document.removeEventListener('keydown', onKeyDown)
     })()
-    const initialized = (async () => {
-      await kit.ready
+    void (async () => {
       try {
+        await kit.ready
         if (!api?.deadlineTasks) throw Error('请更新 eNest 以使用后台番茄计时')
         setSnapshot(await timer.get())
         const legacyData = await kit.load('pomo_stats_v1', null)
@@ -233,27 +200,29 @@ export function App() {
         if (legacyData && !(await kit.load('pomo_stats_v1_backup', null))) await kit.save('pomo_stats_v1_backup', legacyData)
         setReady(true)
       } catch (e) {
+        onReady(null)
         setHint(e.message)
         kit.toast(e.message, 'error')
       }
     })()
-    const offEnter = api?.onEnter?.(async ({ payload }) => {
-      await initialized
-      if (snapshotRef.current?.state.status !== 'idle') return
-      const text = typeof payload === 'string' ? payload : payload?.type === 'text' ? payload.text : ''
-      if (typeof text === 'string' && text) setTask(text.slice(0, 500))
-    })
-    const offClose = api?.onBeforeClose?.(async () => { await initialized; await timer.flush() })
     return () => {
-      offTray?.()
       offChange?.()
       offSettings()
       offKey()
-      offEnter?.()
-      offClose?.()
       kit.destroy?.()
     }
   }, [])
+
+  // 等计时快照提交后再处理首次进入的文本，运行中始终保留原任务名称。
+  useEffect(() => {
+    if (!ready) return
+    onReady({
+      idleMinutes: () => durationPlan(kitRef.current.settings).focusMin || DEFAULTS.focusMin,
+      enter(text) {
+        if (snapshotRef.current?.state.status === 'idle') setTask(text)
+      },
+    })
+  }, [ready, onReady])
 
   // —— 快照派生渲染（等价原 render / renderJournal）——
   const s = snapshot?.state
@@ -330,9 +299,11 @@ export function App() {
   const max = Math.max(1, ...days.map((d) => d.count))
 
   return (
-    <div className="app">
+    <div className="app" data-journal={journalHidden ? 'hidden' : 'shown'}>
       <main className="workspace">
         <section className="focus-panel">
+          <button type="button" className="journal-toggle pk-btn pk-btn-ghost shell-only" aria-controls="journal" aria-expanded={!journalHidden}
+            onClick={() => setJournalHidden(value => !value)}>{journalHidden ? '查看记录' : '专注模式'}</button>
           <input
             id="task"
             className="task-input shell-only"
@@ -372,7 +343,7 @@ export function App() {
           <div className={`hint${hint === DEFAULT_HINT ? ' shell-only' : ''}`} id="hint">{hint}</div>
           <div className="quick-today quick-only" id="quick-today">{s && s.status !== 'idle' && opts.task ? `${opts.task} · ` : ''}{quickToday}</div>
         </section>
-        <aside className="journal shell-only">
+        <aside className="journal shell-only" id="journal" hidden={journalHidden}>
           <div className="journal-head">
             <h2>专注记录</h2>
             <button id="export" onClick={exportCsv} title="导出为逗号分隔值文件，可用表格软件打开">
@@ -407,7 +378,12 @@ export function App() {
               records.slice(0, 100).map((r) => (
                 <div className="record" key={r.id}>
                   <div className="body">
-                    <div className="record-title">{r.task || phaseLabels[r.phase]}</div>
+                    {status === 'idle' && r.task ? (
+                      <button type="button" className="record-title reuse-task" title="填入本次专注任务" onClick={() => {
+                        setTask(r.task.slice(0, 500))
+                        document.getElementById('task')?.focus()
+                      }}>{r.task}</button>
+                    ) : <div className="record-title">{r.task || phaseLabels[r.phase]}</div>}
                     <div className="record-meta">
                       {new Date(r.endedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {({ completed: '已完成', skipped: '已跳过', stopped: '已停止' })[r.outcome]}{r.counted ? '' : ' · 不计统计'}
                     </div>

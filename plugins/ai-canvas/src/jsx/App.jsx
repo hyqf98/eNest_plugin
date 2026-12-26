@@ -4,6 +4,7 @@
  * 执行引擎（运行上下文优先，lastRun 回落）→ 节点 data.lastRun（asset 引用）+ 画廊索引。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startActivity } from '@enest/plugin-kit/activity'
 import { ReactFlowProvider, useNodesState, useEdgesState, addEdge, useReactFlow } from '@xyflow/react'
 import '../js/nodeDefs/index.mjs'
 import { CanvasStage } from './CanvasStage.jsx'
@@ -18,7 +19,7 @@ import { NodePicker } from './NodePicker.jsx'
 import { FloatingMenu } from './FloatingMenu.jsx'
 import { pickLocalImage } from './nodes/RegistryNode.jsx'
 import { pickSaveDirectory } from '../js/backendBridge.mjs'
-import { PromptDialog } from '../ui/index.jsx'
+import { PromptDialog, TooltipProvider } from '../ui/index.jsx'
 import { loadDrafts, saveDrafts, newDraft, removeDraftRecord, onWriteError } from '../js/store.mjs'
 import { loadProviders } from '../js/providers.mjs'
 import { loadPreferences, savePreferences, resolvePaper, watchSystemScheme } from '../js/theme.mjs'
@@ -59,6 +60,11 @@ function Workbench() {
   const [ghost, setGhost] = useState(null)   // 松手→选完期间的临时连线 { from, to, fromPosition, toPosition }
   const [menu, setMenu] = useState(null)
   const stopFlag = useRef(false)
+  const workflowActivity = useRef(null)
+  useEffect(() => () => {
+    stopFlag.current = true
+    workflowActivity.current?.end()
+  }, [])
   const clipboardRef = useRef(null)
 
   const [nodes, setNodes, onNodesChange] = useNodesState([])
@@ -118,7 +124,7 @@ function Workbench() {
       setPrefs(loadedPrefs)
       setReady(true)
       if (loadedDrafts[0]?.viewport) setViewport(loadedDrafts[0].viewport)
-      else setTimeout(() => fitView({ padding: 0.18 }), 80)
+      else setTimeout(() => fitView({ padding: 0.18, maxZoom: 1.15 }), 80)
     })()
     const enest = window.enest || window.zapi
     const offEnter = enest?.onEnter?.(event => {
@@ -176,7 +182,7 @@ function Workbench() {
     setEdges(draft.edges ?? [])
     runContextRef.current = null
     if (draft.viewport) setViewport(draft.viewport)
-    else setTimeout(() => fitView({ duration: 260, padding: 0.18 }), 60)
+    else setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 60)
   }, [snapshotActive, setNodes, setEdges, setViewport, fitView])
 
   const addDraft = useCallback(() => {
@@ -292,37 +298,58 @@ function Workbench() {
   }, [applyNodePatch, ensureContext])
 
   const runAll = useCallback(async () => {
-    if (workflowRunning) return
+    if (workflowRunning || workflowActivity.current || !nodesRef.current.length) return
     stopFlag.current = false
+    const total = nodesRef.current.length
+    const activity = startActivity('画布运行')
+    activity.update(0, total)
+    workflowActivity.current = activity
+    let finished = 0
     setWorkflowRunning(true)
     try {
       const context = ensureContext()
       context.clear()
       const result = await runWorkflow({
         nodes: nodesRef.current, edges: edgesRef.current, providers: providersRef.current,
-        draftId: activeIdRef.current, onNodeState: applyNodePatch,
+        draftId: activeIdRef.current,
+        onNodeState: (nodeId, patch) => {
+          applyNodePatch(nodeId, patch)
+          if (patch.state === 'success' || patch.state === 'error') activity.update(++finished / total)
+        },
         shouldStop: () => stopFlag.current, runContext: context
       })
+      if (stopFlag.current) return
+      activity.end(result.ok ? 'success' : 'error')
       if (result.ok) toast('画布运行完成', 'success')
       else if (!stopFlag.current) toast(`运行结束：${result.failed.length} 个节点失败`, 'error')
     } catch (error) {
+      activity.end('error')
       toast(error instanceof Error ? error.message : String(error), 'error')
     } finally {
+      activity.end()
+      workflowActivity.current = null
       setWorkflowRunning(false)
     }
   }, [workflowRunning, applyNodePatch, ensureContext])
 
   /** 只跑下游：上下文保留上游产物（含检视面板的临时改写） */
   const runDownstream = useCallback(async nodeId => {
-    if (workflowRunning) return
+    if (workflowRunning || workflowActivity.current) return
     const ids = new Set(downstreamOf(nodeId, edgesRef.current))
     if (!ids.size) { toast('该节点没有下游节点'); return }
+    stopFlag.current = false
     setWorkflowRunning(true)
-    const context = ensureContext()
-    const ordered = topoLevels(nodesRef.current, edgesRef.current).flat().filter(id => ids.has(id))
+    const activity = startActivity('下游节点运行')
+    workflowActivity.current = activity
+    let failed = 0
+    let finished = 0
     try {
+      const context = ensureContext()
+      const ordered = topoLevels(nodesRef.current, edgesRef.current).flat().filter(id => ids.has(id))
+      activity.update(0, ordered.length)
       const nodesById = new Map(nodesRef.current.map(n => [n.id, n]))
       for (const id of ordered) {
+        if (stopFlag.current) return
         const node = nodesById.get(id)
         if (!node || !getNodeDef(node.data.type)) continue
         applyNodePatch(id, { state: 'running', error: null })
@@ -333,16 +360,28 @@ function Workbench() {
           })
           applyNodePatch(id, patch)
         } catch (error) {
+          failed++
           applyNodePatch(id, { state: 'error', error: error instanceof Error ? error.message : String(error) })
         }
+        activity.update(++finished / ordered.length)
       }
-      toast('下游运行完成', 'success')
+      if (stopFlag.current) return
+      activity.end(failed ? 'error' : 'success')
+      toast(failed ? failed + ' 个下游节点失败' : '下游运行完成', failed ? 'error' : 'success')
+    } catch (error) {
+      activity.end('error')
+      toast(error instanceof Error ? error.message : String(error), 'error')
     } finally {
+      activity.end()
+      workflowActivity.current = null
       setWorkflowRunning(false)
     }
   }, [workflowRunning, applyNodePatch, ensureContext])
 
-  const stopAll = useCallback(() => { stopFlag.current = true }, [])
+  const stopAll = useCallback(() => {
+    stopFlag.current = true
+    workflowActivity.current?.end()
+  }, [])
 
   const overrideOutput = useCallback((nodeId, portKey, text) => {
     const context = ensureContext()
@@ -385,7 +424,7 @@ function Workbench() {
       setNodes(importedNodes)
       setEdges(importedEdges)
       runContextRef.current = null
-      setTimeout(() => fitView({ duration: 260, padding: 0.18 }), 80)
+      setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 80)
       if (warnings.length) toast(`已导入 ${importedNodes.length} 个节点，${warnings.length} 条警告`, 'info')
       else toast(`已导入${name ? `「${name}」` : ''}：${importedNodes.length} 个节点`, 'success')
       for (const warning of warnings.slice(0, 3)) console.warn('[ai-canvas:import]', warning)
@@ -586,7 +625,7 @@ function Workbench() {
     try {
       const positions = layoutPositions(nodesRef.current, edgesRef.current, topoLevels)
       setNodes(prev => prev.map(n => positions.has(n.id) ? { ...n, position: positions.get(n.id) } : n))
-      setTimeout(() => fitView({ duration: 260, padding: 0.18 }), 60)
+      setTimeout(() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 }), 60)
     } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error') }
   }, [pushHistory, setNodes, fitView])
 
@@ -648,7 +687,7 @@ function Workbench() {
       if (mod && key === 'v') { if (clipboardRef.current?.nodes?.length) { event.preventDefault(); pasteNodes() } return }
       if (mod && key === 'a') { event.preventDefault(); selectAllNodes(); return }
       if (mod && key === 'o') { event.preventDefault(); organizeNodes(); return }
-      if (mod && key === '1') { event.preventDefault(); fitView({ padding: 0.18 }); return }
+      if (mod && key === '1') { event.preventDefault(); fitView({ padding: 0.18, maxZoom: 1.15 }); return }
       if (mod && (key === '=' || key === '+')) { event.preventDefault(); zoomIn({ duration: 140 }); return }
       if (mod && key === '-') { event.preventDefault(); zoomOut({ duration: 140 }); return }
       if (key === 'delete' || key === 'backspace') { if (selectedIds.length) { event.preventDefault(); deleteNodes(selectedIds) } return }
@@ -723,15 +762,30 @@ function Workbench() {
               addNode(type, position)
             }}
             onOpenAddMenu={openAddMenuAtCenter}
-            onOpenGallery={() => setView(v => v === 'gallery' ? 'canvas' : 'gallery')}
+            onOpenGallery={() => {
+              setLogOpen(false)
+              setInspectorOpen(false)
+              setView(v => v === 'gallery' ? 'canvas' : 'gallery')
+            }}
             onOpenSettings={() => setSettingsOpen(true)}
           />
           <RightRail workflowRunning={workflowRunning} onRunAll={runAll} onStop={stopAll}
             canUndo={undoStack.current.length > 0} canRedo={redoStack.current.length > 0}
             onUndo={undo} onRedo={redo}
-            onFit={() => fitView({ duration: 260, padding: 0.18 })}
-            logOpen={logOpen} onToggleLog={() => setLogOpen(o => !o)}
-            inspectorOpen={inspectorOpen} onToggleInspector={() => setInspectorOpen(o => !o)} />
+            onFit={() => fitView({ duration: 260, padding: 0.18, maxZoom: 1.15 })}
+            logOpen={logOpen} onToggleLog={() => {
+              setInspectorOpen(false)
+              setView('canvas')
+              setLogOpen(open => !open)
+            }}
+            inspectorOpen={inspectorOpen} onToggleInspector={() => {
+              setLogOpen(false)
+              setView('canvas')
+              setInspectorOpen(open => !open)
+            }} />
+          {!nodes.length && view === 'canvas' && !picker && !menu && !inspectorOpen && !logOpen && (
+            <button type="button" className="ac-start" onClick={openAddMenuAtCenter}>＋ 添加第一个节点</button>
+          )}
           <CanvasStage
             nodes={nodes} edges={edges}
             paper={effectivePaper}
@@ -772,6 +826,11 @@ function Workbench() {
           {menu && <FloatingMenu anchor={menu.anchor} items={menu.items} onClose={() => setMenu(null)} />}
         </div>
         <div className="ac-status">
+          <div className="ac-modes" role="group" aria-label="画布操作方式">
+            <button type="button" title="选择节点 (V)" aria-pressed={mode === 'pointer'} onClick={() => setMode('pointer')}>选择</button>
+            <button type="button" title="平移画布 (H)" aria-pressed={mode === 'hand'} onClick={() => setMode('hand')}>平移</button>
+          </div>
+          {nodes.length > 1 && <button type="button" className="ac-arrange" onClick={organizeNodes} disabled={workflowRunning}>整理节点</button>}
           <span className="ac-status-flex" />
           <span>{workflowRunning ? '运行中，编辑已锁定，可停止' : '就绪'}</span>
         </div>
@@ -805,7 +864,9 @@ function Workbench() {
 export function App() {
   return (
     <ReactFlowProvider>
-      <Workbench />
+      <TooltipProvider disableHoverableContent>
+        <Workbench />
+      </TooltipProvider>
     </ReactFlowProvider>
   )
 }

@@ -6,7 +6,7 @@ import '@enest/plugin-kit'
 import { lockGlassLayout } from '@enest/plugin-kit/glass'
 const kit = window.PluginKit.useAppearanceLayout({
   plugin: 'codex-pets', family: 'collection', scope: '#root',
-  regions: { navigation: '.cp-nav', toolbar: '.cp-top', main: '.cp-body', auxiliary: '.cp-cursor-pet', status: '.cp-foot' }
+  regions: { navigation: '.cp-nav', toolbar: '.cp-toolbar', main: '.cp-body', status: '.cp-foot' }
 })
 lockGlassLayout(kit)
 import { createElement } from 'react'

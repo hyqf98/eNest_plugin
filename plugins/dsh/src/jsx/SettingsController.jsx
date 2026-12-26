@@ -82,12 +82,8 @@ export function useSettingsController(state) {
 
   useEffect(() => {
     if (section === 'versions') void loadVersions()
-    if (section === 'maintenance') {
-      void loadBackups()
-      void loadLogs('web')
-      setLogKind('web')
-    }
-  }, [section, loadBackups, loadLogs, loadVersions])
+    if (section === 'maintenance') void loadBackups()
+  }, [section, loadBackups, loadVersions])
 
   // The ref locks immediately, before React renders the disabled operation controls.
   const run = useCallback(async (label, task, success) => {
@@ -212,10 +208,11 @@ export function useSettingsController(state) {
     success: '模型路由已保存，SDK 保持停止，下次手动启动后生效。Web 不受影响。',
   }), [ask])
 
-  const selectLogs = useCallback((kind) => run('读取进程日志', async () => {
+  // 选择服务时同步进入加载态，旧请求失效由 load 的请求号统一处理。
+  const selectLogs = useCallback((kind) => {
     setLogKind(kind)
-    await requireLoad(loadLogs(kind))
-  }), [run, requireLoad, loadLogs])
+    return loadLogs(kind)
+  }, [loadLogs])
 
   return {
     section, setSection, resources, pending, message, setMessage,

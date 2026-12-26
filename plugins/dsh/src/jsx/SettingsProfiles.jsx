@@ -58,8 +58,8 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
       setName('')
       await read(nextName)
     }
-    if (editorDirty) return ask({ title: '放弃未保存更改并创建？', description: '当前 Profile 的更改不会保存。新 Profile 会从所选模板创建，不会启动 Web 或 SDK。', label: '创建 Profile', task, success: 'Profile 已创建，尚未用于运行。' })
-    void run('创建 Profile', task, 'Profile 已创建，尚未用于运行。')
+    if (editorDirty) return ask({ title: '放弃未保存更改并创建？', description: '当前 Profile 的更改不会保存。新 Profile 会从所选模板创建，不会启动 Web 或 SDK。', label: '新建方案', task, success: 'Profile 已创建，尚未用于运行。' })
+    void run('新建方案', task, 'Profile 已创建，尚未用于运行。')
   }
   const backup = (profileName) => ask({
     title: `停止进程并备份 ${profileName}？`,
@@ -74,7 +74,7 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
   })
   const remove = (profileName) => ask({
     title: `删除 ${profileName}？`,
-    description: '宿主会停止 Web 与 SDK，备份此 Profile 后移除配置目录。会话文件保留。已被选为启动角色的 Profile 不可删除。',
+    description: '宿主会停止 Web 与 SDK，备份此方案后移除配置目录。会话文件保留。已被选为启动角色的 Profile 不可删除。',
     detail: `profiles/${profileName}`,
     label: '备份并删除', danger: true,
     task: async () => {
@@ -90,7 +90,7 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
   const sync = (event) => {
     event.preventDefault()
     setValidation('')
-    if (!source || !target || source === target) return setValidation('请选择不同的源 Profile 与目标 Profile。')
+    if (!source || !target || source === target) return setValidation('请选择不同的源方案与目标方案。')
     ask({
       title: `将 ${source} 的环境同步到 ${target}？`,
       description: '仅复制 API Key、代理与其他受支持的环境变量，保留目标的组合层、YAML 补丁与依赖。宿主会先备份目标，再覆盖环境并停止 Web 与 SDK。目标中的原有环境凭据可能被替换。这是一次性同步。',
@@ -116,57 +116,53 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
   return (
     <>
       <SectionHeading
-        title="Profiles"
-        description="Profile 是组合层、YAML 补丁与插件依赖的集合。运行角色在「运行」中单独选择。"
-        actions={<><Button variant="ghost" disabled={blocked || resources.profiles.loading} onClick={() => void refresh()}><span className="dsh-settings-icon" aria-hidden="true"><IconRestart /></span>刷新</Button><Button disabled={blocked} onClick={() => setCreating((value) => !value)}><span className="dsh-settings-icon" aria-hidden="true"><IconPlus /></span>{creating ? '收起创建' : '创建 Profile'}</Button></>}
+        title="配置方案"
+        description="选择方案查看组合层、补丁与环境变量。下次启动使用的方案可在「运行状态」中切换。"
+        actions={<><Button variant="ghost" disabled={blocked || resources.profiles.loading} onClick={() => void refresh()}><span className="dsh-settings-icon" aria-hidden="true"><IconRestart /></span>刷新</Button><Button disabled={blocked} onClick={() => setCreating((value) => !value)}><span className="dsh-settings-icon" aria-hidden="true"><IconPlus /></span>{creating ? '收起创建' : '新建方案'}</Button></>}
       />
       <InlineMessage>{resources.profiles.error}</InlineMessage>
       <InlineMessage>{resources.settings.error ? `无法读取启动角色：${resources.settings.error}。相关删除操作已禁用。` : ''}</InlineMessage>
       {creating && <Panel title="从模板创建" description="创建只写入 Profile，不会自动切换启动角色或运行进程。">
         <form className="dsh-settings-create-form" onSubmit={create}>
-          <Field label="Profile 名称" htmlFor={`${id}-name`}><Input id={`${id}-name`} autoComplete="off" spellCheck={false} maxLength={64} value={name} disabled={blocked} onChange={(event) => setName(event.target.value)} /></Field>
+          <Field label="方案名称" htmlFor={`${id}-name`}><Input id={`${id}-name`} autoComplete="off" spellCheck={false} maxLength={64} value={name} disabled={blocked} onChange={(event) => setName(event.target.value)} /></Field>
           <Field label="来源模板"><Select ariaLabel="来源模板" value={template} options={TEMPLATES} disabled={blocked} onChange={setTemplate} /></Field>
           <Button type="submit" variant="primary" disabled={blocked || !name.trim()}>创建</Button>
         </form>
       </Panel>}
       <InlineMessage>{validation}</InlineMessage>
-      <div className="dsh-settings-layout dsh-settings-profiles-layout">
-        <div className="dsh-settings-stack">
-          <Panel title="配置集合" description="选择后才会读取补丁与环境值。">
-            {resources.profiles.loading && !resources.profiles.loaded ? <LoadingBlock label="正在读取 Profiles…" /> : profiles.length ? <div className="dsh-settings-profile-list">
-              {profiles.map((item) => (
-                <Button key={item.name} variant="ghost" className={`dsh-settings-profile-choice${selected === item.name ? ' is-selected' : ''}`} disabled={blocked} aria-pressed={selected === item.name} onClick={() => pick(item.name)}>
-                  <span className="dsh-settings-profile-choice-heading"><strong>{item.name}</strong><span>{item.exists === false ? '模板' : item.builtin ? '内置模板' : '自定义'}</span></span>
-                  <span className="dsh-settings-profile-capabilities">{item.webCompatible ? 'Web' : ''}{item.webCompatible && item.sdkCompatible ? ' / ' : ''}{item.sdkCompatible ? 'SDK' : ''}{!item.webCompatible && !item.sdkCompatible ? '其他运行模式' : ''}{item.exists === false ? '，未初始化' : ''}</span>
-                  {(settings?.webProfile === item.name || settings?.sdkProfile === item.name) && <span className="dsh-settings-role-flags">{settings?.webProfile === item.name && <span>Web 下次启动</span>}{settings?.sdkProfile === item.name && <span>SDK 下次启动</span>}</span>}
-                  {runningProfile(item.name) && <span className="dsh-settings-help">当前进程使用中</span>}
-                  {item.error && <span className="dsh-settings-inline-error">{item.error}</span>}
-                </Button>
-              ))}
-            </div> : !resources.profiles.error && <EmptyState title="还没有可用的 Profile">从模板创建配置后，在「运行」选择对应角色。</EmptyState>}
-          </Panel>
-          <Panel title="一键同步环境" description="仅同步凭据与代理等环境覆盖，保留目标运行角色与组合层。">
-            <form className="dsh-settings-form" onSubmit={sync}>
-              <Field label="源 Profile"><Select value={source} ariaLabel="同步源 Profile" options={sourceOptions} disabled={blocked || !sourceOptions.length} onChange={(value) => { setSource(value); if (value === target) setTarget('') }} /></Field>
-              <Field label="目标 Profile"><Select value={target} ariaLabel="同步目标 Profile" options={targetOptions} disabled={blocked || !source || !targetOptions.length} onChange={setTarget} /></Field>
-              <p className="dsh-settings-help">仅限当前 DSH_HOME 内的 Profile。不会读取系统 ~/.dsh。</p>
-              <Button type="submit" disabled={blocked || !source || !target || source === target}>备份目标并同步</Button>
-            </form>
-          </Panel>
-        </div>
-        <div className="dsh-settings-stack">
-          {!selected ? <Panel><EmptyState title="选择一个 Profile 查看配置">组合层决定基础能力，YAML 补丁覆盖配置，环境变量仅影响此 Profile 的子进程。API Key 默认隐藏。</EmptyState></Panel> : <>
-            {resources.profile.loading ? <Panel><LoadingBlock label={`正在读取 ${selected}…`} /></Panel> : resources.profile.error ? <Panel title={selected}><InlineMessage>{resources.profile.error}</InlineMessage><Button disabled={blocked} onClick={() => void run('重新读取 Profile', () => read(selected))}>重新读取</Button></Panel> : profile ? <SettingsProfileEditor profile={profile} controller={controller} onSaved={(profileName) => requireLoad(controller.loadProfile(profileName))} onDirtyChange={onDirtyChange} /> : <Panel><EmptyState title="配置尚未读取" /></Panel>}
-            {selectedSummary && <Panel className="dsh-settings-quiet-panel" title="Profile 操作">
-              <div className="dsh-settings-actions">
-                <Button disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false} onClick={() => void backup(selected)}>备份此 Profile</Button>
-                <Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false || selectedForRole(selected) || runningProfile(selected) || Boolean(resources.settings.error) || !resources.settings.loaded} onClick={() => remove(selected)}>删除 Profile</Button>
-              </div>
-              {(selectedForRole(selected) || runningProfile(selected)) && <p className="dsh-settings-help">该 Profile 已选作启动角色或正被进程使用。请先在「运行」更换角色并停止进程，再删除。</p>}
-              {selectedSummary.exists === false && <p className="dsh-settings-help">这是未初始化的模板，尚无可备份或删除的目录。</p>}
-            </Panel>}
-          </>}
-        </div>
+      <div className="dsh-settings-stack dsh-settings-profiles-layout">
+        {resources.profiles.loading && !resources.profiles.loaded ? <LoadingBlock label="正在读取方案…" /> : profiles.length ? <div className="dsh-settings-profile-list">
+            {profiles.map((item) => (
+              <Button key={item.name} variant="ghost" className={`dsh-settings-profile-choice${selected === item.name ? ' is-selected' : ''}`} disabled={blocked} aria-pressed={selected === item.name} onClick={() => pick(item.name)}>
+                <span className="dsh-settings-profile-choice-heading"><strong>{item.name}</strong><span>{item.exists === false ? '模板' : item.builtin ? '内置模板' : '自定义'}</span></span>
+                <span className="dsh-settings-profile-capabilities">{item.webCompatible ? '桌面工作区' : ''}{item.webCompatible && item.sdkCompatible ? ' / ' : ''}{item.sdkCompatible ? '快速对话' : ''}{!item.webCompatible && !item.sdkCompatible ? '其他运行模式' : ''}{item.exists === false ? '，未初始化' : ''}</span>
+                {(settings?.webProfile === item.name || settings?.sdkProfile === item.name) && <span className="dsh-settings-role-flags">{settings?.webProfile === item.name && <span>工作区下次启动</span>}{settings?.sdkProfile === item.name && <span>快速对话下次启动</span>}</span>}
+                {runningProfile(item.name) && <span className="dsh-settings-help">当前进程使用中</span>}
+                {item.error && <span className="dsh-settings-inline-error">{item.error}</span>}
+              </Button>
+            ))}
+          </div> : !resources.profiles.error && <EmptyState title="还没有可用的方案">从模板创建配置后，在「运行状态」选择对应角色。</EmptyState>}
+        {selected && <>
+          {resources.profile.loading ? <Panel><LoadingBlock label={`正在读取 ${selected}…`} /></Panel> : resources.profile.error ? <Panel title={selected}><InlineMessage>{resources.profile.error}</InlineMessage><Button disabled={blocked} onClick={() => void run('重新读取 Profile', () => read(selected))}>重新读取</Button></Panel> : profile ? <SettingsProfileEditor profile={profile} controller={controller} onSaved={(profileName) => requireLoad(controller.loadProfile(profileName))} onDirtyChange={onDirtyChange} /> : <Panel><EmptyState title="配置尚未读取" /></Panel>}
+          {selectedSummary && <Panel className="dsh-settings-quiet-panel" title="方案操作">
+            <div className="dsh-settings-actions">
+              <Button disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false} onClick={() => void backup(selected)}>备份此方案</Button>
+              <Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false || selectedForRole(selected) || runningProfile(selected) || Boolean(resources.settings.error) || !resources.settings.loaded} onClick={() => remove(selected)}>删除方案</Button>
+            </div>
+            {(selectedForRole(selected) || runningProfile(selected)) && <p className="dsh-settings-help">此方案已选作启动角色或正被进程使用。请先在「运行状态」更换角色并停止进程，再删除。</p>}
+            {selectedSummary.exists === false && <p className="dsh-settings-help">这是未初始化的模板，尚无可备份或删除的目录。</p>}
+          </Panel>}
+        </>}
+        <details className="dsh-profile-sync">
+          <summary>跨方案同步环境</summary>
+          <p>同步凭据与代理等环境设置，保留目标方案的运行角色和组合层。</p>
+          <form className="dsh-settings-form" onSubmit={sync}>
+            <Field label="源方案"><Select value={source} ariaLabel="同步源方案" options={sourceOptions} disabled={blocked || !sourceOptions.length} onChange={(value) => { setSource(value); if (value === target) setTarget('') }} /></Field>
+            <Field label="目标方案"><Select value={target} ariaLabel="同步目标方案" options={targetOptions} disabled={blocked || !source || !targetOptions.length} onChange={setTarget} /></Field>
+            <p className="dsh-settings-help">仅限当前 DSH_HOME 内的 Profile。不会读取系统 ~/.dsh。</p>
+            <Button type="submit" disabled={blocked || !source || !target || source === target}>备份目标并同步</Button>
+          </form>
+        </details>
       </div>
     </>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowClockwise, CheckSquare, Copy, Image, Trash, X } from '@phosphor-icons/react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { useApp } from '../js/state'
@@ -90,17 +90,22 @@ export function GalleryView() {
   const [previewSource, setPreviewSource] = useState('')
   const canDeleteRemote = useMemo(() => new Set(app.definitions.filter(definition => definition.canDelete).map(definition => definition.kind)), [app.definitions])
 
+  const request = useRef(0)
   const load = useCallback(async () => {
+    const current = ++request.current
     setLoading(true)
     setError('')
     try {
       const page = await api.gallery.list({ keyword, bedId: bedFilter, limit: PAGE_SIZE, offset: 0 })
+      if (current !== request.current) return
+      setSelected(previous => new Set(page.items.filter(item => previous.has(item.id)).map(item => item.id)))
       setItems(page.items)
       setTotal(page.total)
     } catch (failure) {
+      if (current !== request.current) return
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
-      setLoading(false)
+      if (current === request.current) setLoading(false)
     }
   }, [keyword, bedFilter])
 
@@ -138,16 +143,35 @@ export function GalleryView() {
     return () => { window.removeEventListener('keydown', onKey) }
   }, [pendingRemove])
 
-  const openPreview = useCallback(async (item: GalleryItem) => {
-    setPreview(item)
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const previewIndex = items.findIndex(item => item.id === preview?.id)
+  const step = useCallback((offset: number) => {
+    if (items.length < 2) return
+    setPreview(items[(previewIndex + offset + items.length) % items.length])
+  }, [items, previewIndex])
+
+  // 预览按当前筛选顺序切换，忽略已关闭或已翻页的图片回包。
+  useEffect(() => {
+    if (!preview) return
+    let stale = false
     setPreviewSource('')
-    try {
-      const image = await api.gallery.image(item.id)
-      setPreviewSource(image.kind === 'data' ? image.dataUrl : image.url)
-    } catch {
-      setPreviewSource('')
+    setPreviewFailed(false)
+    void api.gallery.image(preview.id).then(image => {
+      if (!stale) setPreviewSource(image.kind === 'data' ? image.dataUrl : image.url)
+    }).catch(() => { if (!stale) setPreviewFailed(true) })
+    return () => { stale = true }
+  }, [preview])
+
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null)
+      if (event.key === 'ArrowLeft') step(-1)
+      if (event.key === 'ArrowRight') step(1)
     }
-  }, [])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview, step])
 
   const toggleSelect = useCallback((id: string, next: boolean) => {
     setSelected(current => {
@@ -239,7 +263,7 @@ export function GalleryView() {
                   selected={selected.has(item.id)}
                   canDelete={canDeleteRemote.has(item.bedKind)}
                   onSelect={next => toggleSelect(item.id, next)}
-                  onOpen={() => { void openPreview(item) }}
+                  onOpen={() => setPreview(item)}
                   onCopy={() => { void copyText([item]) }}
                   onDelete={() => requestRemove([item])}
                 />
@@ -254,8 +278,15 @@ export function GalleryView() {
 
       {preview ? (
         <div className="pb-lightbox" role="dialog" aria-modal="true" aria-label={preview.fileName} onClick={() => setPreview(null)}>
-          <img className="pb-lightbox-image" src={previewSource || undefined} alt={preview.fileName} onClick={event => event.stopPropagation()} />
+          {previewFailed ? <span role="alert">图片加载失败，请切换图片或重新打开</span> : previewSource ? (
+            <img className="pb-lightbox-image" src={previewSource} alt={preview.fileName} onError={() => setPreviewFailed(true)} onClick={event => event.stopPropagation()} />
+          ) : <Spinner label="加载中…" />}
           <div className="pb-lightbox-bar" onClick={event => event.stopPropagation()}>
+            {items.length > 1 && <>
+              <button type="button" className="pk-iconbtn" aria-label="上一张" onClick={() => step(-1)} dangerouslySetInnerHTML={{ __html: pkIcon('back') }} />
+              <span>{previewIndex + 1} / {items.length}</span>
+              <button type="button" className="pk-iconbtn" aria-label="下一张" onClick={() => step(1)} dangerouslySetInnerHTML={{ __html: pkIcon('forward') }} />
+            </>}
             <span className="pb-lightbox-name" title={preview.fileName}>{preview.fileName}</span>
             <span className="pb-lightbox-meta">
               {preview.width && preview.height ? preview.width + ' × ' + preview.height : ''}

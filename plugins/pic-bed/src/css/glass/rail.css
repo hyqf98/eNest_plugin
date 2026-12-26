@@ -7,10 +7,10 @@ html[data-appearance-layout="glass"] .pb-rail {
   position: relative;
   z-index: 1;
   display: flex;
-  flex: 0 0 196px;
+  flex: 0 0 clamp(148px, 15vw, 188px);
   flex-direction: column;
   gap: var(--glass-space-2);
-  width: 196px;
+  width: clamp(148px, 15vw, 188px);
   min-width: 0;
   padding: var(--glass-space-3) 10px;
   overflow: hidden auto;

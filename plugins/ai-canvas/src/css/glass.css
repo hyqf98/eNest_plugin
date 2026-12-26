@@ -73,3 +73,60 @@ html[data-scheme="dark"] body {
   -webkit-backdrop-filter: var(--glass-blur-soft);
   overflow: auto;
 }
+
+/* 画布以外框可用高度为准，浮动工具避开底部模式栏和小地图。 */
+html #root { height: 100dvh; overflow: hidden; }
+#root .ac-app, #root .ac-boot { height: 100%; background: transparent; }
+#root .ac-main { gap: 8px; }
+#root .ac-toolbar { flex: none; border-radius: 14px; }
+#root .ac-draft-active, #root .ac-modes button[aria-pressed="true"] {
+  color: var(--ac-card);
+  background: var(--ac-ink);
+  border-color: transparent;
+}
+#root .ac-draft-active .ac-draft-close { color: inherit; }
+#root .ac-status { flex: none; height: 30px; border: 0; padding-inline: 0 8px; background: transparent; }
+#root .ac-modes { display: flex; gap: 2px; padding: 2px; background: var(--ac-soft); border-radius: 10px; }
+#root .ac-status button { height: 26px; padding: 0 10px; font: inherit; font-size: 12px; cursor: pointer; border-radius: 8px; border: 0; }
+#root .ac-status button:not([aria-pressed="true"]) { background: transparent; color: var(--ac-ink); }
+#root .ac-status button:not([aria-pressed="true"]):hover { background: var(--ac-card); }
+#root .ac-start {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  z-index: 5;
+  padding: 13px 20px;
+  cursor: pointer;
+  border-radius: var(--ac-radius-ink);
+  border: 1px dashed var(--ac-ink);
+  background: var(--ac-card);
+  color: var(--ac-ink);
+  box-shadow: 3px 4px 0 var(--ac-shadow);
+}
+#root .ac-start:hover { background: var(--ac-soft); }
+#root .ac-rail-strip, #root .ac-rrail { max-height: calc(100dvh - 135px); }
+#root .ac-rrail .ac-rail-btn[aria-pressed="true"], #root .ac-rrail-btn[aria-pressed="true"], #root .ac-rail-btn[aria-pressed="true"] { background: var(--ac-soft); color: var(--ac-blue); }
+@media (max-height: 510px), (max-width: 690px) {
+  html #root { padding: 6px; }
+  #root .ac-main { gap: 4px; }
+  #root .ac-toolbar { min-height: 38px; padding: 3px 8px; }
+  /* 顶栏下方空间有限，导入导出的提示向内让出运行按钮。 */
+  :root[data-paper] .pk-tooltip[data-side="bottom"] { translate: calc(-1 * var(--ac-rail-width)) 0; }
+  #root .ac-minimap { display: none; }
+  #root .ac-body { --ac-rail-inset: 6px; }
+  #root .ac-rrail, #root .ac-rail-strip { gap: 1px; padding-block: 3px; max-height: calc(100dvh - 112px); }
+  #root .ac-rrail .pk-iconbtn, #root .ac-rail-strip .pk-iconbtn { width: 27px; height: 27px; min-width: 27px; min-height: 27px; }
+  #root .ac-rrail-sep { margin-block: 1px; }
+}
+@media (max-height: 295px) { #root .ac-rrail, #root .ac-rail-strip { overflow-y: auto; } }
+
+/* 节点长文本只在日志面板内折行，不挤占状态与耗时列。 */
+#root .ac-log-filter { border: 0; border-radius: 8px; color: var(--ac-accent); background: var(--ac-soft); min-height: 26px; padding: 0 9px; cursor: pointer; }
+#root .ac-log-filter[aria-pressed="true"] { background: var(--ac-ink); color: var(--ac-card); }
+#root .ac-log-row { flex: none; overflow-wrap: anywhere; }
+#root .ac-log-node { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .ac-log-time, #root .ac-log-state { flex: none; }
+#root .ac-log-item { min-width: 0; max-width: 100%; align-items: baseline; }
+#root .ac-log-head { gap: 6px; }
+#root .ac-log-rows .pk-empty-state { padding: 12px; width: 100%; }

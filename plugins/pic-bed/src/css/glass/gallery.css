@@ -23,6 +23,7 @@ html[data-appearance-layout="glass"] #root .pb-search {
 /* 图床筛选胶囊：26px 行内档，和搜索框底对齐 */
 html[data-appearance-layout="glass"] #root .pb-chip-row {
   flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: nowrap;
   gap: var(--glass-space-1);
   overflow-x: auto;
@@ -32,7 +33,7 @@ html[data-appearance-layout="glass"] #root .pb-chip-row {
 html[data-appearance-layout="glass"] #root .pb-chip-row::-webkit-scrollbar { display: none; }
 
 html[data-appearance-layout="glass"] #root .pb-chip {
-  height: var(--glass-control-sm);
+  height: var(--glass-control-md);
   padding: 0 var(--glass-space-2);
   border: 1px solid transparent;
   border-radius: var(--glass-radius-pill) !important;
@@ -232,6 +233,9 @@ html[data-appearance-layout="glass"] #root .pb-lightbox-bar {
   flex: none;
   gap: var(--glass-space-2);
   margin-top: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   padding: var(--glass-space-2) var(--glass-space-3);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius-pill);
@@ -244,7 +248,7 @@ html[data-appearance-layout="glass"] #root .pb-lightbox-bar {
   color: #f2f4f8;
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] #root .pb-lightbox-name { font-weight: var(--glass-weight-medium); }
+html[data-appearance-layout="glass"] #root .pb-lightbox-name { overflow: hidden; text-overflow: ellipsis; font-weight: var(--glass-weight-medium); }
 html[data-appearance-layout="glass"] #root .pb-lightbox-meta { color: rgba(242, 244, 248, 0.62); font-size: var(--glass-text-xs); }
 /* 深底上的图标钮与幽灵钮要换成浅色 */
 html[data-appearance-layout="glass"] #root .pb-lightbox :is(.pk-iconbtn, .pk-btn-ghost) { color: rgba(242, 244, 248, 0.72); }

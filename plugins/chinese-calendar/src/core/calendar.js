@@ -2,7 +2,7 @@
  * tyme4ts 适配层 —— 把农历库的对象图压平成纯数据 dayInfo。
  * 只依赖实测过的 1.5.5 API；宜忌/神煞等都是 Taboo/God 对象，统一 getName() 取字符串。
  */
-import { SolarDay, PengZu } from 'tyme4ts'
+import { LegalHoliday, SolarDay, PengZu } from 'tyme4ts'
 import { fromKey, isWeekend, sameDay, toKey, weekday } from './dates.js'
 
 /** 建模范围：tyme4ts 农历可算到 1900–2100，法定节假日表另见 holidays.js */
@@ -22,6 +22,11 @@ function termOf(solar) {
   return { name: match[1], index: Number(match[2]) - 1, isTermDay: Number(match[2]) === 1 }
 }
 
+function legalOf({ y, m, d }) {
+  const legal = LegalHoliday.fromYmd(y, m, d)
+  return legal ? { name: legal.getName(), work: Boolean(legal.isWork()) } : null
+}
+
 function build({ y, m, d }) {
   const solar = SolarDay.fromYmd(y, m, d)
   const lunar = solar.getLunarDay()
@@ -29,9 +34,9 @@ function build({ y, m, d }) {
   const dayCycle = lunar.getSixtyCycle()
   const earthBranch = dayCycle.getEarthBranch()
   const term = termOf(solar)
-  const legal = solar.getLegalHoliday()
+  const legal = legalOf({ y, m, d })
   // 普通日 getLegalHoliday() 返回 null；有返回值时 work=true 为调休上班、false 为放假
-  const isWorkday = legal ? Boolean(legal.isWork()) : !isWeekend({ y, m, d })
+  const isWorkday = legal ? legal.work : !isWeekend({ y, m, d })
   return {
     key: toKey({ y, m, d }),
     y, m, d,
@@ -64,12 +69,21 @@ function build({ y, m, d }) {
     // 冲 = 日支对冲的生肖；煞 = 日支的凶方（Direction 对象，须 getName）
     chong: earthBranch.getOpposite().getZodiac().getName(),
     sha: earthBranch.getOminous().getName(),
-    legal: legal ? { name: legal.getName(), work: Boolean(legal.isWork()) } : null,
+    legal,
     isWorkday,
     isOffDay: !isWorkday,
     // tyme4ts 的 13 项时辰原始对象（早子时/晚子时各占一项），时辰吉凶按需读取
     hours: lunar.getHours(),
   }
+}
+
+/** 假期倒数最多扫描 420 天。只查公历日期对应的法定表，避免逐日构建宜忌和时辰。 */
+export function builtinHoliday(key) {
+  const hit = cache.get(key)
+  if (hit) return hit.legal
+  const parts = fromKey(key)
+  if (!parts || parts.y < MIN_YEAR || parts.y > MAX_YEAR) return null
+  return legalOf(parts)
 }
 
 /** 取某天的完整信息；超出建模范围返回 null */

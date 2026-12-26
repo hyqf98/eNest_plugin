@@ -58,3 +58,32 @@ html[data-scheme="dark"] body {
 /* 提示词输入区 */
 .prompt, textarea { border-radius: var(--glass-control-radius); }
 
+
+/* 将内置灵感图直接用作起步提示，按会话区可用高度收紧。 */
+#root .ig-app { --ig-rail-w: clamp(166px, 19vw, 248px); padding: 0; overflow: hidden; grid-template-rows: minmax(0, 1fr); }
+#root .ig-rail { min-height: 0; }
+#root .ig-view-switch { padding: 3px; background: var(--glass-field-bg); border-radius: 12px; }
+#root .ig-view-switch .ig-icon-btn[data-on] { background: var(--ig-accent); color: var(--accent-contrast, white); }
+#root .ig-welcome { display: flex; justify-content: safe center; gap: 10px; padding: 16px; }
+#root .ig-welcome-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 780px; margin-top: 6px; gap: 12px; }
+#root .ig-welcome-list .ig-welcome-item { padding: 0 0 10px; border-radius: 14px; overflow: hidden; }
+#root .ig-welcome-cover { width: 100%; height: clamp(88px, 35cqh, 218px); object-fit: cover; }
+#root .ig-welcome-list .ig-welcome-item-label { margin: 6px 12px 0; font-size: 14px; }
+#root .ig-welcome-list .ig-welcome-item-text { margin-inline: 12px; }
+#root .ig-welcome-list .ig-welcome-item-arrow { display: none; }
+@container ig-welcome (max-height: 390px) {
+  #root .ig-welcome-desc, #root .ig-welcome-mark, #root .ig-welcome-list .ig-welcome-item-text { display: none; }
+  #root .ig-welcome { gap: 5px; padding: 8px; }
+  #root .ig-welcome-list { gap: 6px; }
+  #root .ig-welcome-list .ig-welcome-item { padding: 0; }
+  #root .ig-welcome-list .ig-welcome-item-label { position: absolute; inset: auto 0 0; margin: 0; padding: 16px 8px 7px; color: white; font-size: 12px; background: linear-gradient(transparent, #090b13bf); }
+}
+@container ig-welcome (max-height: 210px) {
+  #root .ig-welcome-title, #root .ig-welcome-item-text { display: none; }
+  #root .ig-welcome-cover { height: clamp(54px, 58cqh, 106px); }
+}
+@media (max-width: 760px), (max-height: 450px) {
+  html #root { padding: 5px; }
+  #root .ig-composer { padding: 6px 10px 10px; max-height: 55vh; overflow-y: auto; }
+  #root .ig-topbar { padding-inline: 8px; gap: 4px; }
+}
