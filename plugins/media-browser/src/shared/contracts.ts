@@ -16,6 +16,17 @@ export const METHODS = {
   /** 文件操作 */
   itemsMove: 'items.move',
   itemsDelete: 'items.delete',
+  trashPlan: 'items.trashPlan',
+  trashRefresh: 'items.trashRefresh',
+  libraryScan: 'library.scan',
+  libraryStatus: 'library.status',
+  libraryCancel: 'library.cancel',
+  libraryList: 'library.list',
+  libraryAnalysis: 'library.analysis',
+  mapTile: 'map.tile',
+  modelLoad: 'model.load',
+  modelStatus: 'model.status',
+  modelCancel: 'model.cancel',
   /** 媒体 */
   mediaOrigin: 'media.origin',
 } as const
@@ -30,6 +41,7 @@ export interface RootEntry {
   name: string
   /** 根目录本身已不存在（U 盘拔出等），需要用户重新关联 */
   missing?: boolean
+  grantKey?: string
 }
 
 /** 左侧树的文件夹节点（文件按需加载，不随整棵树下发） */
@@ -42,7 +54,39 @@ export interface FolderNode {
   mediaCount: number
 }
 
+export interface Capture {
+  width?: number
+  height?: number
+  date?: string
+  camera?: string
+  lens?: string
+  iso?: number
+  aperture?: number
+  focal?: number
+  exposure?: number
+  bias?: number
+  lat?: number
+  lon?: number
+}
+
+export interface Analysis {
+  fingerprint?: string
+  embedding?: string
+  people?: string[]
+  labels?: string[]
+}
+
 export interface MediaItem {
+  /** 可持久化整理信息的标识，不授予任何文件权限。 */
+  libraryId: string
+  folder: string
+  added: number
+  capture: Capture
+  analysis?: Analysis
+  digest?: string
+  offline?: boolean
+  pair?: MediaItem
+  motion?: MediaItem
   entryId: string
   rootId: string
   parentEntryId: string
@@ -54,6 +98,21 @@ export interface MediaItem {
   mtime: number
   /** 缩略图地址（后端回环服务，回环服务启动前为空） */
   thumbUrl?: string
+}
+
+export interface ScanStatus {
+  running: boolean
+  cancelled?: boolean
+  done: number
+  skipped: number
+  error?: string
+  hashing: boolean
+}
+
+export interface TrashTarget {
+  handleId: string
+  relativePath: string
+  identity: string
 }
 
 export interface MoveResult {
@@ -68,11 +127,13 @@ export interface DeleteResult {
   cancelled?: boolean
 }
 
-export const IMAGE_EXTENSIONS = new Set([
-  'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif', 'svg',
-  // 相机 RAW：尼康必支持，其余主流厂商兼容
+export const RAW_EXTENSIONS = new Set([
   'nef', 'nrw', 'cr2', 'cr3', 'crw', 'arw', 'srf', 'sr2', 'raf', 'orf', 'rw2', 'rwl', 'dng', 'pef', 'ptx', 'srw',
   'x3f', '3fr', 'ari', 'cap', 'iiq', 'kdc', 'mdc', 'mos', 'mrw', 'erf', 'k25', 'kc2',
+])
+
+export const IMAGE_EXTENSIONS = new Set([
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif', 'svg', ...RAW_EXTENSIONS,
 ])
 
 export const VIDEO_EXTENSIONS = new Set([

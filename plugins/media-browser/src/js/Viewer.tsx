@@ -1,123 +1,177 @@
-/**
- * 预览层：图片放大查看，视频播放。
- * ←/→ 切换到上一个/下一个；Delete 直接删除当前文件（不进回收站）；Esc 关闭。
- */
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { pkIcon } from '@enest/plugin-kit/icons'
+/** 沉浸式预览。对比时默认固定左图，未固定窗格可独立翻片；联动坐标使用视口比例。 */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, X, PushPin, Trash, ChartBar, Link, MagnifyingGlassPlus, MagnifyingGlassMinus } from '@phosphor-icons/react'
+import { Button, Dialog, DialogContent, DialogOverlay, DialogTitle } from '../ui/index'
 import type { MediaItem } from '../shared/contracts'
-import { Dialog, DialogContent, DialogTitle } from '../ui/index'
 import { getApi } from './api'
+import { Photo, imageUrlOf, videoUrlOf } from './Photo'
+import { MarkBar } from './Inspector'
+import { members, shortcut, type Marks, type Mark } from './library'
 
-export interface ViewerProps {
-  /** 当前文件夹里的全部条目（切换顺序以此为准） */
-  items: MediaItem[]
-  /** 起始条目在 items 里的下标 */
-  index: number
-  onClose(): void
-  /** 用户按了 Delete：调用方负责删文件并刷新；返回 true 表示已删除 */
-  onDelete(item: MediaItem): Promise<boolean>
+type Viewport = { zoom: number; x: number; y: number }
+const fit = { zoom: 1, x: 0, y: 0 }
+function zoomTo(view: Viewport, zoom: number): Viewport {
+  const scale = Math.min(32, Math.max(.05, zoom))
+  const limit = Math.max(0, (scale - 1) / 2)
+  const clamp = (v: number) => Math.min(limit, Math.max(-limit, v))
+  return { zoom: scale, x: clamp(view.x), y: clamp(view.y) }
 }
 
-export function videoUrlOf(item: MediaItem): string | null {
-  // 缩略图与原文件共用同一个 mediaId，只差路由前缀
-  return item.thumbUrl ? item.thumbUrl.replace(/\/t\//, '/v/') : null
+function histogram(image: HTMLImageElement, canvas: HTMLCanvasElement | null) {
+  if (!canvas) return
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, 128, 64)
+  const { data } = ctx.getImageData(0, 0, 128, 64)
+  const bins = Array<number>(128).fill(0)
+  for (let i = 0; i < data.length; i += 4) {
+    const level = Math.floor((data[i] * .2126 + data[i + 1] * .7152 + data[i + 2] * .0722) / 2)
+    bins[level]++
+  }
+  ctx.clearRect(0, 0, 128, 64)
+  ctx.fillStyle = '#fff'
+  const peak = Math.max(...bins)
+  bins.forEach((n, i) => ctx.fillRect(i, 64, 1, -63 * Math.sqrt(n / peak)))
 }
 
-export function imageUrlOf(item: MediaItem): string | null {
-  return item.thumbUrl ? item.thumbUrl.replace(/\/t\//, '/o/') : null
+function Pane({ item, viewport, change, graph }: {
+  item: MediaItem; viewport: Viewport; change: (view: Viewport) => void; graph: boolean
+}) {
+  const drag = useRef<{ x: number; y: number; start: Viewport }>()
+  const bounds = useRef<HTMLDivElement>(null)
+  const chart = useRef<HTMLCanvasElement>(null)
+  const player = useRef<HTMLVideoElement>(null)
+  const video = item.kind === 'video' && !item.offline
+  useEffect(() => {
+    if (!video) return
+    let playing = false
+    const out = getApi().onOut(() => { playing = player.current?.paused === false; player.current?.pause() })
+    const enter = getApi().onEnter(() => { if (playing) void player.current?.play().catch(() => undefined) })
+    return () => { out(); enter() }
+  }, [video])
+  useEffect(() => {
+    const image = bounds.current?.querySelector('img')
+    if (graph && image?.naturalWidth) histogram(image, chart.current)
+  }, [graph])
+  if (video) return <video ref={player} src={videoUrlOf(item)} controls autoPlay playsInline />
+  return <div className="mb-viewport" ref={bounds} data-zoom={viewport.zoom > 1}
+    onWheel={event => change(zoomTo(viewport, viewport.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2)))}
+    onDoubleClick={() => {
+      const img = bounds.current?.querySelector('img')
+      if (viewport.zoom !== 1 || !img?.naturalWidth) change(fit)
+      else change(zoomTo(fit, Math.max(img.naturalWidth / img.clientWidth, img.naturalHeight / img.clientHeight)))
+    }}
+    onPointerDown={event => {
+      if (viewport.zoom <= 1) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      drag.current = { x: event.clientX, y: event.clientY, start: viewport }
+    }}
+    onLostPointerCapture={() => { drag.current = undefined }}
+    onPointerMove={event => {
+      const origin = drag.current
+      if (!origin) return
+      const limit = (viewport.zoom - 1) / 2
+      const clamp = (value: number) => Math.max(-limit, Math.min(limit, value))
+      change({ zoom: viewport.zoom,
+        x: clamp(origin.start.x + (event.clientX - origin.x) / event.currentTarget.clientWidth),
+        y: clamp(origin.start.y + (event.clientY - origin.y) / event.currentTarget.clientHeight) })
+    }}>
+    <Photo src={imageUrlOf(item)} fallback={item.thumbUrl} alt={item.name}
+      onLoad={event => histogram(event.currentTarget, chart.current)}
+      style={{ transform: `translate(${viewport.x * 100}%, ${viewport.y * 100}%) scale(${viewport.zoom})` }} />
+    {graph && <canvas width="128" height="64" ref={chart} aria-label="亮度直方图" />}
+  </div>
 }
 
-export function Viewer({ items, index, onClose, onDelete }: ViewerProps) {
-  const [position, setPosition] = useState(index)
-  const [busy, setBusy] = useState(false)
-  const item = items[Math.min(position, items.length - 1)]
-  const isVideo = item?.kind === 'video'
-
-  const go = useCallback((delta: number) => {
-    setPosition(current => Math.min(items.length - 1, Math.max(0, current + delta)))
-  }, [items.length])
-
-  const remove = useCallback(async () => {
-    if (!item || busy) return
-    setBusy(true)
-    try {
-      const removed = await onDelete(item)
-      // 父组件删除后会传入更短的 items；位置由下面的 effect 钳制（停在同一位置，即原来的下一张）
-      if (!removed) return
-      if (items.length <= 1) onClose()
-    } finally {
-      setBusy(false)
+export function Viewer({ items, initial, marks, change, close, remove, focus }: {
+  items: MediaItem[]; initial: MediaItem[]; marks: Marks
+  change: (item: MediaItem, patch: Partial<Mark>, advance?: () => void) => void
+  close: () => void; remove: (item: MediaItem) => void; focus: (item: MediaItem) => void
+}) {
+  const compare = initial.length > 1
+  const [panes, setPanes] = useState(initial)
+  const [active, setActive] = useState(compare ? 1 : 0)
+  const [pinned, setPinned] = useState(compare ? 0 : -1)
+  const [views, setViews] = useState(initial.map(() => fit))
+  const [linked, setLinked] = useState(true)
+  const [graph, setGraph] = useState(false)
+  const [idle, setIdle] = useState(false)
+  const timer = useRef<number>()
+  const item = panes[active]
+  const position = items.findIndex(file => file.entryId === item.entryId || file.pair?.entryId === item.entryId || file.motion?.entryId === item.entryId)
+  const group = items[position] ?? item
+  const viewport = views[active]
+  const mark = marks[item.libraryId] ?? {}
+  const show = useCallback(() => {
+    window.clearTimeout(timer.current)
+    setIdle(false)
+    timer.current = window.setTimeout(() => setIdle(true), 3000)
+  }, [])
+  useEffect(() => { show(); return () => window.clearTimeout(timer.current) }, [show])
+  const adjust = (index: number, next: Viewport) => setViews(old => old.map((v, i) => linked || index === i ? next : v))
+  const step = (delta: number) => {
+    const pane = active === pinned ? (active + 1) % panes.length : active
+    const start = pane === active ? position : items.findIndex(entry => entry.entryId === panes[pane].entryId)
+    if (start < 0) return
+    for (let i = start + delta; i >= 0 && i < items.length; i += delta) {
+      const candidate = items[i]
+      if (compare && (candidate.kind !== 'image' || panes.some(p => p.entryId === candidate.entryId))) continue
+      setPanes(old => old.map((p, index) => index === pane ? candidate : p))
+      if (!compare) adjust(pane, fit)
+      setActive(pane)
+      focus(candidate)
+      break
     }
-  }, [busy, item, items.length, onClose, onDelete])
-
-  // 条目增减后把位置钳回有效范围：删掉当前后停在同一位置，删到末尾时退到新的末尾
+  }
   useEffect(() => {
-    setPosition(current => Math.min(current, Math.max(0, items.length - 1)))
-  }, [items.length])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
-      // 播放视频时方向键归播放器（快退/快进），不切换条目
-      if (isVideo) return
-      if (event.key === 'ArrowLeft') { event.preventDefault(); go(-1); return }
-      if (event.key === 'ArrowRight') { event.preventDefault(); go(1); return }
-      // 只认 Delete：macOS 的 Backspace 是退格键，误触不该永久删文件
-      if (event.key === 'Delete') { event.preventDefault(); void remove() }
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+      show()
+      if (item.kind === 'video') return
+      const patch = shortcut(event, mark)
+      if (patch) change(item, patch, event.shiftKey ? () => step(1) : undefined)
+      else if (event.key === 'ArrowLeft') step(-1)
+      else if (event.key === 'ArrowRight') step(1)
+      else if (event.key === ' ') close()
+      else if (event.key === 'Delete' && !item.offline && !event.repeat) remove(item)
+      else return
+      event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, isVideo, onClose, remove])
-
-  const source = useMemo(() => (item ? (isVideo ? videoUrlOf(item) : imageUrlOf(item)) : null), [item, isVideo])
-
-  // 切到别的插件时暂停播放；回到本插件时继续。只对视频生效。
-  const videoRef = useRef<HTMLVideoElement>(null)
-  useEffect(() => {
-    if (!isVideo) return
-    let api: ReturnType<typeof getApi>
-    try { api = getApi() } catch { return }
-    const pause = () => { videoRef.current?.pause() }
-    const resume = () => { void videoRef.current?.play().catch(() => undefined) }
-    const offOut = api.onOut(pause)
-    const offEnter = api.onEnter(resume)
-    return () => { offOut(); offEnter() }
-  }, [isVideo])
-  if (!item) return null
-  return (
-    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent className="mb-viewer" aria-describedby={undefined}>
-        <DialogTitle className="mb-viewer-title">{item.name}</DialogTitle>
-        <div className="mb-viewer-stage">
-          {source ? (
-            isVideo ? (
-              <video ref={videoRef} className="mb-viewer-media" src={source} controls autoPlay playsInline />
-            ) : (
-              <img className="mb-viewer-media" src={source} alt={item.name} draggable={false} />
-            )
-          ) : (
-            <div className="mb-viewer-placeholder">{item.ext.toUpperCase()}</div>
-          )}
+  })
+  return <Dialog open onOpenChange={open => { if (!open) close() }}>
+    <DialogOverlay className="pk-dialog-overlay mb-viewer-overlay" />
+    <DialogContent className="mb-lightbox" aria-describedby={undefined}>
+      <div className="mb-lightbox-inner" data-idle={idle} onPointerMove={show} onPointerDown={show} onFocus={show}>
+        <div className="mb-lightbox-top">
+          <DialogTitle className="mb-box-name">{item.name}</DialogTitle>
+          {!compare && members(group).length > 1 && members(group).map(member => <Button key={member.entryId} variant="ghost"
+            pressed={member.entryId === item.entryId} onClick={() => { setPanes([member]); adjust(0, fit) }}>{member.ext.toUpperCase()}</Button>)}
+          {position >= 0 && <span>{position + 1} / {items.length}</span>}
+          <Button variant="ghost" aria-label="关闭预览" onClick={close}><X size={18} /></Button>
         </div>
-        <div className="mb-viewer-bar">
-          <button type="button" className="pk-btn pk-btn-ghost" aria-label="上一个" disabled={position <= 0} onClick={() => go(-1)}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('back', 16) }} />
-          </button>
-          <span className="mb-viewer-position">{position + 1} / {items.length}</span>
-          <button type="button" className="pk-btn pk-btn-ghost" aria-label="下一个" disabled={position >= items.length - 1} onClick={() => go(1)}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('forward', 16) }} />
-          </button>
-          <span className="mb-viewer-spacer" />
-          {/* 预览条上的动作统一成图标方块：删除走危险色，与两侧翻页、关闭同高，不再让文字把条撑高。 */}
-          <button type="button" className="pk-iconbtn" data-tone="danger" aria-label="删除此文件" title="删除此文件" disabled={busy} onClick={() => void remove()}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('trash', 16) }} />
-          </button>
-          <button type="button" className="pk-btn pk-btn-ghost" aria-label="关闭" onClick={onClose}>
-            <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('close', 16) }} />
-          </button>
+        <div className="mb-panes" data-count={panes.length}>
+          {panes.map((file, index) => <section key={index} className="mb-pane" data-active={compare && index === active} onPointerDown={() => setActive(index)}>
+            <Pane key={file.entryId} item={file} graph={graph} viewport={views[index]} change={view => adjust(index, view)} />
+            {compare && <Button variant="ghost" className="mb-pin" pressed={pinned === index} title="固定或取消固定" onClick={() => setPinned(index === pinned ? -1 : index)}>
+              <PushPin weight={index === pinned ? 'fill' : 'regular'} />{file.name}
+            </Button>}
+          </section>)}
         </div>
-      </DialogContent>
-    </Dialog>
-  )
+        <div className="mb-lightbox-actions">
+          <Button variant="ghost" aria-label="上一项" onClick={() => step(-1)}><ArrowLeft /></Button>
+          <Button variant="ghost" aria-label="下一项" onClick={() => step(1)}><ArrowRight /></Button>
+          <MarkBar mark={mark} update={patch => change(item, patch)} />
+          {item.kind === 'image' && <>
+            <Button variant="ghost" title="缩小" onClick={() => adjust(active, zoomTo(viewport, viewport.zoom / 1.25))}><MagnifyingGlassMinus /></Button>
+            <Button variant="ghost" title="相对于适应窗口的比例，点击重置。双击图片查看原始大小" onClick={() => adjust(active, fit)}>{Math.round(viewport.zoom * 100)}%</Button>
+            <Button variant="ghost" title="放大" onClick={() => adjust(active, zoomTo(viewport, viewport.zoom * 1.25))}><MagnifyingGlassPlus /></Button>
+            {compare && <Button variant="ghost" title="联动缩放和平移" pressed={linked} onClick={() => { if (!linked) setViews(panes.map(() => viewport)); setLinked(!linked) }}><Link /></Button>}
+            <Button variant="ghost" title="亮度直方图" pressed={graph} onClick={() => setGraph(!graph)}><ChartBar /></Button>
+          </>}
+          <Button variant="ghost" title="移到废纸篓" disabled={item.offline} onClick={() => remove(item)}><Trash /></Button>
+        </div>
+      </div>
+    </DialogContent>
+  </Dialog>
 }

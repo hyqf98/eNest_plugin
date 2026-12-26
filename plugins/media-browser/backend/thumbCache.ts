@@ -6,9 +6,10 @@
  */
 
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { opendir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { currentScope } from './runtime.ts'
+import { currentScope, isClosing } from './runtime.ts'
 
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -23,7 +24,7 @@ export function thumbCacheDir(): string {
     const dir = join(currentScope().context.appDataPath, 'media-browser', 'thumbs')
     mkdirSync(dir, { recursive: true })
     cacheDir = dir
-    pruneCache()
+    void pruneCache().catch(() => undefined)
   } catch {
     cacheDir = ''
   }
@@ -38,20 +39,15 @@ export function thumbCacheFile(absolute: string, size: number, mtimeMs: number, 
   return join(dir, `${key}.jpg`)
 }
 
-function pruneCache(): void {
+async function pruneCache(): Promise<void> {
   const cutoff = Date.now() - CACHE_MAX_AGE_MS
-  let names: string[]
-  try {
-    names = readdirSync(cacheDir)
-  } catch {
-    return
-  }
-  for (const name of names) {
-    const file = join(cacheDir, name)
+  const dir = await opendir(cacheDir)
+  for await (const entry of dir) {
+    if (isClosing()) return
+    if (!entry.isFile() || !/^[a-f0-9]{32}\.jpg$/.test(entry.name)) continue
+    const file = join(cacheDir, entry.name)
     try {
-      if (statSync(file).mtimeMs < cutoff) unlinkSync(file)
-    } catch {
-      // 单个条目清不掉不影响其它
-    }
+      if ((await stat(file)).mtimeMs < cutoff) await unlink(file)
+    } catch { /* 清理失败时继续保留其它缓存。 */ }
   }
 }

@@ -14,10 +14,11 @@ import { randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { onShutdown, requestHost, logMessage } from './runtime.ts'
-import { pathOf } from './entries.ts'
+import { requestHost, logMessage } from './runtime.ts'
+import { checkedEntry, offlineThumb } from './catalog.ts'
+import { modelFile } from './models.ts'
 import { mediaKindOf } from './fs.ts'
-import { extOf, generateThumb } from './thumbs.ts'
+import { extOf, generateThumb, highResolution } from './thumbs.ts'
 import { thumbCacheFile } from './thumbCache.ts'
 
 const MIME: Record<string, string> = {
@@ -32,8 +33,9 @@ const MIME: Record<string, string> = {
 const INLINE_IMAGE = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif'])
 
 /** mediaId → entryId；上限防止长期滚动无限增长 */
-const MEDIA_LIMIT = 50_000
+const MEDIA_LIMIT = 120_000
 const mediaIds = new Map<string, string>()
+const byEntry = new Map<string, string>()
 
 let server: Server | null = null
 let origin = ''
@@ -45,16 +47,19 @@ export function mediaOrigin(): string {
 
 /** 为一个文件条目签发 mediaId（同一个条目复用同一个 id） */
 export function mediaIdFor(entryId: string): string {
-  for (const [id, owner] of mediaIds) if (owner === entryId) return id
+  const existing = byEntry.get(entryId)
+  if (existing) return existing
   if (mediaIds.size >= MEDIA_LIMIT) {
     // Map 保持插入顺序，删最早的一批
     let dropped = 0
     for (const key of mediaIds.keys()) {
+      byEntry.delete(mediaIds.get(key)!)
       mediaIds.delete(key)
       if (++dropped >= 1_000) break
     }
   }
   const id = randomUUID()
+  byEntry.set(entryId, id)
   mediaIds.set(id, entryId)
   return id
 }
@@ -100,10 +105,9 @@ export async function stopMediaServer(): Promise<void> {
   server = null
   origin = ''
   mediaIds.clear()
+  byEntry.clear()
   if (current) await new Promise<void>(resolve => current.close(() => resolve()))
 }
-
-onShutdown(() => stopMediaServer())
 
 /* ---------------- 请求处理 ---------------- */
 
@@ -129,8 +133,7 @@ function send(res: ServerResponse, status: number, headers: Record<string, strin
 /** 缩略图缓存键里带上扩展名，转换格式后换扩展名也不会命中旧缓存 */
 interface ThumbSource { file: string; size: number; mtimeMs: number; ext: string; kind: 'image' | 'video'; absolute: string }
 
-function cachedThumbPath(entryId: string): ThumbSource {
-  const absolute = pathOf(entryId, 'file')
+function cachedThumbPath(absolute: string): ThumbSource {
   const info = statSync(absolute)
   const ext = extOf(absolute)
   const kind = mediaKindOf(absolute)
@@ -138,15 +141,16 @@ function cachedThumbPath(entryId: string): ThumbSource {
   return { file: thumbCacheFile(absolute, info.size, info.mtimeMs, ext), size: info.size, mtimeMs: info.mtimeMs, ext, kind, absolute }
 }
 
-async function thumbnailOf(entryId: string): Promise<{ body: Buffer; mime: string } | null> {
+async function thumbnailOf(absolute: string): Promise<{ body: Buffer; mime: string } | null> {
   let meta: ThumbSource
   try {
-    meta = cachedThumbPath(entryId)
+    meta = cachedThumbPath(absolute)
   } catch {
     return null
   }
   if (meta.file && existsSync(meta.file)) {
-    return { body: readFileSync(meta.file), mime: 'image/jpeg' }
+    const body = readFileSync(meta.file)
+    return { body, mime: body[0] === 137 ? 'image/png' : 'image/jpeg' }
   }
   const outcome = await generateThumb(meta.absolute, meta.kind, meta.ext, meta.size)
   if (outcome.kind !== 'ok') return null
@@ -157,7 +161,23 @@ async function thumbnailOf(entryId: string): Promise<{ body: Buffer; mime: strin
       // 缓存写不进去不影响本次返回
     }
   }
-  return { body: outcome.jpeg, mime: 'image/jpeg' }
+  return { body: outcome.jpeg, mime: outcome.jpeg[0] === 137 ? 'image/png' : 'image/jpeg' }
+}
+
+/** 同时最多两个解码进程，原图优先；滚走后断开的请求无需再生成。 */
+let active = 0
+const waiting: (() => void)[] = []
+async function decode<T>(res: ServerResponse, priority: boolean, work: () => Promise<T>): Promise<T | null> {
+  if (active >= 2) await new Promise<void>(resolve => priority ? waiting.unshift(resolve) : waiting.push(resolve))
+  else active++
+  try {
+    if (res.destroyed || !server) return null
+    return await work()
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else active--
+  }
 }
 
 /** 解析单段 Range: bytes=a-b / a- / -n；不合法或多段返回 null（按整文件处理） */
@@ -201,29 +221,40 @@ async function handle(req: LooseRequest, res: ServerResponse): Promise<void> {
   const method = (req.method ?? 'GET').toUpperCase()
   if (method === 'OPTIONS') { send(res, 204, {}); return }
   if (method !== 'GET' && method !== 'HEAD') { send(res, 405, {}, 'method not allowed'); return }
+  const headOnly = method === 'HEAD'
+  const token = /^\/model\/([0-9a-f-]{36})$/.exec(req.url ?? '')?.[1]
+  const asset = token && modelFile(token)
+  if (asset) {
+    try { streamFile(res, asset, 'application/octet-stream', undefined, headOnly) }
+    catch { send(res, 404, {}, 'model unavailable') }
+    return
+  }
   const match = /^\/(t|o|v)\/([0-9a-f-]{36})$/.exec((req.url ?? '/').split('?')[0])
   if (!match) { send(res, 404, {}, 'not found'); return }
   const entryId = mediaIds.get(match[2])
   if (!entryId) { send(res, 404, {}, 'not found'); return }
-  const headOnly = method === 'HEAD'
   try {
+    const offline = offlineThumb(entryId)
+    if (offline) { streamFile(res, offline, 'image/jpeg', undefined, headOnly); return }
+    const { path: absolute, info } = await checkedEntry(entryId)
+    const ext = extOf(absolute)
+    if (!info.isFile() || !mediaKindOf(absolute)) throw new Error('无效媒体')
     if (match[1] === 't') {
-      // SVG 是矢量图，体积小、任意缩放都清晰，直接给原文件
-      const ext = extOf(pathOf(entryId, 'file'))
-      if (ext === 'svg') { streamFile(res, pathOf(entryId, 'file'), 'image/svg+xml', undefined, headOnly); return }
-      const thumb = await thumbnailOf(entryId)
+      if (ext === 'svg') { streamFile(res, absolute, 'image/svg+xml', undefined, headOnly); return }
+      const thumb = await decode(res, false, () => thumbnailOf(absolute))
+      if (!thumb && !res.destroyed && INLINE_IMAGE.has(ext)) {
+        streamFile(res, absolute, MIME[ext], undefined, headOnly)
+        return
+      }
       if (!thumb) { send(res, 404, {}, 'no thumbnail'); return }
       send(res, 200, { 'content-type': thumb.mime, 'content-length': String(thumb.body.length) }, headOnly ? undefined : thumb.body)
       return
     }
-    const absolute = pathOf(entryId, 'file')
-    const ext = extOf(absolute)
     const mime = MIME[ext] ?? 'application/octet-stream'
-    // 原图只对浏览器能解码的格式开放；RAW/HEIC/TIFF 请缩略图
     if (match[1] === 'o' && !INLINE_IMAGE.has(ext)) {
-      const thumb = await thumbnailOf(entryId)
-      if (!thumb) { send(res, 404, {}, 'no preview'); return }
-      send(res, 200, { 'content-type': thumb.mime, 'content-length': String(thumb.body.length) }, headOnly ? undefined : thumb.body)
+      const preview = await decode(res, true, () => highResolution(absolute, ext, Number(info.size)))
+      if (!preview) { send(res, 404, {}, 'no preview'); return }
+      send(res, 200, { 'content-type': preview[0] === 137 ? 'image/png' : 'image/jpeg', 'content-length': String(preview.length) }, headOnly ? undefined : preview)
       return
     }
     const rangeHeader = req.headers.range

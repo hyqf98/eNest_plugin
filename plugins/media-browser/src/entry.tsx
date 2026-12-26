@@ -6,6 +6,7 @@ import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
 import { lockGlassLayout } from '@enest/plugin-kit/glass'
 import './css/glass.css'
+import './css/library.css'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
@@ -17,6 +18,8 @@ const kit = window.PluginKit?.useAppearanceLayout({
   scope: '#root',
   regions: { navigation: '.mb-side', main: '.mb-main' },
 })
+
+lockGlassLayout(kit)
 
 const root = document.getElementById('root')
 if (!root) throw new Error('media-browser root element is missing')

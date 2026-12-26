@@ -1,0 +1,135 @@
+/* 媒体库沿用既有玻璃主题。导航与信息收起时把整个窗口留给大图。 */
+#root .mb-app .mb-main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+#root .mb-app .mb-toolbar { min-height: 48px; gap: 5px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
+#root .mb-app .mb-toolbar > * { flex-shrink: 0; }
+#root .mb-app .mb-toolbar-title { min-width: 50px; max-width: 26vw; flex-shrink: 1; margin-inline: 4px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#root .mb-app .mb-toolbar .pk-btn { display: inline-flex; align-items: center; gap: 5px; padding-inline: 7px; }
+.mb-toolbar svg, .mb-links svg, .mb-section-head svg, .mb-lightbox-actions svg { flex: none; width: 17px; height: 17px; }
+.mb-toolbar-spacer { flex: 1; }
+.mb-toolbar .pk-select-trigger, .mb-filters .pk-select-trigger, .mb-duplicates .pk-select-trigger { min-width: 0; height: 29px; max-width: 145px; font-size: 12px; }
+.mb-toolbar .pk-select-trigger { border-color: transparent; background: transparent; }
+.mb-search { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--glass-line); background: color-mix(in srgb, var(--surface) 52%, transparent); color: var(--text-3); }
+.mb-search:focus-within { border-color: var(--accent); }
+#root .mb-search .pk-input { margin: 0; width: clamp(130px, 16vw, 260px); min-width: 0; font-size: 12px; height: 29px; padding: 0; box-shadow: none; background: transparent; border: 0; }
+.mb-filters, .mb-notice, .mb-rate-row, .mb-marks, .mb-stars, .mb-wrap, .mb-section-head, .mb-links .pk-btn, .mb-footer, .mb-choice { display: flex; align-items: center; gap: 6px; }
+.mb-filters, .mb-notice, .mb-rate-row { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--glass-line); overflow: auto hidden; scrollbar-width: thin; }
+.mb-notice { color: var(--text-2); font-size: 12px; justify-content: space-between; }
+.mb-filters > *, .mb-rate-row > * { flex: none; }
+.mb-wrap { flex-wrap: wrap; }
+.mb-folder-actions { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+.mb-buckets .pk-btn { font-variant-numeric: tabular-nums; }
+.mb-section-head { justify-content: space-between; font-size: 13px; padding-left: 6px; }
+#root .mb-app .mb-side:not([hidden]) { inset: 52px auto 8px 8px; width: clamp(246px, 24vw, 335px); gap: 6px; box-shadow: var(--glass-shadow), 0 14px 38px #08132829; }
+#root .mb-app .mb-side-body { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; max-height: none; min-height: 0; padding-bottom: 12px; }
+#root .mb-app .mb-side-body > * { flex: none; }
+#root .mb-app .mb-side-body .mb-section-head { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--glass-line); }
+.mb-links { display: flex; flex-direction: column; gap: 1px; }
+#root .mb-app .mb-links .pk-btn { justify-content: flex-start; gap: 10px; padding-inline: 9px; font-size: 13px; font-weight: 450; min-height: 31px; width: 100%; overflow: hidden; }
+.mb-links small { margin-left: auto; color: var(--text-3); }
+.mb-missing-row { padding-block: 4px; background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 9px; }
+.mb-missing-row .pk-btn { max-width: 100%; overflow: hidden; }
+.mb-stage, .mb-browser { display: flex; position: relative; min-height: 0; min-width: 0; flex: 1 1 0; }
+.mb-browser { flex-direction: column; }
+.mb-info { width: clamp(252px, 24vw, 320px); overflow: auto; padding: 12px 16px; border-left: 1px solid var(--glass-line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.mb-info .mb-section-head { padding: 0; }
+.mb-info-name { display: block; overflow-wrap: anywhere; font-size: 14px; margin: 14px 0 7px; }
+.mb-info dl { margin: 14px 0; font-size: 12px; }
+.mb-info dl > div { display: grid; grid-template-columns: 68px 1fr; padding: 7px 0; border-top: 1px solid var(--glass-line); }
+.mb-info dt, .mb-info label { color: var(--text-2); }
+.mb-info dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
+.mb-info label { display: grid; gap: 6px; font-size: 12px; margin-bottom: 14px; }
+.mb-info .pk-input { width: 100%; min-width: 0; font-size: 13px; }
+.mb-rate-row { padding: 4px 12px; justify-content: safe center; }
+.mb-stars, .mb-marks { gap: 0; }
+.mb-stars { margin-left: 6px; }
+.mb-marks .pk-btn, .mb-section-head .pk-btn { min-height: 26px; height: 26px; min-width: 0; padding: 0; width: 25px; border: none; color: inherit; }
+.mb-marks .mb-stars .pk-btn { width: 21px; }
+.mb-marks .pk-btn[aria-pressed="true"] { background: transparent; color: #2d9d79; }
+.mb-marks .pk-btn:first-child[aria-pressed="true"], .mb-marks .pk-btn:nth-child(3)[aria-pressed="true"] { color: #ef6379; }
+.mb-marks .mb-stars .pk-btn[aria-pressed="true"] { color: #e4a029; }
+#root .mb-app[data-filmstrip="true"] .mb-rate-row { color: #f1f5fb; background: #151a24; border: 0; }
+#root .mb-app[data-filmstrip="true"] .mb-rate-row .pk-btn-ghost { color: inherit; }
+#root .mb-app[data-filmstrip="true"] .mb-rate-row .mb-marks .pk-btn[aria-pressed="true"] { color: #5bdbb4; }
+#root .mb-app[data-filmstrip="true"] .mb-rate-row .mb-marks .mb-stars .pk-btn[aria-pressed="true"] { color: #ffbf53; }
+#root .mb-app .mb-film .mb-film-prev, #root .mb-app .mb-film .mb-film-next { color: white; background: #1016228c; border-radius: 50%; padding: 0; }
+.mb-unavailable { display: grid; place-items: center; width: 100%; height: 100%; color: currentColor; font-size: 12px; opacity: .75; }
+
+/* 虚拟滚动轨道保留所有项目对应的空间，卡片几何由窗口实测值驱动。 */
+#root .mb-app .mb-browser .mb-grid { display: block; padding: 0; min-height: 0; overflow: hidden auto; outline: none; scrollbar-width: thin; }
+#root .mb-app[data-filmstrip="true"] .mb-browser .mb-grid { height: clamp(86px, 14vh, 123px); overflow: auto hidden; }
+.mb-grid-track { position: relative; min-width: 100%; min-height: 100%; margin: 0 auto; }
+.mb-cell { position: absolute; }
+#root .mb-app .mb-cell .mb-card { width: 100%; height: 100%; min-width: 0; box-sizing: border-box; }
+#root .mb-app .mb-cell .mb-card-frame { position: relative; flex: 1 1 0; min-height: 0; width: 100%; aspect-ratio: auto; }
+#root .mb-app .mb-cell .mb-card-info { flex: 0 0 47px; overflow: hidden; }
+#root .mb-app[data-filmstrip="false"] .mb-card.is-previewed { border-color: color-mix(in srgb, var(--accent, #3787ee) 60%, transparent); }
+.mb-card-badges { position: absolute; inset: 5px 5px auto; display: flex; gap: 3px; flex-wrap: wrap; pointer-events: none; }
+.mb-card-badges b { color: #fff; font-size: 11px; line-height: 18px; padding: 0 5px; background: #111827b8; border-radius: 5px; }
+
+/* 沉浸预览和联动对比。悬停控件时工具栏始终可操作。 */
+.pk-dialog-content.mb-lightbox { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; transform: none; border: 0; border-radius: 0; background: #0b0d12; color: #f6f7fb; animation: none; overflow: hidden; }
+.mb-lightbox-inner { display: flex; height: 100%; width: 100%; flex-direction: column; position: relative; }
+.mb-panes { display: grid; min-height: 0; flex: 1; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 3px; }
+.mb-panes[data-count="1"] { grid-template-columns: 1fr; }
+.mb-panes[data-count="3"], .mb-panes[data-count="4"] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.mb-panes[data-count="3"] .mb-pane:first-child { grid-row: span 2; }
+.mb-pane { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #10131a; }
+.mb-pane[data-active="true"] { outline: 2px solid #65acff; outline-offset: -2px; z-index: 1; }
+.mb-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: zoom-in; }
+.mb-viewport[data-zoom="true"] { cursor: grab; }
+.mb-viewport img, .mb-pane video { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.mb-viewport canvas { position: absolute; bottom: 14px; right: 14px; background: #080d1aba; border-radius: 6px; padding: 4px; pointer-events: none; }
+.mb-lightbox-top, .mb-lightbox-actions { display: flex; flex: none; align-items: center; gap: 8px; padding: 7px 14px; min-height: 43px; color: #e5ebf6; background: #151922; font-size: 13px; transition: opacity .18s; }
+.mb-lightbox-top .mb-box-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: inherit; margin: 0; }
+.mb-lightbox-actions { justify-content: safe center; overflow: auto hidden; scrollbar-width: thin; }
+.mb-lightbox .pk-btn { flex: none; color: inherit; padding: 0 8px; min-height: 28px; border: 0; background: transparent; }
+.mb-lightbox .pk-btn:hover, .mb-lightbox .pk-btn[aria-pressed="true"] { background: #ffffff21; }
+.mb-lightbox .mb-marks .pk-btn { padding: 0; }
+.mb-lightbox .mb-pin { position: absolute; inset: 12px auto auto 12px; max-width: 80%; background: #111827a8; overflow: hidden; font-size: 12px; }
+.mb-lightbox .mb-pin[aria-pressed="true"] { color: #9bcfff; background: #112944d9; }
+.mb-lightbox-inner[data-idle="true"] :is(.mb-lightbox-top, .mb-lightbox-actions):not(:hover) { opacity: 0; }
+
+/* 整理、编辑和删除确认框。 */
+.pk-dialog-content.mb-dialog { display: flex; flex-direction: column; gap: 14px; width: min(430px, 94vw); max-height: 92dvh; padding: 20px; overflow: auto; }
+.mb-dialog p { color: var(--text-2); margin: 0; font-size: 13px; line-height: 1.6; }
+.mb-dialog .pk-dialog-title { font-size: 16px; margin: 0; }
+.mb-footer { justify-content: end; }
+.mb-choice { font-size: 13px; }
+.mb-files-list { max-height: 40vh; overflow: auto; min-height: 40px; }
+.mb-files-list label { display: flex; gap: 8px; padding: 6px 2px; align-items: center; font-size: 13px; }
+.mb-files-list span { overflow-wrap: anywhere; }
+.mb-files-list small { margin-left: auto; flex: none; color: var(--text-3); }
+.pk-dialog-content.mb-editor { width: min(940px, 96vw); max-width: none; }
+.mb-edit-body { display: flex; gap: 14px; min-height: 0; }
+.mb-edit-body > div { background: #11151c; flex: 1; min-width: 0; display: grid; place-items: center; }
+.mb-edit-body canvas { display: block; max-height: 64vh; max-width: 100%; }
+.mb-edit-body aside { width: 180px; font-size: 12px; display: grid; gap: 10px; overflow: auto; }
+.mb-duplicates { overflow: auto; flex: 1; padding-inline: 16px; }
+.mb-duplicates > .mb-wrap { position: sticky; top: 0; background: var(--surface); z-index: 2; padding: 10px; font-size: 13px; }
+.mb-match { display: flex; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--glass-line); overflow-x: auto; }
+.mb-match label { display: grid; gap: 5px; flex: 0 0 174px; min-width: 0; font-size: 13px; }
+.mb-match img, .mb-match .mb-unavailable { width: 100%; height: 124px; object-fit: contain; border-radius: 8px; background: #151923; }
+.mb-match small, .mb-match span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mb-match small { color: var(--text-2); }
+.mb-map { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #bdd6dd; color: #173547; touch-action: none; display: grid; place-items: center; cursor: grab; }
+.mb-map > img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
+.mb-map .mb-location { position: absolute; translate: -50% -50%; background: #1268cb; border: 2px solid white; color: white; border-radius: 32px; height: 34px; min-width: 34px; box-shadow: 0 3px 12px #10263d38; }
+.mb-map-tools { display: grid; gap: 3px; position: absolute; top: 12px; right: 12px; background: var(--surface); }
+.mb-map > small { position: absolute; right: 0; bottom: 0; background: #ffffffe0; padding: 3px 7px; }
+@media (max-width: 940px) {
+  #root .mb-toolbar .mb-map-toggle, .mb-toolbar-count, .mb-view-toggle > span, .mb-folders-toggle > span { display: none; }
+  .mb-info { position: absolute; inset: 0 0 0 auto; z-index: 6; background: var(--surface); box-shadow: var(--glass-shadow); }
+  #root .mb-app .mb-toolbar { gap: 3px; padding-inline: 8px; }
+}
+@media (max-width: 700px) {
+  #root .mb-app .mb-toolbar .mb-toolbar-title { display: none; }
+  #root .mb-search .pk-input { width: 100px; }
+  #root .mb-app .mb-toolbar .pk-btn { padding-inline: 5px; }
+  .mb-lightbox-actions { gap: 2px; }
+}
+@media (max-height: 440px) {
+  #root .mb-app .mb-toolbar { min-height: 38px; }
+  #root .mb-app .mb-side:not([hidden]) { top: 40px; }
+  #root .mb-app[data-filmstrip="true"] .mb-browser .mb-grid { height: 68px; }
+  .mb-rate-row { padding-block: 2px; }
+}

@@ -3,13 +3,13 @@
  *
  * 安全模型：
  * - 根目录只能来自宿主目录选择器签发的句柄（files.resolve），路径字符串不能充当授权。
- * - 句柄随运行代次失效，所以持久化里只存展示路径用于提示；每次启动都需要用户重新授权。
+ * - 只记展示信息和命名授权槽。临时目录需重新选择，长期关联由宿主在每次运行时复核。
  * - 一旦登记，该根目录内的所有子路径操作都由 assertInside 做边界校验。
  */
 
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
-import { realpath, stat } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { realpath, stat, lstat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { resolveFileHandle, storageGet, storageSet } from './runtime.ts'
 import type { RootEntry } from '../src/shared/contracts.ts'
 
@@ -18,10 +18,13 @@ const STORAGE_KEY = 'roots.v1'
 /** 持久化形态：只有展示信息，没有任何可作为授权的东西 */
 interface StoredRoots {
   /** 上次关联过的目录展示路径，用于「上次浏览过」提示与重新授权 */
-  hints: { displayPath: string; name: string }[]
+  hints: RootEntry[]
 }
 
 interface RootRecord {
+  handleId: string
+  identity: string
+  grantKey?: string
   rootId: string
   /** realpath 之后的规范绝对路径，所有边界校验以它为准 */
   path: string
@@ -30,6 +33,41 @@ interface RootRecord {
 }
 
 const roots = new Map<string, RootRecord>()
+const history = new Map<string, RootEntry>()
+let initialized: Promise<void> | undefined
+
+export async function rootHistory(): Promise<RootEntry[]> {
+  initialized ??= loadHints().then(hints => {
+    for (const hint of hints) history.set(hint.displayPath, hint)
+  })
+  await initialized
+  return [...history.values()]
+}
+
+/** 盘符消失或授权失效后只允许查看曾经生成的缩略图。 */
+export async function refreshRoots() {
+  await rootHistory()
+  for (const record of roots.values()) {
+    try { await verifyRoot(record.rootId) } catch {
+      if (roots.get(record.rootId) !== record) continue
+      roots.delete(record.rootId)
+      history.set(record.displayPath, toEntry(record, true))
+    }
+  }
+  return rootHistory()
+}
+
+export function isLinked(rootId: string): boolean { return roots.has(rootId) }
+
+export async function verifyRoot(rootId: string): Promise<RootRecord> {
+  const root = getRoot(rootId)
+  const actual = await resolveFileHandle(root.handleId, 'write')
+  const info = await lstat(actual, { bigint: true })
+  if (actual !== root.path || !info.isDirectory() || root.identity !== [info.dev, info.ino, info.birthtimeNs].join(':') || roots.get(rootId) !== root) {
+    throw new Error('文件夹已更换，请重新关联')
+  }
+  return root
+}
 
 /** target 是否在 root 目录之内（含 root 自身） */
 export function isInside(root: string, target: string): boolean {
@@ -42,6 +80,7 @@ function toEntry(record: RootRecord, missing = false): RootEntry {
     rootId: record.rootId,
     displayPath: record.displayPath,
     name: record.name,
+    grantKey: record.grantKey,
     ...(missing ? { missing: true } : {}),
   }
 }
@@ -62,6 +101,7 @@ export function getRoot(rootId: string): RootRecord {
  */
 export async function addRoot(handleId: string): Promise<{ entry: RootEntry; added: boolean }> {
   if (typeof handleId !== 'string' || !handleId || handleId.length > 512) throw new Error('无效的目录句柄')
+  await rootHistory()
   const path = await resolveFileHandle(handleId, 'write')
   const info = await stat(path).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') throw new Error('目录不存在')
@@ -69,25 +109,48 @@ export async function addRoot(handleId: string): Promise<{ entry: RootEntry; add
   })
   if (!info.isDirectory()) throw new Error('请选择一个文件夹')
   const canonical = await realpath(path)
+  const details = await lstat(canonical, { bigint: true })
+  const identity = [details.dev, details.ino, details.birthtimeNs].join(':')
+  const rootId = createHash('sha256').update(canonical + '\0' + identity).digest('hex')
+  const grantKey = handleId.startsWith('directory-grant:') ? handleId.slice('directory-grant:'.length) : undefined
+  if (grantKey) for (const [previous, entry] of history) {
+    if (entry.grantKey === grantKey && previous !== path) {
+      roots.delete(entry.rootId)
+      history.set(previous, { ...entry, grantKey: undefined, missing: true })
+    }
+  }
   for (const record of roots.values()) {
-    if (record.path === canonical) return { entry: toEntry(record), added: false }
+    if (record.path !== canonical) continue
+    if (record.rootId === rootId && (!grantKey || record.grantKey === grantKey)) return { entry: toEntry(record), added: false }
+    roots.delete(record.rootId)
   }
   if (roots.size >= 32) throw new Error('最多关联 32 个文件夹')
   const record: RootRecord = {
-    rootId: randomUUID(),
+    rootId, identity, handleId, grantKey,
     path: canonical,
     displayPath: path,
     name: basename(canonical) || canonical,
   }
   roots.set(record.rootId, record)
+  history.set(path, toEntry(record))
+  if (history.size > 32) {
+    const expired = [...history.values()].find(item => item.missing && !item.grantKey)
+    if (expired) history.delete(expired.displayPath)
+  }
   await persistHints()
   return { entry: toEntry(record), added: true }
 }
 
-export function removeRoot(rootId: string): RootEntry[] {
-  if (!roots.delete(rootId)) throw new Error('关联目录已失效，请重新添加')
-  void persistHints()
-  return listRoots()
+export async function removeRoot(rootId: string, offline = false): Promise<RootEntry[]> {
+  await rootHistory()
+  roots.delete(rootId)
+  for (const [path, item] of history) {
+    if (item.rootId !== rootId) continue
+    if (offline) history.set(path, { ...item, missing: true })
+    else history.delete(path)
+  }
+  await persistHints()
+  return rootHistory()
 }
 
 /**
@@ -99,13 +162,13 @@ export async function loadHints(): Promise<RootEntry[]> {
   const hints = Array.isArray(stored?.hints) ? stored.hints.filter(h => h && typeof h.displayPath === 'string') : []
   const entries: RootEntry[] = []
   for (const hint of hints.slice(0, 32)) {
-    entries.push({ rootId: '', displayPath: hint.displayPath, name: hint.name || basename(hint.displayPath) || hint.displayPath, missing: true })
+    entries.push({ rootId: hint.rootId || createHash('sha256').update(hint.displayPath).digest('hex'), grantKey: hint.grantKey, displayPath: hint.displayPath, name: hint.name || basename(hint.displayPath) || hint.displayPath, missing: true })
   }
   return entries
 }
 
 async function persistHints(): Promise<void> {
-  const hints = [...roots.values()].map(record => ({ displayPath: record.displayPath, name: record.name }))
+  const hints = [...history.values()].slice(-32)
   try {
     await storageSet(STORAGE_KEY, { hints } satisfies StoredRoots)
   } catch {

@@ -19,11 +19,8 @@ import { largestCr3JpegSample, locateMoov } from './cr3Preview.ts'
 
 const execFileAsync = promisify(execFile)
 
-/** 需要解析内嵌预览的相机 RAW */
-export const RAW_EXTENSIONS = new Set([
-  'nef', 'nrw', 'cr2', 'cr3', 'crw', 'arw', 'srf', 'sr2', 'raf', 'orf', 'rw2', 'rwl', 'dng', 'pef', 'ptx', 'srw',
-  'x3f', '3fr', 'ari', 'cap', 'iiq', 'kdc', 'mdc', 'mos', 'mrw', 'erf', 'k25', 'kc2',
-])
+import { RAW_EXTENSIONS } from '../src/shared/contracts.ts'
+export { RAW_EXTENSIONS }
 
 /** 必须经外部工具兜底才能出图的图片 */
 export const FALLBACK_IMAGE_EXTENSIONS = new Set(['tif', 'tiff', 'heic', 'heif'])
@@ -77,7 +74,7 @@ async function readSlice(path: string, offset: number, length: number): Promise<
  * - CR3（ISO BMFF）：'moov' 可能在文件尾，先逐 box 定位，只读 'moov' 那一段。
  * 预览数据本身按 length 精确读取，不把整个文件读进内存。
  */
-export async function extractEmbeddedJpeg(path: string, size: number): Promise<Buffer | null> {
+export async function extractEmbeddedJpeg(path: string, size: number, limit = 64 * 1024 * 1024): Promise<Buffer | null> {
   const head = await readSlice(path, 0, Math.min(size, HEAD_BYTES))
   const headBytes = new Uint8Array(head.buffer, head.byteOffset, head.byteLength)
   const readRange = (offset: number, length: number) => readSlice(path, offset, length)
@@ -97,7 +94,8 @@ export async function extractEmbeddedJpeg(path: string, size: number): Promise<B
     offset = found.offset
     length = found.length
   }
-  const end = Math.min(offset + length, size)
+  if (offset < 0 || offset >= size || length <= 0 || length > 64 * 1024 * 1024) return null
+  const end = Math.min(offset + length, size, offset + limit)
   if (end <= head.length) return Buffer.from(head.subarray(offset, end))
   return readRange(offset, end - offset)
 }
@@ -135,31 +133,31 @@ async function run(command: string, args: string[], timeout: number): Promise<bo
  * 用系统 QuickLook 生成缩略图。qlmanage 输出名固定是 <原名>.png 且与输入同目录名冲突，
  * 所以每个文件用一个独立临时目录，生成后再转成 JPEG。
  */
-async function thumbnailWithQuickLook(path: string): Promise<Buffer | null> {
+async function thumbnailWithQuickLook(path: string, resolution = THUMB_SIZE): Promise<Buffer | null> {
   const dir = await mkdtemp(join(tmpdir(), 'media-browser-ql-'))
   try {
-    const ok = await run('/usr/bin/qlmanage', ['-t', '-s', String(THUMB_SIZE), '-o', dir, path], 15_000)
+    const ok = await run('/usr/bin/qlmanage', ['-t', '-s', String(resolution), '-o', dir, path], 15_000)
     if (!ok) return null
     const produced = join(dir, `${path.split('/').pop()}.png`)
     if (!existsSync(produced)) return null
-    return convertToJpeg(produced)
+    return await convertToJpeg(produced)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 
 /** ffmpeg 抽一帧当缩略图：覆盖 TIFF、视频首帧等 */
-async function thumbnailWithFfmpeg(path: string, seekSeconds = 0): Promise<Buffer | null> {
+async function thumbnailWithFfmpeg(path: string, seekSeconds = 0, resolution = THUMB_SIZE): Promise<Buffer | null> {
   if (!(await hasFfmpeg())) return null
   const dir = await mkdtemp(join(tmpdir(), 'media-browser-ff-'))
   const output = join(dir, 'thumb.jpg')
   try {
     // -y 覆盖、-frames:v 1 只取一帧、scale 保持比例最长边不超过 THUMB_SIZE
     const args = seekSeconds > 0
-      ? ['-v', 'error', '-ss', String(seekSeconds), '-i', path, '-frames:v', '1', '-vf', `scale='min(${THUMB_SIZE},iw)':'-2'`, '-q:v', '4', '-y', output]
-      : ['-v', 'error', '-i', path, '-frames:v', '1', '-vf', `scale='min(${THUMB_SIZE},iw)':'-2'`, '-q:v', '4', '-y', output]
+      ? ['-v', 'error', '-ss', String(seekSeconds), '-i', path, '-frames:v', '1', '-vf', `scale='min(${resolution},iw)':'min(${resolution},ih)':force_original_aspect_ratio=decrease`, '-q:v', '4', '-y', output]
+      : ['-v', 'error', '-i', path, '-frames:v', '1', '-vf', `scale='min(${resolution},iw)':'min(${resolution},ih)':force_original_aspect_ratio=decrease`, '-q:v', '4', '-y', output]
     if (!(await run('ffmpeg', args, 20_000))) return null
-    return readFile(output).catch(() => null)
+    return await readFile(output).catch(() => null)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -214,7 +212,7 @@ export async function generateThumb(path: string, kind: 'image' | 'video', ext: 
     }
   }
   // HEIC/TIFF 与多数 RAW：macOS 的 QuickLook 覆盖最全，优先用它
-  if (hasQuickLook() && (FALLBACK_IMAGE_EXTENSIONS.has(ext) || RAW_EXTENSIONS.has(ext))) {
+  if (hasQuickLook() && (FALLBACK_IMAGE_EXTENSIONS.has(ext) || RAW_EXTENSIONS.has(ext) || !await hasFfmpeg())) {
     const viaQuickLook = await thumbnailWithQuickLook(path).catch(() => null)
     if (viaQuickLook) return { kind: 'ok', jpeg: viaQuickLook }
   }
@@ -223,15 +221,28 @@ export async function generateThumb(path: string, kind: 'image' | 'video', ext: 
   return { kind: 'unsupported' }
 }
 
-/** 把已有 JPEG 缩到最长边不超过 THUMB_SIZE；没 ffmpeg 或失败时原样返回 */
-async function shrinkJpeg(input: Buffer): Promise<Buffer | null> {
+/** 大图优先读取完整内嵌预览；必要时调用平台解码。 */
+export async function highResolution(path: string, ext: string, size: number): Promise<Buffer | null> {
+  if (RAW_EXTENSIONS.has(ext)) {
+    const jpeg = await extractEmbeddedJpeg(path, size).catch(() => null)
+    if (jpeg) return jpeg
+  }
+  if (hasQuickLook()) {
+    const data = await thumbnailWithQuickLook(path, 4096).catch(() => null)
+    if (data) return data
+  }
+  return thumbnailWithFfmpeg(path, 0, 4096)
+}
+
+/** 把已有 JPEG 缩小；缺少工具时返回内嵌预览。 */
+async function shrinkJpeg(input: Buffer, resolution = THUMB_SIZE): Promise<Buffer | null> {
   if (!(await hasFfmpeg())) return null
   const dir = await mkdtemp(join(tmpdir(), 'media-browser-sh-'))
   const source = join(dir, 'in.jpg')
   const output = join(dir, 'out.jpg')
   try {
     await writeFile(source, input)
-    const ok = await run('ffmpeg', ['-v', 'error', '-i', source, '-frames:v', '1', '-vf', `scale='min(${THUMB_SIZE},iw)':'-2'`, '-q:v', '4', '-y', output], 10_000)
+    const ok = await run('ffmpeg', ['-v', 'error', '-i', source, '-frames:v', '1', '-vf', `scale='min(${resolution},iw)':'min(${resolution},ih)':force_original_aspect_ratio=decrease`, '-q:v', '4', '-y', output], 10_000)
     return ok ? await readFile(output) : null
   } finally {
     await rm(dir, { recursive: true, force: true })

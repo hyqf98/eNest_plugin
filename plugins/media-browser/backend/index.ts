@@ -8,10 +8,12 @@
  * - 路径与句柄不进日志、错误消息与事件。
  */
 
-import { beginShutdown, confirmWithUser, currentScope, initializeRuntime, installSignalHandlers, isClosing, onShutdown, parentPort, receiveHostResponse } from './runtime.ts'
-import { addRoot, listRoots, removeRoot } from './roots.ts'
-import { deleteItems, listMedia, listSubfolders, loadTree, moveItems } from './fs.ts'
-import { pathOf } from './entries.ts'
+import { requestHost, beginShutdown, confirmWithUser, currentScope, initializeRuntime, installSignalHandlers, isClosing, onShutdown, parentPort, receiveHostResponse } from './runtime.ts'
+import { addRoot, refreshRoots, removeRoot } from './roots.ts'
+import { deleteItems, listMedia, listSubfolders, loadTree, moveItems, trashPlan, refreshTrashed } from './fs.ts'
+import { forgetIndex, libraryPage, saveAnalysis } from './catalog.ts'
+import { startScan, stopScan, scanStatus } from './scan.ts'
+import { modelStatus, cancelModels, loadModels } from './models.ts'
 import { startMediaServer, stopMediaServer, urlFor } from './mediaServer.ts'
 import { hasFfmpeg, hasQuickLook } from './thumbs.ts'
 import { METHODS } from '../src/shared/contracts.ts'
@@ -90,13 +92,41 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     /* ---------------- 根目录 ---------------- */
     case METHODS.rootsList:
-      return listRoots()
+      return refreshRoots()
 
     case METHODS.rootsAdd:
       return addRoot(text(args[0], '目录句柄'))
 
-    case METHODS.rootsRemove:
-      return removeRoot(text(args[0], '目录标识'))
+    case METHODS.rootsRemove: {
+      stopScan()
+      const root = text(args[0], '目录标识')
+      const offline = args[1] === true
+      const result = await removeRoot(root, offline)
+      if (!offline) forgetIndex(root)
+      return result
+    }
+    case METHODS.libraryScan: return startScan(args[0] === true)
+    case METHODS.libraryStatus: return scanStatus()
+    case METHODS.libraryCancel: return stopScan()
+    case METHODS.mapTile: {
+      const [z, x, y] = args as number[]
+      if (![z, x, y].every(Number.isInteger) || z < 1 || z > 18 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) throw new Error('地图范围无效')
+      const tile = await requestHost<{ status: number; bodyBase64: string }>('network.fetch', {
+        url: 'https://tile.openstreetmap.org/' + [z, x, y].join('/') + '.png', maxBytes: 1024 * 1024,
+        headers: { 'User-Agent': 'eNest-MediaBrowser/1.0 (desktop photo map)' },
+      })
+      if (tile.status !== 200) throw new Error('地图服务暂时不可用')
+      return 'data:image/png;base64,' + tile.bodyBase64
+    }
+    case METHODS.modelLoad: return loadModels(args[0] === 'faces' ? 'faces' : 'topics')
+    case METHODS.modelStatus: return modelStatus()
+    case METHODS.modelCancel: return cancelModels()
+    case METHODS.libraryAnalysis: return saveAnalysis(text(args[0], '照片标识'), args[1])
+    case METHODS.libraryList: {
+      const offset = Number.isSafeInteger(args[0]) ? Number(args[0]) : 0
+      const page = await libraryPage(Math.max(0, offset), 200, typeof args[1] === 'string' ? args[1] : undefined)
+      return { ...page, items: page.items.map(item => ({ ...item, thumbUrl: urlFor('t', item.entryId) })) }
+    }
 
     /* ---------------- 浏览 ---------------- */
     case METHODS.treeLoad:
@@ -117,31 +147,28 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
       return { origin: await startMediaServer() }
 
     /* ---------------- 文件操作 ---------------- */
+    case METHODS.trashRefresh: return refreshTrashed(idList(args[0]))
+    case METHODS.trashPlan:
+      stopScan()
+      return trashPlan(idList(args[0]))
     case METHODS.itemsMove:
-      return moveItems(idList(args[0]), text(args[1], '目标文件夹'))
+      stopScan()
+      return moveItems(idList(args[0]), text(args[1], '目标文件夹'), args[2])
 
     case METHODS.itemsDelete: {
       const ids = idList(args[0])
-      // 单个文件直接删；批量或含文件夹的删除必须经新鲜原生确认
-      const needsConfirm = ids.length > 1 || (await statIsDirectory(ids[0]))
-      if (needsConfirm) {
-        const ok = await confirmWithUser('删除所选条目', `将永久删除 ${ids.length} 个条目，不会进入回收站。`, '此操作无法撤销。')
-        if (!ok) return { deleted: 0, failed: [], cancelled: true }
-      }
+      stopScan()
+      const targets = await trashPlan(ids)
+      const detail = targets.slice(0, 5).map(target => target.relativePath).join('\n')
+      const ok = await confirmWithUser('永久删除', '将永久删除 ' + ids.length + ' 项，此操作无法撤销。', detail)
+      if (!ok) return { deleted: 0, failed: [], cancelled: true }
+      const current = await trashPlan(ids)
+      if (current.some((item, i) => item.identity !== targets[i].identity)) throw new Error('所选文件已更换，请重新选择')
       return deleteItems(ids)
     }
 
     default:
       throw new Error(`未知后端方法：${method}`)
-  }
-}
-
-async function statIsDirectory(entryId: string): Promise<boolean> {
-  try {
-    pathOf(entryId, 'directory')
-    return true
-  } catch {
-    return false
   }
 }
 

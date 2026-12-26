@@ -3,7 +3,7 @@
  * 视图不直接碰 window.enest.backend。
  */
 
-import type { DeleteResult, FolderNode, MediaItem, MoveResult, RootEntry } from '../shared/contracts'
+import type { DeleteResult, FolderNode, MediaItem, MoveResult, RootEntry, ScanStatus, TrashTarget, Analysis } from '../shared/contracts'
 import { METHODS } from '../shared/contracts'
 
 export function getApi() {
@@ -12,7 +12,7 @@ export function getApi() {
   return enest
 }
 
-async function call<T>(method: string, args: unknown[] = [], timeoutMs = 30_000): Promise<T> {
+export async function call<T>(method: string, args: unknown[] = [], timeoutMs = 30_000): Promise<T> {
   return getApi().backend.call<T>(method, args, { timeoutMs })
 }
 
@@ -40,14 +40,41 @@ export function onBackendExit(listener: () => void): () => void {
 
 export const roots = {
   list: async () => asArray(await call<RootEntry[]>(METHODS.rootsList)),
-  /** 让用户选一个文件夹；取消返回 null */
-  async add(): Promise<{ entry: RootEntry; added: boolean } | null> {
-    const handles = await getApi().localFiles.pick({ kind: 'directory', access: 'write' })
-    const handle = handles[0]
-    if (!handle) return null
-    return call<{ entry: RootEntry; added: boolean }>(METHODS.rootsAdd, [handle.id])
+  async restore() {
+    const files = getApi().localFiles
+    if (typeof files.directoryGrants === 'function') {
+      const saved = await files.directoryGrants()
+      const previous = await roots.list()
+      for (const root of previous) {
+        if (root.grantKey && !saved.some(item => item.key === root.grantKey && item.active && item.path === root.displayPath)) {
+          await call(METHODS.rootsRemove, [root.rootId, true])
+        }
+      }
+      for (const grant of saved) {
+        if (grant.active && grant.writable && grant.key) await call(METHODS.rootsAdd, ['directory-grant:' + grant.key])
+      }
+    }
+    return roots.list()
   },
-  remove: async (rootId: string) => asArray(await call<RootEntry[]>(METHODS.rootsRemove, [rootId])),
+  async add(remember = false, hint?: RootEntry): Promise<{ entry: RootEntry; added: boolean } | null> {
+    const files = getApi().localFiles
+    let id: string
+    if (remember && typeof files.directoryGrants === 'function') {
+      const key = hint?.grantKey ?? crypto.randomUUID()
+      const result = await files.grantDirectory({ key, access: 'write', path: hint?.displayPath, purpose: '在媒体库中浏览、移动及整理照片和视频' })
+      if (!result.active || result.key !== key) throw new Error('目录授权未生效，请重新选择')
+      id = 'directory-grant:' + key
+    } else {
+      const [handle] = await files.pick({ kind: 'directory', access: 'write' })
+      if (!handle) return null
+      id = handle.id
+    }
+    return call(METHODS.rootsAdd, [id])
+  },
+  async remove(root: RootEntry) {
+    if (root.grantKey && typeof getApi().localFiles.directoryGrants === 'function') await getApi().localFiles.revokeDirectory(root.grantKey)
+    return asArray(await call<RootEntry[]>(METHODS.rootsRemove, [root.rootId]))
+  },
 }
 
 export interface TreeRoot {
@@ -56,13 +83,28 @@ export interface TreeRoot {
 }
 
 export const browser = {
+  library: (offset: number, root?: string) => call<{ items: MediaItem[]; total: number }>(METHODS.libraryList, [offset, root]),
+  scan: (hash: boolean) => call<ScanStatus>(METHODS.libraryScan, [hash]),
+  status: () => call<ScanStatus>(METHODS.libraryStatus),
+  cancel: () => call<void>(METHODS.libraryCancel),
+  analysis: (item: MediaItem, data: Analysis) => call<void>(METHODS.libraryAnalysis, [item.entryId, data]),
+  trash: async (ids: string[]) => {
+    const files = getApi().localFiles
+    if (typeof files.trashChildren !== 'function') throw new Error('当前宿主缺少批量回收能力，请升级 eNest')
+    const targets = await call<TrashTarget[]>(METHODS.trashPlan, [ids])
+    const done = await files.trashChildren(targets)
+    if (done.length) {
+      await call(METHODS.trashRefresh, [done.map(index => ids[index])]).catch(() => toast('文件已移到废纸篓，请刷新媒体库', 'warn'))
+    }
+    return done
+  },
   tree: async () => asArray(await call<TreeRoot[]>(METHODS.treeLoad, [], 60_000)).map(root => ({ ...root, children: asArray(root?.children) })),
   subfolders: async (entryId: string) => asArray(await call<FolderNode[]>(METHODS.folderSubfolders, [entryId])),
   folder: async (entryId: string, offset = 0, limit = 200) => {
     const page = await call<{ items: MediaItem[]; total: number }>(METHODS.folderList, [entryId, offset, limit], 60_000)
     return { items: asArray(page?.items), total: Number.isFinite(page?.total) ? page.total : 0 }
   },
-  move: (entryIds: string[], targetFolderId: string) => call<MoveResult>(METHODS.itemsMove, [entryIds, targetFolderId], 120_000),
+  move: (entryIds: string[], targetFolderId: string, pairs: string[][]) => call<MoveResult>(METHODS.itemsMove, [entryIds, targetFolderId, pairs], 120_000),
   remove: (entryIds: string[]) => call<DeleteResult>(METHODS.itemsDelete, [entryIds], 120_000),
   origin: () => call<{ origin: string }>(METHODS.mediaOrigin),
 }

@@ -89,8 +89,8 @@ html[data-scheme="dark"] #root:has(> .mb-app)::before { opacity: 0.86; }
 /* ── 侧栏：贴左边缘的完整玻璃卡 ───────────────────────────── */
 
 .mb-side {
-  flex: 0 0 216px;
-  width: 216px;
+  flex: 0 0 clamp(168px, 19vw, 242px);
+  min-width: 0;
   padding: 12px 10px;
   gap: var(--glass-space-2);
   overflow: hidden;
@@ -368,18 +368,20 @@ html[data-scheme="dark"] #root:has(> .mb-app)::before { opacity: 0.86; }
 
 /* ── 空态：居中欢迎卡 ─────────────────────────────────────── */
 
-/* 空态在卡内绝对居中，不参与主区宽度计算（margin:auto 会把主区收缩到卡片宽度）。 */
+/* 空态只占工具栏下方的剩余空间。 */
 .mb-main { position: relative; }
 .mb-main > .pk-empty-state {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--glass-space-2);
   width: 100%;
-  height: 100%;
+  height: auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -471,7 +473,7 @@ html[data-scheme="dark"] #root:has(> .mb-app)::before { opacity: 0.86; }
 
 /* ── 预览浮层 ─────────────────────────────────────────────── */
 
-/* 设置弹窗（tool-settings）：遮罩糊化 + 玻璃面板 */
+/* 设置弹窗使用实底，避免胶片和文件名透入正文。 */
 /* tool-settings.css 把遮罩设成 backdrop-filter:none，特异性相同但加载更晚；
    这里多带一个类名抬到 (0,3,0) 才能生效。 */
 .pk-dialog-overlay.pk-tool-settings-overlay.pk-dialog-overlay {
@@ -483,11 +485,11 @@ html[data-scheme="dark"] #root:has(> .mb-app)::before { opacity: 0.86; }
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
   background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 42%),
-    var(--glass-surface-strong);
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 42%),
+    var(--surface);
   box-shadow: 0 24px 64px color-mix(in srgb, var(--text) 24%, transparent), inset 0 1px 0 var(--glass-border);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .pk-tool-settings .pk-tool-settings-head { border-bottom-color: var(--glass-line); }
 .pk-tool-settings .pk-dialog-title {
@@ -527,14 +529,22 @@ html[data-transparency="opaque"] :is(.pk-dialog-content.pk-tool-settings, .pk-di
   }
 }
 
-.mb-viewer {
+/* 大图预览覆盖通用对话框的宽度和内边距。 */
+.pk-dialog-overlay.mb-viewer-overlay { background: #090d17a8; }
+.pk-dialog-content.mb-viewer {
+  width: min(96vw, 1500px);
+  max-width: none;
+  height: calc(100dvh - 32px);
+  overflow: hidden;
+  padding: 0;
   border: 0;
   border-radius: var(--glass-dialog-radius);
   background: transparent;
   box-shadow: none;
 }
-.mb-viewer-title {
-  padding: 12px 16px;
+.mb-viewer .mb-viewer-title {
+  margin: 0;
+  padding: 10px 16px;
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
   color: var(--text-2);
@@ -546,7 +556,32 @@ html[data-transparency="opaque"] :is(.pk-dialog-content.pk-tool-settings, .pk-di
   -webkit-backdrop-filter: var(--glass-blur);
   border-radius: var(--glass-dialog-radius) var(--glass-dialog-radius) 0 0;
 }
-.mb-viewer-stage { background: #000; }
+#root .mb-app[data-fit="contain"] .mb-card-img { object-fit: contain; }
+.mb-viewer-stage { background: #10131a; }
+.mb-viewer-stage img { cursor: zoom-in; }
+.mb-viewer-stage[data-actual="true"] { display: grid; place-items: safe center; overflow: auto; }
+.mb-viewer-stage[data-actual="true"] img { max-width: none; max-height: none; cursor: zoom-out; }
+.mb-viewer-bar .mb-zoom[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--text); }
+@media (max-height: 440px) {
+  .pk-dialog-content.mb-viewer { height: calc(100dvh - 14px); }
+  .mb-viewer .mb-viewer-title { padding-block: 6px; }
+  #root .mb-app .mb-main > .pk-empty-state { justify-content: safe center; gap: 5px; pointer-events: auto; padding: 8px; }
+  #root .mb-app .mb-main > .pk-empty-state::before { content: none; }
+  #root .mb-app .mb-main .pk-empty-state > * { flex: none; }
+  #root .mb-app .mb-main .pk-empty-state p { width: 100%; margin: 0; padding-inline: 6px; }
+  #root .mb-app .mb-main .pk-empty-title { font-size: 16px; }
+  #root .mb-app .mb-empty-glyph { width: 36px; height: 36px; }
+  #root .mb-app .mb-main > .pk-empty-state > .pk-btn { margin-top: 6px; }
+  #root .mb-app .mb-side-body { max-height: none; }
+  #root .mb-app .mb-side { padding: 6px; gap: 2px; }
+}
+@media (max-height: 440px) and (max-width: 560px) {
+  #root .mb-app { flex-direction: row; gap: 6px; padding: 6px; }
+  #root .mb-app .mb-side { width: 132px; flex: none; }
+  #root .mb-app .mb-tree { flex-direction: column; flex-wrap: nowrap; }
+  #root .mb-app .mb-side-body { flex: 1; }
+  #root .mb-app .mb-toolbar { padding-inline: 8px; gap: 4px; }
+}
 .mb-viewer-placeholder {
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-semibold);
@@ -564,8 +599,8 @@ html[data-transparency="opaque"] :is(.pk-dialog-content.pk-tool-settings, .pk-di
   border-radius: 0 0 var(--glass-dialog-radius) var(--glass-dialog-radius);
 }
 .mb-viewer-position { font-size: var(--glass-text-sm); color: var(--text-2); }
-#root .mb-app .mb-viewer-bar .pk-btn,
-#root .mb-app .mb-viewer-bar .pk-iconbtn {
+.mb-viewer .mb-viewer-bar .pk-btn:not(.mb-zoom),
+.mb-viewer .mb-viewer-bar .pk-iconbtn {
   display: grid;
   place-items: center;
   width: 30px;
@@ -578,19 +613,19 @@ html[data-transparency="opaque"] :is(.pk-dialog-content.pk-tool-settings, .pk-di
   color: var(--text-2);
   box-shadow: none;
 }
-#root .mb-app .mb-viewer-bar .pk-btn:hover:not(:disabled),
-#root .mb-app .mb-viewer-bar .pk-iconbtn:hover:not(:disabled) {
+.mb-viewer .mb-viewer-bar .pk-btn:not(.mb-zoom):hover:not(:disabled),
+.mb-viewer .mb-viewer-bar .pk-iconbtn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
   border-color: transparent;
 }
-#root .mb-app .mb-viewer-bar .pk-iconbtn[data-tone="danger"] { color: var(--danger); }
-#root .mb-app .mb-viewer-bar .pk-iconbtn[data-tone="danger"]:hover:not(:disabled) {
+.mb-viewer .mb-viewer-bar .pk-iconbtn[data-tone="danger"] { color: var(--danger); }
+.mb-viewer .mb-viewer-bar .pk-iconbtn[data-tone="danger"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 11%, transparent);
   color: var(--danger);
 }
-#root .mb-app .mb-viewer-bar .pk-btn:active:not(:disabled),
-#root .mb-app .mb-viewer-bar .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
+.mb-viewer .mb-viewer-bar .pk-btn:not(.mb-zoom):active:not(:disabled),
+.mb-viewer .mb-viewer-bar .pk-iconbtn:active:not(:disabled) { transform: scale(0.94); }
 
 /* ── 窄窗 ─────────────────────────────────────────────────── */
 
@@ -645,4 +680,46 @@ html[data-transparency="opaque"] :is(.mb-side, .mb-main, .mb-card, .mb-card-play
 html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 @media (forced-colors: active) {
   .mb-tree-row.is-current, .mb-card.is-selected { outline: 1px solid Highlight; }
+}
+
+/* 默认胶片浏览。目录是按需展开的工具，不占用预览宽度。 */
+#root .mb-app { position: relative; display: flex; flex-direction: column; gap: 0; padding: 0; }
+#root .mb-app .mb-main { width: 100%; flex: 1; border: 0; border-radius: 0; }
+#root .mb-app .mb-side[hidden] { display: none; }
+#root .mb-app .mb-side:not([hidden]) {
+  position: absolute;
+  z-index: 10;
+  inset: 50px auto 8px 8px;
+  width: clamp(230px, 28vw, 360px);
+  padding: 10px;
+  background: var(--surface);
+}
+#root .mb-app .mb-side-head { padding-right: 54px; }
+#root .mb-folders-close { position: absolute; right: 7px; top: 13px; }
+#root .mb-toolbar { gap: 8px; padding-inline: 14px; }
+#root .mb-toolbar .pk-btn { height: 30px; padding-inline: 8px; white-space: nowrap; }
+#root .mb-toolbar .pk-btn[aria-pressed="true"] { background: var(--glass-row-selected); color: var(--glass-accent-ink); }
+#root .mb-film { position: relative; flex: 1 1 0; min-height: 0; background: #10141c; color: white; }
+#root .mb-film-open { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: none; color: inherit; padding: 0; cursor: zoom-in; }
+#root .mb-film-open img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#root .mb-film-caption { position: absolute; inset: auto 0 0; display: flex; gap: 12px; align-items: center; padding: 36px 20px 12px; background: linear-gradient(transparent,#080b12a6); font-size: 13px; pointer-events: none; }
+#root .mb-film-caption strong { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#root .mb-film-caption span { font-variant-numeric: tabular-nums; }
+#root .mb-film-prev, #root .mb-film-next, #root .mb-film-play { position: absolute; top: 50%; translate: 0 -50%; width: 38px; height: 38px; display: grid; place-items: center; color: white; border: 1px solid #ffffff38; background: #121b2ac9; border-radius: 50%; padding: 0; cursor: pointer; }
+#root .mb-film-prev { left: 16px; }
+#root .mb-film-next { right: 16px; }
+#root .mb-film-play { left: 50%; translate: -50% -50%; }
+#root .mb-film button:is(.mb-film-prev,.mb-film-next):hover { background: #36445a; }
+#root .mb-app[data-filmstrip="true"] .mb-grid { display: flex; flex: none; justify-content: safe center; align-items: center; overflow: auto hidden; gap: 7px; padding: 10px 12px; background: #191f2b; scrollbar-width: thin; }
+#root .mb-app[data-filmstrip="true"] .mb-card { width: clamp(82px, 15vh, 138px); flex: none; padding: 3px; background: transparent; border: 2px solid transparent; box-shadow: none; border-radius: 9px; }
+#root .mb-app[data-filmstrip="true"] .mb-card.is-previewed { border-color: #fff; }
+#root .mb-app[data-filmstrip="true"] .mb-card.is-selected { background: var(--accent); }
+#root .mb-app[data-filmstrip="true"] .mb-card-frame { aspect-ratio: 1.6; border-radius: 5px; }
+#root .mb-app[data-filmstrip="true"] .mb-card-info { display: none; }
+@media (max-width: 600px), (max-height: 440px) {
+  #root .mb-toolbar { padding: 5px 8px; gap: 4px; }
+  #root .mb-toolbar .pk-btn { padding-inline: 6px; }
+  #root .mb-film-caption { padding: 16px 10px 6px; font-size: 11px; }
+  #root .mb-app[data-filmstrip="true"] .mb-grid { padding: 5px 8px; gap: 4px; }
+  #root .mb-app[data-filmstrip="true"] .mb-card { width: 74px; padding: 2px; }
 }

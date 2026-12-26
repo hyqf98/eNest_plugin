@@ -14,22 +14,32 @@ interface EntryRecord {
   rootId: string
   relativePath: string
   kind: 'file' | 'directory'
+  identity?: string
 }
 
-const MAX_ENTRIES = 60_000
+const MAX_ENTRIES = 150_000
 const entries = new Map<string, EntryRecord>()
 
-function issue(rootId: string, relativePath: string, kind: 'file' | 'directory'): string {
+const references = new Map<string, string>()
+
+function issue(rootId: string, relativePath: string, kind: 'file' | 'directory', identity?: string): string {
+  const key = JSON.stringify([rootId, relativePath, kind, identity])
+  const existing = references.get(key)
+  if (existing) return existing
   if (entries.size >= MAX_ENTRIES) {
     // Map 保持插入顺序：删掉最早签发的一批，给新条目腾位置
     let dropped = 0
     for (const key of entries.keys()) {
+      const entry = entries.get(key)!
+      if (entry.kind === 'directory') continue
+      references.delete(JSON.stringify([entry.rootId, entry.relativePath, entry.kind, entry.identity]))
       entries.delete(key)
       if (++dropped >= 2_000) break
     }
   }
   const entryId = randomUUID()
-  entries.set(entryId, { rootId, relativePath, kind })
+  entries.set(entryId, { rootId, relativePath, kind, identity })
+  references.set(key, entryId)
   return entryId
 }
 
@@ -38,8 +48,8 @@ export function issueDirectory(rootId: string, relativePath: string): string {
   return issue(rootId, relativePath, 'directory')
 }
 
-export function issueFile(rootId: string, relativePath: string): string {
-  return issue(rootId, relativePath, 'file')
+export function issueFile(rootId: string, relativePath: string, identity: string): string {
+  return issue(rootId, relativePath, 'file', identity)
 }
 
 function lookup(entryId: string): EntryRecord {
@@ -54,6 +64,8 @@ export function pathOf(entryId: string, expected?: 'file' | 'directory'): string
   if (expected && record.kind !== expected) throw new Error(expected === 'directory' ? '目标不是文件夹' : '目标不是文件')
   return resolveInRoot(record.rootId, record.relativePath)
 }
+
+export function identityOf(entryId: string): string | undefined { return lookup(entryId).identity }
 
 export function rootIdOf(entryId: string): string {
   return lookup(entryId).rootId
