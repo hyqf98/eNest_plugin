@@ -4,7 +4,7 @@
  * SshWorkbenchBridge 是 app 层对 workbench 层暴露的唯一窗口（~40 个成员），
  * workbench/index.js 在 ssh-workbench-ready 后消费它。改成员名等于改跨层契约。
  */
-import { mountPaper, watchPaperChanges } from '../paper-theme.js'
+import { applyWorkbenchPaper } from '@enest/plugin-kit/paper-settings'
 import { sshIndexedView, sshLaunchIndex, savedProfileId } from '../launch-index.js'
 import { decodeTerminalData } from '../terminalData.js'
 import {
@@ -398,8 +398,7 @@ export async function boot() {
     toast('加载失败：' + err(e), 'error')
     throw e
   }
-  mountPaper(() => store.state.ui.paper)
-  watchPaperChanges(() => store.state.ui.paper)
+  applyWorkbenchPaper(store.state.ui.paper)
 
   // MCP 工具面：profiles 已加载即注册（不等页面可见——MCP 冷启动页面是隐藏的）。
   // mcp.js 把 registerSshMcp 挂到 window；宿主不支持 MCP 或握手失败时静默降级为纯 UI 插件。

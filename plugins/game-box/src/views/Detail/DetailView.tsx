@@ -198,7 +198,7 @@ export function DetailView({ itemId }: { itemId: string }) {
               ) : null}
 
               {/* 状态区与资源列表并入卡片：未下载 / 下载中（进度条）/ 已安装的状态都在这里 */}
-              <StatePanel detail={detail} task={task} onDownload={() => openDialog()} manual={isManualSource} />
+              <StatePanel detail={detail} task={task} onDownload={!isManualSource && readyPackages.length ? () => openDialog() : undefined} />
 
               {isManualSource ? (
                 <div className="gh-pkg">
@@ -211,7 +211,7 @@ export function DetailView({ itemId }: { itemId: string }) {
                 // 有资源就逐行列出：打包中 / 文件夹 / 可下载都由列表表达，每个可下载的行尾带下载按钮
                 <PackageList detail={detail} onDownload={openDialog} downloadBusy="" />
               ) : (
-                <Empty title="暂无可下载的资源" body="这个条目下暂时没有可用的下载资源" className="gh-pkg-empty-state" />
+                <Empty title="暂无可下载的资源" className="gh-pkg-empty-state" />
               )}
             </section>
           </aside>

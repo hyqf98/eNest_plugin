@@ -1,17 +1,11 @@
 /* 备忘录样式：token 直读 + .pk-btn 统一控件层；本文件只保留页面结构样式。 */
 :root {
-  --line: var(--border, #e4e1db);
-  --paper: var(--surface, #fffdfa);
-  --paper-2: var(--surface-2, #f1ede7);
-  --wash: var(--paper-2);
   --muted: var(--text-2, #81796f);
   --ink: var(--text, #35332f);
   --warm: var(--accent, #a16b3c);
   --warm-soft: color-mix(in srgb, var(--warm) 10%, transparent);
   --shadow-1: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
   --shadow-2: 0 6px 22px color-mix(in srgb, var(--ink) 9%, transparent);
-  --chrome-blur: saturate(150%) blur(16px);
-  --chrome-bg: color-mix(in srgb, var(--paper) 74%, transparent);
   --speed: 130ms;
 }
 :root[data-anim='low'] {
@@ -29,7 +23,7 @@ input,
 textarea,
 select {
   color: inherit;
-  background: var(--paper);
+  background: var(--pk-glass-field);
   border: 1px solid var(--line);
   border-radius: calc(var(--pk-radius, 8px) - 2px);
   padding: 5px 8px;
@@ -56,9 +50,6 @@ select:focus-visible { border-color: var(--warm); box-shadow: 0 0 0 3px color-mi
   min-width: 0;
   flex-direction: column;
   border-right: 1px solid var(--line);
-  background: var(--chrome-bg);
-  backdrop-filter: var(--chrome-blur);
-  -webkit-backdrop-filter: var(--chrome-blur);
 }
 .library .library-head {
   padding: 8px 12px 8px 50px;
@@ -78,16 +69,6 @@ h1 {
 }
 
 /* 主行动：新建 */
-.pk-btn.new {
-  color: var(--warm);
-  background: var(--warm-soft);
-  border-color: color-mix(in srgb, var(--warm) 45%, transparent);
-  font-weight: 600;
-}
-.pk-btn.new:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--warm) 16%, transparent);
-  border-color: var(--warm);
-}
 
 .search-wrap { flex: 1 1 76px; min-width: 0; }
 .search-wrap input {
@@ -179,7 +160,7 @@ h1 {
   font-size: 10px;
   line-height: 1.2;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--pk-glass-popover);
   border-radius: 6px;
   padding: 0 2px;
 }
@@ -235,7 +216,6 @@ h1 {
     border-color var(--speed) ease, box-shadow var(--speed) ease;
 }
 .note-row.selected {
-  background: var(--paper);
   border-color: var(--line);
   box-shadow: var(--shadow-1);
 }
@@ -298,7 +278,6 @@ h1 {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
   overflow: auto;
 }
 .editor-top {
@@ -310,9 +289,6 @@ h1 {
   align-items: center;
   gap: 6px;
   border-bottom: 1px solid var(--line);
-  background: var(--chrome-bg);
-  backdrop-filter: var(--chrome-blur);
-  -webkit-backdrop-filter: var(--chrome-blur);
 }
 .editor-top > button { flex: none; }
 .editor-top .spacer { flex: 1; }
@@ -405,7 +381,6 @@ h1 {
 }
 #preview > :first-child { margin-top: 0; }
 #preview pre {
-  background: var(--paper-2);
   padding: 12px;
   overflow: auto;
   border-radius: 8px;
@@ -436,7 +411,6 @@ h1 {
 }
 .app.grid-layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .grid .note-row {
-  background: var(--paper);
   border-color: var(--line);
   min-height: 130px;
   box-shadow: var(--shadow-1);
@@ -455,15 +429,6 @@ h1 {
 }
 .quick-composer .pk-input { flex: 1 1 0; }
 .quick-composer .pk-btn { flex: none; }
-
-@media (prefers-reduced-transparency: reduce) {
-  .library,
-  .editor-top {
-    background: var(--paper);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
 
 /* —— quick 模式 —— */
 [data-mode='quick'] .app { grid-template-columns: 1fr; }
@@ -541,7 +506,6 @@ h1 {
   width: min(310px, calc(100% - 40px));
   z-index: 8;
   border-right: 1px solid var(--line);
-  background: var(--paper);
   box-shadow: var(--shadow-2);
 }
 .app[data-compact='true'] { grid-template-columns: minmax(0, 1fr); }

@@ -35,7 +35,7 @@ function TodayCard() {
 function CountdownCard() {
   const today = todayKey()
   const list = upcomingHolidays(today, 2)
-  if (list.length === 0) return <div className="wg-empty pk-muted">近期没有法定假期</div>
+  if (list.length === 0) return <div className="pk-empty-state">近期没有法定假期</div>
   const [next, after] = list
   return (
     <>

@@ -1,10 +1,10 @@
 /* tvbox 影视仓 —— 宽窗左侧导航，窄窗顶部导航 */
 
 #root:has(> .tb-app) { height: 100%; }
-.tb-app { display: flex; width: 100%; height: 100%; min-height: 0; background: var(--bg, #f6f6f4); color: var(--text, #1d2126); }
+.tb-app { display: flex; width: 100%; height: 100%; min-height: 0; color: var(--text, #1d2126); }
 
 .tb-rail { flex: 0 0 76px; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; }
-.tb-rail-inner { display: flex; flex: none; flex-direction: column; gap: 3px; margin: 0 7px; padding: 5px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--border, #d8d5cf); }
+.tb-rail-inner { display: flex; flex: none; flex-direction: column; gap: 3px; margin: 0 7px; padding: 5px; border-radius: 12px; border: 1px solid var(--border, #d8d5cf); }
 /* 导航项：图标在上、文字在下。图标来自 kit 共享图标表（SVG，随 currentColor 变色）。 */
 .tb-rail-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-block-size: 46px; padding: 5px 4px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2, #747c88); font-size: 11px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .tb-rail-btn:hover { background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
@@ -25,7 +25,7 @@
 
 @media (max-width: 640px), (max-height: 390px) {
   .tb-app:not(.tb-app-floating) { flex-direction: column; }
-  .tb-rail { flex-basis: auto; overflow: visible; background: var(--surface, #fff); border-bottom: 1px solid var(--border, #d8d5cf); }
+  .tb-rail { flex-basis: auto; overflow: visible; border-bottom: 1px solid var(--border, #d8d5cf); }
   .tb-rail-inner { flex-direction: row; align-items: center; flex-wrap: wrap; margin: 0; padding: 4px 10px; border: 0; border-radius: 0; }
   /* 横排时图标与文字回到一行，省高度 */
   .tb-rail-btn { flex-direction: row; gap: 5px; min-block-size: 32px; padding: 4px 9px; }
@@ -40,7 +40,7 @@
 
 /* —— 顶行工具条（站点选择 + 搜索框） —— */
 .tb-topbar { display: flex; align-items: center; gap: 10px; padding: 2px 0 14px; flex-wrap: wrap; }
-.tb-searchbox { position: relative; flex: 1 1 220px; max-width: 420px; min-width: 160px; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border, #d8d5cf); border-radius: 999px; background: var(--surface, #fff); transition: border-color .18s, box-shadow .18s; }
+.tb-searchbox { position: relative; flex: 1 1 220px; max-width: 420px; min-width: 160px; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border, #d8d5cf); border-radius: 999px; transition: border-color .18s, box-shadow .18s; }
 .tb-searchbox:focus-within { border-color: var(--accent, #bd542b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #bd542b) 14%, transparent); }
 .tb-searchbox input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 12.5px; color: var(--text, #1d2126); }
 .tb-searchbox input:focus-visible { outline: none; }
@@ -48,13 +48,13 @@
 .tb-searchbox-icon { color: var(--text-3, #9aa1ab); font-size: 14px; flex: none; }
 .tb-searchbox-clear { border: 0; background: none; padding: 0 2px; color: var(--text-3, #9aa1ab); font-size: 14px; cursor: pointer; }
 .tb-searchbox-clear:hover { color: var(--text, #1d2126); }
-.tb-site-select { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border, #d8d5cf); background: var(--surface, #fff); color: var(--text, #1d2126); font-size: 12.5px; cursor: pointer; max-width: 190px; }
+.tb-site-select { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border, #d8d5cf); background: var(--pk-glass-field); color: var(--text, #1d2126); font-size: 12.5px; cursor: pointer; max-width: 190px; }
 .tb-site-select:hover { border-color: var(--accent, #bd542b); color: var(--accent, #bd542b); }
 .tb-site-select .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tb-site-select .caret { font-size: 10px; color: var(--text-3, #9aa1ab); }
 
 /* 站点下拉弹层 */
-.tb-site-drop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: 300px; max-height: 380px; overflow: auto; padding: 6px; border: 1px solid var(--border, #d8d5cf); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 10px 32px color-mix(in srgb, var(--text) 12%, transparent); }
+.tb-site-drop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: 300px; max-height: 380px; overflow: auto; padding: 6px; border: 1px solid var(--pk-glass-edge); border-radius: 12px; background: var(--pk-glass-popover); box-shadow: var(--pk-glass-shadow); backdrop-filter: var(--pk-glass-blur); }
 .tb-site-drop-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px; font-size: 11px; color: var(--text-3, #9aa1ab); }
 .tb-site-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 12.5px; color: var(--text, #1d2126); }
 .tb-site-item:hover { background: var(--bg, #f6f7f9); }
@@ -76,7 +76,7 @@
 .tb-card:hover .tb-card-poster img { transform: scale(1.04); }
 .tb-card-poster img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 240ms ease; }
 .tb-card-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-3, #9aa1ab); font-size: 22px; font-weight: 700; }
-.tb-card-remark { position: absolute; right: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 7px; border-radius: 6px; background: rgb(0 0 0 / .58); color: #fff; font-size: 11px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(4px); }
+.tb-card-remark { position: absolute; right: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 7px; border-radius: 6px; background: rgb(0 0 0 / .58); color: #fff; font-size: 11px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-card-info { padding: 9px 10px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tb-card-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-card-sub { font-size: 11.5px; color: var(--text-2, #747c88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -190,7 +190,7 @@
 /* ============ 直播页 ============ */
 .tb-live { display: flex; height: 100%; gap: 0; }
 .tb-live-video { flex: 1; min-width: 0; position: relative; background: #000; }
-.tb-live-sidebar { width: 320px; flex: none; display: flex; border-left: 1px solid var(--border, #d8d5cf); background: var(--surface, #fff); }
+.tb-live-sidebar { width: 320px; flex: none; display: flex; border-left: 1px solid var(--border, #d8d5cf); }
 .tb-live-groups { width: 110px; flex: none; overflow: auto; border-right: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding-top: 6px; }
 .tb-live-group-item { padding: 10px 10px; font-size: 12.5px; cursor: pointer; color: var(--text-2, #747c88); border-left: 2px solid transparent; }
 .tb-live-group-item:hover { background: var(--surface-2, #eceae6); }
@@ -199,12 +199,12 @@
 .tb-live-channel { padding: 9px 12px; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 8px; margin: 2px 6px; }
 .tb-live-channel:hover { background: var(--surface-2, #eceae6); }
 .tb-live-channel.is-playing { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent, #bd542b); font-weight: 600; }
-.tb-live-search { margin: 4px 8px 8px; width: calc(100% - 16px); height: 28px; padding: 0 10px; border: 1px solid var(--border, #d8d5cf); border-radius: 999px; background: var(--surface, #fff); font-size: 12px; color: var(--text); outline: none; }
+.tb-live-search { margin: 4px 8px 8px; width: calc(100% - 16px); height: 28px; padding: 0 10px; border: 1px solid var(--border, #d8d5cf); border-radius: 999px; font-size: 12px; color: var(--text); outline: none; }
 .tb-live-search:focus { border-color: var(--accent, #bd542b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* ============ 配置页 ============ */
 .tb-config-list { display: flex; flex-direction: column; gap: 8px; }
-.tb-config-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border, #d8d5cf); background: var(--surface, #fff); }
+.tb-config-item { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border, #d8d5cf); }
 .tb-config-item.is-current { border-color: var(--accent, #bd542b); }
 .tb-config-item .name { font-size: 13px; font-weight: 600; }
 .tb-config-item .url { font-size: 11.5px; color: var(--text-3, #9aa1ab); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
@@ -251,13 +251,13 @@
 .tb-type-chip { margin: 0; }
 
 /* 历史/收藏卡片悬浮移除钮 */
-.tb-card-remove { position: absolute; top: 6px; right: 6px; z-index: 3; width: 22px; height: 22px; border: none; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; font-size: 11px; line-height: 22px; text-align: center; cursor: pointer; backdrop-filter: blur(4px); }
+.tb-card-remove { position: absolute; top: 6px; right: 6px; z-index: 3; width: 22px; height: 22px; border: none; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; font-size: 11px; line-height: 22px; text-align: center; cursor: pointer; }
 .tb-card-remove:hover { background: var(--danger, #c33d3d); }
 
 /* ============ 搜索框下拉（历史 + 最佳匹配） ============ */
 .tb-searchbox { position: relative; }
 .tb-searchbox-hint { font-size: 11px; color: var(--text-3, #9aa1ab); flex: none; }
-.tb-searchbox-drop { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60; max-height: 420px; overflow: auto; padding: 6px; border: 1px solid var(--border, #d8d5cf); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 12px 36px color-mix(in srgb, var(--text) 14%, transparent); }
+.tb-searchbox-drop { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60; max-height: 420px; overflow: auto; padding: 6px; border: 1px solid var(--pk-glass-edge); border-radius: 12px; background: var(--pk-glass-popover); box-shadow: var(--pk-glass-shadow); backdrop-filter: var(--pk-glass-blur); }
 .tb-searchbox-drop-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px; font-size: 11px; color: var(--text-3, #9aa1ab); }
 .tb-searchbox-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 12.5px; color: var(--text, #1d2126); }
 .tb-searchbox-item:hover, .tb-searchbox-item.is-active { background: var(--bg, #f6f7f9); }

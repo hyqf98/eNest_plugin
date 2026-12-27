@@ -7,27 +7,18 @@
 .ch-browse-tabs { padding: 0 0 var(--glass-space-4); gap: var(--glass-space-2); }
 #root .ch-app .ch-seg {
   min-height: 30px;
-  padding: var(--glass-space-1) var(--glass-space-4);
-  border: 1px solid var(--glass-field-border);
+  padding: var(--glass-space-1) var(--glass-space-3);
+  border: 0;
   border-radius: var(--glass-radius-pill);
-  background: var(--glass-field-bg);
-  box-shadow: var(--glass-field-shadow);
+  background: transparent;
   color: var(--text-2);
-  font-size: var(--glass-text-sm);
+  font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
   cursor: pointer;
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
+  transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
-#root .ch-app .ch-seg:hover { color: var(--text); border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
-#root .ch-app .ch-seg.pk-active {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
-    var(--glass-row-selected);
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 10%, transparent);
-  font-weight: var(--glass-weight-semibold);
-}
+#root .ch-app .ch-seg:hover { color: var(--text); background: var(--pk-action-hover); }
+#root .ch-app .ch-seg.pk-active { color: var(--glass-accent-ink); background: var(--glass-row-selected); font-weight: var(--glass-weight-semibold); }
 #root .ch-app .ch-seg:active:not(:disabled) { transform: scale(0.96); }
 .ch-filterbar { padding: 0 0 var(--glass-space-4); margin: 0 0 var(--glass-space-4); border-bottom-color: var(--glass-line); }
 .ch-filter-sources { padding-bottom: var(--glass-space-2); border-bottom: 0; }
@@ -76,12 +67,9 @@
   padding: var(--glass-space-1);
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius-md);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 46%),
-    var(--glass-surface-strong);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 .ch-searchbox-drop-head { padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1); font-size: var(--glass-text-sm); }
 .ch-searchbox-item {
@@ -125,15 +113,8 @@
   padding: 6px;
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius-md);
-  background:
-    linear-gradient(155deg, color-mix(in srgb, #ffffff 46%, transparent), transparent 56%),
-    color-mix(in srgb, var(--surface) 52%, transparent);
-  box-shadow:
-    0 6px 18px color-mix(in srgb, var(--text) 7%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 82%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, #000000 5%, transparent);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+  background: var(--pk-glass-inset);
+  box-shadow: none;
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 220ms cubic-bezier(.2, .8, .25, 1);
 }
 #root .ch-app .ch-card-wrap .ch-card:hover {
@@ -173,8 +154,6 @@
   background: color-mix(in srgb, #000000 52%, transparent);
   color: #ffffff;
   line-height: 0;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .ch-fav-glyph { display: grid; place-items: center; line-height: 0; }
 .ch-fav-glyph svg { width: 13px; height: 13px; }
@@ -191,8 +170,6 @@
   border: 1px solid color-mix(in srgb, #ffffff 30%, transparent);
   border-radius: var(--glass-radius-xs);
   background: color-mix(in srgb, #000000 58%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   color: #ffd775;
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-bold);
@@ -227,8 +204,6 @@
   background: color-mix(in srgb, #000000 52%, transparent);
   color: #ffffff;
   line-height: 0;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .ch-mine-remove svg { width: 11px; height: 11px; }
 .ch-hist-continue {
@@ -244,8 +219,6 @@
   color: #ffffff;
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-semibold);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .ch-continue-glyph { display: grid; place-items: center; line-height: 0; }
 .ch-continue-glyph svg { width: 10px; height: 10px; }
@@ -259,6 +232,4 @@
   color: #ffffff;
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-medium);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }

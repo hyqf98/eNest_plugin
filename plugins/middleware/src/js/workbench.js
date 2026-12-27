@@ -11,7 +11,7 @@ import store from './store.js'
 import { closeContextMenu, emptyState } from './components.js'
 import { renderAll, closeTaskTab, disposePanels, openSettings, watchTabsOverflow } from './tabs.js'
 import { applyTreeWidth, initializeNavigation, closeNavigation, disposeNavigation, focusConnectionNavigation } from './tree.js'
-import { mountPaper, watchPaperChanges, applyPaper, normalizePaper } from './paper-theme.js'
+import { applyWorkbenchPaper } from '@enest/plugin-kit/paper-settings'
 import { refreshDrivers } from './extensions.js'
 import { applyMode, currentMode } from './mode.js'
 import { createMiddlewareAssistant, togglePanel, disposeAssistant } from './ai/index.mjs'
@@ -72,13 +72,10 @@ async function boot() {
   if (booted) return
   booted = true
 
-  mountPaper(() => store.ui.paper)
-  await api.applyTheme()
   applyMode(await api.mode())
   await refreshDrivers().catch(() => {})
   await store.load()
-  applyPaper(normalizePaper(store.ui.paper))
-  watchPaperChanges(() => store.ui.paper)
+  applyWorkbenchPaper(store.ui.paper)
   // Runtime sessions are opened per surface and per connection.
   initializeNavigation(currentMode())
   document.addEventListener('mw-drivers-changed', renderAll)

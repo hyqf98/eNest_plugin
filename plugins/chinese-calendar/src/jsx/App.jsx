@@ -155,7 +155,6 @@ export function App({ isForeground }) {
     <div className="cal" data-mode={mode} data-surface={mode}>
       <header className="cal-header">
         <div className="cal-title">
-          <span className="cal-seal" aria-hidden="true">历</span>
           <button type="button" className="cal-year" aria-label="选择年份" aria-expanded={picker === 'year'}
             onClick={event => { setPickerAnchor(event.currentTarget); setPicker(picker === 'year' ? null : 'year') }}>
             {cursor.y}<span className="cal-unit">年</span>
@@ -199,7 +198,7 @@ export function App({ isForeground }) {
               const cell = hovered ?? selectedCell ?? cells[20]
               return cell?.info
                 ? <DayHoverCard cell={cell} anchor={null} docked maxItems={8} />
-                : <div className="dock-empty">把鼠标移到日期上<br />查看当日黄历</div>
+                : <div className="pk-empty-state">将鼠标移到日期上查看当日黄历</div>
             })()}
           </aside>
         )}

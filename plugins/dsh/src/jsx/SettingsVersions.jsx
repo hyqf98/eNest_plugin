@@ -88,7 +88,7 @@ export function SettingsVersions({ state, controller }) {
                       {(version.path || version.installedAt) && <p className="dsh-settings-version-path">{version.path || formatTime(version.installedAt)}</p>}
                       <div className="dsh-settings-actions">
                         {!version.active && <Button disabled={blocked} onClick={() => activate(version)}>{source === 'bundled' ? '回退到内置版' : '切换到此版本'}</Button>}
-                        {source === 'data' && !version.active && <Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked} onClick={() => remove(version)}>移除</Button>}
+                        {source === 'data' && !version.active && <Button variant="danger" disabled={blocked} onClick={() => remove(version)}>移除</Button>}
                         {version.active && <span className="dsh-settings-help">运行设置与会话独立于内核安装。</span>}
                       </div>
                     </article>

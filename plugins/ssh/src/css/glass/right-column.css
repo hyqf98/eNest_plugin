@@ -16,7 +16,9 @@
 }
 .app[data-workbench][data-right-overlay="true"] > .wb-right {
   inset: 8px 8px 8px auto;
-  box-shadow: 0 6px 24px rgb(12 28 55 / 16%);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--ssh-overlay-shadow);
 }
 .app[data-workbench][data-view=resources] .wb-right > :is(.wb-files, .wb-resume-files),
 .app[data-workbench][data-view=resources] .wb-right .wb-dock-resize { display: none; }
@@ -431,9 +433,9 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.app[data-workbench] .wb-file-row:hover { background: var(--ssh-hover-tint); }
+.app[data-workbench] .wb-file-row:hover { background: var(--ssh-row-hover); }
 .app[data-workbench] .wb-file-row.selected {
-  background: var(--ssh-selected-tint);
+  background: var(--ssh-row-selected);
   color: var(--text);
   box-shadow: inset 2px 0 var(--ssh-accent);
 }
@@ -512,13 +514,12 @@
 .app[data-workbench] .wb-tool-toolbar .wb-field { min-height: 30px; }
 .app[data-workbench] .wb-tool-toolbar .wb-field input { min-height: 24px; }
 .app[data-workbench] .wb-data-table th {
-  background: var(--ssh-glass-2);
   color: var(--text-2);
   font-size: 11px;
   font-weight: var(--ssh-weight-semibold);
 }
 .app[data-workbench] .wb-data-table :is(td, th) { border-bottom-color: var(--ssh-line); }
-.app[data-workbench] .wb-data-table tr:hover td { background: var(--ssh-hover-tint); }
+.app[data-workbench] .wb-data-table tr:hover td { background: var(--ssh-row-hover); }
 
 /* 聚合操作留在行尾，表格列按右栏宽度截断，完整内容可悬停查看。 */
 .app[data-workbench] .wb-dock:is([data-active-tool=processes], [data-active-tool=services], [data-active-tool=docker], [data-active-tool=ports]) .wb-data-table {

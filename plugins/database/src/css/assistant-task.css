@@ -1,6 +1,6 @@
 /*
  * assistant-task.css — 完整窗口中的助手主区。
- * 左侧会话列使用宿主玻璃表面；右侧对话保持清晰底面，只给输入区叠玻璃材质。
+ * 会话列可移到工作台侧栏，两个挂载位置沿用同一配色。
  */
 
 .wb-page:has(> .db-assistant-task) {
@@ -8,36 +8,16 @@
   overflow: hidden;
 }
 
+.assistant-sessions-shell,
 .db-assistant-task {
-  --dbai-bg: transparent;
-  --dbai-bg-2: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
-  --dbai-bg-3: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
-  --dbai-border: var(--db-line, color-mix(in srgb, var(--text, #101521) 10%, transparent));
-  --dbai-border-strong: var(--db-line-strong, color-mix(in srgb, var(--text, #101521) 18%, transparent));
-  --dbai-text: var(--text, #101521);
-  --dbai-text-2: var(--text-2, #586276);
-  --dbai-text-3: var(--text-3, #7c8698);
-  --dbai-brand: var(--db-accent, var(--accent, #006fe6));
-  --dbai-brand-hover: color-mix(in srgb, var(--dbai-brand) 84%, var(--text, #101521));
-  --dbai-brand-soft: color-mix(in srgb, var(--dbai-brand) 11%, transparent);
-  --dbai-on-brand: var(--accent-contrast, #ffffff);
-  --dbai-bubble: color-mix(in srgb, var(--dbai-brand) 9%, var(--surface, #ffffff));
-  --dbai-composer-bg: color-mix(in srgb, var(--surface, #ffffff) 68%, transparent);
-  --dbai-code-bg: color-mix(in srgb, var(--surface, #ffffff) 76%, transparent);
-  --dbai-hover: color-mix(in srgb, var(--text, #101521) 5%, transparent);
-  --dbai-active: color-mix(in srgb, var(--text, #101521) 9%, transparent);
-  --dbai-ok: var(--ok, #137f4b);
-  --dbai-danger: var(--danger, #c62d43);
-  --dbai-warn: var(--warn, #a65800);
-  --dbai-warn-bg: color-mix(in srgb, var(--warn, #a65800) 11%, transparent);
-  --dbai-warn-border: color-mix(in srgb, var(--warn, #a65800) 34%, transparent);
-  --dbai-menu: var(--surface, #ffffff);
-  --dbai-shadow: var(--db-glass-soft, 0 14px 36px color-mix(in srgb, var(--text, #101521) 12%, transparent));
-  --assistant-line: var(--db-line, color-mix(in srgb, var(--text, #101521) 10%, transparent));
-  --assistant-glass: var(--db-glass-1, color-mix(in srgb, var(--surface, #ffffff) 58%, transparent));
-  --assistant-glass-border: var(--db-glass-border, color-mix(in srgb, var(--surface, #ffffff) 86%, transparent));
-  --assistant-content: var(--db-content-bg, color-mix(in srgb, var(--surface, #ffffff) 94%, var(--bg, #f5f7fb)));
+  --dbai-border: var(--db-line);
+  --dbai-border-strong: var(--db-line-strong);
+  --dbai-composer-bg: var(--db-field-bg);
+  --assistant-line: var(--db-line);
+  --assistant-glass-border: var(--db-glass-border);
+}
 
+.db-assistant-task {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -78,13 +58,9 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--assistant-glass-border);
-  border-radius: 20px;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 32%, transparent), transparent 42%),
-    var(--assistant-glass);
-  box-shadow: var(--db-glass-shadow, 0 18px 44px color-mix(in srgb, var(--text, #101521) 13%, transparent));
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border-radius: var(--db-radius);
+  background: var(--wb-sidebar);
+  box-shadow: var(--wb-shadow);
 }
 
 .db-assistant-sessions-head {
@@ -173,7 +149,7 @@
   padding: 0 10px 0 31px;
   border: 1px solid var(--assistant-line);
   border-radius: 11px;
-  background: color-mix(in srgb, var(--surface, #ffffff) 48%, transparent);
+  background: var(--db-field-bg);
   color: var(--dbai-text);
   font-size: 12px;
   outline: none;
@@ -186,7 +162,7 @@
 
 .db-assistant-session-search input:focus {
   border-color: color-mix(in srgb, var(--dbai-brand) 58%, var(--assistant-line));
-  background: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
+  background: var(--db-field-bg-focus);
 }
 
 .db-assistant-sessions-status {
@@ -230,15 +206,13 @@
 }
 
 .db-assistant-session-row:hover {
-  background: color-mix(in srgb, var(--surface, #ffffff) 46%, transparent);
+  background: var(--db-row-hover);
 }
 
 .db-assistant-session-row.active {
   border-color: color-mix(in srgb, var(--dbai-brand) 22%, transparent);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--dbai-brand) 11%, transparent), transparent 72%),
-    color-mix(in srgb, var(--surface, #ffffff) 54%, transparent);
-  box-shadow: inset 3px 0 0 var(--dbai-brand), 0 4px 12px color-mix(in srgb, var(--dbai-brand) 8%, transparent);
+  background: var(--db-row-selected);
+  box-shadow: inset 3px 0 0 var(--dbai-brand);
 }
 
 .db-assistant-session-pick {
@@ -458,25 +432,6 @@
   min-height: 0;
   display: flex;
   overflow: hidden;
-  border: 1px solid var(--assistant-glass-border);
-  border-radius: 20px;
-  background: var(--assistant-content);
-  box-shadow: var(--db-glass-soft, 0 12px 32px color-mix(in srgb, var(--text, #101521) 9%, transparent));
-}
-
-.db-assistant-task .dbai-composer-card {
-  border-color: var(--assistant-glass-border);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 42%, transparent), transparent 46%),
-    var(--assistant-glass);
-  box-shadow: var(--db-glass-soft, 0 12px 32px color-mix(in srgb, var(--text, #101521) 9%, transparent));
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-}
-
-.db-assistant-task .dbai-composer-card:has(> .dbai-input:focus) {
-  border-color: color-mix(in srgb, var(--db-accent) 34%, var(--assistant-glass-border));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--db-accent) 9%, transparent), var(--db-glass-soft);
 }
 
 .db-assistant-task .dbai-composer-card > .dbai-input:focus-visible {
@@ -595,10 +550,9 @@
 }
 .dbai-main-panel .dbai-msg.user .dbai-context-badge.open > .dbai-context-detail-list {
   border-color: var(--assistant-glass-border);
-  background: color-mix(in srgb, var(--surface, #ffffff) 72%, transparent);
-  box-shadow: var(--db-glass-soft);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  background: var(--db-glass-strong);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 
 .dbai-main-panel .dbai-bubble {
@@ -637,20 +591,15 @@
   gap: 8px;
   padding-top: 8px;
   border: 1px solid var(--assistant-glass-border);
-  border-radius: 18px;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 38%, transparent), transparent 44%),
-    var(--dbai-composer-bg);
-  box-shadow: var(--db-glass-soft, 0 12px 34px color-mix(in srgb, var(--text, #101521) 12%, transparent));
-  backdrop-filter: blur(26px) saturate(175%);
-  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border-radius: var(--db-radius);
+  background: var(--dbai-composer-bg);
+  box-shadow: var(--db-field-shadow);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .dbai-main-panel .dbai-composer-card:has(> .dbai-input:focus) {
-  border-color: color-mix(in srgb, var(--dbai-brand) 56%, var(--assistant-glass-border));
-  box-shadow: 0 12px 34px color-mix(in srgb, var(--dbai-brand) 12%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 78%, transparent);
+  border-color: var(--wb-ring);
+  box-shadow: var(--db-field-ring);
 }
 
 .dbai-main-panel .dbai-input {
@@ -746,6 +695,12 @@
     transition: transform 220ms cubic-bezier(.2, .82, .25, 1), opacity 160ms ease;
   }
 
+  .db-assistant-sessions-host .db-assistant-sessions {
+    background: var(--db-glass-strong);
+    backdrop-filter: var(--pk-glass-blur);
+    box-shadow: var(--pk-glass-shadow);
+  }
+
   .db-assistant-task.sessions-open .db-assistant-sessions-host {
     transform: translateX(0);
     opacity: 1;
@@ -782,8 +737,6 @@
     display: block;
     border: 0;
     background: color-mix(in srgb, #06080d 36%, transparent);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
   }
 }
 
@@ -814,20 +767,7 @@ html[data-anim='low'] .dbai-context-chevron {
   transition: none;
 }
 
-html[data-transparency='opaque'] .dbai-context-badge > .dbai-context-detail-list,
-html[data-transparency='opaque'] .dbai-main-panel .dbai-context-details {
-  background: var(--surface, #ffffff);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-html[data-transparency='opaque'] .db-assistant-sessions,
-html[data-transparency='opaque'] .dbai-main-panel .dbai-composer-card {
-  background: var(--surface, #ffffff);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
+html[data-contrast='high'] .assistant-sessions-shell,
 html[data-contrast='high'] .db-assistant-task {
   --assistant-line: color-mix(in srgb, var(--text, #101521) 46%, transparent);
   --assistant-glass-border: color-mix(in srgb, var(--text, #101521) 44%, transparent);
@@ -858,16 +798,8 @@ html[data-anim='low'] .db-assistant-task *::after {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .db-assistant-sessions,
-  .dbai-main-panel .dbai-composer-card {
-    background: var(--surface, #ffffff);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
 @media (prefers-contrast: more) {
+  .assistant-sessions-shell,
   .db-assistant-task {
     --assistant-line: color-mix(in srgb, var(--text, #101521) 46%, transparent);
     --assistant-glass-border: color-mix(in srgb, var(--text, #101521) 44%, transparent);

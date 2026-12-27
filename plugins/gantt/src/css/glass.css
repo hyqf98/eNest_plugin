@@ -1,55 +1,4 @@
-/*
- * gantt的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-#root { padding: var(--glass-frame-inset); background: transparent; }
-
-/* 空态统一收成居中卡 */
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
-}
-
-
-/* 主区一张玻璃卡 */
-.gantt-app, .g-app, .app {
-  padding: var(--glass-space-4);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%), var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
+/* 甘特条、时间列与进度筛选沿用任务色板。 */
 
 /* 甘特条：圆角胶囊，圆角比行高小一半 */
 .g-bar { border-radius: var(--glass-radius-xs); overflow: hidden; }
@@ -69,14 +18,14 @@ html[data-scheme="dark"] body {
   border: 0;
   border-radius: 7px;
   color: var(--gt-text-2);
-  background: var(--gt-surface);
+  background: var(--glass-row-hover);
   font: inherit;
   cursor: pointer;
 }
 .gt-status-filter strong { color: var(--gt-accent); font-variant-numeric: tabular-nums; }
 .gt-status-filter[data-status=overdue] strong { color: var(--gt-c5); }
 .gt-app .gt-status-filter:is(:hover, [aria-pressed=true]) { background: var(--gt-accent-soft); color: var(--gt-accent); }
-.gt-app .gt-gran.is-active { color: var(--gt-accent); background: color-mix(in srgb, var(--gt-accent) 16%, var(--gt-surface)); border-color: transparent; }
+.gt-app .gt-gran.is-active { color: var(--gt-accent); background: var(--glass-row-selected); border-color: transparent; }
 @media (max-width: 760px), (max-height: 440px) {
   .gt-app > header { flex-wrap: nowrap; padding: 5px 8px; gap: 6px; }
   .gt-app .gt-plan-title { flex: 1; overflow: hidden; }

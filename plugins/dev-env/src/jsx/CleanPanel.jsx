@@ -58,7 +58,7 @@ export function CleanPanel({ selected, say, runTask }) {
           </div>
           <div className="muted clean-desc">{action.description}</div>
           <div className="clean-actions row-actions">
-            <Button variant="ghost" size="sm" onClick={() => void openPreview(action)}>预览</Button>
+            <Button size="sm" onClick={() => void openPreview(action)}>预览</Button>
             <Button variant={action.risk === 'cautious' ? 'danger' : 'primary'} size="sm" onClick={() => setConfirmAction(action)}>执行</Button>
           </div>
         </div>
@@ -70,7 +70,7 @@ export function CleanPanel({ selected, say, runTask }) {
           <DialogDescription>以下是将要执行/删除的内容（未真正执行）：</DialogDescription>
           <pre className="preview-pre">{preview?.lines === null ? '正在生成预览…' : (preview?.lines ?? []).join('\n')}</pre>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setPreview(null)}>关闭</Button>
+            <Button onClick={() => setPreview(null)}>关闭</Button>
             {preview?.action && <Button variant="primary" onClick={() => { const action = preview.action; setPreview(null); setConfirmAction(action) }}>去执行</Button>}
           </div>
         </DialogContent>
@@ -83,7 +83,7 @@ export function CleanPanel({ selected, say, runTask }) {
             即将执行「{confirmAction?.label}」。{confirmAction?.risk === 'cautious' ? '该项标记为谨慎：可能影响依赖此缓存的其他环境，首次使用时需重建缓存。' : '该项可安全重建。'}
           </DialogDescription>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setConfirmAction(null)}>取消</Button>
+            <Button onClick={() => setConfirmAction(null)}>取消</Button>
             <Button variant={confirmAction?.risk === 'cautious' ? 'danger' : 'primary'} onClick={() => void execute(confirmAction)}>执行</Button>
           </div>
         </DialogContent>

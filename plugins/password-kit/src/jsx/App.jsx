@@ -426,7 +426,7 @@ export function App() {
           </div>
           <div className="gen-actions" data-gen-only hidden={!genOnly}>
             <button className="pk-btn primary" id="generate" ref={generateButtonRef} disabled={generateDisabled} onClick={() => generate()}>生成</button>
-            <button id="generate-copy" className="pk-btn primary" disabled={generateDisabled} onClick={() => generate(true)}>生成并复制</button>
+            <button id="generate-copy" className="pk-btn" disabled={generateDisabled} onClick={() => generate(true)}>生成并复制</button>
           </div>
           <p id="error" role="alert">{errorText}</p>
         </aside>
@@ -452,6 +452,9 @@ export function App() {
             </div>
           </div>
           <div className="board-scroll">
+            {!report && !values.length && (kitRef.current?.mode === 'quick' || !historyEnabledRef.current || !history.length || !genOnly) && (
+              <p className="pk-empty-state" role="status">{genOnly ? '暂无生成结果' : '输入密码后查看强度'}</p>
+            )}
             <div id="inspect-report" className="report" hidden={!report}>
               {report && (
                 <>
@@ -472,7 +475,7 @@ export function App() {
             <div id="results" className="results">
               {values.map((v, i) => <SecretRow key={`${i}-${v}`} value={v} index={i} masked={masked} reveal={display(v, false)} onCopy={() => copy(v)} />)}
             </div>
-            <details id="history-details" className="recent" hidden={kind === 'inspect' || !historyEnabledRef.current}>
+            <details id="history-details" className="recent" hidden={!genOnly || !historyEnabledRef.current || !history.length}>
               <summary>
                 <span>生成历史</span><span id="history-count" className="muted">{history.length ? history.length + ' 条' : ''}</span>
                 <button id="clear-history" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"

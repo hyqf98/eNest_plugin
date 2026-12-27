@@ -25,13 +25,6 @@
 .ch-sort-glyph { display: inline-grid; place-items: center; margin-left: 3px; vertical-align: -1px; line-height: 0; }
 .ch-sort-glyph svg { width: 11px; height: 11px; }
 
-.ch-chapters {
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
-  padding: var(--glass-space-4);
-}
 .ch-chapters-head { margin-bottom: var(--glass-space-2); }
 .ch-chapter-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px; }
 .ch-chapter {
@@ -52,14 +45,7 @@
 /* ── 数据源页 ─────────────────────────────────────────────── */
 
 .ch-sources { gap: var(--glass-space-4); max-width: 760px; }
-.ch-src-card {
-  padding: var(--glass-space-4) var(--glass-space-5);
-  gap: var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
-}
+.ch-src-card { gap: var(--glass-space-3); }
 .ch-src-card h3 { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
 .ch-src-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
 .ch-src-meta, .ch-note, .ch-src-count, .ch-timeline-count { font-size: var(--glass-text-sm); }
@@ -85,13 +71,6 @@
   padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-5);
   overflow: auto;
 }
-.ch-set-group {
-  padding: var(--glass-space-2) var(--glass-space-4);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 52%, transparent);
-}
 .ch-set-group h3 { margin: var(--glass-space-2) 0 0; font-size: var(--glass-text-sm); font-weight: var(--glass-weight-semibold); color: var(--text-2); }
 .ch-set-row { padding: var(--glass-space-2) 0; gap: var(--glass-space-2) var(--glass-space-3); }
 .ch-set-row + .ch-set-row { border-top-color: var(--glass-line); }
@@ -104,12 +83,9 @@
 
 .ch-dock {
   border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 46%),
-    color-mix(in srgb, var(--surface) 72%, transparent);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 .ch-dock-left { border-radius: 0 var(--glass-radius) var(--glass-radius) 0; }
 .ch-dock-right { border-radius: var(--glass-radius) 0 0 var(--glass-radius); }
@@ -146,11 +122,10 @@
   padding: 5px 14px;
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius-pill);
-  background: var(--glass-surface-strong);
+  background: var(--pk-glass-popover);
   box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
   font-size: var(--glass-text-sm);
+  color: var(--text);
 }
 .ch-reader-pageno-ep { color: var(--text-2); }
 .ch-cover-viewer img { border-radius: var(--glass-radius); }
@@ -178,4 +153,3 @@
 .ch-error { border-radius: var(--glass-radius-sm); font-size: var(--glass-text-base); }
 .ch-agg-status, .ch-agg-failed { font-size: var(--glass-text-sm); color: var(--text-2); }
 .ch-empty { font-size: var(--glass-text-base); color: var(--text-2); }
-

@@ -631,7 +631,7 @@ export function App() {
         {[formatWhen(file.mtimeMs), formatSize(file.size, file.isDirectory)].filter(Boolean).join(' · ')}
       </span>
       <span className="pk-row-actions row-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm" onClick={() => void openTarget(file.path, true)}>打开</button>
+        <button type="button" className="pk-btn pk-btn-sm" onClick={() => void openTarget(file.path, true)}>打开</button>
       </span>
     </div>
   )
@@ -688,7 +688,6 @@ export function App() {
     <main className="app" data-search-stage={mode === 'shell' && !hasQuery ? 'start' : 'results'}
       data-preview={mode === 'shell' && hasQuery && !showIdle && Boolean(selectedPath) || undefined}>
       <header className="shell-only">
-        {!hasQuery && <h1 className="search-heading">文件搜索</h1>}
         <div className="searchbar">
           <div className="searchbox">
             <span className="searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search', 16) }} />
@@ -704,8 +703,8 @@ export function App() {
             <option value="mtime">修改时间</option>
             <option value="size">大小</option>
           </select>
-          <button id="scope-pick" type="button" className="pk-btn pk-btn-ghost pk-btn-sm" title={scopeTitle} onClick={pickScope}><span>{scopeLabel}</span></button>
-          <button type="button" className="pk-btn pk-btn-ghost pk-btn-sm anything-settings-trigger" aria-label="偏好设置" title="偏好设置" onClick={openPrefs}>
+          <button id="scope-pick" type="button" className="pk-btn pk-btn-sm" title={scopeTitle} onClick={pickScope}><span>{scopeLabel}</span></button>
+          <button type="button" className="pk-iconbtn anything-settings-trigger" aria-label="偏好设置" title="偏好设置" onClick={openPrefs}>
             <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
           </button>
         </div>
@@ -732,7 +731,7 @@ export function App() {
       <div className="workspace" hidden={mode === 'shell' && !hasQuery && !idleView && status.kind !== 'error'}>
         <section className="results-col" data-paged={hasMore || undefined}>
           <div className="quick-only quick-corner pk-float-tools">
-            <Button size="sm" variant="ghost" aria-label="文件搜索设置" title="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>
+            <Button size="sm" className="pk-iconbtn" aria-label="文件搜索设置" title="文件搜索设置" aria-haspopup="dialog" onClick={openPrefs}>
               <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
             </Button>
           </div>

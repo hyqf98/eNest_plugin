@@ -64,8 +64,12 @@ export function App() {
   const tileWidth = TILE_WIDTHS[display.value.tileSize]
   const navigation = (
     <nav className="mm-navigation" aria-label="表情包">
-      <button type="button" aria-pressed={view === 'browse'} onClick={() => setView('browse')}>浏览</button>
-      <button type="button" aria-pressed={view === 'favorites'} onClick={() => setView('favorites')}>收藏夹</button>
+      <UI.Segmented
+        ariaLabel="表情包视图"
+        value={view}
+        onChange={setView}
+        options={[{ value: 'browse', label: '浏览' }, { value: 'favorites', label: '收藏夹' }]}
+      />
       <button type="button" className="pk-iconbtn" aria-label="表情包设置" title="设置" onClick={() => setSettingsOpen(true)}
         dangerouslySetInnerHTML={{ __html: pkIcon('settings', 16) }} />
     </nav>

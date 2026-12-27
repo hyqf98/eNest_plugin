@@ -645,7 +645,6 @@ export function App() {
       </button>
       <section className="library" id="note-library" ref={libraryRef} aria-label="笔记导航">
         <header className="shell-only library-head">
-          {!compact && !editorOpen && <strong className="shelf-title">我的笔记</strong>}
           <button type="button" hidden={!editorOpen} className="pk-btn pk-btn-ghost library-collapse" aria-label="收起笔记列表" title="收起笔记列表"
             onClick={toggleLibrary}>
             <span aria-hidden="true" dangerouslySetInnerHTML={glyph('sidebar', 16)} />
@@ -654,7 +653,7 @@ export function App() {
             <input id="search" type="search" placeholder="搜索笔记" aria-label="搜索笔记、标签" onInput={onSearchInput} />
           </div>
           <div className="library-head-actions pk-float-tools" role="group" aria-label="笔记工具">
-            <Button className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready}
+            <Button variant="primary" className="new" id="new" size="sm" aria-label="新建笔记" title="新建笔记" disabled={!ready}
               onClick={() => create()}>
               <span aria-hidden="true" dangerouslySetInnerHTML={glyph('plus', 16)} />
             </Button>
@@ -669,7 +668,7 @@ export function App() {
           <form className="quick-composer quick-only" id="quick-form" onSubmit={onQuickSubmit}>
             <Input id="quick-input" placeholder="记下一句话…" aria-label="快速记录" value={quickText} disabled={!ready}
               onChange={(e) => setQuickText(e.target.value)} />
-            <Button className="new" type="submit" disabled={!ready || !quickText.trim()}>记录</Button>
+            <Button variant="primary" className="new" type="submit" disabled={!ready || !quickText.trim()}>记录</Button>
             <MoreMenu ariaLabel="备忘录操作" items={[
               { key: 'new', label: '新建空白笔记', disabled: !ready, onSelect: () => create() },
               { key: 'settings', label: '备忘录设置', onSelect: () => setSettingsOpen(true) },
@@ -773,7 +772,7 @@ export function App() {
             <span className="empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={glyph('edit', 26)} />
             <strong className="pk-empty-title">{loadError ? '暂无笔记可显示' : ready ? '尚未选择笔记' : '正在读取笔记…'}</strong>
             {ready && !loadError && <p className="pk-empty-hint">{rows.length ? '从左侧选一条，或新建一条。' : '新建一条笔记开始记录。'}</p>}
-            {ready && !loadError && !quick && <Button className="empty-action" onClick={() => create()}>新建笔记</Button>}
+            {ready && !loadError && !quick && <Button variant="primary" onClick={() => create()}>新建笔记</Button>}
             {quick && <Button variant="ghost" onClick={returnToLibrary}>返回列表</Button>}
           </div>
         ) : (

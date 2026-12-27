@@ -422,10 +422,6 @@ export function App() {
     <>
       <div className="cp" id="app" data-animate-previews={display.value.animatePreviews}>
         <header className="cp-nav">
-          <div className="cp-nav-brand">
-            <img src="./assets/market/icon.svg" alt="" width="32" height="32" />
-            <strong>Codex Pets</strong>
-          </div>
           <nav className="cp-nav-inner" aria-label="宠物页面">
             <button type="button" className="cp-nav-btn" data-route="#/" aria-current={navActive === '#/' ? 'page' : undefined}
               onClick={() => onNavigate('#/')}>宠物市场</button>

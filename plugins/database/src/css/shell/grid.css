@@ -23,7 +23,6 @@
   row-gap: var(--wb-frame-gap, 10px);
   padding: var(--wb-frame-inset, 6px);
   overflow: hidden;
-  background: var(--wb-frame-canvas, var(--bg));
 }
 #app > .workspace > * { grid-row: 1; min-width: 0; min-height: 0; }
 #app > .workspace > .ide-rail.left { grid-column: 1; }

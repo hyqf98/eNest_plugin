@@ -31,24 +31,8 @@
 #root .ch-app .pk-input::placeholder { color: var(--text-3); }
 #root .ch-app textarea.pk-input { padding: var(--glass-space-2) 11px; resize: vertical; }
 
-/* 普通按钮：kit 的通用按钮规则把圆角设成空值，这里恢复玻璃控件圆角 */
-#root .ch-app .pk-btn {
-  min-height: 30px;
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-radius-sm);
-  background: var(--glass-field-bg);
-  color: var(--text);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  box-shadow: var(--glass-field-shadow);
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-#root .ch-app .pk-btn:hover:not(:disabled) {
-  border-color: var(--glass-field-border-hover);
-  background: var(--glass-field-bg-hover);
-}
-#root .ch-app .pk-btn:active:not(:disabled) { transform: scale(0.96); }
+/* 文字操作沿用共享按钮的尺寸和底色。 */
+#root .ch-app .pk-btn.ch-danger { color: var(--danger); }
 
 /* 图标按钮：与侧栏图标同尺寸 */
 #root .ch-app .pk-iconbtn {

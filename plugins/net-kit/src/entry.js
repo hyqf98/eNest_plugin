@@ -3,12 +3,10 @@ import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'net-kit', family: 'workbench', scope: '#root',
   regions: { navigation: '.nk-col-tree', toolbar: '.nk-top', main: '.nk-split', auxiliary: '.nk-viewer', status: '.nk-foot' }
 })
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'

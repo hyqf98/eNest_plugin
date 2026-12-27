@@ -102,7 +102,13 @@ export function HistoryPage() {
       <div className="tm-toolbar">
         <span className="tm-history-ranges">
           {RANGES.map((range, index) => (
-            <button key={range.label} type="button" className={`tm-btn${index === rangeIndex ? ' ' : ''}`} style={index === rangeIndex ? { borderColor: 'var(--accent, #bd542b)', color: 'var(--accent, #bd542b)' } : undefined} onClick={() => setRangeIndex(index)}>
+            <button
+              key={range.label}
+              type="button"
+              className="tm-btn"
+              aria-pressed={index === rangeIndex}
+              onClick={() => setRangeIndex(index)}
+            >
               {range.label}
             </button>
           ))}

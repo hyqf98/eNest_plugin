@@ -1,23 +1,13 @@
 /* 番茄钟按可用高度安排任务、表盘与操作；专注记录独立滚动。 */
       :root {
-        --line: var(--border, #e0e5e3);
-        --paper: var(--surface, #fff);
-        --paper-2: var(--surface-2, #eef2f0);
-        --wash: var(--paper-2);
         --muted: var(--text-2, #77847e);
         --ink: var(--text, #26302c);
         --focus: var(--accent, #598774);
         --rest: var(--pomodoro-rest, #7b9ebc);
-        --focus-soft: color-mix(in srgb, var(--focus) 12%, transparent);
         /* 层级阴影：随主题文本色着色，避免纯黑投影 */
         --shadow-1: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent);
-        --shadow-2: 0 6px 24px color-mix(in srgb, var(--ink) 10%, transparent);
-        --chrome-blur: saturate(160%) blur(18px);
-        --chrome-bg: color-mix(in srgb, var(--paper) 72%, transparent);
       }
       html, body, #root { height: 100%; }
-      html, body { background: transparent !important; }
-      #root { background: var(--bg); }
       body {
         overflow: hidden;
         font-variant-numeric: tabular-nums;
@@ -27,10 +17,10 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 28px;
-        border: 1px solid var(--line);
-        border-radius: calc(8px - 2px);
-        background: var(--paper);
+        min-height: var(--pk-control-size);
+        border: 1px solid transparent;
+        border-radius: var(--pk-control-radius);
+        background: var(--pk-action-bg);
         color: inherit;
         padding: 4px 12px;
         font-size: 13px;
@@ -38,14 +28,10 @@
         transition: background-color 120ms ease, transform 100ms ease-out,
           opacity 120ms ease, border-color 120ms ease;
       }
-      button:hover:not(:disabled) {
-        background: var(--paper-2);
-        border-color: color-mix(in srgb, var(--focus) 45%, var(--line));
-      }
+      button:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
       /* 按压即时反馈：pointer-down 即变形，不等 click */
       button:active:not(:disabled) {
         transform: scale(0.97);
-        background: var(--paper-2);
       }
       button:disabled {
         cursor: default;
@@ -53,7 +39,7 @@
       }
       input,
       select {
-        background: var(--paper);
+        background: var(--pk-glass-field);
         color: inherit;
         border: 1px solid var(--line);
         padding: 4px 8px;
@@ -107,7 +93,6 @@
         text-align: center;
         border: 1px solid var(--line);
         border-radius: var(--pk-radius, 8px);
-        background: var(--chrome-bg);
         padding: 8px 12px;
         font-size: 15px;
         transition: border-color 120ms ease;
@@ -146,7 +131,6 @@
         position: absolute;
         inset: 7%;
         border-radius: 50%;
-        background: radial-gradient(circle, var(--paper), var(--focus-soft));
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -180,7 +164,6 @@
       .controls:has(#stop) {
         padding: 4px;
         border: 1px solid var(--line);
-        background: var(--chrome-bg);
         border-radius: calc(var(--pk-radius, 8px) + 4px);
         box-shadow: var(--shadow-1);
       }
@@ -202,7 +185,7 @@
         height: auto;
         align-self: stretch;
         border-color: var(--line);
-        background: var(--paper);
+        background: var(--pk-action-bg);
       }
       .duration-plan {
         margin-top: 10px;
@@ -230,7 +213,6 @@
         border-bottom-width: 2px;
         border-radius: 4px;
         padding: 1px 5px;
-        background: var(--paper);
         color: var(--ink);
       }
       .hint {
@@ -248,9 +230,6 @@
         display: flex;
         flex-direction: column;
         min-height: 0;
-        background: var(--chrome-bg);
-        backdrop-filter: var(--chrome-blur);
-        -webkit-backdrop-filter: var(--chrome-blur);
       }
       .journal-head {
         display: flex;
@@ -381,14 +360,6 @@
         display: flex;
         justify-content: flex-end;
         gap: 8px;
-      }
-      /* —— 透明度偏好降级为实色 —— */
-      @media (prefers-reduced-transparency: reduce) {
-        .journal {
-          background: var(--paper);
-          backdrop-filter: none;
-          -webkit-backdrop-filter: none;
-        }
       }
       /* —— 动画档位 —— */
       :root[data-anim='low'] .progress,

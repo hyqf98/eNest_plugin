@@ -59,7 +59,7 @@ export function HomePage({ sites, onOpenVod, onGoConfig, onPlayResume, onGoCateg
   if (!sites.length) {
     return (
       <Empty title="暂无影视源" hint="导入配置后，即可浏览和搜索影片。">
-        <button className="pk-btn" onClick={onGoConfig}>导入配置地址</button>
+        <button className="pk-btn pk-btn-primary" onClick={onGoConfig}>导入配置地址</button>
       </Empty>
     )
   }

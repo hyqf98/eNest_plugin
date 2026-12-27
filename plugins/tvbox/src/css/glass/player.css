@@ -5,14 +5,14 @@
 
 /* ── 错误条与加载 ───────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-error-box {
+html[data-pk-glass] .tb-error-box {
   display: flex;
   flex-direction: column;
   gap: var(--glass-space-2);
   margin: var(--glass-space-3) 0;
 }
 
-html[data-appearance-layout="glass"] .tb-error {
+html[data-pk-glass] .tb-error {
   padding: var(--glass-space-3) var(--glass-space-4);
   border: 1px solid color-mix(in srgb, var(--danger, #c33d3d) 22%, transparent);
   border-radius: var(--glass-radius-sm);
@@ -23,57 +23,56 @@ html[data-appearance-layout="glass"] .tb-error {
   word-break: break-all;
 }
 
-html[data-appearance-layout="glass"] .tb-muted {
+html[data-pk-glass] .tb-muted {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .tb-loadmore {
+html[data-pk-glass] .tb-loadmore {
   padding: var(--glass-space-4) 0 var(--glass-space-2);
 }
 
 /* ── 播放器抽屉与控制栏 ─────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-ep-drawer {
+html[data-pk-glass] .tb-ep-drawer {
   width: 340px;
   max-width: 82%;
   background: rgb(16 18 24 / 0.82);
-  backdrop-filter: blur(34px) saturate(180%);
-  -webkit-backdrop-filter: blur(34px) saturate(180%);
+  backdrop-filter: var(--pk-glass-blur);
   box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.1);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer header {
+html[data-pk-glass] .tb-ep-drawer header {
   padding: var(--glass-space-3) var(--glass-space-4);
   font-size: var(--glass-text-base);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer-flags {
+html[data-pk-glass] .tb-ep-drawer-flags {
   padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-1);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer .list {
+html[data-pk-glass] .tb-ep-drawer .list {
   padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-4);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer .tb-ep-btn {
+html[data-pk-glass] .tb-ep-drawer .tb-ep-btn {
   border-color: rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.07);
   color: rgb(255 255 255 / 0.88);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer .tb-ep-btn:hover {
+html[data-pk-glass] .tb-ep-drawer .tb-ep-btn:hover {
   border-color: rgb(255 255 255 / 0.24);
   background: rgb(255 255 255 / 0.14);
   color: #fff;
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer .tb-ep-btn.is-current {
+html[data-pk-glass] .tb-ep-drawer .tb-ep-btn.is-current {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 24%, transparent);
   color: #fff;
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer-close {
+html[data-pk-glass] .tb-ep-drawer-close {
   display: grid;
   place-items: center;
   width: 22px;
@@ -86,18 +85,18 @@ html[data-appearance-layout="glass"] .tb-ep-drawer-close {
   cursor: pointer;
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer-close:hover {
+html[data-pk-glass] .tb-ep-drawer-close:hover {
   background: rgb(255 255 255 / 0.14);
   color: #fff;
 }
 
-html[data-appearance-layout="glass"] .tb-ep-drawer-close svg {
+html[data-pk-glass] .tb-ep-drawer-close svg {
   display: block;
   width: 13px;
   height: 13px;
 }
 
-html[data-appearance-layout="glass"] .tb-player-icon-btn {
+html[data-pk-glass] .tb-player-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -107,50 +106,59 @@ html[data-appearance-layout="glass"] .tb-player-icon-btn {
   transition: background-color 140ms ease, transform 120ms ease;
 }
 
-html[data-appearance-layout="glass"] .tb-player-icon-btn:active:not(:disabled) {
+html[data-pk-glass] .tb-player-icon-btn:active:not(:disabled) {
   transform: scale(0.95);
 }
 
-html[data-appearance-layout="glass"] .tb-player-error-text {
+html[data-pk-glass] .tb-player-error-text {
   max-width: 460px;
   font-size: var(--glass-text-base);
   line-height: 1.7;
   text-align: center;
 }
 
-html[data-appearance-layout="glass"] .tb-player-error-actions {
+html[data-pk-glass] .tb-player-error-actions {
   display: flex;
   gap: var(--glass-space-2);
 }
 
 /* ── 零散布局类：从内联样式收进来的 ─────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-notice-banner {
+html[data-pk-glass] .tb-notice-banner {
   margin-bottom: var(--glass-space-3);
 }
 
-html[data-appearance-layout="glass"] .tb-live-mount {
+/* 播放器首次加载时覆盖浏览区，避免挤压侧栏。 */
+.tb-app > .pk-empty-state {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  color: #fff;
+}
+
+html[data-pk-glass] .tb-live-mount {
   height: 100%;
 }
 
-html[data-appearance-layout="glass"] .tb-flag-row--tight {
+html[data-pk-glass] .tb-flag-row--tight {
   padding-top: 0;
 }
 
-html[data-appearance-layout="glass"] .tb-episodes--roomy {
+html[data-pk-glass] .tb-episodes--roomy {
   margin-top: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-ep-btn--wide {
+html[data-pk-glass] .tb-ep-btn--wide {
   max-width: 260px;
 }
 
-html[data-appearance-layout="glass"] .tb-card-skeleton-fill {
+html[data-pk-glass] .tb-card-skeleton-fill {
   position: absolute;
   inset: 0;
 }
 
-html[data-appearance-layout="glass"] .tb-types--tight {
+html[data-pk-glass] .tb-types--tight {
   padding-bottom: var(--glass-space-1);
 }
 

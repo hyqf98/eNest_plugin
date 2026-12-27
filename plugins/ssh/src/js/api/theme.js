@@ -1,103 +1,73 @@
-/**
- * theme.js — 宿主主题 token 订阅与本地主题回退
- */
-import { has } from './common.js'
+/** 默认配色由 PluginKit 同步。用户关闭跟随时才在终端内应用系统明暗色板。 */
 import { FALLBACK_PALETTE } from './theme-palette.js'
 
 export function createThemeApi(api, global) {
-  const document = global.document
+  const root = global.document.documentElement
+  const system = global.matchMedia?.('(prefers-color-scheme: dark)')
+  let unsubscribe
+  let systemChange
+  let generation = 0
 
-  function applyThemeTokens(tokens, mapBrand) {
-    if (!tokens) return
-    const root = document.documentElement
-    for (const [k, v] of Object.entries(tokens)) {
-      if (typeof v === 'string' && k.startsWith('--')) root.style.setProperty(k, v)
+  function dispose() {
+    generation++
+    if (typeof unsubscribe === 'function') unsubscribe()
+    unsubscribe = undefined
+    if (systemChange) system?.removeEventListener('change', systemChange)
+    systemChange = undefined
+  }
+  api?.onDestroy?.(dispose)
+
+  function applyPalette({ mode, tokens }) {
+    if (mode === 'light' || mode === 'dark') {
+      if (root.dataset.theme !== mode) root.dataset.theme = mode
+      if (root.style.colorScheme !== mode) root.style.colorScheme = mode
     }
-    // 宿主未提供 --brand 系列：仅壳子注入时映射到 accent，
-    // 使主按钮/激活态跟随壳子强调色；本地兜底色板保持自带品牌蓝
-    if (mapBrand) {
-      const accent = tokens['--accent']
-      if (typeof accent === 'string' && accent) {
-        root.style.setProperty('--brand', accent)
-        root.style.setProperty('--brand-strong', accent)
+    for (const [key, value] of Object.entries(tokens || {})) {
+      if (key.startsWith('--') && typeof value === 'string' && root.style.getPropertyValue(key) !== value) {
+        root.style.setProperty(key, value)
       }
-      const accentSoft = tokens['--accent-soft']
-      if (typeof accentSoft === 'string' && accentSoft) {
-        root.style.setProperty('--brand-soft', accentSoft)
+    }
+  }
+
+  async function initTheme(onChange, { followShellTheme = true } = {}) {
+    const restoring = Boolean(systemChange)
+    dispose()
+    const subscribe = api?.theme?.onAppearanceChange || api?.ui?.onThemeChange
+    if (!followShellTheme) {
+      const useSystemPalette = () => {
+        const mode = system?.matches ? 'dark' : 'light'
+        applyPalette({ mode, tokens: FALLBACK_PALETTE[mode] })
       }
-    }
-    document.documentElement.dataset.themeApplied = '1'
-  }
-
-  function clearInlineThemeTokens() {
-    const root = document.documentElement
-    const keys = [
-      '--bg','--surface','--surface-2','--surface-3','--border','--border-strong',
-      '--text','--text-2','--text-3','--accent','--accent-soft','--ok','--ok-soft',
-      '--danger','--danger-soft','--warn','--warn-soft',
-      '--radius-md','--radius-sm','--shadow-soft','--shadow-float','--font','--mono','--term-bg','--term-fg',
-      '--brand','--brand-strong','--brand-soft','--accent-contrast','--link'
-    ]
-    for (const k of keys) root.style.removeProperty(k)
-  }
-
-  function systemMode() {
-    try {
-      return global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-    } catch {
-      return 'dark'
-    }
-  }
-
-  function applyFallbackPalette(mode) {
-    const m = mode === 'light' ? 'light' : 'dark'
-    applyThemeTokens(FALLBACK_PALETTE[m])
-    document.documentElement.dataset.theme = m
-  }
-
-  async function initTheme(onChange, opts) {
-    const follow =
-      opts && typeof opts.followShellTheme === 'boolean'
-        ? opts.followShellTheme
-        : true
-
-    if (!follow) {
-      clearInlineThemeTokens()
-      const mode = (opts && opts.preferredMode) || systemMode()
-      applyFallbackPalette(mode)
-      // 系统主题变化时更新兜底
-      try {
-        const mq = global.matchMedia('(prefers-color-scheme: dark)')
-        const handler = () => applyFallbackPalette(systemMode())
-        if (mq.addEventListener) mq.addEventListener('change', handler)
-        else if (mq.addListener) mq.addListener(handler)
-      } catch (_) { /* ignore */ }
-      if (typeof onChange === 'function') onChange({ mode, tokens: FALLBACK_PALETTE[mode] })
+      systemChange = () => {
+        useSystemPalette()
+        onChange()
+      }
+      // 宿主会在每次切换主题时重写根元素，随后恢复用户在本插件中选择的配色。
+      system?.addEventListener('change', systemChange)
+      unsubscribe = subscribe?.(systemChange)
+      useSystemPalette()
       return
     }
 
-    // 兜底 CSS 变量已在 :root；壳子注入后覆盖
+    const shared = Boolean(api?.theme?.onAppearanceChange)
+    unsubscribe = subscribe?.(appearance => {
+      generation++
+      if (!shared) applyPalette(appearance)
+      onChange()
+    })
+    if (shared && !restoring) return
+
+    // 只有从本地色板切回或兼容旧宿主时才单独读取。切换偏好、退出或收到较新的事件后作废。
+    if (restoring) {
+      for (const key of Object.keys(FALLBACK_PALETTE.light)) root.style.removeProperty(key)
+      root.style.removeProperty('color-scheme')
+    }
+    const pending = generation
     try {
-      const get = api?.theme?.getTokens || api?.ui?.getThemeTokens
-      if (has(get)) {
-        const res = await (api.theme?.getTokens ? api.theme.getTokens() : api.ui.getThemeTokens())
-        if (res && res.tokens) applyThemeTokens(res.tokens, true)
-        if (res && res.mode) document.documentElement.dataset.theme = res.mode
-      }
-    } catch (_) { /* fallback palette in CSS */ }
-    try {
-      const off = api?.ui?.onThemeChange
-      if (has(off)) {
-        off.call(api.ui, (ev) => {
-          applyThemeTokens(ev && ev.tokens, true)
-          if (ev && ev.mode) document.documentElement.dataset.theme = ev.mode
-          if (typeof onChange === 'function') onChange(ev)
-        })
-      }
-    } catch (_) { /* ignore */ }
+      const current = await (api?.theme?.getAppearance?.() ?? api?.theme?.getTokens?.() ?? api?.ui?.getThemeTokens?.())
+      if (current && pending === generation) applyPalette(current)
+    } catch { /* 独立预览采用共享样式中的默认色板。 */ }
   }
 
-  return { initTheme, applyThemeTokens, applyFallbackPalette, systemMode }
+  return { initTheme }
 }

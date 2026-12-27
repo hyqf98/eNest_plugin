@@ -1,9 +1,7 @@
 /* 密码本 v2：搜索 + 标签芯片 + 单栏列表 + 详情抽屉；Quick 走紧凑规则。 */
 :root {
   --pb-line: var(--border, #d9dfe6);
-  --pb-paper: var(--surface, #fff);
   --pb-soft: var(--surface-2, #f0f3f6);
-  --pb-page: var(--bg, #f6f7f9);
   --pb-ink: var(--text, #252a32);
   --pb-muted: var(--text-2, #78818d);
   --pb-accent: var(--accent, #3579dd);
@@ -11,7 +9,6 @@
   --pb-ok: var(--ok, #3d8b63);
   --pb-warn: #b08634;
   --pb-danger: var(--danger, #b44c50);
-  --pb-radius: min(12px, var(--radius-lg, 12px));
   --pb-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
   --pb-row-h: var(--collection-row, 40px);
 }
@@ -21,23 +18,16 @@ h1, h2, p { margin: 0; }
 .mono { font-family: var(--pb-mono); }
 .spacer { flex: 1; }
 
-.pb-app { height: 100%; display: flex; flex-direction: column; background: var(--pb-page); color: var(--pb-ink); }
+.pb-app { height: 100%; display: flex; flex-direction: column; color: var(--pb-ink); }
 
 /* —— 顶栏 —— */
 .pb-head {
   display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-  border-bottom: 1px solid var(--pb-line); background: var(--pb-paper);
-}
-.pb-brand {
-  display: flex; align-items: center; justify-content: center; flex: none;
-  width: 30px; height: 30px; border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--pb-accent) 35%, var(--pb-line));
-  color: var(--pb-accent); background: var(--pb-accent-soft);
+  border-bottom: 1px solid var(--pb-line);
 }
 .pb-search {
   display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; max-width: 520px;
-  padding: 5px 10px; border: 1px solid var(--pb-line); border-radius: 999px;
-  background: var(--pb-page); color: var(--pb-muted);
+  padding: 5px 10px; border: 1px solid var(--pb-line); border-radius: 999px; color: var(--pb-muted);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .pb-search:focus-within { border-color: var(--pb-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pb-accent) 18%, transparent); }
@@ -48,7 +38,7 @@ h1, h2, p { margin: 0; }
 /* —— 标签芯片行 —— */
 .pb-chips {
   display: flex; align-items: center; gap: 6px; padding: 8px 14px;
-  border-bottom: 1px solid var(--pb-line); background: var(--pb-paper);
+  border-bottom: 1px solid var(--pb-line);
   overflow-x: auto; scrollbar-width: none;
 }
 .pb-chips::-webkit-scrollbar { display: none; }
@@ -74,7 +64,7 @@ h1, h2, p { margin: 0; }
   background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   transition: background 110ms ease, border-color 110ms ease;
 }
-.pb-row:hover { background: var(--pb-paper); border-color: var(--pb-line); }
+.pb-row:hover { border-color: var(--pb-line); }
 .pb-row.active { background: var(--pb-accent-soft); border-color: color-mix(in srgb, var(--pb-accent) 34%, var(--pb-line)); }
 .pb-row:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: -1px; }
 .pb-row-avatar {
@@ -104,7 +94,7 @@ h1, h2, p { margin: 0; }
 /* —— 详情抽屉 —— */
 .pb-drawer {
   flex: none; width: min(340px, 42%); min-height: 0; display: flex; flex-direction: column;
-  border-left: 1px solid var(--pb-line); background: var(--pb-paper);
+  border-left: 1px solid var(--pb-line);
   animation: pb-drawer-in 140ms ease both;
 }
 @keyframes pb-drawer-in { from { transform: translateX(10px); opacity: .6; } }
@@ -126,25 +116,23 @@ h1, h2, p { margin: 0; }
 /* —— 底栏 —— */
 .pb-foot {
   display: flex; align-items: center; gap: 12px; padding: 6px 14px;
-  border-top: 1px solid var(--pb-line); background: var(--pb-paper);
+  border-top: 1px solid var(--pb-line);
   font-size: 11px; color: var(--pb-muted); min-height: 26px;
 }
 .pb-foot-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-foot-note { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 
 /* —— 锁屏 —— */
-.pb-locked { align-items: center; justify-content: center; }
+.pb-locked { align-items: center; justify-content: safe center; overflow: auto; }
 .pb-lock-card {
   display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
-  width: min(340px, calc(100% - 40px)); padding: 24px; border: 1px solid var(--pb-line);
-  border-radius: var(--pb-radius); background: var(--pb-paper);
+  flex: none; width: min(340px, 100%); padding: 12px;
 }
 .pb-lock-icon { color: var(--pb-accent); }
 .pb-lock-card h1 { font-size: 16px; }
 .pb-lock-card p { font-size: 12px; color: var(--pb-muted); line-height: 1.6; }
 .pb-lock-card input {
-  width: 100%; padding: 8px 10px; border: 1px solid var(--pb-line); border-radius: 8px;
-  background: var(--pb-page); color: var(--pb-ink); font: inherit; font-size: 13px; outline: none;
+  width: 100%; padding: 8px 10px; border: 1px solid var(--pb-line); border-radius: 8px; color: var(--pb-ink); font: inherit; font-size: 13px; outline: none;
 }
 .pb-lock-card input:focus-visible { border-color: var(--pb-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pb-accent) 16%, transparent); }
 
@@ -155,7 +143,7 @@ h1, h2, p { margin: 0; }
 .pb-form-row > span:first-child { font-size: 11.5px; }
 .pb-form-row input, .pb-form-row textarea {
   width: 100%; padding: 7px 10px; min-height: 30px; font-size: 12.5px; font-family: inherit;
-  border: 1px solid var(--pb-line); border-radius: 7px; background: var(--pb-paper); color: var(--pb-ink); outline: none;
+  border: 1px solid var(--pb-line); border-radius: 7px; color: var(--pb-ink); outline: none;
 }
 .pb-form-row input:focus-visible, .pb-form-row textarea:focus-visible {
   border-color: var(--pb-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pb-accent) 16%, transparent);
@@ -169,8 +157,8 @@ h1, h2, p { margin: 0; }
 .pb-dialog-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 
 /* 生成器内联 */
-.pb-gen { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 10px; border: 1px solid var(--pb-line); border-radius: 9px; background: var(--pb-page); }
-.pb-gen-result { padding: 8px 10px; border-radius: 6px; background: var(--pb-paper); border: 1px solid var(--pb-line); font-size: 13px; letter-spacing: .3px; user-select: text; overflow-wrap: anywhere; }
+.pb-gen { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 10px; border: 1px solid var(--pb-line); border-radius: 9px; }
+.pb-gen-result { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--pb-line); font-size: 13px; letter-spacing: .3px; user-select: text; overflow-wrap: anywhere; }
 .pb-gen-length { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--pb-muted); }
 .pb-gen-flags { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .pb-gen-flag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--pb-ink); cursor: pointer; }
@@ -190,7 +178,7 @@ h1, h2, p { margin: 0; }
 .pb-set-state.off { color: var(--pb-warn); background: color-mix(in srgb, var(--pb-warn) 14%, transparent); }
 .pb-set-fields { display: flex; flex-direction: column; gap: 8px; }
 .pb-set-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12px; color: var(--pb-muted); }
-.pb-set-row input { padding: 6px 9px; font-size: 12.5px; border: 1px solid var(--pb-line); border-radius: 7px; background: var(--pb-paper); color: var(--pb-ink); outline: none; }
+.pb-set-row input { padding: 6px 9px; font-size: 12.5px; border: 1px solid var(--pb-line); border-radius: 7px; color: var(--pb-ink); outline: none; }
 .pb-set-row input:focus-visible { border-color: var(--pb-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pb-accent) 16%, transparent); }
 .pb-set-strength { font-size: 11px; }
 .pb-set-strength.strength-weak { color: var(--pb-danger); }
@@ -200,9 +188,7 @@ h1, h2, p { margin: 0; }
 .pb-set-warn { font-size: 11px; color: var(--pb-muted); line-height: 1.55; padding-top: 2px; border-top: 1px dashed var(--pb-line); }
 
 /* —— Quick 紧凑规则：只留搜索 + 列表，行更矮，去掉标签行与底栏装饰 —— */
-html[data-mode="quick"] .pb-app { background: var(--pb-paper); }
 html[data-mode="quick"] .pb-head { padding: 6px 10px; border-bottom: 0; }
-html[data-mode="quick"] .pb-brand { display: none; }
 html[data-mode="quick"] .pb-search { max-width: none; border: 0; background: transparent; padding: 2px 4px; }
 html[data-mode="quick"] .pb-search:focus-within { box-shadow: none; }
 html[data-mode="quick"] .pb-search input { font-size: 13.5px; }

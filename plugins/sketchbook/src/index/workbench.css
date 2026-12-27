@@ -11,7 +11,12 @@
   height: 100%;
   padding: var(--inset);
   color: var(--sk-ink);
-  background: var(--sk-desk);
+}
+/* 试色纸保留素描本选中的颜色，外围可透出宿主背景。 */
+html, body { background: transparent; }
+.sk-work > .sk-desk { opacity: .76; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .sk-work > .sk-desk { opacity: 1; }
 }
 :root[data-launch-mode='quick'] .sk-work { --inset: 12px; }
 .sk-work [hidden], .sk-work :is(p, small):empty { display: none; }
@@ -47,20 +52,6 @@
   box-shadow: inset -10px 0 16px -14px var(--sk-edge-soft);
 }
 .sk-work-rail > * { flex: none; }
-.sk-work-head { margin-top: auto; text-align: center; }
-.sk-work-head::before {
-  content: '';
-  display: block;
-  height: clamp(96px, 20vh, 152px);
-  background: url('../../lib/studio.webp') center / contain no-repeat;
-}
-.sk-work-head h1 {
-  margin: 6px 0 10px;
-  font: 600 32px/1.2 var(--font-heading);
-  letter-spacing: .08em;
-}
-.sk-work-head h1::after { background-color: var(--sk-honey); }
-.sk-work-head p { margin: 0; font-size: 13px; color: var(--sk-ink-soft); }
 .sk-work-mode { display: flex; flex-wrap: nowrap; gap: 2px; }
 .sk-work-mode button { flex: auto; padding-inline: 4px; white-space: nowrap; }
 .sk-work-save-status { display: block; margin-top: 6px; color: var(--danger); }
@@ -149,16 +140,7 @@
   position: relative;
   background: var(--sk-paper-light), var(--sk-fibres), var(--sk-paper);
   border-radius: var(--appearance-panel-radius);
-  box-shadow: var(--sk-shadow-lift);
-}
-.sk-note::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: var(--sk-stroke, 1px) solid var(--sk-edge-faint);
-  border-radius: inherit;
-  filter: url(#sk-rough-fine);
-  pointer-events: none;
+  box-shadow: var(--sk-shadow-slip);
 }
 .sk-note .sk-tape { --sk-tape: color-mix(in srgb, var(--sk-honey) 45%, transparent); }
 .sk-note-bar, .sk-note-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -264,8 +246,6 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
 
 /* 低矮窗口压缩留白，窄窗把书脊左页改为页顶工具栏。 */
 @media (max-height: 540px) {
-  .sk-work-head::before { height: 70px; }
-  .sk-work-head h1 { font-size: 26px; }
   .sk-work-rail { gap: 12px; padding-block: 12px; }
   .sk-work-desks label { min-height: 33px; padding-block: 3px; }
   .sk-index { padding-top: 10px; }
@@ -276,8 +256,8 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
   .sk-work, :root[data-launch-mode='quick'] .sk-work { --inset: 8px; --gutter: 16px; }
   .sk-work-inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sk-work-rail {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 9px 16px;
@@ -285,12 +265,11 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
     border-bottom: 1px solid var(--sk-edge-faint);
     box-shadow: none;
   }
-  .sk-work-head { margin: 0; text-align: left; }
-  .sk-work-head h1 { margin: 0; font-size: 22px; }
-  .sk-work-head p, .sk-work-head::before, .sk-work-main::before { display: none; }
+  .sk-work-main::before { display: none; }
   .sk-work-mode button { padding: 4px 9px; }
   .sk-work-save-status { max-width: 200px; }
-  .sk-work-desks { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 0; }
+  .sk-work-desks { display: flex; align-items: center; gap: 6px; margin: 0; overflow-x: auto; }
+  .sk-work-desks > * { flex: none; }
   .sk-work-desks legend { float: left; padding: 0 6px 0 0; font-size: 14px; }
   .sk-work-desks label { min-height: 28px; padding: 3px 6px; gap: 6px; }
   .sk-work-desks i { width: 26px; height: 19px; }
@@ -323,6 +302,4 @@ button.sk-swatch:hover { background: var(--sk-paper-shade); }
   .sk-index button { padding-block: 4px; }
   .sk-work-scroll > section { padding-block: 10px; }
   .sk-note-bar, .sk-note-tools { padding-block: 5px; }
-  .sk-work-desks { min-width: 0; overflow-x: auto; }
-  .sk-work-desks > * { flex: none; }
 }

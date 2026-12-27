@@ -81,8 +81,8 @@
   "ui": {
     "chrome": "none",
     "themeAware": true,
-    "background": "opaque",
-    "preferredColorScheme": "light"
+    "background": "transparent",
+    "preferredColorScheme": "auto"
   },
   "market": {
     "featured": false,

@@ -6,13 +6,11 @@ import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
 import 'katex/dist/katex.min.css'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'markdown', family: 'editor', scope: '#root',
   regions: { main: '.md-editor-pane', auxiliary: '.md-sidebar', status: '.md-statusbar' }
 })
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'

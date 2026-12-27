@@ -73,7 +73,7 @@ body::before {
 /* 嵌入时透出与导航相连的同一张桌面，独立预览才需要绘制本页背景。 */
 :root[data-embedded] body { background: transparent; }
 :root[data-embedded] body::before { content: none; }
-h1, h2, h3, p { margin: 0; }
+h1, h2, p { margin: 0; }
 button, input, summary { margin: 0; color: inherit; font: inherit; cursor: pointer; }
 button {
   min-width: 0;
@@ -87,7 +87,7 @@ button {
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :disabled, [aria-disabled='true'] label { cursor: default; }
-#startup { padding: 32px; color: var(--text-2); }
+#startup { display: grid; place-items: center; height: 100dvh; padding: 16px; text-align: center; color: var(--text-2); }
 #settings-root {
   display: grid;
   grid-template-columns: clamp(164px, 18vw, 212px) minmax(0, 1fr);
@@ -106,7 +106,7 @@ button {
 }
 
 /* 书签目录。每个分组保留短书签，选中时整条着色。 */
-.index { display: grid; grid-template-rows: auto minmax(0, max-content) 1fr; min-width: 0; }
+.index { display: grid; grid-template-rows: minmax(0, max-content) 1fr; min-width: 0; }
 /* 书签增多时插画让出高度，目录优先占满剩余空间。 */
 @media (min-width: 741px) {
   .index::after {
@@ -118,27 +118,6 @@ button {
   }
 }
 [data-theme='dark'] .index::after { opacity: .82; }
-h1, h2 { font: 700 1.8rem/1.4 var(--font-heading); letter-spacing: .04em; }
-h1 { display: flex; align-items: center; gap: 12px; padding: 16px 8px 24px; }
-h1 span:first-child {
-  position: relative;
-  width: 27px;
-  height: 33px;
-  flex: none;
-  border-radius: 4px 7px 7px 4px;
-  background: linear-gradient(90deg, transparent 5px, var(--surface) 5px 6px, transparent 6px), var(--accent);
-  box-shadow: inset 0 -2px var(--surface), 0 2px var(--accent);
-  rotate: -7deg;
-}
-h1 span:first-child::after {
-  content: '';
-  position: absolute;
-  inset: -2px 6px auto auto;
-  width: 7px;
-  height: 16px;
-  background: var(--sk-honey);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
-}
 #bookmarks { display: flex; flex-direction: column; gap: 6px; padding: 4px; }
 #bookmarks button {
   display: flex;
@@ -165,8 +144,6 @@ h1 span:first-child::after {
   color: var(--text);
   font-weight: 650;
   background: var(--sage);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  box-shadow: 0 2px 4px var(--shadow);
 }
 #bookmarks button[aria-selected='true']::before { background: var(--accent); }
 
@@ -177,11 +154,6 @@ h1 span:first-child::after {
   min-width: 0;
   min-height: 0;
   max-height: 100%;
-  align-self: start;
-  background: var(--surface);
-  border: var(--borderWidth) solid var(--border);
-  border-radius: var(--panelRadius);
-  box-shadow: 0 3px var(--surface-2), 0 4px var(--shadow), 0 12px 32px var(--shadow);
   overflow: hidden;
 }
 header {
@@ -192,9 +164,10 @@ header {
   padding: 20px 0 16px;
   border-bottom: var(--rule);
 }
-h2 {
+h1 {
   min-width: 0;
-  font-size: 1.6rem;
+  font: 700 1.6rem/1.4 var(--font-heading);
+  letter-spacing: .04em;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -234,9 +207,6 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 4px;
-  background: var(--surface-2);
-  border-radius: calc(var(--controlRadius) + 4px);
 }
 .segmented button { flex: 1 1 auto; color: var(--text-2); padding-inline: 9px; }
 .segmented button:enabled:hover { color: var(--text); background: var(--surface); }
@@ -244,8 +214,6 @@ h2 {
   color: var(--text);
   font-weight: 650;
   background: var(--sage);
-  box-shadow: 0 1px 2px var(--shadow);
-  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .samples { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .samples button {
@@ -254,7 +222,7 @@ h2 {
   align-items: stretch;
   text-align: start;
   padding: 7px 7px 10px;
-  border: var(--rule);
+  border: var(--borderWidth) solid transparent;
   border-radius: var(--cardRadius);
 }
 .samples button:enabled:hover { border-color: var(--accent); }
@@ -382,7 +350,7 @@ output { min-width: 4.5em; text-align: center; padding: 6px; border-radius: var(
 
 /* 原生入口单独排版，插件清单按需展开。 */
 #native { border-top: 1px dashed var(--border-strong); padding-top: 18px; }
-h3 { font-size: .95rem; color: var(--text-2); margin-bottom: 12px; }
+h2 { font-size: .95rem; color: var(--text-2); margin-bottom: 12px; }
 .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
 .links button {
   display: flex;
@@ -420,7 +388,6 @@ details[open] summary { margin-bottom: 8px; }
     gap: 8px;
     padding: 8px 12px 14px;
   }
-  h1 { display: none; }
   .index { display: block; }
   #bookmarks { flex-direction: row; }
   #bookmarks button { gap: 8px; padding: 6px 12px; min-height: 36px; max-width: 80%; }

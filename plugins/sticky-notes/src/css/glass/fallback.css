@@ -4,66 +4,52 @@
 
 /* ── 快速记录模式 ─────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"][data-mode="quick"] .app {
+html[data-pk-glass][data-mode="quick"] .app {
   grid-template-columns: minmax(0, 1fr);
 }
 
-html[data-appearance-layout="glass"][data-mode="quick"] .library {
+html[data-pk-glass][data-mode="quick"] .library {
   border-right: 0;
 }
 
-html[data-appearance-layout="glass"][data-mode="quick"] .library-head { padding-left: var(--glass-space-3); }
+html[data-pk-glass][data-mode="quick"] .library-head { padding-left: var(--glass-space-3); }
 
 /* ── 侧栏折叠时的浮层 ─────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .app.sidebar-collapsed .library[data-peek="true"],
-html[data-appearance-layout="glass"] .app[data-compact="true"][data-library-pinned="true"] .library {
+html[data-pk-glass] .app.sidebar-collapsed .library[data-peek="true"],
+html[data-pk-glass] .app[data-compact="true"][data-library-pinned="true"] .library {
   display: flex;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--pk-glass-edge);
   border-radius: var(--glass-radius);
-  background:
-    linear-gradient(168deg, color-mix(in srgb, #fff 20%, transparent), transparent 54%),
-    var(--glass-surface-strong);
-  box-shadow: 0 20px 52px color-mix(in srgb, var(--text) 22%, transparent);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
   overflow: hidden;
 }
 
-/* ── 窄屏：编辑卡盖住整张主卡 ─────────────────────────────── */
+/* 窄屏时编辑区铺满画布。 */
 
 @media (max-width: 580px) {
-  html[data-appearance-layout="glass"] .app { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] .app { grid-template-columns: minmax(0, 1fr); }
 
-  html[data-appearance-layout="glass"] [data-mode="shell"] .editor {
+  html[data-pk-glass][data-mode="shell"] .editor {
     position: absolute;
     inset: 0;
     z-index: 5;
     background: inherit;
   }
 
-  html[data-appearance-layout="glass"] [data-mode="shell"] .app:has(.editor.open) .library { visibility: hidden; }
+  html[data-pk-glass][data-mode="shell"] .app:has(.editor.open) .library { visibility: hidden; }
 
-  html[data-appearance-layout="glass"] .library-head { padding-left: var(--glass-space-3); }
+  html[data-pk-glass] .library-head { padding-left: var(--glass-space-3); }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
-html[data-transparency="opaque"] .app { backdrop-filter: none; -webkit-backdrop-filter: none; }
-
-@media (prefers-reduced-transparency: reduce) {
-  html[data-appearance-layout="glass"] .app {
-    background: var(--surface, #fff);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  html[data-appearance-layout="glass"] body::before { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html[data-appearance-layout="glass"] #app *,
-  html[data-appearance-layout="glass"] #app *::before,
-  html[data-appearance-layout="glass"] #app *::after {
+  html[data-pk-glass] #app *,
+  html[data-pk-glass] #app *::before,
+  html[data-pk-glass] #app *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -77,34 +63,34 @@ html[data-anim="low"] #app *::after {
 }
 
 @media (forced-colors: active) {
-  html[data-appearance-layout="glass"] .note-row.selected { outline: 1px solid Highlight; outline-offset: -1px; }
+  html[data-pk-glass] .note-row.selected { outline: 1px solid Highlight; outline-offset: -1px; }
 }
 
 @media (max-height: 440px) {
-  html[data-appearance-layout="glass"] .library .library-head,
-  html[data-appearance-layout="glass"] .app .editor-top { height: 42px; padding-block: 4px; }
-  html[data-appearance-layout="glass"] .app .document { padding: 12px 18px; gap: 5px; }
-  html[data-appearance-layout="glass"] .app .document #title { font-size: 19px; }
-  html[data-appearance-layout="glass"] .app .library-tools {
+  html[data-pk-glass] .library .library-head,
+  html[data-pk-glass] .app .editor-top { height: 42px; padding-block: 4px; }
+  html[data-pk-glass] .app .document { padding: 12px 18px; gap: 5px; }
+  html[data-pk-glass] .app .document #title { font-size: 19px; }
+  html[data-pk-glass] .app .library-tools {
     padding: 4px 8px;
     gap: 4px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: thin;
   }
-  html[data-appearance-layout="glass"] .app .library-tools > * { flex: none; }
-  html[data-appearance-layout="glass"] .app .tabs { padding: 2px 6px; }
-  html[data-appearance-layout="glass"] .app .color-filter { padding-block: 5px 10px; }
-  html[data-appearance-layout="glass"] .app .note-row { padding-block: 9px; }
+  html[data-pk-glass] .app .library-tools > * { flex: none; }
+  html[data-pk-glass] .app .tabs { padding: 2px 6px; }
+  html[data-pk-glass] .app .color-filter { padding-block: 5px 10px; }
+  html[data-pk-glass] .app .note-row { padding-block: 9px; }
 }
 
 /* 便签墙与横向最近笔记共用列表，切换到编辑时按笔记颜色给纸面着色。 */
 #note-library .library-collapse[hidden] { display: none; }
-#app #editor.open { background: linear-gradient(175deg, color-mix(in srgb, var(--sheet-color) 10%, var(--surface)), var(--surface) 34%); }
+#app #editor.open:not(:has(> #editor-empty)) { background: linear-gradient(175deg, color-mix(in srgb, var(--sheet-color) 10%, var(--pk-glass-panel)), var(--pk-glass-panel) 34%); }
 #app #editor.open .editor-top { border-top: 3px solid var(--sheet-color); }
-#app .note-row { background: color-mix(in srgb, var(--note-color) 10%, var(--surface)); }
-#app .note-row.selected { background: color-mix(in srgb, var(--note-color) 23%, var(--surface)); border-color: var(--note-color); }
-#app .shelf-title { font-size: 18px; margin-right: 10px; white-space: nowrap; }
+#app .note-row { background: color-mix(in srgb, var(--note-color) 10%, var(--pk-glass-panel)); }
+#app .note-row:hover { background: color-mix(in srgb, var(--note-color) 17%, var(--pk-glass-panel)); }
+#app .note-row.selected { background: color-mix(in srgb, var(--note-color) 23%, var(--pk-glass-panel)); border-color: var(--note-color); }
 @media (min-width: 581px) {
   html[data-mode=shell] #app[data-compact=false] {
     display: grid;
@@ -119,7 +105,7 @@ html[data-anim="low"] #app *::after {
     grid-template-rows: auto auto minmax(0, 1fr);
     align-items: center;
     gap: 6px;
-    padding: 12px 16px;
+    padding: 0 4px;
     border: 0;
     min-height: 0;
   }
@@ -129,8 +115,9 @@ html[data-anim="low"] #app *::after {
   #app[data-compact=false]:not(.sidebar-collapsed) #notes { grid-column: 1 / -1; min-width: 0; align-self: stretch; padding: 8px 2px 4px; }
   #app[data-compact=false][data-writing=false] #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); align-content: start; gap: 14px; }
   #app[data-compact=false][data-writing=false] #notes.grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
-  #app[data-writing=false] #notes > .pk-empty-state { grid-column: 1 / -1; }
-  #app[data-writing=false] #notes .note-row { min-height: 134px; padding: 20px; align-items: start; border-radius: 14px; }
+  /* 空列表占满网格剩余空间，写作中的横排列表保留固定高度。 */
+  #app[data-compact=false][data-writing=false] #notes:has(> .pk-empty-state) { display: block; }
+  #app[data-writing=false] #notes .note-row { min-height: 134px; padding: 16px; align-items: start; border-radius: 14px; }
   #app[data-writing=false] #notes .note-title { font-size: 16px; }
   #app[data-writing=false] #notes.grid .note-excerpt { -webkit-line-clamp: 6; }
   #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes {
@@ -144,11 +131,11 @@ html[data-anim="low"] #app *::after {
   #app[data-compact=false][data-writing=true]:not(.sidebar-collapsed) #notes .note-row { flex: 0 0 244px; min-height: 0; padding: 7px 10px 7px 14px; scroll-snap-align: start; }
   #app[data-compact=false][data-writing=true] #notes .note-excerpt { -webkit-line-clamp: 1; margin-block: 3px; }
   #app[data-compact=false][data-writing=true] #notes .note-meta { display: none; }
+  #app[data-compact=false][data-writing=true] #notes > .pk-empty-state { padding: 4px; gap: 2px; overflow: auto; }
   #app[data-compact=false] .library-head .search-wrap { max-width: 380px; }
 }
 @media (min-width: 581px) and (max-width: 800px) {
   #app[data-compact=false]:not(.sidebar-collapsed) #note-library { padding: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #app .shelf-title { display: none; }
   #app[data-compact=false] #note-library .library-tools { justify-content: start; overflow-x: auto; scrollbar-width: thin; }
   #app[data-compact=false] #note-library .library-tools > * { flex: none; }
 }

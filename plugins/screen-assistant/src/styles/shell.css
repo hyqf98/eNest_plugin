@@ -3,7 +3,6 @@
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  background: var(--bg, Canvas);
 }
 
 .sa-chrome {
@@ -36,9 +35,9 @@
 .sa-session-pill {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-1);
   min-height: var(--pk-control-size-lg); max-width: 100%; padding: 3px 3px 3px var(--pk-space-2); border-radius: calc(var(--pk-control-radius) + 4px);
-  background: color-mix(in oklab, var(--sa-card) 92%, transparent);
+  background: var(--pk-glass-popover);
   border: 1px solid var(--sa-line); box-shadow: var(--sa-shadow);
-  font-size: 11px; color: var(--sa-text-2); font-variant-numeric: tabular-nums; backdrop-filter: blur(8px);
+  font-size: 11px; color: var(--sa-text-2); font-variant-numeric: tabular-nums;
 }
 .sa-session-pill > span { margin-inline: var(--pk-space-1); }
 .sa-session-pill i {

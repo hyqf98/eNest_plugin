@@ -10,14 +10,13 @@
   --line: var(--border, #dfe3e8);
   --muted: var(--text-3, #75808e);
   --wash: var(--surface-2, Canvas);
-  --accent: var(--primary, #4772bf);
 }
 
 .db-app { --line: var(--dock-edge); --muted: var(--dock-muted); --wash: var(--dock-surface); }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg, #fafbfc); color: var(--text, #253044); font: 13px var(--ui); overflow: hidden; }
+body { color: var(--text, #253044); font: 13px var(--ui); overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 
 /* 滚动条主题化（草稿列表 / 文字编辑框 / 右键菜单 / Tab 条）：6px 通道、细胶囊，不越出圆角容器 */
@@ -153,11 +152,18 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-menu-slider input[type='range'] { width: 100%; accent-color: var(--accent, #4772bf); }
 
 /* ---------- 顶栏：草稿切换与编辑历史 ---------- */
+/* 草稿和状态栏读取宿主主题，画纸颜色只用于绘图工具。 */
+.db-tabs, .db-aside, .db-status {
+  --line: var(--pk-glass-edge);
+  --muted: var(--text-2);
+  --wash: var(--pk-action-bg);
+  --paper: var(--surface);
+  --ink: var(--text);
+  --selection: var(--accent);
+}
 .db-tabs {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--wash);
   color: var(--muted); flex: none;
 }
 .db-tab-strip {
@@ -183,17 +189,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .db-tab:focus-visible { outline: 2px solid var(--selection); outline-offset: -1px; }
 .db-tab.active {
-  color: var(--ink);
-  background: var(--paper);
-  font-weight: 500;
-}
-/* 当前草稿的手绘圈选：边框走 SVG 位移滤镜，比圆角贴皮更像手画的一圈 */
-.db-tab.active::before {
-  content: ''; position: absolute; inset: -0.5px;
-  border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 34%, transparent);
-  filter: url(#db-wobble);
-  pointer-events: none;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-weight: 600;
 }
 .db-tab-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .db-tab-close {
@@ -322,10 +320,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* ---------- 侧栏草稿 ---------- */
 .db-aside {
   position: absolute; inset: 8px auto 8px 8px; z-index: 21;
-  width: min(256px, calc(100% - 16px)); overflow: hidden;
-  border: 1px solid var(--line); border-radius: 14px;
-  background: var(--paper); color: var(--ink);
-  box-shadow: var(--dock-shadow);
+  width: min(256px, calc(100% - 16px)); overflow: hidden; color: var(--ink);
   display: flex; flex-direction: column;
   animation: db-appear .18s var(--dock-ease);
 }
@@ -334,9 +329,6 @@ button, input, textarea { font: inherit; color: inherit; }
   padding: 8px 10px; font-weight: 600; border-bottom: 1px solid var(--line);
 }
 .db-aside-actions { display: flex; gap: 6px; align-items: center; }
-.db-aside-actions .pk-btn { background: var(--wash); color: var(--ink); border-color: var(--line); }
-.db-aside-actions .pk-btn:hover:not(:disabled) { background: var(--line); color: var(--ink); }
-.db-aside-close { padding: 2px 8px; }
 .db-draft-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .db-draft {
   display: flex; align-items: center; gap: 6px;
@@ -406,17 +398,16 @@ button, input, textarea { font: inherit; color: inherit; }
 .db-status {
   display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 4px 8px;
-  padding: 3px 12px; border-top: 1px solid var(--line);
-  background: var(--wash); color: var(--muted); font-size: 11.5px;
+  padding: 3px 12px; color: var(--muted); font-size: 11.5px;
   min-height: 24px;
 }
 .db-status-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .db-zoom-btn {
-  border: 1px solid var(--line); background: var(--paper); color: var(--muted);
-  width: 24px; height: 22px; border-radius: 6px; cursor: pointer; line-height: 1; font-size: 12px;
+  border: 0; background: transparent; color: var(--muted);
+  width: 26px; height: 26px; border-radius: 6px; cursor: pointer; line-height: 1; font-size: 12px;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
 }
-.db-zoom-btn:hover { color: var(--selection); border-color: color-mix(in srgb, var(--selection) 40%, var(--line)); }
+.db-zoom-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .db-zoom-value { width: auto; min-width: 44px; gap: 4px; padding-inline: 4px; font-variant-numeric: tabular-nums; }
 .db-zoom-fit-icon { font-size: 10px; }
 

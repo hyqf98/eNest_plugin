@@ -14,7 +14,7 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
     if (!dirty) setRows(entries)
   }, [entries, dirty])
 
-  if (loading && !rows.length) return <div className="empty path-empty">正在读取 PATH…</div>
+  if (loading && !rows.length) return <div className="pk-empty-state">正在读取 PATH…</div>
 
   const move = (index, delta) => {
     const next = [...rows]
@@ -47,7 +47,7 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
           <p className="path-note">每行一条，按顺序拼接；{mac ? '保存即写入受管块中的 PATH 变量' : '保存即写入当前范围的 PATH 变量'}。</p>
         </div>
         <div className="path-head-actions">
-          {dirty && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setRows(entries); setDirty(false) }}>还原</Button>}
+          {dirty && <Button size="sm" disabled={saving} onClick={() => { setRows(entries); setDirty(false) }}>还原</Button>}
           <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>{saving ? '保存中…' : '保存'}</Button>
         </div>
       </div>
@@ -70,7 +70,7 @@ export function PathEditor({ mac, entries, sources, loading, onSave, status }) {
             </span>
           </div>
         ))}
-        {!rows.length && <div className="empty">PATH 为空</div>}
+        {!rows.length && <div className="pk-empty-state">PATH 为空</div>}
       </div>
       <div className="path-add">
         <input

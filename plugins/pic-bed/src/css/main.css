@@ -1,7 +1,7 @@
 /*
  * 图床管理布局样式。约定：
  * - 颜色、圆角、间距、字体、阴影全部读宿主主题变量，只有与宿主默认主题一致的兜底值；
- * - 外壳是一侧栏加一主区：侧栏装导航与服务状态，主区承载当前视图；
+ * - 顶栏放导航与服务状态，主区承载当前视图；
  * - 视觉主体由 src/css/glass/ 下的玻璃层提供，这里只留结构骨架与兜底值；
  * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局与少量组件外观。
  */
@@ -53,7 +53,6 @@ html, body, #root {
   font-size: var(--font-size-base, 14px);
   line-height: 1.5;
   color: var(--text, #292c2e);
-  background: var(--bg, #f6f6f4);
 }
 
 :root[data-theme="dark"] #root {
@@ -139,13 +138,17 @@ html, body, #root {
   .pb-spinner-ring { animation-duration: 1.6s; }
 }
 
-/* 空态垂直居中：用 margin-block:auto 吃掉剩余空间，不把容器本身拉高 */
+/* 空白视图或相册占据实际可用空间，内容过长时可以滚动。 */
 .pb-empty {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  margin-block: auto;
+  justify-content: safe center;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: var(--pb-pad);
   text-align: center;
   color: var(--text-2, #666c70);
@@ -154,11 +157,7 @@ html, body, #root {
 .pb-empty-icon {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 14px;
-  border-radius: var(--pb-card-radius);
-  background: var(--accent-soft, rgba(189, 84, 43, .12));
+  margin-bottom: 10px;
   color: var(--accent, #bd542b);
 }
 

@@ -58,58 +58,6 @@
 }
 #root .wh-app .wh-search-clear:hover { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
 
-/* ── 按钮 ─────────────────────────────────────────────────── */
-#root .wh-app .pk-btn {
-  min-height: 30px;
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-radius-sm);
-  background: var(--glass-field-bg);
-  color: var(--text);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  box-shadow: var(--glass-field-shadow);
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-#root .wh-app .pk-btn:hover:not(:disabled) { border-color: var(--glass-field-border-hover); background: var(--glass-field-bg-hover); }
-#root .wh-app .pk-btn:active:not(:disabled) { transform: scale(0.96); }
-#root .wh-app .pk-btn-primary {
-  color: var(--accent-contrast, #fff);
-  border-color: color-mix(in srgb, var(--accent) 76%, #fff 24%);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--accent);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-}
-#root .wh-app .pk-btn-primary:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 70%, #fff 30%);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.3), transparent 45%),
-    var(--accent);
-}
-#root .wh-app .pk-btn-ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-2);
-  box-shadow: none;
-}
-#root .wh-app .pk-btn-ghost:hover:not(:disabled) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  color: var(--text);
-}
-#root .wh-app .pk-btn-danger {
-  border-color: color-mix(in srgb, var(--danger) 34%, var(--glass-border));
-  background: color-mix(in srgb, var(--danger) 7%, var(--glass-field-bg));
-  color: var(--danger);
-  box-shadow: none;
-}
-#root .wh-app .pk-btn-danger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--danger) 52%, var(--glass-border));
-  background: color-mix(in srgb, var(--danger) 11%, var(--glass-field-bg));
-}
-#root .wh-app .pk-btn-sm { min-height: 26px; padding: 2px var(--glass-space-2); font-size: var(--glass-text-sm); }
-
 /* ── 图标按钮 ─────────────────────────────────────────────── */
 #root .wh-app .wh-icon-btn {
   display: grid;
@@ -125,15 +73,14 @@
 }
 #root .wh-app .wh-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
 
-/* ── 筛选条：玻璃胶囊 ─────────────────────────────────────── */
+/* ── 筛选条 ─────────────────────────────────────── */
 .wh-facets {
   align-items: center;
   gap: var(--glass-space-2) var(--glass-space-3);
-  padding: var(--glass-space-2) var(--glass-space-3);
+  padding: var(--glass-space-2) 0;
   margin-bottom: var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  border: 0;
+  background: transparent;
 }
 .wh-facets-label {
   gap: var(--glass-space-1);
@@ -148,11 +95,11 @@
 
 /* 选项芯片 */
 #root .wh-app .wh-chip {
-  min-height: 24px;
+  min-height: 26px;
   padding: 2px var(--glass-space-2);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border: 0;
+  border-radius: var(--glass-control-radius);
+  background: var(--pk-action-bg);
   color: var(--text-2);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-regular);
@@ -160,14 +107,12 @@
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 #root .wh-app .wh-chip:hover {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--glass-border));
-  background: color-mix(in srgb, var(--accent) 8%, var(--glass-surface-1));
+  background: var(--pk-action-hover);
   color: var(--text);
 }
 #root .wh-app .wh-chip.active {
   color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--glass-border));
-  background: color-mix(in srgb, var(--accent) 14%, var(--glass-surface-1));
+  background: var(--glass-row-selected);
   font-weight: var(--glass-weight-semibold);
 }
 #root .wh-app .wh-chip:active:not(:disabled) { transform: scale(0.95); }
@@ -240,8 +185,6 @@
   background: color-mix(in srgb, var(--surface) 72%, transparent);
   color: var(--text-2);
   font-size: var(--glass-text-xs);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .wh-download-pill b { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
 .wh-spinner { gap: var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-sm); }

@@ -25,7 +25,7 @@
   min-height: 0;
   padding: 0;
   gap: 0;
-  background: var(--wb-panel);
+  background: transparent;
 }
 .wb-page > .db-connection-page { height: 100%; }
 .db-connection-page .connection-heading h1 { margin: 0; padding: 18px 22px 0; font-size: 16px; }
@@ -138,21 +138,12 @@
   justify-content: center;
   min-height: 34px;
   padding: 0 12px;
-  background: var(--wb-panel);
-  border: 1px solid var(--db-field-border);
   border-radius: var(--db-field-radius);
-  color: var(--text);
   font-size: 13px;
-  white-space: nowrap;
-  transition: background-color var(--wb-feedback), border-color var(--wb-feedback);
-}
-:is(.db-connection-page, .db-connection-group-dialog) .btn:not(.primary):hover:not(:disabled) {
-  background: var(--wb-hover);
-  border-color: var(--db-field-border-hover);
 }
 :is(.db-connection-page, .db-connection-group-dialog) .btn.primary {
   background: var(--wb-blue);
-  color: #fff;
+  color: var(--accent-contrast, #fff);
   border-color: transparent;
 }
 :is(.db-connection-page, .db-connection-group-dialog) .btn.primary:hover:not(:disabled) {

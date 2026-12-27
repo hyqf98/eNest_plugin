@@ -60,7 +60,7 @@ export const settings = {
 }
 
 export const library = {
-  facets: (section: string) => call<LibraryFacets>(METHODS.facets, [section], 30_000),
+  facets: (section: string, source: string) => call<LibraryFacets>(METHODS.facets, [section, source], 30_000),
   list: (query: LibraryQuery) => call<Page<LibraryItem>>(METHODS.list, [query], 45_000),
   detail: (itemId: string) => call<DetailData>(METHODS.detail, [itemId], 45_000),
   favorite: (itemId: string, favorite: boolean) => call<{ ok: boolean }>(METHODS.favorite, [itemId, favorite]),

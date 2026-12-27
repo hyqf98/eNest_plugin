@@ -18,7 +18,6 @@ export function App() {
 
   const [mode, setMode] = useState(() => api?.getLaunchMode?.() || new URLSearchParams(location.search).get('mode') || 'shell')
   const [tab, setTab] = useState('convert')
-  const [clockOpen, setClockOpen] = useState(false)
   const [input, setInput] = useState('')
   const [unit, setUnit] = useState('auto')
   const [zone, setZone] = useState('Asia/Shanghai')
@@ -207,7 +206,6 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    setClockOpen(false)
     workspaceRef.current?.scrollTo(0, 0)
     paneRef.current?.scrollTo(0, 0)
   }, [mode, tab])
@@ -365,7 +363,7 @@ export function App() {
       </header>
       <div ref={workspaceRef} className="workspace">
         <section ref={paneRef} className="pane-scroll">
-          <aside className="clock-panel" data-expanded={clockOpen}>
+          <aside className="clock-panel">
             <div className="clock-meta">
               <p className="eyebrow">当前时间</p>
               <time id="clock"><span>{clock.slice(0, 10)}</span> {clock.slice(11)}</time>
@@ -605,7 +603,7 @@ export function App() {
                 导出 TSV
               </button>
             </div>
-            <pre id="batch-output" aria-live="polite">{batchResult || '先输入需要转换的内容'}</pre>
+            <pre id="batch-output" className={batchResult ? undefined : 'pk-empty-state'} aria-live="polite">{batchResult || '先输入需要转换的内容'}</pre>
           </section>
           <section className="date-math" data-page="date" hidden={tab !== 'date'}>
             <h2>时间差</h2>

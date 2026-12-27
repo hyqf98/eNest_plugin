@@ -1,0 +1,56 @@
+/* 宿主把主题写在根元素的行内样式。独立预览缺少这些值时使用默认主题的明暗配色。 */
+:where(:root) {
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --bg: light-dark(#f5f5f7, #1c1c1e);
+  --surface: light-dark(#fff, #2c2c2e);
+  --surface-2: light-dark(#eef0f5, #363638);
+  --surface-3: light-dark(#e5e7ed, #444446);
+  --text: light-dark(#1c1d22, #f7f7fa);
+  --text-2: light-dark(#494e59, #d5d6dd);
+  --text-3: light-dark(#59606c, #b7b9c4);
+  --accent: light-dark(#065dc7, #68b8ff);
+  --accent-contrast: light-dark(#fff, #292c2e);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --ok: light-dark(#096b3a, #61e59b);
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+  --warning: light-dark(#954800, #ffbf66);
+  --danger: light-dark(#ae1f30, #ffa19b);
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  --warn: var(--warning);
+  --warn-soft: var(--warning-soft, color-mix(in srgb, var(--warn) 12%, transparent));
+  --border: light-dark(rgb(30 30 34 / 10%), rgb(255 255 255 / 12%));
+  --border-strong: light-dark(rgb(30 30 34 / 18%), rgb(255 255 255 / 20%));
+  --line: var(--border);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+/* 宿主负责背景模糊。分区只改变底色浓度，覆盖正文的菜单和浮窗才在插件内取景。 */
+:root {
+  --pk-glass-opacity: clamp(0, var(--appearance-card-opacity, .2), 1);
+  --pk-glass-panel: color-mix(in srgb, var(--surface) calc(32% + var(--pk-glass-opacity) * 68%), transparent);
+  --pk-glass-inset: color-mix(in srgb, var(--surface-2) calc(16% + var(--pk-glass-opacity) * 84%), transparent);
+  --pk-glass-field: color-mix(in srgb, var(--surface) calc(64% + var(--pk-glass-opacity) * 36%), transparent);
+  --pk-glass-popover: color-mix(in srgb, var(--surface) calc(92% + var(--pk-glass-opacity) * 8%), transparent);
+  --pk-glass-edge: color-mix(in srgb, var(--border) calc(48% + var(--pk-glass-opacity) * 52%), transparent);
+  --pk-glass-shadow: 0 2px 10px light-dark(rgb(0 0 0 / 4%), rgb(0 0 0 / 16%));
+  --pk-glass-blur: blur(16px) saturate(1.12);
+}
+:root[data-anim='low'] { --pk-glass-blur: blur(6px); }
+:root:is([data-transparency='opaque'], [data-contrast='high']) {
+  --pk-glass-opacity: 1;
+  --pk-glass-blur: none;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --pk-glass-opacity: 1; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html:root {
+    --pk-glass-opacity: 1;
+    --pk-glass-blur: none;
+    --pk-glass-shadow: none;
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root { --pk-glass-edge: var(--border-strong); }
+}

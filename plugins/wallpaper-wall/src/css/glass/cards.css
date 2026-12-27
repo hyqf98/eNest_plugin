@@ -75,7 +75,7 @@
   display: grid;
   place-items: center;
   color: var(--text-3);
-  background: linear-gradient(135deg, var(--glass-surface-2), color-mix(in srgb, var(--glass-ambient-a) 14%, var(--surface)));
+  background: linear-gradient(135deg, var(--glass-surface-2), var(--pk-glass-panel));
 }
 .wh-card-placeholder svg { width: 24px; height: 24px; opacity: 0.7; }
 .wh-card-placeholder.wh-loading { animation: wh-pulse 1.2s ease-in-out infinite; }
@@ -137,8 +137,6 @@
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-medium);
   line-height: 1.4;
-  backdrop-filter: blur(10px) saturate(160%);
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
 }
 .wh-media-badge svg { width: 11px; height: 11px; }
 .wh-media-video, .wh-media-gif, .wh-media-web { background: color-mix(in srgb, #0b1020 46%, transparent); }
@@ -150,8 +148,6 @@
   color: #ffffff;
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-medium);
-  backdrop-filter: blur(10px) saturate(160%);
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
 }
 .wh-card-duration {
   right: var(--glass-space-2);
@@ -161,8 +157,6 @@
   background: color-mix(in srgb, #0b1020 52%, transparent);
   color: #ffffff;
   font-size: var(--glass-text-xs);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 /* ── 悬停出现的操作按钮：右上角浮起 ──────────────────────── */
@@ -183,8 +177,6 @@
   background: color-mix(in srgb, #0b1020 52%, transparent);
   color: #ffffff;
   font-size: var(--glass-text-xs);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
 }
 .wh-card-actions .pk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, #ffffff 56%, transparent); }
 .wh-card-actions .pk-btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: color-mix(in srgb, var(--accent) 70%, #ffffff 30%); }
@@ -195,7 +187,7 @@
   aspect-ratio: 16 / 12;
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
-  background: linear-gradient(100deg, var(--glass-surface-2) 20%, color-mix(in srgb, var(--surface) 46%, var(--glass-ambient-a) 8%) 40%, var(--glass-surface-2) 60%);
+  background: linear-gradient(100deg, var(--glass-surface-2) 20%, var(--pk-glass-panel) 40%, var(--glass-surface-2) 60%);
   background-size: 200% 100%;
   animation: wh-shimmer 1.3s linear infinite;
 }
@@ -221,7 +213,5 @@
   background: color-mix(in srgb, var(--danger) 8%, var(--glass-surface-1));
   color: var(--danger);
   font-size: var(--glass-text-sm);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .wh-error span { flex: 1; min-width: 0; }

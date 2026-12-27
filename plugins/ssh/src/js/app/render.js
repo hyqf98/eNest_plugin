@@ -17,28 +17,18 @@ export function bindChromeActions(actions) {
 }
 
 let previousTabList = null
-/* ========== top status ========== */
+// 完整工作台接管状态栏前，只在恢复了会话时显示连接信息。
 export function renderTopStatus() {
-  const s = activeSession()
-  const nameEl = $('top-name')
-  const subEl = $('top-sub')
-  const dot = $('top-dot')
-  if (!nameEl) return
-  if (s) {
-    const p = store.findProfile(s.profileId)
-    nameEl.textContent = p ? profileTitle(p) : s.profileId
-    const bits = []
-    const st = statusLabel(s.status)
-    if (st) bits.push(st)
-    if (p && p.host) bits.push((p.username || '') + '@' + p.host)
-    if (subEl) subEl.textContent = bits.join(' · ')
-    if (dot) {
-      dot.className = 'status-dot ' + (s.status || '')
-    }
-  } else {
-    nameEl.textContent = 'SSH'
-    if (subEl) subEl.textContent = store.state.profiles.length ? store.state.profiles.length + ' 连接' : ''
-    if (dot) dot.className = 'status-dot'
+  const bar = $('top-status')
+  if (!bar) return
+  const session = activeSession()
+  bar.hidden = !session
+  if (session) {
+    const profile = store.findProfile(session.profileId)
+    $('top-name').textContent = profile ? profileTitle(profile) : session.profileId
+    const target = profile?.host ? (profile.username || '') + '@' + profile.host : ''
+    $('top-sub').textContent = [statusLabel(session.status), target].filter(Boolean).join(' · ')
+    $('top-dot').className = 'status-dot ' + (session.status || '')
   }
   updateFab()
 }

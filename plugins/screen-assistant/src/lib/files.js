@@ -151,7 +151,10 @@ export function base64ToBytes(dataUrl) {
   const value = String(dataUrl || '')
   const comma = value.indexOf(',')
   if (comma < 0) throw new Error('图片数据无效')
-  const binary = atob(value.slice(comma + 1))
+  const encoded = value.slice(comma + 1)
+  // 新版 Chromium 可以直接解出字节，避免全屏截图再产生一份二进制字符串。
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(encoded)
+  const binary = atob(encoded)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
   return bytes
@@ -211,11 +214,12 @@ export async function removeFile(fileId) {
 }
 
 /** 遍历本插件全部私有输出。 */
-export async function listFiles() {
+export async function listFiles(signal) {
   const items = []
   const cursors = new Set()
   let cursor
   do {
+    signal?.throwIfAborted()
     const page = await host.storage.files.list({ cursor, limit: 200 })
     items.push(...page.items)
     cursor = page.nextCursor

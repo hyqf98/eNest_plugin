@@ -4,8 +4,6 @@ body,
   height: 100%;
 }
 :root {
-        --line: var(--border, #dde2e6);
-        --paper: var(--surface, #fff);
         --muted: var(--text-2, #78848d);
         --blue: var(--accent, #457aa2);
       }
@@ -13,19 +11,19 @@ body,
         overflow: hidden;
       }
       button {
-        border: 1px solid var(--line);
-        border-radius: calc(var(--pk-radius, 8px) - 2px);
-        background: var(--paper);
+        border: 0;
+        border-radius: var(--pk-control-radius);
+        background: var(--pk-action-bg);
         color: inherit;
-        padding: 5px 11px;
-        min-height: 28px;
+        padding: 3px var(--pk-space-3);
+        min-height: var(--pk-control-size);
         font-size: 12.5px;
         line-height: normal;
         transition: border-color 0.12s ease, background-color 0.12s ease,
           color 0.12s ease, transform 0.1s ease;
       }
-      button:hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+      button:where(:hover:not(:disabled)) {
+        background: var(--pk-action-hover);
       }
       button:active:not(:disabled) {
         transform: scale(0.97);
@@ -34,62 +32,34 @@ body,
         opacity: 0.45;
         cursor: default;
       }
-      button.active {
-        color: var(--blue);
-        border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
-        background: color-mix(in srgb, var(--blue) 10%, transparent);
-      }
-      /* 语言快捷 chips：pill 形 ghost（同 tab 语义，透明底可见 hover） */
-      .common button {
-        border-color: transparent;
-        background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-        color: var(--muted);
-      }
-      .common button:hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-        color: var(--text);
-      }
-      .common button.active {
-        color: var(--blue);
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-        background: color-mix(in srgb, var(--blue) 10%, transparent);
-      }
-      /* 历史面板过滤 tabs：ghost pill */
-      .history-head button[data-history] {
-        border-color: transparent;
-        background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-        color: var(--muted);
-      }
-      .history-head button[data-history]:hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-        color: var(--text);
-      }
+      /* 语言和历史筛选共用选中反馈，图标动作只在悬停时显示底色。 */
+      .common button,
+      .history-head button[data-history] { color: var(--muted); }
+      .common button.active,
       .history-head button[data-history].active {
-        color: var(--blue);
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-        background: color-mix(in srgb, var(--blue) 10%, transparent);
+        color: var(--glass-accent-ink);
+        background: var(--glass-row-selected);
+        font-weight: var(--glass-weight-semibold);
       }
-      /* 微型图标钮（★ / × / ⇄）：保持紧凑但有可见反馈 */
       .entry-meta button,
       .history-head #close-history {
         min-height: 22px;
         padding: 1px 6px;
-        border-color: transparent;
-        background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
         color: var(--muted);
       }
+      .entry-meta button,
+      .history-head #close-history,
+      #swap { background: transparent; }
       .entry-meta button:hover:not(:disabled),
-      .history-head #close-history:hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+      .history-head #close-history:hover:not(:disabled),
+      #swap:hover:not(:disabled) {
         color: var(--text);
-      }
-      #swap {
-        padding: 5px 10px;
+        background: var(--glass-row-hover);
       }
       input,
       select {
         color: inherit;
-        background: var(--paper);
+        background: var(--pk-glass-field);
         border: 1px solid var(--line);
         padding: 5px 9px;
         min-height: 28px;
@@ -223,8 +193,6 @@ body,
         grid-template-rows: minmax(0, 1fr);
         flex: 1;
         min-height: 0;
-        border-top: 1px solid var(--line);
-        border-bottom: 1px solid var(--line);
       }
       .pane {
         display: flex;
@@ -235,7 +203,6 @@ body,
       }
       .pane + .pane {
         border-left: 1px solid var(--line);
-        background: color-mix(in srgb, var(--paper) 60%, transparent);
       }
       .pane-label {
         flex: none;
@@ -258,19 +225,6 @@ body,
       }
       .translation-tools { margin-inline-start: auto; }
       .pk-tool-settings .pk-set-slider .pk-slider { min-width: 0; }
-      /* 粘贴仍是文字按钮；清空已换成图标钮，只对文字按钮套紧凑尺寸 */
-      .pane-label :is(#paste, #clear):not(.pk-iconbtn) {
-        padding: 4px 9px;
-        min-height: 26px;
-        font-size: 12px;
-        border-color: transparent;
-        background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-        color: var(--muted);
-      }
-      .pane-label :is(#paste, #clear):not(.pk-iconbtn):hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--blue) 45%, transparent);
-        color: var(--text);
-      }
       #input {
         flex: 1;
         min-height: 0;
@@ -298,7 +252,6 @@ body,
         flex: 1;
         min-height: 0;
       }
-      #output > .pk-empty-state { font-size: 13px; white-space: normal; }
       .placeholder {
         color: var(--muted);
       }
@@ -387,7 +340,7 @@ body,
         cursor: pointer;
       }
       .entry:hover {
-        background: var(--paper);
+        background: var(--glass-row-hover);
       }
       .entry-source {
         font-size: 12px;

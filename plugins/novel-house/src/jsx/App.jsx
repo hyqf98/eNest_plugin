@@ -124,12 +124,8 @@ function AppInner() {
 
   return (
     <div className="nh-app">
-      <nav className="nh-rail nh-nav" aria-label="页面">
+      <nav className="nh-rail nh-nav" aria-label="小说屋页面">
         <div className="nh-rail-inner">
-          <div className="nh-rail-brand">
-            <span className="nh-rail-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
-            <span className="nh-rail-name">小说屋</span>
-          </div>
           {view.name !== 'browse' && <button type="button" className="nh-rail-search" onClick={focusSearch}>
             <span className="nh-rail-search-icon" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
             <span>搜索书名</span>

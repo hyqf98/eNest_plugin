@@ -1,13 +1,8 @@
-/* 窄窗把时钟缩成可展开的一行，转换或日期计算始终跟在当前时间后。 */
+/* 时钟与换算区共用滚动容器，窄窗允许时区和操作换行。 */
 :root {
-  --line: var(--border, #dfe5e9);
   --muted: var(--text-3, #77838d);
-  --wash: var(--surface-2, #f1f5f6);
-  --card: var(--surface, #ffffff);
-  --accent: var(--primary, #337c88);
-  --ok: var(--accent, #337c88);
   --time-danger: var(--danger, #bd5b48);
-  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --mono: var(--font-mono);
   --speed: 130ms;
   --radius: 8px;
   --shadow-1: 0 1px 2px color-mix(in srgb, var(--text, #243a40) 8%, transparent);
@@ -16,24 +11,24 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: transparent;
   color: var(--text, #243a40);
   font: 13px/1.5 var(--font-family, -apple-system, "PingFang SC", sans-serif);
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button {
-  border: 1px solid var(--line);
-  background: var(--card, #ffffff);
-  border-radius: calc(var(--radius) - 2px);
-  padding: 4px 12px;
-  min-height: 28px;
+  border: 1px solid transparent;
+  background: var(--pk-action-bg);
+  color: inherit;
+  border-radius: var(--pk-control-radius);
+  padding: 3px 12px;
+  min-height: var(--pk-control-size);
   min-width: 0;
   font-size: 12.5px; line-height: 1.4;
   cursor: pointer;
   transition: background-color var(--speed), color var(--speed), border-color var(--speed), transform 100ms ease-out;
 }
-button:hover { background: var(--wash); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+button:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
 button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { opacity: 0.45; cursor: default; }
 /* 图标按钮按 .pk-iconbtn 的 28px 方块定尺寸，不吃裸 button 的最小高度与内边距 */
@@ -43,7 +38,7 @@ button.danger:hover { background: color-mix(in srgb, var(--time-danger) 8%, tran
 :focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 input, select {
   border: 1px solid var(--line);
-  background: var(--card, #ffffff);
+  background: var(--pk-glass-field);
   border-radius: calc(var(--radius) - 2px);
   padding: 4px 10px;
   min-height: 28px;
@@ -63,15 +58,12 @@ h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-.time-studio { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg, #fafcfc); }
+.time-studio { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 
-/* —— 顶栏：半透明材质，内容滚动穿过 —— */
+/* 顶栏 */
 header {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--card, #ffffff) 72%, transparent);
-  backdrop-filter: blur(14px) saturate(150%);
   position: relative; z-index: 2;
 }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
@@ -81,28 +73,18 @@ header {
 }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .live-label, header time { font-size: 11px; color: var(--muted); }
-header nav { display: flex; gap: 2px; margin-left: 8px; padding: 2px; background: var(--wash); border: 1px solid var(--line); border-radius: var(--radius); }
+header nav { display: flex; gap: 2px; margin-left: 8px; padding: 2px; background: var(--pk-action-bg); border-radius: var(--radius); }
 header nav button { border: 1px solid transparent; background: transparent; border-radius: calc(var(--radius) - 3px); min-height: 26px; padding: 3px 12px; font-size: 12px; color: var(--muted); }
-header nav button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; border-color: var(--line); box-shadow: var(--shadow-1); }
+header nav button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; }
 header nav button:hover { color: var(--text); }
 #pause { margin-left: auto; font-size: 11px; min-height: 26px; padding: 3px 10px; }
 
-/* —— 双栏骨架 —— */
-.workspace { display: grid; grid-template-columns: clamp(194px, 30%, 320px) minmax(0, 1fr); min-height: 0; }
-
-/* —— 侧栏时钟 —— */
-.clock-panel { padding: 13px clamp(10px, 1.6vw, 17px); border-right: 1px solid var(--line); background: var(--wash); overflow: auto; }
-.clock-toggle { display: none; }
+/* 当前时钟和时区速览。 */
 .eyebrow { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 10px; display: block; }
 #clock { display: block; font: 600 30px/1.3 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 4px; overflow-wrap: anywhere; }
 .clock-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-.pk-badge-mini { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; font: 10.5px var(--mono); background: var(--card); }
-.now-values { display: grid; gap: 6px; margin: 10px 0 8px; }
-.now-chip { display: grid; gap: 2px; text-align: left; min-height: 0; padding: 9px 12px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-1); }
-.now-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.now-label { font-size: 10.5px; color: var(--muted); letter-spacing: 0.03em; }
-.now-num { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ghost-wide { width: 100%; font-size: 12px; color: var(--accent); border-style: dashed; }
+.pk-badge-mini { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; font: 10.5px var(--mono); }
+.ghost-wide { width: 100%; font-size: 12px; color: var(--accent); }
 .ghost-wide:hover { color: var(--accent); }
 .world { margin-top: 13px; }
 .world summary { display: list-item; margin-bottom: 5px; cursor: pointer; }
@@ -120,12 +102,11 @@ header nav button:hover { color: var(--text); }
 .zone-picker { display: flex; gap: 6px; margin-top: 12px; }
 .zone-picker input { flex: 1; font-size: 12px; padding: 4px 8px; min-height: 28px; }
 .zone-picker button { font-size: 12px; padding: 4px 10px; min-height: 28px; }
-.zone-hint { font-size: 10.5px; color: var(--muted); margin-top: 8px; }
 
 /* —— 主区 —— */
 .pane-scroll { min-width: 0; min-height: 0; overflow: auto; }
 .converter, .batch, .date-math { padding: 12px clamp(10px, 1.8vw, 20px) 18px; }
-.query > input { width: 100%; font: 15px var(--mono); padding: 8px 12px; min-height: 36px; background: var(--card); }
+.query > input { width: 100%; font: 15px var(--mono); padding: 8px 12px; min-height: 36px; background: var(--pk-glass-field); }
 .query > input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 .options { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; flex-wrap: wrap; }
 .options label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
@@ -154,7 +135,7 @@ header nav button:hover { color: var(--text); }
 .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 8px; }
 .template-card {
   display: grid; gap: 3px; text-align: left; padding: 9px 11px;
-  border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-1);
+  border-radius: var(--radius); box-shadow: var(--shadow-1);
 }
 .template-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--shadow-2); }
 .t-label { font-size: 10.5px; color: var(--muted); letter-spacing: 0.02em; }
@@ -164,11 +145,10 @@ header nav button:hover { color: var(--text); }
 #error { color: var(--time-danger); font-size: 12px; margin-top: 10px; min-height: 0; }
 #error:empty { display: none; }
 .section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.batch textarea { display: block; width: 100%; height: 170px; resize: vertical; margin: 16px 0; font: 13px/1.6 var(--mono); background: var(--card); }
+.batch textarea { display: block; width: 100%; height: 170px; resize: vertical; margin: 16px 0; font: 13px/1.6 var(--mono); }
 .batch .actions { display: flex; gap: 8px; margin-bottom: 14px; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #fff); }
-button.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--accent-contrast, #fff)); border-color: color-mix(in srgb, var(--accent) 86%, var(--accent-contrast, #fff)); }
-.batch pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.8 var(--mono); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.batch pre:not(.pk-empty-state) { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.8 var(--mono); padding: 12px 14px; }
+.batch pre.pk-empty-state { min-height: clamp(72px, 16vh, 156px); font-family: inherit; white-space: normal; }
 .date-math .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .date-math label { display: grid; gap: 6px; font-size: 11px; color: var(--muted); }
 .date-math output { display: block; padding: 14px 0; color: var(--accent); font: 15px/1.7 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -177,52 +157,24 @@ button.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--a
 
 /* —— Quick 模式：紧凑单列 —— */
 html[data-mode="quick"] header { padding: 6px 12px; }
-html[data-mode="quick"] .live-label, html[data-mode="quick"] header h1 { display: none; }
+html[data-mode="quick"] .live-label { display: none; }
 html[data-mode="quick"] .workspace { display: block; overflow: auto; }
-html[data-mode="quick"] .clock-panel { display: none; }
+html[data-mode="quick"] .time-studio .clock-panel { display: none; }
 html[data-mode="quick"] .converter, html[data-mode="quick"] .batch, html[data-mode="quick"] .date-math { padding: 10px 14px 14px; }
 html[data-mode="quick"] .results { margin-top: 6px; }
 html[data-mode="quick"] .result-row { padding: 9px 6px; }
 html[data-mode="quick"] .templates, html[data-mode="quick"] .note { display: none; }
 html[data-mode="quick"] .options { margin: 8px 0; }
-
-/* —— 透明度降级 —— */
-@media (prefers-reduced-transparency: reduce) {
-  header { background: var(--card); backdrop-filter: none; }
-  .time-studio .pk-btn-ghost { background: var(--wash); }
-}
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none !important; }
   button:active:not(:disabled), .pk-select-trigger:active:not(:disabled) { transform: none; }
 }
 @media (max-width: 640px) {
-  html[data-mode="shell"] .time-studio .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-content: start;
-    overflow: auto;
-    gap: 0;
-  }
   .time-studio header { gap: 6px; padding: 6px 10px; }
   .time-studio header nav { margin-left: 0; }
   .time-studio header nav button { padding-inline: 9px; }
-  html[data-mode="shell"] .clock-panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-    overflow: visible;
-  }
-  .clock-panel > .eyebrow, .clock-panel[data-expanded="false"] :is(.clock-meta, .now-values, .world) { display: none; }
   #clock { font-size: clamp(13px, 3.5vw, 18px); margin: 0; }
-  .clock-toggle, #use-now { display: inline-flex; grid-row: 1; padding: 4px 8px; font-size: 11px; }
-  .clock-toggle { grid-column: 3; }
-  #use-now { grid-column: 2; }
-  .clock-panel :is(.clock-meta, .now-values, .world) { grid-column: 1 / -1; margin: 0; }
-  .now-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #use-now { display: inline-flex; padding: 4px 8px; font-size: 11px; }
   .pane-scroll { overflow: visible; }
   .converter, .batch, .date-math { padding: 10px 12px; }
   .query > .eyebrow { margin-bottom: 6px; }
@@ -238,6 +190,6 @@ html[data-mode="quick"] .options { margin: 8px 0; }
 }
 @media (max-width: 400px) {
   .time-studio header :is(.live-label, time), .result-row .copy-hint { display: none; }
-  .clock-toggle, #use-now { padding-inline: 4px; }
+  #use-now { padding-inline: 4px; }
   .date-math .field-grid { grid-template-columns: 1fr; }
 }

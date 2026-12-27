@@ -1,5 +1,5 @@
 /**
- * theme-palette.js — 不跟随宿主主题时的回退色板，与 base.css 默认色一致
+ * theme-palette.js — 终端单独跟随系统明暗时使用的色板。
  */
 export const FALLBACK_PALETTE = {
   light: {
@@ -13,12 +13,13 @@ export const FALLBACK_PALETTE = {
     '--text-2': '#666c70',
     '--text-3': '#82888b',
     '--accent': '#bd542b',
+    '--accent-contrast': '#ffffff',
     '--accent-soft': 'color-mix(in srgb, #bd542b 12%, transparent)',
     '--ok': '#318469',
     '--ok-soft': 'color-mix(in srgb, #318469 12%, transparent)',
     '--danger': '#c54f46',
     '--danger-soft': 'color-mix(in srgb, #c54f46 12%, transparent)',
-    '--warn': '#b07c2a',
+    '--warning': '#b07c2a',
     '--warn-soft': 'color-mix(in srgb, #b07c2a 12%, transparent)',
   },
   dark: {
@@ -32,12 +33,13 @@ export const FALLBACK_PALETTE = {
     '--text-2': '#adb3b8',
     '--text-3': '#7e878f',
     '--accent': '#e98654',
+    '--accent-contrast': '#17191b',
     '--accent-soft': 'color-mix(in srgb, #e98654 14%, transparent)',
     '--ok': '#77bfa4',
     '--ok-soft': 'color-mix(in srgb, #77bfa4 14%, transparent)',
     '--danger': '#e79589',
     '--danger-soft': 'color-mix(in srgb, #e79589 14%, transparent)',
-    '--warn': '#f5b942',
+    '--warning': '#f5b942',
     '--warn-soft': 'color-mix(in srgb, #f5b942 14%, transparent)',
   },
 }

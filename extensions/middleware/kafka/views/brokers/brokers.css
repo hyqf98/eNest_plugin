@@ -4,8 +4,9 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 #cluster { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 p { margin: 4px 0 12px; color: var(--text-2, CanvasText); font-variant-numeric: tabular-nums; }
 p:empty { display: none; }
-button { font: inherit; font-weight: 550; color: var(--accent, LinkText); background: transparent; border: 0; border-radius: 5px; padding: 4px 8px; min-height: 28px; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--surface-2, ButtonFace); }
+/* 视图在独立窗口加载，刷新与工作台的普通操作同高。 */
+button { font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, var(--text, CanvasText) 7%, transparent); border: 1px solid transparent; border-radius: var(--appearance-control-radius, 6px); padding: 3px 10px; min-height: 30px; cursor: pointer; }
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--text, CanvasText) 12%, transparent); }
 button:disabled { color: var(--text-2, GrayText); cursor: default; }
 button:focus-visible { outline: 2px solid var(--accent, Highlight); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

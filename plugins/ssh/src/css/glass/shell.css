@@ -3,7 +3,6 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--wb-canvas);
 }
 :root:not([data-launch-mode="quick"]) .app[data-workbench] {
   height: 100dvh;

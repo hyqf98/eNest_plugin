@@ -15,19 +15,18 @@
   flex: 1 1 auto;
 }
 
-/* 拖拽区占满左列高度：虚线框内内容垂直居中 */
+/* 拖拽区占满左列，拖入文件时显示边界。 */
 .pb-dropzone {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   min-width: 0;
   min-height: 0;
+  overflow: auto;
   padding: var(--pb-pad);
-  /* 虚线边框比普通边框更淡，拖拽区又是需要被一眼认出的交互目标：用文字色而不是边框色 */
-  border: 1.5px dashed color-mix(in srgb, var(--text, #292c2e) 34%, transparent);
+  border: 1px dashed transparent;
   border-radius: var(--pb-radius);
-  background: var(--surface, #fff);
   text-align: center;
   transition: border-color var(--pk-speed, 120ms) ease, background var(--pk-speed, 120ms) ease;
 }
@@ -40,11 +39,7 @@
 .pb-dropzone-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 16px;
-  border-radius: var(--pb-card-radius);
-  background: var(--accent-soft, rgba(189, 84, 43, .12));
+  margin-bottom: 12px;
   color: var(--accent, #bd542b);
 }
 
@@ -79,8 +74,6 @@
   min-width: 0;
   min-height: 0;
   padding: var(--pb-pad);
-  border-radius: var(--pb-radius);
-  background: var(--surface, #fff);
 }
 
 .pb-queue-head {
@@ -429,7 +422,6 @@
   padding: 3px;
   border-radius: var(--pb-ctl-radius);
   background: color-mix(in srgb, var(--surface, #fff) 82%, transparent);
-  backdrop-filter: blur(6px);
   opacity: 0;
   transition: opacity var(--pk-speed, 120ms) ease;
 }
@@ -549,12 +541,7 @@
   gap: var(--pb-gap);
 }
 
-.pb-card {
-  min-width: 0;
-  padding: var(--pb-pad);
-  border-radius: var(--pb-radius);
-  background: var(--surface, #fff);
-}
+.pb-card { min-width: 0; padding: 8px; }
 
 .pb-card-head {
   display: flex;

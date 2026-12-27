@@ -16,7 +16,7 @@ export function TaskBar({ tasks, onCancel }) {
         <span className="task-label">{current.label}</span>
         <span className="task-line mono">{current.running ? (current.lastLine || '启动中…') : (current.ok ? (current.note ?? '完成') : `失败：${current.note ?? ''}`)}</span>
         <div className="taskbar-actions">
-          <Button variant="ghost" size="sm" onClick={() => setExpanded(prev => !prev)} aria-expanded={expanded}>{expanded ? '收起输出' : '展开输出'}</Button>
+          <Button size="sm" onClick={() => setExpanded(prev => !prev)} aria-expanded={expanded}>{expanded ? '收起输出' : '展开输出'}</Button>
           {current.running && <Button variant="danger" size="sm" onClick={() => void onCancel(current.taskId)}>取消</Button>}
         </div>
       </div>

@@ -5,21 +5,11 @@
   flex: none;
   gap: var(--pk-space-1, 4px);
   padding: 2px;
-  border: 1px solid var(--border, color-mix(in srgb, CanvasText 14%, Canvas));
   border-radius: calc(var(--pk-control-radius, 6px) + 2px);
-  background: var(--surface, Canvas);
-  box-shadow: var(--shadow-soft, 0 2px 8px color-mix(in srgb, CanvasText 10%, transparent));
+  background: var(--pk-action-bg);
   white-space: nowrap;
 }
 
-.pk-appearance .pk-segmented,
-.pk-tool-settings .pk-segmented {
-  background: color-mix(in srgb, var(--wash, var(--surface-2, Canvas)) 88%, transparent);
-}
-.pk-dialog-overlay.pk-tool-settings-overlay {
-  background: color-mix(in srgb, var(--text, CanvasText) 22%, transparent);
-  backdrop-filter: none;
-}
 .pk-dialog-content.pk-tool-settings {
   --tool-settings-gutter: clamp(12px, 4vw, 24px);
   --tool-settings-line: var(--line, var(--border, color-mix(in srgb, CanvasText 15%, Canvas)));
@@ -33,7 +23,6 @@
   overflow: hidden;
   padding: 0;
   font-family: var(--font, system-ui);
-  background: var(--surface, Canvas);
   color: var(--text, CanvasText);
 }
 .pk-tool-settings .pk-tool-settings-head {

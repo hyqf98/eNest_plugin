@@ -270,10 +270,6 @@ export function App() {
   return (
     <main className="app" data-wrap-values={settings.wrapValues || undefined}>
       <header>
-        <div className="scope-brand">
-          <span className="scope-brand-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('terminal') }} />
-          <span className="scope-brand-name">环境变量</span>
-        </div>
         <div className="header-search">
           <span className="search-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
           <input

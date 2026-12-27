@@ -4,12 +4,10 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit/tool-settings.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'image-gen', family: 'editor', scope: '#root',
   regions: { navigation: '.ig-rail', main: '.ig-stage', auxiliary: '.ig-composer' }
 })
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'

@@ -41,7 +41,6 @@
 }
 .sk-modal-bar h2 { font: 600 1.28rem/1.4 var(--font-heading); }
 .sk-modal-bar .sk-round { margin-left: auto; width: 32px; height: 32px; }
-.sk-modal-bar .sk-round::before { border-color: var(--sk-edge-faint); }
 .sk-modal-body {
   min-height: 0;
   padding: 0 var(--archive-inset) var(--archive-inset);
@@ -106,7 +105,7 @@
 .sk-readme li::marker { color: var(--sk-marker); }
 .sk-readme pre { font: .9rem/1.6 var(--font-mono); white-space: pre-wrap; padding: 12px; background: var(--surface-2); border-radius: var(--appearance-control-radius); }
 .sk-readme code { font: inherit; }
-.sk-panel .sk-empty { padding: 24px; text-align: left; justify-items: start; }
+.sk-panel .sk-empty { padding-block: 16px; }
 @container (max-width: 47rem) {
   .sk-detail-hero { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-block: 18px; }
   .sk-detail-hero .sk-avatar { --avatar-size: 46px; }

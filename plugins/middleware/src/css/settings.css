@@ -4,8 +4,8 @@
  */
 .mw-settings-page > .wb-prefs-content { flex: 1; }
 .mw-settings-stack { max-inline-size: var(--wb-prefs-max, 816px); min-inline-size: 0; }
-.mw-settings-header { margin-block-end: var(--wb-prefs-gap, 12px); background: var(--wb-prefs-canvas, var(--bg)); }
-.mw-settings-header:has(.mw-settings-actions:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 70; padding-block-end: 6px; }
+.mw-settings-header { margin-block-end: var(--wb-prefs-gap, 12px); }
+.mw-settings-header:has(.mw-settings-actions:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 70; background: var(--mw-glass-strong); padding-block-end: 6px; }
 .mw-settings-page:has(.mw-settings-actions:not([hidden])) .wb-prefs-content { scroll-padding-block-start: min(4.5rem, 30%); }
 .mw-settings-header > .wb-prefs-heading { margin: 0; }
 .mw-settings-actions, .mw-settings-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; max-inline-size: 100%; }

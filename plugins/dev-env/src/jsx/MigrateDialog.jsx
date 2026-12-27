@@ -55,7 +55,7 @@ export function MigrateDialog({ selected, platform, say, runTask }) {
               onChange={(event) => { planRevision.current++; setPlan(null); setTarget(event.target.value) }} />
           </div>
           <div className="dialog-actions left">
-            <Button variant="ghost" onClick={() => void buildPlan()} disabled={!target.trim()}>生成方案</Button>
+            <Button onClick={() => void buildPlan()} disabled={!target.trim()}>生成方案</Button>
           </div>
           {plan && (
             <div className="plan">
@@ -82,7 +82,7 @@ export function MigrateDialog({ selected, platform, say, runTask }) {
             </div>
           )}
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setOpen(false)}>取消</Button>
+            <Button onClick={() => setOpen(false)}>取消</Button>
             <Button variant="danger" disabled={!plan} onClick={() => setConfirming(true)}>执行迁移</Button>
           </div>
         </DialogContent>
@@ -94,7 +94,7 @@ export function MigrateDialog({ selected, platform, say, runTask }) {
             将{moveData ? '复制数据并' : ''}更新配置指向 <span className="mono">{target}</span>。{moveData ? '迁移期间不要同时使用对应工具，避免数据竞争。' : ''}
           </DialogDescription>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setConfirming(false)}>取消</Button>
+            <Button onClick={() => setConfirming(false)}>取消</Button>
             <Button variant="danger" onClick={() => void execute()}>开始迁移</Button>
           </div>
         </DialogContent>

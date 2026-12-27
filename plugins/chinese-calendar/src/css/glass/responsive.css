@@ -4,81 +4,67 @@
  */
 
 /* 小窗仍显示悬停信息，月历高度不足六周时允许滚动。 */
-html[data-appearance-layout="glass"] .cal[data-mode="quick"] {
+html[data-pk-glass] .cal[data-mode="quick"] {
   --glass-frame-gap: 8px;
   --glass-frame-inset: 8px;
   --glass-control-md: 26px;
 }
-html[data-appearance-layout="glass"] [data-mode="quick"] .cal-header { padding: 7px 4px 0; }
-html[data-appearance-layout="glass"] [data-mode="quick"] .cal-body { grid-template-columns: minmax(0, 1fr) 230px; }
-html[data-appearance-layout="glass"] [data-mode="quick"] .cal-main { padding: 8px; }
-html[data-appearance-layout="glass"] [data-mode="quick"] .week-head { padding-block: 4px; margin-bottom: 4px; }
-html[data-appearance-layout="glass"] .dock { padding: 14px; }
-html[data-appearance-layout="glass"] .dock-empty { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-pk-glass] [data-mode="quick"] .cal-header { padding: 7px 4px 0; }
+html[data-pk-glass] [data-mode="quick"] .cal-body { grid-template-columns: minmax(0, 1fr) 230px; }
+html[data-pk-glass] [data-mode="quick"] .cal-main { padding: 0 4px; }
+html[data-pk-glass] [data-mode="quick"] .week-head { padding-block: 4px; margin-bottom: 4px; }
+html[data-pk-glass] .dock { padding: var(--glass-space-2); }
 
 @media (max-width: 740px), (max-height: 480px) {
-  html[data-appearance-layout="glass"] :is(.cal-year, .cal-month) { font-size: 18px; }
-  html[data-appearance-layout="glass"] .cal-seal { width: 24px; height: 24px; font-size: 17px; }
-  html[data-appearance-layout="glass"] .cal { --glass-frame-inset: 8px; --glass-frame-gap: 8px; }
-  html[data-appearance-layout="glass"] .cal-header { padding: 8px 4px 0; }
+  html[data-pk-glass] :is(.cal-year, .cal-month) { font-size: 18px; }
+  html[data-pk-glass] .cal { --glass-frame-inset: 8px; --glass-frame-gap: 8px; }
+  html[data-pk-glass] .cal-header { padding: 8px 4px 0; }
 }
 
 @media (max-width: 640px) {
-  html[data-appearance-layout="glass"] .wx-pop { left: clamp(8px, 100% - 352px, 120px); top: 100%; }
+  html[data-pk-glass] .wx-pop { left: clamp(8px, 100% - 352px, 120px); top: 100%; }
 }
 
 /* 小窗比主窗保留更窄的双列空间。切到单列后，月历按实际宽度设定六周高度，
    黄历随页面一起滚动，取消内层的高度上限和滚动遮罩。 */
 @media (max-width: 740px) {
-  html[data-appearance-layout="glass"] .cal:not([data-mode="quick"]) .cal-body {
+  html[data-pk-glass] .cal:not([data-mode="quick"]) .cal-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: clamp(230px, calc(100dvh - 64px), 515px) auto;
     overflow-y: auto;
   }
-  html[data-appearance-layout="glass"] .cal-side { max-height: none; min-height: auto; }
-  html[data-appearance-layout="glass"] .cal-side .almanac { flex: none; overflow: visible; }
-  html[data-appearance-layout="glass"] .cal-side .al-scroll { overflow: visible; padding-bottom: 0; }
-  html[data-appearance-layout="glass"] .cal-side .almanac::after { display: none; }
+  html[data-pk-glass] .cal-side { max-height: none; min-height: auto; }
+  html[data-pk-glass] .cal-side .almanac { flex: none; overflow: visible; }
+  html[data-pk-glass] .cal-side .al-scroll { overflow: visible; padding-bottom: 0; }
+  html[data-pk-glass] .cal-side .almanac::after { display: none; }
 }
 @media (max-width: 599px) {
-  html[data-appearance-layout="glass"] .cal[data-mode="quick"] .cal-body {
+  html[data-pk-glass] .cal[data-mode="quick"] .cal-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: clamp(230px, calc(100dvh - 60px), 445px) auto;
     overflow-y: auto;
   }
-  html[data-appearance-layout="glass"] .dock { max-height: none; min-height: auto; overflow: visible; }
+  html[data-pk-glass] .dock { max-height: none; min-height: auto; overflow: visible; }
 }
 @media (max-height: 410px) {
-  html[data-appearance-layout="glass"] .cal-body { overflow-y: auto; grid-auto-rows: minmax(230px, 1fr); }
+  html[data-pk-glass] .cal-body { overflow-y: auto; grid-auto-rows: minmax(230px, 1fr); }
 }
 
 /* 矮窗完整显示六周，保留节日文字与休班印记。 */
 @media (max-height: 440px) {
-  html[data-appearance-layout="glass"] .cal .cal-main { padding: 5px 7px; }
-  html[data-appearance-layout="glass"] .cal .week-head { padding-block: 2px; margin-bottom: 2px; }
-  html[data-appearance-layout="glass"] .cal .grid { row-gap: 1px; }
+  html[data-pk-glass] .cal .cal-main { padding: 5px 7px; }
+  html[data-pk-glass] .cal .week-head { padding-block: 2px; margin-bottom: 2px; }
+  html[data-pk-glass] .cal .grid { row-gap: 1px; }
 }
 @container (height < 244px) {
-  html[data-appearance-layout="glass"] .day-num { --size: 18px; font-size: 13px; }
-  html[data-appearance-layout="glass"] .day-sub { line-height: 1.1; font-size: 10px; }
+  html[data-pk-glass] .day-num { --size: 18px; font-size: 13px; }
+  html[data-pk-glass] .day-sub { line-height: 1.1; font-size: 10px; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
-html[data-transparency="opaque"] :is(.cal-main, .almanac, .widget, .cal-nav, .dock, .picker-pop, .fp, .dhc, .wx-pop, .wc-results) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :is(.cal-main, .almanac, .widget, .cal-nav, .dock, .picker-pop, .fp, .dhc, .wx-pop, .wc-results) {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html[data-appearance-layout="glass"] #root * {
+  html[data-pk-glass] #root * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -97,7 +83,6 @@ html[data-anim="low"] #root * {
     gap: 8px;
     padding: 12px 0 2px;
     margin-top: 10px;
-    border-top: 1px solid var(--glass-line);
     overflow-x: auto;
     scrollbar-width: thin;
     flex: none;

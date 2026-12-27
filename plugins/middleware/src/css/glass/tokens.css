@@ -8,23 +8,23 @@
   --mw-glass-line-strong: color-mix(in srgb, var(--text) 19%, transparent);
   --mw-glass-1: var(--wb-panel);
   --mw-glass-2: var(--wb-sidebar);
-  --mw-glass-strong: var(--wb-panel);
+  --mw-glass-strong: var(--pk-glass-popover);
   --mw-glass-border: var(--mw-glass-line);
   --mw-glass-shadow: var(--wb-shadow);
-  --mw-field-bg: var(--mw-glass-1);
+  --mw-field-bg: var(--pk-glass-field);
   --mw-field-bg-hover: color-mix(in srgb, var(--text) 2%, var(--mw-field-bg));
   --mw-field-bg-focus: var(--mw-field-bg);
   --mw-field-border: var(--mw-glass-line-strong);
   --mw-field-border-hover: color-mix(in srgb, var(--text) 30%, transparent);
   --mw-field-ring: 0 0 0 3px color-mix(in srgb, var(--wb-ring) 18%, transparent);
   --mw-radius-lg: 12px;
-  --mw-radius: 14px;
+  --mw-radius: min(14px, var(--appearance-panel-radius));
   --mw-radius-md: 10px;
   --mw-radius-sm: 8px;
   --mw-radius-xs: 8px;
   --mw-radius-2xs: 6px;
   --mw-radius-pill: 999px;
-  --mw-field-radius: 8px;
+  --mw-field-radius: min(8px, var(--appearance-control-radius));
   --mw-weight-medium: 500;
   --mw-weight-semibold: 600;
   --mw-weight-bold: 700;
@@ -43,36 +43,30 @@
   --mw-glass-1: var(--surface);
   --mw-glass-2: var(--surface-2);
   --mw-glass-strong: var(--surface);
+  --mw-field-bg: var(--surface);
   --mw-glass-shadow: var(--wb-card-shadow);
   --mw-row-hover: var(--wb-row-hover);
   --mw-row-selected: var(--wb-selection);
 }
 
 :root:not([data-paper]) #app {
-  --font: var(--mw-glass-font);
-  --font-heading: var(--mw-glass-font);
-  --mono: var(--mw-glass-mono);
-  --font-mono: var(--mw-glass-mono);
   --mw-rule: var(--mw-glass-line);
   --mw-field: var(--mw-glass-line-strong);
   --mw-hover: var(--mw-row-hover);
   --mw-selection: var(--mw-row-selected);
-  --wb-ui-font: var(--mw-glass-font);
-  --wb-mono-font: var(--mw-glass-mono);
   --wb-rule: var(--mw-glass-line);
   --wb-field-border: var(--mw-glass-line-strong);
   --wb-selection: var(--mw-row-selected);
   --wb-row-hover: var(--mw-row-hover);
   --wb-button-radius: var(--mw-field-radius);
-  --wb-button-bg: var(--mw-field-bg);
-  --wb-button-border: var(--mw-glass-line-strong);
-  --wb-button-hover: var(--mw-row-hover);
+  --wb-button-bg: var(--pk-action-bg);
+  --wb-button-border: transparent;
+  --wb-button-hover: var(--pk-action-hover);
   --wb-card-radius: var(--mw-radius);
   --wb-card-nav: var(--mw-glass-2);
   --wb-card-shadow: var(--mw-glass-shadow);
   --wb-frame-gap: 8px;
   --wb-frame-inset: var(--wb-frame-gap);
-  --wb-frame-canvas: transparent;
 }
 #app {
   --wb-toolrail-width: var(--mw-rail-width);

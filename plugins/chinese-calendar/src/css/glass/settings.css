@@ -1,20 +1,5 @@
-/* 日历设置复用浮层纸色与朱砂开关，遮罩保持中性，深色模式下也能看清面板。 */
-html[data-appearance-layout="glass"] .pk-dialog-overlay.pk-tool-settings-overlay {
-  background: light-dark(#4c1d112e, #10060280);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-}
-
-html[data-appearance-layout="glass"] .pk-dialog-content.pk-tool-settings {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-dialog-radius);
-  background: var(--paper-overlay);
-  box-shadow: 0 24px 64px rgba(15, 23, 36, 0.28), inset 0 1px 0 var(--glass-border);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
+/* 设置弹层沿用共享材质，标题字体和日期控件保持一致。 */
+html[data-pk-glass] .pk-tool-settings .pk-dialog-title {
   font-family: var(--serif);
   color: var(--accent);
   font-size: var(--glass-text-lg);
@@ -22,22 +7,22 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-dialog-title {
   letter-spacing: -0.01em;
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head {
+html[data-pk-glass] .pk-tool-settings .pk-tool-settings-head {
   padding: var(--glass-space-4) var(--glass-space-5) var(--glass-space-3);
   border-block-end-color: var(--glass-line);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-body {
+html[data-pk-glass] .pk-tool-settings .pk-tool-settings-body {
   padding: var(--glass-space-3) var(--glass-space-5) var(--glass-space-4);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group + .pk-set-group {
+html[data-pk-glass] .pk-tool-settings .pk-set-group + .pk-set-group {
   margin-block-start: var(--glass-space-2);
   padding-block-start: var(--glass-space-3);
   border-color: var(--glass-line);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group-title {
+html[data-pk-glass] .pk-tool-settings .pk-set-group-title {
   margin: 0;
   color: var(--gold);
   font-size: var(--glass-text-xs);
@@ -45,24 +30,24 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-group-title {
   letter-spacing: 0.06em;
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-row {
+html[data-pk-glass] .pk-tool-settings .pk-set-row {
   padding: var(--glass-space-2) 0;
   border-color: var(--glass-line);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-label {
+html[data-pk-glass] .pk-tool-settings .pk-set-label {
   color: var(--text);
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-set-note {
+html[data-pk-glass] .pk-tool-settings .pk-set-note {
   color: var(--text-2);
   font-size: var(--glass-text-sm);
 }
 
 /* 面板里的下拉：半透明底、细描边、聚焦柔光环。 */
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger {
+html[data-pk-glass] .pk-tool-settings .pk-select-trigger {
   min-height: 30px;
   padding: var(--glass-space-1) var(--glass-space-3);
   color: var(--text);
@@ -73,13 +58,13 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger {
   box-shadow: var(--glass-field-shadow);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-select-trigger:hover:not(:disabled) {
+html[data-pk-glass] .pk-tool-settings .pk-select-trigger:hover:not(:disabled) {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
 /* 开关：轨道半透明，滑块纯白，关闭态也看得清。 */
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch {
+html[data-pk-glass] .pk-tool-settings .pk-switch {
   width: 38px;
   height: 22px;
   border: 1px solid var(--glass-line-strong);
@@ -89,12 +74,12 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch {
   transition: background 180ms ease, border-color 180ms ease;
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch[data-state="checked"] {
+html[data-pk-glass] .pk-tool-settings .pk-switch[data-state="checked"] {
   border-color: color-mix(in srgb, var(--accent) 70%, transparent);
   background: var(--seal);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch-thumb {
+html[data-pk-glass] .pk-tool-settings .pk-switch-thumb {
   width: 16px;
   height: 16px;
   border-radius: var(--glass-radius-pill);
@@ -103,20 +88,20 @@ html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch-thumb {
   transition: transform 180ms cubic-bezier(.3, .9, .35, 1.1);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch[data-state="checked"] .pk-switch-thumb {
+html[data-pk-glass] .pk-tool-settings .pk-switch[data-state="checked"] .pk-switch-thumb {
   transform: translateX(16px);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-switch:focus-visible {
+html[data-pk-glass] .pk-tool-settings .pk-switch:focus-visible {
   outline: none;
   box-shadow: var(--glass-field-ring), inset 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
 }
 
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn {
+html[data-pk-glass] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn {
   color: var(--text-3);
   border-radius: var(--glass-radius-xs);
 }
-html[data-appearance-layout="glass"] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn:hover {
+html[data-pk-glass] .pk-tool-settings .pk-tool-settings-head > .pk-iconbtn:hover {
   color: var(--text);
   background: var(--glass-row-hover);
 }

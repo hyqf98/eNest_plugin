@@ -96,7 +96,6 @@
   gap: 6px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--wb-rule, var(--border));
-  background: var(--wb-card-nav, var(--surface-2));
 }
 .ide-side .nav-toolbar .nav-search { height: 26px; border-radius: 5px; font-size: var(--db-type-control); }
 .ide-side .nav-toolbar .nav-icon-button { width: 26px; height: 26px; border-radius: 5px; }

@@ -74,6 +74,7 @@
 .nav-connection-children { padding-left: 12px; }
 .nav-tree-children { padding-left: 13px; }
 .nav-tree-state { color: var(--text-3); font-size: 11px; line-height: 1.6; padding: 9px 10px 9px 26px; overflow-wrap: anywhere; }
+.nav-connections > .nav-tree-state:only-child { display: grid; place-content: center; min-height: 100%; text-align: center; padding: 12px; }
 .nav-tree-state.error { color: var(--danger); }
 .nav-tree-state .btn { font-size: 10px; min-height: 23px; padding: 2px 6px; margin-top: 5px; }
 .app[data-nav-compact=true] #resizer-left { display: none !important; }
@@ -125,8 +126,8 @@ body:has(.app) dialog::backdrop { background: color-mix(in srgb, var(--db-scrim)
 .nav-icon { display: block; width: 16px; height: 16px; flex: none; }
 .nav-icon-button, .nav-small-button { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); cursor: pointer; }
 .nav-icon-button { width: 24px; height: 25px; padding: 4px; }
-.nav-small-button { font-size: var(--db-type-control); min-height: 26px; padding: 3px 5px; }
-.nav-icon-button:hover, .nav-small-button:hover { background: var(--surface-3); }
+.nav-small-button { font-size: var(--db-type-control); min-height: var(--pk-control-size-sm); padding: 3px 8px; background: var(--pk-action-bg); }
+.nav-icon-button:hover, .nav-small-button:hover { background: var(--pk-action-hover); }
 .nav-engine { color: var(--text-3); display: inline-flex; flex: none; }
 .nav-connection-copy { display: grid; min-width: 0; flex: 1; gap: 1px; }
 .nav-connection-heading { display: flex; align-items: baseline; gap: 4px; min-width: 0; }

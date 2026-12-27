@@ -167,7 +167,7 @@ export async function runMarketScenario(page, id) {
       await click('.wh-feature-dock button:first-child')
       await click('.wh-feature-head button:first-of-type')
       await wait(() => document.querySelector('.wh-view .pk-empty-state button'))
-      await click('.wh-rail-brand')
+      await click('.wh-rail-home')
       await click('.wh-feature-search')
       if (await page.locator('.wh-source-chip').count() > 1) {
         await page.locator('.wh-source-chip').nth(1).click()
@@ -175,7 +175,7 @@ export async function runMarketScenario(page, id) {
         await page.locator('.wh-source-chip').first().click()
         await wait(() => Array.from(document.querySelectorAll('.wh-card img')).filter(img => img.naturalWidth > 0).length >= 3)
       }
-      await click('.wh-rail-brand')
+      await click('.wh-rail-home')
       await wait(() => document.querySelector('.wh-pages')?.scrollTop === 0 && document.querySelector('.wh-feature-image')?.naturalWidth > 0)
       return '翻看热门壁纸，检查本地库的目录入口，切换来源后回到推荐页'
     case 'com.github.eNest.game-box':
@@ -300,6 +300,10 @@ export async function runMarketScenario(page, id) {
     case 'com.github.eNest.lan-share':
       await click('#pick-btn')
       return '使用模拟授权句柄加入两个演示文件'
+    case 'com.github.eNest.jvm':
+      await page.locator('.quick-targets button').first().click()
+      await page.locator('.trace').first().waitFor({ state: 'visible' })
+      return '打开订单服务，查看同一时间段的暂停、阻塞与调用热点'
     case 'com.github.eNest.sysguard':
       // 等待首帧与进程列表渲染：指标卡出现数字且进程表有行
       await wait(() => document.querySelector('.tm-vital-figure') && !document.querySelector('.tm-vital-figure').textContent.includes('—'))

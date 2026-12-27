@@ -29,7 +29,7 @@
       ]
     }
   ],
-  "ui": { "chrome": "none", "themeAware": true, "background": "opaque", "preferredColorScheme": "auto" },
+  "ui": { "chrome": "none", "themeAware": true, "background": "transparent", "preferredColorScheme": "auto" },
   "market": {
     "tags": ["影视", "TVBox", "直播", "聚合", "数据源"],
     "readme": "assets/market/README.md",

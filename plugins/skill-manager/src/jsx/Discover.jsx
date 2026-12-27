@@ -70,7 +70,7 @@ export function Discover({ installedIds, onOpen, onInstall }) {
               <span className="sm-card-top">
                 <span className="sm-card-icon">{icon('grid')}</span>
                 <span className="sm-card-name">{entry.name}</span>
-                {installedIds.has(entry.name) ? <span className="sm-installed" title="已安装">{icon('check')}</span> : null}
+                {installedIds.has(entry.name) ? <span className="sm-card-installed" title="已安装">{icon('check')}</span> : null}
               </span>
               <span className="sm-card-desc">{entry.descriptionZh || entry.description}</span>
               <span className="sm-card-meta"><span className={`sm-dot sm-dot-${entry.source}`} />{SOURCE_LABEL[entry.source]}{entry.downloads ? ` · ${fmtCount(entry.downloads)} 次安装` : ''}</span>

@@ -1,8 +1,7 @@
 /*
  * 游戏盒子布局样式。约定：
  * - 颜色、圆角、间距、字体、阴影全部读宿主主题变量，只有与宿主默认主题一致的兜底值；
- * - 外壳对齐壳的工作区首页：没有左侧菜单列，也不重复左上角标题（壳的标签栏已标明当前插件）；
- *   内容区顶部一条工具栏（下划线式主栏目分段 + 子栏目 chips），下面是撑满剩余高度的视图；
+ * - 顶层由侧栏与可滚动主视图组成，导航和游戏库样式在 library.css；
  * - 详情是独立的一页，不经过工具栏；
  * - 控件视觉由 src/ui/pk-ui.css 提供，这里只写布局与少量组件外观。
  */
@@ -19,35 +18,26 @@ html, body, #root {
 
 /* 插件自己的变量挂在 #root 上：列表页和详情页都在它下面（详情页不在 .gh-app 里面） */
 #root {
-  --gh-gap: var(--appearance-gap, 16px);
-  --gh-radius: var(--appearance-panel-radius, 24px);
-  --gh-card-radius: var(--appearance-card-radius, 18px);
-  --gh-ctl-radius: var(--appearance-control-radius, 10px);
-  --gh-row: 32px;
-  /*
-   * 文字层级与面板内边距：取自壳的工作区与详情页（market.css / detail.css）。
-   * 全部跟随 --appearance-font-scale（壳设置里的字号缩放），和壳里一样随缩放变化：
-   *   页面标题 20 / 650   卡片标题 16 / 650   面板与分区标题 14 / 650   正文 14
-   *   次要文字 12.5       说明、标签 12       角标 11
-   */
-  --fs-page-title: calc(20px * var(--appearance-font-scale, 1));
-  --fs-card-title: calc(16px * var(--appearance-font-scale, 1));
-  --fs-section: calc(14px * var(--appearance-font-scale, 1));
-  --fs-body: var(--font-size-base, 14px);
-  --fs-secondary: calc(12.5px * var(--appearance-font-scale, 1));
-  --fs-caption: calc(12px * var(--appearance-font-scale, 1));
-  --fs-badge: calc(11px * var(--appearance-font-scale, 1));
-  --fw-medium: 500;
-  --fw-semibold: 650;
-  /* 卡片 / 面板的内边距与壳一致（18px）：圆角 18–24px 的面板，内边距比圆角小的话内容会顶到圆弧上 */
-  --gh-pad: 18px;
-  /*
-   * 宿主的外观变量里没有警告色（只有 accent / ok / danger 与它们的 -soft 派生色）。
-   * 按宿主默认主题的做法自己定义：浅色用琥珀、深色提亮。深色分支用宿主注入的 data-theme 判断；
-   * 标记尚未注入时退回系统偏好。
-   */
-  --gh-warn: #8a5a16;
-  --gh-warn-soft: rgba(138, 90, 22, .12);
+  --gh-gap: clamp(10px, 1.4vw, 18px);
+  --gh-radius: var(--glass-radius);
+  --gh-card-radius: var(--glass-radius-sm);
+  --gh-ctl-radius: var(--glass-control-radius-sm);
+  --gh-row: var(--glass-control-lg);
+  --gh-pad: clamp(12px, 2vw, 24px);
+
+  /* 字号收敛到六档。卡片标题 13、元信息 11、辅助 10。 */
+  --fs-page-title: var(--glass-text-lg);
+  --fs-card-title: var(--glass-text-base);
+  --fs-section: var(--glass-text-md);
+  --fs-body: var(--glass-text-base);
+  --fs-secondary: var(--glass-text-sm);
+  --fs-caption: var(--glass-text-sm);
+  --fs-badge: var(--glass-text-xs);
+  --fw-medium: var(--glass-weight-medium);
+  --fw-semibold: var(--glass-weight-semibold);
+
+  --gh-warn: var(--warning);
+  --gh-warn-soft: color-mix(in srgb, var(--warning) 14%, transparent);
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
@@ -55,23 +45,7 @@ html, body, #root {
   font-size: var(--font-size-base, 14px);
   line-height: 1.5;
   color: var(--text, #292c2e);
-  background: var(--bg, #f6f6f4);
 }
-
-:root[data-theme="dark"] #root {
-  --gh-warn: #d9a441;
-  --gh-warn-soft: rgba(217, 164, 65, .16);
-}
-
-@media (prefers-color-scheme: dark) {
-  /* 仅当宿主没有注入 data-theme 时生效；注入后以 data-theme 为准 */
-  :root:not([data-theme]) #root {
-    --gh-warn: #d9a441;
-    --gh-warn-soft: rgba(217, 164, 65, .16);
-  }
-}
-
-#root *, #root *::before, #root *::after { box-sizing: border-box; }
 
 /* 应用外壳与详情页：都占满整个内容区，自己不滚动，滚动交给里面的视图 */
 .gh-app,
@@ -83,242 +57,7 @@ html, body, #root {
   overflow: hidden;
 }
 
-.gh-app {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-}
-
-/* 一页（工具栏 + 视图）：纵向排布，视图占满剩余高度 */
-.gh-page {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  padding: 10px 20px 0;
-}
-
-/* ---------------- 页头导航 ---------------- */
-/*
- * 对齐壳的工作区首页：页头在内容区里面，透明底，下面一条细线，与下方视图间隔 16px。
- * 只有一层页面导航（发现 / 我的游戏 / 下载管理），用下划线式分段；
- * 「发现」下的内容栏目（PC 游戏、主机游戏…）是第二行的胶囊 chips。
- * 两级用不同的形状（下划线 vs 胶囊），不会再出现两条一样的橙色下划线。
- */
-
-.gh-nav {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin: 0 0 16px;
-}
-
-/*
- * 底线画在页面分段这一块上（而不是整个第一行容器上），分段撑满第一行的剩余宽度，
- * 所以线从左贯通到右；窄窗换行时工具落到第二行，线仍然紧贴分段那一行，下划线不会悬空。
- * 「发现」下的 chips 行在线的下方、线到视图之间。
- */
-.gh-nav-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 24px;
-  min-width: 0;
-  min-height: 36px;
-}
-
-/* 页面分段：无边框无底色；底下一条细线，选中项的 2px 短线压在这条线上 */
-.gh-seg {
-  display: flex;
-  align-items: stretch;
-  gap: 18px;
-  flex: 1 1 auto;
-  min-width: 0;
-  border-bottom: 1px solid var(--border, rgba(41, 44, 46, .08));
-}
-
-.gh-seg-item {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  /* 与壳的分段按钮一致：36px 高、上下各 8px 内边距 */
-  height: 36px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-3, #82888b);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--pk-speed, 120ms) ease;
-}
-
-.gh-seg-item:hover { color: var(--text, #292c2e); }
-
-.gh-seg-item[aria-selected="true"] { color: var(--text, #292c2e); font-weight: 600; }
-
-.gh-seg-item[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  /* 落在分段的细线上并盖住它 */
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent, #bd542b);
-}
-
-.gh-seg-item:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: -2px; border-radius: 6px; }
-
-/* 进行中任务数角标：紧跟在「下载管理」后面 */
-.gh-seg-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--accent, #bd542b);
-  color: var(--accent-contrast, #fff);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 页头设置入口固定在导航右侧。 */
-.gh-nav-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  justify-content: flex-end;
-  min-width: 0;
-  margin-left: auto;
-}
-
-/* 设置：图标按钮，32×32（与壳的按钮同高）；在设置页时高亮 */
-.gh-nav-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--appearance-control-radius, 10px);
-  background: transparent;
-  color: var(--text-2, #666c70);
-  font: inherit;
-  cursor: pointer;
-  transition: color var(--pk-speed, 120ms) ease, background-color var(--pk-speed, 120ms) ease, border-color var(--pk-speed, 120ms) ease;
-}
-
-.gh-nav-tool:hover { color: var(--text, #292c2e); background: var(--surface, #fff); border-color: var(--border, rgba(41, 44, 46, .08)); }
-.gh-nav-tool:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
-.gh-nav-tool[aria-current="page"] { color: var(--accent, #bd542b); background: var(--accent-soft, rgba(189, 84, 43, .12)); }
-
-/* 内容栏目 chips：与壳的 .chip 同一套——胶囊、透明底、选中实色；放不下时横向滚动 */
-.gh-chip-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  min-width: 0;
-  margin-top: 10px;
-  padding: 3px 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.gh-chip-row::-webkit-scrollbar { display: none; }
-
-/*
- * plugin-kit 有一条给所有按钮套控件圆角的全局规则：
- *   .pk-appearance :is(button, input:not([type=…]):not([type=…]):not([type=…]), …)
- * :is() 取参数里最高的特异性，这条是 (0,5,1)，普通类选择器叠不过它。chip 是胶囊，和这条规则
- * 的意图本来就不同，所以圆角单独用 !important 声明这个例外。
- */
-.gh-app .gh-chip {
-  flex: 0 0 auto;
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill, 999px) !important;
-  background: transparent;
-  color: var(--text-2, #666c70);
-  font: inherit;
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--pk-speed, 120ms) ease, background-color var(--pk-speed, 120ms) ease, border-color var(--pk-speed, 120ms) ease;
-}
-
-.gh-app .gh-chip:hover { color: var(--text, #292c2e); background: var(--surface, #fff); border-color: var(--border, rgba(41, 44, 46, .08)); }
-
-.gh-app .gh-chip[aria-pressed="true"] {
-  background: var(--accent, #bd542b);
-  border-color: transparent;
-  color: var(--accent-contrast, #fff);
-  box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .24), 0 .5px 1px color-mix(in srgb, var(--accent, #bd542b) 14%, transparent);
-}
-
-.gh-app .gh-chip:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: -2px; }
-
-/* ---------------- 视图：撑满工具栏以下的全部空间 ---------------- */
-
-.gh-view {
-  /* 纵向 flex 容器：让里面的视图至少撑满内容区（空数据、报错时提示才能垂直居中，而不是顶在上面、下面空着）；
-     内容超出时整体照常纵向滚动 */
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 0 0 var(--gh-gap);
-  overflow-y: auto;
-}
-
-/* 内容区里的视图根元素：撑满剩余高度；内容更高时按内容高度伸展（不收缩，否则内部会被压扁） */
-.gh-view > * {
-  flex: 1 0 auto;
-}
-
-/* 搜索框：撑满工具栏剩余宽度，最小 200px */
-.gh-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1 1 240px;
-  min-width: 200px;
-  max-width: 560px;
-  height: var(--gh-row);
-}
-
-.gh-search i { position: absolute; left: 10px; display: inline-flex; color: var(--text-3, #82888b); pointer-events: none; }
-
-.gh-search input {
-  width: 100%;
-  height: 100%;
-  padding: 0 32px 0 32px;
-  border: 1px solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-ctl-radius);
-  background: var(--surface-2, #eeefed);
-  color: var(--text, #292c2e);
-  font: inherit;
-  outline: none;
-  transition: border-color var(--pk-speed, 120ms) ease, background-color var(--pk-speed, 120ms) ease;
-}
-
-.gh-search input::placeholder { color: var(--text-3, #82888b); }
-
-.gh-search input:focus { border-color: var(--accent, #bd542b); background: var(--surface, #fff); }
+.gh-toolbar-spacer { flex: 1 1 auto; }
 
 .gh-search-clear {
   position: absolute;
@@ -337,21 +76,6 @@ html, body, #root {
 
 .gh-search-clear:hover { background: var(--surface-3, #e5e7e4); color: var(--text, #292c2e); }
 
-/* 视图内的工具行（分类、排序、数据源等） */
-.gh-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: var(--gh-gap);
-}
-
-.gh-toolbar-spacer { flex: 1 1 auto; }
-
-/* 本插件的控件档位是 --gh-row（32px），搜索框、分类/排序下拉与来源分段同高；共享模板的 28px 只作兜底。 */
-.gh-toolbar .pk-select-trigger,
-.gh-toolbar .pk-segmented-item { min-height: var(--gh-row); }
-
 .gh-hint {
   margin: 0 0 var(--gh-gap);
   padding: 8px 12px;
@@ -360,35 +84,6 @@ html, body, #root {
   color: var(--text-2, #666c70);
   font-size: var(--fs-caption);
 }
-
-/* ---------------- 网格：铺满宽度，列数读宿主外观设置 ---------------- */
-
-.gh-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(144px, 17vw, 180px)), 1fr));
-  gap: var(--gh-gap);
-  width: 100%;
-}
-
-.gh-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-card-radius);
-  background: var(--surface, #fff);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform var(--pk-speed, 120ms) ease, box-shadow var(--pk-speed, 120ms) ease, border-color var(--pk-speed, 120ms) ease;
-}
-
-.gh-card:hover {
-  border-color: var(--border-strong, rgba(41, 44, 46, .16));
-  box-shadow: var(--shadow-soft, 0 0.5px 1px rgba(41, 44, 46, .03), 0 4px 12px rgba(41, 44, 46, .035));
-}
-
-.gh-card:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
 
 /* 封面基类：填满使用方容器；比例与定位由使用方容器给出 */
 .gh-cover {
@@ -415,81 +110,8 @@ html, body, #root {
 /* 绝对定位的占位在层叠顺序上压过普通流的 img：封面就绪后必须显式收起，否则图标一直浮在图上 */
 .gh-cover[data-loaded="true"] .gh-cover-fallback { display: none; }
 
-.gh-card-badges {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  right: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  pointer-events: none;
-}
-
-.gh-card-badges > span {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--bg, #f6f6f4) 85%, transparent);
-  color: var(--text, #292c2e);
-  font-size: var(--fs-badge);
-  backdrop-filter: blur(6px);
-}
-
-.gh-card-fav {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg, #f6f6f4) 85%, transparent);
-  color: var(--text-2, #666c70);
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-}
-
-.gh-card-fav:hover { color: var(--accent, #bd542b); }
-
-.gh-card-fav[data-favorite="true"] { color: var(--accent, #bd542b); }
-
-/* 封面卡片的信息区：圆角 18px 的卡片，内边距不能比圆角小太多（内容会顶到圆弧上） */
-.gh-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 12px 12px;
-  min-width: 0;
-}
-
-/* 卡片标题：封面卡只有 190 来像素宽，字号取正文大小，靠字重和字距拉出层级（壳的卡片标题是 16px/650/-0.02em） */
-.gh-card-title {
-  margin: 0;
-  font-size: var(--fs-section, 14px);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
-  color: var(--text, #292c2e);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.gh-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-caption, 12px);
-  color: var(--text-3, #82888b);
-  font-variant-numeric: tabular-nums;
-}
-
-.gh-card-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh-cover-loading { position: absolute; inset: 0; }
+.gh-cover[data-loaded="false"] img { opacity: 0; }
 
 .gh-progress-mini {
   height: 3px;
@@ -636,13 +258,8 @@ html, body, #root {
 
 /* ---------------- 详情布局（唯一一套；根 gh-detail 在下方追加段里定义） ---------------- */
 
-/* 面板：内边距 18px（与壳的 .card-body 一致），圆角用卡片圆角 */
-.gh-panel {
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-card-radius);
-  background: var(--surface, #fff);
-  padding: var(--gh-pad);
-}
+/* 详情分区复用正文底色，长内容在列宽内折行。 */
+.gh-panel { min-width: 0; }
 
 /* 面板 / 分区标题：与壳的分区标题一致（14px / 650）。以前是 13px/600，比正文还小，层级是反的 */
 .gh-panel h2,
@@ -712,9 +329,7 @@ html, body, #root {
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
   border-radius: var(--gh-ctl-radius);
-  background: var(--surface, #fff);
 }
 
 .gh-row[data-selected="true"] { border-color: var(--accent, #bd542b); background: var(--accent-soft, rgba(189, 84, 43, .08)); }
@@ -728,13 +343,6 @@ html, body, #root {
 .gh-row-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 
 /* ---------------- 窄窗与减少动态效果 ---------------- */
-
-@media (max-width: 720px) {
-  .gh-nav-bar { column-gap: 8px; }
-  .gh-seg { gap: clamp(6px, 3vw, 14px); }
-  .gh-view { padding: 4px 12px var(--gh-gap); }
-  /* 详情页的窄窗规则在文件末尾（必须排在其基础规则之后，否则会被同特异性的后一条覆盖） */
-}
 
 @media (prefers-reduced-motion: reduce) {
   #root *, #root *::before, #root *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -751,7 +359,7 @@ html, body, #root {
   flex-direction: column;
   gap: 10px;
   color: var(--text, #292c2e);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-popover);
   border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
   border-radius: var(--gh-card-radius, 12px);
   padding: 16px;
@@ -808,80 +416,14 @@ html, body, #root {
 .gh-thumbs button[data-active="true"] { border-color: var(--accent, #bd542b); }
 .gh-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* ================= 以下为子代理 C 追加：浏览视图（gh-lib）、详情（gh-detail）、资源包（gh-pkg）、下载对话框（gh-dlg） ================= */
-
-/* ---------------- 浏览视图 ---------------- */
-
-.gh-lib {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-height: 100%;
-}
-
-.gh-lib .gh-toolbar { align-items: center; }
-
-/* 数据源现状说明条：仅当前源有 hint 时渲染，小字不占多余高度 */
-.gh-lib-source-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  width: 100%;
-  margin: 0 0 var(--gh-gap);
-  font-size: var(--fs-caption);
-  line-height: 1.5;
-  color: var(--text-3, #82888b);
-}
-
-.gh-lib-source-hint i { display: inline-flex; flex: 0 0 auto; margin-top: 1px; }
-
-.gh-lib-card { min-width: 0; }
-
-/*
- * 浏览卡片封面容器：承担定位与宽高比，内部 gh-cover 填满。
- * 宽高比由卡片按图片本身写入内联 style（见 LibraryView 的 coverRatio），这里只是加载前的兜底值。
- */
-.gh-lib-cover {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: 0;
-}
-
 /* 行内小封面（下载卡 / 我的游戏行）：类名与 gh-cover 同元素，宽度由 views-local.css 给定，
    这里放开高度让 aspect-ratio 生效 */
 .gh-dl-cover.gh-cover, .gh-my-cover.gh-cover { height: auto; }
 
-.gh-lib-installed {
-  position: absolute;
-  left: 6px;
-  bottom: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ok, #3e9c61);
-  background: color-mix(in srgb, var(--bg, #f6f6f4) 85%, transparent);
-  border-radius: 999px;
-  padding: 2px;
-  backdrop-filter: blur(6px);
-}
-
-.gh-lib-card-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--bg, #f6f6f4) 60%, transparent);
-}
-
-.gh-lib-card-progress > i { display: block; height: 100%; background: var(--accent, #bd542b); transition: width .4s linear; }
-
 /* ---------------- 详情视图（独立的一页） ---------------- */
 
 /*
- * 详情页与列表页共用同一套页边距：上 10px、左右 20px。页头在第一行（与列表页工具栏同高、同基线），
+ * 详情页与列表页使用相同的页边距。页头在第一行（与列表页工具栏同高、同基线），
  * 正文占满剩余高度并自己滚动。
  */
 .gh-detail {
@@ -889,11 +431,11 @@ html, body, #root {
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  padding: 10px 20px 0;
+  padding: var(--gh-pad);
 }
 
 /*
- * 页头：高 36px 的返回按钮 + 标题 + 分类·更新时间，下面一条细线，与正文间隔 16px。
+ * 页头：高 36px 的返回按钮 + 标题 + 分类·更新时间。
  * 标题按壳的详情页用 20px；行高留足，长标题单行省略。
  */
 .gh-detail-head {
@@ -901,9 +443,7 @@ html, body, #root {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  margin: 0 0 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border, rgba(41, 44, 46, .08));
+  margin: 0 0 var(--gh-gap);
 }
 
 /* 特异性要高于 plugin-kit 给所有按钮套的控件圆角与边框；只留箭头后收成方形图标按钮 */
@@ -915,9 +455,9 @@ html, body, #root {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--border, rgba(41, 44, 46, .08));
+  border: 0;
   border-radius: var(--appearance-control-radius, 10px);
-  background: var(--surface, #fff);
+  background: transparent;
   color: var(--text, #292c2e);
   font: inherit;
   font-weight: 500;
@@ -926,7 +466,7 @@ html, body, #root {
   transition: border-color var(--pk-speed, 120ms) ease, background-color var(--pk-speed, 120ms) ease;
 }
 
-.gh-detail .gh-detail-back:hover { border-color: var(--border-strong, rgba(41, 44, 46, .16)); background: var(--surface-2, #eeefed); }
+.gh-detail .gh-detail-back:hover { background: var(--pk-action-hover); }
 .gh-detail .gh-detail-back:focus-visible { outline: 2px solid var(--accent, #bd542b); outline-offset: 2px; }
 .gh-detail .gh-detail-back svg { display: block; }
 
@@ -1153,10 +693,7 @@ html, body, #root {
 .gh-detail-info > .gh-pkg,
 .gh-detail-info > .gh-pkg-empty-state { grid-column: 1 / -1; }
 
-.gh-detail-title-row { display: flex; align-items: flex-start; gap: 4px; min-width: 0; margin: -4px 0 0; }
-
-/* 收藏按钮占 28px 宽，文字列只有一百多像素：用负外边距抵掉它的宽度，让标题与下面的徽标左对齐 */
-.gh-detail-title-row > .gh-detail-title { margin-left: -4px; }
+.gh-detail-title-row { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
 
 .gh-detail-title {
   margin: 0;
@@ -1179,8 +716,7 @@ html, body, #root {
   justify-content: center;
   width: 28px;
   height: 28px;
-  /* 负外边距只抵掉它在文字列里占的宽度，按钮本身保持 28px 的点击区 */
-  margin: -4px -8px 0 0;
+  margin-block-start: -4px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -1361,7 +897,7 @@ html, body, #root {
    放在文件前面的媒体查询块里会被基础规则覆盖而失效。 */
 
 @media (max-width: 720px) {
-  .gh-detail { padding-left: 12px; padding-right: 12px; }
+  .gh-detail { padding-inline: 12px; }
   /* 两栏并排会把主栏挤到三百多像素：窄窗改为上下排列，主栏通栏、侧栏跟在下面 */
   .gh-detail-body { grid-template-columns: minmax(0, 1fr); }
   .gh-detail-side { position: static; }

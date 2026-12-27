@@ -1,30 +1,21 @@
-/* 数据库、终端和中间件共用的桌面工作台。正文和面板跟随宿主，
-   主操作与选中标记单独取色，深色模式下也能辨认白色按钮图标。 */
+/* 多栏工作台共用宿主的材质。分隔条仍保留完整拖动范围。 */
 :root {
-  --wb-panel: var(--surface, #fff);
-  --wb-sidebar: color-mix(in srgb, var(--wb-panel) 60%, var(--wb-canvas));
-  --wb-canvas: color-mix(in srgb, var(--bg, #f4f6fa) 60%, #e2eaf6);
-  --wb-line: color-mix(in srgb, var(--text, #18243a) 11%, transparent);
-  --wb-shadow: 0 1px 2px rgb(25 43 76 / 5%), 0 3px 9px rgb(25 43 76 / 3%);
-  --wb-blue: #2861d5;
-  --wb-blue-ink: #194da9;
-  --wb-hover: color-mix(in srgb, var(--text, #18243a) 5%, transparent);
-  --wb-selected: rgb(46 108 226 / 13%);
-  --wb-ring: #3571dc;
+  --wb-panel: var(--pk-glass-panel);
+  --wb-sidebar: var(--pk-glass-inset);
+  --wb-canvas: transparent;
+  --wb-popover: var(--pk-glass-popover);
+  --wb-line: var(--pk-glass-edge);
+  --wb-shadow: var(--pk-glass-shadow);
+  --wb-blue: var(--accent);
+  --wb-blue-ink: color-mix(in srgb, var(--accent) 84%, var(--text));
+  --wb-hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --wb-selected: var(--accent-soft);
+  --wb-ring: var(--accent);
   --wb-feedback: var(--pk-speed, 130ms) cubic-bezier(.2, .65, .3, 1);
   --wb-control-size: 30px;
   --wb-dialog-panel-height: 420px;
   --wb-dialog-head-padding: 4px 14px;
   --wb-dialog-body-padding: 12px 14px;
-}
-
-:root:is([data-theme="dark"], [data-scheme="dark"]) {
-  --wb-panel: var(--surface, #1b2230);
-  --wb-canvas: color-mix(in srgb, var(--bg, #121620) 65%, #0d1626);
-  --wb-shadow: 0 2px 6px rgb(0 0 0 / 16%);
-  --wb-blue-ink: #aacaff;
-  --wb-selected: rgb(82 144 255 / 24%);
-  --wb-ring: #85b5ff;
 }
 
 :root[data-contrast="high"] {
@@ -43,15 +34,16 @@
   padding: 0;
   overflow: hidden;
   color: var(--text, #222);
-  background: var(--surface, #fff);
+  background: var(--wb-popover);
+  backdrop-filter: var(--pk-glass-blur);
   border: 1px solid var(--border, #ddd);
-  border-radius: 12px;
+  border-radius: var(--appearance-card-radius);
   box-shadow: 0 24px 80px #0003;
   font: inherit;
 }
 .wb-dialog[open] { display: flex; flex-direction: column; }
 .wb-dialog.wide { width: min(1200px, 96vw); }
-.wb-dialog::backdrop { background: #10151b55; backdrop-filter: blur(2px); }
+.wb-dialog::backdrop { background: #10151b55; }
 .wb-dialog-head {
   box-sizing: border-box;
   display: flex;

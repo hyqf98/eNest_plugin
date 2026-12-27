@@ -7,7 +7,7 @@
   --sa-danger: var(--danger, #dc2626);
   --sa-card: var(--surface, Canvas);
   --wash: var(--surface-2, Canvas);
-  --sa-line: var(--border, var(--line, color-mix(in oklab, var(--text, #1f2937) 14%, transparent)));
+  --sa-line: var(--pk-glass-edge);
   --sa-soft: color-mix(in oklab, var(--text, #1f2937) 7%, transparent);
   --sa-softer: color-mix(in oklab, var(--text, #1f2937) 4%, transparent);
   --sa-text-2: var(--text-2, #4b5563);
@@ -19,7 +19,6 @@
 html, body, #root { height: 100%; margin: 0; }
 html { color-scheme: light dark; }
 body {
-  background: var(--bg, Canvas);
   color: var(--text, CanvasText);
   font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
   font-size: var(--font-size-base, 13px);

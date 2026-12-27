@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { pkIcon } from '@enest/plugin-kit/icons'
 import { call } from '../js/api.js'
 import { createPlayer } from '../js/player.js'
-import { ErrorBox, useKit } from './widgets.jsx'
+import { Empty, useKit } from './widgets.jsx'
 
-/** 直播页：左双栏（分组→频道，搜索过滤）+ 右侧 Artplayer；多线路循环切换 */
-export function LivePage({ onBack }) {
+/** 直播页可按分组或关键词选择频道，小窗里将频道列表移至画面下方。 */
+export function LivePage({ onBack, onGoConfig }) {
   const [sources, setSources] = useState([])
   const [sourceIndex, setSourceIndex] = useState(0)
   const [groups, setGroups] = useState([])
@@ -26,27 +26,33 @@ export function LivePage({ onBack }) {
         const result = await call('live.list')
         setSources(result.sources ?? [])
         if (result.inlineGroups?.length) setGroups(result.inlineGroups)
+        if (result.inlineGroups?.length || !result.sources?.length) setLoading(false)
       } catch (e) {
         setError(e?.message || String(e))
+        setLoading(false)
       }
     })()
   }, [])
 
-  // 拉取源分组
+  // 快速切换来源时，旧请求的分组和错误都不能覆盖已选来源。
   useEffect(() => {
     if (!sources.length || groups.length) return
+    let active = true
     void (async () => {
-      setLoading(true); setError('')
+      setLoading(true)
+      setError('')
       try {
         const list = await call('live.groups', [sourceIndex], { timeoutMs: 60_000 })
+        if (!active) return
         setGroups(list)
         setGroupIndex(0)
       } catch (e) {
-        setError(e?.message || String(e))
+        if (active) setError(e?.message || String(e))
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     })()
+    return () => { active = false }
   }, [sources, sourceIndex, groups.length])
 
   const group = groups[groupIndex]
@@ -71,11 +77,20 @@ export function LivePage({ onBack }) {
 
   useEffect(() => () => { artRef.current?.destroy() }, [])
 
+  if (!sources.length && !groups.length) {
+    if (loading) return <div className="pk-empty-state" role="status">正在加载直播源…</div>
+    return (
+      <Empty title={error ? '无法加载直播源' : '暂无直播源'} hint={error || '请在设置中导入含直播频道的配置。'}>
+        <button className="pk-btn pk-btn-primary" onClick={onGoConfig}>管理数据源</button>
+      </Empty>
+    )
+  }
+
   return (
     <div className="tb-live">
       <div className="tb-live-video">
         <div ref={containerRef} className="tb-player-art" />
-        {!channel && !error ? <div className="tb-player-center tb-live-hint">选择左侧频道开始观看</div> : null}
+        {!channel && !error ? <div className="tb-player-center tb-live-hint">选择频道开始观看</div> : null}
         {error ? (
           <div className="tb-player-center">
             <div className="tb-live-error-text">{error}</div>
@@ -94,32 +109,54 @@ export function LivePage({ onBack }) {
           </div>
         ) : null}
       </div>
-      <div className="tb-live-sidebar glass-surface">
+      <div className="tb-live-sidebar">
         <div className="tb-live-groups">
           {sources.length > 1 ? (
-            <select className="tb-live-search tb-live-source" value={sourceIndex} onChange={e => { setSourceIndex(Number(e.target.value)); setGroups([]); setChannelKey('') }}>
+            <select
+              className="tb-live-search tb-live-source"
+              aria-label="直播源"
+              value={sourceIndex}
+              onChange={e => {
+                setLoading(true)
+                setSourceIndex(Number(e.target.value))
+                setGroups([])
+                setChannelKey('')
+              }}
+            >
               {sources.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
             </select>
           ) : null}
           {groups.map((g, i) => (
-            <div key={`${g.name}-${i}`} className={`tb-live-group-item glass-nav-item${i === groupIndex ? ' pk-active' : ''}`} onClick={() => { setGroupIndex(i); setChannelKey('') }}>
+            <button
+              type="button"
+              key={`${g.name}-${i}`}
+              aria-pressed={i === groupIndex}
+              className={`tb-live-group-item glass-nav-item${i === groupIndex ? ' pk-active' : ''}`}
+              onClick={() => { setGroupIndex(i); setChannelKey('') }}
+            >
               {g.name}
-            </div>
+            </button>
           ))}
           {loading && !groups.length ? <div className="tb-live-loading"><span className="tb-loading-ring" aria-hidden="true" />加载分组…</div> : null}
         </div>
         <div className="tb-live-channels">
-          <input className="pk-input tb-live-search" placeholder="过滤频道名…" value={filter} onChange={e => setFilter(e.target.value)} />
+          <input className="pk-input tb-live-search" aria-label="过滤频道名" placeholder="过滤频道名…" value={filter} onChange={e => setFilter(e.target.value)} />
           {channels.map((c, i) => {
             const key = `${groupIndex}:${c.name}`
             return (
-              <div key={`${c.name}-${i}`} className={`tb-live-channel${key === channelKey ? ' is-playing' : ''}`} onClick={() => { setChannelKey(key); setLineIndex(0); setError('') }}>
+              <button
+                type="button"
+                key={`${c.name}-${i}`}
+                aria-pressed={key === channelKey}
+                className={`tb-live-channel${key === channelKey ? ' is-playing' : ''}`}
+                onClick={() => { setChannelKey(key); setLineIndex(0); setError('') }}
+              >
                 <span>{c.name}</span>
                 {c.urls.length > 1 ? <span className="tb-muted">{c.urls.length} 线路</span> : null}
-              </div>
+              </button>
             )
           })}
-          {!loading && !channels.length ? <div className="tb-live-loading">没有频道{filter ? `匹配「${filter}」` : ''}</div> : null}
+          {!loading && !channels.length ? <div className="pk-empty-state" role="status">没有频道{filter ? `匹配「${filter}」` : ''}</div> : null}
         </div>
       </div>
     </div>

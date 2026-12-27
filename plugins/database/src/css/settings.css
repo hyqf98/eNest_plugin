@@ -12,7 +12,6 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding: 16px clamp(16px, 2.2vw, 32px) 24px;
-  background: var(--wb-panel);
   font: 400 var(--db-type-unit, 13px)/1.5 var(--wb-prefs-font);
   color: var(--text);
 }
@@ -123,7 +122,7 @@
   inline-size: min(560px, calc(100vw - 24px));
 }
 .db-provider-fields { container-type: inline-size; }
-.db-provider-dialog input:not([type=checkbox]) { inline-size: 100%; min-inline-size: 0; padding: 5px 8px; border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: var(--wb-button-radius, 6px); background: var(--surface); color: var(--text); }
+.db-provider-dialog input:not([type=checkbox]) { inline-size: 100%; min-inline-size: 0; padding: 5px 8px; border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: var(--wb-button-radius, 6px); background: var(--db-field-bg); color: var(--text); }
 .db-provider-model { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-inline-size: 0; }
 .db-provider-model input { flex: 1 1 10rem; }
 .db-provider-model button { flex: none; }

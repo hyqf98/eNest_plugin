@@ -5,7 +5,7 @@
  * 同名基类的后置覆写，必须排在其后、settings.css 之前加载。
  */
 /* Workspace navigation: persistent tool rail, optional connection panel, focused task surface. */
-:root { --ssh-rail: 50px; --ssh-sidebar-width: 236px; --ssh-chrome: color-mix(in srgb, var(--surface) 94%, var(--bg)); }
+:root { --ssh-rail: 50px; --ssh-sidebar-width: 236px; --ssh-chrome: var(--ssh-glass-2); }
 .app[data-workbench] { --ssh-left-track: calc(var(--ssh-rail) + var(--wb-frame-gap, 8px) + var(--ssh-sidebar-width)); }
 .app[data-workbench]:is(.side-collapsed,[data-compact-navigation=true]) { --ssh-left-track: var(--ssh-rail); }
 :root .app[data-workbench], :root[data-launch-mode=quick] .app[data-workbench] { display: grid; position: relative; grid-template-columns: var(--ssh-left-track) minmax(0,1fr); }
@@ -35,7 +35,7 @@
 /* 顶部标题行已移除，.app 直接占满视口高度（原为 header 让出 40px）。 */
 .app[data-workbench] { height: 100dvh; }
 .app[data-workbench] .main { position: relative; }
-.app[data-workbench] .session-tabs { order: 0; gap: 2px; min-height: 34px; padding: 0; background: var(--surface); border-bottom: 1px solid var(--wb-rule, var(--border)); overflow-x: auto; scrollbar-width: thin; }
+.app[data-workbench] .session-tabs { order: 0; gap: 2px; min-height: 34px; padding: 0; border-bottom: 1px solid var(--wb-rule, var(--border)); overflow-x: auto; scrollbar-width: thin; }
 /* 无会话时不保留这条底槽（这里的 min-height/背景会盖掉 tabs.css 的 .session-tabs:empty 规则）。 */
 .app[data-workbench] .session-tabs:empty { display: none; }
 .app[data-workbench] .session-tab { min-width: 140px; max-width: 240px; padding: 8px 10px; flex-shrink: 0; gap: 7px; border: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
@@ -48,7 +48,7 @@
 /* ══ 右侧工作列：连接后自动出现（资源概览 / 远程文件 / 工具坞） ══
    取代旧的整屏「终端 / 文件 / 资源」切换——终端常驻中列，其余同屏可见。
    布局：.main 与 .wb-right 并列在 .app 的 grid 第二列里，由 .app[data-right-open] 控制。 */
-.wb-right { display: none; position: relative; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--wb-rule, var(--border)); background: var(--surface); overflow: hidden; }
+.wb-right { display: none; position: relative; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--wb-rule, var(--border)); overflow: hidden; }
 .app[data-right-open='true'] .wb-right { display: flex; }
 .app[data-right-overlay=true] > .wb-right { display:flex;position:absolute;top:0;right:0;bottom:0;z-index:35;box-shadow:var(--ssh-overlay-shadow); }
 .app[data-right-overlay=true] .wb-quick-terminal { display:block;align-self:flex-start;margin:4px 8px; }

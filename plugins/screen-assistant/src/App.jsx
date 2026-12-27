@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createNativeSurfaces } from '@enest/native-surfaces'
-import { host } from './lib/env.js'
+import { host, isQuick } from './lib/env.js'
 import { useLibrary } from './lib/library.js'
 import { getThumb } from './lib/assets.js'
 import { loadImageElement, releaseAll } from './lib/blobs.js'
 import { loadDisplays, openAnnotate, openRegion, physicalDisplayBounds, toDesktopBounds } from './lib/surfaces.js'
 import { captureStill, runCaptureCommand, startLongshot, startRecorder } from './lib/session.js'
-import { recognize } from './lib/ocr.js'
+import { recognize, releaseOcr } from './lib/ocr.js'
 import {
   canvasToBlob, copyImage, dataUrlToBlob, extensionForMime, fileToDataUrl, mimeForExtension, writeBlob
 } from './lib/files.js'
@@ -16,11 +16,13 @@ import { stampName } from './lib/format.js'
 import { flushDrafts } from './lib/draft.js'
 import { Rail } from './components/Rail.jsx'
 import { CaptureView, QuickCaptureToolbar, SessionPill } from './views/CaptureView.jsx'
-import { LibraryView } from './views/LibraryView.jsx'
-import { Lightbox } from './views/Lightbox.jsx'
-import { EditorView } from './views/EditorView.jsx'
-import { ToolsView } from './views/ToolsView.jsx'
-import { SettingsDialog } from './views/SettingsDialog.jsx'
+
+// 拍摄按钮随入口加载，编辑、预览及批量处理在第一次打开对应页面时再加载。
+const LibraryView = lazy(() => import('./views/LibraryView.jsx').then(module => ({ default: module.LibraryView })))
+const Lightbox = lazy(() => import('./views/Lightbox.jsx').then(module => ({ default: module.Lightbox })))
+const EditorView = lazy(() => import('./views/EditorView.jsx').then(module => ({ default: module.EditorView })))
+const ToolsView = lazy(() => import('./views/ToolsView.jsx').then(module => ({ default: module.ToolsView })))
+const SettingsDialog = lazy(() => import('./views/SettingsDialog.jsx').then(module => ({ default: module.SettingsDialog })))
 
 const DEFAULT_SETTINGS = {
   imageLimit: 200,
@@ -44,12 +46,11 @@ function matchesFilter(item, filter, text) {
 
 export function App() {
   const kitRef = useRef(null)
-  const [mode, setMode] = useState('shell')
+  const [mode, setMode] = useState(() => isQuick() ? 'quick' : 'shell')
+  const [viewRequested, setViewRequested] = useState(() => host?.launch?.getContext?.() !== 'command')
   const [prefsReady, setPrefsReady] = useState(false)
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [view, setView] = useState('capture')
-  const [displays, setDisplays] = useState([])
-  const [displayId, setDisplayId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState(null)
   const [filter, setFilter] = useState('all')
@@ -72,32 +73,29 @@ export function App() {
   }, [])
 
   const library = useLibrary({
-    enabled: prefsReady,
+    enabled: prefsReady && viewRequested,
     imageLimit: settings.imageLimit,
     onError: error => notify(error?.message || error, 'error')
   })
 
-  const display = useMemo(
-    () => displays.find(entry => entry.id === displayId) || displays.find(entry => entry.primary) || displays[0] || null,
-    [displays, displayId]
-  )
-
   const filtered = useMemo(() => {
     const text = query.trim().toLowerCase()
+    if (!text && filter === 'all') return library.items
     return library.items.filter(item => matchesFilter(item, filter, text))
   }, [library.items, filter, query])
 
-  const lightboxItem = useMemo(() => library.items.find(item => item.id === lightboxId) || null, [library.items, lightboxId])
-  const lightboxIndex = filtered.findIndex(item => item.id === lightboxId)
-  const editorItem = useMemo(() => library.items.find(item => item.id === editorId) || null, [library.items, editorId])
+  const lightboxIndex = lightboxId ? filtered.findIndex(item => item.id === lightboxId) : -1
+  const lightboxItem = filtered[lightboxIndex]
+  const editorItem = useMemo(() => editorId && library.items.find(item => item.id === editorId), [library.items, editorId])
 
   const settingsRef = useRef(settings)
   const modeRef = useRef(mode)
   const viewRef = useRef(view)
   const settingsOpenRef = useRef(settingsOpen)
-  const displayRef = useRef(display)
+  const lastDisplayId = useRef(null)
   const activeRef = useRef(active)
   const capturingRef = useRef(false)
+  const stillSaveRef = useRef(null)
   const libraryRef = useRef(library)
   const filteredRef = useRef(filtered)
   const lightboxIdRef = useRef(lightboxId)
@@ -106,7 +104,6 @@ export function App() {
   modeRef.current = mode
   viewRef.current = view
   settingsOpenRef.current = settingsOpen
-  displayRef.current = display
   libraryRef.current = library
   filteredRef.current = filtered
   lightboxIdRef.current = lightboxId
@@ -121,14 +118,13 @@ export function App() {
   const getCaptureDisplay = useCallback(async shortcutDisplayId => {
     const point = { x: Number(window.screenX) || 0, y: Number(window.screenY) || 0 }
     const list = await loadDisplays()
-    setDisplays(list)
     if (!list.length) throw new Error('没有可用显示器')
     const onSameScreen = list.find(entry => point.x >= entry.bounds.x && point.x < entry.bounds.x + entry.bounds.width
       && point.y >= entry.bounds.y && point.y < entry.bounds.y + entry.bounds.height)
     const target = shortcutDisplayId == null ? onSameScreen || list.find(entry => entry.primary) || list[0]
       : list.find(entry => entry.id === shortcutDisplayId)
     if (!target) throw new Error('快捷键所在屏幕已断开，请重新选择屏幕')
-    setDisplayId(target.id)
+    lastDisplayId.current = target.id
     return target
   }, [])
 
@@ -139,7 +135,10 @@ export function App() {
     if (!dataUrl) throw new Error('图片数据为空')
     const name = String(title || '贴图').slice(0, 80)
     const annotate = async () => {
-      const display = displayId == null ? displayRef.current : (await loadDisplays()).find(entry => entry.id === displayId)
+      const displays = await loadDisplays()
+      const display = displayId == null
+        ? displays.find(entry => entry.id === lastDisplayId.current) || displays.find(entry => entry.primary) || displays[0]
+        : displays.find(entry => entry.id === displayId)
       if (!display) return
       await openAnnotate({ display, shotDataUrl: dataUrl, onSaved: result => libraryRef.current.addSaved({
         kind: 'image', fileId: result.fileId, ext: 'png', name: `${name} 标注`,
@@ -398,7 +397,11 @@ export function App() {
     setBusy(true)
     try {
       shortcut?.signal.throwIfAborted()
-      const [displayNow] = await Promise.all([getCaptureDisplay(shortcut?.shortcutDisplayId), shortcut ? undefined : host.ui.dismissQuick()])
+      const [displayNow] = await Promise.all([
+        getCaptureDisplay(shortcut?.shortcutDisplayId),
+        shortcut ? undefined : host.ui.dismissQuick(),
+        kitRef.current?.ready
+      ])
       shortcut?.signal.throwIfAborted()
       await operation(displayNow)
     } catch (error) {
@@ -434,18 +437,24 @@ export function App() {
       if (!result) return
       if (result.action !== 'image') return startCaptureSession(result.action, result, displayNow)
       const delivery = deliverStill(result, origin.name).catch(error => error?.message || '操作失败，请从媒体库重试')
-      const shot = await captureStill({ ...result, name: origin.name, display: displayNow, library: libraryRef.current })
-      origin.id = shot.item.id
+      // 一次只能拍一张。关闭时只等已确认的截图写入媒体库，框选和另存对话框由用户控制。
+      stillSaveRef.current = captureStill({ ...result, name: origin.name, display: displayNow, library: libraryRef.current })
+      try {
+        const shot = await stillSaveRef.current
+        origin.id = shot.item.id
+      } finally {
+        stillSaveRef.current = null
+      }
       const failure = await delivery
       if (failure) notify(`截图已存入媒体库：${failure}`, 'error')
     }, shortcut)
   }, [deliverStill, pinImage, startCaptureSession, withCaptureDisplay])
 
   useEffect(() => {
-    if (!prefsReady || !library.ready || !host.launch?.registerHandlers) return
+    if (!host.launch?.registerHandlers) return
     const report = error => notify(error?.message || error, 'error')
     void host.launch.registerHandlers({ command: request => runCaptureCommand(request, runCapture, report) }).catch(report)
-  }, [prefsReady, library.ready, runCapture, notify])
+  }, [runCapture, notify])
 
   // 小窗主按钮与下拉共用：runCapture 按动作分派，这里直接转交。
   const handleQuickCapture = useCallback(action => runCapture(action), [runCapture])
@@ -606,12 +615,16 @@ export function App() {
       const merged = { ...DEFAULT_SETTINGS, ...stored }
       if (!stored.imageLimit && stored.historyLimit) merged.imageLimit = Number(stored.historyLimit) || 200
       if (stored.recordAudio === undefined && stored.withAudio !== undefined) merged.recordAudio = stored.withAudio === true
+      settingsRef.current = merged
       setSettings(merged)
       setPrefsReady(true)
     }).catch(() => setPrefsReady(true))
 
     const disposers = []
-    disposers.push(host.onEnter?.(event => { setEnterEvent(event) }))
+    disposers.push(host.onEnter?.(event => {
+      setViewRequested(true)
+      setEnterEvent(event)
+    }))
     disposers.push(host.onBeforeClose?.(async () => {
       const current = activeRef.current
       if (current?.session) {
@@ -621,10 +634,11 @@ export function App() {
           new Promise(resolve => setTimeout(resolve, 2500))
         ])
       }
+      await stillSaveRef.current?.catch(() => {})
       await libraryRef.current.flush().catch(() => {})
       await flushDrafts().catch(() => {})
     }))
-    disposers.push(host.onDestroy?.(() => { releaseAll() }))
+    disposers.push(host.onDestroy?.(() => { releaseOcr(); releaseAll() }))
     return () => {
       for (const dispose of disposers) { try { dispose?.() } catch { /* ignore */ } }
       kit.destroy?.()
@@ -633,31 +647,22 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    let alive = true
-    loadDisplays().then(list => {
-      if (!alive) return
-      setDisplays(list)
-      setDisplayId(prev => (list.some(item => item.id === prev) ? prev : (list.find(item => item.primary) || list[0])?.id ?? null))
-    }).catch(error => notify(error?.message || error, 'error'))
-    return () => { alive = false }
-  }, [notify])
-
-  useEffect(() => {
-    if (!enterEvent) return
-    if (!prefsReady || !library.ready) return
+    if (!enterEvent || !prefsReady) return
     const event = enterEvent
     setEnterEvent(null)
     void handleEnterNow(event).catch(error => notify(error?.message || error, 'error'))
-  }, [enterEvent, prefsReady, library.ready, handleEnterNow, notify])
+  }, [enterEvent, prefsReady, handleEnterNow, notify])
 
   useEffect(() => {
     if (lightboxId && lightboxIndex < 0) setLightboxId(null)
   }, [lightboxId, lightboxIndex])
 
-  const loading = !prefsReady || !library.ready
-  const showingCapture = !loading && view === 'capture' && !editorItem
+  // 全局快捷键只需要选区窗口。后续进入普通界面时再显示最近项目并核对历史文件。
+  if (!viewRequested) return null
+  const showingCapture = view === 'capture' && !editorItem
   const quickCapture = showingCapture && mode === 'quick'
   const openSettings = () => setSettingsOpen(true)
+  const loadingView = <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在加载…</div>
 
   return (
     <main className="sa-app">
@@ -673,90 +678,91 @@ export function App() {
         )}
       </div>
       <div className="sa-main">
-        {loading ? (
-          <div className="pk-empty-state" role="status"><span className="sa-spinner" />正在加载…</div>
-        ) : (
-          <>
-            {view === 'capture' ? (
-              <CaptureView
-                recent={library.items}
-                ensureThumb={library.ensureThumb}
-                busy={busy}
-                active={active}
-                onSessionAction={controlSession}
-                onAction={runCapture}
-                onOpenItem={item => { setFilter('all'); changeQuery(''); setView('library'); setLightboxId(item.id) }}
-                onOpenLibrary={() => setView('library')}
-                quick={mode === 'quick'}
-              />
-            ) : null}
-            {view === 'library' ? (
-              <LibraryView
-                items={filtered}
-                query={query}
-                onQuery={changeQuery}
-                loading={!library.ready}
-                filter={filter}
-                onFilter={setFilter}
-                onBack={mode === 'quick' ? () => { changeQuery(''); go('capture') } : undefined}
-                onOpen={item => setLightboxId(item.id)}
-                onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
-                onReveal={item => { void revealItem(item) }}
-                onExport={item => { void exportItem(item) }}
-                onDelete={deleteItems}
-                ensureThumb={library.ensureThumb}
-                onCapture={() => { void runCapture('image') }}
-              />
-            ) : null}
-            {view === 'tools' ? (
-              <ToolsView
-                incoming={toolsIncoming}
-                library={library}
-                onPinImage={pinImage}
-                toast={notify}
-              />
-            ) : null}
-          </>
-        )}
+        <Suspense fallback={loadingView}>
+          {view === 'capture' ? (
+            <CaptureView
+              recent={library.items}
+              loading={!library.ready}
+              ensureThumb={library.ensureThumb}
+              busy={busy}
+              active={active}
+              onSessionAction={controlSession}
+              onAction={runCapture}
+              onOpenItem={item => { setFilter('all'); changeQuery(''); setView('library'); setLightboxId(item.id) }}
+              onOpenLibrary={() => setView('library')}
+              quick={mode === 'quick'}
+            />
+          ) : null}
+          {view === 'library' ? (
+            <LibraryView
+              items={filtered}
+              query={query}
+              onQuery={changeQuery}
+              loading={!library.ready}
+              filter={filter}
+              onFilter={setFilter}
+              onBack={mode === 'quick' ? () => { changeQuery(''); go('capture') } : undefined}
+              onOpen={item => setLightboxId(item.id)}
+              onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
+              onReveal={item => { void revealItem(item) }}
+              onExport={item => { void exportItem(item) }}
+              onDelete={deleteItems}
+              ensureThumb={library.ensureThumb}
+              onCapture={() => { void runCapture('image') }}
+            />
+          ) : null}
+          {view === 'tools' ? (
+            <ToolsView
+              incoming={toolsIncoming}
+              library={library}
+              onPinImage={pinImage}
+              toast={notify}
+            />
+          ) : null}
+        </Suspense>
 
-        {editorItem ? (
-          <EditorView
-            item={editorItem}
-            library={library}
-            onClose={() => setEditorId(null)}
-            onSaved={saved => { if (saved) setEditorId(saved.id) }}
-            onPinImage={pinImage}
-            toast={notify}
-          />
-        ) : null}
+        <Suspense fallback={loadingView}>
+          {editorItem ? (
+            <EditorView
+              item={editorItem}
+              library={library}
+              onClose={() => setEditorId(null)}
+              onSaved={saved => { if (saved) setEditorId(saved.id) }}
+              onPinImage={pinImage}
+              toast={notify}
+            />
+          ) : null}
 
-        {lightboxItem && lightboxIndex >= 0 ? createPortal(
-          <Lightbox
-            items={filtered}
-            item={lightboxItem}
-            index={lightboxIndex}
-            onClose={() => setLightboxId(null)}
-            onNavigate={navigateLightbox}
-            onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
-            onExport={item => { void exportItem(item) }}
-            onReveal={item => { void revealItem(item) }}
-            onCopy={item => { void copyItem(item) }}
-            onPin={item => { void pinItem(item) }}
-            onDelete={item => { void deleteItems([item]) }}
-            onSaveFrame={saveFrame}
-            onSaveGif={saveGif}
-            gifDefaults={settings}
-            toast={notify}
-          />,
-          document.body
-        ) : null}
+          {lightboxItem && lightboxIndex >= 0 ? createPortal(
+            <Lightbox
+              items={filtered}
+              item={lightboxItem}
+              index={lightboxIndex}
+              onClose={() => setLightboxId(null)}
+              onNavigate={navigateLightbox}
+              onEdit={item => { setLightboxId(null); setEditorId(item.id) }}
+              onExport={item => { void exportItem(item) }}
+              onReveal={item => { void revealItem(item) }}
+              onCopy={item => { void copyItem(item) }}
+              onPin={item => { void pinItem(item) }}
+              onDelete={item => { void deleteItems([item]) }}
+              onSaveFrame={saveFrame}
+              onSaveGif={saveGif}
+              gifDefaults={settings}
+              toast={notify}
+            />,
+            document.body
+          ) : null}
+        </Suspense>
       </div>
 
-      {settingsOpen && <SettingsDialog
-        settings={settings}
-        onChange={updateSetting}
-        onClose={() => setSettingsOpen(false)}
-      />}
+      <Suspense fallback={loadingView}>
+        {settingsOpen && prefsReady && <SettingsDialog
+          settings={settings}
+          onChange={updateSetting}
+          onClose={() => setSettingsOpen(false)}
+        />}
+      </Suspense>
     </main>
   )
 }

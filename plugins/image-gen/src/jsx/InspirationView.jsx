@@ -514,7 +514,7 @@ function InspirationCard({ item, onOpen, onUse, onCopy, onHeight }) {
       </div>
       <div className="ig-insp-card-acts" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="ig-act-btn" onClick={onUse}><CheckIcon size={13} />带入</button>
-        <button type="button" className="ig-act-btn" onClick={onCopy} aria-label="复制提示词" title="复制提示词"><CopyIcon size={13} /></button>
+        <button type="button" className="ig-act-btn ig-act-icon" onClick={onCopy} aria-label="复制提示词" title="复制提示词"><CopyIcon size={13} /></button>
       </div>
     </article>
   )

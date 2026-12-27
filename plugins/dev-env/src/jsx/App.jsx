@@ -227,24 +227,14 @@ export function App() {
   return (
     <main className="app">
       <header>
-        <div className="head-title">
-          {selected && <Button className="env-back" onClick={() => { setSelected(null); setPackageSearch('') }}>返回总览</Button>}
-          <span className="dev-brand-glyph" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 7 4 12l4 5M16 7l4 5-4 5" />
-              <path d="M13.5 5.5 10.5 18.5" />
-            </svg>
-          </span>
-          <span className="dev-brand-name">开发环境</span>
-          <span className="dev-brand-sep" aria-hidden="true" />
-          <span className="muted">{snapshot ? `${platformLabel(snapshot.platform)} · ${snapshot.families.filter(f => f.installed).length} 个家族` : '探测中…'}</span>
+        {selected && <Button className="env-back" onClick={() => { setSelected(null); setPackageSearch('') }}>返回总览</Button>}
+        <div className="dev-searchbox">
+          <span className="dev-searchbox-icon" aria-hidden="true"><Glyph name="search" size={15} /></span>
+          <Input id="search" type="search" placeholder={selected ? '搜索包名' : '搜索环境、版本或路径'} aria-label="搜索" value={selected ? packageSearch : search}
+            onChange={(event) => selected ? setPackageSearch(event.target.value) : setSearch(event.target.value)} />
         </div>
         <div className="head-actions">
-          <div className="dev-searchbox">
-            <span className="dev-searchbox-icon" aria-hidden="true"><Glyph name="search" size={15} /></span>
-            <Input id="search" type="search" placeholder={selected ? '搜索包名' : '搜索环境、版本或路径'} aria-label="搜索" value={selected ? packageSearch : search}
-              onChange={(event) => selected ? setPackageSearch(event.target.value) : setSearch(event.target.value)} />
-          </div>
+          <span className="head-summary muted">{snapshot ? `${platformLabel(snapshot.platform)} · ${snapshot.families.filter(f => f.installed).length} 个家族` : '探测中…'}</span>
           <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
           <MoreMenu label="⋯" ariaLabel="更多操作" items={[
             { key: 'reprobe', label: '重新探测全部', onSelect: () => void refresh() },
@@ -303,7 +293,7 @@ export function App() {
             <Input className="pk-mono" value={addForm.rootPath} placeholder={snapshot?.platform === 'win32' ? 'C:/Java/jdk-21' : '/opt/jdk-21'} onChange={(event) => setAddForm(prev => ({ ...prev, rootPath: event.target.value }))} />
           </div>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => changeAddOpen(false)}>取消</Button>
+            <Button onClick={() => changeAddOpen(false)}>取消</Button>
             <Button variant="primary" onClick={() => void addCustom()}>保存</Button>
           </div>
         </DialogContent>

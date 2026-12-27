@@ -2,7 +2,7 @@
  * glass/forms.css — 对话框、表单控件、自绘下拉与折叠块。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* 弹窗使用实色表面，遮罩只压暗内容。 */
+/* 只模糊浮窗下方的内容，遮罩负责压暗背景。 */
 .modal-root {
   background: rgb(20 35 55 / 22%);
   animation: sshBackdropIn var(--wb-feedback);
@@ -10,8 +10,9 @@
 .modal {
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
-  background: var(--ssh-glass-1);
-  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--ssh-overlay-shadow);
   animation: sshDialogIn var(--wb-feedback);
 }
 /* 主连接表单和数据库工作台使用相同的标题、字段及底栏间距。 */
@@ -57,9 +58,9 @@
   background: transparent;
 }
 .modal :is(.modal-head .icon-btn, .modal-foot .btn, .input-row .btn, .cs-trigger, .color-trigger) { min-height: 34px; }
-/* 主操作使用默认工作台的实心蓝，纸面由主题控制。 */
+/* 主操作跟随宿主强调色，纸面由主题控制。 */
 :root:not([data-paper]) :is(#app[data-workbench], .modal) .btn.primary:not(.danger) {
-  color: #fff;
+  color: var(--accent-contrast, #fff);
   border-color: transparent;
   background: var(--ssh-brand);
   font-weight: var(--ssh-weight-semibold);
@@ -68,11 +69,6 @@
 }
 :root:not([data-paper]) :is(#app[data-workbench], .modal) .btn.primary:not(.danger):hover:not(:disabled) {
   background: color-mix(in srgb, var(--ssh-brand) 90%, black);
-}
-.modal-foot .btn.ghost {
-  border: 1px solid var(--ssh-line);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  color: var(--text-2, #586276);
 }
 /* 自绘下拉与颜色选择触发器：与原生输入同档，半透明底 + 细描边 + 内高光。 */
 .modal :is(.cs-trigger, .color-trigger, .pk-select-trigger) {
@@ -101,8 +97,9 @@
 :is(.cs-dropdown, .color-pop) {
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-dialog-inner-radius);
-  background: var(--ssh-glass-1);
-  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--ssh-overlay-shadow);
   animation: sshBackdropIn var(--wb-feedback);
   transform-origin: top left;
 }

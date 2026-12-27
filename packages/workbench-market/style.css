@@ -53,7 +53,13 @@
 .driver-market [data-versions-toggle]::after { content: ''; inline-size: 5px; block-size: 5px; border-block-end: 1.5px solid currentColor; border-inline-end: 1.5px solid currentColor; transform: translateY(-1px) rotate(45deg); }
 .driver-market [data-versions-toggle][aria-expanded=true]::after { transform: translateY(1px) rotate(225deg); }
 .driver-market .dm-notice { padding: 6px 3px; }
-.driver-market .dm-empty { align-self: start; padding: 22px 0; color: var(--text-2); text-align: center; }
+/* 有错误详情时先保留其高度，空提示居中占用其余空间。 */
+.driver-market .dm-results:has(> :is(.dm-empty, .dm-catalog-empty)) {
+  display: flex;
+  flex-direction: column;
+}
+.driver-market .dm-results > :is(.dm-empty, .dm-catalog-empty) { margin-block: auto; flex: none; }
+.driver-market .dm-empty { padding: 12px 0; color: var(--text-2); text-align: center; }
 /* 来源为空或不兼容时解释当前结果，保留来源管理与本地导入入口。 */
 .driver-market .dm-catalog-empty {
   display: grid;
@@ -77,13 +83,13 @@
 .driver-market :is(.dm-notice, .dm-problem) small { display: block; margin-block-start: 4px; }
 .driver-market :is(.dm-folder, .dm-versions li) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .driver-market .dm-unavailable .dm-results { flex: auto; padding: 14px 18px 16px; scrollbar-gutter: auto; }
-.driver-market .dm-unavailable .dm-empty { padding: 4px 0; text-align: start; }
+.driver-market .dm-unavailable .dm-empty { padding: 4px 0; }
 .driver-market .dm-problem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
 .driver-market .dm-problem strong { color: var(--text); font-size: 14px; font-weight: 600; }
 .driver-market .dm-problem details { grid-column: 1 / -1; min-inline-size: 0; }
 .driver-market .dm-folder { padding: 10px 8px 0; }
 .driver-market .dm-folder small { display: block; }
-.driver-market .dm-versions { grid-column: 1 / -1; margin: 0 3px 10px 47px; padding: 0 12px; border-inline-start: 2px solid var(--wb-prefs-edge, var(--border)); background: var(--surface-2); }
+.driver-market .dm-versions { grid-column: 1 / -1; margin: 0 3px 10px 47px; padding: 0 12px; border-inline-start: 2px solid var(--wb-prefs-edge, var(--border)); background: var(--pk-glass-inset); }
 .driver-market .dm-versions ul { list-style: none; margin: 0; padding: 0; }
 .driver-market .dm-versions li { min-block-size: 40px; padding-block: 4px; }
 .driver-market .dm-versions li + li { border-block-start: 1px solid var(--wb-rule, var(--border)); }
@@ -97,7 +103,7 @@
 .driver-market .dm-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: center; gap: 4px 12px; min-inline-size: 0; min-block-size: var(--wb-prefs-row, 42px); }
 .driver-market .dm-field label { overflow-wrap: anywhere; }
 .driver-market .dm-field > :is(input, select) { box-sizing: border-box; justify-self: end; inline-size: 100%; min-inline-size: 0; }
-.driver-market .dm-field > .pk-input { min-block-size: var(--wb-prefs-control, 32px); border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: var(--wb-button-radius, 6px); background: var(--surface); color: var(--text); }
+.driver-market .dm-field > .pk-input { min-block-size: var(--wb-prefs-control, 32px); border: 1px solid var(--wb-field-border, var(--border-strong)); border-radius: var(--wb-button-radius, 6px); background: var(--pk-glass-field); color: var(--text); }
 .driver-market .dm-field input[type=number] { inline-size: min(100%, 7rem); font-variant-numeric: tabular-nums; }
 .driver-market .dm-field input[type=checkbox] { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--accent); }
 @container (max-width: 320px) {

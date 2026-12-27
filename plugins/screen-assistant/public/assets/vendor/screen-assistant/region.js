@@ -39,36 +39,62 @@ const INK_COLOR = '#f2483f'
 const INK_WIDTH = 3
 /** 马赛克块边长（选区内 CSS 像素）：8 太细、16 太糊，12 在两种缩放上都看得出块。 */
 const MOSAIC_BLOCK = 12
+const FRAME_INITIAL = 30 * 1024 * 1024
 const CHUNK = 768 * 1024
 const CHUNK_WINDOW_BYTES = 7 * 1024 * 1024
 
 let objectUrl = ''
-async function loadStill() {
-  if (!Number.isSafeInteger(data.bytes) || data.bytes > 224 * 1024 * 1024 || !data.dataUrl?.startsWith('data:image/png;base64,')) {
+let lastChunkAt = 0
+let incomingBytes = 0
+
+/** 大图只传 PNG 字节；先核对文件头，再按偏移和总长度接收余下分片。 */
+async function receivePng() {
+  const png = data.png
+  if (!(png instanceof ArrayBuffer) || data.bytes < 8 || data.bytes > 168 * 1024 * 1024
+    || png.byteLength !== Math.min(data.bytes, FRAME_INITIAL)) {
     throw new Error('未收到完整的截图，请重新截图')
   }
-  const parts = [data.dataUrl]
-  let received = data.dataUrl.length
+  const header = new DataView(png)
+  if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a) throw new Error('截图格式无效，请重新截图')
+  const parts = [png]
+  let received = png.byteLength
   if (received < data.bytes) {
+    await ownerAttached
     await new Promise((resolve, reject) => {
       const detach = api.onMessage(message => {
         if (message?.type === 'frame-end') { detach(); resolve(); return }
         if (message?.type !== 'frame-chunk') return
-        if (message.offset !== received || typeof message.data !== 'string' || message.data.length !== Math.min(CHUNK, data.bytes - received)) {
+        if (message.offset !== received || received >= data.bytes || !(message.data instanceof ArrayBuffer)
+          || message.data.byteLength !== Math.min(CHUNK, data.bytes - received)) {
           detach()
           reject(new Error('截图底图传输中断，请重新截图'))
           return
         }
-        received += message.data.length
+        const now = performance.now()
+        if (now - lastChunkAt >= 1000) incomingBytes = 0
+        lastChunkAt = now
+        incomingBytes += message.data.byteLength
+        received += message.data.byteLength
         parts.push(message.data)
       })
       api.post({ type: 'request-frame' }).catch(error => { detach(); reject(error) })
     })
   }
   if (received !== data.bytes) throw new Error('截图底图不完整，请重新截图')
-  const image = await (await fetch(parts.join(''))).blob()
-  objectUrl = URL.createObjectURL(image)
-  background.src = objectUrl
+  return new Blob(parts, { type: 'image/png' })
+}
+
+async function loadStill() {
+  if (!Number.isSafeInteger(data.bytes)) throw new Error('截图长度无效，请重新截图')
+  if (data.png) {
+    objectUrl = URL.createObjectURL(await receivePng())
+    background.src = objectUrl
+  } else {
+    if (data.bytes > FRAME_INITIAL || data.dataUrl?.length !== data.bytes || !data.dataUrl.startsWith('data:image/png;base64,')) {
+      throw new Error('未收到完整的截图，请重新截图')
+    }
+    background.src = data.dataUrl
+  }
   await background.decode()
   if (background.naturalWidth !== data.width || background.naturalHeight !== data.height) throw new Error('截图尺寸已变化，请重新截图')
   background.hidden = false
@@ -94,10 +120,8 @@ let inkScale = 1
 /** 宿主枚举到的桌面窗口：坐标是「相对目标屏左上角的 DIP」，宽高已按可见性过滤，
  *  数组按叠放顺序从前到后排列（最上层在前）。只高亮鼠标位置最上层的那一扇；
  *  没有这个字段（selectRegion、录屏、长截图）时既不画候选框，也不做任何多余的事。 */
-const candidateWindows = Array.isArray(data.windows)
-  ? data.windows.filter(item => item && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(item[key]))
-    && item.width >= 2 && item.height >= 2)
-  : []
+let candidateWindows = []
+let hoverPoint = null
 const candidateLayer = document.createElement('div')
 candidateLayer.className = 'window-hints'
 candidateLayer.hidden = true
@@ -417,8 +441,10 @@ function move(event) {
   if (!ready || handoff || working) return
   if (!gesture) {
     // 没有拖拽时只做悬停高亮：鼠标压在哪扇候选窗上，就把那扇窗描边点亮。
-    if (!candidateWindows.length || !imageSurface) return
-    const next = candidateAt(pointOf(event))
+    if (!imageSurface) return
+    hoverPoint = pointOf(event)
+    if (!candidateWindows.length) return
+    const next = candidateAt(hoverPoint)
     if (next !== hoveredCandidate) { hoveredCandidate = next; paintCandidates() }
     return
   }
@@ -647,7 +673,8 @@ async function postConfirm(bounds, action) {
   const { dataUrl, width, height } = cropFromStill(bounds, layer)
   const pieces = Math.ceil(dataUrl.length / CHUNK)
   await api.post({ type: 'confirm-frame', bounds, width, height, layer, action, pieces, bytes: dataUrl.length })
-  let sent = 0
+  // 双向消息共用宿主配额。底图末批发完即可显示，只在用户马上回传大图时计入上一批流量。
+  let sent = performance.now() - lastChunkAt < 1000 ? incomingBytes : 0
   for (let index = 0; index < pieces; index++) {
     const part = dataUrl.slice(index * CHUNK, (index + 1) * CHUNK)
     if (sent + part.length > CHUNK_WINDOW_BYTES) {
@@ -754,13 +781,12 @@ function configure() {
 }
 
 /* ---------- 启动 ---------- */
-void ownerAttached.then(async () => {
+async function prepareRegion() {
   try {
     if (!data.display || !sameDisplay(data.display, display)) throw new Error('显示器已变化，请重新选择')
-    if (imageSurface) {
-      await loadStill()
-      setBox(background, onScreen(fullBounds))
-    }
+    // 窗口还在等待宿主装好消息监听时就开始解码，回执仍须等监听就绪。
+    await Promise.all([ownerAttached, imageSurface && loadStill()])
+    if (imageSurface) setBox(background, onScreen(fullBounds))
     if (handoff) return
     configure()
     draw()
@@ -769,10 +795,12 @@ void ownerAttached.then(async () => {
     await api.post({ type: 'ready' })
   } catch (error) {
     handoff = true
+    await ownerAttached
     try { await api.post({ type: 'failed', message: error.message || '选区不可用' }) } catch { /* owner 可能已关闭 */ }
     await api.close().catch(() => {})
   }
-})
+}
+void prepareRegion()
 
 /* ---------- 事件 ---------- */
 addEventListener('pointerdown', begin)
@@ -887,6 +915,16 @@ for (const element of [tools, confirmTools]) element.addEventListener('pointerdo
 
 api.onMessage(message => {
   if (!message || typeof message !== 'object') return
+  if (message.type === 'windows' && imageSurface && !handoff && Array.isArray(message.windows)) {
+    candidateWindows = message.windows.filter(item => item && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(item[key]))
+      && item.width >= 2 && item.height >= 2)
+    // 晚到的吸附列表只更新悬停提示，保留用户已经按下或拖动出的选区。
+    if (hoverPoint && !gesture && !rect) {
+      hoveredCandidate = candidateAt(hoverPoint)
+      paintCandidates()
+    }
+    return
+  }
   if (message.type === 'pinning' && imageSurface && rect) {
     const box = onScreen(fullBounds)
     const top = rect.y - box.y, left = rect.x - box.x

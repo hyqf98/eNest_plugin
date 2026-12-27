@@ -1,104 +1,15 @@
-/*
- * 思维导图的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
- * 1. 画布环境光；
- * 2. 顶部工具条、大纲、画布、检查器各自成卡；
- * 3. 节点与连线的视觉层级。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-/* ── 外壳 ─────────────────────────────────────────────────── */
-
-#root {
-  padding: var(--glass-frame-inset);
-  background: transparent;
-}
+/* 页面底色由宿主统一提供，插件只控制工作区留白。 */
+#root { padding: var(--glass-frame-inset); }
 
 .mm-app {
+  padding: 0;
   gap: var(--glass-frame-gap);
-  background: transparent;
 }
 
-/* 顶部工具条：固定 50px */
-.mm-topbar {
-  min-height: var(--glass-toolbar-h);
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-/* 大纲侧栏 */
-.mm-outline {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 14%, transparent), transparent 46%),
-    var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  overflow: auto;
-}
-
-/* 画布：一张完整玻璃卡，网格点阵弱化 */
-.mm-canvas {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-/* 检查器 */
-.mm-inspector {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  overflow: auto;
-}
-
-/* 状态条：固定 30px */
-.mm-statusbar {
-  min-height: var(--glass-status-h);
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-sm);
-  background: var(--glass-surface-2);
-  color: var(--text-3);
-  font-size: var(--glass-text-sm);
-}
+/* 工具条与状态栏沿画布对齐，目录和详情浮在节点上方。 */
+.mm-topbar { padding: var(--glass-space-1); }
+.mm-outline, .mm-inspector { padding: var(--glass-space-2); border: 0; }
+.mm-statusbar { padding-inline: var(--glass-space-2); color: var(--text-2); }
 
 /* ── 节点 ─────────────────────────────────────────────────── */
 
@@ -127,31 +38,17 @@ html[data-scheme="dark"] body {
   border-color: color-mix(in srgb, var(--danger) 52%, transparent);
 }
 
-/* ── 空态 ─────────────────────────────────────────────────── */
-
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
-}
-
 /* 窗口宽度优先留给画布。窄窗搜索时临时借用工具栏整行。 */
 .mm-app { --outline-w: clamp(152px, 20vw, 226px); --statusbar-h: var(--glass-status-h); }
-.mm-layout-controls { gap: 2px; padding: 3px; border-radius: 10px; background: var(--glass-surface-2); }
+.mm-layout-controls { gap: 2px; padding: 2px; border-radius: var(--glass-radius-sm); background: var(--pk-action-bg); }
+.mm-layout-controls .pk-btn { background: transparent; }
+.mm-layout-controls .pk-btn:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
 .mm-layout-controls .pk-btn[aria-pressed=true], .mm-layout-controls .pk-btn-primary {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  background: var(--glass-row-selected);
   color: var(--glass-accent-ink);
   border-color: transparent;
 }
-.mm-statusbar .mm-locate { flex: none; background: transparent; border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--glass-accent-ink); }
+.mm-statusbar .mm-locate { flex: none; background: var(--glass-row-hover); border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--glass-accent-ink); }
 .mm-statusbar .mm-locate[aria-pressed=true] { background: var(--glass-row-selected); }
 .mm-statusbar .mm-locate:hover { background: var(--glass-row-selected); }
 @media (max-width: 900px) {
@@ -178,7 +75,7 @@ html[data-scheme="dark"] body {
 #root .mm-app > .mm-body { position: relative; grid-template-columns: minmax(0, 1fr); }
 #root .mm-body .mm-canvas {
   grid-area: 1 / 1;
-  background-color: var(--glass-surface-1);
+  background-color: var(--pk-glass-inset);
   background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 11%, transparent) .85px, transparent 1px);
   background-size: 20px 20px;
 }
@@ -189,8 +86,9 @@ html[data-scheme="dark"] body {
   top: 12px;
   max-height: calc(100% - 24px);
   width: min(260px, 72%);
-  background: var(--surface, var(--wash));
-  box-shadow: var(--glass-shadow);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
   border-radius: 14px;
   overflow: hidden;
 }

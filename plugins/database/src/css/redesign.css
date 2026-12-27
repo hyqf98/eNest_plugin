@@ -1,34 +1,25 @@
 @import '../../../../packages/plugin-kit/paper-settings.css';
 
-/* 数据库工作台在共享桌面配色上定义表格、编辑器及导航的几何与状态。
-   这里沿用旧变量名，让独立加载的助手、设置和侧窗也能读取相同的表面。 */
+/* 工作台与会话侧栏共用宿主配色，编辑器和数据网格保留可读的实色底。 */
 :root {
   --db-ui-font: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
   --db-mono: var(--mono, "SF Mono", ui-monospace, Menlo, Consolas, monospace);
   --db-accent: var(--wb-blue);
   --db-accent-ink: var(--wb-blue-ink);
-  --db-brand: var(--wb-blue);
-  --db-brand-ink: var(--wb-blue-ink);
   --db-line: var(--wb-line);
   --db-line-strong: color-mix(in srgb, var(--text) 18%, transparent);
-  --db-glass-1: var(--wb-panel);
-  --db-glass-2: var(--wb-sidebar);
-  --db-glass-strong: var(--wb-panel);
+  --db-glass-strong: var(--pk-glass-popover);
   --db-glass-border: var(--db-line);
-  --db-glass-shadow: var(--wb-shadow);
-  --db-glass-soft: var(--wb-shadow);
-  --db-field-bg: var(--wb-panel);
-  --db-field-bg-hover: var(--wb-sidebar);
-  --db-field-bg-focus: var(--wb-panel);
+  --db-field-bg: var(--pk-glass-field);
+  --db-field-bg-hover: color-mix(in srgb, var(--text) 2%, var(--db-field-bg));
+  --db-field-bg-focus: var(--db-field-bg);
   --db-field-border: color-mix(in srgb, var(--text) 15%, transparent);
   --db-field-border-hover: color-mix(in srgb, var(--text) 26%, transparent);
   --db-field-shadow: 0 1px 2px rgb(20 38 70 / 4%);
   --db-field-ring: 0 0 0 3px color-mix(in srgb, var(--wb-ring) 18%, transparent);
-  --db-field-radius: 8px;
-  --db-radius: 14px;
-  --db-radius-md: 10px;
-  --db-radius-sm: 8px;
-  --db-content-bg: var(--wb-panel);
+  --db-field-radius: min(8px, var(--appearance-control-radius));
+  --db-radius: min(14px, var(--appearance-panel-radius));
+  --db-content-bg: var(--surface);
   --db-row-hover: var(--wb-hover);
   --db-row-selected: var(--wb-selected);
   --wb-rule: var(--db-line);
@@ -36,15 +27,14 @@
   --wb-selection: var(--wb-selected);
   --wb-row-hover: var(--wb-hover);
   --wb-button-radius: var(--db-field-radius);
-  --wb-button-bg: var(--wb-panel);
-  --wb-button-border: var(--db-line-strong);
-  --wb-button-hover: var(--wb-hover);
+  --wb-button-bg: var(--pk-action-bg);
+  --wb-button-border: transparent;
+  --wb-button-hover: var(--pk-action-hover);
   --wb-card-radius: var(--db-radius);
   --wb-card-nav: var(--wb-sidebar);
   --wb-card-shadow: var(--wb-shadow);
   --wb-frame-gap: 8px;
   --wb-frame-inset: var(--wb-frame-gap);
-  --wb-frame-canvas: var(--wb-canvas);
   --wb-toolrail-width: 50px;
   --wb-toolrail-control: 32px;
 }
@@ -61,27 +51,6 @@ html[data-contrast='high'] {
   --db-glass-border: color-mix(in srgb, var(--text, #101521) 42%, transparent);
 }
 
-html[data-transparency='opaque'] {
-  --db-glass-1: var(--surface, #ffffff);
-  --db-glass-2: var(--surface-2, #f6f8fb);
-  --db-glass-strong: var(--surface, #ffffff);
-  --db-glass-border: var(--border, #d5dae4);
-}
-html[data-transparency='opaque'] :is(
-  #app .ide-rail.left,
-  #app .context-shell > .side,
-  #app .mid-col.ide-main,
-  #app .mid-col.ide-main > .ide-tabbar,
-  #app .ide-workspace,
-  #app .ide-statusbar,
-  #app #right-panel,
-  #app .ide-home-empty-card,
-  #app .ide-home-section,
-  #app .dbai-composer-card
-) {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
 html[data-contrast='high'] :is(button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--db-accent) !important;
   outline-offset: 2px;
@@ -95,7 +64,6 @@ html[data-contrast='high'] .ide-tabbar-actions .btn.primary {
 html, body, #root { height: 100%; margin: 0; }
 body {
   overflow: hidden;
-  background: var(--bg, #eef2f8);
   color: var(--text, #101521);
   font: 13px/1.45 var(--db-ui-font);
   -webkit-font-smoothing: antialiased;
@@ -128,7 +96,6 @@ button { border: 0; }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: var(--wb-canvas);
 }
 
 /* 工具面板只在打开时占一列。宽度由各个面板自己决定，空列不产生额外间距。 */
@@ -188,7 +155,7 @@ button { border: 0; }
 }
 .ide-rail-button:hover { color: var(--text); background: var(--wb-hover); }
 .ide-rail-button:active { transform: scale(.96); }
-.ide-rail-button.active { color: white; background: var(--wb-blue); box-shadow: 0 2px 4px rgb(32 91 201 / 18%); }
+.ide-rail-button.active { color: var(--accent-contrast, #fff); background: var(--wb-blue); }
 .ide-rail-button.active::before { content: none; }
 .ide-rail-button.rail-collapse[aria-expanded='true'] .nav-icon { transform: rotate(180deg); }
 .ide-rail-spacer { flex: 1; min-height: 8px; }
@@ -288,7 +255,7 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 }
 .ide-side .nav-connections { padding: 6px 0 0; }
 .ide-side .nav-toolbar [data-new] { color: var(--wb-blue-ink); background: var(--wb-selected); border-color: transparent; }
-.ide-side .nav-toolbar [data-new]:hover { color: white; background: var(--wb-blue); }
+.ide-side .nav-toolbar [data-new]:hover { color: var(--accent-contrast, #fff); background: var(--wb-blue); }
 .ide-side .nav-search-box, .ide-side .nav-icon-button {
   transition: background-color var(--wb-feedback), border-color var(--wb-feedback), box-shadow var(--wb-feedback);
 }
@@ -365,8 +332,10 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 
 .ide-side .empty-mini {
   width: min(224px, 100%);
-  margin: max(38px, 16vh) auto 0;
-  padding: 20px 16px;
+  min-block-size: 100%;
+  margin-inline: auto;
+  padding: 12px;
+  justify-content: safe center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -381,15 +350,13 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   place-items: center;
   border-radius: 15px;
   color: var(--db-accent-ink);
-  border: 1px solid color-mix(in srgb, var(--db-accent) 20%, var(--db-glass-border));
-  background: color-mix(in srgb, var(--db-accent) 10%, var(--glass-strong, var(--surface)));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  background: color-mix(in srgb, var(--db-accent) 9%, transparent);
 }
 .ide-side .empty-mini .empty-icon .nav-icon { width: 21px; height: 21px; }
 .ide-side .empty-mini strong { font-size: 13px; font-weight: 680; }
 .ide-side .empty-mini p { margin: 0 0 7px; color: var(--text-2, #586276); font-size: 12px; line-height: 1.55; }
 .ide-side .empty-mini-actions { display: flex; flex-direction: column; gap: 7px; width: 100%; }
-.ide-side .empty-mini-actions .btn { height: 34px; justify-content: center; border-radius: 11px; }
+.ide-side .empty-mini-actions .btn { min-height: var(--pk-control-size); }
 /* 设置页复用侧栏，分类高亮和键盘焦点独立于连接树。 */
 .ide-side .nav-settings { min-block-size: 0; }
 .ide-side .nav-settings-list {
@@ -608,7 +575,6 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   gap: 6px;
   border: 0;
   border-bottom: 1px solid var(--db-line);
-  background: var(--wb-sidebar);
   overflow: hidden;
 }
 .ide-workspace {
@@ -618,7 +584,6 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wb-panel);
   isolation: isolate;
 }
 .ide-workspace > * { position: relative; z-index: 1; }
@@ -644,42 +609,18 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   align-items: center;
   gap: 10px;
 }
-.shell-toolbar-icon {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  color: var(--db-accent-ink);
-  background: color-mix(in srgb, var(--db-accent) 11%, var(--db-glass-strong));
-  border: 1px solid color-mix(in srgb, var(--db-accent) 20%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58);
-}
-.shell-toolbar-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.shell-toolbar-path {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--text-2, #586276);
-  font-size: 13px;
-}
-.shell-toolbar-path span { overflow: hidden; text-overflow: ellipsis; }
-.shell-toolbar-sep { opacity: 0.55; }
+/* 首页无需额外标题。打开工作标签后，标题让出空间给标签。 */
+.shell-toolbar-context:empty,
+.shell-toolbar-context:has(+ .top-tabs:not(:empty)) { display: none; }
 .shell-toolbar-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 680;
   letter-spacing: -0.01em;
 }
-/* 没有标签时显示当前页面名称，打开工作标签后把横向空间留给标签。 */
-.shell-toolbar-context:has(+ .top-tabs:not(:empty)),
-.shell-toolbar-context :is(.shell-toolbar-icon, .shell-toolbar-path) { display: none; }
-.shell-toolbar-title { display: block; font-size: 14px; }
 .shell-toolbar-pill {
   flex: none;
   height: 24px;
@@ -710,19 +651,18 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   gap: 5px;
   border-radius: 8px;
   border: 0;
-  background: transparent;
   color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
   transition: background-color var(--wb-feedback), color var(--wb-feedback), transform var(--wb-feedback);
 }
-.ide-tabbar-actions .btn.icon { width: 32px; padding: 0; }
-.ide-tabbar-actions .btn:hover:not(:disabled) { color: var(--text); background: var(--wb-hover); }
+.ide-tabbar-actions .btn.icon { width: 32px; padding: 0; background: transparent; }
+.ide-tabbar-actions .btn:hover:not(:disabled) { color: var(--text); background: var(--pk-action-hover); }
 .ide-tabbar-actions .btn:active:not(:disabled) { transform: scale(.96); }
 .ide-tabbar-actions .btn[aria-expanded=true] { background: var(--wb-selected); color: var(--wb-blue-ink); }
-#app .ide-tabbar-actions .btn.ide-primary-action:not(.icon) { background: var(--wb-blue); color: #fff; }
+#app .ide-tabbar-actions .btn.ide-primary-action:not(.icon) { background: var(--wb-blue); color: var(--accent-contrast, #fff); }
 #app .ide-tabbar-actions .btn.ide-primary-action:not(.icon):hover { background: color-mix(in srgb, var(--wb-blue) 90%, black); }
-#app .ide-tabbar-actions .btn.ide-primary-action.running:not(.icon) { background: var(--danger); }
+#app .ide-tabbar-actions .btn.ide-primary-action.running:not(.icon) { background: var(--danger); color: light-dark(#fff, var(--bg)); }
 #app .ide-tabbar-actions .btn.icon.ide-primary-action.running { color: var(--wb-blue-ink); background: var(--wb-selected); }
 #workspace-tabs:empty ~ .ide-tabbar-actions [data-wb='tabs'],
 #app:is([data-page='home'], [data-page='empty']) .ide-tabbar-actions [data-wb='newQuery'],
@@ -814,14 +754,12 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
 .mid-col.ide-main .results,
 .mid-col.ide-main .results > * { background: transparent; }
 
-/* 浮层和状态栏使用实色底，滚动内容不会透到文字背后。 */
+/* 菜单遮住滚动内容，状态栏沿用侧栏底色。 */
 .ctx-menu {
   min-width: 188px;
   padding: 6px;
   border-radius: 12px;
   border: 1px solid var(--db-line);
-  background: var(--wb-panel);
-  box-shadow: var(--shadow-float);
 }
 .ctx-menu button {
   min-height: 32px;
@@ -836,12 +774,6 @@ html body .pk-appearance[data-plugin='database'] .context-shell > .side {
   color: var(--db-accent-ink);
 }
 .ctx-menu .menu-sep { margin: 5px 8px; background: var(--db-line); }
-html[data-transparency='opaque'] .ctx-menu {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: var(--surface) !important;
-}
-
 .ide-statusbar {
   /* 高度交给网格行控制，这里不再写死，否则会撑破行高、把间距挤没 */
   min-height: 0;
@@ -921,6 +853,8 @@ html[data-transparency='opaque'] .ctx-menu {
     bottom: 48px;
     width: min(390px, calc(100% - 74px));
     max-width: calc(100% - 74px);
+    background: var(--db-glass-strong);
+    backdrop-filter: var(--pk-glass-blur);
     box-shadow: var(--shadow-float);
   }
 }
@@ -958,16 +892,6 @@ html[data-transparency='opaque'] .ctx-menu {
   background: transparent;
 }
 .wb-section-heading h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 720; letter-spacing: -0.025em; }
-.wb-section-heading .btn {
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 9px;
-  border: 1px solid var(--db-line);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  box-shadow: none;
-  font-size: 12px;
-}
-.wb-section-heading .btn:hover { background: var(--db-glass-strong); }
 /* 表格 / 表头 / 单元格的样式统一写在下方「Structure surface」的 .db-field-table 里；
    这里曾经另有一套 [data-definition] table/th/td，特异性更高，会把那套盖掉。 */
 .wb-page .wb-er { border: 0; padding: 0; }
@@ -1154,7 +1078,7 @@ html[data-transparency='opaque'] .ctx-menu {
 }
 /* ── Main-area tasks: flat form surface, no nested cards ───── */
 
-.wb-page:has(.db-task-page) { padding: 0; }
+#app .wb-page-host > .wb-page:has(> .db-task-page) { padding: 0; }
 .db-task-page {
   width: min(100%, 1040px);
   min-height: 100%;
@@ -1212,7 +1136,7 @@ html[data-transparency='opaque'] .ctx-menu {
   min-height: 36px;
   border-radius: 10px;
   border-color: var(--db-line);
-  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  background: var(--db-field-bg);
   color: var(--text);
   font-size: 13px;
 }
@@ -1333,7 +1257,7 @@ html[data-transparency='opaque'] .ctx-menu {
 .db-task-steps small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .db-task-steps li.active,
 .db-task-steps li.done { color: var(--text); }
-.db-task-steps li.active > span { color: #ffffff; background: var(--db-accent); border-color: transparent; }
+.db-task-steps li.active > span { color: var(--accent-contrast, #fff); background: var(--db-accent); border-color: transparent; }
 .db-task-steps li.done > span { color: var(--ok, #137f4b); border-color: color-mix(in srgb, var(--ok, #137f4b) 32%, transparent); background: color-mix(in srgb, var(--ok, #137f4b) 8%, transparent); }
 .db-import-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(170px, 1fr); gap: 14px 16px; }
 .db-import-source { margin-top: 14px; display: grid; gap: 8px; }
@@ -1445,17 +1369,20 @@ html[data-transparency='opaque'] .ctx-menu {
 .db-import-error-box .preview { max-height: 180px; margin-top: 8px; }
 .db-task-empty {
   width: min(460px, 100%);
-  margin: 12vh auto 0;
-  padding: 24px;
+  flex: 1 1 auto;
+  margin-inline: auto;
+  justify-content: safe center;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   text-align: center;
 }
+.wb-page > .db-task-empty:only-child { min-block-size: 100%; }
 .db-task-empty strong { font-size: 17px; font-weight: 690; }
 .db-task-empty p { margin: 0 0 6px; color: var(--text-2, #586276); font-size: 13px; line-height: 1.6; }
-.db-task-empty-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.db-task-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
 @media (max-width: 720px) {
   .db-task-page { padding: 16px 14px 24px; }
@@ -1502,6 +1429,11 @@ html[data-transparency='opaque'] .ctx-menu {
     opacity: 1;
     pointer-events: auto;
   }
+  #app .context-shell :is(.side, .db-assistant-sessions) {
+    background: var(--db-glass-strong);
+    backdrop-filter: var(--pk-glass-blur);
+    box-shadow: var(--pk-glass-shadow);
+  }
   /* 窄窗抽屉由 context-shell 统一开合，避免旧侧栏的隐藏样式挡住内容。 */
   #app[data-nav-compact='true'] .context-shell > .side {
     position: relative;
@@ -1545,9 +1477,6 @@ html[data-transparency='opaque'] .ctx-menu {
   border: 0;
   padding: 0;
   box-shadow: none;
-  background: var(--surface, #ffffff);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 #app[data-surface='quick'] .mid-col.ide-main > .ide-tabbar {
   height: 36px;
@@ -1556,22 +1485,15 @@ html[data-transparency='opaque'] .ctx-menu {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: var(--surface, #ffffff);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 #app[data-surface='quick'] .ide-workspace {
   border: 0;
   border-radius: 0;
-  background: var(--surface, #ffffff);
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 #app[data-surface='quick'] .ide-workspace::after { display: none; }
-#app[data-surface='quick'] .shell-toolbar-icon { width: 28px; height: 28px; border-radius: 9px; }
 #app[data-surface='quick'] .shell-toolbar-title { font-size: 12px; }
-#app[data-surface='quick'] .ide-tabbar-actions .btn { height: 28px; min-width: 28px; border-radius: 9px; }
+#app[data-surface='quick'] .ide-tabbar-actions .btn { height: 28px; min-height: 28px; min-width: 28px; border-radius: 9px; }
 #app[data-surface='quick'] .ide-tabbar-actions [data-wb='openShell'] { display: inline-flex; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1580,18 +1502,6 @@ html[data-transparency='opaque'] .ctx-menu {
   #app *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --db-glass-1: var(--surface, #ffffff);
-    --db-glass-2: var(--surface-2, #f6f8fb);
-    --db-glass-strong: var(--surface, #ffffff);
-    --db-glass-border: var(--border, #d5dae4);
-  }
-  #app :is(.ide-rail.left, .context-shell > .side, .mid-col.ide-main > .ide-tabbar, .ide-workspace, .ide-statusbar, #right-panel, .ide-home-empty-card, .ide-home-section, .dbai-composer-card) {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 }
 @media (prefers-contrast: more) {
@@ -1674,16 +1584,11 @@ html[data-anim='low'] #app *::after {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-#app .wb-object-bar .wb-segmented button[aria-selected='true'] {
-  color: var(--text);
+#app .wb-object-bar .wb-segmented button[aria-selected='true'],
+#app :is(.wb-observe-tabs, .wb-library-tabs) button:is(.active, [aria-selected="true"]) {
+  color: var(--db-accent-ink);
   font-weight: 650;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.64));
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-html[data-theme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected='true'],
-html[data-scheme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected='true'] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: var(--db-row-selected);
 }
 
 .results,
@@ -1699,8 +1604,6 @@ html[data-scheme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected=
 }
 .grid-head {
   background: color-mix(in srgb, var(--surface) 96%, var(--bg, #f5f7fb)) !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   border-bottom-color: var(--db-line) !important;
 }
 .grid-body,
@@ -1889,7 +1792,8 @@ html[data-scheme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected=
   border: 1px solid var(--db-glass-border);
   border-radius: 12px;
   background: var(--db-glass-strong);
-  box-shadow: var(--db-glass-soft);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 .pk-select-option { border-radius: 8px; }
 
@@ -2061,12 +1965,10 @@ html[data-scheme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected=
 .app .results .grid-meta { font-size: 12px; color: var(--text-3, #7c8698); }
 .app .results .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; }
 
-/* 弹窗随内容进入，使用不透明表面和单层遮罩。 */
+/* 对话框沿用共享浮层材质。 */
 .wb-dialog {
   border: 1px solid var(--db-line);
   border-radius: var(--db-radius);
-  background: var(--wb-panel);
-  box-shadow: var(--shadow-float);
   animation: dbDialogIn var(--wb-feedback);
 }
 .wb-dialog::backdrop { background: rgb(14 24 44 / 24%); backdrop-filter: none; }
@@ -2077,11 +1979,9 @@ html[data-scheme='dark'] #app .wb-object-bar .wb-segmented button[aria-selected=
 /* 弹窗顶部：标题 36 高，body 不再叠一层内边距（由里面的 task-page 统一管），
    第一个分区直接贴着标题下方 10px，不再隔 93px */
 .wb-dialog-head { min-height: 36px; padding: 0 10px 0 18px; }
-.wb-dialog-body { padding: 0 22px 18px; }
 .wb-dialog .db-task-page { padding: 10px 2px 16px; gap: 10px; }
 .wb-dialog .db-form-step { padding: 10px 0; }
 .wb-dialog .db-form-step:first-child { padding-top: 2px; }
-html[data-transparency=opaque] .wb-dialog { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface); }
 .wb-dialog-head { border-bottom: 1px solid var(--db-line); background: transparent; }
 .wb-dialog-head strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .wb-dialog-head [data-dialog-close] { width: 28px; height: 28px; border-radius: 8px; font-size: 18px; line-height: 1; color: var(--text-2, #586276); }
@@ -2133,20 +2033,6 @@ html[data-transparency=opaque] .wb-dialog { backdrop-filter: none; -webkit-backd
 }
 #app .wb-observe-tabs button:hover:not(.active, [aria-selected="true"]),
 #app .wb-library-tabs button:hover:not(.active, [aria-selected="true"]) { color: var(--text); }
-#app .wb-observe-tabs button.active,
-#app .wb-observe-tabs button[aria-selected="true"],
-#app .wb-library-tabs button.active,
-#app .wb-library-tabs button[aria-selected="true"] {
-  color: var(--text);
-  font-weight: 650;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72)), var(--surface, #fff);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 14%, transparent), 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-html[data-theme="dark"] #app :is(.wb-observe-tabs, .wb-library-tabs) button:is(.active, [aria-selected="true"]),
-html[data-scheme="dark"] #app :is(.wb-observe-tabs, .wb-library-tabs) button:is(.active, [aria-selected="true"]) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08)), var(--surface, #131823);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
 #app .wb-library-tabs .wb-library-count {
   margin-left: 6px;
   font-size: 11px;
@@ -2319,7 +2205,7 @@ html[data-scheme="dark"] #app :is(.wb-observe-tabs, .wb-library-tabs) button:is(
   padding: 6px 9px;
   border-radius: 9px;
   border: 1px solid var(--db-glass-border);
-  background: var(--wb-panel);
+  background: var(--db-glass-strong);
   box-shadow: var(--shadow-float);
   font-size: 11px; line-height: 1.5; color: var(--text-2, #586276);
   animation: perfTipIn 140ms ease-out both;
@@ -2376,9 +2262,9 @@ html[data-scheme="dark"] #app :is(.wb-observe-tabs, .wb-library-tabs) button:is(
 
 /* 空态：图标 / 标题 / 说明 / 按钮 垂直居中堆叠，整块在面板里居中 */
 .perf-empty {
-  flex: 1; min-height: 300px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; padding: 24px 16px; text-align: center;
+  flex: 1 1 auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+  gap: 6px; padding: 12px; text-align: center;
   animation: dbPageIn var(--wb-feedback);
 }
 .perf-empty-icon {
@@ -2386,9 +2272,7 @@ html[data-scheme="dark"] #app :is(.wb-observe-tabs, .wb-library-tabs) button:is(
   display: grid; place-items: center;
   border-radius: 18px;
   color: var(--db-accent-ink);
-  background: color-mix(in srgb, var(--db-accent) 9%, var(--db-glass-strong));
-  border: 1px solid color-mix(in srgb, var(--db-accent) 18%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 10px 24px color-mix(in srgb, var(--db-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--db-accent) 9%, transparent);
 }
 .perf-empty-icon .nav-icon { width: 24px; height: 24px; }
 .perf-empty strong { font-size: 14px; font-weight: 680; color: var(--text); }
@@ -2405,7 +2289,7 @@ html[data-anim='low'] .perf-panel *, html[data-anim='low'] .perf-panel *::before
 @media (prefers-reduced-motion: reduce) { .perf-panel *, .perf-panel *::before, .perf-panel *::after { animation: none !important; transition: none !important; } }
 
 /* 固定列与行共用不透明背景。横向滚动时不会透出被遮住的内容。 */
-.app .results .head-row { --rg-row-bg: var(--wb-sidebar); border-bottom: 1px solid var(--db-line); }
+.app .results .head-row { --rg-row-bg: var(--surface-2); border-bottom: 1px solid var(--db-line); }
 .app .results .head-row .th[data-c] { font-weight: 600; color: var(--text-2); }
 .app .results .head-row .th[data-c]:hover { background: var(--wb-hover); }
 .app .results .grid-canvas > .tr { border-bottom: 1px solid color-mix(in srgb, var(--db-line) 65%, transparent); }
@@ -2488,10 +2372,9 @@ html[data-anim='low'] .ctx-menu { animation: none; }
 
 /* 主操作保留明确的文字对比，危险操作使用各自的警示色。 */
 #app :is(.btn.primary, .pk-btn-primary):not(.danger, .running) {
-  color: white;
+  color: var(--accent-contrast, #fff);
   background: var(--wb-blue);
   border-color: transparent;
-  box-shadow: none;
   font-weight: 600;
   transition: background-color var(--wb-feedback), transform var(--wb-feedback);
 }
@@ -2501,19 +2384,13 @@ html[data-anim='low'] .ctx-menu { animation: none; }
 #app .btn.primary:active:not(:disabled) { transform: scale(.98); }
 #app .ide-primary-action .nav-icon { color: inherit; }
 
-/* ── 彩色图标 ─────────────────────────────────────────────────
-   连接 / 表 / 功能卡 / 最近连接的图标块：同一种语言——圆角色块 + 白色线条图标，
-   颜色来自 --engine / --object / --card-c / --mark（palette.js 算出来），
-   各处尺寸不同但比例一致（块 = 图标 × 2.2）。 */
-/* 连接行：彩色块 + 白图标 */
-/* 连接图标：和树节点同一套彩色语言——按连接色 / 驱动色（--engine，palette.js 的 connectionColor）上淡底，
-   图标取同色压深一档。以前是白底 + 灰图标，四五个连接放在一起全是同一个灰块，看不出区别。 */
+/* 连接与对象图标以业务颜色为底，线条跟随宿主文字明暗。 */
 .ide-side .nav-engine {
   width: 26px; height: 26px; flex: none;
   display: grid; place-items: center;
   border-radius: 8px;
-  color: color-mix(in srgb, var(--engine, #6f829b) 78%, #ffffff);
-  background: color-mix(in srgb, var(--engine, #6f829b) 14%, #ffffff);
+  color: color-mix(in srgb, var(--engine, #6f829b) 74%, var(--text));
+  background: color-mix(in srgb, var(--engine, #6f829b) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--engine, #6f829b) 24%, transparent);
 }
 .ide-side .nav-engine .nav-icon-custom { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; }
@@ -2528,36 +2405,19 @@ html[data-anim='low'] .ctx-menu { animation: none; }
   width: 20px; height: 20px; flex: none;
   display: grid; place-items: center;
   border-radius: 6px;
-  color: color-mix(in srgb, var(--object, #6f829b) 74%, #ffffff);
-  background: color-mix(in srgb, var(--object, #6f829b) 14%, #ffffff);
+  color: color-mix(in srgb, var(--object, #6f829b) 74%, var(--text));
+  background: color-mix(in srgb, var(--object, #6f829b) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--object, #6f829b) 24%, transparent);
 }
 .ide-side .nav-object-icon .nav-icon { width: 12px; height: 12px; stroke-width: 1.7; color: inherit; stroke: inherit; }
-/* 功能卡：块底色用入口色，图标白色 */
 /* 最近连接：彩色方块 + 驱动缩写（同 --engine 淡底） */
 .ide-recent-mark {
   border: 0;
-  color: color-mix(in srgb, var(--engine, #6f829b) 78%, #ffffff);
-  background: color-mix(in srgb, var(--engine, #6f829b) 14%, #ffffff);
+  color: color-mix(in srgb, var(--engine, #6f829b) 74%, var(--text));
+  background: color-mix(in srgb, var(--engine, #6f829b) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--engine, #6f829b) 24%, transparent), 0 1px 4px color-mix(in srgb, var(--engine, #6f829b) 12%, transparent);
 }
 .ide-recent-mark .nav-icon-custom { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
-/* 深色下淡底块改成「连接/对象色混深色表面」的暗底 + 提亮的图标色：
-   浅色公式（混 #ffffff）在深色里是一块发亮的白瓷砖，比周围内容都亮，压过整屏。 */
-html[data-theme='dark'] .ide-side .nav-engine,
-html[data-scheme='dark'] .ide-side .nav-engine,
-html[data-theme='dark'] .ide-recent-mark,
-html[data-scheme='dark'] .ide-recent-mark {
-  color: color-mix(in srgb, var(--engine, #6f829b) 62%, #ffffff);
-  background: color-mix(in srgb, var(--engine, #6f829b) 26%, var(--surface, #131823));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--engine, #6f829b) 46%, transparent);
-}
-html[data-theme='dark'] .ide-side .nav-object-icon,
-html[data-scheme='dark'] .ide-side .nav-object-icon {
-  color: color-mix(in srgb, var(--object, #6f829b) 62%, #ffffff);
-  background: color-mix(in srgb, var(--object, #6f829b) 26%, var(--surface, #131823));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--object, #6f829b) 46%, transparent);
-}
 /* 色卡：12 个圆点一行，选中有白勾 + 外圈 */
 .form-color-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 /* 图标行（新建连接 / 新建分组）：预览方块 + 上传 / 清除按钮 */

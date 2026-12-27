@@ -13,7 +13,7 @@ html, body, #root { height: 100%; }
   container: lan / inline-size;
 }
 
-/* —— 头部：排印阶梯 + 模式分段 —— */
+/* 发送和接收切换靠左，设置靠右。 */
 .app-head {
   display: flex;
   flex: none;
@@ -21,23 +21,14 @@ html, body, #root { height: 100%; }
   gap: 8px;
   flex-wrap: wrap;
 }
-.brand { display: flex; align-items: baseline; gap: 10px; }
-.lan-app h1 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.tagline { font-size: 12px; color: var(--text-3, #82888b); }
+.app-head .pk-set-trigger { margin-inline-start: auto; }
 
 .mode-seg {
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  margin-inline-start: auto;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: 8px;
-  background: var(--surface-2, #eeefed);
+  border-radius: var(--pk-control-radius);
+  background: var(--pk-action-bg);
 }
 .mode-btn {
   padding: 5px 18px;
@@ -51,7 +42,7 @@ html, body, #root { height: 100%; }
 .mode-btn:hover { color: var(--text, #292c2e); }
 .mode-btn:active { transform: scale(0.97); }
 .mode-btn[aria-selected="true"] {
-  background: var(--surface, #fff);
+  background: var(--glass-row-selected);
   color: var(--text, #292c2e);
   font-weight: 600;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--text, #292c2e) 14%, transparent);
@@ -75,9 +66,6 @@ html, body, #root { height: 100%; }
   min-width: 0;
   min-height: 0;
   padding: clamp(8px, 1.45vw, 14px);
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: 8px;
-  background: var(--surface, #fff);
 }
 /* 视图撑满面板：投放区 / 分享中视图作为舞台吃掉剩余高度 */
 .view {
@@ -100,7 +88,7 @@ html, body, #root { height: 100%; }
 }
 .hint { margin: 8px 0 0; font-size: 11px; color: var(--text-3, #82888b); line-height: 1.6; }
 
-/* —— 投放区：舞台级层级（重阴影 + 立即 dragover 反馈） —— */
+/* 拖入或悬停时才提示投放范围，保留拖拽时的边界反馈。 */
 .drop-zone {
   display: flex;
   flex-direction: column;
@@ -110,25 +98,17 @@ html, body, #root { height: 100%; }
   min-height: 136px;
   gap: 6px;
   padding: 16px 10px;
-  border: 1.5px dashed var(--border-strong, #b8c2cf);
+  border: 1.5px dashed transparent;
   border-radius: 8px;
   text-align: center;
   cursor: pointer;
-  background:
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent, #bd542b) 4%, transparent), transparent 60%),
-    var(--surface-2, #eeefed);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--surface, #fff) 60%, transparent),
-    0 1px 2px color-mix(in srgb, var(--text, #292c2e) 5%, transparent);
   transition: border-color 100ms ease-out, background-color 100ms ease-out, transform 100ms ease-out;
 }
 .drop-zone:hover { border-color: color-mix(in srgb, var(--accent, #bd542b) 45%, var(--border-strong, #b8c2cf)); }
 .drop-zone[aria-busy='true'] { cursor: progress; }
 .drop-zone.armed {
   border-color: var(--accent, #bd542b);
-  background:
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent, #bd542b) 10%, transparent), transparent 62%),
-    var(--surface-2, #eeefed);
+  background: var(--glass-row-selected);
   transform: scale(0.995);
 }
 .drop-zone:focus-visible { outline: 2px solid transparent; outline-offset: 0; border-color: var(--accent, #bd542b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #bd542b) 20%, transparent); }
@@ -181,7 +161,7 @@ html, body, #root { height: 100%; }
   border: 1px solid var(--border, #d9dfe6);
   border-radius: 6px;
   font-size: 12px;
-  background: var(--surface, #fff);
+  background: var(--pk-glass-inset);
 }
 .picked-list .f-name {
   flex: 1;
@@ -258,51 +238,6 @@ html, body, #root { height: 100%; }
   font-weight: 600;
 }
 
-/* —— 按钮：对齐 plugin-kit .pk-btn 层级 —— */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 12px;
-  border: 1px solid var(--border, #d9dfe6);
-  border-radius: calc(var(--pk-radius, 8px) - 2px);
-  background: var(--surface, #fff);
-  color: var(--text, #292c2e);
-  font-size: 12.5px;
-  line-height: 1.4;
-  transition: background-color var(--pk-speed, 120ms), border-color var(--pk-speed, 120ms), color var(--pk-speed, 120ms), transform 80ms ease-out;
-}
-.btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent, #bd542b) 45%, var(--border, #d9dfe6)); }
-.btn:active:not(:disabled) { transform: scale(0.97); }
-.btn.primary {
-  border-color: var(--accent, #bd542b);
-  background: var(--accent, #bd542b);
-  color: var(--accent-contrast, #fff);
-  font-weight: 600;
-}
-.btn.primary:hover:not(:disabled) { border-color: var(--accent, #bd542b); filter: brightness(1.03); }
-.btn.ghost {
-  background: color-mix(in srgb, var(--text, #292c2e) 5%, transparent);
-  border-color: transparent;
-  color: var(--text-2, #666c70);
-}
-.btn.ghost:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent, #bd542b) 45%, transparent);
-  background: color-mix(in srgb, var(--accent, #bd542b) 7%, transparent);
-  color: var(--text, #292c2e);
-}
-.btn.danger {
-  border-color: color-mix(in srgb, var(--danger, #c54f46) 45%, var(--border, #d9dfe6));
-  background: transparent;
-  color: var(--danger, #c54f46);
-}
-.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #c54f46) 10%, transparent); }
-.btn.sm { min-height: 24px; padding: 2px 9px; font-size: 12px; }
-.btn:disabled { opacity: 0.45; }
-.btn:focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #bd542b) 20%, transparent); }
-
 /* —— 分享中：码 + 二维码在上，日志吃掉剩余高度 —— */
 .live-grid {
   display: grid;
@@ -377,7 +312,7 @@ html, body, #root { height: 100%; }
   padding: 8px 10px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: 8px;
-  background: var(--surface-2, #eeefed);
+  background: var(--pk-glass-inset);
   flex-wrap: wrap;
 }
 .meter-cell { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
@@ -456,7 +391,7 @@ html, body, #root { height: 100%; }
   padding: 8px 10px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: 8px;
-  background: var(--surface-2, #eeefed);
+  background: var(--pk-glass-inset);
 }
 .recv-dir-value {
   flex: 1;
@@ -478,7 +413,7 @@ html, body, #root { height: 100%; }
   padding: 5px 10px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: calc(var(--pk-radius, 8px) - 2px);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-field);
   color: var(--text, #292c2e);
   font-size: 12.5px;
   transition: border-color var(--pk-speed, 120ms);
@@ -504,8 +439,8 @@ html, body, #root { height: 100%; }
   flex-direction: column;
   gap: 2px;
   padding: 7px 9px;
-  border: 1px solid var(--border, #d9dfe6);
   border-radius: 6px;
+  background: var(--pk-action-bg);
 }
 .history-list .h-files {
   overflow: hidden;
@@ -530,8 +465,6 @@ body #plugin-notice[data-type='error'] {
 }
 
 :root[data-mode='quick'] .lan-app { padding: 8px; }
-:root[data-mode='quick'] .app-head .mode-seg { margin-inline-start: 0; }
-:root[data-mode='quick'] .app-head .pk-set-trigger { margin-inline-start: auto; }
 :root[data-mode='quick'] .view:not(.has-queue) .drop-zone { min-height: 116px; }
 @media (max-height: 480px) {
   .picked-list { flex: 1 1 auto; max-height: none; }
@@ -542,15 +475,6 @@ body #plugin-notice[data-type='error'] {
   .picked-list { max-height: clamp(56px, 100dvh - 234px, 180px); }
   .req-log { max-height: clamp(70px, 100dvh - 296px, 180px); }
   .history-list { max-height: 170px; }
-}
-
-/* —— 半透明工具层：分享中的头部在窄容器下固定为不透明降级 —— */
-@supports (backdrop-filter: blur(8px)) {
-  .live-meter { background: color-mix(in srgb, var(--surface-2, #eeefed) 82%, transparent); backdrop-filter: blur(6px); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .live-meter { background: var(--surface-2, #eeefed) !important; backdrop-filter: none !important; }
-  .drop-zone { background: var(--surface-2, #eeefed) !important; }
 }
 
 /* —— 动效降级 —— */

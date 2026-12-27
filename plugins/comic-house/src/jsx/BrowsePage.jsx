@@ -17,7 +17,7 @@ export function BrowsePage({ latest, sources, activeSource, sourceName, onSource
       <div className="pk-empty-state">
         <strong className="pk-empty-title">暂无启用的漫画源</strong>
         <p className="pk-empty-hint">启用数据源后，即可浏览和搜索漫画。</p>
-        <button className="pk-btn" onClick={onOpenSources}>管理数据源</button>
+        <button className="pk-btn pk-btn-primary" onClick={onOpenSources}>管理数据源</button>
       </div>
     )
   }
@@ -459,7 +459,7 @@ function ExplorePane({ onOpen }) {
 
   if (filter) {
     return (
-      <div>
+      <div className={filtered.loading || filtered.comics.length ? undefined : 'ch-empty-results'}>
         {bar}
         {filtered.loading ? <GridSkeleton /> : (
           <section className="ch-part">

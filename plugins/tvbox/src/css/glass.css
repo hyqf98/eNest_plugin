@@ -6,7 +6,6 @@
  * 级联约束：在 main.css、plugin-kit style.css 与共享 glass.css 之后加载。
  * 各分片按级联顺序排列，顺序不可调换。
  */
-@import './glass/tokens.css';
 @import './glass/shell.css';
 @import './glass/cards.css';
 @import './glass/detail.css';

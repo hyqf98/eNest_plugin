@@ -1,96 +1,8 @@
-/*
- * translate的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
- * 1. 画布环境光；
- * 2. 顶部工具条与主区各自成卡；
- * 3. 原文与译文的对照关系。
- * 加载顺序：main.css → pk-ui.css → 本文件。
- */
-
-/* ── 画布 ─────────────────────────────────────────────────── */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-/* ── 外壳 ─────────────────────────────────────────────────── */
+/* 翻译输入、结果和可展开的历史记录。 */
 
 #root {
   padding: var(--glass-frame-inset);
-  background: transparent;
 }
-
-/* 顶部工具条：装进一条玻璃条，固定 50px */
-.actions {
-  min-height: var(--glass-toolbar-h);
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-/* 主区：一张完整玻璃卡 */
-.app {
-  padding: var(--glass-space-4);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-
-
-/* ── 空态与错误条 ─────────────────────────────────────────── */
-
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
-}
-
-.error-bar {
-  min-height: var(--glass-status-h);
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-  color: var(--danger);
-  font-size: var(--glass-text-sm);
-}
-
-.error-bar:empty { display: none; }
-
 
 /* 历史条目 */
 .entry { min-height: var(--glass-row-h); padding: var(--glass-space-1) var(--glass-space-2); border-radius: var(--glass-radius-xs); }
@@ -98,17 +10,16 @@ html[data-scheme="dark"] body {
 .entry.active { background: var(--glass-row-selected); }
 .entry-result { color: var(--text); font-weight: var(--glass-weight-medium); }
 
-
 /* 使用一行工具和对齐的双栏，低窗中保证原文、译文和操作始终各有空间。 */
-.app { padding: clamp(4px, 1.2vh, 12px); }
 .app .pane-label { min-height: 34px; font-size: 12px; font-weight: 600; }
 .input-tools { display: flex; align-items: center; gap: 4px; }
 .app .pane-bottom { min-height: 38px; align-items: center; padding-top: 4px; }
 .app #swap { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; }
 .app .translation-tools { padding: 0; background: transparent; border: none; box-shadow: none; }
-.app #output.placeholder { font-size: 14px; padding: 0; text-align: start; }
+.app #output.placeholder { display: grid; place-items: safe center; font-size: 14px; text-align: center; }
 .app .actions { min-height: 28px; padding-block: 4px; box-shadow: none; }
-.app .history :is(.pk-empty-state, .pk-empty-state:only-child) { width: 100%; padding: 10px; box-shadow: none; border: none; background: transparent; }
+.app #history-list:has(> .pk-empty-state) { display: flex; flex-direction: column; }
+.app #history-list .pk-empty-state { padding: 8px; }
 @media (min-width: 455px) and (max-height: 540px) {
   html[data-mode] .app .translator .panes { flex: 1 0 156px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   html[data-mode] .app .panes .pane { padding: 6px 10px; }
@@ -129,14 +40,12 @@ html[data-scheme="dark"] body {
   .app .history-head { padding: 6px 10px; }
   .app .history-search { padding: 0 10px 6px; }
   .app #history-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 8px; align-content: start; }
-  .app #history-list .pk-empty-state { grid-column: 1 / -1; }
-  .app .entry { border: 1px solid var(--glass-line); border-radius: 10px; padding: 9px 12px; background: var(--surface); min-width: 0; }
-  .app .entry:hover { border-color: var(--accent); }
+  .app .entry { border: 0; padding: 8px 12px; min-width: 0; }
   .app .translator .language-bar { justify-content: center; gap: 14px; }
   .app .language-bar .spacer { display: none; }
   .translator .language-bar { padding: 12px 16px; }
-  .translator .panes { gap: 12px; padding: 8px; }
-  .translator .pane { border: 1px solid var(--glass-line); border-radius: 12px; background: var(--surface); }
-  .translator .pane + .pane { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+  .translator .panes { gap: var(--glass-frame-gap); }
+  .translator .pane { border-radius: var(--glass-radius-sm); background: var(--glass-surface-1); }
+  .translator .pane + .pane { background: transparent; border: 0; }
   .translator .pane-label { font-size: 14px; }
 }

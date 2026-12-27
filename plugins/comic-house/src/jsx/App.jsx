@@ -124,12 +124,7 @@ function AppInner() {
 
   return (
     <div className="ch-app">
-      <nav className="ch-rail ch-nav" aria-label="页面">
-        {/* 品牌区：图标 + 名称，占住卡片顶部 */}
-        <div className="ch-rail-brand">
-          <span className="ch-rail-brand-mark" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
-          <span className="ch-rail-brand-name">漫画屋</span>
-        </div>
+      <nav className="ch-rail ch-nav" aria-label="漫画屋页面">
         {/* 顶部搜索可从任意页面切回发现页 */}
         <SearchBox sourceKey={activeSource} onSearching={submitSearch} onOpenComic={openComic} />
         <div className="ch-rail-items">
@@ -150,7 +145,6 @@ function AppInner() {
             <span className="ch-rail-label">设置</span>
           </button>
         </div>
-        {/* 底部操作区 */}
         <div className="ch-rail-foot">
           <button type="button" className="ch-rail-btn ch-rail-icon" aria-label="刷新当前页" title="刷新当前页" onClick={() => { setReloadSeq(s => s + 1); void refreshSources(); void refreshHistory(); void refreshFavorites() }}>
             <span className="ch-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('refresh') }} />

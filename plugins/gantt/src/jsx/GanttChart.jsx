@@ -513,11 +513,9 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
   if (plan.tasks.length === 0) {
     return (
       <div className="gantt-stage">
-        <div className="gt-panel">
-          <div className="pk-empty-state">
-            <strong className="pk-empty-title">暂无任务</strong>
-            <p className="pk-empty-hint">点击右上角「新建任务」开始排期。</p>
-          </div>
+        <div className="pk-empty-state">
+          <strong className="pk-empty-title">暂无任务</strong>
+          <p className="pk-empty-hint">点击右上角「新建任务」开始排期。</p>
         </div>
       </div>
     )
@@ -527,9 +525,8 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
   /* 补位空行：任务少时表格只画到最后一行就断了，下面露出一片面板底色。
      按可视高度把行数补满（向下取整，宁可差一点也不凭空多出纵向滚动），
      空行沿用同一套列定义画网格，周末底色与「今天」高亮才能和任务行接上。
-     搜索无结果时「没有匹配」提示条自己占掉一块高度，补位要把它算进去。 */
-  const NO_MATCH_H = 88 // 与 main.css 的 .g-no-match 高度一致
-  const filledH = rows.length * ROW_H + (rows.length === 0 && plan.tasks.length > 0 ? NO_MATCH_H : 0)
+     无匹配时提示独立覆盖可视区，保留空行上的右键和双击操作。 */
+  const filledH = rows.length * ROW_H
   const fillerRows = Math.max(0, Math.floor((scrollState.height - HEAD_H - filledH) / ROW_H))
   /* 缩略带几何：轨道铺满「左列右侧的可用宽度」，内部按百分比定位 */
   const mmLaneWidth = Math.max(0, scrollState.width - leftCol - 24)
@@ -683,11 +680,6 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
                 )
               })}
 
-              {/* 搜索无结果：提示条占掉的高度已在 fillerRows 里扣除 */}
-              {rows.length === 0 && (
-                <div className="g-no-match">{query ? '没有匹配「' + query + '」的任务' : '当前状态下没有任务'}</div>
-              )}
-
               {/* 补位空行：延续列网格直到缩略带，右键/双击与任务行的空白泳道一致 */}
               {Array.from({ length: fillerRows }, (_, k) => (
                 <div key={`filler-${k}`} className="g-row is-filler" aria-hidden="true">
@@ -721,6 +713,11 @@ export function GanttChart({ plan, statusFilter, granularity, dayWidth, setDayWi
                 {rubberPath && <path d={rubberPath} className="g-link-rubber" />}
               </svg>
             </div>
+            {rows.length === 0 && (
+              <div className="g-no-match pk-empty-state" role="status">
+                {query ? '没有匹配「' + query + '」的任务' : '当前状态下没有任务'}
+              </div>
+            )}
           </div>
 
           {/* 概览缩略带：全计划压成一条，点击/拖动定位 + 视口指示 */}

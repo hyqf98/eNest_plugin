@@ -1,81 +1,9 @@
-/*
- * screen-assistant的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
+/* 页面底色由宿主统一提供，插件只控制工作区留白。 */
+#root { padding: var(--glass-frame-inset); }
 
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-#root { padding: var(--glass-frame-inset); background: transparent; }
-
-/* 空态统一收成居中卡 */
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
-}
-
-/* 顶部工具条：固定 50px */
-.sa-toolbar, .toolbar {
-  min-height: var(--glass-toolbar-h);
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%), var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-/* 画布主区：一张完整玻璃卡 */
-.sa-main, .main {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%), var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  overflow: hidden;
-}
-
-/* 侧边面板 */
-.sa-aside, .aside {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  overflow: auto;
-}
+.sa-main { border-radius: var(--glass-radius); }
 
 /* 桌面直接选择拍摄方式，快捷小窗保留合并按钮。 */
-.sa-app { background: transparent; }
 .sa-app .sa-chrome { padding-block: 4px 8px; padding-inline: 4px; }
 .sa-stage-controls .sa-dock { flex-wrap: wrap; }
 .sa-stage-controls .sa-dock-btn[data-action=image] { background: var(--sa-accent); color: var(--accent-contrast, white); }
@@ -103,7 +31,6 @@ html[data-scheme="dark"] body {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
     min-height: 328px;
-    background: radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--sa-accent) 17%, transparent), transparent 58%), var(--sa-card);
   }
   .sa-app .sa-stage-art { align-self: stretch; }
   .sa-app .sa-mock { width: min(540px, 84%, 152cqh); }

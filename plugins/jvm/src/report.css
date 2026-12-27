@@ -1,0 +1,10 @@
+/* 独立报告由导出器内嵌，离线可读。 */
+body { background:#f4f6f8; color:#17313b; font:14px/1.7 system-ui,sans-serif; margin:0; }
+main { background:white; max-width:960px; margin:auto; padding:36px; overflow-wrap:anywhere; }
+h2 { margin:32px 0 8px; color:#087f91; }
+table { border-collapse:collapse; width:100%; }
+th, td { border:1px solid #c7d6df; padding:8px 12px; text-align:left; }
+th { background:#e0f3f3; }
+svg { background:#f2f8fb; width:100%; }
+polyline { fill:none; stroke:#087f91; stroke-width:2; }
+@media print { tr, svg { break-inside:avoid; } }

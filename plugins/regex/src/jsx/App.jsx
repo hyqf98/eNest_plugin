@@ -309,7 +309,6 @@ export function App() {
   return (
     <main className="regex-app" data-compact-pane={compactPane}>
       <header className="topbar">
-        <h1 className="shell-only">正则工作台</h1>
         <div className="regex-pane-switch" role="group" aria-label="当前面板">
           <UI.Button size="sm" pressed={compactPane === 'input'} onClick={() => setCompactPane('input')}>编辑</UI.Button>
           <UI.Button size="sm" pressed={compactPane === 'result'} onClick={() => setCompactPane('result')}>匹配结果{matches.length ? ` (${matches.length})` : ''}</UI.Button>

@@ -1,51 +1,22 @@
-/*
- * dsh的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-#root { padding: var(--glass-frame-inset); background: transparent; }
-
-/* 工作区保持连续背景，柔和的聚光只用于等待输入与服务启动时。 */
+/* 对话与工作区沿用宿主背景。 */
+#root { padding: var(--glass-frame-inset); }
 .cockpit, .dsh-shell {
   overflow: hidden;
-  border-radius: 14px;
-  background: var(--glass-surface-1);
 }
-.cockpit-head, .shellbar { min-height: 46px; background: var(--glass-surface-2); }
-.cockpit-title, .shellbar strong { flex: none; color: var(--text); }
+.cockpit-head, .shellbar { min-height: 46px; }
 .cockpit .session-chip.active, .cockpit .chat-filter[aria-pressed=true] {
-  background: color-mix(in srgb, var(--accent, #316aca) 17%, var(--surface, light-dark(white, #242933)));
+  background: color-mix(in srgb, var(--accent, #316aca) 17%, transparent);
   color: color-mix(in srgb, var(--accent, #316aca) 65%, var(--text));
   font-weight: 650;
   border-color: transparent;
 }
-.cockpit .sessions { background: var(--glass-surface-2); }
 .conversation-start, .guide-card { margin: auto; text-align: center; }
 .conversation-start > svg, .guide-card > svg {
   width: 48px;
   height: 48px;
   padding: 9px;
   color: var(--accent, #316aca);
-  background: color-mix(in srgb, var(--accent, #316aca) 10%, var(--surface, light-dark(white, #242933)));
+  background: color-mix(in srgb, var(--accent, #316aca) 10%, var(--pk-glass-inset));
   border-radius: 16px;
 }
 .conversation-start h1, .guide-card .guide-title { font-size: clamp(17px, 3vw, 23px); font-weight: 600; margin: 10px 0 18px; }
@@ -55,20 +26,19 @@ html[data-scheme="dark"] body {
 .evt .evt-meta { width: 58px; }
 .evt .evt-meta time { display: block; font-size: 10px; }
 .evt .evt-body { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; user-select: text; }
-.evt-user .evt-body { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #316aca) 10%, var(--surface, light-dark(white, #242933))); }
+.evt-user .evt-body { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #316aca) 10%, var(--pk-glass-inset)); }
 .evt-assistant .evt-body { padding: 8px 14px; color: var(--text); }
 .cockpit .composer { border: 0; }
-.cockpit .composer-row { background: var(--surface, light-dark(white, #242933)); padding: 6px; border-radius: 15px; border: 1px solid var(--border); align-items: center; }
+.cockpit .composer-row { background: var(--pk-glass-field); padding: 6px; border-radius: 15px; border: 1px solid var(--pk-glass-edge); align-items: center; box-shadow: var(--glass-shadow-soft); }
 .cockpit .composer-row:focus-within { border-color: var(--accent, #316aca); }
-.cockpit .composer textarea { border: 0; box-shadow: none; background: transparent; min-width: 0; }
+.cockpit .composer textarea { box-shadow: none; min-width: 0; }
 .cockpit .composer-hint { padding-inline: 6px; overflow-wrap: anywhere; }
 @media (max-width: 420px) {
-  .cockpit-sub { display: none; }
   .cockpit .cockpit-head { padding: 6px; gap: 4px; }
   .cockpit .composer { padding: 6px; }
   .evt .evt-meta { width: 32px; }
   .evt .evt-meta time { display: none; }
-  .dsh-shell .guide, .guide .guide-card { padding: 14px; }
+  .dsh-shell .guide { padding: 14px; }
 }
 
 /* 查找框固定在会话条开头，长标题可横向滚动。 */
@@ -79,9 +49,9 @@ html[data-scheme="dark"] body {
   flex: 0 0 110px;
   width: 110px;
   border-radius: 9px;
-  background: var(--surface, light-dark(white, #242933));
+  background: var(--pk-glass-popover);
 }
-.cockpit .sessions .no-session { align-self: center; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.cockpit .sessions .no-session { flex: 1; text-align: center; align-self: center; color: var(--text-2); font-size: 12px; white-space: nowrap; }
 .cockpit .composer-hint > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 内核缺失属于首次使用的常态，工作区留出完整引导，设置中改用紧凑横幅。 */
@@ -95,13 +65,10 @@ html[data-scheme="dark"] body {
   text-align: center;
   color: var(--text);
 }
-.guide:has(.kernel-welcome) {
-  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent, #316aca) 9%, transparent), transparent 64%);
-}
 .kernel-welcome h2 { margin: 0; font-size: clamp(19px, 3vw, 28px); font-weight: 630; }
 .kernel-welcome p { max-width: 32em; margin: 0 0 6px; font-size: 13px; color: var(--text-2); text-wrap: balance; }
 .kernel-path { display: flex; align-items: center; color: var(--accent, #316aca); margin-bottom: 8px; }
-.kernel-path svg { width: 38px; height: 38px; padding: 9px; background: var(--surface, light-dark(white, #242933)); border: 1px solid var(--border); border-radius: 13px; }
+.kernel-path svg { width: 38px; height: 38px; padding: 9px; background: var(--pk-glass-field); border: 1px solid var(--pk-glass-edge); border-radius: 13px; }
 .kernel-path svg:nth-of-type(2) { width: 60px; height: 60px; border-radius: 20px; background: var(--accent, #316aca); color: var(--accent-contrast, white); }
 .kernel-path i { width: clamp(16px, 4vw, 60px); border-top: 1px dashed currentColor; opacity: .5; }
 .dsh-settings .kernel-welcome {
@@ -109,14 +76,9 @@ html[data-scheme="dark"] body {
   width: 100%;
   padding: 20px;
   gap: 8px;
-  border-radius: 14px;
-  background: var(--ds-accent-wash);
 }
 .dsh-settings .kernel-welcome h2 { font-size: 18px; }
 .dsh-settings .kernel-path { margin: 0; }
-.dsh-settings .kernel-welcome {
-  background: radial-gradient(ellipse at 80% center, var(--ds-surface), transparent 67%), var(--ds-accent-wash);
-}
 @media (min-width: 680px) {
   .dsh-settings .kernel-welcome {
     text-align: left;
@@ -153,7 +115,6 @@ html[data-scheme="dark"] body {
 .cockpit .evt-assistant .evt-body { line-height: 1.8; font-size: 14px; }
 .cockpit .composer-hint { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cockpit .composer-settings { flex: none; font: 12px var(--font-ui); color: var(--glass-accent-ink); }
-.cockpit .composer-row { box-shadow: var(--glass-shadow-soft); }
 @media (min-width: 700px) {
   .cockpit .sessions { padding-inline: max(16px, (100% - 864px) / 2); }
   .cockpit .activity { padding-top: 26px; gap: 16px; }

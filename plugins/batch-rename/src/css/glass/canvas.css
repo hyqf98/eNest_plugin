@@ -1,68 +1,15 @@
-/* 画布环境光、工作区骨架、玻璃卡外壳、卡头与投放区。 */
+/* 拖入文件时高亮投放区，空闲时说明与操作直接置于画布上。 */
 
-/* ── 本地回退令牌 ────────────────────────────────────────────
- * 宿主用内联样式注入主题值，内联永远压过这里；浏览器直开预览时宿主不在，
- * 这份默认值让玻璃层不至于整体失效。 */
-html[data-appearance-layout="glass"] {
-  --accent: #3579dd;
-  --surface: #ffffff;
-  --surface-2: #f6f7f9;
-  --bg: #f3f5f9;
-  --text: #252a32;
-  --text-2: #747c88;
-  --text-3: #9aa3af;
-  --border: #d9dfe6;
-  --danger: #b44c50;
-  --ok: #298b68;
-  --appearance-control-radius: var(--glass-control-radius);
-}
-
-html[data-appearance-layout="glass"][data-theme="dark"] {
-  --accent: #6aa6ff;
-  --surface: #1c1f26;
-  --surface-2: #242832;
-  --bg: #12151b;
-  --text: #d6dae2;
-  --text-2: #9aa3af;
-  --text-3: #6f7885;
-  --border: #333845;
-  --danger: #e07a7e;
-  --ok: #5cb87e;
-}
-
-/* ── 画布：三处环境光透过半透明卡片 ─────────────────────────── */
-
-html[data-appearance-layout="glass"] body {
+html[data-pk-glass] body {
   overflow: hidden;
-  background: var(--bg, #f3f5f9);
 }
 
-html[data-appearance-layout="glass"] #root {
+html[data-pk-glass] #root {
   position: relative;
   isolation: isolate;
   height: 100%;
 }
-
-html[data-appearance-layout="glass"] body::before {
-  content: "";
-  position: fixed;
-  inset: -12%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 40% 52% at 4% 0%, var(--glass-ambient-a), transparent 68%),
-    radial-gradient(ellipse 34% 44% at 96% 6%, var(--glass-ambient-b), transparent 70%),
-    radial-gradient(ellipse 40% 42% at 56% 108%, var(--glass-ambient-c), transparent 72%);
-  opacity: 0.5;
-  filter: blur(6px) saturate(1.1);
-}
-
-html[data-appearance-layout="glass"][data-theme="dark"] body::before {
-  opacity: 0.34;
-}
-
-/* 首屏投放区使用双层文件轮廓，虚线和填色同时提示可拖入。 */
-.rn-app { position: relative; z-index: 1; background: transparent; }
+.rn-app { position: relative; }
 .rn-app .drop-zone {
   display: flex;
   flex: none;
@@ -73,8 +20,7 @@ html[data-appearance-layout="glass"][data-theme="dark"] body::before {
   min-height: clamp(226px, 39vh, 370px);
   padding: 26px;
   border-radius: 22px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 50%, transparent);
-  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent) 9%, transparent), transparent 72%), var(--glass-surface-1);
+  text-align: center;
 }
 .rn-app .drop-zone h2 { margin: 4px 0 0; font-size: clamp(21px, 2.4vw, 30px); font-weight: 620; letter-spacing: -.02em; }
 .rn-app .drop-zone p { margin: 0; font-size: 13px; color: var(--text-2); }
@@ -102,7 +48,7 @@ html[data-appearance-layout="glass"][data-theme="dark"] body::before {
 }
 .rn-drop-icon::before { transform: translate(-9px, -4px) rotate(-14deg); background: var(--glass-row-selected); }
 .rn-drop-icon::after { transform: rotate(7deg); }
-.rn-app.is-dragging .drop-zone { background: var(--glass-row-selected); border-color: var(--accent); }
+.rn-app.is-dragging .drop-zone { background: var(--glass-row-selected); }
 .rn-app[data-stage="editing"] .drop-zone { min-height: 76px; padding: 10px; flex-direction: row; }
 .rn-app[data-stage="editing"] .drop-zone h2 { margin: 0; font-size: 15px; }
 .rn-app[data-stage="editing"] .rn-drop-icon { width: 24px; height: 24px; }

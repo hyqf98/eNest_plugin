@@ -1,15 +1,7 @@
 /* 工作台只负责编辑区、状态栏和就地操作。正文排版由文档主题管理。 */
 .md-app.md-scope {
-  --surface: var(--md-surface, Canvas);
-  --surface-2: var(--md-quote-bg, Canvas);
-  --text: var(--md-text, CanvasText);
-  --text-2: var(--md-text-2, GrayText);
-  --border: var(--md-border, ButtonBorder);
-  --line: var(--border);
-  --accent: var(--md-accent-ink, Highlight);
-  --wash: var(--surface-2);
-  --md-hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --md-selected: color-mix(in srgb, var(--accent) 10%, transparent);
+  --md-hover: var(--glass-row-hover);
+  --md-selected: var(--glass-row-selected);
   --md-panel-radius: calc(var(--pk-control-radius) + var(--pk-space-1));
   --md-ui-font: var(--font-size-base, 13px)/1.4 var(--md-font-ui, system-ui);
   position: relative;
@@ -18,6 +10,8 @@
   height: 100dvh;
   min-width: 0;
   overflow: hidden;
+  background: transparent;
+  color: var(--text);
 }
 .md-app.md-settings { display: grid; }
 .md-grow { flex: 1; }
@@ -34,7 +28,20 @@
   overflow: hidden;
   position: relative;
 }
-.md-editor-host { height: 100%; overflow: hidden; container-type: size; }
+/* 文档主题可以和宿主明暗相反，纸面和文字颜色只应用于正文。 */
+.md-editor-host {
+  --surface: var(--md-surface, Canvas);
+  --text: var(--md-text, CanvasText);
+  --text-2: var(--md-text-2, GrayText);
+  --border: var(--md-border, ButtonBorder);
+  --line: var(--border);
+  --accent: var(--md-accent-ink, Highlight);
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  background: var(--md-canvas, var(--surface));
+  color: var(--text);
+}
 .md-editor-host .cm-editor { height: 100%; }
 .md-editor-host .cm-scroller { overflow: auto; }
 .md-quick .md-editor-host { flex: 1; min-height: 0; }
@@ -47,7 +54,6 @@
   gap: var(--pk-space-1);
   padding: var(--pk-space-1) var(--pk-space-2);
   border-top: 1px solid var(--line);
-  background: var(--md-canvas, var(--surface));
   color: var(--text-2);
   font: var(--md-ui-font);
   font-size: max(12px, var(--font-size-base, 13px) - 1px);
@@ -77,14 +83,6 @@
 @media (max-width: 540px) { .md-stats span { display: none; } }
 @media (max-width: 380px) { .md-stats { display: none; } }
 
-/* 菜单渲染在工作台外，切换文档主题时同步菜单文字与底色。 */
-:root[data-md-theme^='enest-minimal'] .md-action-menu {
-  --surface: var(--md-surface);
-  --text: var(--md-text);
-  --text-2: var(--md-text-2);
-  --border: var(--md-border);
-  --accent: var(--md-accent-ink);
-}
 .md-action-menu.pk-menu { width: clamp(160px, calc(50vw - 16px), 188px); border-radius: calc(var(--pk-control-radius) + var(--pk-space-1)); }
 .md-action-menu .md-action-icon { display: grid; place-items: center; flex: none; width: var(--pk-icon-size); color: var(--text-2); }
 .md-action-icon svg { width: var(--pk-icon-size); height: var(--pk-icon-size); }
@@ -109,11 +107,12 @@ body.md-col-resizing { cursor: col-resize; user-select: none; }
   max-height: calc(100dvh - 16px);
   overflow: auto;
   padding: var(--pk-space-3);
-  border: 1px solid var(--border, ButtonBorder);
+  border: 1px solid var(--pk-glass-edge);
   border-radius: var(--md-panel-radius, var(--pk-radius));
-  background: var(--surface, Canvas);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
   color: var(--text, CanvasText);
-  box-shadow: var(--shadow-float, 0 8px 32px #13223620);
+  box-shadow: var(--pk-glass-shadow);
   font: var(--md-ui-font, 13px/1.4 system-ui);
 }
 .md-table-menu { position: fixed; z-index: 70; min-width: 168px; padding: var(--pk-space-1); }
@@ -138,7 +137,7 @@ body.md-col-resizing { cursor: col-resize; user-select: none; }
 .md-menu-label { margin-bottom: var(--pk-space-2); font-size: 12px; color: var(--text-2); }
 .md-img-tool-row { display: flex; gap: var(--pk-space-1); }
 .md-img-tool-row + .md-img-tool-row { margin-top: var(--pk-space-1); }
-.md-img-tool-row button { flex: 1 1 0; padding-inline: 0; font-size: 12px; background: var(--wash); }
+.md-img-tool-row button { flex: 1 1 0; padding-inline: 0; font-size: 12px; background: var(--pk-action-bg); }
 .md-upload-menu {
   position: fixed;
   z-index: 50;
@@ -163,7 +162,6 @@ body.md-col-resizing { cursor: col-resize; user-select: none; }
 .md-app .md-conflict-card p { margin: 0 0 var(--pk-space-1); color: var(--text-2); overflow-wrap: anywhere; }
 .md-conflict-path { font: 12px/1.5 var(--font-mono); overflow-wrap: anywhere; }
 .md-conflict-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--pk-space-2); margin-top: var(--pk-space-4); }
-.md-conflict-actions .pk-btn-primary { --accent-contrast: var(--surface); }
 .md-export-stage { font-size: 15px; line-height: 1.75; }
 @media print {
   .md-statusbar, .md-quick-status { display: none !important; }

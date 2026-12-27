@@ -1,7 +1,7 @@
 /*
  * glass/pages.css — 详情面板、引擎页、设置页与弹窗。
  * 由 glass.css 聚合，级联顺序不可调换。
- * 页面都在主区玻璃卡内，所以内部分组只留分隔线，不再套第二层卡。
+ * 设置页和引擎页用标题和行间距区分各组。
  */
 
 /* ── 本地库头部 ───────────────────────────────────────────── */
@@ -25,33 +25,12 @@
 }
 
 /* ── 弹窗 ─────────────────────────────────────────────────── */
-#root .wh-app ~ * .pk-dialog-content,
-#root .pk-dialog-content.wh-detail,
-#root .pk-dialog-content.wh-dialog {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-dialog-radius);
-  background: color-mix(in srgb, var(--surface) 98%, transparent);
-  box-shadow:
-    0 28px 64px color-mix(in srgb, var(--text) 26%, transparent),
-    0 4px 14px color-mix(in srgb, var(--text) 10%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+.pk-dialog-content.wh-detail, .pk-dialog-content.wh-dialog {
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
   padding: var(--glass-space-5);
 }
-html[data-theme="dark"] #root .pk-dialog-content.wh-detail,
-html[data-theme="dark"] #root .pk-dialog-content.wh-dialog,
-html[data-scheme="dark"] #root .pk-dialog-content.wh-detail,
-html[data-scheme="dark"] #root .pk-dialog-content.wh-dialog {
-  background: color-mix(in srgb, var(--surface) 98%, transparent);
-}
-.pk-dialog-overlay {
-  background: rgba(12, 18, 30, 0.38);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-}
-html[data-theme="dark"] .pk-dialog-overlay,
-html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); }
 .pk-dialog-title { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); letter-spacing: -0.01em; }
 .pk-dialog-description { font-size: var(--glass-text-sm); line-height: 1.55; }
 .wh-dialog-actions { gap: var(--glass-space-2); margin-top: var(--glass-space-4); }
@@ -100,8 +79,6 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
   background: color-mix(in srgb, #0b1020 52%, transparent);
   color: #ffffff;
   font-size: var(--glass-text-xs);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 /* 下方信息区：左列放元信息与说明，右列放设置与操作 */
 .wh-detail-side {
@@ -116,16 +93,8 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
 .wh-detail-side > .wh-detail-actions { grid-column: 2; grid-row: 2; align-self: end; margin-top: 0; }
 .wh-detail-side > .wh-hint { grid-column: 1 / -1; }
 
-/* 元信息：卡内的二级表面 */
-.wh-meta {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 44%, transparent);
-}
+/* 详情元信息用行间距和细分隔线区分。 */
+.wh-meta { gap: 0; }
 .wh-meta div {
   display: grid;
   grid-template-columns: 68px minmax(0, 1fr);
@@ -175,17 +144,16 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
 .wh-engines-view { overflow-y: auto; padding-bottom: var(--glass-space-5); }
 .wh-engine-status {
   gap: var(--glass-space-2);
-  padding: var(--glass-space-2) var(--glass-space-3);
+  padding: var(--glass-space-2) 0;
   margin-bottom: var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  border: 0;
+  background: transparent;
   font-size: var(--glass-text-sm);
 }
 .wh-engine-status .wh-muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wh-engine-status-actions { margin-left: auto; display: flex; align-items: center; gap: var(--glass-space-2); }
 
-/* 设置分区：卡内用分隔线，不再套卡 */
+/* 通过标题和行间分隔线区分设置项。 */
 .wh-settings-section { max-width: 860px; margin: 0 0 var(--glass-space-5); }
 .wh-settings-section > h2,
 .wh-section-bar h2 {
@@ -197,12 +165,6 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
 }
 .wh-section-bar { margin-bottom: var(--glass-space-2); }
 .wh-section-bar h2 { margin-bottom: 0; color: var(--text); font-size: var(--glass-text-md); }
-.wh-setting-list {
-  padding: 0 var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 44%, transparent);
-}
 .wh-setting-row { min-height: 44px; padding: var(--glass-space-2) 0; gap: var(--glass-space-3); }
 .wh-setting-row + .wh-setting-row { border-top: 1px solid var(--glass-line); }
 .wh-setting-label { color: var(--text); font-size: var(--glass-text-base); }
@@ -233,7 +195,6 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
   max-width: none;
   margin: 0 0 var(--glass-space-4);
 }
-.wh-source-settings { gap: 0; padding: 0 var(--glass-space-3); border: 1px solid var(--glass-line); border-radius: var(--glass-radius-sm); background: color-mix(in srgb, var(--surface) 44%, transparent); }
 .wh-source-setting { padding: var(--glass-space-3) 0; gap: var(--glass-space-2); }
 .wh-source-setting + .wh-source-setting { border-top: 1px solid var(--glass-line); }
 .wh-source-setting > header { gap: var(--glass-space-3); }
@@ -267,12 +228,12 @@ html[data-scheme="dark"] .pk-dialog-overlay { background: rgba(4, 8, 16, 0.56); 
 #root .wh-app .wh-script-row {
   gap: var(--glass-space-2);
   padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--glass-radius-xs);
   background: transparent;
-  transition: background 140ms ease, border-color 140ms ease;
+  transition: background 140ms ease;
 }
-#root .wh-app .wh-script-row:hover { border-color: var(--glass-line); background: color-mix(in srgb, var(--surface) 46%, transparent); }
+#root .wh-app .wh-script-row:hover { background: var(--pk-action-bg); }
 .wh-script-row > div { gap: 1px; }
 .wh-script-row strong { font-size: var(--glass-text-sm); font-weight: var(--glass-weight-medium); }
 .wh-script-row span { color: var(--text-3); font-size: var(--glass-text-xs); }

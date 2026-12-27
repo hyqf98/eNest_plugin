@@ -1,31 +1,12 @@
-/* com.github.eNest.ccswitch — 主题 token 全量样式（v1.1 三区布局）
-   结构：左导航 216px + 内容区 + 右侧编辑抽屉（同路径进出）。
+/* 供应商切换：顶部应用与功能选择、内容区、右侧编辑抽屉。
    排印：系统栈 + 等宽（SF Mono）；层级靠字重/字号/留白，不靠描边堆叠。
    动效：transform/opacity only；:active 即时反馈；尊重 data-anim 与 prefers-reduced-motion。 */
 
 :root {
-  color-scheme: light;
-  --nav-w: 216px;
   --radius: 8px;            /* 圆角克制：容器 8 / 控件 6 / 全圆仅 chip */
   --radius-sm: 6px;
   --dur: 140ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  /* 浅色回退：宿主主题经 styleGuide 注入同名 token；独立预览/市场截图时保持同一套浅色。 */
-  --bg: #f6f6f4;
-  --surface: #ffffff;
-  --surface-2: #eeefed;
-  --surface-3: #e5e7e4;
-  --border: rgba(41, 44, 46, 0.08);
-  --border-strong: rgba(41, 44, 46, 0.16);
-  --text: #292c2e;
-  --text-2: #666c70;
-  --text-3: #82888b;
-  --accent: #bd542b;
-  --accent-contrast: #ffffff;
-  --ok: #318469;
-  --warning: #a86a12;
-  --danger: #c54f46;
-  --surface-glass: color-mix(in srgb, var(--surface) 82%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
@@ -34,15 +15,14 @@
 html, body {
   margin: 0;
   height: 100%;
-  font-size: 13px;
+  font-size: var(--font-size-base, 13px);
   line-height: 1.55;
   color: var(--text);
-  background: var(--bg);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font);
   -webkit-font-smoothing: antialiased;
 }
 .mono {
-  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -53,7 +33,7 @@ input, textarea, select { font: inherit; color: var(--text); }
 :focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 
 .app { display: flex; height: 100%; overflow: hidden; }
-#root { height: 100%; }
+#root { height: 100%; overflow: hidden; }
 
 /* 当前应用工具条和内容页在同一列，窄窗合并到下拉菜单。 */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -61,17 +41,10 @@ input, textarea, select { font: inherit; color: var(--text); }
 .page-head {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
   flex: none;
 }
-.page-titles { min-width: 0; }
-.page-head > .pk-btn { flex: none; white-space: nowrap; }
 .page-head > #session-search { width: min(35%, 210px); }
-.page-title {
-  font-size: 17px; font-weight: 650; letter-spacing: -0.015em;
-  line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.page-sub { color: var(--text-2); font-size: 12px; margin-top: 1px; }
+.page-sub { min-width: 0; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 .spacer { flex: 1; }
 
 .toolbar {
@@ -86,13 +59,15 @@ input, textarea, select { font: inherit; color: var(--text); }
   flex: 1; min-height: 0; overflow-y: auto;
   padding: 4px 14px 14px;
 }
-.content.usage { display: flex; flex-direction: column; gap: 16px; }
+/* 四页共用滚动容器。空态独占剩余高度，长提示与多个操作可在小窗内滚动。 */
+.content:has(> .pk-empty-state:only-child), .content.usage {
+  display: flex;
+  flex-direction: column;
+}
+.content.usage { gap: 16px; }
+.content.usage > :not(.pk-empty-state) { flex: none; }
 
 /* ================ 通用控件 ================ */
-/* token 回退值：宿主主题经 styleGuide 注入 --border/--surface/... ；
-   独立打开（市场截图 / file 直开）时这些 var 无定义会让整条声明失效，
-   因此本次改动的控件声明统一带回退值。
-   按钮视觉统一走 pk-ui.css 的 .pk-btn / .btn 别名，这里只保留本插件私有控件。 */
 .icon-btn {
   border: 1px solid transparent; background: transparent; cursor: pointer;
   width: 28px; height: 28px; border-radius: var(--radius-sm, 6px);
@@ -103,7 +78,7 @@ input, textarea, select { font: inherit; color: var(--text); }
 .icon-btn:active { transform: scale(0.96); }
 
 input[type="search"], input[type="text"], input[type="password"], textarea, select {
-  background: var(--bg, #f6f6f4);
+  background: var(--pk-glass-field);
   border: 1px solid var(--border-strong, rgba(41, 44, 46, 0.16));
   border-radius: var(--radius-sm, 6px);
   color: var(--text, #292c2e);
@@ -184,7 +159,7 @@ textarea { width: 100%; resize: vertical; }
 .card-row .k { color: var(--text-2); font-size: 11px; flex: none; width: 34px; }
 .card-row .v {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11.5px; text-align: right; flex: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -219,13 +194,12 @@ textarea { width: 100%; resize: vertical; }
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
-.preset-grid > .pk-empty-state { grid-column: 1 / -1; }
+.preset-grid > .pk-empty-state { grid-column: 1 / -1; min-block-size: min(160px, 32dvh); }
 
 /* ================ 弹层（scrim + 卡片；materialize 进出） ================ */
 .modal {
   position: fixed; inset: 0;
-  background: color-mix(in srgb, var(--text) 22%, transparent);
-  backdrop-filter: blur(6px);
+  background: rgb(16 24 36 / 28%);
   display: grid; place-items: center;
   z-index: 40;
   animation: fadein 140ms var(--ease);
@@ -264,8 +238,7 @@ textarea { width: 100%; resize: vertical; }
 .drawer[hidden] { display: none; }
 .drawer-scrim {
   position: absolute; inset: 0;
-  background: color-mix(in srgb, var(--text) 18%, transparent);
-  backdrop-filter: blur(3px);
+  background: rgb(16 24 36 / 24%);
   opacity: 0;
   transition: opacity 180ms var(--ease);
 }
@@ -332,7 +305,7 @@ textarea { width: 100%; resize: vertical; }
   border-radius: var(--radius);
   padding: 10px 12px 2px;
   margin-bottom: 10px;
-  background: var(--surface-2, var(--bg));
+  background: var(--pk-glass-inset);
 }
 .fetch-basics-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .fetch-basics .field:last-child { margin-bottom: 8px; }
@@ -390,16 +363,10 @@ textarea { width: 100%; resize: vertical; }
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 .claude-model-preview .mono { color: var(--accent); word-break: break-all; }
-.model-params-empty {
-  border: 1px dashed var(--border-strong, var(--border));
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  margin-bottom: 10px;
-  background: var(--surface-2, var(--bg));
-}
+.model-params-empty { margin-bottom: 10px; }
 .kv-editor { margin-bottom: 10px; }
 .kv-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0 6px; }
-.kv-suggestions .chip { padding: 1px 8px; font-size: 11px; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+.kv-suggestions .chip { padding: 1px 8px; font-size: 11px; font-family: var(--font-mono); }
 .kv-rows { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
 .kv-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .kv-row input { width: 100%; font-size: 11.5px; }
@@ -409,7 +376,7 @@ textarea { width: 100%; resize: vertical; }
 .preset-tag-filter { margin-bottom: 12px; }
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
   gap: 10px;
 }
 .preset-card {
@@ -417,7 +384,7 @@ textarea { width: 100%; resize: vertical; }
   border-radius: var(--radius);
   padding: 10px;
   display: flex; flex-direction: column; gap: 6px;
-  background: var(--bg);
+  background: var(--pk-glass-inset);
   transition: border-color var(--dur) var(--ease);
 }
 .preset-card:hover { border-color: var(--text-2); }
@@ -440,11 +407,11 @@ textarea { width: 100%; resize: vertical; }
 }
 .diff-row .k { color: var(--text-2); }
 .diff-row .before, .diff-row .after {
-  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 2px 8px; border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--pk-glass-inset);
 }
 .diff-row.changed .after { border-color: var(--accent); color: var(--accent); }
 .diff-head { font-size: 11px; color: var(--text-2); display: grid; grid-template-columns: 96px 1fr 1fr; gap: 8px; }
@@ -464,7 +431,7 @@ textarea { width: 100%; resize: vertical; }
 .session-item .row1 { display: flex; gap: 8px; align-items: center; }
 .session-check { flex: none; margin: 0; }
 .session-item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.session-item .meta { color: var(--text-2); font-size: 11px; display: flex; gap: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.session-item .meta { flex-wrap: wrap; overflow-wrap: anywhere; color: var(--text-2); font-size: 11px; display: flex; gap: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .session-detail { display: flex; flex-direction: column; gap: 8px; }
 .turn { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .turn.hit { border-color: var(--accent); }
@@ -496,7 +463,7 @@ textarea { width: 100%; resize: vertical; }
 }
 .usage-card .num {
   font-size: 18px; font-weight: 650;
-  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
 }
 .usage-card .lbl { font-size: 11px; color: var(--text-2); white-space: nowrap; }
@@ -506,7 +473,7 @@ textarea { width: 100%; resize: vertical; }
 canvas { width: 100%; display: block; }
 .model-bars { display: flex; flex-direction: column; gap: 6px; }
 .model-bar { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 12px; }
-.model-bar .n { text-align: right; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.model-bar .n { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .model-bar .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-bar .bar {
   appearance: none; width: 100%; height: 8px; border: 0;
@@ -543,7 +510,7 @@ canvas { width: 100%; display: block; }
 .provider-card.is-live .drag-handle { cursor: default; opacity: .55; }
 
 /* ================ 响应式：窄窗内容侧导航 + 抽屉全宽 ================ */
-/* 设置跟随导航，窄屏与新建操作并排，宽屏位于侧栏底部。 */
+/* 窄窗将应用与栏目收进一个菜单，主操作和设置仍在右侧。 */
 #app .cc-compact-nav {
   align-self: stretch;
   width: auto;
@@ -574,7 +541,6 @@ canvas { width: 100%; display: block; }
   .model-bar { grid-template-columns: minmax(0, 1fr) 72px; }
   .model-bar .bar { grid-column: 1 / -1; grid-row: 2; }
 }
-:root[data-mode='quick'] .pk-appearance[data-plugin='ccswitch'] .app { gap: 0; }
 :root[data-mode='quick'] .page-head { padding: 6px 10px; gap: 6px; }
 :root[data-mode='quick'] .toolbar { padding: 5px 10px; }
 :root[data-mode='quick'] #provider-tags { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
@@ -585,12 +551,6 @@ canvas { width: 100%; display: block; }
 :root[data-anim="low"] *, :root[data-anim="low"] *::before, :root[data-anim="low"] *::after {
   transition-duration: 1ms !important;
   animation-duration: 1ms !important;
-}
-/* 减少透明度：导航材质转为实底 */
-@media (prefers-reduced-transparency: reduce) {
-  .nav { background: var(--surface); backdrop-filter: none; }
-  .modal { backdrop-filter: none; background: color-mix(in srgb, var(--bg) 80%, transparent); }
-  .drawer-scrim { backdrop-filter: none; }
 }
 /* 减少动态：抽屉/scrim 只保留淡入淡出，卡片无位移 */
 @media (prefers-reduced-motion: reduce) {

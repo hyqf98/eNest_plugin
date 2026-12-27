@@ -262,55 +262,7 @@ dialog .pk-select.wb-split-target {
   font-family: var(--mono);
 }
 
-/* 统一按钮层级：参数对齐 pk-btn（28px / sm 24px），ghost 5% wash 不裸文本 */
-.btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  min-height: 28px;
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.btn:hover:not(:disabled) {
-  background: var(--wb-button-hover, var(--surface-2));
-  border-color: var(--wb-field-border, var(--border-strong));
-}
-.btn.primary {
-  background: var(--brand-strong);
-  border-color: var(--brand-strong);
-  color: var(--accent-contrast, var(--surface));
-  font-weight: 600;
-}
-.btn.primary:hover:not(:disabled) { background: var(--brand); border-color: var(--brand); filter: brightness(1.06); }
-.btn.danger {
-  color: var(--danger);
-  background: var(--danger-soft);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-}
-.btn.danger:hover:not(:disabled) { border-color: var(--danger); }
-.btn.ghost {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  border-color: transparent;
-  color: var(--text-2);
-}
-.btn.ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--brand, var(--accent)) 7%, transparent);
-  border-color: color-mix(in srgb, var(--brand, var(--accent)) 45%, transparent);
-  color: var(--text);
-}
-.btn.sm { min-height: 24px; padding: 2px 9px; font-size: 12px; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
+/* 文字按钮沿用共享控件，侧边栏图标保持紧凑。 */
 .icon-btn {
   appearance: none;
   border: 1px solid transparent;

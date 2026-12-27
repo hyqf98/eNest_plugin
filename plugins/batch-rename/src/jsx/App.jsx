@@ -544,6 +544,8 @@ export function App() {
   const hasRules = rules.length > 0
   const currentRule = expandedRule === null ? null : rules[expandedRule]
   const locked = picking || busy
+  const showFileActions = hasFiles || hasRules || !undoHidden
+  const settingsButton = <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
   const pickButton = <UI.Button id="pick-btn" variant="primary" disabled={locked} onClick={() => void addFiles()}>
     <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 16) }} />
     {picking ? '正在添加…' : '添加文件'}
@@ -552,18 +554,17 @@ export function App() {
   return (
     <main className="rn-app" ref={appRef} data-wrap-preview={previewPrefs.value.wrapNames || undefined}
       data-stage={hasFiles ? 'preview' : hasRules ? 'editing' : 'start'}>
-      <header className="rn-header">
-        <h1>批量重命名</h1>
-        {hasFiles && <span id="queue-count">{files.length} 个文件</span>}
-        <div className="rn-header-actions">
+      {showFileActions && (
+        <header className="rn-header">
+          {hasFiles && <span id="queue-count">{files.length} 个文件</span>}
           {(hasFiles || hasRules) && pickButton}
-          {hasFiles && <UI.Button id="clear-queue" variant="ghost" onClick={() => removeFiles()} disabled={locked}>清空队列</UI.Button>}
-          {!undoHidden && <UI.Button id="undo-btn" variant="ghost" className="rn-undo" disabled={locked} onClick={() => void undo()}>
+          {hasFiles && <UI.Button id="clear-queue" onClick={() => removeFiles()} disabled={locked}>清空队列</UI.Button>}
+          {!undoHidden && <UI.Button id="undo-btn" className="rn-undo" disabled={locked} onClick={() => void undo()}>
             <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('undo', 15) }} />撤销
           </UI.Button>}
-          <UI.SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
-        </div>
-      </header>
+          {settingsButton}
+        </header>
+      )}
 
       <div className="rn-workbench">
         {!hasFiles && <section id="drop-zone" className="drop-zone" aria-label="添加文件">
@@ -581,6 +582,7 @@ export function App() {
             {!hasRules && !hasFiles && <span className="rn-example-label">示例文件 · {sampleName}</span>}
             <UI.MoreMenu label="＋ 添加规则" ariaLabel="添加规则" disabled={busy} triggerProps={{ id: 'rule-add' }}
               items={Object.entries(RULE_LABEL).map(([type, label]) => ({ key: type, label, onSelect: () => appendRule({ type }) }))} />
+            {!showFileActions && settingsButton}
           </div>
           <div className="rn-templates">
             {TEMPLATES.map(template => {
@@ -623,7 +625,7 @@ export function App() {
           {currentRule && <fieldset className="rn-rule-editor" disabled={busy} key={`${expandedRule}-${currentRule.type}`}>
             <legend className="visually-hidden">编辑{RULE_LABEL[currentRule.type]}规则</legend>
             <div className="r-params">{renderRuleControls(currentRule, expandedRule)}</div>
-            <UI.Button variant="ghost" size="sm" onClick={() => setExpandedRule(null)}>收起</UI.Button>
+            <UI.Button size="sm" onClick={() => setExpandedRule(null)}>收起</UI.Button>
           </fieldset>}
           {ruleError && <p id="rule-error" className="rule-error" role="alert">{ruleError}</p>}
         </section>
@@ -661,8 +663,8 @@ export function App() {
             ))}
           </ul>
           <menu>
-            <button value="cancel" className="ghost">取消</button>
-            <button value="ok" className="danger">确认执行</button>
+            <button value="cancel" className="pk-btn">取消</button>
+            <button value="ok" className="pk-btn pk-btn-danger">确认执行</button>
           </menu>
         </form>
       </dialog>

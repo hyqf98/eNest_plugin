@@ -1,25 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Image, Warning } from '@phosphor-icons/react'
 import { useMedia } from '../js/media'
-
-/** 可点击的卡片外壳：键盘可达（回车打开） */
-export function Card({ active = false, onClick, children, className = '', label }: { active?: boolean; onClick?: () => void; children: ReactNode; className?: string; label?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  return (
-    <div
-      ref={ref}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      aria-label={label}
-      data-selected={active ? 'true' : undefined}
-      className={`gh-card ${className}`.trim()}
-      onClick={onClick}
-      onKeyDown={event => { if (onClick && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onClick() } }}
-    >
-      {children}
-    </div>
-  )
-}
 
 export function Spinner({ label }: { label?: string }) {
   return (
@@ -71,7 +52,7 @@ export function SkeletonGrid({ count = 8 }: { count?: number }) {
     <div className="gh-grid" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="gh-card">
-          <div className="gh-cover gh-skeleton" style={{ aspectRatio: '3 / 4' }} />
+          <div className="gh-lib-cover gh-skeleton" />
           <div className="gh-card-body" style={{ gap: 6 }}>
             <div className="gh-skeleton" style={{ height: 12, width: '86%' }} />
             <div className="gh-skeleton" style={{ height: 10, width: '52%' }} />
@@ -85,27 +66,29 @@ export function SkeletonGrid({ count = 8 }: { count?: number }) {
 /**
  * 封面图：加载完成前显示骨架，没有封面或失败时显示占位图标。
  * 基类 gh-cover 只负责填满父容器（width/height 100%），宽高比例由使用方的容器给出。
- * onRatio：图片加载完成后给出它的真实宽高比（宽 / 高）。各数据源的缩略图比例不一样
- * （有的源是 2:1 的横版宣传图），调用方可以据此决定容器比例，而不是把横图硬塞进竖框、裁掉一多半画面。
  * 不用 loading="lazy"：图片本身已由后端取回（media.load 按并发闸逐张给 data URL），
  * 而内嵌 webview 里浏览器的懒加载不触发，会让可见的封面一直是灰块。解码交给浏览器按需处理。
  */
-export function Cover({ token, alt, className = '', onRatio }: { token: string; alt: string; className?: string; onRatio?: (ratio: number) => void }) {
+export function Cover({ token, alt, className = '' }: { token: string; alt: string; className?: string }) {
   const url = useMedia(token)
   const [loaded, setLoaded] = useState(false)
-  const onRatioRef = useRef(onRatio)
-  onRatioRef.current = onRatio
+  const [portrait, setPortrait] = useState(false)
   useEffect(() => { setLoaded(false) }, [url])
-  const onLoad = (event: SyntheticEvent<HTMLImageElement>): void => {
-    const { naturalWidth, naturalHeight } = event.currentTarget
-    if (naturalWidth > 0 && naturalHeight > 0) onRatioRef.current?.(naturalWidth / naturalHeight)
-    setLoaded(true)
-  }
   return (
-    <div className={`gh-cover ${className}`.trim()} data-loaded={loaded ? 'true' : 'false'}>
+    <div className={('gh-cover ' + className).trim()} data-loaded={loaded} data-portrait={portrait}>
       <div className="gh-cover-fallback"><Image size={28} /></div>
-      {url && !loaded ? <div className="gh-skeleton" style={{ position: 'absolute', inset: 0 }} /> : null}
-      {url ? <img src={url} alt={alt} decoding="async" referrerPolicy="no-referrer" onLoad={onLoad} style={{ opacity: loaded ? 1 : 0 }} /> : null}
+      {url && !loaded && <div className="gh-skeleton gh-cover-loading" />}
+      {url && <img
+        src={url}
+        alt={alt}
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onLoad={event => {
+          const { naturalWidth, naturalHeight } = event.currentTarget
+          setPortrait(naturalWidth < naturalHeight)
+          setLoaded(true)
+        }}
+      />}
     </div>
   )
 }

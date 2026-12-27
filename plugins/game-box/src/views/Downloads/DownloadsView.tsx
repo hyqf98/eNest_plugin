@@ -6,7 +6,7 @@
 import '../../css/views-local.css'
 
 import { useMemo, useState } from 'react'
-import { Broom, Pause, Play } from '@phosphor-icons/react'
+import { Broom, DownloadSimple, Pause, Play } from '@phosphor-icons/react'
 import { ACTIVE_STATES, RESUMABLE_STATES } from '../../shared/contracts'
 import type { Task } from '../../shared/contracts'
 import { Button } from '../../ui'
@@ -101,43 +101,51 @@ export function DownloadsView() {
 
   return (
     <div className="gh-dl">
-      <div className="gh-dl-toolbar">
-        <span className="gh-dl-summary">共 {taskList.length} 个任务 · 进行中 {activeCount}</span>
-        <span className="gh-toolbar-spacer" />
-        <Button
-          size="sm"
-          onClick={() => void bulkPause()}
-          disabled={bulkBusy !== '' || activeCount === 0}
-          aria-label="全部暂停"
-        >
-          <Glyph icon={Pause} size={13} />
-          <span>全部暂停</span>
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => void bulkResume()}
-          disabled={bulkBusy !== '' || !taskList.some(task => RESUMABLE_STATES.includes(task.state))}
-          aria-label="全部继续"
-        >
-          <Glyph icon={Play} size={13} />
-          <span>全部继续</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setClearOpen(true)}
-          disabled={bulkBusy !== '' || finishedCount === 0}
-          aria-label="清除已结束"
-        >
-          <Glyph icon={Broom} size={13} />
-          <span>清除已结束</span>
-        </Button>
-      </div>
+      {ordered.length > 0 && (
+        <div className="gh-dl-toolbar">
+          <h1 className="gh-heading">下载管理</h1>
+          <span className="gh-dl-summary">共 {taskList.length} 个任务 · 进行中 {activeCount}</span>
+          <span className="gh-toolbar-spacer" />
+          <Button
+            size="sm"
+            onClick={() => void bulkPause()}
+            disabled={bulkBusy !== '' || activeCount === 0}
+            aria-label="全部暂停"
+          >
+            <Glyph icon={Pause} size={13} />
+            <span>全部暂停</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void bulkResume()}
+            disabled={bulkBusy !== '' || !taskList.some(task => RESUMABLE_STATES.includes(task.state))}
+            aria-label="全部继续"
+          >
+            <Glyph icon={Play} size={13} />
+            <span>全部继续</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setClearOpen(true)}
+            disabled={bulkBusy !== '' || finishedCount === 0}
+            aria-label="清除已结束"
+          >
+            <Glyph icon={Broom} size={13} />
+            <span>清除已结束</span>
+          </Button>
+        </div>
+      )}
 
       {bulkBusy !== '' ? <Spinner label={bulkBusy === 'clear' ? '正在清除记录…' : '正在批量调整任务…'} /> : null}
 
       {ordered.length === 0 ? (
-        <Empty title="暂无下载任务" body="在游戏库中选择资源即可开始下载" />
+        <Empty
+          icon={<Glyph icon={DownloadSimple} size={30} />}
+          title="暂无下载任务"
+          body="在详情页选择资源下载后，可在这里查看进度。"
+          action={<Button variant="primary" onClick={() => app.setNav(app.lastDiscover)}>去发现</Button>}
+        />
       ) : (
         <div className="gh-list gh-dl-list">
           {ordered.map(task => (

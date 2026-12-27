@@ -242,7 +242,7 @@ function ProviderSection({ providers, onChange, toast }) {
                         onClick={async () => { await removeProvider(p.id); setConfirmDelete(''); onChange() }}>确认删除</button>
                       <button type="button" className="ig-act-btn" onClick={() => setConfirmDelete('')}>取消</button>
                     </>
-                  : <button type="button" className="ig-act-btn" aria-label="删除渠道" title="删除"
+                  : <button type="button" className="ig-act-btn ig-act-icon" aria-label="删除渠道" title="删除"
                       onClick={() => setConfirmDelete(p.id)}><TrashIcon size={13} /></button>}
               </div>
             </div>
@@ -365,11 +365,11 @@ function TemplateSection({ templates, onChange }) {
                 <div className="ig-tpl-row-title">{t.title}</div>
                 <div className="ig-tpl-row-body" title={t.content}>{t.content}</div>
               </div>
-              <button type="button" className="ig-act-btn" aria-label="编辑模板" title="编辑"
+              <button type="button" className="ig-act-btn ig-act-icon" aria-label="编辑模板" title="编辑"
                 onClick={() => setDraft({ id: t.id, title: t.title, content: t.content })}>
                 <PencilIcon size={13} />
               </button>
-              <button type="button" className="ig-act-btn" aria-label="删除模板" title="删除"
+              <button type="button" className="ig-act-btn ig-act-icon" aria-label="删除模板" title="删除"
                 onClick={() => save(templates.filter(x => x.id !== t.id))}>
                 <TrashIcon size={13} />
               </button>

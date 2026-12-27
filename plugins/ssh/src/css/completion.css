@@ -10,9 +10,10 @@
   padding: 4px;
   border: 1px solid var(--ssh-line-strong);
   border-radius: 10px;
-  background: var(--ssh-glass-1);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
   color: var(--text);
-  box-shadow: 0 6px 20px rgb(17 33 62 / 15%);
+  box-shadow: var(--ssh-overlay-shadow);
   font: var(--ssh-completion-font, 13px)/1.45 var(--ssh-glass-font);
   text-align: left;
   contain: layout;
@@ -118,7 +119,7 @@
   min-block-size: 0;
   margin: 0;
   padding: 2px;
-  border: 1px solid var(--wb-button-border, var(--border));
+  border: 1px solid var(--wb-field-border, var(--border-strong));
   cursor: pointer;
 }
 .wb-settings-form .ssh-syntax-colors input[type=color]:disabled { opacity: .72; cursor: default; }
@@ -166,7 +167,7 @@
 .ssh-packs > .pack-toolbar,
 .ssh-packs [data-body]:has(> h3),
 .ssh-packs [data-body] > :is(.pack-meta, .pack-toolbar, [data-list]) {
-  background: var(--surface);
+  background: var(--ssh-glass-2);
   padding: var(--ssh-prefs-inset);
   border: 1px solid var(--ssh-prefs-edge);
 }

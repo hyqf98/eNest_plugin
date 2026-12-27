@@ -45,7 +45,7 @@ export function SettingsDialog({ open, isMac, isLinux, settings, onApply, onClos
             <DialogTitle>环境变量设置</DialogTitle>
             <DialogDescription id="settings-desc">{isMac ? 'macOS 写入行为' : isLinux ? 'Linux 写入行为' : 'Windows 写入行为'}</DialogDescription>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>取消</Button>
+          <Button size="sm" onClick={onClose} disabled={saving}>取消</Button>
         </div>
         <div className="pk-tool-settings-body">
           <section className="pk-set-group" aria-label="变量列表">

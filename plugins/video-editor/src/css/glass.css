@@ -1,16 +1,14 @@
-/* 共享控件之后载入。剪辑时保持舞台和轨道为不透明中性色，避免背景随画面更新。 */
+/* 工作区跟随 eNest 主题。视频和音频片段使用独立实色，保证时间轴识别度。 */
 #root {
-  --ve-wash: #edf0f4;
-  --ve-face: #fff;
-  --ve-face-2: #f5f7fa;
-  --ve-hover: #e9ecf1;
-  --ve-line: #dce1e8;
-  --ve-ink: #1a2332;
-  --ve-ink-2: #4e5b6d;
-  --ve-ink-3: #647185;
-  --ve-accent: #1c62d8;
-  --ve-primary: #195fd7;
-  --ve-audio: #117e73;
+  --ve-face: var(--surface);
+  --ve-face-2: var(--pk-glass-inset);
+  --ve-hover: var(--pk-action-hover);
+  --ve-line: var(--pk-glass-edge);
+  --ve-ink: var(--text);
+  --ve-ink-2: var(--text-2);
+  --ve-ink-3: var(--text-3);
+  --ve-accent: var(--accent);
+  --ve-audio: var(--ok);
   --ve-speed: 140ms;
   --ve-gap: clamp(6px, 1.1vh, 10px);
   --ve-radius: clamp(5px, var(--appearance-control-radius, 7px), 9px);
@@ -18,41 +16,11 @@
   --ve-clip-video: color-mix(in srgb, var(--ve-accent) 14%, var(--ve-face));
   --ve-clip-audio: color-mix(in srgb, var(--ve-audio) 17%, var(--ve-face));
   --ve-selected: color-mix(in srgb, var(--ve-accent) 12%, var(--ve-face));
-  --ve-shadow: 0 1px 2px rgb(22 34 52 / 5%);
-  --accent: var(--ve-primary);
-  --accent-contrast: #fff;
-  --text: var(--ve-ink);
-  --text-2: var(--ve-ink-2);
-  --surface: var(--ve-face);
-  --surface-2: var(--ve-face-2);
-  --wash: var(--ve-wash);
-  --line: var(--ve-line);
-  background: var(--ve-wash);
 }
 
-html:is([data-theme='dark'], [data-scheme='dark']) #root {
-  --ve-wash: #111419;
-  --ve-face: #20242b;
-  --ve-face-2: #181c22;
-  --ve-hover: #323841;
-  --ve-line: #363d48;
-  --ve-ink: #f0f3f9;
-  --ve-ink-2: #c1cad7;
-  --ve-ink-3: #a2aebe;
-  --ve-accent: #76adff;
-  --ve-primary: #2563da;
-  --ve-audio: #55cabb;
-  --ve-shadow: 0 1px 2px rgb(0 0 0 / 15%);
-}
-
-#root.pk-appearance::before,
-#root.pk-appearance::after { content: none; animation: none; }
-
-.ve-toolbar, .ve-preview, .ve-timeline, .ve-export {
-  border: 1px solid var(--ve-line);
+.ve-preview, .ve-timeline, .ve-export {
   border-radius: var(--ve-panel-radius);
-  background: var(--ve-face);
-  box-shadow: var(--ve-shadow);
+  background: var(--pk-glass-panel);
 }
 
 /* 限定在当前插件内，覆盖共享控件的内边距、悬停色和焦点样式。 */
@@ -61,26 +29,17 @@ html:is([data-theme='dark'], [data-scheme='dark']) #root {
   padding: 0 10px;
   font-size: var(--ve-caption);
   font-weight: 550;
-  border-width: 1px;
+  border: 0;
   border-radius: var(--ve-radius);
   transition: background-color var(--ve-speed), color var(--ve-speed), transform var(--ve-speed);
 }
-#root .pk-btn-ghost { color: var(--ve-ink-2); background: transparent; }
+#root .pk-btn-ghost { color: var(--ve-ink-2); background: var(--ve-face-2); }
+#root .ve-icon-btn.pk-btn-ghost { background: transparent; }
 #root .pk-btn-ghost:hover:not(:disabled):not([aria-pressed='true']),
 #root .pk-segmented-item:not([data-state='on']):hover:not(:disabled) {
   background: var(--ve-hover);
   border-color: transparent;
   color: var(--ve-ink);
-}
-#root .pk-btn-primary {
-  background: var(--ve-primary);
-  color: #fff;
-  border-color: transparent;
-  box-shadow: inset 0 1px rgb(255 255 255 / 15%), 0 1px 2px rgb(21 65 129 / 14%);
-}
-#root .pk-btn-primary:hover:not(:disabled), #root .ve-export-trigger[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--ve-primary) 88%, #000);
-  filter: none;
 }
 #root .ve-icon-btn { flex: none; padding: 0; min-width: 30px; width: 30px; height: 30px; }
 #root .ve-icon-btn-main { width: 36px; height: 36px; border-radius: 50%; margin: 0 4px; }
@@ -120,12 +79,6 @@ html[data-anim='low'] #root .pk-btn:active { transform: none; }
   #root .pk-btn:active { transform: none; }
 }
 
-/* 从文件导入到剪辑共用深浅色工作区，轨道始终给画面留出预览空间。 */
-#root .ve-app:has(.ve-empty) {
-  background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--ve-accent) 14%, transparent), transparent 70%), var(--ve-wash);
-}
-#root .ve-empty { width: min(640px, 96%); padding: clamp(14px, 7vh, 64px) 20px; border-radius: 20px; }
-#root .ve-empty-icon { width: clamp(36px, 9vh, 66px); height: auto; }
 #root .ve-audio-toggle { position: absolute; left: 12px; }
 @media (max-width: 620px) {
   #root .ve-audio-toggle { position: static; order: -1; }

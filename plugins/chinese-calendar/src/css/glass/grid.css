@@ -1,23 +1,21 @@
 /* 月历纸面，表头和日期共用列距。字号由六周实际可用空间决定。 */
-html[data-appearance-layout="glass"] .cal-body {
+html[data-pk-glass] .cal-body {
   grid-template-columns: minmax(0, 1fr) clamp(260px, 30%, 410px);
   gap: var(--glass-frame-gap);
   padding: 0;
 }
 
-html[data-appearance-layout="glass"] :is(.cal-main, .almanac, .dock) {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-lg);
-  background: var(--paper);
-  box-shadow: var(--glass-shadow);
+html[data-pk-glass] :is(.cal-main, .almanac, .dock) {
+  border: 0;
+  background: transparent;
 }
 
-html[data-appearance-layout="glass"] .cal-main {
+html[data-pk-glass] .cal-main {
   --column-gap: clamp(2px, .45vw, 8px);
-  padding: clamp(8px, 1.4vw, 20px);
+  padding: 0 var(--glass-space-1);
 }
 
-html[data-appearance-layout="glass"] .week-head {
+html[data-pk-glass] .week-head {
   gap: var(--column-gap);
   padding: 7px 0;
   margin-bottom: clamp(4px, 1vh, 10px);
@@ -26,39 +24,39 @@ html[data-appearance-layout="glass"] .week-head {
   border-radius: var(--glass-radius-sm);
 }
 
-html[data-appearance-layout="glass"] .week-head span {
+html[data-pk-glass] .week-head span {
   color: inherit;
   font: bold var(--glass-text-base)/1.4 var(--serif);
 }
 
-html[data-appearance-layout="glass"] .week-head span[data-weekend],
-html[data-appearance-layout="glass"] .day[data-weekend] .day-num {
+html[data-pk-glass] .week-head span[data-weekend],
+html[data-pk-glass] .day[data-weekend] .day-num {
   color: var(--accent);
 }
 
-html[data-appearance-layout="glass"] .grid {
+html[data-pk-glass] .grid {
   container-type: size;
   gap: clamp(2px, .65vh, 8px) var(--column-gap);
 }
 
-html[data-appearance-layout="glass"] .day {
+html[data-pk-glass] .day {
   gap: clamp(0px, .65cqh, 5px);
   padding: 2px;
   border-radius: clamp(7px, 1.4cqw, 14px);
   transition: background 140ms ease, border-color 140ms ease;
 }
 
-html[data-appearance-layout="glass"] .day:hover { background: var(--glass-row-hover); }
-html[data-appearance-layout="glass"] .day[data-outside]:not([data-selected], [data-today]) { opacity: .46; }
-html[data-appearance-layout="glass"] .day:is([data-selected], [data-today]) { opacity: 1; }
+html[data-pk-glass] .day:hover { background: var(--glass-row-hover); }
+html[data-pk-glass] .day[data-outside]:not([data-selected], [data-today]) { opacity: .46; }
+html[data-pk-glass] .day:is([data-selected], [data-today]) { opacity: 1; }
 
-/* 选中日用细框和淡红底，今天用朱砂实心圆。两种状态可以同时出现。 */
-html[data-appearance-layout="glass"] .day[data-selected] {
+/* 选中日保留浅色底，今天使用主题实色圆。两种状态可以同时出现。 */
+html[data-pk-glass] .day[data-selected] {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--glass-row-selected);
 }
 
-html[data-appearance-layout="glass"] .day-num {
+html[data-pk-glass] .day-num {
   --size: clamp(22px, min(7.7cqh, 7cqw), 38px);
   width: var(--size);
   height: var(--size);
@@ -67,27 +65,26 @@ html[data-appearance-layout="glass"] .day-num {
   font-variant-numeric: tabular-nums;
 }
 
-html[data-appearance-layout="glass"] .day[data-today] .day-num {
-  color: #fff6de;
+html[data-pk-glass] .day[data-today] .day-num {
+  color: var(--accent-contrast);
   background: var(--seal);
-  box-shadow: 0 2px 7px #9921132e;
 }
 
-html[data-appearance-layout="glass"] .day-sub {
+html[data-pk-glass] .day-sub {
   max-width: 100%;
   color: var(--text-3);
   line-height: 1.3;
   font-size: clamp(10px, min(3.35cqh, 2.65cqw), var(--glass-text-base));
 }
 
-html[data-appearance-layout="glass"] .day-sub[data-kind] { font-weight: 600; }
-html[data-appearance-layout="glass"] .day-sub[data-kind="legal"] { color: var(--ok); }
-html[data-appearance-layout="glass"] .day-sub[data-kind="lunar"] { color: var(--accent); }
-html[data-appearance-layout="glass"] .day-sub[data-kind="term"] { color: var(--gold); }
-html[data-appearance-layout="glass"] .day-sub:is([data-kind="solar"], [data-kind="international"]) { color: var(--text-2); }
+html[data-pk-glass] .day-sub[data-kind] { font-weight: 600; }
+html[data-pk-glass] .day-sub[data-kind="legal"] { color: var(--ok); }
+html[data-pk-glass] .day-sub[data-kind="lunar"] { color: var(--accent); }
+html[data-pk-glass] .day-sub[data-kind="term"] { color: var(--gold); }
+html[data-pk-glass] .day-sub:is([data-kind="solar"], [data-kind="international"]) { color: var(--text-2); }
 
 /* 休班印记在日期右上角，窄格子收掉底色和内边距。 */
-html[data-appearance-layout="glass"] .tag {
+html[data-pk-glass] .tag {
   top: 3px;
   right: 3px;
   padding: 1px 3px;
@@ -95,14 +92,14 @@ html[data-appearance-layout="glass"] .tag {
   font-size: var(--glass-text-xs);
   line-height: 1.4;
 }
-html[data-appearance-layout="glass"] .tag[data-kind] { background: color-mix(in srgb, currentColor 11%, transparent); }
-html[data-appearance-layout="glass"] .tag[data-kind="rest"] { color: var(--ok); }
-html[data-appearance-layout="glass"] .tag[data-kind="work"] { color: var(--danger); }
+html[data-pk-glass] .tag[data-kind] { background: color-mix(in srgb, currentColor 11%, transparent); }
+html[data-pk-glass] .tag[data-kind="rest"] { color: var(--ok); }
+html[data-pk-glass] .tag[data-kind="work"] { color: var(--danger); }
 
 @container (width < 585px) {
-  html[data-appearance-layout="glass"] .tag[data-kind] { background: none; top: 1px; right: 1px; padding: 0; font-size: 10px; }
-  html[data-appearance-layout="glass"] .day:has(.tag) .day-num { margin-right: 4px; }
+  html[data-pk-glass] .tag[data-kind] { background: none; top: 1px; right: 1px; padding: 0; font-size: 10px; }
+  html[data-pk-glass] .day:has(.tag) .day-num { margin-right: 4px; }
 }
 @container (height < 305px) {
-  html[data-appearance-layout="glass"] .day { gap: 0; padding-block: 0; }
+  html[data-pk-glass] .day { gap: 0; padding-block: 0; }
 }

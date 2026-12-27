@@ -18,10 +18,6 @@
   --wash: var(--surface, #ffffff);
   --wash-2: var(--surface-2, #eeefed);
   --wash-3: var(--surface-3, #e5e7e4);
-  --accent: var(--accent, #bd542b);
-  --accent-soft: var(--accent-soft, color-mix(in srgb, var(--accent) 12%, transparent));
-  --ok: var(--ok, #318469);
-  --danger: var(--danger, #c54f46);
   --radius: var(--pk-radius, 8px);
   --radius-sm: max(2px, calc(var(--pk-radius, 8px) - 2px));
   --radius-panel: var(--appearance-panel-radius, calc(var(--pk-radius, 8px) + 2px));
@@ -39,7 +35,6 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: var(--bg, var(--wash-2));
   color: var(--ink);
   font: 13px/1.5 var(--ui);
   overflow: hidden;
@@ -57,8 +52,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
   height: 100%;
   min-height: 0;
   padding: var(--inset);
-  background: var(--bg, var(--wash-2));
 }
+.mm-app-loading > .pk-empty-state { grid-row: 1 / -1; }
 .mm-app > .mm-topbar { grid-row: 1; }
 .mm-app > .mm-body { grid-row: 2; }
 .mm-app > .mm-statusbar { grid-row: 3; }
@@ -96,14 +91,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
   min-width: 0;
   max-width: min(46vw, 420px);
   padding: 5px 10px 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--wash);
+  border: 0;
+  border-radius: var(--glass-radius-xs);
+  background: var(--glass-row-hover);
   color: var(--ink);
   cursor: pointer;
   transition: border-color var(--pk-speed, 120ms), background-color var(--pk-speed, 120ms);
 }
-.mm-map-switch:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.mm-map-switch:hover { background: var(--glass-row-selected); }
 .mm-map-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mm-map-switch-name {
   overflow: hidden;
@@ -130,9 +125,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--wash);
 }
 .mm-outline-head {
   display: flex;
@@ -225,9 +217,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--wash);
 }
 .mm-inspector-head {
   display: flex;
@@ -262,7 +251,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   padding: 5px 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--wash);
+  background: var(--pk-glass-field);
   color: var(--ink);
   font-size: 13px;
   line-height: 1.5;
@@ -270,8 +259,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .mm-field .mm-textarea { min-height: 96px; resize: vertical; }
 .mm-field .pk-input:focus-visible, .mm-field .mm-textarea:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: var(--pk-glass-field);
 }
-.mm-field .pk-input::placeholder, .mm-field .mm-textarea::placeholder { color: var(--faint); }
+.mm-field .pk-input::placeholder, .mm-field .mm-textarea::placeholder { color: var(--faint); background: var(--pk-glass-field); }
 .mm-inspector-empty {
   display: flex;
   flex: 1;
@@ -325,14 +315,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
   gap: 10px;
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--wash);
+  background: var(--glass-row-hover);
   text-align: left;
   cursor: pointer;
   transition: border-color var(--pk-speed, 120ms), background-color var(--pk-speed, 120ms);
 }
-.mm-export-option:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--wash-2); }
+.mm-export-option:hover:not(:disabled) { background: var(--glass-row-selected); }
 .mm-export-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* 右侧的导出箭头：平时很淡，悬停时亮起来并往外挪一点。 */
 .mm-export-option > svg { flex: none; color: var(--faint); transition: color var(--pk-speed, 120ms), transform var(--pk-speed, 120ms) var(--ease); }
@@ -341,8 +331,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .mm-export-option-name { font-size: 13px; font-weight: 550; color: var(--ink); }
 .mm-export-option-desc { font-size: 11.5px; color: var(--muted); }
 .mm-dialog-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.mm-dialog-row .pk-input { flex: 1; min-width: 0; min-height: 30px; padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--wash); }
-.mm-dialog-area { width: 100%; min-height: 180px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--wash); color: var(--ink); font: 12px/1.6 var(--mono); resize: vertical; }
+.mm-dialog-row .pk-input { flex: 1; min-width: 0; min-height: 30px; padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--pk-glass-field); }
+.mm-dialog-area { width: 100%; min-height: 180px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--pk-glass-field); color: var(--ink); font: 12px/1.6 var(--mono); resize: vertical; }
 .mm-dialog-area:focus-visible { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); outline: none; }
 
 /* ── 导图切换面板 ── */
@@ -388,7 +378,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   padding: 3px 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--wash);
+  background: var(--pk-glass-field);
   font-size: 12.5px;
 }
 .mm-search .pk-input:focus-visible { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); outline: none; }

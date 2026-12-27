@@ -102,7 +102,7 @@ export function CountdownPanel({ anchor, onClose, visibleTypes, rangeDays = 400,
             ))}
           </section>
         ))}
-        {total === 0 && <div className="cd-empty pk-muted">这段时间没有符合条件的节日</div>}
+        {total === 0 && <div className="pk-empty-state">这段时间没有符合条件的节日</div>}
       </div>
       {total > INITIAL_ROWS && (
         <button type="button" className="cd-more" onClick={() => setExpanded(value => !value)}>

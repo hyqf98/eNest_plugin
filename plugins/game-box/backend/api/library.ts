@@ -15,7 +15,7 @@ import { sourceAdapter } from '../sources/registry.ts'
 const SECTIONS: readonly Section[] = ['pc', 'console', 'software', 'trainer', 'mod']
 const DETAIL_SEPARATOR = '#'
 
-export function libraryFacets(section: string): Promise<LibraryFacets> {
+export function libraryFacets(section: string, source?: string): Promise<LibraryFacets> {
   const safe = SECTIONS.includes(section as Section) ? (section as Section) : 'pc'
   // 这个栏目有哪些可选数据源：按设置里能切换的三个栏目给出，其它栏目只有一个
   const kinds = safe === 'pc' || safe === 'console' || safe === 'software' ? ['ode', 'gamer520'] : [safe]
@@ -24,7 +24,9 @@ export function libraryFacets(section: string): Promise<LibraryFacets> {
     // 可用性不在每次请求时探测（那会让打开页面多一次网络往返）；数据源自己声明的说明原样带给页面
     return { id: adapter.kind as LibraryFacets['sources'][number]['id'], label: adapter.label, hint: adapter.hint ?? '', available: true }
   })
-  return Promise.resolve({ ...sourceAdapter(kinds[0]).facets(safe), sources })
+  // 分类编号和排序方式归各数据源，旧版只传栏目时取该栏目的默认来源。
+  const selected = source && kinds.includes(source) ? source : kinds[0]
+  return Promise.resolve({ ...sourceAdapter(selected).facets(safe), sources })
 }
 
 export async function libraryList(rawQuery: unknown): Promise<Page<LibraryItem>> {

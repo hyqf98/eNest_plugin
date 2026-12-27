@@ -13,9 +13,9 @@
 html, body, #root { height: 100%; }
 
 :root {
-  --ig-line: var(--border, #dde2e6);
+  --ig-line: var(--pk-glass-edge);
   --ig-paper: var(--surface, #fff);
-  --ig-paper-2: var(--surface-2, #f5f6f8);
+  --ig-paper-2: var(--pk-glass-inset);
   --ig-sunken: var(--bg, #f6f7f9);
   --ig-muted: var(--text-2, #78848d);
   --ig-text: var(--text, #252a32);
@@ -54,7 +54,6 @@ body {
   grid-template-columns: minmax(0, 1fr);
   height: 100%;
   min-width: 0;
-  background: var(--ig-paper);
   color: var(--ig-text);
   font-size: 13px;
   font-family: var(--ig-font);
@@ -79,9 +78,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-right: 1px solid var(--ig-line);
-  background: var(--ig-sunken);
+  background: var(--pk-glass-panel);
   min-height: 0;
+  border-radius: var(--glass-radius);
 }
 .ig-app { overflow-x: clip; }
 
@@ -169,7 +168,7 @@ body {
   font: inherit;
   font-size: 12.5px;
   color: var(--ig-text);
-  background: var(--ig-paper);
+  background: var(--pk-glass-field);
   border: 1px solid var(--ig-accent);
   border-radius: calc(var(--ig-r-control) - 3px);
   padding: 2px 6px;
@@ -186,7 +185,6 @@ body {
   min-width: 0;
   min-height: 0;
   position: relative;
-  background: var(--ig-paper);
 }
 
 /* —— 顶栏 —— */
@@ -392,12 +390,13 @@ body {
   cursor: pointer;
   transition: color var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
+.ig-act-btn:not(.ig-act-icon) { background: var(--ig-paper-2); }
 .ig-act-btn:hover:not(:disabled) {
   color: var(--ig-text);
   background: color-mix(in srgb, var(--ig-text) 7%, transparent);
 }
 /* 纯图标形态：ig-act-btn 的内边距是给文字留的，只剩图标时收成方盒。
-   只改盒模型与图标块级化，颜色和悬停沿用上面的规则。 */
+   图标默认透明，带文字操作使用同一浅色底。 */
 .ig-act-btn.ig-act-icon {
   flex: none;
   width: var(--pk-control-size-sm);
@@ -619,7 +618,6 @@ body {
   background: color-mix(in srgb, #fff 92%, transparent);
   color: #1f242b;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   transition: background-color var(--ig-speed) var(--ig-ease), transform 100ms ease;
 }
 .ig-cell-act:hover { background: #fff; }
@@ -784,7 +782,7 @@ body {
   min-height: 0;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-control);
-  background: var(--ig-paper);
+  background: var(--pk-glass-inset);
   color: var(--ig-text);
   font: inherit;
   text-align: left;
@@ -843,7 +841,6 @@ body {
 .ig-composer {
   flex: none;
   padding: 10px 24px 18px;
-  background: var(--ig-paper);
 }
 .ig-composer-inner {
   max-width: var(--ig-content-w);
@@ -853,7 +850,7 @@ body {
 .ig-composer-card {
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-card);
-  background: var(--ig-paper);
+  background: var(--pk-glass-field);
   box-shadow: var(--ig-shadow-1);
   transition: border-color var(--ig-speed) var(--ig-ease), box-shadow var(--ig-speed) var(--ig-ease);
 }
@@ -918,7 +915,6 @@ body {
   color: #fff;
   cursor: pointer;
   min-height: 0;
-  backdrop-filter: blur(4px);
   transition: background-color var(--ig-speed) var(--ig-ease);
 }
 .ig-att-x:hover { background: color-mix(in srgb, #000 80%, transparent); }
@@ -1095,7 +1091,7 @@ body {
   padding: 4px;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-card);
-  background: var(--ig-paper);
+  background: var(--pk-glass-popover);
   box-shadow: var(--ig-shadow-3);
   z-index: 30;
 }
@@ -1184,9 +1180,10 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 24px;
-  background: color-mix(in srgb, var(--ig-paper) 92%, transparent);
-  backdrop-filter: blur(8px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 10px clamp(12px, 2vw, 20px);
+  background: var(--pk-glass-popover);
   border-bottom: 1px solid var(--ig-line);
 }
 .ig-lib-count {
@@ -1195,7 +1192,7 @@ body {
   font-variant-numeric: tabular-nums;
   margin-left: auto;
 }
-.ig-lib-inner { flex: none; padding: 16px 24px 40px; }
+.ig-lib-inner { flex: none; padding: 16px clamp(12px, 2vw, 20px) 24px; }
 .ig-lib-inner:has(> .pk-empty-state) { display: flex; flex: 1 0 auto; flex-direction: column; padding-block: 0; }
 .ig-lib-group {
   position: sticky;
@@ -1320,7 +1317,6 @@ body {
   background: color-mix(in srgb, #000 32%, transparent);
   color: #fff;
   cursor: pointer;
-  backdrop-filter: blur(4px);
   opacity: 0;
   transition: opacity var(--ig-speed) var(--ig-ease), background-color var(--ig-speed) var(--ig-ease);
 }
@@ -1344,7 +1340,7 @@ body {
   padding: 7px 8px 7px 14px;
   border: 1px solid var(--ig-line);
   border-radius: 999px;
-  background: var(--ig-paper);
+  background: var(--pk-glass-popover);
   box-shadow: var(--ig-shadow-3);
   z-index: 6;
   font-size: 12.5px;
@@ -1362,7 +1358,7 @@ body {
   min-width: 0;
   height: min(552px, 100dvh - clamp(24px, 8dvh, 48px));
   min-height: 0;
-  background: var(--ig-paper);
+  background: var(--pk-glass-popover);
   color: var(--ig-text);
   padding: 0;
   overflow: hidden;
@@ -1387,7 +1383,7 @@ body:has(.ig-set-dialog) .pk-select-pop {
   gap: 1px;
   padding: 14px 10px;
   border-right: 1px solid var(--ig-line);
-  background: var(--ig-sunken);
+  background: var(--pk-glass-inset);
 }
 .ig-set-nav-title {
   padding: 0 8px 10px;
@@ -1493,7 +1489,7 @@ body:has(.ig-set-dialog) .pk-select-pop {
   padding: 10px 12px;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-card);
-  background: var(--ig-paper);
+  background: var(--pk-glass-inset);
   transition: border-color var(--ig-speed) var(--ig-ease);
 }
 .ig-prov-row[data-default] { border-color: color-mix(in srgb, var(--ig-accent) 40%, var(--ig-line)); }
@@ -1695,7 +1691,7 @@ body:has(.ig-set-dialog) .pk-select-pop {
   padding: 4px;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-card);
-  background: var(--ig-paper);
+  background: var(--pk-glass-popover);
   box-shadow: var(--ig-shadow-3);
 }
 .ig-combo-row {
@@ -1865,7 +1861,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  backdrop-filter: blur(8px);
   transition: background-color var(--ig-speed) var(--ig-ease);
 }
 .ig-lb-btn:hover:not(:disabled) { background: color-mix(in srgb, #fff 24%, transparent); }
@@ -1886,7 +1881,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
   background: color-mix(in srgb, #fff 12%, transparent);
   color: #fff;
   cursor: pointer;
-  backdrop-filter: blur(8px);
   transition: background-color var(--ig-speed) var(--ig-ease);
 }
 .ig-lightbox-nav:hover:not(:disabled) { background: color-mix(in srgb, #fff 26%, transparent); }
@@ -1908,7 +1902,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
   background: color-mix(in srgb, #fff 12%, transparent);
   color: #fff;
   cursor: pointer;
-  backdrop-filter: blur(8px);
 }
 .ig-lightbox-close:hover { background: color-mix(in srgb, #fff 26%, transparent); }
 .ig-lightbox-count {
@@ -1923,7 +1916,6 @@ body:has(.ig-set-dialog) .pk-select-pop {
   font-family: var(--ig-mono);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  backdrop-filter: blur(6px);
 }
 
 /* ============================================================
@@ -1937,7 +1929,7 @@ body:has(.ig-set-dialog) .pk-select-pop {
   .ig-composer { padding: 8px 16px 14px; }
   .ig-library-head, .ig-lib-inner { padding-left: 16px; padding-right: 16px; }
   .ig-user-bubble { max-width: 88%; }
-  .pk-dialog-content.ig-set-dialog { width: calc(100vw - 24px); }
+  .pk-dialog-content.ig-set-dialog { width: calc(100vw - 24px); background: var(--pk-glass-popover); }
 }
 /* 宽度或高度不足时，五个分区同排显示；标签可折行，不需要横向滚动才能看全。 */
 @media (max-width: 860px), (max-height: 360px) {
@@ -1989,7 +1981,9 @@ body:has(.ig-set-dialog) .pk-select-pop {
     inset: 0 auto 0 0;
     z-index: 40;
     width: min(290px, 84vw);
-    box-shadow: var(--ig-shadow-3);
+    background: var(--pk-glass-popover);
+    backdrop-filter: var(--pk-glass-blur);
+    box-shadow: var(--pk-glass-shadow);
     transform: translateX(-100%);
     visibility: hidden;
     transition: transform var(--ig-speed) var(--ig-ease), visibility var(--ig-speed);
@@ -2043,6 +2037,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   min-height: 0;
   height: 100%;
 }
+.ig-insp > .pk-empty-state { min-height: 0; overflow: auto; }
 /* 顶部工具条：标题与来源 / 筛选 / 搜索 / 计数 */
 .ig-insp-bar {
   flex: none;
@@ -2050,9 +2045,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--ig-line);
-  background: var(--ig-paper);
+  padding: 10px clamp(12px, 2vw, 20px);
 }
 .ig-insp-title {
   display: inline-flex;
@@ -2085,8 +2078,8 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   white-space: nowrap;
   cursor: pointer;
 }
-.ig-insp-chip:hover { color: var(--ig-text); }
-.ig-insp-chip[aria-pressed='true'] { background: var(--ig-paper); color: var(--ig-text); border-color: var(--ig-line); box-shadow: var(--ig-shadow-1); font-weight: 500; }
+.ig-insp-chip:hover { color: var(--ig-text); background: color-mix(in srgb, var(--ig-text) 6%, transparent); }
+.ig-insp-chip[aria-pressed='true'] { background: color-mix(in srgb, var(--ig-accent) 16%, transparent); color: var(--ig-text); font-weight: 600; }
 .ig-insp-search {
   display: inline-flex;
   align-items: center;
@@ -2098,7 +2091,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   padding: 0 8px;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-control);
-  background: var(--ig-paper-2);
+  background: var(--pk-glass-field);
   color: var(--ig-muted);
 }
 .ig-insp-search:focus-within { border-color: color-mix(in srgb, var(--ig-accent) 55%, var(--ig-line)); background: var(--ig-paper); }
@@ -2118,7 +2111,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 24px 24px;
+  padding: 16px clamp(12px, 2vw, 20px) 24px;
 }
 .ig-insp-columns { display: flex; align-items: flex-start; }
 .ig-insp-column { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
@@ -2127,7 +2120,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 16px 24px 24px;
+  padding: 16px clamp(12px, 2vw, 20px) 24px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 14px;
@@ -2139,7 +2132,7 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   min-width: 0;
   border: 1px solid var(--ig-line);
   border-radius: var(--ig-r-card);
-  background: var(--ig-paper);
+  background: var(--pk-glass-inset);
   box-shadow: var(--ig-shadow-1);
   overflow: hidden;
   cursor: pointer;
@@ -2187,7 +2180,6 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
   padding: 3px;
   border-radius: var(--ig-r-control);
   background: color-mix(in srgb, var(--ig-paper) 92%, transparent);
-  backdrop-filter: blur(6px);
   box-shadow: var(--ig-shadow-1);
   opacity: 0;
   pointer-events: none;
@@ -2219,8 +2211,8 @@ html[data-mode='quick'] .ig-welcome-list { display: none; }
 /* 窄窗：工具条换行、瀑布流收窄内边距（列数由 useMasonry 按容器宽度自算） */
 @media (max-width: 860px) {
   .ig-insp-bar { padding: 8px 16px; }
-  .ig-insp-masonry { padding: 12px 16px 20px; }
-  .ig-insp-search { max-width: none; }
+  .ig-insp-masonry, .ig-insp-skeleton { padding: 12px 16px 20px; }
+  .ig-insp-search { max-width: none; background: var(--pk-glass-field); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ig-insp-card, .ig-insp-card-acts { transition: none; }

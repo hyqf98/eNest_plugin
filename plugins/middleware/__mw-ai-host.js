@@ -758,7 +758,7 @@
     onThemeChange(callback) { return on('theme.change', callback) }
   }
 
-  // 中间件的 applyTheme() 读 theme.getTokens()；plugin-kit 的 useAppearanceLayout 读 theme.getAppearance() + onAppearanceChange()
+  // 工作台由 plugin-kit 读取外观并订阅宿主变化。
   const tokens = {
     '--accent': '#455C9B', '--accent-contrast': '#ffffff', '--surface': '#ffffff', '--text': '#1d1d1f', '--text-2': '#515154', '--text-3': '#8e8e93',
     '--bg': '#eef4fb', '--border': 'rgba(29,29,31,0.12)'

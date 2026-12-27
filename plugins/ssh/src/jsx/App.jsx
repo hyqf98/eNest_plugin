@@ -60,13 +60,10 @@ function AppSkeleton() {
 
         {/* 中央 */}
         <main className="main">
-          <div className="topbar">
-            <div className="top-status" id="top-status">
-              <span className="status-dot" id="top-dot"></span>
-              <span className="top-name" id="top-name">SSH</span>
-              <span className="top-sub" id="top-sub"></span>
-            </div>
-            <div className="spacer"></div>
+          <div className="topbar" id="top-status" hidden>
+            <span className="status-dot" id="top-dot"></span>
+            <span className="top-name" id="top-name"></span>
+            <span className="top-sub" id="top-sub"></span>
           </div>
 
           <div className="session-tabs" id="session-tabs"></div>

@@ -10,13 +10,10 @@ import '@enest/plugin-kit/workbench.css'
 import '@enest/workbench-market/settings-directory.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'database', family: 'workbench', scope: '#root',
   regions: { navigation: '.ide-rail,.side', toolbar: '.ide-tabbar,.ide-tool-head', main: '.mid-col,.ide-bottom', auxiliary: '.right-panel' }
 })
-// 数据库插件的玻璃层是自包含的 redesign.css，只需要锁住外观属性
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'

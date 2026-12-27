@@ -62,7 +62,7 @@
 | [<img src="plugins/translate/public/assets/market/icon.svg" width="20" alt=""> **翻译**](plugins/translate) ✅ | 多引擎翻译、对照即时翻译、语言快捷切换、历史与双语导出 |
 | [<img src="plugins/unit-convert/public/assets/market/icon.svg" width="20" alt=""> **单位与汇率**](plugins/unit-convert) ✅ | 12 类单位 + 汇率同屏联动换算，公式展示与常用单位置顶 |
 
-### 🛠 开发（18）
+### 🛠 开发（19）
 
 | 插件 | 简介 |
 | --- | --- |
@@ -78,6 +78,7 @@
 | [<img src="plugins/hosts-manager/public/assets/market/icon.svg" width="20" alt=""> **Hosts 管理**](plugins/hosts-manager) ✅ | 多套 hosts 环境一键切换、公共内容、直接编辑系统 hosts，macOS / Windows / Linux |
 | [<img src="plugins/hash/public/assets/market/icon.svg" width="20" alt=""> **哈希与加密**](plugins/hash) ✅ | 多算法同屏哈希、文件哈希、HMAC、AES-GCM / RSA 加解密签名 |
 | [<img src="plugins/json-tools/public/assets/market/icon.svg" width="20" alt=""> **JSON 工具**](plugins/json-tools) ✅ | 无损数字格式化、路径查询、TS 类型生成、树浏览与差异比较 |
+| [<img src="plugins/jvm/public/assets/market/icon.svg" width="20" alt=""> **JVM 洞察**](plugins/jvm) | 本机、远程服务器和 Docker 的 Java 性能分析，支持堆转储、线程栈、飞行记录与启动参数解析 |
 | [<img src="plugins/middleware/public/assets/market/icon.svg" width="20" alt=""> **中间件控制台**](plugins/middleware) ✅ | Kafka / RabbitMQ / MQTT / RocketMQ 统一控制台与消息溯源 |
 | [<img src="plugins/net-kit/public/assets/market/icon.svg" width="20" alt=""> **网络调试台**](plugins/net-kit) ✅ | HTTP / TCP / WebSocket 调试：流式响应、hex 字节流、断言、curl 导入 |
 | [<img src="plugins/regex/public/assets/market/icon.svg" width="20" alt=""> **正则工作台**](plugins/regex) ✅ | 正则实时高亮、捕获分组、替换预览、片段库与元字符速查 |
@@ -123,6 +124,8 @@
 ## 🚀 快速开始
 
 **前置**：[Node.js ≥ 22.12](https://nodejs.org)、eNest 宿主（开发模式运行中）。
+
+构建 JVM 洞察或全部插件还需要 Java 11 或更高版本的开发工具，构建脚本调用 javac 和 jar 生成采集程序。
 
 ```bash
 git clone https://github.com/hyqf98/eNest_plugin.git

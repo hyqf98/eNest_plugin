@@ -10,13 +10,13 @@
 .app .results .grid-viewport::-webkit-scrollbar-corner { background: var(--surface-2); }
 .app .results .grid-viewport::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-3) 48%, var(--surface-2)); border: 2px solid var(--surface-2); border-radius: 6px; }
 .app .results .grid-viewport::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
-.app .results .tr { --rg-row-bg: var(--wb-panel); background: var(--rg-row-bg); border-bottom-color: var(--rg-line); font-variant-numeric: tabular-nums; }
+.app .results .tr { --rg-row-bg: var(--db-content-bg); background: var(--rg-row-bg); border-bottom-color: var(--rg-line); font-variant-numeric: tabular-nums; }
 .app .results .tr.row-alt { --rg-row-bg: color-mix(in srgb, var(--surface-2) 35%, var(--surface)); }
 .app .results .tr.row-dirty { --rg-row-bg: color-mix(in srgb, var(--warn) 5%, var(--surface)); }
 .app .results .tr.row-inserted { --rg-row-bg: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
 .app .results .tr.row-deleted, .app .results .tr.row-failed { --rg-row-bg: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
-.app .results .grid-canvas > .tr:not(.selected, .row-dirty, .row-inserted, .row-deleted, .row-failed):hover { --rg-row-bg: color-mix(in srgb, var(--text) 5%, var(--wb-panel)); }
-.app .results .grid-canvas > .tr.selected { --rg-row-bg: color-mix(in srgb, var(--wb-ring) 15%, var(--wb-panel)); }
+.app .results .grid-canvas > .tr:not(.selected, .row-dirty, .row-inserted, .row-deleted, .row-failed):hover { --rg-row-bg: color-mix(in srgb, var(--text) 5%, var(--db-content-bg)); }
+.app .results .grid-canvas > .tr.selected { --rg-row-bg: color-mix(in srgb, var(--wb-ring) 15%, var(--db-content-bg)); }
 .app .results :is(.th, .td) { min-width: 0; padding: 0 calc(var(--db-type-unit) * .8462); border-right-color: var(--rg-line); line-height: 1.35; }
 .app .results .td { gap: 5px; }
 .app .results .td.dirty-cell { background: color-mix(in srgb, var(--warn) 12%, var(--rg-row-bg)); border-radius: 0; }

@@ -8,8 +8,9 @@
   bottom: 10px;
   border: 1px solid var(--ssh-glass-border);
   border-radius: var(--ssh-radius);
-  background: var(--ssh-glass-1);
-  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--ssh-overlay-shadow);
   transition: transform var(--wb-feedback), visibility var(--wb-feedback);
 }
 /* 「历史 / 常用」两段切换：iOS 式分段控件（容器圆角 8，按钮圆角 6 = 容器减 2）。
@@ -70,7 +71,7 @@
 }
 .app[data-workbench] .hist-item:hover,
 .app[data-workbench] .snip-item:hover {
-  background: var(--ssh-hover-tint);
+  background: var(--ssh-row-hover);
   border-color: var(--ssh-line);
 }
 .app[data-workbench] .drawer-scrim { top: 0; background: rgb(20 35 55 / 10%); }

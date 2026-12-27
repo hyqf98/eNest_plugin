@@ -1,28 +1,25 @@
 /*
  * almanac.css — 万年历玻璃层分片。
- * 黄历卡与小组件：卡内滚动、宜忌、信息表、十二时辰、今日卡。
+ * 黄历与小组件的滚动、宜忌、信息表、十二时辰和今日信息。
  */
 
-/* ── 右列：小组件 + 黄历，各自一张卡 ──────────────────────── */
+/* ── 右列：小组件与黄历 ──────────────────────── */
 
-html[data-appearance-layout="glass"] .cal-side {
+html[data-pk-glass] .cal-side {
   gap: var(--glass-frame-gap);
   min-height: 0;
   padding: 0;
 }
 
-html[data-appearance-layout="glass"] .almanac {
-  gap: var(--glass-space-4);
-  padding: var(--glass-space-4);
-  padding-right: var(--glass-space-3);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+html[data-pk-glass] .almanac {
+  gap: var(--glass-space-3);
+  padding: var(--glass-space-2) var(--glass-space-3);
+  background: var(--pk-glass-panel);
+  overflow: hidden;
+  position: relative;
 }
 
-/* 卡片本身不滚，内部 .al-scroll 滚动；卡片只负责材质与圆角。 */
-html[data-appearance-layout="glass"] .almanac { overflow: hidden; position: relative; }
-
-html[data-appearance-layout="glass"] .al-scroll {
+html[data-pk-glass] .al-scroll {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -36,57 +33,56 @@ html[data-appearance-layout="glass"] .al-scroll {
   scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
 }
 
-html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar { width: 6px; }
-html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar-track { background: transparent; }
-html[data-appearance-layout="glass"] .al-scroll::-webkit-scrollbar-thumb {
+html[data-pk-glass] .al-scroll::-webkit-scrollbar { width: 6px; }
+html[data-pk-glass] .al-scroll::-webkit-scrollbar-track { background: transparent; }
+html[data-pk-glass] .al-scroll::-webkit-scrollbar-thumb {
   border-radius: var(--glass-radius-pill);
   background: color-mix(in srgb, var(--text) 20%, transparent);
 }
 
 /* 底部渐隐：只在还有内容没露出来时显示，滚到底自动消失。 */
-html[data-appearance-layout="glass"] .almanac::after {
+html[data-pk-glass] .almanac::after {
   content: "";
   position: absolute;
   inset: auto var(--glass-space-3) 0;
   height: 40px;
   border-radius: 0 0 var(--glass-radius) var(--glass-radius);
-  /* 渐隐要盖到卡片底色的浓度，否则半透明卡片下面透出的环境光会把它冲淡。 */
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface) 96%, transparent) 62%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms ease;
 }
 
-html[data-appearance-layout="glass"] .almanac[data-more]:not([data-at-end])::after { opacity: 1; }
+html[data-pk-glass] .almanac[data-more]:not([data-at-end])::after { opacity: 1; }
 
-/* 黄历卡内的分区：二级表面，和卡同心（22 - 16 = 6）。 */
-html[data-appearance-layout="glass"] .al-yiji { gap: var(--glass-space-2); }
+/* 宜忌用标签和淡色底区分。 */
+html[data-pk-glass] .al-yiji { gap: var(--glass-space-2); }
 
-html[data-appearance-layout="glass"] .yiji {
+html[data-pk-glass] .yiji {
   grid-template-columns: 24px minmax(0, 1fr);
   gap: var(--glass-space-2);
   padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-line);
+  border: 0;
   border-radius: var(--glass-radius-2xs);
   background: color-mix(in srgb, var(--gold) 4%, transparent);
 }
 
-html[data-appearance-layout="glass"] .yiji-label {
+html[data-pk-glass] .yiji-label {
   width: 24px;
   height: 24px;
   border-radius: var(--glass-radius-2xs);
   font-size: var(--glass-text-md);
   font-weight: var(--glass-weight-bold);
-  color: #fff6de;
+  color: var(--accent-contrast);
   background: var(--seal);
 }
 
-html[data-appearance-layout="glass"] :is(.yiji-avoid .yiji-label, .sc-line-avoid > span, .dhc-tag-ji) { background: #64504c; }
-html[data-appearance-layout="glass"] :is(.sc-line:not(.sc-line-avoid) > span, .dhc-tag-yi) { background: var(--seal); }
-html[data-appearance-layout="glass"] .yiji-list { gap: 2px var(--glass-space-2); font-size: var(--glass-text-sm); line-height: 1.75; }
+html[data-pk-glass] :is(.yiji-avoid .yiji-label, .sc-line-avoid > span, .dhc-tag-ji) { background: var(--text-2); color: var(--surface); }
+html[data-pk-glass] :is(.sc-line:not(.sc-line-avoid) > span, .dhc-tag-yi) { background: var(--seal); color: var(--accent-contrast); }
+html[data-pk-glass] .yiji-list { gap: 2px var(--glass-space-2); font-size: var(--glass-text-sm); line-height: 1.75; }
 
 /* 信息表：标签列和值列对齐，用细线分隔而不是虚线。 */
-html[data-appearance-layout="glass"] .al-row {
+html[data-pk-glass] .al-row {
   grid-template-columns: 44px minmax(0, 1fr);
   gap: var(--glass-space-2);
   padding: var(--glass-space-1) 0;
@@ -94,12 +90,12 @@ html[data-appearance-layout="glass"] .al-row {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .al-label { color: var(--text-3); }
-html[data-appearance-layout="glass"] .al-value { font-size: var(--glass-text-base); line-height: 1.6; }
-html[data-appearance-layout="glass"] .al-row-pengzu .al-value { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .al-label { color: var(--text-3); }
+html[data-pk-glass] .al-value { font-size: var(--glass-text-base); line-height: 1.6; }
+html[data-pk-glass] .al-row-pengzu .al-value { color: var(--glass-accent-ink); font-weight: var(--glass-weight-semibold); }
 
 /* 十二时辰：4 列迷你格，当前时辰用强调底。 */
-html[data-appearance-layout="glass"] .al-sub {
+html[data-pk-glass] .al-sub {
   margin-bottom: var(--glass-space-2);
   color: var(--text-3);
   font-size: var(--glass-text-xs);
@@ -107,51 +103,51 @@ html[data-appearance-layout="glass"] .al-sub {
   letter-spacing: 0.08em;
 }
 
-html[data-appearance-layout="glass"] .sc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--glass-space-1); }
+html[data-pk-glass] .sc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--glass-space-1); }
 
-html[data-appearance-layout="glass"] .sc {
+html[data-pk-glass] .sc {
   padding: var(--glass-space-1) 0;
-  border: 1px solid var(--glass-line);
+  border: 1px solid transparent;
   border-radius: var(--glass-radius-3xs);
-  background: color-mix(in srgb, var(--surface) 40%, transparent);
+  background: var(--pk-action-bg);
   transition: background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .sc:hover { background: color-mix(in srgb, var(--surface) 62%, transparent); }
-html[data-appearance-layout="glass"] .sc:active:not(:disabled) { transform: scale(0.95); }
-html[data-appearance-layout="glass"] .sc-now {
+html[data-pk-glass] .sc:hover { background: var(--pk-action-hover); }
+html[data-pk-glass] .sc:active:not(:disabled) { transform: scale(0.95); }
+html[data-pk-glass] .sc-now {
   border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   background: var(--glass-row-selected);
 }
-html[data-appearance-layout="glass"] .sc-open { background: color-mix(in srgb, var(--surface) 66%, transparent); }
+html[data-pk-glass] .sc-open { background: var(--glass-row-selected); }
 
-html[data-appearance-layout="glass"] .sc-god { font-size: var(--glass-text-base); font-weight: var(--glass-weight-bold); }
-html[data-appearance-layout="glass"] .sc-name { font-size: var(--glass-text-xs); color: var(--text-3); }
-html[data-appearance-layout="glass"] .sc-luck { font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); color: var(--text-2); }
-html[data-appearance-layout="glass"] .sc-lucky .sc-luck { color: var(--ok); }
-html[data-appearance-layout="glass"] .sc:not(.sc-lucky) .sc-luck { color: var(--danger); }
+html[data-pk-glass] .sc-god { font-size: var(--glass-text-base); font-weight: var(--glass-weight-bold); }
+html[data-pk-glass] .sc-name { font-size: var(--glass-text-xs); color: var(--text-3); }
+html[data-pk-glass] .sc-luck { font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); color: var(--text-2); }
+html[data-pk-glass] .sc-lucky .sc-luck { color: var(--ok); }
+html[data-pk-glass] .sc:not(.sc-lucky) .sc-luck { color: var(--danger); }
 
-html[data-appearance-layout="glass"] .sc-detail {
+html[data-pk-glass] .sc-detail {
   padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-line);
+  border: 0;
   border-radius: var(--glass-radius-2xs);
   background: color-mix(in srgb, var(--surface) 52%, transparent);
 }
 
-html[data-appearance-layout="glass"] .sc-detail-head { gap: var(--glass-space-1) var(--glass-space-2); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .sc-detail-head strong { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .sc-range,
-html[data-appearance-layout="glass"] .sc-gz { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .sc-detail-head { gap: var(--glass-space-1) var(--glass-space-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .sc-detail-head strong { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .sc-range,
+html[data-pk-glass] .sc-gz { color: var(--text-2); font-size: var(--glass-text-sm); }
 
-html[data-appearance-layout="glass"] .sc-badge {
+html[data-pk-glass] .sc-badge {
   padding: 1px var(--glass-space-2);
   border-radius: var(--glass-radius-pill);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] .sc-line { gap: 2px; font-size: var(--glass-text-sm); line-height: 1.7; }
-html[data-appearance-layout="glass"] .sc-line > span {
+html[data-pk-glass] .sc-line { gap: 2px; font-size: var(--glass-text-sm); line-height: 1.7; }
+html[data-pk-glass] .sc-line > span {
   width: 18px;
   height: 18px;
   margin-right: var(--glass-space-2);
@@ -162,12 +158,12 @@ html[data-appearance-layout="glass"] .sc-line > span {
 
 /* ── 黄历卡顶部的大号日期 ─────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .al-head {
+html[data-pk-glass] .al-head {
   gap: var(--glass-space-2);
   padding-bottom: var(--glass-space-3);
   border-bottom: 1px solid var(--glass-line);
 }
-html[data-appearance-layout="glass"] .al-big::after {
+html[data-pk-glass] .al-big::after {
   content: "黄历";
   margin-left: auto;
   color: var(--gold);
@@ -177,9 +173,9 @@ html[data-appearance-layout="glass"] .al-big::after {
   letter-spacing: .1em;
   font: bold var(--glass-text-base)/1.2 var(--serif);
 }
-html[data-appearance-layout="glass"] .al-big { gap: var(--glass-space-3); }
+html[data-pk-glass] .al-big { gap: var(--glass-space-3); }
 
-html[data-appearance-layout="glass"] .al-day {
+html[data-pk-glass] .al-day {
   color: var(--accent);
   font-family: var(--serif);
   font-size: 38px;
@@ -187,27 +183,27 @@ html[data-appearance-layout="glass"] .al-day {
   letter-spacing: -0.02em;
 }
 
-html[data-appearance-layout="glass"] .al-weekday { color: var(--text); font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .al-full { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .al-weekday { color: var(--text); font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .al-full { color: var(--text-2); font-size: var(--glass-text-sm); }
 
-html[data-appearance-layout="glass"] .al-lunar-date {
+html[data-pk-glass] .al-lunar-date {
   color: var(--text);
   font-family: var(--serif);
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-bold);
 }
 
-html[data-appearance-layout="glass"] .al-leap { color: var(--glass-accent-ink); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .al-zodiac { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .al-leap { color: var(--glass-accent-ink); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .al-zodiac { color: var(--text-2); font-size: var(--glass-text-sm); }
 
 /* 节日 chip：描边胶囊，底色只做提示，不整块铺色。 */
-html[data-appearance-layout="glass"] .al-chips { gap: var(--glass-space-1); }
+html[data-pk-glass] .al-chips { gap: var(--glass-space-1); }
 
-html[data-appearance-layout="glass"] .chip {
+html[data-pk-glass] .chip {
   gap: 3px;
   min-height: 22px;
   padding: 1px var(--glass-space-2);
-  border: 1px solid color-mix(in srgb, var(--chip-ink) 26%, transparent);
+  border: 1px solid transparent;
   border-radius: var(--glass-radius-pill);
   background: color-mix(in srgb, var(--chip-ink) 8%, transparent);
   color: var(--chip-ink);
@@ -216,30 +212,31 @@ html[data-appearance-layout="glass"] .chip {
   transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .chip-rest { --chip-ink: var(--ok); }
-html[data-appearance-layout="glass"] .chip-work { --chip-ink: var(--danger); }
-html[data-appearance-layout="glass"] .chip-lunar { --chip-ink: var(--accent); }
-html[data-appearance-layout="glass"] .chip-term { --chip-ink: var(--gold); }
-html[data-appearance-layout="glass"] :is(.chip-solar, .chip-international) { --chip-ink: var(--text-2); }
+html[data-pk-glass] .chip-rest { --chip-ink: var(--ok); }
+html[data-pk-glass] .chip-work { --chip-ink: var(--danger); }
+html[data-pk-glass] .chip-lunar { --chip-ink: var(--accent); }
+html[data-pk-glass] .chip-term { --chip-ink: var(--gold); }
+html[data-pk-glass] :is(.chip-solar, .chip-international) { --chip-ink: var(--text-2); }
 
-html[data-appearance-layout="glass"] button.chip:hover { background: color-mix(in srgb, var(--chip-ink) 14%, transparent); }
-html[data-appearance-layout="glass"] button.chip:active:not(:disabled) { transform: scale(0.96); }
+html[data-pk-glass] button.chip:hover { background: color-mix(in srgb, var(--chip-ink) 14%, transparent); }
+html[data-pk-glass] button.chip:active:not(:disabled) { transform: scale(0.96); }
 
 /* ── 小组件卡（今日 / 倒计时 / 迷你月历） ──────────────────── */
 
-html[data-appearance-layout="glass"] .widget {
+html[data-pk-glass] .widget {
   flex: none;
-  padding: 14px 16px;
-  border: 1px solid var(--glass-line-strong);
+  padding: 12px;
+  border: 0;
   border-radius: var(--glass-radius-lg);
-  background:
-    radial-gradient(ellipse at 90% 0, light-dark(#f8be4f35, #e066332b), transparent 68%),
-    linear-gradient(124deg, light-dark(#ffebe0, #452220), var(--paper));
-  box-shadow: var(--glass-shadow);
+  background: var(--pk-glass-panel);
+}
+html[data-pk-glass] .widget:has(.widget-body > .pk-empty-state) {
+  padding: 0;
+  background: transparent;
 }
 
 /* 今日信息与梅枝分列。天气紧跟卡片内容，避免温度遮住节日或迷你月历的周六列。 */
-html[data-appearance-layout="glass"] .widget[data-style="today"]::after {
+html[data-pk-glass] .widget[data-style="today"]::after {
   content: "";
   position: absolute;
   top: 0;
@@ -250,37 +247,36 @@ html[data-appearance-layout="glass"] .widget[data-style="today"]::after {
   border-top-right-radius: inherit;
   pointer-events: none;
 }
-html[data-appearance-layout="glass"] .widget-weather {
+html[data-pk-glass] .widget-weather {
   position: static;
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid var(--glass-line);
   display: flex;
 }
-html[data-appearance-layout="glass"] .wg-today { margin-bottom: 4px; }
-html[data-appearance-layout="glass"] .wg-day {
+html[data-pk-glass] .wg-today { margin-bottom: 4px; }
+html[data-pk-glass] .wg-day {
   color: var(--accent);
   font-size: 44px;
   letter-spacing: -.04em;
   font-weight: var(--glass-weight-bold);
 }
-html[data-appearance-layout="glass"] .wg-weekday { color: var(--text-2); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .wg-lunar { color: var(--text); font-size: 17px; font-weight: var(--glass-weight-bold); }
-html[data-appearance-layout="glass"] .wg-meta { color: var(--text-2); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .wg-cd-label { color: var(--gold); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .wg-cd-main strong { color: var(--text); font-size: var(--glass-text-lg); }
-html[data-appearance-layout="glass"] .wg-cd-days { white-space: nowrap; color: var(--accent); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .wg-cd-after { color: var(--text-2); border-top-color: var(--glass-line); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .wg-empty { color: var(--text-2); font-size: var(--glass-text-base); }
-html[data-appearance-layout="glass"] .wg-mini-title {
+html[data-pk-glass] .wg-weekday { color: var(--text-2); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .wg-lunar { color: var(--text); font-size: 17px; font-weight: var(--glass-weight-bold); }
+html[data-pk-glass] .wg-meta { color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .wg-cd-label { color: var(--gold); font-size: var(--glass-text-xs); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .wg-cd-main strong { color: var(--text); font-size: var(--glass-text-lg); }
+html[data-pk-glass] .wg-cd-days { white-space: nowrap; color: var(--accent); font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .wg-cd-after { color: var(--text-2); border-top-color: var(--glass-line); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .wg-mini-title {
   padding-bottom: 6px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--glass-line);
   color: var(--accent);
   font: bold var(--glass-text-md)/1.2 var(--serif);
 }
-html[data-appearance-layout="glass"] .wg-mini-head span { color: var(--text-3); font-size: var(--glass-text-xs); }
-html[data-appearance-layout="glass"] .wg-mini-cell { color: var(--text); font-size: var(--glass-text-xs); line-height: 1.8; }
-html[data-appearance-layout="glass"] .wg-mini-out { color: var(--text-3); opacity: 0.5; }
-html[data-appearance-layout="glass"] .wg-mini-rest { color: var(--ok); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .wg-mini-today { width: 1.8em; height: 1.8em; color: #fff5db; background: var(--seal); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .wg-mini-head span { color: var(--text-3); font-size: var(--glass-text-xs); }
+html[data-pk-glass] .wg-mini-cell { color: var(--text); font-size: var(--glass-text-xs); line-height: 1.8; }
+html[data-pk-glass] .wg-mini-out { color: var(--text-3); opacity: 0.5; }
+html[data-pk-glass] .wg-mini-rest { color: var(--ok); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .wg-mini-today { width: 1.8em; height: 1.8em; color: var(--accent-contrast); background: var(--seal); font-weight: var(--glass-weight-semibold); }

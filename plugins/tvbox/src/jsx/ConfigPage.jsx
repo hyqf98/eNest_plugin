@@ -84,10 +84,10 @@ export function ConfigPage({ onConfigChanged }) {
       {notice ? <div className="tb-error">{notice}</div> : null}
 
       {adding ? (
-        <div className="tb-config-import glass-surface-2">
+        <div className="tb-config-import">
           <input className="pk-input tb-flat-input" aria-label="数据源配置地址" placeholder="配置地址 https://…/tvbox.json" value={url} onChange={e => setUrl(e.target.value)} />
           <input className="pk-input tb-flat-input" aria-label="数据源名称" placeholder="名称（可选）" value={name} onChange={e => setName(e.target.value)} />
-          <button className="pk-btn" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? '导入中…' : '导入'}</button>
+          <button className="pk-btn pk-btn-primary" disabled={busy || !url.trim()} onClick={addConfig}>{busy ? '导入中…' : '导入'}</button>
         </div>
       ) : null}
 
@@ -199,7 +199,7 @@ export function ListPage({ mode, onOpenVod, onPlayResume }) {
           {!list.length ? <Empty title={mode === 'history' ? '暂无观看记录' : '暂无收藏'}
             hint={mode === 'history' ? '开始播放后，观看进度会自动保存。' : '在影片详情页点击收藏，即可添加。'} /> : null}
         </>
-      ) : <div className="tb-page-loading"><span className="tb-loading-ring" aria-hidden="true" />加载中…</div>}
+      ) : <div className="tb-page-loading pk-empty-state" role="status"><span className="tb-loading-ring" aria-hidden="true" />加载中…</div>}
     </div>
   )
 }

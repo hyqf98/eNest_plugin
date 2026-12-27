@@ -1,6 +1,6 @@
 /**
  * 我的游戏：收藏与已安装条目，分「已安装 / 未安装」两个分区，行卡片铺满宽度。
- * 标签页按栏目与类型过滤；支持添加本地游戏（选 exe + 可选封面）。
+ * 下拉框按栏目与类型过滤；支持添加本地游戏（选 exe + 可选封面）。
  */
 
 import { useMemo, useState } from 'react'
@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ItemKind, ManagedEntry, Section, Task } from '../../shared/contracts'
 import { ACTIVE_STATES } from '../../shared/contracts'
-import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input } from '../../ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Select } from '../../ui'
 import { ConfirmDialog } from '../../components/ext'
 import { Cover, Empty, Progress, StatusBadge } from '../../components/base'
 import { Glyph } from '../../components/Glyph'
@@ -18,15 +18,15 @@ import { useApp } from '../../js/state'
 import * as api from '../../js/api'
 import { taskPercent } from '../../js/taskLabels'
 
-type MyTab = 'all' | 'pc' | 'console' | 'software' | 'trainer' | 'mod'
+type GameFilter = 'all' | 'pc' | 'console' | 'software' | 'trainer' | 'mod'
 
-const TABS: Array<{ id: MyTab; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'pc', label: 'PC 游戏' },
-  { id: 'console', label: 'Switch' },
-  { id: 'software', label: '软件' },
-  { id: 'trainer', label: '修改器' },
-  { id: 'mod', label: 'MOD' },
+const filters: Array<{ value: GameFilter; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'pc', label: 'PC 游戏' },
+  { value: 'console', label: '主机游戏' },
+  { value: 'software', label: '软件' },
+  { value: 'trainer', label: '修改器' },
+  { value: 'mod', label: 'MOD' },
 ]
 
 const KIND_LABELS: Record<ItemKind, string> = {
@@ -40,7 +40,7 @@ const KIND_LABELS: Record<ItemKind, string> = {
 export function MyGamesView() {
   const app = useApp()
   const { entries, taskList } = app
-  const [tab, setTab] = useState<MyTab>('all')
+  const [filter, setFilter] = useState<GameFilter>('all')
   const [busyId, setBusyId] = useState('')
   const [uninstallTarget, setUninstallTarget] = useState<ManagedEntry | null>(null)
   const [uninstallBusy, setUninstallBusy] = useState(false)
@@ -55,12 +55,12 @@ export function MyGamesView() {
   }, [taskList])
 
   const filtered = useMemo(() => entries.filter(entry => {
-    if (tab === 'all') return true
-    if (tab === 'software') return entry.item.kind === 'software'
-    if (tab === 'trainer') return entry.item.kind === 'trainer'
-    if (tab === 'mod') return entry.item.kind === 'mod'
-    return entry.item.section === (tab as Section)
-  }), [entries, tab])
+    if (filter === 'all') return true
+    if (filter === 'software') return entry.item.kind === 'software'
+    if (filter === 'trainer') return entry.item.kind === 'trainer'
+    if (filter === 'mod') return entry.item.kind === 'mod'
+    return entry.item.section === (filter as Section)
+  }), [entries, filter])
 
   const installed = filtered.filter(entry => entry.exePath || entry.item.installed)
   const notInstalled = filtered.filter(entry => !(entry.exePath || entry.item.installed))
@@ -110,26 +110,21 @@ export function MyGamesView() {
 
   return (
     <div className="gh-my">
-      <div className="gh-my-toolbar">
-        {/* 类型过滤用胶囊 chips，与页头的栏目 chips 同一套形状：它和导航是同一类"选一个看"的控件 */}
-        <div className="gh-chip-row gh-my-tabs" role="group" aria-label="我的游戏类型">
-          {TABS.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              className="gh-chip"
-              aria-pressed={tab === item.id}
-              onClick={() => setTab(item.id)}
-            >
-              {item.id === 'all' && entries.length ? `全部 ${entries.length}` : item.label}
-            </button>
-          ))}
+      {entries.length > 0 && (
+        <div className="gh-my-toolbar">
+          <h1 className="gh-heading">我的游戏</h1>
+          <Select
+            ariaLabel="我的游戏类型"
+            value={filter}
+            options={filters.map(item => item.value === 'all' ? { ...item, label: '全部 ' + entries.length } : item)}
+            onChange={value => setFilter(value as GameFilter)}
+          />
+          <Button variant="primary" className="gh-my-add" onClick={() => setAddOpen(true)}>
+            <Glyph icon={Plus} size={15} />
+            <span>添加本地游戏</span>
+          </Button>
         </div>
-        <Button size="sm" className="gh-my-add" onClick={() => setAddOpen(true)}>
-          <Glyph icon={Plus} size={13} />
-          <span>添加本地游戏</span>
-        </Button>
-      </div>
+      )}
 
       {filtered.length === 0 ? (
         entries.length === 0 ? (
@@ -137,10 +132,10 @@ export function MyGamesView() {
             className="gh-my-empty"
             icon={<Glyph icon={Heart} size={30} />}
             title="还没有收藏的游戏"
-            body="在游戏卡片上点爱心收藏，也可以把本地已装好的游戏加进来"
+            body="点击封面上的爱心收藏，也可以添加本地游戏。"
             action={(
               <div className="gh-my-empty-actions">
-                <Button variant="primary" onClick={() => app.setNav('pc')}>去发现找游戏</Button>
+                <Button variant="primary" onClick={() => app.setNav(app.lastDiscover)}>去发现</Button>
                 <Button onClick={() => setAddOpen(true)}><Glyph icon={Plus} size={13} /><span>添加本地游戏</span></Button>
               </div>
             )}
@@ -150,7 +145,7 @@ export function MyGamesView() {
             className="gh-my-empty"
             title="这个类型下还没有游戏"
             body="换一个类型看看"
-            action={<Button onClick={() => setTab('all')}>查看全部</Button>}
+            action={<Button onClick={() => setFilter('all')}>查看全部</Button>}
           />
         )
       ) : (

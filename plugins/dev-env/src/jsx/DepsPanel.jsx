@@ -75,7 +75,7 @@ export function DepsPanel({ selected, cap, search, say }) {
             将卸载 <span className="mono">{pending?.name}</span>{pending?.version ? `（${pending.version}）` : ''}。该操作立即生效，重新安装需重新下载。
           </DialogDescription>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setPending(null)}>取消</Button>
+            <Button onClick={() => setPending(null)}>取消</Button>
             <Button variant="danger" onClick={() => void confirmRemove()}>卸载</Button>
           </div>
         </DialogContent>

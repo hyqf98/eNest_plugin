@@ -1,25 +1,5 @@
-/* ============================================================
-   Codex 宠物市场 — 主题 token 走宿主注入（themeAware）。
-   下列 :root 只是壳外直开时的深色回退值：宿主注入的是 inline 自定义属性，
-   优先级高于本选择器，因此壳内始终以主题 token 为准。
-   注意不可写成 `--bg: var(--bg, …)`——自引用构成循环，整条声明会失效。
-   sprite 逐帧动画为核心机制：.sprite 背景 = spritesheet.webp，CSS 变量驱动 steps。
-   ============================================================ */
-
+/* 宠物动画使用精灵图的原始尺寸，界面配色沿用宿主主题。 */
 :root {
-  --bg: #0f1115;
-  --surface: #161a21;
-  --surface-2: #1d222b;
-  --surface-3: #242a35;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #e8ecf1;
-  --text-2: #a7b0bd;
-  --text-3: #6b7686;
-  --accent: #ff7a45;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --ok: #3dd68c;
-  --danger: #ff7a8e;
   --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
   --radius: 10px;
   --radius-lg: 14px;
@@ -32,7 +12,6 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
   color: var(--text);
   font: 13px/1.55 var(--font, -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif);
 }
@@ -54,7 +33,7 @@ html, body {
   align-items: center;
   gap: 10px;
   padding: 5px 14px; border-top: 1px solid var(--border);
-  color: var(--text-3); font-size: 11px; background: var(--surface);
+  color: var(--text-3); font-size: 11px;
   flex: none;
 }
 .cp-foot > #foot-status { justify-self: start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -69,8 +48,7 @@ html, body {
    720px 上限在宽窗口下够长，又不会横跨整个可视区。 */
 .cp-search { display: flex; gap: 6px; width: 100%; max-width: 720px; min-width: 0; }
 .cp-search input {
-  flex: 1; min-width: 0;
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+  flex: 1; min-width: 0; border: 1px solid var(--border); color: var(--text);
   border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none;
 }
 .cp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -86,7 +64,7 @@ html, body {
   padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 13px;
 }
 .cp-sort:hover { color: var(--text); }
-.cp-sort.is-active { background: var(--surface-3); color: var(--accent); font-weight: 600; }
+.cp-sort.is-active { color: var(--accent); font-weight: 600; }
 
 .cp-meta {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -132,26 +110,15 @@ html, body {
 }
 .cp-grid:has(> .pk-empty-state) { display: flex; flex: 1 0 auto; }
 .cp-card {
-  display: flex; flex-direction: column; gap: 8px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 10px; min-width: 0;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-.cp-card.is-hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: 0 10px 28px color-mix(in srgb, light-dark(var(--text), var(--bg)) 35%, transparent);
 }
 .cp-card-stage {
   position: relative;
   aspect-ratio: 192 / 208;
   border-radius: var(--radius);
   overflow: hidden;
-  background:
-    linear-gradient(45deg, var(--surface-2) 25%, transparent 25% 75%, var(--surface-2) 75%),
-    linear-gradient(45deg, var(--surface-2) 25%, transparent 25% 75%, var(--surface-2) 75%);
-  background-size: 16px 16px;
-  background-position: 0 0, 8px 8px;
 }
 .cp-card-poster {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -169,7 +136,6 @@ html, body {
   position: absolute; top: 6px; z-index: 2;
   font-size: 10px; padding: 1px 8px; border-radius: 999px;
   background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok);
-  backdrop-filter: blur(4px);
 }
 .cp-installed-mark { right: 6px; }
 .cp-legacy-mark { left: 6px; background: var(--surface-3); color: var(--text-3); }
@@ -245,8 +211,7 @@ html, body {
 
 /* ---------- 筛选对话框 ---------- */
 .cp-filters-dlg {
-  border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg); color: var(--text);
   padding: 0; max-width: 480px; width: min(480px, 92vw); max-height: calc(100dvh - 24px);
 }
 .cp-filters-dlg::backdrop { background: color-mix(in srgb, light-dark(var(--text), var(--bg)) 45%, transparent); }
@@ -284,10 +249,6 @@ html, body {
 .cp-stage-frame {
   width: 288px; height: 312px; overflow: hidden; flex: none;
   border-radius: var(--radius); border: 1px solid var(--border);
-  background:
-    linear-gradient(45deg, var(--surface-2) 25%, transparent 25% 75%, var(--surface-2) 75%),
-    linear-gradient(45deg, var(--surface-2) 25%, transparent 25% 75%, var(--surface-2) 75%);
-  background-size: 24px 24px; background-position: 0 0, 12px 12px;
   display: grid; place-items: center;
 }
 .cp-stage-frame .sprite { transform: scale(1.5); }

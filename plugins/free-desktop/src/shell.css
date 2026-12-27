@@ -1,48 +1,40 @@
 /* 自由桌面外壳：顶部标签 + 两个面板，桌面面板铺满剩余高度。 */
-:root {
-  --fd-line: var(--border, color-mix(in srgb, currentColor 18%, transparent));
-  --fd-sheet: var(--surface, Canvas);
-  --fd-accent: var(--accent, #306a58);
-  --fd-wash: var(--surface-2, color-mix(in srgb, currentColor 7%, var(--fd-sheet)));
-  color-scheme: light dark;
-  background: var(--bg, Canvas);
-}
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 #root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .fd-tabs {
-  flex: none; display: flex; gap: 4px; padding: 6px 10px;
-  /* 宿主配色就绪前，使用与系统画布配套的文字色。 */
+  flex: none; display: flex; gap: 4px; padding: 6px clamp(12px, 2vw, 20px);
+  background: var(--pk-glass-panel);
   color: var(--text, CanvasText);
-  border-bottom: 1px solid var(--fd-line); background: var(--fd-sheet);
 }
 .fd-tabs button {
   appearance: none; border: 1px solid transparent; background: transparent;
   font: inherit; cursor: pointer; padding: 7px 14px;
   border-radius: 9px; color: var(--text-2, color-mix(in srgb, currentColor 78%, transparent));
 }
-.fd-tabs button:hover { background: var(--fd-wash); }
+.fd-tabs button:hover { background: var(--pk-action-hover); }
 .fd-tabs button[aria-selected="true"] {
   color: var(--accent-contrast, #fff);
-  background: var(--fd-accent);
+  background: var(--accent);
   font-weight: 600;
 }
-.fd-tabs button:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: -2px; }
+.fd-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .fd-panel { flex: 1; min-height: 0; position: relative; }
 .fd-panel[hidden] { display: none; }
 .fd-panel[data-panel="desktop"] #desk { height: 100%; }
 .fd-panel[data-panel="canvas"] { overflow: auto; }
 
-/* 工作区使用柔和层次区分悬浮区域和桌面。用户选择的壁纸由表面优先绘制。 */
+/* 仅让默认桌面透出宿主背景，指定壁纸和小组件仍按桌面配置绘制。 */
 #root #desk {
-  --desk-default-wall: linear-gradient(156deg,
-    color-mix(in srgb, var(--desk-accent) 15%, var(--desk-surface)),
-    color-mix(in srgb, var(--desk-accent) 26%, var(--desk-surface)) 39%,
-    color-mix(in srgb, var(--desk-accent) 40%, var(--desk-surface)) 39.2%,
-    color-mix(in srgb, var(--desk-accent) 48%, var(--desk-surface)) 62%,
-    color-mix(in srgb, var(--desk-accent) 72%, var(--desk-surface)) 62.2%,
-    color-mix(in srgb, var(--desk-accent) 75%, #102435));
+  background: var(--desk-theme-surface, transparent) var(--wallpaper, none) center / cover;
 }
+#desk :is(.studio-tools, .dock, .picker, .notice, .desk-preferences) {
+  background: var(--desk-theme-surface, var(--pk-glass-popover));
+  border-color: var(--pk-glass-edge);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
+}
+#desk .empty { background: transparent; border: 0; box-shadow: none; }
 #desk .studio-tools button[hidden] { display: none; }
 #desk .desk-preferences { max-height: calc(100dvh - 20px); max-width: calc(100vw - 20px); overflow: auto; }
 @media (max-height: 450px), (max-width: 680px) {

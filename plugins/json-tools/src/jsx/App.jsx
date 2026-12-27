@@ -793,7 +793,6 @@ export function App() {
   return (
     <main className="json-workspace">
       <header className="app-head">
-        <h1 className="shell-only">JSON 工具</h1>
         <div className="segmented quick-switch" role="group" aria-label="编辑区域">
           <button id="show-source" aria-pressed={editor === 'source'} onClick={() => setEditor('source')}>原文</button>
           <button id="show-result" aria-pressed={editor === 'result'} onClick={() => setEditor('result')}>结果</button>

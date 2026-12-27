@@ -220,7 +220,6 @@ export function App() {
   return (
     <main className={'pb-app' + (quick ? ' pb-quick' : '')} data-view={quick ? 'list' : prefs.value.layout}>
       <header className="pb-head">
-        <span className="pb-brand" aria-hidden="true">{Icon.lock(16)}</span>
         <div className="pb-search">
           {Icon.search(14)}
           <input ref={searchRef} type="search" value={keyword} onChange={e => setKeyword(e.target.value)}
@@ -233,7 +232,7 @@ export function App() {
               title={prefs.value.layout === 'cards' ? '切换到列表' : '切换到卡片'}
               onClick={() => void prefs.setPreference('layout', prefs.value.layout === 'cards' ? 'list' : 'cards')}
               dangerouslySetInnerHTML={{ __html: pkIcon(prefs.value.layout === 'cards' ? 'list' : 'grid') }} />
-            <Button variant="primary" size="sm" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建</Button>
+            <Button variant="primary" onClick={() => setEntryDialog({ open: true, entry: null })}>{Icon.plus(13)} 新建</Button>
             <button type="button" className="pk-iconbtn pk-iconbtn--sm" aria-label="密码本设置" title="设置" onClick={() => setSettingsOpen(true)}>{Icon.settings(15)}</button>
           </div>
         )}
@@ -250,9 +249,9 @@ export function App() {
 
       <div className="pb-body">
         <section className="pb-list-pane" ref={listRef} aria-label="条目列表">
-          {loading ? <div className="pk-empty-state">正在读取密码本…</div>
+          {loading ? <div className="pk-empty-state" role="status">正在读取密码本…</div>
             : loadError ? (
-              <div className="pk-empty-state">
+              <div className="pk-empty-state" role="alert">
                 <p className="pk-empty-title">加载失败</p><p className="pk-empty-hint">{loadError}</p>
                 <Button onClick={() => { setLoading(true); setLoadError(''); void store.load().then(() => { refresh(); setLoading(false) }).catch(e => { setLoadError(e.message); setLoading(false) }) }}>重试</Button>
               </div>

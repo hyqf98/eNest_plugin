@@ -69,7 +69,7 @@ export function welcomeMarkup({ hasConnections, recent, history, mode, drivers =
   }).join('')
   return `<section class="ide-welcome ide-welcome-ready">
     <header class="ide-starter">
-      <h1>${hasConnections ? '数据库工作台' : '连接你的数据库'}</h1>
+      ${hasConnections ? '' : '<h1>连接你的数据库</h1>'}
       <div class="ide-home-action-grid">
       ${actions.filter(action => hasConnections ? mode === 'shell' || !action.shell : !action.shell).map(action => `
         <button type="button" class="ide-home-action" ${action.attr}>

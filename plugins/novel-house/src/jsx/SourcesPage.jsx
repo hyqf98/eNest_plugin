@@ -188,10 +188,10 @@ function ImportSection({ onChanged }) {
             onChange={e => setUrl(e.target.value)}
             aria-label="书源地址"
           />
-          <button className="pk-btn" type="submit" disabled={busy || !url.trim()}>
+          <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !url.trim()}>
             {busy ? '导入中…' : '导入'}
           </button>
-          <button type="button" className="nh-seg" onClick={() => setMode('text')}>粘贴 JSON</button>
+          <button type="button" className="pk-btn" onClick={() => setMode('text')}>粘贴 JSON</button>
         </form>
       ) : (
         <form className="nh-import-form" onSubmit={e => { e.preventDefault(); void submit() }}>
@@ -203,10 +203,10 @@ function ImportSection({ onChanged }) {
             onChange={e => setText(e.target.value)}
             aria-label="书源 JSON"
           />
-          <button className="pk-btn" type="submit" disabled={busy || !text.trim()}>
+          <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !text.trim()}>
             {busy ? '导入中…' : '导入'}
           </button>
-          <button type="button" className="nh-seg" onClick={() => setMode('url')}>改用地址</button>
+          <button type="button" className="pk-btn" onClick={() => setMode('url')}>改用地址</button>
         </form>
       )}
       {error && <ErrorBox message={error} />}

@@ -1,13 +1,5 @@
-/* Anything 文件搜索：全 eNest 主题 token，accent 单源，mono 承载数据。
- *
- * 层次靠留白与底色块，不靠描边：
- * 头部是一条工具栏（无分隔线），结果列浮在 bg 上，预览列是 surface 色块。
- * 只保留「面板与内容区」这一级真实分区，行、状态、按钮都用底色/间距表达。 */
+/* 文件搜索的工具栏、分组结果与文件预览。 */
 :root {
-  --line: var(--border, #d9dfe6);
-  --paper: var(--surface, #fff);
-  --soft: var(--surface-2, #f0f3f6);
-  --page: var(--bg, #f6f7f9);
   --ink: var(--text, #252a32);
   --muted: var(--text-2, #78818d);
   --faint: var(--text-3, #9aa2ac);
@@ -16,25 +8,22 @@
 }
 body { overflow: hidden; }
 html, body, #root { height: 100%; }
-h1, h2, p { margin: 0; }
-h1 { font-size: 20px; margin-bottom: 4px; }
-.muted { color: var(--muted); font-size: 13px; }
+h2, p { margin: 0; }
 /* 控件：按钮统一由 .pk-btn 提供（kit + pk-ui.css）；表单控件沿用 token */
 input, select {
-  border: 1px solid transparent; border-radius: var(--glass-control-radius-sm, 8px); background: var(--soft);
+  border: 1px solid transparent; border-radius: var(--glass-control-radius-sm, 8px); background: var(--pk-glass-field);
   color: inherit; padding: 6px 10px; min-height: 28px;
   transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 kbd { font-family: var(--mono); opacity: .6; font-size: 11px; margin-left: 4px; }
 
-.app { --search-inset: clamp(9px, 2vw, 18px); height: 100%; display: flex; flex-direction: column; background: var(--page); }
+.app { --search-inset: clamp(9px, 2vw, 18px); height: 100%; display: flex; flex-direction: column; }
 
 /* ── 头部：一条工具栏，无分隔线 ── */
 header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-direction: column; gap: 6px; }
 .searchbar { display: flex; gap: 8px; align-items: center; }
 .searchbar #query {
-  flex: 1; min-width: 0; font-size: 15px; padding: 9px 13px;
-  background: var(--paper); border-color: var(--line);
+  flex: 1; min-width: 0; font-size: 15px; padding: 9px 13px; border-color: var(--line);
 }
 .searchbar #query:hover { border-color: color-mix(in srgb, var(--accent, #3579dd) 40%, var(--line)); }
 /* 搜索框：贴合圆角的柔光环；内层 input 自己不再画矩形 outline。 */
@@ -47,7 +36,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
  * 这里把它压回 .pk-btn-sm 尺寸（24px 高、12px 字号），与「范围」按钮一致。
  * 原生 select 规则只在 kit 未接管时兜底。 */
 .searchbar #sort {
-  flex: none; width: auto; font-size: 11px; color: var(--muted); background: var(--soft);
+  flex: none; width: auto; font-size: 11px; color: var(--muted);
   min-height: 24px; padding: 2px 9px; border-radius: 8px;
 }
 .searchbar .pk-select:has(> .pk-select-native#sort),
@@ -104,8 +93,8 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 .results-col { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 #list { flex: 1; min-height: 0; overflow: auto; padding: 0 0 4px; outline-offset: -2px; }
 .results-col[data-paged] #list { padding-block-end: 36px; scroll-padding-block-end: 36px; }
-#more { position: absolute; z-index: 3; inset-inline-start: 50%; inset-block-end: 6px; translate: -50% 0; min-width: 78px; min-height: 24px; background: var(--paper); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 12%, transparent); }
-#more:hover:not([aria-disabled="true"]) { background: var(--soft); }
+#more { position: absolute; z-index: 3; inset-inline-start: 50%; inset-block-end: 6px; translate: -50% 0; min-width: 78px; min-height: 24px; background: var(--pk-glass-popover); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 12%, transparent); }
+#more:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--accent) 8%, var(--pk-glass-popover)); }
 #more[aria-disabled="true"] { color: var(--muted); cursor: progress; }
 
 /* ── 树形结果：目录组头 + 缩进行 ──
@@ -115,7 +104,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
 .tree-group-head {
   display: flex; align-items: center; gap: 6px;
   padding: 5px 6px 3px; margin-top: 6px; border-radius: 6px;
-  position: sticky; top: 0; z-index: 2; background: var(--page);
+  position: sticky; top: 0; z-index: 2;
 }
 .tree-group:first-child .tree-group-head { margin-top: 0; }
 .tree-toggle {
@@ -124,7 +113,7 @@ header { flex: none; padding: 8px var(--search-inset) 6px; display: flex; flex-d
   color: var(--faint); font-size: 10px; cursor: pointer;
   transition: color 120ms ease, background 120ms ease;
 }
-.tree-toggle:hover { color: var(--ink); background: var(--soft); }
+.tree-toggle:hover { color: var(--ink); background: var(--glass-row-hover); }
 .tree-toggle:focus-visible { outline: 2px solid var(--accent, #3579dd); outline-offset: -2px; }
 .tree-caret { display: inline-block; transition: transform 140ms ease; }
 .tree-group[data-collapsed="true"] .tree-caret { transform: rotate(-90deg); }
@@ -147,9 +136,9 @@ html[data-anim="low"] .tree-caret { transition: none; }
   animation: row-in 150ms ease both; animation-delay: calc(var(--i, 0) * 28ms);
 }
 @keyframes row-in { from { opacity: 0; transform: translateY(3px); } }
-.row:hover { background: var(--soft); }
+.row:hover { background: var(--glass-row-hover); }
 .row.active {
-  background: color-mix(in srgb, var(--accent, #3579dd) 10%, var(--paper));
+  background: var(--glass-row-selected);
   box-shadow: inset 2px 0 0 var(--accent, #3579dd);
 }
 .ficon-slot { display: flex; align-items: center; justify-content: center; color: var(--muted); }
@@ -197,14 +186,9 @@ mark {
 .skeleton-where { height: 8px; width: min(42%, 180px); }
 .skeleton-meta { width: 74px; height: 9px; }
 
-.search-examples { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 6px 0 0; padding: 0; text-align: start; }
-.search-examples dt { font-size: 11px; color: var(--ink); white-space: nowrap; }
-.search-examples dd { margin: 0; font-size: 11px; color: var(--muted); }
-
 /* ── 预览列：唯一的面板级色块，无描边 ── */
 #preview {
-  display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 14px 16px; min-width: 0;
-  background: var(--paper); border-radius: 10px;
+  display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 14px 16px; min-width: 0; border-radius: 10px;
 }
 .preview-head { display: flex; flex: none; flex-direction: column; gap: 3px; padding-bottom: 12px; }
 .preview-name { font-size: 15px; overflow-wrap: anywhere; }

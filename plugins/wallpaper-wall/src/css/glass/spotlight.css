@@ -11,12 +11,10 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: white;
-  background:
-    radial-gradient(ellipse 94% 60% at 84% 120%, #101d32 20%, transparent 90%),
-    radial-gradient(ellipse 50% 75% at 12% 40%, #cd9179, transparent),
-    linear-gradient(165deg, #263851, #67778c 48%, #b38777 56%, #243746 80%);
+  color: var(--text);
 }
+/* 仅在壁纸加载后叠加遮罩，加载和空态直接使用宿主背景。 */
+.wh-feature:has(> .wh-feature-image) { color: white; }
 .wh-feature-image, .wh-feature::before {
   position: absolute;
   inset: 0;
@@ -25,20 +23,19 @@
   z-index: -2;
   object-fit: cover;
 }
-.wh-feature::before {
+.wh-feature:has(> .wh-feature-image)::before {
   content: '';
   z-index: -1;
   background: linear-gradient(#070e1c6b, transparent 20%, transparent 48%, #070e1c33 60%, #070e1ca6 100%);
 }
-.wh-feature-state, .wh-feature-head, .wh-feature-head strong, .wh-feature-dock {
+.wh-feature-state, .wh-feature-head, .wh-feature-dock {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .wh-feature-state { position: absolute; inset: 0; flex-direction: column; justify-content: center; }
-.wh-feature-state .wh-spinner { color: white; }
-.wh-feature-head { position: relative; padding: clamp(12px, 3vh, 26px) clamp(16px, 3vw, 36px); }
-.wh-feature-head strong { margin-right: auto; font-size: 15px; text-shadow: 0 1px 6px #0008; }
+.wh-feature-state .wh-spinner { color: var(--accent); }
+.wh-feature-head { color: white; position: relative; justify-content: flex-end; padding: clamp(12px, 3vh, 26px) clamp(16px, 3vw, 36px); }
 .wh-feature-caption {
   position: absolute;
   inset-inline: 5%;
@@ -53,21 +50,20 @@
   min-width: 0;
   gap: 4px;
   text-align: center;
-  text-shadow: 0 2px 12px #000a, 0 1px 3px #0008;
 }
+.wh-feature:has(> .wh-feature-image) .wh-feature-title { text-shadow: 0 2px 12px #000a, 0 1px 3px #0008; }
 .wh-feature-title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wh-feature-title span { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: .05em; }
 .wh-feature-title strong { font-size: clamp(18px, 3.4vh, 30px); font-weight: 560; }
 .wh-feature-dock, #root .wh-feature-head .pk-btn {
   border: 1px solid #ffffff45;
   border-radius: 999px;
-  background: #0f182a75;
-  backdrop-filter: blur(22px) saturate(1.25);
+  background: #0f182aa6;
   box-shadow: 0 6px 24px #040d222b, inset 0 1px 0 #ffffff21;
 }
-.wh-feature-dock { padding: 6px; gap: 4px; }
+.wh-feature-dock { padding: 6px; gap: 4px; color: white; backdrop-filter: var(--pk-glass-blur); }
 #root .wh-feature .pk-btn {
-  color: white;
+  color: inherit;
   min-width: 38px;
   height: 38px;
   padding: 0 10px;
@@ -81,8 +77,8 @@
 #root .wh-feature .pk-btn:hover:not(:disabled) { background: #ffffff30; }
 #root .wh-feature .wh-feature-apply, #root .wh-feature .wh-feature-apply:hover:not(:disabled) {
   padding-inline: 20px;
-  background: #fff;
-  color: #122239;
+  background: var(--accent);
+  color: var(--accent-contrast);
   font-weight: 620;
 }
 #root .wh-feature .wh-feature-search {
@@ -91,8 +87,8 @@
   left: 50%;
   translate: -50%;
   padding-inline: 16px;
-  text-shadow: 0 1px 5px #000a;
 }
+#root .wh-feature:has(> .wh-feature-image) .wh-feature-search { text-shadow: 0 1px 5px #000a; }
 .wh-feature-search svg { transform: rotate(90deg); }
 @media (max-height: 520px), (max-width: 680px) {
   .wh-discover .wh-facets { max-height: 25vh; overflow: auto; flex: none; }

@@ -712,11 +712,11 @@ export function App() {
     />
     <div className={`wh-app${railCollapsed ? ' rail-collapsed' : ''}`}>
       <nav className="wh-rail" aria-label={t('app.name')}>
-        <button type="button" className="wh-rail-brand" aria-label={t('feature.title')} title={t('feature.title')} onClick={() => pages.current?.scrollTo({ top: 0 })}>
-          <span className="wh-rail-brand-mark" aria-hidden="true"><Icon name="wallpaper" size={15} /></span>
-          <span className="wh-rail-brand-name">{t('feature.title')}</span>
-        </button>
         <div className="wh-rail-nav">
+          <button type="button" className="wh-rail-item wh-rail-home" aria-label={t('feature.title')} title={t('feature.title')} onClick={() => pages.current?.scrollTo({ top: 0 })}>
+            <Icon name="wallpaper" />
+            <span>{t('feature.title')}</span>
+          </button>
           {([
             ['discover', 'nav.discover', 'search'],
             ['library', 'nav.library', 'folder'],
@@ -790,9 +790,9 @@ export function App() {
         {nav === 'discover' ? (
           <div className="wh-view wh-discover" data-filters-open={filtersOpen}>
             {!sources.some(source => source.enabled) ? (
-              <EmptyState title={t('discover.noSources')} body={t('discover.enableSource')} action={<Button onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
+              <EmptyState title={t('discover.noSources')} body={t('discover.enableSource')} action={<Button variant="primary" onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
             ) : activeSource?.requiresKey && !activeSource.hasKey ? (
-              <EmptyState title={t('hint.keyNeeded')} body={t('error.sourceKeyRequired')} action={<Button onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
+              <EmptyState title={t('hint.keyNeeded')} body={t('error.sourceKeyRequired')} action={<Button variant="primary" onClick={() => setNav('settings')}>{t('settings.sources')}</Button>} />
             ) : (
               <>
                 <FacetBar facets={facets} values={filters} t={t} onChange={(key, value) => setFilters(current => ({ ...current, [key]: value }))} onReset={() => setFilters(defaultFilters(facets))} />
@@ -814,7 +814,7 @@ export function App() {
                   onDownload={handleDownload}
                   emptyTitle={t('discover.noMatches')}
                   emptyBody={t(activeSource?.supportsSearch || facets.items.length ? 'discover.trySearch' : 'discover.trySource')}
-                  emptyAction={searchError ? <Button onClick={() => { void loadPage(1, true) }}>{t('action.retry')}</Button> : undefined}
+                  emptyAction={searchError ? <Button variant="primary" onClick={() => { void loadPage(1, true) }}>{t('action.retry')}</Button> : undefined}
                 />
               </>
             )}
@@ -847,8 +847,8 @@ export function App() {
               emptyTitle={t('library.empty')}
               emptyBody={!folder?.path ? t('library.chooseFolderHint') : folder.writable ? t('library.emptyHint') : folder.message || t('error.libraryNotWritable')}
               emptyAction={!folder?.writable
-                ? <Button onClick={handlePickFolder} disabled={busy}><Icon name="folder" />{t('action.chooseFolder')}</Button>
-                : <Button onClick={() => setNav('discover')}><Icon name="search" />{t('nav.discover')}</Button>}
+                ? <Button variant="primary" onClick={handlePickFolder} disabled={busy}><Icon name="folder" />{t('action.chooseFolder')}</Button>
+                : <Button variant="primary" onClick={() => setNav('discover')}><Icon name="search" />{t('nav.discover')}</Button>}
             />
           </div>
         ) : null}
@@ -871,7 +871,7 @@ export function App() {
               onRemove={confirmRemove}
               emptyTitle={t('favorites.empty')}
               emptyBody={t('favorites.emptyHint')}
-              emptyAction={<Button onClick={() => setNav('library')}><Icon name="folder" />{t('nav.library')}</Button>}
+              emptyAction={<Button variant="primary" onClick={() => setNav('library')}><Icon name="folder" />{t('nav.library')}</Button>}
             />
           </div>
         ) : null}

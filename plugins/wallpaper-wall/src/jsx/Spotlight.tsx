@@ -126,13 +126,13 @@ export function Spotlight({ active, providers, library, busyKey, download, canSe
         </div>
       )}
       <div className="wh-feature-head">
-        <strong><Icon name="wallpaper" size={19} />{provider?.id === 'wallhaven' ? t('feature.title') : provider?.name ?? (entry ? t('nav.library') : t('app.name'))}</strong>
         <Button variant="ghost" aria-label={t('nav.library')} title={t('nav.library')} onClick={onLibrary}><Icon name="folder" size={18} /></Button>
         <Button variant="ghost" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={onSettings}><Icon name="settings" size={18} /></Button>
       </div>
       {entry && <div className="wh-feature-caption">
         <div className="wh-feature-title" aria-live="polite">
-          <span>{current + 1} / {count} · {entry.item.author || provider?.name || t('nav.library')}
+          <span>{current + 1} / {count} · {provider?.name || t('nav.library')}
+            {entry.item.author && entry.item.author !== provider?.name && <> · {entry.item.author}</>}
             {downloading && <> · {t('action.downloading')} {download.percent != null && Math.round(download.percent) + '%'}</>}
           </span>
           <strong title={entry.item.title}>{entry.item.title}</strong>

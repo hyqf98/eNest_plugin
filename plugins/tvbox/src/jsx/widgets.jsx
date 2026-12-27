@@ -24,7 +24,7 @@ export function ErrorBox({ error, onRetry }) {
 
 export function Empty({ title, hint, children }) {
   return (
-    <div className="tb-empty">
+    <div className="tb-empty pk-empty-state">
       <span className="tb-empty-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
       <strong className="pk-empty-title">{title}</strong>
       {hint && <p className="pk-empty-hint">{hint}</p>}

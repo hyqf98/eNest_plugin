@@ -6,6 +6,32 @@ export const launchMode = value => {
   const mode = value && typeof value === 'object' ? value.mode : value
   return mode === 'quick' || mode === 'shell' ? mode : null
 }
+
+const LEGACY_PREF_BATCH_SIZE = 4
+
+/** 已保存的偏好优先。首次读取旧设置时，某个键读取失败仍展示其余值，整批留待重试。 */
+async function readPreferences(api, prefsKey, defaults) {
+  const stored = await api?.storage?.get?.(prefsKey)
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) return { values: stored }
+  const values = Object.create(null)
+  if (!api?.settings?.get) return { values }
+  const keys = Object.keys(defaults)
+  let failure
+  for (let start = 0; start < keys.length; start += LEGACY_PREF_BATCH_SIZE) {
+    const batch = keys.slice(start, start + LEGACY_PREF_BATCH_SIZE)
+    const results = await Promise.allSettled(batch.map(async key => api.settings.get(key)))
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'rejected') {
+        failure ??= result.reason instanceof Error ? result.reason : new Error('读取旧设置失败')
+      } else if (result.value !== undefined && result.value !== null) values[batch[index]] = result.value
+    }
+  }
+  // 空对象表示所有旧键均已查完。只存实际取到的值，新版本仍能补充或更新未设置项的默认值。
+  const migrate = !failure && stored == null && keys.length > 0 && api.storage?.get && api.storage.set
+    && api.launch?.getContext?.() !== 'index-sync'
+  return { values, migrate, failure }
+}
+
 export function create(options = {}) {
   const api = window.enest || window.zapi
   const disposers = [], modeListeners = new Set(), settingListeners = new Set()
@@ -130,12 +156,15 @@ export function create(options = {}) {
     return value === undefined || value === null ? structuredClone(fallback) : value
   }
   const writes = new Map()
-  kit.save = (key, value) => {
+  const enqueueWrite = (key, write) => {
     if (!api?.storage?.set) return Promise.reject(new Error('插件存储不可用'))
-    const snapshot = structuredClone(value)
-    const next = (writes.get(key) || Promise.resolve()).catch(() => {}).then(() => api.storage.set(key, snapshot))
+    const next = (writes.get(key) || Promise.resolve()).catch(() => {}).then(write)
     writes.set(key, next)
     return next
+  }
+  kit.save = (key, value) => {
+    const snapshot = structuredClone(value)
+    return enqueueWrite(key, () => api.storage.set(key, snapshot))
   }
   kit.flush = async () => {
     if (!api?.storage?.flush) throw new Error('当前宿主不支持持久化提交确认，请升级 eNest')
@@ -144,35 +173,48 @@ export function create(options = {}) {
   }
   // —— 插件内自绘设置（storage 自存；启动时从宿主 settings 旧值单向迁移一次）——
   const prefsKey = options.prefs && (options.prefsKey || 'plugin.prefs.v1')
-  const prefsReady = (async () => {
-    const fallback = (options.defaults && typeof options.defaults === 'object' && !Array.isArray(options.defaults)) ? options.defaults : {}
-    let stored = null
-    try { stored = await api?.storage?.get?.(prefsKey) } catch { stored = null }
-    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
-      kit.settings = { ...fallback, ...stored }
-      return
-    }
-    // 首次：逐键从宿主 settings 旧值迁移（撤出 contributes.settings 后旧值只读，读得到即沿用）
-    const migrated = {}
-    for (const key of Object.keys(fallback)) {
-      let legacy = null
-      try { legacy = await api?.settings?.get?.(key) } catch { legacy = null }
-      if (legacy !== undefined && legacy !== null) migrated[key] = legacy
-    }
-    kit.settings = { ...fallback, ...migrated }
-    if (Object.keys(migrated).length) {
-      try { await kit.save(prefsKey, kit.settings) } catch { /* 迁移失败时保持默认值，下次启动重试 */ }
-    }
-  })().catch(error => { kit.toast(`读取设置失败：${error.message}`, 'error') })
   if (prefsKey) {
+    const defaults = options.defaults && typeof options.defaults === 'object' && !Array.isArray(options.defaults) ? options.defaults : {}
+    const edits = Object.create(null)
+    let saved, reading
+    // 首次读取尚未结束时，用户修改先同步生效。写队列等待旧值完整读出，再覆盖这次改动。
+    function loadPrefs() {
+      reading ??= readPreferences(api, prefsKey, defaults).then(({ values, migrate, failure }) => {
+        if (destroyed) return
+        kit.settings = { ...defaults, ...values, ...edits }
+        if (failure) throw failure
+        saved = values
+        // 已排队的用户写入会一并迁移。仅自动迁移可留到下次启动重试，提交时仍须等它结束。
+        if (migrate && !Object.keys(edits).length) {
+          const migration = kit.save(prefsKey, saved).catch(() => {})
+          writes.set(prefsKey, migration)
+        }
+      }).finally(() => {
+        reading = undefined
+        // 首次读取失败后，后续编辑会重新读取。界面也要同步未编辑的旧设置。
+        for (const cb of settingListeners) cb(kit.settings)
+      })
+      return reading
+    }
     kit.setPref = (key, value) => {
       if (!Object.hasOwn(kit.settings, key) && Object.hasOwn(options.defaults || {}, key)) kit.settings[key] = options.defaults[key]
       if (!Object.hasOwn(kit.settings, key)) return Promise.reject(new Error(`未知设置项：${key}`))
       kit.settings[key] = value
+      edits[key] = value
+      const changes = structuredClone(edits)
+      const write = enqueueWrite(prefsKey, async () => {
+        if (!saved) await loadPrefs()
+        if (!saved || !api.storage.get) throw new Error('未能读取原设置，请重新打开插件后重试')
+        return api.storage.set(prefsKey, { ...saved, ...changes })
+      })
       for (const cb of settingListeners) cb(kit.settings, key)
-      return kit.save(prefsKey, kit.settings).then(() => { void kit.flush() }).catch(error => { kit.toast(`保存设置失败：${error.message}`, 'error') })
+      return write.then(() => { if (api.storage.flush) safely(kit.flush()) }).catch(error => {
+        if (!destroyed) kit.toast(`保存设置失败：${error?.message || String(error)}`, 'error')
+      })
     }
-    kit.ready = prefsReady.then(() => { for (const cb of settingListeners) cb(kit.settings); return kit.settings })
+    kit.ready = loadPrefs().catch(error => {
+      if (!destroyed) kit.toast(`读取设置失败：${error?.message || String(error)}`, 'error')
+    }).then(() => kit.settings)
   }
   const focus = event => {
     const target = event.target

@@ -343,7 +343,6 @@ function accept(next) {
     if (!field || field.disabled || field.value !== draft.original) drafts.delete(id)
   }
   applyAppearance()
-  document.getElementById('book-title').textContent = label('素描本', 'Sketchbook')
   renderGroups()
   root.hidden = false
   startup.hidden = true

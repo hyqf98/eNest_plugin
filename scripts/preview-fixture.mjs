@@ -10,6 +10,47 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
   // 任务管理器的演示数据：直接驱动界面，供市场截图使用，不接触真实系统
   // 采样帧经 backend.event 推给页面，与宿主后端的推送通道一致
   const emitFrame = (payload) => { for (const callback of events.get('backend.event') ?? []) callback(payload) }
+  // 同一段订单服务样本供市场页复看各诊断分区，正式插件没有演示分支。
+  function jvmPreview(method, args) {
+    const targets = ['order-service.jar', 'gateway.jar', 'inventory.jar', 'SearchApplication', 'GradleDaemon'].map((name, i) => ({
+      id: 'process-' + i, source: 'local', name, pid: [24718, 18245, 35101, 5312, 25801][i], version: i === 2 ? '21' : '17',
+      container: i === 2 ? 'inventory' : undefined,
+    }))
+    if (method === 'jvm.list') return { targets, notes: [] }
+    if (method === 'jvm.interval' || method === 'jvm.pause') return args[1]
+    if (method === 'jvm.replay') return args[1] ? now : 0
+    if (method !== 'jvm.attach') return true
+    const mb = 1024 * 1024
+    const at = i => now - (150 - i) * 2000
+    const spike = (i, center, width) => Math.exp(-(((i - center) / width) ** 2))
+    const frames = Array.from({ length: 151 }, (_, i) => ({
+      at: at(i), uptime: 300020000 + i * 2000, threads: 132 + Math.round(4 * Math.sin(i)), classes: 17350 + i,
+      cpu: 32 + 11 * Math.sin(i / 3) + 5 * Math.sin(i * 1.7) + 6 * Math.sin(i / 9) + 47 * spike(i, 88, 5) + 28 * spike(i, 45, 3) + 25 * spike(i, 149, 7),
+      heap: (860 + i * 2.4 + (i % 19) * 35 + 30 * Math.sin(i * .7)) * mb, max: 2048 * mb, committed: 2048 * mb,
+      blocked: Math.round(1.1 + .9 * Math.sin(i / 2) + .45 * Math.cos(i * 1.4) + 11 * spike(i, 88, 2.5) + 4 * spike(i, 44, 3) + 5 * spike(i, 140, 4)),
+      allocation: (60 + 16 * Math.sin(i / 4)) * mb, gcCount: 400 + Math.floor(i / 19), gcMs: 3780 + i * 3,
+      direct: 98 * mb, nonHeap: 241 * mb, compile: 5800, unloaded: 51,
+      pools: ['G1 Eden Space', 'G1 Survivor Space', 'G1 Old Gen', 'Metaspace'].map((name,n) => ({ name, used: [251, 43, 1200, 65][n] * mb, committed: [512, 64, 1400, 90][n] * mb, max: -1 })),
+    }))
+    const events = frames.flatMap((f, i) => {
+      const stack = [i % 3 ? 'OrderCache.refresh:62' : 'JsonMapper.decode:114', i % 3 ? 'OrderService.load:37' : 'OrderMapper.find:42', 'OrderController.query:53', 'Dispatcher.dispatch:71', 'Worker.run:23', 'Thread.run:840']
+      const rows = [{ kind: 'cpu', name: 'ExecutionSample', at: f.at, stack }]
+      if (i % 19 === 0 && i) rows.push({ kind: 'gc', at: f.at, name: 'G1 Young · Evacuation Pause', ms: 24, before: frames[i - 1].heap, after: f.heap })
+      if (i % 5 === 0) rows.push({ kind: 'pause', at: f.at, name: 'GC Pause', ms: 12 + Math.abs(Math.sin(i)) * 28 + 134 * spike(i, 90, 2) })
+      if (i % 10 === 0) rows.push({kind:'io', at:f.at, name:'SocketRead · localhost', bytes:1600, ms:20, stack})
+      if (i % 4 === 0) rows.push({kind:'alloc', at:f.at, name:'com.demo.Order', bytes:32000, stack})
+      return rows
+    })
+    const threads = Array.from({length:18}, (_, i) => ({ id:String(i+1), name:'worker-'+(i+1), state:i>0 && i<=5?'BLOCKED':'RUNNABLE',
+      frames:events.filter(e=>e.stack)[i].stack, locks:i===0?['OrderCache@533']:[], owner:i>0 && i<=5?'1':undefined, cpu:i===0?62:1,
+      wait:i>0 && i<=5?'OrderCache@533':undefined }))
+    const objects = Array.from({length:22},(_,i)=>({ id:'0x'+(796736+i*500).toString(16), name:['byte[]','Order[]','char[]','Object[]'][i%4],
+      bytes:Math.round(58*mb/(i+1)), retained:Math.round(68*mb/(i+1)), path:['OrderService','OrderCache','data[]'],dominator:'OrderCache' }))
+    const heap = { at:now, objects, count:503309, bytes:1463*mb, classes:1203, rows:objects.slice(0,4).map((o,i)=>({name:o.name,count:560-i*80,bytes:o.bytes})) }
+    return { id:'demo', target:targets.find(t=>t.id===args[0]),mode:'live',frames,events,heap,dumps:[{at:now,threads,total:threads.length}],
+      env:{version:'17',vm:'OpenJDK 64-Bit Server VM',os:'Linux',cores:8,recording:true,args:['-Xms1g','-Xmx2g','-Xss1m','-XX:MaxMetaspaceSize=256m','-XX:+UseG1GC'],
+        flags:{InitialHeapSize:String(1024*mb),MaxHeapSize:String(2048*mb),ThreadStackSize:'1024',MaxMetaspaceSize:String(256*mb),UseG1GC:'true'}} }
+  }
   // 隔离插画由浏览器在本地生成。只在预览请求对应图片时绘制，切换列表复用结果。
   const scenery = [
     ['风过山谷', '#c9ded4', '#ffe5bc', '#558981', '#1f484a'],
@@ -60,10 +101,10 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       ctx.fill()
     }
     ctx.globalAlpha = 1
-    if (format === 'game' || portrait) {
+    if (portrait) {
       ctx.fillStyle = '#fff'
       ctx.textAlign = 'center'
-      ctx.font = portrait ? 'bold 40px serif' : 'bold 46px sans-serif'
+      ctx.font = 'bold 40px serif'
       ctx.fillText(title, w / 2, h * .86)
     }
     const dataUrl = canvas.toDataURL('image/jpeg', .91)
@@ -192,7 +233,7 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
         const rows = items.filter(item => (!query.category || item.category === query.category) && item.title.includes(query.keyword || ''))
         return { items: rows, page: 1, totalPages: 1, total: rows.length }
       }
-      case 'media.load': return { mime: 'image/jpeg', url: illustration(Number(args[0]), 'game') }
+      case 'media.load': return { mime: 'image/jpeg', url: illustration(Number(args[0])) }
       case 'library.detail': return {
         item: items[Number(args[0])], media: [{ token: args[0], type: 'image' }], description: '离线展示作品',
         datetime: '', sizeText: '', installedSizeText: '', minConfig: '', recommendConfig: '', officialUrl: '',
@@ -577,6 +618,7 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       return canvas.toDataURL('image/png')
     },
     'localFiles.fromDrop': async () => [],
+    'localFiles.directoryGrants': async () => [],
     'ssh.listProfiles': async () => [], 'ssh.keys': async () => [],
     'db.dialects': async () => ['postgres', 'mysql', 'sqlite'],
     'db.listDrivers': async () => ['postgres', 'mysql', 'sqlite'],
@@ -605,6 +647,7 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
       return { status: 200, ok: true, data: {}, body: '{}' }
     },
     'backend.call': async (method, args = []) => {
+      if (pluginId === 'jvm') return jvmPreview(method, args)
       if (pluginId === 'media-browser') return galleryPreview(method)
       if (pluginId === 'video-editor') {
         if (method === 'system.hello') return { platform: 'darwin', ffmpeg: false, ffprobe: false }
@@ -615,7 +658,8 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
         throw new Error('示例视频仅用于预览剪辑')
       }
       if (pluginId === 'tvbox') {
-        if (method === 'site.list' || method === 'config.list') return []
+        if (method === 'site.list' || method === 'config.list' || method === 'openlist.accounts') return []
+        if (method === 'live.list') return { sources: [], inlineGroups: [] }
         if (method === 'config.current') return null
         if (method === 'image.load') return { mime: 'image/jpeg', base64: illustration(Number(args[0].split('/').at(-1)), 'book').split(',')[1] }
       }
@@ -769,7 +813,7 @@ export function installPreviewFixture({ pluginId, mode = 'shell' }) {
     screen: 'capture displays', net: 'fetch websocket socket onNetData onNetClose onChunk',
     'net.websocket': 'connect send close onMessage onClose', 'net.socket': 'connect send close list serveWs',
     fs: 'rename renameBatch', sys: 'processes ports cpuUsage kill', shell: 'saveFile openExternal saveTextFile resolvePath',
-    vault: 'set has remove', localFiles: 'read pick pickSave fromDrop list reveal prepareDrag startDrag endDrag',
+    vault: 'set has remove', localFiles: 'read pick pickSave fromDrop list directoryGrants reveal prepareDrag startDrag endDrag',
     runtime: 'acquireActivity releaseActivity', backend: 'call stop'
   }
   const surfaces = new Map()

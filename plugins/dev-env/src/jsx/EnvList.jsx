@@ -21,7 +21,7 @@ export function EnvList({ snapshot, onSelect, search, loadError, showUnavailable
       {managers.map(pm => <Button key={pm.id} onClick={() => onSelect({ kind: 'pm', pm: pm.id })} title={pm.prefix || pm.label}>
         {familyIcon(pm.id)} {pm.label}
       </Button>)}
-      <Button className="add-env" onClick={onAddCustom}><Glyph name="plus" size={14} />添加路径</Button>
+      <Button variant="primary" className="add-env" onClick={onAddCustom}><Glyph name="plus" size={14} />添加路径</Button>
     </div>
     {!snapshot && <p className="pk-empty-state" role="status">{loadError ? '探测失败，请从更多菜单重新探测。' : '正在探测开发环境…'}</p>}
     {snapshot && !families.length && !managers.length && !custom.length && <p className="pk-empty-state">{query ? '未找到匹配的环境或路径' : '未发现已安装的环境，可添加自定义路径'}</p>}
@@ -48,7 +48,7 @@ export function EnvList({ snapshot, onSelect, search, loadError, showUnavailable
       {custom.map(entry => <div className="custom-row" key={entry.id}>
         <span className="env-name">{entry.label}</span>
         <span className="env-path" title={entry.rootPath}>{entry.rootPath}</span>
-        <Button size="sm" variant="ghost" onClick={() => onRemoveCustom(entry.id)} aria-label={`移除 ${entry.label} 的自定义路径`}>移除</Button>
+        <Button size="sm" onClick={() => onRemoveCustom(entry.id)} aria-label={`移除 ${entry.label} 的自定义路径`}>移除</Button>
       </div>)}
     </section>}
   </section>

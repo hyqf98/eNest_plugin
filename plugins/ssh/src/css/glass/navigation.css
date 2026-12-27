@@ -33,11 +33,13 @@
 :root:not([data-launch-mode="quick"]) .app[data-workbench][data-compact-navigation=true] .sidebar > .side-body {
   left: calc(var(--ssh-rail) + var(--wb-frame-gap, 8px));
   width: min(max(224px, var(--ssh-sidebar-width)), calc(100vw - var(--ssh-rail) - 32px));
-  background: var(--ssh-glass-1);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
   box-shadow: var(--ssh-overlay-shadow);
-  transition: transform var(--wb-feedback), opacity var(--wb-feedback), visibility var(--wb-feedback);
+  /* 收起时立即隐藏，避免首次进入总览时连接列表从浮层位置淡出。 */
+  transition: transform var(--wb-feedback), opacity var(--wb-feedback);
 }
-.app[data-workbench][data-compact-navigation=true][data-sidebar-open=false] .sidebar > .side-body {
+.app[data-workbench][data-compact-navigation=true]:not([data-sidebar-open=true]) .sidebar > .side-body {
   visibility: hidden;
   transform: translateX(-8px);
   opacity: 0;
@@ -70,7 +72,7 @@
   background: var(--ssh-row-hover);
 }
 :root:not([data-paper]) #app[data-workbench] .rail-btn:is(.active,[aria-current="true"],[aria-pressed="true"]) {
-  color: #fff;
+  color: var(--accent-contrast, #fff);
   background: var(--ssh-brand);
   box-shadow: 0 2px 4px rgb(32 91 201 / 18%);
 }
@@ -128,16 +130,16 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid var(--ssh-field-border);
+  border: 0;
   border-radius: 8px;
-  background: var(--ssh-field-bg);
+  background: transparent;
   color: var(--text-2);
   transition: background-color var(--wb-feedback), color var(--wb-feedback);
 }
 .app[data-workbench] .side-search-row .icon-btn svg { display: block; }
 .app[data-workbench] .side-search-row .icon-btn:hover { background: var(--ssh-row-hover); color: var(--text); }
 .app[data-workbench] .side-search-row #btn-new-connection { background: var(--ssh-row-selected); color: var(--ssh-brand-ink); border-color: transparent; }
-.app[data-workbench] .side-search-row #btn-new-connection:hover { background: var(--ssh-brand); color: #fff; }
+.app[data-workbench] .side-search-row #btn-new-connection:hover { background: var(--ssh-brand); color: var(--accent-contrast, #fff); }
 :root[data-launch-mode=quick] .app[data-workbench] .side-search-row .icon-btn { display: inline-flex; }
 .app[data-workbench] .side-body .tree { padding: 6px 0 0; scrollbar-gutter: auto; overflow-x: hidden; }
 
@@ -268,7 +270,7 @@
 }
 #app.overview-visible #side-rail .rail-divider { width: 1px; height: 20px; }
 #app.overview-visible #side-rail .rail-collapse { display: none; }
-#app.overview-visible > #sidebar > #side-body { position: absolute; inset: 60px auto 8px 8px; background: var(--surface); }
+#app.overview-visible > #sidebar > #side-body { position: absolute; inset: 60px auto 8px 8px; background: var(--ssh-glass-strong); backdrop-filter: var(--pk-glass-blur); box-shadow: var(--ssh-overlay-shadow); }
 #app.overview-visible .wb-navigation-scrim { inset: 55px 0 0; }
 #side-rail .rail-name { display: none; }
 @media (min-width: 890px) {

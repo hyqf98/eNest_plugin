@@ -207,10 +207,10 @@ function ImportSection({ onChanged }) {
             onChange={e => setUrl(e.target.value)}
             aria-label="数据源地址"
           />
-          <button className="pk-btn" type="submit" disabled={busy || !url.trim()}>
+          <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !url.trim()}>
             {busy ? '添加中…' : '新增'}
           </button>
-          <button type="button" className="ch-seg" onClick={() => setMode('text')}>粘贴脚本</button>
+          <button type="button" className="pk-btn" onClick={() => setMode('text')}>粘贴脚本</button>
         </form>
       ) : (
         <form className="ch-import-form" onSubmit={e => { e.preventDefault(); void submit() }}>
@@ -222,10 +222,10 @@ function ImportSection({ onChanged }) {
             onChange={e => setText(e.target.value)}
             aria-label="源脚本"
           />
-          <button className="pk-btn" type="submit" disabled={busy || !text.trim()}>
+          <button className="pk-btn pk-btn-primary" type="submit" disabled={busy || !text.trim()}>
             {busy ? '添加中…' : '新增'}
           </button>
-          <button type="button" className="ch-seg" onClick={() => setMode('url')}>改用地址</button>
+          <button type="button" className="pk-btn" onClick={() => setMode('url')}>改用地址</button>
         </form>
       )}
       {error && <ErrorBox message={error} />}

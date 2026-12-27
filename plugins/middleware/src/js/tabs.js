@@ -416,19 +416,18 @@ function connectionHome(tree) {
       market
     ] : [market, el('button', { type: 'button', class: 'btn', onclick: () => openSettings('drivers') }, '管理已安装驱动'), legacy]
     home.append(el('div', { class: 'mw-start-guide' }, [
-      el('img', { src: './assets/market/icon.svg', alt: '', draggable: 'false' }),
       el('h1', {}, title),
       el('p', {}, hint),
       el('div', { class: 'mw-start-actions' }, actions)
     ]))
     return home
   }
-  home.append(el('div', { class: 'mw-start-heading' }, [
-    el('h1', {}, connections.length ? '消息工作台' : '连接消息服务'),
+  const heading = el('div', { class: 'mw-start-heading' }, [
+    connections.length ? null : el('h1', {}, '连接消息服务'),
     market,
     el('button', { type: 'button', class: 'btn primary', onclick: () => create() }, '新建连接'),
-  ]))
-  if (connections.length) home.append(tree)
+  ])
+  home.append(connections.length ? el('div', { class: 'mw-start-connections' }, [heading, tree]) : heading)
   const choices = drivers.map(driver => el('button', { type: 'button', onclick: () => create(driver.kind) }, [
     el('strong', {}, driver.label || driver.kind),
     el('small', {}, driver.defaultPort ? '端口 ' + driver.defaultPort : '新建连接'),

@@ -27,7 +27,6 @@
   height: 48px;
   padding: 5px 8px;
   gap: 6px;
-  background: var(--ssh-glass-1);
   border-bottom: 1px solid var(--ssh-line);
   overflow-x: auto;
   overflow-y: hidden;
@@ -46,7 +45,7 @@
   z-index: 2;
   margin-left: auto;
   padding: 0;
-  background: var(--ssh-glass-1);
+  background: var(--ssh-glass-strong);
 }
 .app[data-workbench] .session-tabs :is(.wb-session-actions button, .wb-add-terminal) {
   display: inline-flex;
@@ -73,7 +72,7 @@
 .app[data-workbench] .session-tabs [data-pane-menu][aria-expanded='true'] { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); }
 :root[data-launch-mode=quick] .app[data-workbench] .session-tabs > .wb-session-actions { display: none; }
 :root[data-launch-mode=quick] .app[data-workbench] .session-tabs > .wb-add-terminal { margin-left: auto; }
-.app[data-workbench] .session-tabs > .wb-add-terminal { position: sticky; right: 0; z-index: 2; background: var(--ssh-glass-1); }
+.app[data-workbench] .session-tabs > .wb-add-terminal { position: sticky; right: 0; z-index: 2; background: var(--ssh-glass-strong); }
 .app[data-workbench] .main:has(.workspace.has-overview) > .session-tabs > :is(.wb-add-terminal, .wb-session-actions),
 .app[data-workbench] .session-tabs [hidden],
 .app[data-workbench] .main:has(.workspace.has-overview) > .session-tabs:has(.wb-tabs-empty) { display: none; }

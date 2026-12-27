@@ -114,16 +114,16 @@
   gap: 12px;
   min-width: 0;
   padding: 12px 14px;
-  border: 1px solid var(--ssh-line);
+  border: 0;
   border-radius: 12px;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 7%, transparent), transparent 48%), var(--ssh-glass-1);
+  background: color-mix(in srgb, var(--tint) 5%, transparent);
   content-visibility: auto;
   contain-intrinsic-size: auto 42px;
-  transition: border-color var(--wb-feedback), background-color var(--wb-feedback);
+  transition: background-color var(--wb-feedback);
 }
 .sov-card.is-live { contain-intrinsic-size: auto 208px; }
 .sov-card[hidden] { display: none; }
-.sov-card:hover { border-color: var(--ssh-line-strong); background-color: var(--ssh-glass-2); }
+.sov-card:hover { background-color: var(--ssh-row-hover); }
 .sov-card:focus-visible { outline: 2px solid var(--ssh-focus); outline-offset: -2px; }
 
 /* 连接标识和当前状态共用一行。 */
@@ -284,8 +284,8 @@
   min-height: 30px;
   padding: 4px 12px;
   border-radius: 8px;
-  border: 1px solid var(--ssh-line, var(--wb-rule, var(--border)));
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  border: 1px solid transparent;
+  background: var(--pk-action-bg);
   color: var(--text-2);
   font-family: inherit;
   font-size: 12px;
@@ -295,13 +295,13 @@
   white-space: nowrap;
   transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 140ms cubic-bezier(.18,.9,.24,1.12);
 }
-.sov-btn:hover { background: var(--ssh-glass-strong, var(--surface)); border-color: var(--ssh-line-strong, var(--border-strong)); color: var(--text); }
+.sov-btn:hover { background: var(--pk-action-hover); color: var(--text); }
 .sov-btn:active { transform: scale(.96); }
 .sov-btn:focus-visible { outline: 2px solid var(--ssh-focus, var(--accent)); outline-offset: 2px; }
 .sov-btn[hidden] { display: none; }
 .sov-btn .sov-icon { width: 15px; height: 15px; }
-.sov-btn-primary { color: #fff; border-color: transparent; background: var(--ssh-brand); }
-.sov-btn-primary:hover { color: #fff; border-color: transparent; background: color-mix(in srgb, var(--ssh-brand) 90%, black); }
+.sov-btn-primary { color: var(--accent-contrast, #fff); border-color: transparent; background: var(--ssh-brand); }
+.sov-btn-primary:hover { color: var(--accent-contrast, #fff); border-color: transparent; background: color-mix(in srgb, var(--ssh-brand) 90%, black); }
 .sov-actions .sov-btn-primary { color: var(--ssh-brand-ink); background: var(--ssh-row-selected); }
 .sov-actions .sov-btn-primary:hover { background: color-mix(in srgb, var(--ssh-brand) 17%, transparent); }
 .sov-note { max-width: 36%; margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
@@ -390,14 +390,13 @@
 }
 
 /* 每张卡片按自身宽度布局。横向大屏同时显示多台主机，实时读数始终紧邻主机名。 */
-.sov { background: linear-gradient(145deg, color-mix(in srgb, var(--ssh-brand) 6%, transparent), transparent 56%); }
-.sov-hero { padding: clamp(12px, 2.6cqi, 30px); gap: 18px; }
+.sov-hero { padding: clamp(12px, 2.6cqi, 20px); gap: 12px; }
 .sov-hero h2 { font-size: clamp(18px, 2.3cqi, 26px); }
 .sov-hero-actions .sov-search { width: clamp(132px, 20cqi, 232px); height: 32px; }
 .sov-hero-actions .sov-search[hidden] { display: none; }
-.sov-scroller { padding-inline: clamp(12px, 2.6cqi, 30px); }
-.sov-list { grid-template-columns: repeat(auto-fill, minmax(min(448px, 100%), 1fr)); gap: 14px; align-items: start; }
-.sov-card { container: server-card / inline-size; min-height: 116px; padding: 16px; border-radius: 16px; }
+.sov-scroller { padding-inline: clamp(12px, 2.6cqi, 20px); }
+.sov-list { grid-template-columns: repeat(auto-fill, minmax(min(448px, 100%), 1fr)); gap: 10px; align-items: start; }
+.sov-card { container: server-card / inline-size; min-height: 108px; }
 .sov-card-head { flex-wrap: wrap; }
 .sov-card .sov-identity { min-width: min(140px, 60%); }
 .sov-card .sov-note { order: 1; flex: 1 1 125px; max-width: none; }
@@ -407,8 +406,13 @@
 .sov-card:not(.is-live) .sov-actions { grid-area: 2 / 3; }
 .sov-card .sov-actions { order: 2; margin-left: auto; flex-wrap: wrap; }
 .sov-quick-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.sov-scroller:has(.sov-empty:not([hidden])) { flex: 1; display: grid; align-content: start; }
-.sov-empty:not([hidden]) { padding: 26px; border-radius: 16px; background: var(--ssh-glass-2); }
+/* 空列表及筛选无结果共用滚动区的剩余高度，矮窗口仍可滚动到完整表单。 */
+.sov-scroller:has(> .sov-empty:not([hidden])) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-block: 0;
+}
 @container server-card (max-width: 540px) {
   .sov-card .sov-ring { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; }
   .sov-card .sov-ring svg, .sov-card .sov-ring-value { grid-area: 1 / 1; }
@@ -422,20 +426,16 @@
 }
 
 /* 首次使用时，直接在总览中填写服务器地址。地址只预填表单，确认连接仍由用户操作。 */
-.sov-scroller:has(.sov-address:not([hidden])) { align-content: safe center; }
 .sov-empty:has(.sov-address:not([hidden])) {
-  width: min(680px, 100%);
+  width: min(600px, 100%);
   margin-inline: auto;
-  padding: clamp(16px, 6cqi, 52px);
-  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent) 14%, transparent), transparent 84%), var(--ssh-glass-2);
 }
-.sov-empty .pk-empty-title { font-size: clamp(16px, 3cqi, 28px); letter-spacing: -.025em; }
+.sov-empty:has(.sov-address:not([hidden])) .pk-empty-title { font-size: clamp(16px, 3cqi, 22px); letter-spacing: -.025em; }
 .sov-address:not([hidden]) { width: 100%; display: flex; align-items: center; gap: 8px; margin: 10px 0; }
-.sov-address input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 9px; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.sov-address input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 9px; background: var(--ssh-field-bg); color: var(--text); border: 1px solid var(--border); }
 .sov-address input:focus { outline: 2px solid var(--accent); }
 .sov-address .sov-btn, .sov-address input { height: 40px; }
-@container (width < 500px) {
-  .sov-empty:has(.sov-address:not([hidden])) { padding: 10px; }
+@container sov (width < 500px) {
   .sov-address:not([hidden]) { flex-wrap: wrap; margin-block: 3px; }
   .sov-address .sov-btn, .sov-address input { height: 32px; }
 }

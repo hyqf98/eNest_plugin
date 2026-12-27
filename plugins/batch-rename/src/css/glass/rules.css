@@ -7,16 +7,15 @@
   gap: 6px 10px;
   align-items: center;
   min-width: 0;
-  border: 1px solid var(--glass-border);
+  border: 0;
   border-radius: 14px;
   padding: 16px;
   background: var(--glass-surface-1);
   text-align: left;
   color: var(--text);
-  box-shadow: var(--glass-shadow-soft);
   cursor: pointer;
 }
-.rn-template:hover:not(:disabled), .rn-template:focus-visible { background: var(--glass-row-selected); border-color: var(--accent); }
+.rn-template:hover:not(:disabled), .rn-template:focus-visible { background: var(--glass-row-selected); }
 .rn-template-mark {
   display: grid;
   place-items: center;
@@ -38,15 +37,15 @@
 .rn-app:not([data-stage="start"]) .rn-template-label { font-size: 12px; font-weight: 500; }
 .rn-rules .rule-list, .rn-rule-editor, .rn-rules .rule-error { grid-column: 1 / -1; }
 .rn-rules .rule-list { flex-direction: row; padding: 0; gap: 7px; overflow: auto hidden; }
-.rn-rules .rule-item { display: flex; align-items: center; flex: none; gap: 5px; padding: 3px 4px 3px 9px; border-radius: 11px; background: var(--glass-surface-1); border: 1px solid var(--glass-border); }
-.rn-rules .rule-item.is-open { background: var(--glass-row-selected); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.rn-rules .rule-item { display: flex; align-items: center; flex: none; gap: 5px; padding: 3px 4px 3px 9px; border-radius: 11px; background: var(--glass-surface-1); border: 0; }
+.rn-rules .rule-item.is-open { background: var(--glass-row-selected); }
 .rn-rule-select { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text); border: 0; background: transparent; cursor: pointer; padding: 0; }
 .rn-rule-select .r-summary { max-width: 16em; }
 .rn-rules .rule-item.is-off .rn-rule-select { opacity: .5; }
-.rn-rule-editor { display: flex; align-items: center; padding: 10px; gap: 10px; min-width: 0; margin: 0; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-surface-1); }
+.rn-rule-editor { display: flex; align-items: center; padding: 10px; gap: 10px; min-width: 0; margin: 0; border: 0; border-radius: 12px; background: var(--glass-surface-1); }
 .rn-rule-editor > button { flex: none; align-self: flex-end; }
 
-html[data-appearance-layout="glass"] .r-order {
+html[data-pk-glass] .r-order {
   flex: none;
   display: grid;
   place-items: center;
@@ -60,7 +59,7 @@ html[data-appearance-layout="glass"] .r-order {
   font-variant-numeric: tabular-nums;
 }
 
-html[data-appearance-layout="glass"] .r-summary {
+html[data-pk-glass] .r-summary {
   overflow: hidden;
   color: var(--text-2);
   font-size: var(--glass-text-xs);
@@ -75,7 +74,7 @@ html[data-appearance-layout="glass"] .r-summary {
 .rn-rule-editor .r-params > .rn-param input.rn-field { width: 100%; min-width: 0; box-sizing: border-box; }
 .rn-rule-editor .r-params > .pk-select { min-width: 0; max-width: 100%; }
 .rn-rule-editor .r-params > .pk-select .pk-select-trigger { max-width: 100%; }
-html[data-appearance-layout="glass"] .rn-param {
+html[data-pk-glass] .rn-param {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -84,9 +83,9 @@ html[data-appearance-layout="glass"] .rn-param {
   font-size: var(--glass-text-xs);
 }
 
-html[data-appearance-layout="glass"] .rn-param-label { line-height: 1.2; }
+html[data-pk-glass] .rn-param-label { line-height: 1.2; }
 
-html[data-appearance-layout="glass"] .rn-field {
+html[data-pk-glass] .rn-field {
   min-height: var(--glass-control-lg);
   padding: 0 var(--glass-space-3);
   color: var(--text);
@@ -99,21 +98,21 @@ html[data-appearance-layout="glass"] .rn-field {
   transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-html[data-appearance-layout="glass"] .rn-field:hover {
+html[data-pk-glass] .rn-field:hover {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
-html[data-appearance-layout="glass"] .rn-field:focus-visible {
+html[data-pk-glass] .rn-field:focus-visible {
   outline: none;
   border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
 
-html[data-appearance-layout="glass"] .rn-field--num { width: 4.5em; }
+html[data-pk-glass] .rn-field--num { width: 4.5em; }
 
-html[data-appearance-layout="glass"] .rn-check {
+html[data-pk-glass] .rn-check {
   grid-column: 1 / -1;
   display: inline-flex;
   align-items: center;
@@ -125,7 +124,7 @@ html[data-appearance-layout="glass"] .rn-check {
 }
 
 /* 复选框：圆角方框 + 选中实心对勾，和 iOS 开关同一族。 */
-html[data-appearance-layout="glass"] .rn-check input[type="checkbox"] {
+html[data-pk-glass] .rn-check input[type="checkbox"] {
   appearance: none;
   display: grid;
   place-items: center;
@@ -137,11 +136,11 @@ html[data-appearance-layout="glass"] .rn-check input[type="checkbox"] {
   padding: 0;
   border: 1.5px solid color-mix(in srgb, var(--text, #252a32) 24%, transparent);
   border-radius: var(--glass-radius-2xs);
-  background: color-mix(in srgb, var(--surface, #fff) 52%, transparent);
+  background: var(--pk-glass-field);
   transition: background 140ms ease, border-color 140ms ease;
 }
 
-html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]::after {
+html[data-pk-glass] .rn-check input[type="checkbox"]::after {
   content: "";
   width: 8px;
   height: 4.5px;
@@ -152,28 +151,28 @@ html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]::after {
   transition: transform 120ms cubic-bezier(0.3, 0.9, 0.4, 1.2);
 }
 
-html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:checked {
+html[data-pk-glass] .rn-check input[type="checkbox"]:checked {
   border-color: var(--accent, #3579dd);
   background: var(--accent, #3579dd);
 }
 
-html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:checked::after {
+html[data-pk-glass] .rn-check input[type="checkbox"]:checked::after {
   transform: rotate(-45deg) scale(1);
 }
 
-html[data-appearance-layout="glass"] .rn-check input[type="checkbox"]:focus-visible {
+html[data-pk-glass] .rn-check input[type="checkbox"]:focus-visible {
   outline: none;
   box-shadow: var(--glass-field-ring);
 }
 
-html[data-appearance-layout="glass"] .r-switch {
+html[data-pk-glass] .r-switch {
   display: inline-flex;
   align-items: center;
   margin-left: var(--glass-space-1);
   cursor: pointer;
 }
 
-html[data-appearance-layout="glass"] .r-switch input {
+html[data-pk-glass] .r-switch input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -181,7 +180,7 @@ html[data-appearance-layout="glass"] .r-switch input {
   pointer-events: none;
 }
 
-html[data-appearance-layout="glass"] .r-switch-track {
+html[data-pk-glass] .r-switch-track {
   position: relative;
   display: block;
   width: 30px;
@@ -191,7 +190,7 @@ html[data-appearance-layout="glass"] .r-switch-track {
   transition: background 160ms ease;
 }
 
-html[data-appearance-layout="glass"] .r-switch-thumb {
+html[data-pk-glass] .r-switch-thumb {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -203,19 +202,19 @@ html[data-appearance-layout="glass"] .r-switch-thumb {
   transition: transform 160ms cubic-bezier(0.3, 0.9, 0.4, 1.1);
 }
 
-html[data-appearance-layout="glass"] .r-switch input:checked + .r-switch-track {
+html[data-pk-glass] .r-switch input:checked + .r-switch-track {
   background: var(--accent, #3579dd);
 }
 
-html[data-appearance-layout="glass"] .r-switch input:checked + .r-switch-track .r-switch-thumb {
+html[data-pk-glass] .r-switch input:checked + .r-switch-track .r-switch-thumb {
   transform: translateX(12px);
 }
 
-html[data-appearance-layout="glass"] .r-switch input:focus-visible + .r-switch-track {
+html[data-pk-glass] .r-switch input:focus-visible + .r-switch-track {
   box-shadow: var(--glass-field-ring);
 }
 
-html[data-appearance-layout="glass"] .rule-error {
+html[data-pk-glass] .rule-error {
   margin: 0 var(--glass-space-3) var(--glass-space-3);
   padding: var(--glass-space-2) var(--glass-space-3);
   border-radius: var(--glass-radius-xs);

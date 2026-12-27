@@ -61,8 +61,8 @@ export function SettingsView({ state, onBack, initialForm }) {
       <a className="dsh-settings-skip" href={`#${id}-panel`}>跳至管理内容</a>
       <header className="dsh-settings-header">
         <div className="dsh-settings-header-title">
-          <Button variant="ghost" className="dsh-settings-back" disabled={blocked} onClick={back} aria-label="返回 DSH 工作区"><span className="dsh-settings-icon" aria-hidden="true"><IconBack /></span></Button>
-          <div><h1>管理中心<span>DSH</span></h1></div>
+          <Button className="pk-iconbtn" disabled={blocked} onClick={back} aria-label="返回 DSH 工作区"><span className="dsh-settings-icon" aria-hidden="true"><IconBack /></span></Button>
+          <h1>管理中心</h1>
         </div>
         <div className="dsh-settings-header-status" aria-label="当前进程概况">
           <span className={`dsh-settings-header-process${web?.running ? ' is-running' : ''}`}><span aria-hidden="true" />工作区 <strong>{state.webBooting ? '启动中' : web?.running ? '运行中' : web ? '已停止' : '未读取'}</strong></span>

@@ -15,11 +15,13 @@
   box-shadow: var(--ssh-overlay-shadow);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
+  /* 工作台异步挂载前也隐藏关闭的抽屉，避免定位切换时从画面中间掠过。 */
+  visibility: hidden;
   transform: translateX(105%);
   transition: transform 0.2s ease;
   min-height: 0;
 }
-.drawer.open { transform: none; }
+.drawer.open { transform: none; visibility: visible; }
 .drawer-scrim {
   position: fixed;
   inset: 0;

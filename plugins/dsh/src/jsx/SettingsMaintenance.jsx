@@ -93,7 +93,7 @@ export function SettingsMaintenance({ state, controller }) {
               {filteredBackups.map((entry) => (
                 <article className="dsh-settings-backup" key={entry.backupId}>
                   <div className="dsh-settings-backup-copy"><h4>{entry.name || entry.backupId}</h4><p>{formatTime(entry.createdAt)}</p><span>{entry.scope === 'home' ? 'DSH_HOME 全量' : `Profile ${entry.target || ''}`}</span><span className="dsh-settings-mono">{formatBytes(entry.sizeBytes)}</span></div>
-                  <div className="dsh-settings-actions"><Button disabled={blocked || !home} onClick={() => restoreBackup(entry)}>恢复</Button><Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked} onClick={() => deleteBackup(entry)}>删除</Button></div>
+                  <div className="dsh-settings-actions"><Button disabled={blocked || !home} onClick={() => restoreBackup(entry)}>恢复</Button><Button variant="danger" disabled={blocked} onClick={() => deleteBackup(entry)}>删除</Button></div>
                 </article>
               ))}
             </div> : !resources.backups.error && <EmptyState title={backups.length ? '此范围内没有备份' : '还没有本机备份'}>{backups.length ? '选择其他范围查看。' : '在修改内核或配置之前，建议先创建一次全量快照。'}</EmptyState>}
@@ -120,7 +120,7 @@ export function SettingsMaintenance({ state, controller }) {
           </Panel>
           <div className="dsh-settings-danger-zone">
             <div className="dsh-settings-heading-copy"><h3>完整重置</h3><p>只有明确需要丢弃当前全部数据时才使用。</p></div>
-            <Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked} aria-expanded={showDanger} onClick={() => setShowDanger((value) => !value)}>{showDanger ? '收起完整重置' : '显示完整重置选项'}</Button>
+            <Button variant="danger" disabled={blocked} aria-expanded={showDanger} onClick={() => setShowDanger((value) => !value)}>{showDanger ? '收起完整重置' : '显示完整重置选项'}</Button>
             {showDanger && <div className="dsh-settings-danger-content"><p>整个插件 DSH_HOME 都会被清空，包括全部会话与存储。系统 ~/.dsh 不受影响，重置前备份会保留。</p><Button variant="danger" disabled={blocked || !home} onClick={() => reset('home')}>重置全部数据</Button></div>}
           </div>
         </div>

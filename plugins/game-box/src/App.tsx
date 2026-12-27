@@ -1,4 +1,4 @@
-import { AppProvider, DISCOVER_ITEMS, PAGES, pageOf, useApp, type NavId } from './js/state'
+import { AppProvider, useApp, type NavId } from './js/state'
 import { LibraryView } from './views/Library/LibraryView'
 import { DetailView } from './views/Detail/DetailView'
 import { DownloadsView } from './views/Downloads/DownloadsView'
@@ -6,8 +6,11 @@ import { MyGamesView } from './views/MyGames/MyGamesView'
 import { PanSouView } from './views/PanSou/PanSouView'
 import { SettingsView } from './views/Settings/SettingsView'
 import { Spinner, Empty } from './components/base'
-import { GearSix } from '@phosphor-icons/react'
-import { Glyph } from './components/Glyph'
+import {
+  AppWindow, Books, Cloud, DesktopTower, DownloadSimple, GameController,
+  GearSix, PuzzlePiece, SlidersHorizontal,
+} from '@phosphor-icons/react'
+import { Glyph, type GlyphComponent } from './components/Glyph'
 import { TooltipProvider } from './ui'
 
 export function App() {
@@ -21,13 +24,21 @@ export function App() {
   )
 }
 
-/*
- * 外壳布局对齐壳的工作区首页：没有左侧菜单列，也不在左上角重复标题（壳的标签栏已经标明当前插件）。
- * 导航只有一层：发现 / 我的游戏 / 下载管理，右侧是设置入口。
- * 「发现」下面的内容栏目（PC 游戏、主机游戏…）是第二行里的胶囊 chips——和主导航用不同的形状，
- * 两级不会被看成同一回事。
- * 详情是独立的一页：打开后整块内容区都是详情，导航与列表都不渲染，返回才回到列表。
- */
+// 主导航直达各栏目，切换视图时只重置右侧内容。详情独占窗口，返回后还在原栏目。
+const destinations: Record<NavId, { label: string; icon: GlyphComponent }> = {
+  pc: { label: 'PC 游戏', icon: DesktopTower },
+  console: { label: '主机游戏', icon: GameController },
+  software: { label: 'PC 软件', icon: AppWindow },
+  trainer: { label: '修改器', icon: SlidersHorizontal },
+  mod: { label: 'MOD', icon: PuzzlePiece },
+  pansou: { label: '网盘搜索', icon: Cloud },
+  my: { label: '我的游戏', icon: Books },
+  downloads: { label: '下载管理', icon: DownloadSimple },
+  settings: { label: '设置', icon: GearSix },
+}
+
+const discover: NavId[] = ['pc', 'console', 'software', 'trainer', 'mod', 'pansou']
+
 function Shell() {
   const app = useApp()
   if (!app.ready) {
@@ -36,85 +47,46 @@ function Shell() {
   if (app.detailId) return <DetailView itemId={app.detailId} />
   return (
     <div className="gh-app">
-      <div className="gh-page">
-        <NavBar />
-        <main className="gh-view" key={app.nav}>
-          <ActiveView />
-        </main>
-      </div>
+      <nav className="gh-nav" aria-label="游戏盒子导航">
+        <div className="gh-nav-group" role="group" aria-label="发现">
+          <span className="gh-group-label" aria-hidden="true">发现</span>
+          {discover.map(id => <NavItem key={id} id={id} />)}
+        </div>
+        <div className="gh-nav-group" role="group" aria-label="个人库">
+          <span className="gh-group-label" aria-hidden="true">个人库</span>
+          <NavItem id="my" />
+          <NavItem id="downloads" />
+        </div>
+        <NavItem id="settings" />
+      </nav>
+      <main className="gh-view" key={app.nav} aria-label={destinations[app.nav].label}>
+        <ActiveView />
+      </main>
     </div>
   )
 }
 
-/*
- * 页头两行。
- * 第一行：页面导航（含下载角标）和设置入口。
- * 第二行只在「发现」下出现：内容栏目的胶囊 chips。
- */
-function NavBar() {
-  const app = useApp()
-  const current = pageOf(app.nav)
-  const badge = app.activeCount > 0 ? app.activeCount : 0
-  const inDiscover = current === 'discover'
-  const settingsLabel = app.auth.state === 'expired' ? '设置（天翼云盘登录已过期）' : '设置'
+function NavItem({ id }: { id: NavId }) {
+  const { nav, setNav, activeCount, auth } = useApp()
+  const { label, icon } = destinations[id]
+  const downloading = id === 'downloads' && activeCount > 0
+  const expired = id === 'settings' && auth.state === 'expired'
+  const hint = expired ? '天翼云盘登录已过期' : downloading ? String(activeCount) + ' 个进行中的任务' : ''
+  const name = hint ? label + '（' + hint + '）' : label
   return (
-    <header className="gh-nav" role="navigation" aria-label="游戏盒子导航">
-      <div className="gh-nav-bar">
-        <strong className="gh-catalog-name">游戏盒子</strong>
-        <div className="gh-seg" role="tablist" aria-label="页面">
-          {PAGES.map(page => {
-            const active = page.id === current
-            // 「发现」已激活时再点一次不跳走：仍停在当前的内容栏目；从别的页面回来时也回到上次的栏目
-            const target = page.id === 'discover' ? app.lastDiscover : page.id
-            return (
-              <button
-                key={page.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="gh-seg-item"
-                onClick={() => { if (!active) app.setNav(target) }}
-              >
-                {page.label}
-                {page.id === 'downloads' && badge ? (
-                  <span className="gh-seg-badge" role="img" aria-label={`${badge} 个进行中的任务`}>{badge}</span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="gh-nav-tools">
-          <button
-            type="button"
-            className="gh-nav-tool"
-            aria-label={settingsLabel}
-            title={settingsLabel}
-            aria-current={app.nav === 'settings' ? 'page' : undefined}
-            onClick={() => app.setNav('settings')}
-          >
-            <Glyph icon={GearSix} size={16} />
-          </button>
-        </div>
-      </div>
-
-      {inDiscover ? (
-        <div className="gh-chip-row" role="group" aria-label="内容栏目">
-          {DISCOVER_ITEMS.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              className="gh-chip"
-              aria-pressed={app.nav === item.id}
-              title={item.label}
-              onClick={() => app.setNav(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </header>
+    <button
+      type="button"
+      className="gh-nav-item"
+      title={name}
+      aria-label={name}
+      aria-current={nav === id ? 'page' : undefined}
+      onClick={() => setNav(id)}
+    >
+      <Glyph icon={icon} size={19} />
+      <span className="gh-nav-name">{label}</span>
+      {downloading && <span className="gh-nav-count" aria-hidden="true">{activeCount}</span>}
+      {expired && <span className="gh-auth-expired" aria-hidden="true" />}
+    </button>
   )
 }
 
@@ -126,7 +98,7 @@ function ActiveView() {
     case 'software':
     case 'trainer':
     case 'mod':
-      return <LibraryView section={nav} />
+      return <LibraryView section={nav} title={destinations[nav].label} />
     case 'pansou':
       return <PanSouView />
     case 'my':

@@ -1,6 +1,6 @@
 @import './paper-settings.css';
 
-:root:not([data-paper], [data-theme='dark']), :root[data-paper='paper'],
+:root[data-paper='paper'],
 :is([data-paper-option='paper'], [data-paper-option='auto']) .wb-theme-swatch,
 :is([data-paper-option='paper'], [data-paper-option='auto'])::before {
   color-scheme: light !important;
@@ -32,7 +32,7 @@
   --warn: #7e501b !important;
   --danger: #9e3c36 !important;
 }
-:root:not([data-paper])[data-theme='dark'], :root[data-paper='dark'], [data-paper-option='dark']::before,
+:root[data-paper='dark'], [data-paper-option='dark']::before,
 [data-paper-option='dark'] .wb-theme-swatch, [data-paper-option='auto'] .wb-theme-swatch i:nth-child(2) {
   color-scheme: dark !important;
   --bg: #191c24 !important;
@@ -65,24 +65,39 @@
 }
 
 :root {
-  --wb-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
-  --wb-mono-font: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --wb-ui-font: var(--font);
+  --wb-mono-font: var(--font-mono);
   --wb-rule: color-mix(in srgb, var(--text) 13%, transparent);
   --wb-field-border: color-mix(in srgb, var(--text) 36%, transparent);
   --wb-selection: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --wb-row-hover: color-mix(in srgb, var(--text) 5%, var(--surface));
   --wb-frame-inset: 6px;
   --wb-frame-gap: 6px;
-  --wb-frame-canvas: var(--bg);
+  --wb-frame-canvas: var(--wb-canvas, transparent);
   --wb-toolrail-width: 44px;
   --wb-toolrail-control: 34px;
   --wb-card-radius: clamp(6px, var(--appearance-panel-radius, 9px), 10px);
-  --wb-card-nav: color-mix(in srgb, var(--surface-2) 68%, var(--surface));
+  --wb-card-nav: var(--pk-glass-inset);
   --wb-card-shadow: none;
   --wb-button-radius: clamp(4px, var(--appearance-control-radius, 6px), 7px);
-  --wb-button-bg: var(--surface);
-  --wb-button-border: color-mix(in srgb, var(--text) 23%, transparent);
-  --wb-button-hover: var(--surface-2);
+  --wb-button-bg: var(--pk-action-bg);
+  --wb-button-border: transparent;
+  --wb-button-hover: var(--pk-action-hover);
+  --brand: var(--accent);
+  --brand-strong: var(--accent);
+  --brand-soft: var(--accent-soft);
+  --link: var(--accent);
+  --wash: var(--pk-glass-inset);
+  accent-color: var(--accent);
+}
+
+/* 只有用户明确选择纸张才覆盖宿主的行内主题。 */
+:root[data-paper] {
+  --wb-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --wb-mono-font: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --pk-glass-opacity: 1;
+  --wb-frame-canvas: var(--bg);
+  --wb-card-nav: color-mix(in srgb, var(--surface-2) 68%, var(--surface));
   --line: var(--wb-rule) !important;
   --border: var(--wb-rule) !important;
   --border-strong: var(--wb-field-border) !important;
@@ -104,7 +119,6 @@
   --shadow-soft: 0 1px 3px rgb(12 30 29 / 7%) !important;
   --shadow-float: 0 8px 26px -8px rgb(12 30 29 / 25%) !important;
   --pk-focus-ring-color: var(--accent) !important;
-  accent-color: var(--accent);
 }
 
 :is([data-mode='quick'], [data-launch-mode='quick'], [data-surface='quick']) { --wb-frame-inset: 0px; }
@@ -119,23 +133,21 @@
   .wb-toolrail-button:not([hidden]) { block-size: 29px; }
 }
 :root[data-paper] body { font-family: var(--wb-ui-font); background: var(--bg); color: var(--text); }
+/* 工作台沿用文字按钮的公共填色，保留纸面字体、图标工具与选中反馈。 */
 :root[data-paper] :is(.btn, .pk-btn) {
-  border: 1px solid var(--wb-button-border);
   border-radius: var(--wb-button-radius);
-  background: var(--wb-button-bg);
-  color: var(--text);
   box-shadow: none;
   font-family: var(--wb-ui-font);
-  font-weight: 500;
 }
-:root[data-paper] :is(.btn, .pk-btn):hover:where(:not(:disabled)) { background: var(--wb-button-hover); border-color: var(--wb-field-border); }
-:root[data-paper] :is(.btn.ghost, .pk-btn.ghost, .pk-btn-ghost, .btn.icon:where(:not(.primary, .danger, .accent, .active, .on, [aria-pressed='true'], [data-pressed='true']))) { background: transparent; border-color: transparent; color: var(--text-2); }
-:root[data-paper] :is(.btn.ghost, .pk-btn.ghost, .pk-btn-ghost, .btn.icon:where(:not(.primary, .danger, .accent, .active, .on, [aria-pressed='true'], [data-pressed='true']))):hover:where(:not(:disabled)) { background: var(--wb-row-hover); border-color: transparent; color: var(--text); }
-:root[data-paper] :is(.btn.accent, :is(.btn, .pk-btn):is([aria-pressed='true'], [data-pressed='true'])) { background: var(--wb-selection); border-color: transparent; color: var(--accent); }
-:root[data-paper] :is(.btn.primary, .pk-btn.primary, .pk-btn-primary) { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
-:root[data-paper] :is(.btn.primary, .pk-btn.primary, .pk-btn-primary):hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--accent) 91%, var(--text)); color: var(--accent-contrast); border-color: transparent; filter: none; }
-:root[data-paper] :is(.btn.danger, .pk-btn.danger, .pk-btn-danger) { background: transparent; border-color: color-mix(in srgb, var(--danger) 36%, transparent); color: var(--danger); }
-:root[data-paper] :is(.btn.danger, .pk-btn.danger, .pk-btn-danger):hover:where(:not(:disabled)) { background: var(--danger-soft); border-color: var(--danger); }
+:root[data-paper] .btn.icon:where(:not(.primary, .danger, .accent, .active, .on, [aria-pressed='true'], [data-pressed='true'])) {
+  background: transparent;
+  color: var(--text-2);
+}
+:root[data-paper] .btn.icon:where(:not(.primary, .danger, .accent, .active, .on, [aria-pressed='true'], [data-pressed='true'])):hover:not(:disabled) {
+  background: var(--wb-row-hover);
+  color: var(--text);
+}
+:root[data-paper] :is(.btn.accent, :is(.btn, .pk-btn):is([aria-pressed='true'], [data-pressed='true'])) { background: var(--wb-selection); color: var(--accent); }
 :root[data-paper] :is(.btn, .pk-btn):disabled { opacity: .5; cursor: default; box-shadow: none; }
 :root[data-paper] :is(.btn, .pk-btn):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: none; }
 :root[data-paper] .wb-dialog { border: 1px solid var(--wb-rule); border-radius: var(--wb-card-radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-float); font-family: var(--wb-ui-font); }

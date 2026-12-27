@@ -49,7 +49,7 @@
   "ui": {
     "chrome": "none",
     "themeAware": true,
-    "background": "opaque"
+    "background": "transparent"
   },
   "market": {
     "featured": true,

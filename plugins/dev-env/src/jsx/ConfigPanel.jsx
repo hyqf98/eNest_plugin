@@ -48,7 +48,7 @@ export function ConfigPanel({ selected, say }) {
           <DialogTitle className="mono dialog-path">{viewing?.path}</DialogTitle>
           <pre className="preview-pre">{viewing?.content === null ? '正在读取（前 4KB）…' : viewing?.content}</pre>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setViewing(null)}>关闭</Button>
+            <Button onClick={() => setViewing(null)}>关闭</Button>
           </div>
         </DialogContent>
       </Dialog>

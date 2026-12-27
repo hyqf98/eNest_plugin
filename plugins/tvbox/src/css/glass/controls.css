@@ -5,64 +5,19 @@
 
 /* ── 字号与字重收敛：清掉 main.css 里不成体系的值 ─────────────── */
 
-html[data-appearance-layout="glass"] .tb-app {
+html[data-pk-glass] .tb-app {
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-regular);
 }
 
-html[data-appearance-layout="glass"] .tb-app :is(.pk-input, .pk-btn, .pk-select-trigger) {
+html[data-pk-glass] .tb-app :is(.pk-input, .pk-select-trigger) {
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
   line-height: 1.4;
 }
 
-/* 按钮：统一 10px 圆角与玻璃底，主按钮用强调色实底 */
-html[data-appearance-layout="glass"] .tb-app .pk-btn {
-  min-height: 30px;
-  padding: var(--glass-space-1) var(--glass-space-3);
-  border-color: var(--glass-line-strong);
-  border-radius: var(--glass-control-radius);
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
-  box-shadow: var(--glass-shadow-soft);
-  color: var(--text);
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-btn:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-btn:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-sm {
-  min-height: 26px;
-  padding: 2px var(--glass-space-2);
-  font-size: var(--glass-text-sm);
-  box-shadow: none;
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-primary {
-  border-color: color-mix(in srgb, var(--accent) 76%, #fff);
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 0.24), transparent 46%),
-    var(--accent);
-  color: var(--accent-contrast, #fff);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.3);
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-btn.pk-btn-primary:hover:not(:disabled) {
-  border-color: var(--accent);
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 0.3), transparent 46%),
-    color-mix(in srgb, var(--accent) 92%, #fff);
-  filter: none;
-}
-
 /* 输入框：与搜索框同一套材质 */
-html[data-appearance-layout="glass"] .tb-app .pk-input {
+html[data-pk-glass] .tb-app .pk-input {
   min-height: 32px;
   padding: var(--glass-space-1) var(--glass-space-3);
   border-color: var(--glass-field-border);
@@ -72,73 +27,53 @@ html[data-appearance-layout="glass"] .tb-app .pk-input {
   color: var(--text);
 }
 
-html[data-appearance-layout="glass"] .tb-app .pk-input:hover:not(:disabled) {
+html[data-pk-glass] .tb-app .pk-input:hover:not(:disabled) {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
-html[data-appearance-layout="glass"] .tb-app .pk-input:focus,
-html[data-appearance-layout="glass"] .tb-app .pk-input:focus-visible {
+html[data-pk-glass] .tb-app .pk-input:focus,
+html[data-pk-glass] .tb-app .pk-input:focus-visible {
   outline: none;
   border-color: color-mix(in srgb, var(--accent) 46%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent), var(--glass-field-shadow);
 }
 
-/* 图标按钮：方盒居中 */
-html[data-appearance-layout="glass"] .tb-app .pk-iconbtn {
-  display: inline-grid;
-  place-items: center;
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  border-color: transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-3);
-}
-
-html[data-appearance-layout="glass"] .tb-app .pk-iconbtn:hover:not(:disabled) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
-}
-
 /* 开关：关态轨道半透明，滑块纯白，状态一眼可辨 */
-html[data-appearance-layout="glass"] .tb-app .pk-switch {
+html[data-pk-glass] .tb-app .pk-switch {
   border-color: var(--glass-line-strong);
   background: color-mix(in srgb, var(--text) 12%, transparent);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-html[data-appearance-layout="glass"] .tb-app .pk-switch[data-state="checked"] {
+html[data-pk-glass] .tb-app .pk-switch[data-state="checked"] {
   border-color: transparent;
   background: var(--accent);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
 }
 
-html[data-appearance-layout="glass"] .tb-app .pk-switch-thumb {
+html[data-pk-glass] .tb-app .pk-switch-thumb {
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
 }
 
-html[data-appearance-layout="glass"] .tb-app .pk-switch[data-state="checked"] .pk-switch-thumb {
+html[data-pk-glass] .tb-app .pk-switch[data-state="checked"] .pk-switch-thumb {
   background: #fff;
 }
 
 /* 清掉残留的 14px / 12.5px / 650 等不成体系值 */
-html[data-appearance-layout="glass"] .tb-app :is(.tb-detail-desc-toggle, .tb-more, .tb-searchbox-hint) {
+html[data-pk-glass] .tb-app :is(.tb-detail-desc-toggle, .tb-more, .tb-searchbox-hint) {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .tb-app :is(h2, h3) {
+html[data-pk-glass] .tb-app :is(h2, h3) {
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-semibold);
 }
 
 /* 配置页里的分组标题（「已导入的配置」「站点」）是表内小标题，不是页面标题 */
-html[data-appearance-layout="glass"] .tb-config-list h3 {
+html[data-pk-glass] .tb-config-list h3 {
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
   color: var(--text-3);
@@ -147,12 +82,12 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
 /* ── 窄窗口：侧栏转顶部横条 ─────────────────────────────────── */
 
 @media (max-width: 780px), (max-height: 490px) {
-  html[data-appearance-layout="glass"] .tb-app {
+  html[data-pk-glass] .tb-app {
     flex-direction: column;
     padding: var(--glass-space-2);
   }
 
-  html[data-appearance-layout="glass"] .tb-rail {
+  html[data-pk-glass] .tb-rail {
     flex: none;
     flex-direction: row;
     align-items: center;
@@ -162,13 +97,12 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
     overflow-y: hidden;
   }
 
-  html[data-appearance-layout="glass"] .tb-rail-brand,
-  html[data-appearance-layout="glass"] .tb-rail-label {
+  html[data-pk-glass] .tb-rail-label {
     display: none;
   }
 
-  html[data-appearance-layout="glass"] .tb-rail-inner,
-  html[data-appearance-layout="glass"] .tb-rail-actions {
+  html[data-pk-glass] .tb-rail-inner,
+  html[data-pk-glass] .tb-rail-actions {
     flex-direction: row;
     flex-wrap: nowrap;
     margin: 0;
@@ -176,16 +110,16 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
     border: 0;
   }
 
-  html[data-appearance-layout="glass"] .tb-rail-inner {
+  html[data-pk-glass] .tb-rail-inner {
     flex: 1 1 auto;
   }
 
-  html[data-appearance-layout="glass"] .tb-rail-actions {
+  html[data-pk-glass] .tb-rail-actions {
     flex: none;
     margin-left: auto;
   }
 
-  html[data-appearance-layout="glass"] .tb-rail-btn {
+  html[data-pk-glass] .tb-rail-btn {
     flex: none;
     width: auto;
     min-block-size: 32px;
@@ -195,19 +129,9 @@ html[data-appearance-layout="glass"] .tb-config-list h3 {
 
 /* ── 降级 ───────────────────────────────────────────────────── */
 
-html[data-transparency="opaque"][data-appearance-layout="glass"] #root::before {
-  display: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  html[data-appearance-layout="glass"] #root::before {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html[data-appearance-layout="glass"] #app *,
-  html[data-appearance-layout="glass"] .tb-app * {
+  html[data-pk-glass] #app *,
+  html[data-pk-glass] .tb-app * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -219,15 +143,14 @@ html[data-anim="low"] .tb-app * {
 }
 
 @media (forced-colors: active) {
-  html[data-appearance-layout="glass"] :is(.tb-rail-btn.pk-active, .tb-type-chip.pk-active, .tb-fchip.pk-active, .tb-live-channel.is-playing) {
+  html[data-pk-glass] :is(.tb-rail-btn.pk-active, .tb-type-chip.pk-active, .tb-fchip.pk-active, .tb-live-channel.is-playing) {
     outline: 1px solid Highlight;
   }
 }
 
-/* 将搜索移到侧栏上方，让下拉建议拥有足够的可用高度。 */
+/* 搜索建议允许跨出侧栏，键盘焦点沿页面顺序移动。 */
 #root .tb-rail { position: relative; z-index: 2; }
-#root .tb-rail-brand { order: -2; }
-#root .tb-rail-search { order: -1; margin: 0; padding: 0; min-width: 0; }
+#root .tb-rail-search { min-width: 0; }
 #root .tb-rail:has(.tb-searchbox-drop) { overflow: visible; }
 #root .tb-searchbox input { padding: 0; min-height: 26px; }
 #root .tb-searchbox-drop { max-height: min(400px, 55dvh); overflow-y: auto; }
@@ -238,35 +161,18 @@ html[data-anim="low"] .tb-app * {
   #root .tb-rail { padding: 6px 8px; gap: 6px; }
   #root .tb-rail .tb-rail-btn { width: 30px; padding: 0; justify-content: center; }
   #root .tb-rail-inner { flex: none; }
-  #root .tb-rail-search { display: block; flex: 1; order: 0; }
-  #root .tb-searchbox-drop { left: auto; right: 0; width: min(330px, 72vw); }
+  #root .tb-rail-search { flex: 1; }
   #root .tb-searchbox-hint { display: none; }
   #root .tb-main { padding: 10px; }
 }
 
-/* 仓内浏览用横向频道栏。历史记录突出最近一部，可直接续播。 */
-#root .tb-app:not(.tb-app-floating) { flex-direction: column; padding: 0; gap: 0; }
-#root .tb-app .tb-rail {
-  flex: none;
-  flex-direction: row;
-  align-items: center;
-  width: 100%;
-  overflow: visible;
-  padding: 10px clamp(12px, 2.5vw, 32px);
-  gap: 16px;
-  background: var(--surface);
-  border: 0;
-  border-bottom: 1px solid var(--glass-line);
-  border-radius: 0;
-  box-shadow: none;
+@media (max-width: 420px) {
+  #root .tb-rail { flex-wrap: wrap; }
+  #root .tb-rail-search { flex-basis: 100%; }
+  #root .tb-searchbox-drop { width: 100%; }
 }
-#root .tb-rail .tb-rail-brand { padding: 0; flex: none; }
-#root .tb-rail .tb-rail-actions, #root .tb-rail .tb-rail-inner { flex-flow: row nowrap; margin: 0; padding: 0; border: 0; flex: none; gap: 4px; }
-#root .tb-app .tb-rail .tb-rail-btn { flex: none; width: auto; min-height: 32px; padding-inline: 12px; border-radius: 99px; }
-#root .tb-rail .tb-rail-search { margin-left: auto; flex: 1; max-width: 400px; order: 0; border: 0; }
-#root .tb-rail .tb-searchbox { border-radius: 99px; }
-#root .tb-rail .tb-searchbox-drop { left: auto; right: 0; }
-#root .tb-app .tb-main { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+
+/* 历史记录突出最近一部，可直接续播。 */
 #root .tb-library-page[data-library="history"] .tb-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 216px),1fr)); align-items: stretch; gap: 16px; }
 #root .tb-library-page[data-library="history"] .tb-card { position: relative; min-width: 0; overflow: hidden; border-radius: 15px; background: #182337; color: #fff; aspect-ratio: 1.52; width: 100%; }
 #root .tb-library-page[data-library="history"] .tb-card:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
@@ -280,11 +186,6 @@ html[data-anim="low"] .tb-app * {
 #root .tb-resume { display: grid; width: 32px; height: 32px; color: #192035; background: white; border-radius: 50%; float: right; place-items: center; margin-left: 6px; }
 #root .tb-card:first-child .tb-resume { width: 44px; height: 44px; }
 #root .tb-library-page[data-library="history"] .tb-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-@media (max-width: 970px) {
-  #root .tb-app .tb-rail { gap: 7px; padding: 6px 9px; }
-  #root .tb-app .tb-rail .tb-rail-btn { min-width: 30px; padding-inline: 5px; justify-content: center; }
-  #root .tb-app .tb-rail-brand, #root .tb-app .tb-rail .tb-rail-label { display: none; }
-}
 @media (max-width: 795px), (max-height: 500px) {
   #root .tb-library-page[data-library="history"] .tb-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 174px),1fr)); gap: 9px; }
   #root .tb-library-page[data-library="history"] .tb-card:first-child { grid-column: auto; grid-row: auto; aspect-ratio: 1.52; }

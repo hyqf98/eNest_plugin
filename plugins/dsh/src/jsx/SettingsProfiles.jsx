@@ -147,7 +147,7 @@ export function SettingsProfiles({ state, controller, editorDirty, setEditorDirt
           {selectedSummary && <Panel className="dsh-settings-quiet-panel" title="方案操作">
             <div className="dsh-settings-actions">
               <Button disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false} onClick={() => void backup(selected)}>备份此方案</Button>
-              <Button variant="ghost" className="dsh-settings-danger-text" disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false || selectedForRole(selected) || runningProfile(selected) || Boolean(resources.settings.error) || !resources.settings.loaded} onClick={() => remove(selected)}>删除方案</Button>
+              <Button variant="danger" disabled={blocked || selectedSummary.reserved || selectedSummary.exists === false || selectedForRole(selected) || runningProfile(selected) || Boolean(resources.settings.error) || !resources.settings.loaded} onClick={() => remove(selected)}>删除方案</Button>
             </div>
             {(selectedForRole(selected) || runningProfile(selected)) && <p className="dsh-settings-help">此方案已选作启动角色或正被进程使用。请先在「运行状态」更换角色并停止进程，再删除。</p>}
             {selectedSummary.exists === false && <p className="dsh-settings-help">这是未初始化的模板，尚无可备份或删除的目录。</p>}

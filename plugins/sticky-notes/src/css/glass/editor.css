@@ -7,48 +7,28 @@
 
 /* ── 工具条 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .editor-top {
+html[data-pk-glass] .editor-top {
   flex-wrap: nowrap;
   gap: var(--glass-space-1);
   height: var(--glass-toolbar-h);
   padding: 0 var(--glass-space-3);
-  border-bottom: 1px solid var(--glass-line);
+  border-bottom: 0;
   background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
-html[data-appearance-layout="glass"] .editor-top .pk-btn {
-  min-height: var(--glass-control-md);
-  padding: 0 var(--glass-space-3);
-  color: var(--text-2);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-xs);
-  background: transparent;
-  font-size: var(--glass-text-sm);
-  transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
-}
-
-html[data-appearance-layout="glass"] .editor-top .pk-btn:hover:not(:disabled) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-
-html[data-appearance-layout="glass"] .editor-top .pk-btn:active:not(:disabled) { transform: scale(0.95); }
-
-html[data-appearance-layout="glass"] .editor-top .pk-btn:is([aria-pressed="true"], [aria-expanded="true"]) {
+html[data-pk-glass] .editor-top .pk-btn:is([aria-pressed="true"], [aria-expanded="true"]) {
   color: var(--glass-accent-ink);
   border-color: color-mix(in srgb, var(--accent) 24%, transparent);
   background: var(--glass-row-selected);
 }
 
-html[data-appearance-layout="glass"] .editor-top .pk-iconbtn { color: var(--text-2); }
-html[data-appearance-layout="glass"] .editor-top .pk-iconbtn:hover { color: var(--text); }
+html[data-pk-glass] .editor-top .pk-iconbtn { color: var(--text-2); }
+html[data-pk-glass] .editor-top .pk-iconbtn:hover { color: var(--text); }
 
 /* 颜色触发器：色点 + 箭头 */
-html[data-appearance-layout="glass"] .color-trigger { gap: 5px; }
+html[data-pk-glass] .color-trigger { gap: 5px; }
 
-html[data-appearance-layout="glass"] .color-swatch {
+html[data-pk-glass] .color-swatch {
   width: 15px;
   height: 15px;
   border-radius: 50%;
@@ -56,7 +36,7 @@ html[data-appearance-layout="glass"] .color-swatch {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 20%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
 }
 
-html[data-appearance-layout="glass"] .color-caret {
+html[data-pk-glass] .color-caret {
   width: 12px;
   height: 12px;
   color: var(--text-3);
@@ -67,12 +47,12 @@ html[data-appearance-layout="glass"] .color-caret {
 
 /* ── 标题、标签、正文 ─────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .document {
+html[data-pk-glass] .document {
   max-width: 72ch;
   padding: var(--glass-space-5) clamp(var(--glass-space-4), 3vw, 32px) var(--glass-space-3);
 }
 
-html[data-appearance-layout="glass"] #title {
+html[data-pk-glass] #title {
   padding: 0 0 var(--glass-space-3);
   color: var(--text);
   font-family: var(--font);
@@ -81,10 +61,10 @@ html[data-appearance-layout="glass"] #title {
   letter-spacing: -0.02em;
 }
 
-html[data-appearance-layout="glass"] #title::placeholder { color: var(--text-3); }
+html[data-pk-glass] #title::placeholder { color: var(--text-3); }
 
 /* 标签行：一条细线把标签和正文分开，线的颜色跟着便签色走。 */
-html[data-appearance-layout="glass"] #tags {
+html[data-pk-glass] #tags {
   padding: 0 0 var(--glass-space-3);
   margin-bottom: var(--glass-space-4);
   color: var(--text-2);
@@ -92,11 +72,11 @@ html[data-appearance-layout="glass"] #tags {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] #tags::placeholder { color: var(--text-3); }
+html[data-pk-glass] #tags::placeholder { color: var(--text-3); }
 
 /* ── 正文：衬线字体，行高 1.7 ─────────────────────────────── */
 
-html[data-appearance-layout="glass"] :is(#body, #preview) {
+html[data-pk-glass] :is(#body, #preview) {
   font-family: var(--font-serif);
   font-size: var(--glass-text-md);
   line-height: 1.7;
@@ -104,36 +84,36 @@ html[data-appearance-layout="glass"] :is(#body, #preview) {
   caret-color: var(--accent);
 }
 
-html[data-appearance-layout="glass"] #body::placeholder { color: var(--text-3); }
+html[data-pk-glass] #body::placeholder { color: var(--text-3); }
 
-html[data-appearance-layout="glass"] #preview :is(h1, h2, h3) {
+html[data-pk-glass] #preview :is(h1, h2, h3) {
   margin: var(--glass-space-4) 0 var(--glass-space-2);
   font-family: var(--font);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] #preview > :first-child { margin-top: 0; }
-html[data-appearance-layout="glass"] #preview h1 { font-size: var(--glass-text-lg); }
-html[data-appearance-layout="glass"] #preview h2 { font-size: var(--glass-text-md); }
-html[data-appearance-layout="glass"] #preview h3 { font-size: var(--glass-text-base); }
+html[data-pk-glass] #preview > :first-child { margin-top: 0; }
+html[data-pk-glass] #preview h1 { font-size: var(--glass-text-lg); }
+html[data-pk-glass] #preview h2 { font-size: var(--glass-text-md); }
+html[data-pk-glass] #preview h3 { font-size: var(--glass-text-base); }
 
-html[data-appearance-layout="glass"] #preview pre {
+html[data-pk-glass] #preview pre {
   padding: var(--glass-space-3) var(--glass-space-4);
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-xs);
-  background: color-mix(in srgb, var(--surface) 54%, transparent);
+  background: var(--pk-glass-inset);
 }
 
-html[data-appearance-layout="glass"] #preview code {
+html[data-pk-glass] #preview code {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] #preview p { margin: var(--glass-space-1) 0; }
+html[data-pk-glass] #preview p { margin: var(--glass-space-1) 0; }
 
 /* ── 状态条 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .editor-foot {
+html[data-pk-glass] .editor-foot {
   gap: var(--glass-space-3);
   height: var(--glass-status-h);
   padding: 0 var(--glass-space-4);
@@ -143,7 +123,7 @@ html[data-appearance-layout="glass"] .editor-foot {
   flex-wrap: nowrap;
 }
 
-html[data-appearance-layout="glass"] #save-state {
+html[data-pk-glass] #save-state {
   min-height: var(--glass-control-sm);
   padding: 0 var(--glass-space-2);
   color: var(--text-3);
@@ -153,25 +133,22 @@ html[data-appearance-layout="glass"] #save-state {
   font-size: var(--glass-text-xs);
 }
 
-html[data-appearance-layout="glass"] .editor-foot .pk-iconbtn { width: 26px; height: 26px; min-height: 26px; }
+html[data-pk-glass] .editor-foot .pk-iconbtn { width: 26px; height: 26px; min-height: 26px; }
 
 /* ── 颜色面板 ──────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .sn-color-pop {
+html[data-pk-glass] .sn-color-pop {
   padding: var(--glass-space-2);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--pk-glass-edge);
   border-radius: var(--glass-radius-lg);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), transparent 46%),
-    var(--glass-surface-strong);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
 }
 
-html[data-appearance-layout="glass"] .color-grid { gap: var(--glass-space-2); padding: 0; }
+html[data-pk-glass] .color-grid { gap: var(--glass-space-2); padding: 0; }
 
-html[data-appearance-layout="glass"] .color {
+html[data-pk-glass] .color {
   width: 22px;
   height: 22px;
   min-height: 22px;
@@ -181,15 +158,15 @@ html[data-appearance-layout="glass"] .color {
   transition: transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .color:hover:not(:disabled) { transform: scale(1.12); }
-html[data-appearance-layout="glass"] .color:active:not(:disabled) { transform: scale(0.94); }
-html[data-appearance-layout="glass"] .color.chosen { outline: 2px solid var(--glass-accent-ink); outline-offset: 2px; }
+html[data-pk-glass] .color:hover:not(:disabled) { transform: scale(1.12); }
+html[data-pk-glass] .color:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] .color.chosen { outline: 2px solid var(--glass-accent-ink); outline-offset: 2px; }
 
 /* ── 折叠侧栏后的悬浮按钮 ─────────────────────────────────── */
 
 /* 折叠按钮浮在卡片左上角内侧，和搜索框同一行；展开侧栏时它藏在搜索框左侧，
-   所以只在折叠态显示（App 里 hidden 属性控制），位置对齐卡内 12px 内边距。 */
-html[data-appearance-layout="glass"] .library-toggle {
+   所以只在折叠态显示（App 里 hidden 属性控制），位置对齐编辑区左边缘。 */
+html[data-pk-glass] .library-toggle {
   top: calc(var(--glass-frame-inset) + var(--glass-space-3));
   left: calc(var(--glass-frame-inset) + var(--glass-space-3));
   width: 30px;
@@ -202,13 +179,11 @@ html[data-appearance-layout="glass"] .library-toggle {
   border-radius: var(--glass-radius-xs);
   background: transparent;
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
-html[data-appearance-layout="glass"] .library-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-html[data-appearance-layout="glass"] .library-toggle:active:not(:disabled) { transform: scale(0.94); }
-html[data-appearance-layout="glass"] .library-toggle svg { width: 16px; height: 16px; }
+html[data-pk-glass] .library-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+html[data-pk-glass] .library-toggle:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] .library-toggle svg { width: 16px; height: 16px; }
 
 /* 折叠后编辑区工具条要给悬浮按钮让位 */
-html[data-appearance-layout="glass"] :root:not([data-mode="quick"]) .app:is(.sidebar-collapsed, [data-compact="true"]) .editor-top { padding-left: 50px; }
+html[data-pk-glass] :root:not([data-mode="quick"]) .app:is(.sidebar-collapsed, [data-compact="true"]) .editor-top { padding-left: 50px; }

@@ -4,10 +4,7 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import './shell.css'
 import './canvas/manager.css'
-// 自由桌面是全屏画布，不套玻璃卡；只借共享层的环境光画布和控件基线
-import './glass.css'
-document.documentElement.dataset.appearanceLayout = 'glass'
-import { bindModeMirror } from '@enest/plugin-kit/mode-mirror'
+import '@enest/plugin-kit'
 import { mountCanvasManager } from './canvas/manager.js'
 import { mountDesktop } from './desktop/studio.js'
 
@@ -57,7 +54,6 @@ for (const tab of tabs) {
   })
 }
 
-// 打开模式镜像到 <html data-mode>，主题按 quick/shell 切样式；市场校验也认这个标记。
-if (api) bindModeMirror(api)
+window.PluginKit.useAppearanceLayout({ plugin: 'free-desktop', family: 'flow' })
 const requested = api?.getEnterCode?.() || new URLSearchParams(location.search).get('code') || ''
 show(canvasCode.has(requested) ? 'canvas' : 'desktop')

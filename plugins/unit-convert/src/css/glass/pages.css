@@ -4,37 +4,33 @@
 
 /* ── 汇率页 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .fx {
+html[data-pk-glass] .fx {
   display: flex;
   flex-direction: column;
   gap: var(--glass-space-3);
   container-type: inline-size;
 }
-html[data-appearance-layout="glass"] .fx-head {
+html[data-pk-glass] .fx-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--glass-space-2);
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  padding: var(--glass-space-1) 0;
 }
-html[data-appearance-layout="glass"] .fx-head label {
+html[data-pk-glass] .fx-head label {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
   color: var(--text-2);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .fx-head .pk-select { flex: 0 1 auto; }
-html[data-appearance-layout="glass"] .fx-head .pk-select-trigger {
+html[data-pk-glass] .fx-head .pk-select { flex: 0 1 auto; }
+html[data-pk-glass] .fx-head .pk-select-trigger {
   min-width: 132px;
   min-height: var(--glass-control-md);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .fx-head input {
+html[data-pk-glass] .fx-head input {
   width: 124px;
   min-height: var(--glass-control-md);
   padding: 0 var(--glass-space-3);
@@ -47,14 +43,14 @@ html[data-appearance-layout="glass"] .fx-head input {
   font-variant-numeric: tabular-nums;
   box-shadow: var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .fx-head input:focus,
-html[data-appearance-layout="glass"] .fx-head input:focus-visible {
+html[data-pk-glass] .fx-head input:focus,
+html[data-pk-glass] .fx-head input:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
   outline: none;
 }
-html[data-appearance-layout="glass"] #fx-state {
+html[data-pk-glass] #fx-state {
   margin-left: auto;
   color: var(--text-3);
   font-size: var(--glass-text-sm);
@@ -62,36 +58,42 @@ html[data-appearance-layout="glass"] #fx-state {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[data-appearance-layout="glass"] .fx .rows {
+html[data-pk-glass] .fx .rows {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px var(--glass-space-5);
   max-width: 920px;
 }
-html[data-appearance-layout="glass"] .fx-row.row {
+html[data-pk-glass] .fx .rows:has(> .pk-empty-state) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-width: none;
+}
+html[data-pk-glass] .fx-row.row {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--glass-space-3);
   padding: 0 var(--glass-space-2) 0 var(--glass-space-3);
   cursor: pointer;
 }
-html[data-appearance-layout="glass"] .fx-row:hover {
+html[data-pk-glass] .fx-row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: color-mix(in srgb, var(--accent) 24%, transparent);
 }
-html[data-appearance-layout="glass"] .fx-row:active { transform: scale(0.995); }
-html[data-appearance-layout="glass"] .fx-row .row-name {
+html[data-pk-glass] .fx-row:active { transform: scale(0.995); }
+html[data-pk-glass] .fx-row .row-name {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
 }
-html[data-appearance-layout="glass"] .fx-row .row-name .muted {
+html[data-pk-glass] .fx-row .row-name .muted {
   margin-left: var(--glass-space-1);
   color: var(--text-3);
   font-family: var(--font);
   font-weight: var(--glass-weight-regular);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .fx-row .row-value {
+html[data-pk-glass] .fx-row .row-value {
   color: var(--text);
   font-size: var(--glass-text-base);
   font-variant-numeric: tabular-nums;
@@ -101,38 +103,34 @@ html[data-appearance-layout="glass"] .fx-row .row-value {
 
 /* ── 人民币大写 ───────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .rmb {
+html[data-pk-glass] .rmb {
   display: flex;
   flex-direction: column;
   gap: var(--glass-space-3);
   width: 100%;
   max-width: 760px;
 }
-html[data-appearance-layout="glass"] .rmb-head { width: 100%; }
-html[data-appearance-layout="glass"] .rmb-results { width: 100%; }
-html[data-appearance-layout="glass"] .rmb-head {
+html[data-pk-glass] .rmb-head { width: 100%; }
+html[data-pk-glass] .rmb-results { width: 100%; }
+html[data-pk-glass] .rmb-head {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
-  padding: var(--glass-space-2) var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 48%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  padding: var(--glass-space-1) 0;
 }
-html[data-appearance-layout="glass"] .rmb-head .eyebrow {
+html[data-pk-glass] .rmb-head .eyebrow {
   flex: 1 1 auto;
   color: var(--text-2);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .rmb-head label {
+html[data-pk-glass] .rmb-head label {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
   color: var(--text-3);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .rmb-head input {
+html[data-pk-glass] .rmb-head input {
   width: 140px;
   min-height: var(--glass-control-md);
   padding: 0 var(--glass-space-3);
@@ -145,18 +143,18 @@ html[data-appearance-layout="glass"] .rmb-head input {
   font-variant-numeric: tabular-nums;
   box-shadow: var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .rmb-head input:focus,
-html[data-appearance-layout="glass"] .rmb-head input:focus-visible {
+html[data-pk-glass] .rmb-head input:focus,
+html[data-pk-glass] .rmb-head input:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
   outline: none;
 }
-html[data-appearance-layout="glass"] .rmb-results {
+html[data-pk-glass] .rmb-results {
   display: grid;
   gap: 2px;
 }
-html[data-appearance-layout="glass"] .rmb-row {
+html[data-pk-glass] .rmb-row {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) var(--glass-control-md);
   align-items: center;
@@ -167,21 +165,21 @@ html[data-appearance-layout="glass"] .rmb-row {
   border: 1px solid transparent;
   border-radius: var(--glass-radius-xs);
 }
-html[data-appearance-layout="glass"] .rmb-row .pk-iconbtn {
+html[data-pk-glass] .rmb-row .pk-iconbtn {
   width: var(--glass-control-md);
   height: var(--glass-control-md);
   min-width: var(--glass-control-md);
   min-height: var(--glass-control-md);
 }
-html[data-appearance-layout="glass"] .rmb-row:hover {
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
+html[data-pk-glass] .rmb-row:hover {
+  background: var(--glass-row-hover);
   border-color: var(--glass-line);
 }
-html[data-appearance-layout="glass"] .rmb-row .cap {
+html[data-pk-glass] .rmb-row .cap {
   color: var(--text-3);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .rmb-row .mono {
+html[data-pk-glass] .rmb-row .mono {
   color: var(--text);
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-medium);
@@ -202,22 +200,22 @@ html[data-appearance-layout="glass"] .rmb-row .mono {
 /* ── 窄屏：分段控件换行、换算区单列 ────────────────────────── */
 
 @media (max-width: 900px) {
-  html[data-appearance-layout="glass"] .fx .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-pk-glass] .fx .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  html[data-appearance-layout="glass"] .uc { padding: var(--glass-space-2); }
+  html[data-pk-glass] .uc { padding: var(--glass-space-2); }
   /* 窄屏：类目可横向滚动，复制和设置一直在右边。 */
-  html[data-appearance-layout="glass"] .uc-head {
+  html[data-pk-glass] .uc-head {
     height: auto;
     flex-wrap: nowrap;
     gap: var(--glass-space-2);
     padding: var(--glass-space-2) var(--glass-space-3);
   }
-  html[data-appearance-layout="glass"] .uc-head .pk-float-tools {
+  html[data-pk-glass] .uc-head .pk-float-tools {
     order: 2;
     margin-left: 0;
   }
-  html[data-appearance-layout="glass"] .tabs {
+  html[data-pk-glass] .tabs {
     order: 1;
     width: 100%;
     height: 34px;
@@ -225,30 +223,30 @@ html[data-appearance-layout="glass"] .rmb-row .mono {
     overflow-x: auto;
     overflow-y: hidden;
   }
-  html[data-appearance-layout="glass"] .chip {
+  html[data-pk-glass] .chip {
     flex: 0 0 auto;
     height: 30px;
     min-height: 30px;
     padding: 0 var(--glass-space-2);
     font-size: var(--glass-text-sm);
   }
-  html[data-appearance-layout="glass"] .rows { grid-template-columns: minmax(0, 1fr); }
-  html[data-appearance-layout="glass"] .display-bar { height: auto; min-height: 38px; padding: var(--glass-space-2) var(--glass-space-3); }
-  html[data-appearance-layout="glass"] .formula { display: none; }
-  html[data-appearance-layout="glass"] .fx .rows { grid-template-columns: minmax(0, 1fr); }
-  html[data-appearance-layout="glass"] #fx-state { flex-basis: 100%; margin-left: 0; }
+  html[data-pk-glass] .rows { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] .display-bar { height: auto; min-height: 38px; padding: var(--glass-space-2) var(--glass-space-3); }
+  html[data-pk-glass] .formula { display: none; }
+  html[data-pk-glass] .fx .rows { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] #fx-state { flex-basis: 100%; margin-left: 0; }
 }
 
 /* 窗口很矮时收紧换算区的上下留白，保证列表能露出更多行。 */
 @media (max-height: 520px) {
-  html[data-appearance-layout="glass"] .pane { gap: var(--glass-space-2); }
-  html[data-appearance-layout="glass"] .uc-convert { padding: 6px 8px; }
-  html[data-appearance-layout="glass"] .uc-head { padding: 4px 8px; }
-  html[data-appearance-layout="glass"] .pane { padding: 6px; }
-  html[data-appearance-layout="glass"] .uc-field { gap: 4px; }
-  html[data-appearance-layout="glass"] .uc-value { font-size: 17px; min-height: 34px; height: 36px; }
+  html[data-pk-glass] .pane { gap: var(--glass-space-2); }
+  html[data-pk-glass] .uc-convert { padding: 6px 8px; }
+  html[data-pk-glass] .uc-head { padding: 4px 8px; }
+  html[data-pk-glass] .pane { padding: 6px; }
+  html[data-pk-glass] .uc-field { gap: 4px; }
+  html[data-pk-glass] .uc-value { font-size: 17px; min-height: 34px; height: 36px; }
 }
 @media (max-width: 399px) {
-  html[data-appearance-layout="glass"] .uc-convert { grid-template-columns: minmax(0, 1fr); }
-  html[data-appearance-layout="glass"] .uc-swap { justify-self: center; rotate: 90deg; }
+  html[data-pk-glass] .uc-convert { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] .uc-swap { justify-self: center; rotate: 90deg; }
 }

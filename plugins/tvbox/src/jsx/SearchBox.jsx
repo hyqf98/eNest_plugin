@@ -90,7 +90,14 @@ export function SearchBox({ keyword, setKeyword, onSearch, onOpenVod }) {
   }
 
   return (
-    <div className="tb-searchbox" ref={boxRef}>
+    <div
+      className="tb-searchbox"
+      ref={boxRef}
+      onBlur={event => {
+        // 用键盘离开搜索区域时收起下拉面板，露出后续导航项。
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      }}
+    >
       <span className="tb-searchbox-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('search') }} />
       <input
         type="search" placeholder="搜索影片" aria-label="搜索影片" aria-keyshortcuts="Control+k Meta+k"

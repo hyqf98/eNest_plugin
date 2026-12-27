@@ -13,7 +13,6 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 20% 0%, rgb(255 255 255 / 5%), transparent 68%),
     repeating-linear-gradient(112deg, color-mix(in srgb, var(--ink) 1.3%, transparent) 0 1px, transparent 1px 5px),
     repeating-linear-gradient(14deg, color-mix(in srgb, var(--ink) 1.2%, transparent) 0 1px, transparent 1px 7px);
   box-shadow: inset 0 0 48px color-mix(in srgb, var(--ink) 3%, transparent);
@@ -32,7 +31,7 @@
   padding: 5px;
   color: var(--dock-muted);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
-  backdrop-filter: blur(12px);
+  backdrop-filter: var(--pk-glass-blur);
   border: 1px solid var(--dock-edge);
   border-radius: 15px;
   box-shadow: var(--dock-shadow);

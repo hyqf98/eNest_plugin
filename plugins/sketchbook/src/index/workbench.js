@@ -222,8 +222,7 @@ export function mountWorkbench(container, { onMode, previewMode, palettes = [], 
   mountSketchDefs(document.body)
   const desks = deskPicker(palettes, onPalette)
   const colors = colorPage()
-  const rail = h('aside', { class: 'sk-work-rail' },
-    h('header', { class: 'sk-work-head' }, h('h1', { class: 'sk-underline' }, '素描本'), h('p', null, '主题样式预览')),
+  const rail = h('aside', { class: 'sk-work-rail', 'aria-label': '主题样式预览' },
     modePicker(previewMode, onMode), desks.group)
   const main = samplePages([
     ['note', '便签试写', notePage()], ['icons', '手绘图标', iconsPage()], ['colors', '主题色板', colors.grid],

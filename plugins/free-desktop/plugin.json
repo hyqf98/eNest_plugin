@@ -10,7 +10,7 @@
     {"code": "desktop", "title": "自由桌面", "explain": "打开桌面工作区、管理壁纸、程序栏和收纳区域", "cmds": ["自由桌面", "桌面工作区", "free desktop"]},
     {"code": "canvas", "title": "画布", "explain": "在屏幕上框出区域，摆放时钟、便签、待办、番茄钟等组件", "cmds": ["画布", "自由画布", "free canvas", "canvas"]}
   ],
-  "ui": {"chrome": "none", "themeAware": true, "background": "opaque"},
+  "ui": {"chrome": "none", "themeAware": true, "background": "transparent"},
   "market": {"tags": ["桌面", "文件收纳", "程序栏", "画布", "小组件"], "readme": "assets/market/README.md", "screenshots": ["assets/market/screenshots/01-workspace.png"]},
   "development": {"main": "http://127.0.0.1:5274/"}
 }

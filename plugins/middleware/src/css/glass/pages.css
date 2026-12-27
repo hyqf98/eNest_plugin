@@ -25,7 +25,6 @@ table.grid :is(th, td) { padding-inline: var(--mw-pad); border-block-end-color: 
 table.grid th {
   block-size: 32px;
   padding-block: 0;
-  background: var(--mw-glass-2);
   color: var(--text-2);
   font-size: 12px;
   font-weight: var(--mw-weight-semibold);
@@ -112,7 +111,6 @@ table.grid td .mw-muted { color: var(--text-3); }
 .broker-bar .unknown { color: var(--text-3); }
 .broker-list .table-wrap { border-radius: var(--mw-radius-sm); }
 
-.msg-viewer, .live-bar { background: var(--mw-glass-2); }
 .msg-viewer .vh { font-size: 13px; }
 .msg-viewer .meta { font-size: 12px; }
 .msg-split { gap: 0; }

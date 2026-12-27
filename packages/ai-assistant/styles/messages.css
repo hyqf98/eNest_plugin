@@ -10,7 +10,6 @@
   flex-direction: column;
   gap: 12px;
   overscroll-behavior: contain;
-  background: var(--dbai-bg);
 }
 
 .dbai-msg { display: flex; flex-direction: column; max-width: 100%; }
@@ -299,11 +298,11 @@
 
 /* ── 确认卡（对齐 DSH ApprovalCard）──
    结构：警告色 strip（含状态点）+ 正文（标题/描述/命令）+ 右下按钮组。
-   卡片本身是白底带描边，警告语义靠顶部 strip 与描边承载，不再整块染黄。 */
+   警告色用于标题和描边，正文用主题面板色。 */
 .dbai-confirm {
   border: 1px solid var(--dbai-warn-border);
   border-radius: var(--dbai-r-md);
-  background: var(--dbai-bg);
+  background: var(--dbai-bg-3);
   overflow: hidden;
   display: flex;
   flex-direction: column;

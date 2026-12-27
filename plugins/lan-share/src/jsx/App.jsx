@@ -321,7 +321,6 @@ export function App() {
   return (
     <main className="lan-app">
       <header className="app-head">
-        <h1 className="shell-only">局域网分享</h1>
         <div className="mode-seg" role="tablist" aria-label="发送或接收">
           <button id="mode-send" type="button" className="mode-btn" role="tab" aria-selected={send}
             onClick={() => setModeState('send')}>{share ? '发送中' : '发送'}</button>
@@ -344,7 +343,7 @@ export function App() {
                 </svg>
                 <p className="dz-title">把文件拖到这里</p>
                 <p className="dz-sub">仅限本机局域网 · 6 位取件码</p>
-                <button id="pick-btn" type="button" className="btn primary" disabled={queueBusy}
+                <button id="pick-btn" type="button" className={picked.length ? 'btn' : 'btn primary'} disabled={queueBusy}
                   onClick={() => void pickFiles()}>选择文件</button>
               </div>
               <ul id="picked-list" className="picked-list" hidden={picked.length === 0}>

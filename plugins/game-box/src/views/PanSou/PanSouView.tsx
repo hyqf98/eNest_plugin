@@ -119,14 +119,16 @@ export function PanSouView() {
                 </Button>
               ))}
             </div>
-            <Button variant="primary" onClick={() => void search(keyword, types)} disabled={!keyword.trim() || serviceDown} className="gh-ps-go">
-              <Glyph icon={MagnifyingGlass} size={14} />
-              <span>搜索</span>
-            </Button>
-            <Button variant="ghost" onClick={() => setPaste({ open: true, url: '', code: '' })} className="gh-ps-paste">
-              <Glyph icon={DownloadSimple} size={14} />
-              <span>粘贴链接下载</span>
-            </Button>
+            <div className="gh-ps-actions">
+              <Button variant="primary" onClick={() => void search(keyword, types)} disabled={!keyword.trim() || serviceDown} className="gh-ps-go">
+                <Glyph icon={MagnifyingGlass} size={14} />
+                <span>搜索</span>
+              </Button>
+              <Button variant="ghost" onClick={() => setPaste({ open: true, url: '', code: '' })} className="gh-ps-paste">
+                <Glyph icon={DownloadSimple} size={14} />
+                <span>粘贴链接下载</span>
+              </Button>
+            </div>
           </div>
         </div>
       ) : (

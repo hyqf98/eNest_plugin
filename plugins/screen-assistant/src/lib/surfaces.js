@@ -1,7 +1,7 @@
 /** 插件自有辅助窗口：选区、范围框、录制/长截图控制条。 */
 import { host } from './env.js'
 import { loadImageElement } from './blobs.js'
-import { StreamSink } from './files.js'
+import { base64ToBytes, StreamSink } from './files.js'
 
 const handlers = new Map()
 let installed = false
@@ -123,11 +123,12 @@ function selectionBounds(message, pixels) {
   return { x, y, width, height }
 }
 
-async function sendFrameTail(windowId, dataUrl) {
-  for (let offset = FRAME_INITIAL; offset < dataUrl.length; offset += FRAME_CHUNK) {
+/** 初始数据之外每批 6 MiB，给双向交互消息留出 8 MiB/s 配额中的余量。 */
+async function sendFrameTail(windowId, png) {
+  for (let offset = FRAME_INITIAL; offset < png.byteLength; offset += FRAME_CHUNK) {
     if (!handlers.has(windowId)) return
-    await host.auxiliary.send(windowId, { type: 'frame-chunk', offset, data: dataUrl.slice(offset, offset + FRAME_CHUNK) })
-    if ((offset + FRAME_CHUNK - FRAME_INITIAL) % FRAME_BATCH === 0 || offset + FRAME_CHUNK >= dataUrl.length) {
+    await host.auxiliary.send(windowId, { type: 'frame-chunk', offset, data: png.slice(offset, offset + FRAME_CHUNK) })
+    if (offset + FRAME_CHUNK < png.byteLength && (offset + FRAME_CHUNK - FRAME_INITIAL) % FRAME_BATCH === 0) {
       await new Promise(resolve => setTimeout(resolve, 1050))
     }
   }
@@ -167,16 +168,18 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
   const image = prefer === 'image'
   const recording = prefer === 'record'
   const pixels = physicalDisplayBounds(display)
-  const [still, windows] = image ? await Promise.all([
-    captureDisplay({ displayId: display.id }),
-    full ? [] : loadWindowCandidates(display.id)
-  ]) : [null, []]
+  const capture = image ? captureDisplay({ displayId: display.id }) : null
+  // 窗口吸附是可选项。并行查询，但选区首帧只等目标屏截图。
+  const candidates = image && !full ? loadWindowCandidates(display.id) : null
+  const still = await capture
   signal?.throwIfAborted()
   if (image && (!still || still.displayId !== display.id || ![still.width, still.height].every(size => Number.isSafeInteger(size) && size > 0)
     || still.width * still.height > 40_000_000 || !still.dataUrl?.startsWith('data:image/png;base64,') || still.dataUrl.length > FRAME_LIMIT)) {
     throw new Error('未取得目标屏幕的完整画面，请重新截图')
   }
-  const remaining = image ? Math.max(0, still.dataUrl.length - FRAME_INITIAL) : 0
+  // 普通图片直接交给 img 解码。超过初始载荷时才还原 PNG 字节，避免为 Base64 的额外体积等待分片限流。
+  let png = image && still.dataUrl.length > FRAME_INITIAL ? base64ToBytes(still.dataUrl).buffer : null
+  const remaining = png ? Math.max(0, png.byteLength - FRAME_INITIAL) : 0
   const { windowId } = await host.auxiliary.open({
     entry: 'assets/vendor/screen-assistant/region.html',
     title: '选择区域',
@@ -190,8 +193,10 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
     contentProtection: true,
     data: {
       action: prefer, display,
-      ...(image ? { full, width: still.width, height: still.height, bytes: still.dataUrl.length, dataUrl: still.dataUrl.slice(0, FRAME_INITIAL) } : {}),
-      ...(windows.length ? { windows } : {}), ...(recording ? { withAudio: withAudio === true } : {})
+      ...(image ? { full, width: still.width, height: still.height } : {}),
+      ...(image && !png ? { bytes: still.dataUrl.length, dataUrl: still.dataUrl } : {}),
+      ...(png ? { bytes: png.byteLength, png: remaining ? png.slice(0, FRAME_INITIAL) : png } : {}),
+      ...(recording ? { withAudio: withAudio === true } : {})
     }
   })
   let readyTimer
@@ -202,19 +207,19 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
     const result = await new Promise((resolve, reject) => {
       let ready = false
       let presenting = false
-      let sending = false
       let frame = null
       offCancel = signal?.onAbort(() => reject(new Error('已取消拍摄')))
       readyTimer = setTimeout(() => reject(new Error('选区窗口未就绪，请重试')), 12000 + Math.ceil(remaining / FRAME_BATCH) * 1200)
       attach(windowId, message => {
         if (message?.__closed || message?.type === 'cancel') { resolve(null); return }
         if (message?.type === 'failed') { reject(new Error(message.message || '选区不可用')); return }
-        if (message?.type === 'request-frame' && remaining && !ready && !sending) {
-          sending = true
-          void sendFrameTail(windowId, still.dataUrl).catch(reject)
+        if (message?.type === 'request-frame' && remaining && !ready && png) {
+          void sendFrameTail(windowId, png).catch(reject)
+          png = null
           return
         }
         if (message?.type === 'ready' && !presenting) {
+          png = null
           presenting = true
           void host.auxiliary.send(windowId, { type: 'present' }, { visible: true, focus: false }).then(() => {
             if (!handlers.has(windowId)) return
@@ -224,6 +229,9 @@ export async function openRegion({ display, withAudio = false, prefer = 'image',
             onPresented?.()
             offCancel?.()
             offCancel = null
+            void candidates?.then(windows => {
+              if (windows.length && handlers.has(windowId)) void send(windowId, { type: 'windows', windows })
+            })
           }).catch(reject)
           return
         }

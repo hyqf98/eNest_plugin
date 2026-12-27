@@ -1,9 +1,5 @@
 :root {
-  --line: var(--border, #dce2e8);
   --muted: var(--text-3, #77828d);
-  --wash: var(--surface-2, #f1f4f7);
-  --raise: var(--surface, #ffffff);
-  --accent: var(--primary, #4c719f);
   --mono: "SF Mono", ui-monospace, Consolas, monospace;
   --cd-speed: 140ms;
 }
@@ -17,7 +13,6 @@ body,
   margin: 0;
 }
 body {
-  background: var(--bg, #fbfcfd);
   color: var(--text, #28384a);
   font: 13px/1.55 var(--font-family, -apple-system, "PingFang SC", sans-serif);
 }
@@ -32,11 +27,11 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 28px;
-  background: var(--raise);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 12px;
+  min-height: var(--pk-control-size);
+  background: var(--pk-action-bg);
+  border: 0;
+  border-radius: var(--pk-control-radius);
+  padding: 3px var(--pk-space-3);
   font-size: 12.5px;
   line-height: 1.4;
   cursor: pointer;
@@ -46,10 +41,7 @@ button {
     color var(--cd-speed),
     transform 0.1s ease;
 }
-button:hover:not(:disabled) {
-  background: var(--wash);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-}
+button:where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
 button:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -83,25 +75,17 @@ kbd {
   border: 1px solid var(--line);
   border-bottom-width: 2px;
   border-radius: 4px;
-  background: var(--raise);
+  background: var(--pk-glass-inset);
 }
 
-/* ── 顶部悬浮层：半透明材质，内容从其下滚过 ── */
+/* 工具栏提供历史浮层的定位基准，左右编辑区共用页面外边距。 */
 .codec {
   height: 100%;
   min-width: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
-.chrome {
-  position: relative;
-  z-index: 2;
-  background: color-mix(in srgb, var(--raise) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--raise) 40%, transparent);
-}
+.chrome { position: relative; z-index: 2; }
 .topbar {
   display: flex;
   align-items: center;
@@ -123,9 +107,8 @@ h1 {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--line);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--wash) 60%, transparent);
+  background: var(--pk-glass-inset);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -147,12 +130,9 @@ h1 {
   border-color: transparent;
 }
 .segmented button.active {
-  background: var(--raise);
-  color: var(--accent);
+  color: var(--glass-accent-ink);
+  background: var(--glass-row-selected);
   font-weight: 600;
-  box-shadow:
-    0 1px 3px color-mix(in srgb, var(--text) 14%, transparent),
-    0 0 0 1px var(--line);
 }
 .dir button {
   min-width: 72px;
@@ -171,16 +151,17 @@ h1 {
 /* ── 历史面板：锚定触发按钮的浮层 ── */
 .history {
   position: absolute;
-  right: 14px;
+  right: 4px;
   top: calc(100% + 6px);
   width: min(420px, calc(100vw - 36px));
   max-height: min(320px, 50vh);
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
+  border: 1px solid var(--pk-glass-edge);
   border-radius: 10px;
-  background: var(--raise);
-  box-shadow: 0 16px 48px color-mix(in srgb, var(--text) 20%, transparent);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
   transform-origin: top right;
   animation: cd-pop var(--cd-speed) ease-out;
   z-index: 5;
@@ -227,7 +208,7 @@ h1 {
   padding: 10px 14px;
 }
 .history-item:hover {
-  background: var(--wash);
+  background: var(--glass-row-hover);
 }
 .history-item:hover .history-text {
   color: var(--accent);
@@ -252,9 +233,7 @@ h1 {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  /* 输入框聚焦环画在元素外侧 3px：容器留边，环与卡片圆角不被窗口边缘裁掉。 */
   gap: 8px;
-  padding: 0 var(--codec-inset, 12px) 10px;
 }
 .pane {
   min-width: 0;
@@ -262,9 +241,8 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--raise);
+  background: var(--glass-surface-1);
   overflow: hidden;
 }
 .pane:has(> .batch:not([hidden])) {
@@ -277,8 +255,7 @@ h1 {
   min-height: 43px;
   gap: 6px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--wash) 55%, transparent);
+  background: var(--glass-row-hover);
 }
 .pane-head button:not(.chipfile) { flex: none; }
 .pane-head label {
@@ -305,7 +282,7 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-style: dashed;
+  background: var(--glass-row-selected);
   color: var(--accent);
 }
 /* 左右留足呼吸空间：选中文本高亮不贴左右边框（::selection 不支持 padding，靠容器内距）。 */
@@ -424,7 +401,6 @@ html[data-mode="quick"] .modes {
 }
 html[data-mode="quick"] .panes {
   gap: 8px;
-  padding: 0 8px 8px;
 }
 html[data-mode="quick"] textarea {
   padding: 10px 18px;
@@ -459,14 +435,7 @@ html[data-mode="quick"] .pane-head {
   .pane:has(> .batch:not([hidden])) #output { display: none; }
   .batch { border-top: none; }
 }
-
-/* ── 降级：弱透明 / 减动效 ── */
 @media (prefers-reduced-transparency: reduce) {
-  .chrome {
-    background: var(--raise);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
   .history {
     animation: none;
   }

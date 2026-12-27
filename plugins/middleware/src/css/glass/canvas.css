@@ -1,7 +1,4 @@
 /* 外框和侧栏共用间距，拖动把手按实际列宽定位。 */
-#root.pk-appearance[data-plugin="middleware"]::before,
-#root.pk-appearance[data-plugin="middleware"]::after { content: none; animation: none; }
-body:has(#app) { background: var(--wb-canvas); }
 #root:has(> .app) { position: relative; isolation: isolate; overflow: hidden; }
 
 .app {
@@ -14,7 +11,6 @@ body:has(#app) { background: var(--wb-canvas); }
   grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--wb-frame-gap, 8px);
   padding: var(--wb-frame-gap, 8px);
-  background: var(--wb-canvas);
   /* 连接列宽：默认 240，窗口窄时最多占 28vw，不把主区挤没 */
   --mw-side-clamped: clamp(192px, var(--mw-side-width, 220px), max(192px, 26vw));
 }

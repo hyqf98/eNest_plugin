@@ -4,14 +4,14 @@
 
 /* ── 工具栏 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-toolbar {
+html[data-pk-glass] .cp-toolbar {
   gap: var(--glass-space-3);
   margin-bottom: var(--glass-space-3);
 }
 
-html[data-appearance-layout="glass"] .cp-filters-row { gap: var(--glass-space-2); }
+html[data-pk-glass] .cp-filters-row { gap: var(--glass-space-2); }
 
-html[data-appearance-layout="glass"] .cp-meta {
+html[data-pk-glass] .cp-meta {
   margin-left: var(--glass-space-2);
   color: var(--text-2);
   font-size: var(--glass-text-sm);
@@ -19,37 +19,37 @@ html[data-appearance-layout="glass"] .cp-meta {
 
 /* ── 详情页：两张玻璃卡并排 ───────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-detail {
+html[data-pk-glass] .cp-detail {
   gap: var(--glass-space-4);
 }
 
-html[data-appearance-layout="glass"] .cp-detail-hero,
-html[data-appearance-layout="glass"] .cp-detail-install {
+html[data-pk-glass] .cp-detail-hero,
+html[data-pk-glass] .cp-detail-install {
   padding: var(--glass-space-5);
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  background: var(--pk-glass-inset);
   box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
 }
 
-html[data-appearance-layout="glass"] .cp-detail-id {
+html[data-pk-glass] .cp-detail-id {
   color: var(--text-3);
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .cp-detail-title {
+html[data-pk-glass] .cp-detail-title {
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-bold);
 }
 
-html[data-appearance-layout="glass"] .cp-detail-desc {
+html[data-pk-glass] .cp-detail-desc {
   color: var(--text-2);
   font-size: var(--glass-text-base);
   line-height: 1.65;
 }
 
 /* 分享区：一条玻璃工具条，链接文本在左、两个图标钮在右。 */
-html[data-appearance-layout="glass"] .cp-detail-share {
+html[data-pk-glass] .cp-detail-share {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
@@ -60,7 +60,7 @@ html[data-appearance-layout="glass"] .cp-detail-share {
   background: color-mix(in srgb, var(--surface) 46%, transparent);
 }
 
-html[data-appearance-layout="glass"] .cp-share-url {
+html[data-pk-glass] .cp-share-url {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -71,7 +71,7 @@ html[data-appearance-layout="glass"] .cp-share-url {
   white-space: nowrap;
 }
 
-html[data-appearance-layout="glass"] .cp-icon-btn {
+html[data-pk-glass] .cp-icon-btn {
   display: grid;
   place-items: center;
   flex: none;
@@ -86,42 +86,40 @@ html[data-appearance-layout="glass"] .cp-icon-btn {
   transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .cp-icon-btn:hover {
+html[data-pk-glass] .cp-icon-btn:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-html[data-appearance-layout="glass"] .cp-icon-btn:active:not(:disabled) { transform: scale(0.94); }
-html[data-appearance-layout="glass"] .cp-icon-btn svg { width: 15px; height: 15px; }
+html[data-pk-glass] .cp-icon-btn:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] .cp-icon-btn svg { width: 15px; height: 15px; }
 
 /* 舞台固定 288 宽；「视线方向」按钮贴舞台底部，不悬在右侧空白。 */
-html[data-appearance-layout="glass"] .cp-stage {
+html[data-pk-glass] .cp-stage {
   flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--glass-space-4);
   margin: var(--glass-space-4) 0;
 }
 
-html[data-appearance-layout="glass"] .cp-look-toggle {
+html[data-pk-glass] .cp-look-toggle {
   align-self: flex-end;
   margin-top: 0;
 }
 
-html[data-appearance-layout="glass"] .cp-stage-frame {
+html[data-pk-glass] .cp-stage-frame {
   position: relative;
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
-  background:
-    radial-gradient(circle at 30% 18%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 64%),
-    linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 82%, transparent), color-mix(in srgb, var(--surface) 48%, transparent));
+  background: var(--pk-glass-inset);
 }
 
-html[data-appearance-layout="glass"] .cp-tabs { gap: var(--glass-space-1); }
+html[data-pk-glass] .cp-tabs { gap: var(--glass-space-1); }
 
 /* 图集加载失败：舞台里给出文字占位，不留一块空底。 */
-html[data-appearance-layout="glass"] .cp-stage-frame.is-unavailable .sprite { display: none; }
+html[data-pk-glass] .cp-stage-frame.is-unavailable .sprite { display: none; }
 
-html[data-appearance-layout="glass"] .cp-stage-empty {
+html[data-pk-glass] .cp-stage-empty {
   position: absolute;
   inset: 0;
   display: grid;
@@ -133,7 +131,7 @@ html[data-appearance-layout="glass"] .cp-stage-empty {
 }
 
 /* 动画状态页签：装进浅底胶囊，选中项浮起。 */
-html[data-appearance-layout="glass"] .cp-tabs {
+html[data-pk-glass] .cp-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -167,12 +165,10 @@ html[data-appearance-layout="glass"] .cp-tabs {
 }
 
 /* 视线罗盘：虚线圆环换成玻璃环。 */
-html[data-appearance-layout="glass"] .cp-look-ring {
+html[data-pk-glass] .cp-look-ring {
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-pill);
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--accent) 8%, transparent), transparent 68%),
-    color-mix(in srgb, var(--surface) 34%, transparent);
+  background: var(--pk-glass-panel);
   box-shadow: inset 0 1px 4px color-mix(in srgb, var(--text) 5%, transparent);
 }
 
@@ -194,113 +190,103 @@ html[data-appearance-layout="glass"] .cp-look-ring {
 
 /* ── 安装面板 ─────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-detail-install { gap: var(--glass-space-3); }
-html[data-appearance-layout="glass"] .cp-detail-install h3 { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .cp-cmd { gap: var(--glass-space-2); }
-html[data-appearance-layout="glass"] .cp-cmd-head { gap: var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .cp-detail-install { gap: var(--glass-space-3); }
+html[data-pk-glass] .cp-detail-install h3 { font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .cp-cmd { gap: var(--glass-space-2); }
+html[data-pk-glass] .cp-cmd-head { gap: var(--glass-space-2); color: var(--text-3); font-size: var(--glass-text-sm); }
 
-html[data-appearance-layout="glass"] .cp-cmd-body {
+html[data-pk-glass] .cp-cmd-body {
   padding: var(--glass-space-3);
   color: var(--ok);
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-xs);
-  background: color-mix(in srgb, var(--bg) 74%, transparent);
+  background: var(--pk-glass-inset);
   font-size: var(--glass-text-sm);
   line-height: 1.7;
 }
 
-html[data-appearance-layout="glass"] .cp-install-hint { color: var(--text-3); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .cp-muted { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .cp-install-hint { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .cp-muted { color: var(--text-3); font-size: var(--glass-text-sm); }
 
 /* ── 更多宠物 ─────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-more { margin-top: var(--glass-space-5); }
-html[data-appearance-layout="glass"] .cp-more h2 { margin-bottom: var(--glass-space-3); font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .cp-more-grid {
+html[data-pk-glass] .cp-more { margin-top: var(--glass-space-5); }
+html[data-pk-glass] .cp-more h2 { margin-bottom: var(--glass-space-3); font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .cp-more-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
   gap: var(--glass-space-3);
 }
 
-html[data-appearance-layout="glass"] .cp-more-card {
+html[data-pk-glass] .cp-more-card {
   gap: var(--glass-space-1);
   padding: var(--glass-space-3);
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 56%, transparent);
+  background: var(--pk-glass-inset);
   transition: border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .cp-more-card:hover {
+html[data-pk-glass] .cp-more-card:hover {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--glass-line));
   transform: translateY(-1px);
 }
 
-html[data-appearance-layout="glass"] .cp-more-card:active { transform: scale(0.98); }
-html[data-appearance-layout="glass"] .cp-more-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .cp-more-by { color: var(--text-3); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .cp-more-card:active { transform: scale(0.98); }
+html[data-pk-glass] .cp-more-name { font-size: var(--glass-text-base); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .cp-more-by { color: var(--text-3); font-size: var(--glass-text-sm); }
 
 /* ── 已安装页 ─────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-installed-head { margin-bottom: var(--glass-space-3); }
-html[data-appearance-layout="glass"] .cp-installed-head p { margin: 2px 0; font-size: var(--glass-text-base); }
+html[data-pk-glass] .cp-installed-head { margin-bottom: var(--glass-space-3); }
+html[data-pk-glass] .cp-installed-head p { margin: 2px 0; font-size: var(--glass-text-base); }
 
 /* ── 筛选弹窗 ─────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .cp-filters-dlg {
+html[data-pk-glass] .cp-filters-dlg {
   max-width: 480px;
   width: min(480px, 92vw);
   max-height: calc(100dvh - 24px);
   padding: 0;
   border: 1px solid var(--glass-border);
   border-radius: var(--glass-dialog-radius);
-  background:
-    linear-gradient(150deg, color-mix(in srgb, #fff 26%, transparent), transparent 48%),
-    var(--glass-surface-strong);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--text) 18%, transparent), inset 0 1px 0 var(--glass-border);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 
-html[data-appearance-layout="glass"] .cp-filters-dlg::backdrop {
+html[data-pk-glass] .cp-filters-dlg::backdrop {
   background: color-mix(in srgb, var(--text) 34%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
-html[data-appearance-layout="glass"] .cp-filters-body { gap: var(--glass-space-4); padding: var(--glass-space-5); }
-html[data-appearance-layout="glass"] .cp-filters-body h3 { margin: 0; font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
-html[data-appearance-layout="glass"] .cp-filters-body h4 { margin: 0 0 var(--glass-space-1); color: var(--text-3); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-medium); }
-html[data-appearance-layout="glass"] .cp-filter-query { gap: var(--glass-space-1); color: var(--text-2); font-size: var(--glass-text-sm); }
-html[data-appearance-layout="glass"] .cp-filter-tags { gap: var(--glass-space-2); }
-html[data-appearance-layout="glass"] .cp-filter-seg { gap: var(--glass-space-1); }
-html[data-appearance-layout="glass"] .cp-filter-actions { gap: var(--glass-space-2); }
-
-html[data-transparency="opaque"] .cp-filters-dlg {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
+html[data-pk-glass] .cp-filters-body { gap: var(--glass-space-4); padding: var(--glass-space-5); }
+html[data-pk-glass] .cp-filters-body h3 { margin: 0; font-size: var(--glass-text-md); font-weight: var(--glass-weight-semibold); }
+html[data-pk-glass] .cp-filters-body h4 { margin: 0 0 var(--glass-space-1); color: var(--text-3); font-size: var(--glass-text-sm); font-weight: var(--glass-weight-medium); }
+html[data-pk-glass] .cp-filter-query { gap: var(--glass-space-1); color: var(--text-2); font-size: var(--glass-text-sm); }
+html[data-pk-glass] .cp-filter-tags { gap: var(--glass-space-2); }
+html[data-pk-glass] .cp-filter-seg { gap: var(--glass-space-1); }
+html[data-pk-glass] .cp-filter-actions { gap: var(--glass-space-2); }
 
 /* ── 窄窗与 Quick ─────────────────────────────────────────── */
 
 @media (max-width: 720px) {
-  html[data-appearance-layout="glass"] .cp-detail { grid-template-columns: 1fr; }
+  html[data-pk-glass] .cp-detail { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 560px) {
-  html[data-appearance-layout="glass"] .cp-grid {
+  html[data-pk-glass] .cp-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
     gap: var(--glass-space-2);
   }
-  html[data-appearance-layout="glass"] .cp-card-desc { display: none; }
-  html[data-appearance-layout="glass"] .cp-stage { flex-direction: column; align-items: stretch; }
-  html[data-appearance-layout="glass"] .cp-stage-frame { width: 100%; max-width: 288px; }
+  html[data-pk-glass] .cp-card-desc { display: none; }
+  html[data-pk-glass] .cp-stage { flex-direction: column; align-items: stretch; }
+  html[data-pk-glass] .cp-stage-frame { width: 100%; max-width: 288px; }
 }
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-appearance-layout="glass"] #app *,
-  html[data-appearance-layout="glass"] #root * {
+  html[data-pk-glass] #app *,
+  html[data-pk-glass] #root * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

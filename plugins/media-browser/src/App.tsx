@@ -241,7 +241,7 @@ export function App() {
     void analysis.start(kind, items, phrase)
   }
   const offline = library && state.rootList.find(r => r.rootId === library && r.missing)
-  const visibleTitle = offline ? offline.name + ' · 离线' : current?.name || (library !== null ? title : '媒体浏览')
+  const visibleTitle = offline ? offline.name + ' · 离线' : current?.name || (library !== null ? title : '')
   const progress = analysis.progress || (scan?.running ? (scan.hashing ? '查找重复文件' : '更新索引') + ' · ' + scan.done : '')
   const stop = () => { if (analysis.progress) analysis.pause(); else void browser.cancel() }
   const menu = [
@@ -255,11 +255,11 @@ export function App() {
     <Sidebar state={state} visible={foldersOpen} close={() => setFoldersOpen(false)} newAlbum={() => setPanel('album')}
       albums={albums} library={openLibrary} remove={startRemoval} move={move} preview={open} openFolder={openFolder}
       forget={id => { navigate(); void state.removeRoot(id) }} add={add} deleteAlbum={album => { void saveAlbums(albums.filter(a => a.id !== album.id)) }} />
-    <main className="mb-main" aria-label={visibleTitle}>
+    <main className="mb-main" aria-label={visibleTitle || '媒体浏览'}>
       <header className="mb-toolbar">
         <Button size="sm" variant="ghost" className="mb-folders-toggle" pressed={foldersOpen} aria-label="文件夹与媒体库" aria-expanded={foldersOpen}
           onDragEnter={() => setFoldersOpen(true)} onClick={() => setFoldersOpen(!foldersOpen)}><FolderOpen size={17} /><span>文件夹</span></Button>
-        <strong className="mb-toolbar-title">{visibleTitle}</strong>
+        {visibleTitle && <strong className="mb-toolbar-title">{visibleTitle}</strong>}
         {hasSource && <span className="mb-toolbar-count">{items.length} 项{selection.length ? ' · 已选 ' + selection.length : ''}</span>}
         <span className="mb-toolbar-spacer" />
         {hasSource && <>

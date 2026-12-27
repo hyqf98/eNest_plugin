@@ -110,7 +110,7 @@ async function dispatch(method: string, args: unknown[]): Promise<unknown> {
 
     /* ---------------- 浏览与详情 ---------------- */
     case METHODS.facets:
-      return libraryFacets(requireString(args[0], '栏目', 32))
+      return libraryFacets(requireString(args[0], '栏目', 32), args[1] == null ? undefined : requireString(args[1], '数据源', 32))
 
     case METHODS.list:
       return libraryList(args[0])

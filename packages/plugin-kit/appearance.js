@@ -2,14 +2,6 @@
  * appearance.js — 外观令牌、修订号及布局订阅；每个 PluginKit 组合根只创建一个适配器。
  */
 export function createAppearanceAdapter() {
-  const APPEARANCE_PROPERTIES = [
-    'font', 'font-heading', 'font-mono', 'font-size-base', 'appearance-control-radius', 'appearance-card-radius',
-    'appearance-panel-radius', 'appearance-border-width', 'appearance-density', 'appearance-gap',
-    'appearance-sidebar-width', 'appearance-content-width', 'appearance-columns',
-    'appearance-bg-effect', 'appearance-bg-texture', 'appearance-bg-intensity', 'appearance-bg-speed',
-    'appearance-bg-direction', 'appearance-bg-warmth', 'appearance-bg-grain', 'appearance-bg-scale', 'appearance-bg-wash'
-  ]
-
   function safeAttribute(value) {
     return String(value ?? '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 128)
   }
@@ -20,7 +12,7 @@ export function createAppearanceAdapter() {
     return `${bounded}${unit}`
   }
 
-  /** Host tokens remain authoritative; this adapter only normalizes safe derived CSS values. */
+  // 旧快照可能晚于外观变更事件返回。同一修订仍允许系统深浅色发生变化。
   function applyAppearance(appearance) {
     if (!appearance || typeof appearance !== 'object' || appearance.version !== 2) return null
     const revision = Number(appearance.revision)
@@ -37,56 +29,102 @@ export function createAppearanceAdapter() {
       ? requestedVariant : legacy ? 'warm' : 'default'
     const bodyScale = Number(appearance.fonts?.scale)
     const scale = Number.isFinite(bodyScale) ? Math.min(1.3, Math.max(.85, bodyScale)) : 1
-    // Clear the previous bridge before applying either derived or host token values.
-    for (const property of APPEARANCE_PROPERTIES) root.style.removeProperty(`--${property}`)
-    for (const property of appearanceTokenKeys) root.style.removeProperty(property)
-    appearanceTokenKeys = []
-    root.dataset.theme = mode
-    root.dataset.appearanceTheme = safeAttribute(theme.id || 'legacy-custom')
-    root.dataset.appearanceLayout = variant
-    root.style.colorScheme = mode
-    root.style.setProperty('--font', String(appearance.fonts?.body || ''))
-    root.style.setProperty('--font-heading', String(appearance.fonts?.heading || appearance.fonts?.body || ''))
-    root.style.setProperty('--font-mono', String(appearance.fonts?.mono || ''))
-    root.style.setProperty('--font-size-base', `${13 * scale}px`)
-    root.style.setProperty('--appearance-control-radius', cssNumber(appearance.components?.controlRadius, 8, 0, 24, 'px'))
-    root.style.setProperty('--appearance-card-radius', cssNumber(appearance.components?.cardRadius, 12, 0, 32, 'px'))
-    root.style.setProperty('--appearance-panel-radius', cssNumber(appearance.components?.panelRadius, 10, 0, 40, 'px'))
-    root.style.setProperty('--appearance-border-width', cssNumber(appearance.components?.borderWidth, 1, 0, 6, 'px'))
-    root.style.setProperty('--appearance-density', cssNumber(appearance.layout?.density, 1, .8, 1.2))
-    root.style.setProperty('--appearance-gap', cssNumber(appearance.layout?.gap, 12, 0, 32, 'px'))
-    root.style.setProperty('--appearance-sidebar-width', cssNumber(appearance.layout?.sidebarWidth, 232, 220, 440, 'px'))
-    root.style.setProperty('--appearance-content-width', cssNumber(appearance.layout?.contentWidth, 1440, 640, 1440, 'px'))
-    root.style.setProperty('--appearance-columns', String(Math.round(Math.min(6, Math.max(1, Number(appearance.layout?.columns) || 3)))))
-    root.style.setProperty('--appearance-bg-effect', safeAttribute(appearance.background?.effect || 'none'))
-    root.style.setProperty('--appearance-bg-texture', safeAttribute(appearance.background?.texture || 'none'))
-    root.style.setProperty('--appearance-bg-intensity', cssNumber(appearance.background?.intensity, .45, 0, 1))
-    root.style.setProperty('--appearance-bg-speed', cssNumber(appearance.background?.speed, 1, .25, 2))
-    root.style.setProperty('--appearance-bg-direction', cssNumber(appearance.background?.direction, 0, 0, 360, 'deg'))
-    root.style.setProperty('--appearance-bg-warmth', cssNumber(appearance.background?.warmth, .5, 0, 1))
-    root.style.setProperty('--appearance-bg-grain', cssNumber(appearance.background?.grain, .12, 0, 1))
-    root.style.setProperty('--appearance-bg-scale', cssNumber(appearance.background?.scale, 1, .25, 2))
-    root.style.setProperty('--appearance-bg-wash', cssNumber(appearance.background?.wash, .35, 0, 1))
-    root.dataset.appearanceEffect = safeAttribute(appearance.background?.effect || 'none')
-    root.dataset.appearanceTexture = safeAttribute(appearance.background?.texture || 'none')
-    root.dataset.appearanceContinuous = String(appearance.animation?.continuous === true)
-    root.dataset.anim = ['low', 'medium', 'high'].includes(appearance.animation?.effective) ? appearance.animation.effective : 'medium'
-    for (const [property, value] of Object.entries(appearance.tokens || {})) {
-      if (/^--[A-Za-z0-9_-]{1,126}$/.test(property) && value != null) root.style.setProperty(property, String(value))
-      if (/^--[A-Za-z0-9_-]{1,126}$/.test(property)) appearanceTokenKeys.push(property)
+    const attributes = {
+      theme: mode,
+      appearanceTheme: safeAttribute(theme.id || 'legacy-custom'),
+      appearanceLayout: variant,
+      appearanceEffect: safeAttribute(appearance.background?.effect || 'none'),
+      appearanceTexture: safeAttribute(appearance.background?.texture || 'none'),
+      appearanceContinuous: String(appearance.animation?.continuous === true),
+      anim: ['low', 'medium', 'high'].includes(appearance.animation?.effective) ? appearance.animation.effective : 'medium',
+    }
+    for (const [key, value] of Object.entries(attributes)) {
+      if (root.dataset[key] !== value) root.dataset[key] = value
+    }
+    if (root.style.colorScheme !== mode) root.style.colorScheme = mode
+
+    // 宿主可能已经注入同一批变量。只写差异，并清掉上一主题独有的颜色。
+    const properties = {
+      '--font': String(appearance.fonts?.body || ''),
+      '--font-heading': String(appearance.fonts?.heading || appearance.fonts?.body || ''),
+      '--font-mono': String(appearance.fonts?.mono || ''),
+      '--appearance-font-scale': String(scale),
+      '--font-size-base': `${13 * scale}px`,
+      '--appearance-control-radius': cssNumber(appearance.components?.controlRadius, 8, 0, 24, 'px'),
+      '--appearance-card-radius': cssNumber(appearance.components?.cardRadius, 12, 0, 32, 'px'),
+      '--appearance-panel-radius': cssNumber(appearance.components?.panelRadius, 10, 0, 40, 'px'),
+      '--appearance-border-width': cssNumber(appearance.components?.borderWidth, 1, 0, 6, 'px'),
+      '--appearance-density': cssNumber(appearance.layout?.density, 1, .8, 1.2),
+      '--appearance-card-opacity': cssNumber(appearance.layout?.cardOpacity, .2, 0, 1),
+      '--appearance-gap': cssNumber(appearance.layout?.gap, 12, 0, 32, 'px'),
+      '--appearance-sidebar-width': cssNumber(appearance.layout?.sidebarWidth, 232, 220, 440, 'px'),
+      '--appearance-content-width': cssNumber(appearance.layout?.contentWidth, 1440, 640, 1920, 'px'),
+      '--appearance-columns': String(Math.round(Math.min(6, Math.max(1, Number(appearance.layout?.columns) || 3)))),
+      '--appearance-bg-effect': attributes.appearanceEffect,
+      '--appearance-bg-texture': attributes.appearanceTexture,
+      '--appearance-bg-intensity': cssNumber(appearance.background?.intensity, .45, 0, 1),
+      '--appearance-bg-speed': cssNumber(appearance.background?.speed, 1, .25, 2),
+      '--appearance-bg-direction': cssNumber(appearance.background?.direction, 0, 0, 360, 'deg'),
+      '--appearance-bg-warmth': cssNumber(appearance.background?.warmth, .5, 0, 1),
+      '--appearance-bg-grain': cssNumber(appearance.background?.grain, .12, 0, 1),
+      '--appearance-bg-scale': cssNumber(appearance.background?.scale, 1, .25, 2),
+      '--appearance-bg-wash': cssNumber(appearance.background?.wash, .35, 0, 1),
+    }
+    const tokenKeys = new Set()
+    for (const [key, value] of Object.entries(appearance.tokens || {})) {
+      if (!/^--[A-Za-z0-9_-]{1,126}$/.test(key) || value == null) continue
+      tokenKeys.add(key)
+      properties[key] = String(value)
+    }
+    for (const key of appearanceTokenKeys) {
+      if (!(key in properties)) root.style.removeProperty(key)
+    }
+    appearanceTokenKeys = tokenKeys
+    for (const [key, value] of Object.entries(properties)) {
+      if (root.style.getPropertyValue(key) === value) continue
+      if (value) root.style.setProperty(key, value)
+      else root.style.removeProperty(key)
     }
     return appearance
   }
 
   const appearanceListeners = new Set()
-  const appearanceAdapter = { initialized: false, unsubscribe: null, frame: 0 }
+  let subscribed = false
+  let resizeFrame = 0
   let appearanceRevision = -1
-  let appearanceTokenKeys = []
+  let appearanceTokenKeys = new Set()
 
-  /** Explicit opt-in: family marks a stable root without replacing a plugin-owned layout. */
+  function receive(appearance) {
+    if (!subscribed || !applyAppearance(appearance)) return
+    for (const listener of appearanceListeners) listener(appearance)
+    // 终端和画布沿用各自的尺寸同步入口。连续拖动外观滑杆时每帧只触发一次。
+    if (resizeFrame) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0
+      window.dispatchEvent(new Event('resize'))
+    })
+  }
+
+  function subscribe(host) {
+    subscribed = true
+    // 先订阅再读取，避免首次异步读取覆盖新外观。宿主销毁后忽略尚未返回的快照。
+    const unsubscribe = host?.theme?.onAppearanceChange?.(receive)
+    Promise.resolve(host?.theme?.getAppearance?.()).then(receive).catch(() => {})
+    host?.onDestroy?.(() => {
+      subscribed = false
+      if (typeof unsubscribe === 'function') unsubscribe()
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = 0
+      appearanceListeners.clear()
+    })
+  }
+
+  /** 标记插件已经挂载的分区，沿用各自的编辑器和终端节点。 */
   function useAppearanceLayout({ family = 'workbench', scope = '#root', plugin = '', regions = {} } = {}) {
     const safeFamily = ['workbench', 'editor', 'collection', 'instrument', 'flow'].includes(family) ? family : 'workbench'
     const target = document.querySelector(scope) || document.documentElement
+    // 材质和首页布局分别标记，主题切换时直接沿用宿主的 layout.variant。
+    document.documentElement.dataset.pkGlass = ''
     target.dataset.layoutFamily = safeFamily
     const query = new URLSearchParams(location.search)
     const identity = plugin || query.get('pid')?.split('.').at(-1) || query.get('plugin') || location.pathname.split('/').filter(Boolean).at(-2) || ''
@@ -95,35 +133,17 @@ export function createAppearanceAdapter() {
     const tagRegions = () => {
       for (const [region, selector] of Object.entries(regions)) {
         if (!['navigation', 'toolbar', 'main', 'auxiliary', 'status'].includes(region) || typeof selector !== 'string') continue
-        for (const element of target.querySelectorAll(selector)) element.dataset.appearanceRegion = region
+        for (const element of target.querySelectorAll(selector)) {
+          if (element.dataset.appearanceRegion !== region) element.dataset.appearanceRegion = region
+        }
       }
     }
-    // React mounts after this entrypoint. Region tags never move or replace engine DOM.
-    requestAnimationFrame(tagRegions)
+    // React 在入口之后挂载，首帧补标记，销毁时与外观监听一起失效。
     appearanceListeners.add(tagRegions)
-    const host = window.enest || window.zapi
-    const receive = appearance => {
-      const safe = applyAppearance(appearance)
-      if (!safe) return
-      for (const listener of appearanceListeners) listener(safe)
-      cancelAnimationFrame(appearanceAdapter.frame)
-      appearanceAdapter.frame = requestAnimationFrame(() => {
-        // Existing ResizeObserver/fit paths keep connections and editor models intact.
-        window.dispatchEvent(new Event('resize'))
-      })
-    }
-    if (!appearanceAdapter.initialized) {
-      appearanceAdapter.initialized = true
-      // contextBridge owns a non-configurable window.enest. Never redefine it.
-      // Subscribe before the read, so a delayed initial response cannot erase an event.
-      appearanceAdapter.unsubscribe = host?.theme?.onAppearanceChange?.(receive) || null
-      Promise.resolve(host?.theme?.getAppearance?.()).then(receive).catch(() => {})
-      host?.onDestroy?.(() => {
-        if (typeof appearanceAdapter.unsubscribe === 'function') appearanceAdapter.unsubscribe()
-        cancelAnimationFrame(appearanceAdapter.frame)
-        appearanceListeners.clear()
-      })
-    }
+    const regionFrame = requestAnimationFrame(() => {
+      if (appearanceListeners.has(tagRegions)) tagRegions()
+    })
+    if (!subscribed) subscribe(window.enest || window.zapi)
     const ownListeners = new Set()
     return {
       root: target,
@@ -135,6 +155,7 @@ export function createAppearanceAdapter() {
         return () => { ownListeners.delete(listener); appearanceListeners.delete(listener) }
       },
       destroy() {
+        cancelAnimationFrame(regionFrame)
         appearanceListeners.delete(tagRegions)
         for (const listener of ownListeners) appearanceListeners.delete(listener)
         ownListeners.clear()

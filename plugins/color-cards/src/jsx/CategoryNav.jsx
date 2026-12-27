@@ -26,9 +26,6 @@ export function CategoryNav({ categories, counts, active, onSelect, onlinePages 
 
   return (
     <nav className="cc-nav" aria-label="配色卡分类">
-      <div className="cc-nav-head">
-        <span className="cc-nav-title">配色卡</span>
-      </div>
       <ul className="cc-nav-list" role="list">
         <li>{item('all', '全', '全部', counts.all ?? 0, '全部内置分类')}</li>
         {categories.filter(entry => !entry.remote).map(entry => (

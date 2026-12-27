@@ -7,9 +7,8 @@
 @media (max-width: 640px) {
   .ch-app { flex-direction: column; padding: var(--glass-space-2); gap: var(--glass-space-2); }
   .ch-rail { flex: 0 0 auto; width: 100%; padding: var(--glass-space-2); gap: var(--glass-space-2); }
-  .ch-rail-brand { padding-bottom: var(--glass-space-1); }
   .ch-rail .ch-searchbox { order: -1; }
-  /* 窄屏：导航压成一行图标条，文字标签隐藏，搜索框与品牌区各占一行 */
+  /* 窄窗中导航仅保留图标，与搜索框同行。 */
   .ch-rail-items { flex-direction: row; flex-wrap: nowrap; gap: var(--glass-space-1); }
   #root .ch-app .ch-rail-btn {
     width: 36px;
@@ -37,13 +36,6 @@
 
 /* ── 降级 ─────────────────────────────────────────────────── */
 
-html[data-transparency="opaque"] :is(.ch-rail, .ch-main, .ch-card, .ch-dock, .ch-searchbox-drop) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: reduce) {
-  :is(.ch-rail, .ch-main, .ch-card, .ch-dock, .ch-searchbox-drop) { backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   #app *, #root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
@@ -65,7 +57,7 @@ html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transitio
 @media (max-width: 880px) {
   #root .ch-app { flex-direction: column; padding: 6px; gap: 6px; }
   #root .ch-rail { flex: none; width: 100%; flex-direction: row; align-items: center; padding: 5px 8px; gap: 6px; }
-  #root .ch-rail-brand, #root .ch-rail .ch-rail-label, #root .ch-latest small { display: none; }
+  #root .ch-rail .ch-rail-label, #root .ch-latest small { display: none; }
   #root .ch-rail-items, #root .ch-rail-foot { flex-direction: row; margin: 0; padding: 0; border: 0; }
   #root .ch-app .ch-rail-btn { width: 34px; min-width: 0; padding: 0; flex: none; min-height: 32px; justify-content: center; }
   #root .ch-rail .ch-searchbox { flex: 1; width: auto; margin: 0; }
@@ -93,16 +85,13 @@ html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transitio
 /* 横向书架与大幅首作，桌面把搜索留在最右侧。 */
 @media (min-width: 881px) {
   #root .ch-app { flex-direction: column; gap: 0; padding: 0; }
-  #root .ch-rail { flex: none; width: 100%; flex-direction: row; align-items: center; gap: 16px; padding: 12px 22px; overflow: visible; border: 0; border-radius: 0; background: var(--surface); box-shadow: none; }
-  #root .ch-rail-brand { padding: 0; }
-  #root .ch-rail-brand-name { font-size: 19px; font-weight: 750; }
+  #root .ch-rail { flex: none; width: 100%; flex-direction: row; align-items: center; gap: 16px; padding: 12px 22px; overflow: visible; }
   #root .ch-rail-items, #root .ch-rail-foot { flex-direction: row; padding: 0; margin: 0; gap: 4px; border: 0; }
   #root .ch-app .ch-rail-btn { width: auto; padding-inline: 15px; border-radius: 99px; }
   #root .ch-rail .ch-searchbox { order: 1; width: clamp(210px, 27vw, 400px); margin: 0 0 0 auto; }
   #root .ch-rail-foot { order: 2; }
   #root .ch-rail-foot .ch-rail-label { display: none; }
   #root .ch-searchbox-drop { left: auto; right: 0; }
-  #root .ch-main { border: 0; border-radius: 0; box-shadow: none; background: var(--surface); }
   #root .ch-browse { padding: 6px clamp(20px, 3vw, 44px) 0; gap: 6px; }
   #root .ch-filterbar { flex-flow: row wrap; align-items: center; gap: 10px; padding-bottom: 14px; margin-bottom: 14px; }
   #root .ch-browse-tabs { padding-bottom: 4px; }
@@ -111,7 +100,7 @@ html[data-anim="low"] #root * { animation-duration: 0.01ms !important; transitio
 #root .ch-shelf-heading .ch-part-title { flex: 1; margin: 0; padding: 0; align-items: baseline; font-size: clamp(17px, 2vw, 25px); font-weight: 780; letter-spacing: -.035em; }
 #root .ch-shelf-heading .ch-part-title::after { content: none; }
 #root .ch-timeline-count { font-size: 12px; font-weight: 450; }
-#root .ch-shelf-controls button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--glass-line); background: var(--surface); color: var(--text); border-radius: 50%; cursor: pointer; }
+#root .ch-shelf-controls button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: var(--pk-action-bg); color: var(--text); border-radius: 50%; cursor: pointer; }
 #root .ch-shelf-controls button:hover { background: var(--glass-row-selected); }
 #root .ch-hot { margin-bottom: 16px; padding-bottom: 0; border: 0; }
 #root .ch-parts .ch-grid-hot { --cover-height: clamp(224px, 48vh, 442px); display: flex; overflow-x: auto; padding: 12px 0; gap: 14px; scroll-snap-type: x proximity; scrollbar-width: thin; }

@@ -136,6 +136,7 @@ function RecentItem({ item, ensureThumb, onOpen }) {
 
 export function CaptureView({
   recent = [],
+  loading,
   ensureThumb,
   busy,
   active,
@@ -177,7 +178,9 @@ export function CaptureView({
                 <button type="button" onClick={onOpenLibrary}>{quick ? <>媒体库<Icon name="right" /></> : '全部'}</button>
               ) : null}
             </div>
-            {recent.length ? (
+            {loading ? (
+              <div className="pk-empty-state" role="status">正在读取最近项目…</div>
+            ) : recent.length ? (
               <div className="sa-recent-strip">
                 {recent.slice(0, 8).map(item => (
                   <RecentItem key={item.id} item={item} ensureThumb={ensureThumb} onOpen={onOpenItem} />

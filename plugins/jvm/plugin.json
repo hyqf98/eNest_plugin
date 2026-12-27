@@ -1,0 +1,74 @@
+{
+  "id": "com.github.eNest.jvm",
+  "name": "JVM 洞察",
+  "version": "0.0.1",
+  "description": "连接本机、远程服务器和 Docker 中的 Java 应用，分析堆内存、大对象、线程栈、锁等待、启动参数与慢代码。支持导入堆转储、线程快照和飞行记录。",
+  "author": "eNest Labs",
+  "main": "index.html",
+  "views": {
+    "default": "shell",
+    "layouts": [
+      "shell"
+    ]
+  },
+  "category": "开发",
+  "icon": "assets/market/icon.svg",
+  "engines": {
+    "enest": ">=0.0.1"
+  },
+  "window": {
+    "width": 1280,
+    "height": 820,
+    "minWidth": 880,
+    "minHeight": 580
+  },
+  "features": [
+    {
+      "code": "main",
+      "title": "JVM 洞察",
+      "explain": "Java 性能监控、线程栈与堆转储分析",
+      "cmds": [
+        "JVM 洞察",
+        "JVM",
+        "Java 性能",
+        "Java 监控",
+        "JVM 性能分析",
+        "线程栈",
+        "堆转储",
+        "内存泄漏",
+        "大对象",
+        "火焰图",
+        "jstack",
+        "hprof",
+        "jfr",
+        "jvm insight"
+      ]
+    }
+  ],
+  "ui": {
+    "chrome": "none",
+    "themeAware": true,
+    "background": "transparent",
+    "preferredColorScheme": "auto"
+  },
+  "market": {
+    "tags": [
+      "Java",
+      "JVM",
+      "内存",
+      "线程",
+      "性能分析",
+      "火焰图"
+    ],
+    "readme": "assets/market/README.md",
+    "screenshots": [
+      "assets/market/screenshots/01-main.png"
+    ]
+  },
+  "development": {
+    "main": "http://127.0.0.1:5233/"
+  },
+  "backend": {
+    "entry": "backend/index.cjs"
+  }
+}

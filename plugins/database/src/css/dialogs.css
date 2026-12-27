@@ -12,7 +12,8 @@
   max-height: calc(100dvh - 16px);
   /* 子菜单要溢出到菜单外，不能裁切；超高时由 JS 挪位置 */
   overflow: visible;
-  background: var(--surface);
+  background: var(--db-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
   color: var(--text);
   border: 1px solid var(--wb-rule, var(--border));
   border-radius: var(--wb-card-radius, 10px);
@@ -55,7 +56,8 @@
   padding: 4px;
   border-radius: var(--wb-card-radius, 10px);
   border: 1px solid var(--wb-rule, var(--border));
-  background: var(--surface);
+  background: var(--db-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
   box-shadow: var(--shadow-float);
 }
 .ctx-branch.open > .ctx-submenu { display: block; }

@@ -12,9 +12,9 @@ import { useKit } from './widgets.jsx'
 
 const PlayerPage = lazy(() => import('./PlayerPage.jsx').then(module => ({ default: module.PlayerPage })))
 const LivePage = lazy(() => import('./LivePage.jsx').then(module => ({ default: module.LivePage })))
-const loadingPlayer = <div role="status">正在加载播放器…</div>
+const loadingPlayer = <div className="pk-empty-state" role="status">正在加载播放器…</div>
 
-/** 顶部导航：图标取自 kit 共享图标表，文字标签只在够宽时显示（CSS 收窄时只留图标）。 */
+/** 侧栏导航在窄窗口收成一行图标。 */
 const RAIL = [
   { name: 'home', label: '首页', icon: 'film' },
   { name: 'vod', label: '分类', icon: 'grid' },
@@ -121,10 +121,9 @@ export function App() {
 
   return (
     <div className="tb-app">
-      <nav className="tb-rail glass-surface" aria-label="影视仓页面">
-        <div className="tb-rail-brand" aria-hidden="true">
-          <span className="tb-rail-brand-glyph" dangerouslySetInnerHTML={{ __html: pkIcon('film') }} />
-          <span className="tb-rail-brand-name">影视仓</span>
+      <nav className="tb-rail" aria-label="影视仓页面">
+        <div className="tb-rail-search">
+          <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
         </div>
         <div className="tb-rail-inner">
           {RAIL.map(item => (
@@ -143,16 +142,13 @@ export function App() {
           ))}
         </div>
 
-        {/* 搜索与主导航同行 */}
-        <div className="tb-rail-search">
-          <SearchBox keyword={keyword} setKeyword={setKeyword} onSearch={doSearch} onOpenVod={openVod} />
-        </div>
-
         <div className="tb-rail-actions">
           <button
             type="button"
             className={`tb-rail-btn glass-nav-item${view.name === 'config' ? ' pk-active' : ''}`}
             aria-current={view.name === 'config' ? 'page' : undefined}
+            aria-label="设置"
+            title="设置"
             onClick={() => setView({ name: 'config' })}
           >
             <span className="tb-rail-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('settings') }} />
@@ -172,14 +168,14 @@ export function App() {
       </nav>
 
       {/* 内容区 */}
-      <main className="tb-main glass-surface" key={reloadSeq}>
+      <main className="tb-main" key={reloadSeq}>
         {notice && view.name === 'home' ? <div className="tb-error tb-notice-banner">{notice}</div> : null}
 
         {view.name === 'home' ? <HomePage sites={sites} onOpenVod={openVod} onGoConfig={() => setView({ name: 'config' })} onPlayResume={resumeHistory} onGoCategory={(sectionKey) => setView({ name: 'vod', sectionKey })} /> : null}
         {view.name === 'vod' ? <VodPage params={view} onOpenVod={item => { setView({ name: 'detail', siteKey: item.siteKey || item.sources?.[0]?.siteKey, vodId: String(item.vodId ?? item.vod_id ?? item.sources?.[0]?.vodId), siteName: item.siteName ?? item.sources?.[0]?.siteName ?? '', from: 'vod' }) }} /> : null}
         {view.name === 'collect' ? <CollectPage params={view} onOpenVod={openVod} onBack={() => setView({ name: 'home' })} /> : null}
         {view.name === 'detail' ? <DetailPage params={{ ...view, onOpenVod: item => openVod(item, view.from) }} onBack={() => setView({ name: view.from })} onPlay={openPlayer} /> : null}
-        {view.name === 'live' ? <div className="tb-live-mount"><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} /></Suspense></div> : null}
+        {view.name === 'live' ? <div className="tb-live-mount"><Suspense fallback={loadingPlayer}><LivePage onBack={() => setView({ name: 'home' })} onGoConfig={() => setView({ name: 'config' })} /></Suspense></div> : null}
         {view.name === 'cloud' ? <CloudPage /> : null}
         {view.name === 'library' ? (
           <>

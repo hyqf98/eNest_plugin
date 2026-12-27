@@ -5,7 +5,6 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import './css/glass.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'
@@ -16,12 +15,10 @@ export function mount(root, props) {
     plugin: 'todos', family: 'collection', scope: '#root',
     regions: { navigation: '.list-navigation', toolbar: 'header', main: '.list-pane', auxiliary: '#detail', status: 'footer' }
   })
-  const unlock = lockGlassLayout(kit)
   const app = createRoot(root)
   app.render(createElement(App, props))
   return () => {
     app.unmount()
-    unlock()
     kit.destroy()
   }
 }

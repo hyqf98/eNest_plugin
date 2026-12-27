@@ -1,63 +1,16 @@
-/* 日历的纸色从宿主明暗模式和表面色调和。浮层挂在 body 下，与主页面共用同一套配色。 */
-html[data-appearance-layout="glass"] {
-  color-scheme: light;
-  --paper: color-mix(in srgb, var(--surface, Canvas) 30%, light-dark(#fff9ee, #2e2120));
-  --paper-ink: color-mix(in srgb, var(--text, CanvasText) 32%, light-dark(#462315, #ffecd3));
+/* 日历的印记和节气取自主色，弹层与正文共用宿主的明暗配色。 */
+html[data-pk-glass] {
+  --seal: var(--accent);
+  --gold: var(--glass-accent-ink);
   --lanterns: url('/assets/vendor/chinese-calendar/lanterns.png');
-}
-html[data-appearance-layout="glass"][data-theme="dark"] { color-scheme: dark; }
-
-html[data-appearance-layout="glass"] body {
-  --surface: var(--paper);
-  --surface-2: light-dark(#f7ebdc, #41312d);
-  --text: var(--paper-ink);
-  --text-2: light-dark(#765244, #dfbeab);
-  --text-3: light-dark(#866557, #c3a99c);
-  --accent: light-dark(#b32a1f, #ff9782);
-  --seal: light-dark(#bd3025, #ad3228);
-  --gold: light-dark(#935812, #e7ba71);
-  --ok: light-dark(#246a59, #89cfb6);
-  --danger: light-dark(#ac3426, #ff9a85);
-  --rest: var(--ok);
-  --work: var(--danger);
-  --ink: var(--text);
-  --muted: var(--text-3);
-  --muted-2: var(--text-2);
-  --wash: var(--paper);
-  --wash-2: var(--surface-2);
-  --wash-3: color-mix(in srgb, var(--text) 10%, var(--paper));
-  --glass-accent-ink: var(--accent);
-  --glass-surface-strong: var(--paper);
-  --paper-overlay: linear-gradient(145deg, color-mix(in srgb, var(--gold) 9%, transparent), transparent 42%), var(--paper);
-  --glass-field-bg: var(--paper);
-  --glass-field-bg-hover: var(--surface-2);
-  --glass-field-border: var(--glass-line-strong);
-  --glass-field-border-hover: var(--accent);
-  --glass-row-hover: color-mix(in srgb, var(--gold) 8%, transparent);
-  --glass-row-selected: color-mix(in srgb, var(--accent) 10%, transparent);
-  --glass-shadow: 0 5px 16px light-dark(#8a442412, #0002);
   --glass-text-xs: calc(var(--font-size-base, 13px) * .85);
   --glass-text-sm: calc(var(--font-size-base, 13px) * .92);
   --glass-text-base: var(--font-size-base, 13px);
   --glass-text-md: calc(var(--font-size-base, 13px) * 1.16);
   --glass-text-lg: calc(var(--font-size-base, 13px) * 1.54);
-  overflow: hidden;
-  color: var(--text);
-  background:
-    radial-gradient(ellipse at 0 0, light-dark(#eb744f2a, #b72b1a40), transparent 56%),
-    radial-gradient(ellipse at 94% 4%, light-dark(#f5c06040, #964b1f30), transparent 50%),
-    light-dark(#f5ede1, #1e1717);
 }
 
-html[data-appearance-layout="glass"]:not([data-contrast="high"]) body {
-  --glass-line: color-mix(in srgb, var(--gold) 17%, transparent);
-  --glass-line-strong: color-mix(in srgb, var(--gold) 32%, transparent);
-  --glass-border: var(--glass-line);
-  --line: var(--glass-line);
-  --line-strong: var(--glass-line-strong);
-}
-
-html[data-appearance-layout="glass"] #root {
+html[data-pk-glass] #root {
   position: relative;
   height: 100%;
 }

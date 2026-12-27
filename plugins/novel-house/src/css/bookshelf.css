@@ -1,12 +1,11 @@
 /* 小说阅读台。书名与作者用书刊层级，长简介随纸页宽度收缩。 */
 #root .nh-app {
-  --paper: color-mix(in srgb, var(--surface) 93%, #d2b785);
-  --ink: color-mix(in srgb, var(--text) 85%, #805336);
+  --paper: var(--surface);
+  --ink: var(--text);
   --book-font: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
   flex-direction: column;
   gap: 0;
   padding: 0;
-  background: var(--paper);
 }
 #root .nh-app .nh-rail { width: 100%; flex: none; padding: 0; }
 #root .nh-app .nh-rail-inner {
@@ -16,16 +15,13 @@
   gap: 16px;
   border-radius: 0;
   border: 0;
-  border-bottom: 1px solid var(--glass-line);
-  background: transparent;
+  background: var(--pk-glass-panel);
   box-shadow: none;
   overflow: auto hidden;
 }
-#root .nh-rail .nh-rail-brand { padding: 0; }
-#root .nh-app .nh-rail-name { font: 700 22px/1.4 var(--book-font); color: var(--ink); }
 #root .nh-rail .nh-rail-group, #root .nh-rail .nh-rail-foot { flex-direction: row; gap: 5px; flex: none; padding: 0; border: none; margin: 0; }
 #root .nh-rail .nh-rail-btn { width: auto; min-height: 32px; padding: 0 13px; color: var(--ink); }
-#root .nh-rail .nh-rail-btn.pk-active, #root .nh-app .nh-main .nh-seg.pk-active { background: var(--ink); color: var(--paper); border-color: transparent; box-shadow: none; }
+#root .nh-rail .nh-rail-btn.pk-active, #root .nh-app .nh-main .nh-seg.pk-active { background: var(--accent); color: var(--accent-contrast); border-color: transparent; box-shadow: none; }
 #root .nh-app .nh-rail-search { order: 1; margin: 0 0 0 auto; max-width: 170px; }
 #root .nh-rail .nh-rail-foot { order: 2; }
 #root .nh-app .nh-main { border: 0; background: transparent; border-radius: 0; box-shadow: none; }
@@ -52,7 +48,6 @@
   border-radius: 0;
   overflow: visible;
   box-shadow: none;
-  backdrop-filter: none;
 }
 #root .nh-app .nh-card-hot .nh-card-cover {
   width: 100%;

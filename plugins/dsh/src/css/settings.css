@@ -1,14 +1,13 @@
 /* 管理中心复用宿主的主题色和表面材质。 */
 .dsh-settings {
-  /* 宿主 token 为权威；fallback 仅在壳外直开时生效（与主题预设同值） */
-  --ds-bg: var(--bg, #f6f6f4);
-  --ds-surface: var(--surface, #ffffff);
+  --ds-bg: var(--pk-glass-field);
+  --ds-surface: var(--pk-glass-panel);
   --ds-text: var(--text, #292c2e);
-  --ds-muted: color-mix(in srgb, var(--ds-text) 72%, var(--ds-bg));
-  --ds-line: var(--border, #292c2e14);
-  --ds-soft: color-mix(in srgb, var(--ds-text) 4%, var(--ds-bg));
-  --ds-accent: color-mix(in srgb, var(--accent, #bd542b) 68%, var(--ds-text));
-  --ds-accent-wash: color-mix(in srgb, var(--accent, #bd542b) 8%, var(--ds-surface));
+  --ds-muted: var(--text-2, #666c70);
+  --ds-line: var(--pk-glass-edge);
+  --ds-soft: var(--pk-glass-inset);
+  --ds-accent: color-mix(in srgb, var(--accent, #3579dd) 68%, var(--ds-text));
+  --ds-accent-wash: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
   --ds-danger: var(--danger, #c54f46);
   --ds-speed: 160ms;
   --ds-ease: cubic-bezier(.2, .65, .3, 1);
@@ -22,7 +21,6 @@
   height: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: var(--glass-surface-1, var(--ds-bg));
   border-radius: 14px;
   color: var(--ds-text);
   font-family: var(--font-ui, 'SF Pro Display', 'Helvetica Neue', 'PingFang SC', system-ui, sans-serif);
@@ -44,28 +42,11 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 22%, transparent);
 }
 .dsh-settings :where(button, input, textarea, [role='combobox']) { -webkit-tap-highlight-color: transparent; }
+/* 设置操作复用公共主次按钮，长操作允许换行。 */
 .dsh-settings .pk-btn {
-  min-height: 32px;
   max-width: 100%;
-  padding: 6px 12px;
-  border-radius: 6px;
-  border-color: var(--ds-line);
-  background: var(--ds-surface);
-  color: var(--ds-text);
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.4;
-  transition: color var(--ds-speed) var(--ds-ease), background-color var(--ds-speed) var(--ds-ease), border-color var(--ds-speed) var(--ds-ease), transform var(--ds-speed) var(--ds-ease);
+  white-space: normal;
 }
-.dsh-settings .pk-btn:hover:not(:disabled) { border-color: var(--ds-accent); background: var(--ds-soft); }
-.dsh-settings .pk-btn:disabled { cursor: not-allowed; opacity: .46; }
-.dsh-settings .pk-btn-primary { background: var(--ds-text); border-color: var(--ds-text); color: var(--ds-bg); }
-.dsh-settings .pk-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-text) 86%, var(--ds-bg)); border-color: var(--ds-text); filter: none; }
-.dsh-settings .pk-btn-ghost { background: transparent; border-color: transparent; color: var(--ds-muted); }
-.dsh-settings .pk-btn-ghost:hover:not(:disabled) { border-color: transparent; background: var(--ds-soft); color: var(--ds-text); }
-.dsh-settings .pk-btn-danger { color: var(--ds-danger); border-color: color-mix(in srgb, var(--ds-danger) 40%, var(--ds-line)); background: transparent; }
-.dsh-settings .pk-btn-danger:hover:not(:disabled) { color: var(--ds-danger); border-color: var(--ds-danger); background: color-mix(in srgb, var(--ds-danger) 6%, var(--ds-surface)); }
-.dsh-settings .dsh-settings-danger-text { color: var(--ds-danger); }
 .dsh-settings .pk-input, .dsh-settings .pk-select-trigger {
   width: 100%;
   min-width: 0;
@@ -91,8 +72,7 @@
 .dsh-settings .pk-segmented-item:focus-visible { outline: 2px solid transparent; outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 20%, transparent); }
 .dsh-settings-icon { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 16px; aspect-ratio: 1; }
 .dsh-settings-icon svg { width: 100%; height: 100%; }
-.dsh-settings-mono, .dsh-settings-path { font-family: var(--font-mono, 'SF Mono', 'Menlo', ui-monospace, monospace); font-variant-numeric: tabular-nums; }
-.dsh-settings-path { color: var(--ds-muted); font-size: 11px; overflow-wrap: anywhere; }
+.dsh-settings-mono { font-family: var(--font-mono, 'SF Mono', 'Menlo', ui-monospace, monospace); font-variant-numeric: tabular-nums; }
 
 /* The fixed chrome stays compact; only the content surface scrolls. */
 .dsh-settings-header {
@@ -107,10 +87,7 @@
   flex: 0 0 auto;
 }
 .dsh-settings-header-title { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.dsh-settings .dsh-settings-back { width: 32px; aspect-ratio: 1; padding: 7px; border: 1px solid var(--ds-line); }
-.dsh-settings-header h1 { display: flex; align-items: baseline; gap: 10px; font-size: clamp(20px, 2.1vw, 25px); font-weight: 650; line-height: 1.2; letter-spacing: -.045em; }
-.dsh-settings-header h1 > span { color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; font-weight: 450; letter-spacing: -.02em; }
-.dsh-settings-header-title > div { display: flex; flex-direction: column; gap: 5px; }
+.dsh-settings-header h1 { margin: 0; font-size: clamp(20px, 2.1vw, 25px); font-weight: 650; line-height: 1.2; letter-spacing: -.045em; }
 .dsh-settings-header-status { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
 .dsh-settings-header-process { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; white-space: nowrap; }
 .dsh-settings-header-process strong { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 450; }
@@ -145,7 +122,8 @@
 .dsh-settings-heading-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dsh-settings-heading-copy > p, .dsh-settings-panel-heading p { color: var(--ds-muted); font-size: 12px; line-height: 1.7; }
 .dsh-settings-section-heading > .dsh-settings-heading-copy > p { max-width: 64ch; }
-.dsh-settings-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: clamp(16px, 1.6vw, 22px); border-radius: 14px; border: 1px solid var(--ds-line); background: var(--ds-surface); }
+.dsh-settings-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: clamp(16px, 1.6vw, 22px); border-radius: 14px; background: var(--ds-surface); }
+.dsh-settings-panel:has(> .dsh-settings-empty) { background: transparent; }
 .dsh-settings-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dsh-settings-panel-heading h3 { font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .dsh-settings-panel-heading > .dsh-settings-heading-copy { flex: 1; }
@@ -214,7 +192,7 @@
   gap: 10px;
   padding: 16px 10px;
   text-align: center;
-  background: radial-gradient(ellipse at center, var(--ds-surface), transparent 80%), var(--ds-accent-wash);
+  background: var(--ds-accent-wash);
 }
 .dsh-runtime-meter {
   --sweep: 0turn;
@@ -225,7 +203,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   color: var(--ds-accent);
-  background: radial-gradient(closest-side, var(--ds-surface) 88%, transparent 90%),
+  background: radial-gradient(closest-side, var(--surface) 88%, transparent 90%),
     conic-gradient(var(--ds-accent) var(--sweep), var(--ds-line) 0);
 }
 .dsh-runtime-meter[data-online='1'] { --sweep: .5turn; }
@@ -356,32 +334,18 @@
 .dsh-settings-loading { display: flex; flex-direction: column; gap: 13px; min-height: 108px; padding-block: 6px; color: var(--ds-muted); font-size: 12px; }
 .dsh-settings-skeleton { width: 100%; height: 9px; border-radius: 2px; background: var(--ds-soft); }
 .dsh-settings-skeleton-short { width: 64%; }
-.dsh-settings-empty { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; min-width: 0; padding: 17px 0 21px; }
+.dsh-settings-empty { display: flex; flex: 1 0 auto; flex-direction: column; gap: 9px; align-items: center; justify-content: safe center; min-width: 0; padding-block: 16px; text-align: center; }
 .dsh-settings-empty strong { color: var(--ds-text); font-size: 13px; font-weight: 550; }
 .dsh-settings-empty p { color: var(--ds-muted); font-size: 12px; max-width: 54ch; line-height: 1.8; }
 
-/* Radix dialog stays in this view's token scope. Standard Select uses its existing portal. */
+/* 弹窗使用共享材质，表单与操作区按当前窗口高度滚动。 */
 .dsh-settings .dsh-settings-dialog-overlay { background: color-mix(in srgb, var(--ds-text) 28%, transparent); backdrop-filter: none; }
-.dsh-settings .dsh-settings-dialog { display: flex; flex-direction: column; gap: 18px; width: min(480px, calc(100vw - 32px)); min-width: 0; max-height: calc(100dvh - 40px); overflow: auto; padding: 24px; border-radius: 8px; border-color: var(--ds-line); background: var(--ds-surface); color: var(--ds-text); box-shadow: 0 16px 64px color-mix(in srgb, var(--ds-text) 15%, transparent); }
+.dsh-settings .dsh-settings-dialog { display: flex; flex-direction: column; gap: 18px; width: min(480px, calc(100vw - 32px)); min-width: 0; max-height: calc(100dvh - 40px); overflow: auto; padding: 24px; border-radius: 8px; border-color: var(--ds-line); color: var(--ds-text); }
 .dsh-settings-dialog .pk-dialog-title { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -.025em; }
 .dsh-settings-dialog .pk-dialog-description { margin: 0; color: var(--ds-muted); line-height: 1.8; }
 .dsh-settings-confirm-detail { min-width: 0; padding: 12px; border-radius: 5px; background: var(--ds-bg); border: 1px solid var(--ds-line); color: var(--ds-muted); white-space: pre-wrap; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; overflow-wrap: anywhere; }
 .dsh-settings-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 3px; }
 body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-radius: 8px; }
-
-/* Mode fallback only applies when the host has not provided theme tokens. */
-/* 深色回退：宿主未注入时按系统偏好取深色预设值 */
-@media (prefers-color-scheme: dark) {
-  .dsh-settings {
-    --ds-bg: var(--bg, #17191b);
-    --ds-surface: var(--surface, #202326);
-    --ds-text: var(--text, #f2f3f3);
-    --ds-line: var(--border, #f2f3f329);
-    --ds-accent: color-mix(in srgb, var(--accent, #e98654) 68%, var(--ds-text));
-    --ds-accent-wash: color-mix(in srgb, var(--accent, #e98654) 8%, var(--ds-surface));
-    --ds-danger: var(--danger, #e79589);
-  }
-}
 
 @media (max-width: 1050px) {
   .dsh-settings-layout { gap: 18px; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); }
@@ -460,7 +424,7 @@ body:has(.dsh-settings) .pk-select-pop { max-width: calc(100vw - 24px); border-r
   .dsh-settings-panel { padding: 12px; gap: 10px; }
   .dsh-settings .dsh-settings-dialog { padding: 14px; gap: 10px; max-height: calc(100dvh - 16px); }
   .dsh-settings .dsh-kernel-setup-dialog .dsh-settings-remote-list { flex: none; max-height: none; overflow: visible; }
-  .dsh-settings-dialog-actions { position: sticky; bottom: -14px; padding-block: 8px; background: var(--ds-surface); }
+  .dsh-settings-dialog-actions { position: sticky; bottom: -14px; padding-block: 8px; background: var(--pk-glass-popover); }
   .dsh-settings .dsh-kernel-setup-dialog { display: grid; grid-template-rows: auto auto; align-content: start; }
   .dsh-settings .dsh-kernel-setup-dialog > * { min-width: 0; }
   .dsh-kernel-setup-dialog .dsh-settings-dialog-actions { gap: 6px; }

@@ -63,7 +63,7 @@ export function SettingsView() {
                   })}
                 </ul>
               ) : (
-                <p className="pb-hint">还没有图床。点「添加」配置一个。</p>
+                <p className="pk-empty-state">还没有图床。点「添加」配置一个。</p>
               )}
             </section>
 

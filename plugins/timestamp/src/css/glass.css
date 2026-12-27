@@ -1,127 +1,34 @@
-/*
- * glass.css — 时间戳的苹果玻璃拟态层。
- * 工具型单页：画布铺环境光，主区是一张居中的玻璃卡（560px），
- * 时钟、转换器、格式列表自上而下排布，卡内只用分隔线分区，不套娃卡片。
- * 高度全部走 --glass-control-* 令牌，同类控件同高。
- */
+/* 时间戳工具的时钟、换算栏和日期计算区。 */
 
-/* ── 宿主令牌兜底 ───────────────────────────────────────────
- * 浏览器直连没有宿主注入的内联变量，共享层的 color-mix 会整条失效。
- * 真实环境里内联 style 优先级更高，宿主值必然胜出。 */
-:root {
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --bg: #f5f7fa;
-  --text: #252a32;
-  --text-2: #747c88;
-  --text-3: #9aa3af;
-  --border: #d9dfe6;
-  --accent: #3579dd;
-  --accent-contrast: #ffffff;
-  --danger: #b44c50;
-  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --mono: var(--font-mono);
-  --font-size-base: 13px;
-  --appearance-control-radius: var(--glass-control-radius);
-  --appearance-panel-radius: var(--glass-radius);
-  --appearance-card-radius: var(--glass-radius);
-  --appearance-border-width: 1px;
-}
-html[data-theme="dark"],
-html[data-scheme="dark"] {
-  --surface: #131823;
-  --surface-2: #1a2030;
-  --bg: #0c1018;
-  --text: #e8ebf1;
-  --text-2: #a6adbb;
-  --text-3: #78808f;
-  --border: #2a3040;
-  --accent: #5b9bf0;
-  --accent-contrast: #0c1018;
-  --danger: #e07378;
-}
-
-/* ── 画布：环境光 ─────────────────────────────────────────── */
-
-html[data-appearance-layout="glass"] body {
+html[data-pk-glass] body {
   overflow: hidden;
-  background:
-    linear-gradient(158deg, color-mix(in srgb, var(--bg) 92%, #ffffff), var(--bg) 48%, color-mix(in srgb, var(--bg) 88%, var(--glass-ambient-a) 12%));
 }
-/* 光斑挂 body：#root 会被 kit 加上 .pk-appearance，那条规则把伪元素 opacity 压到 0.16。 */
-html[data-appearance-layout="glass"] body::before {
-  content: "";
-  position: fixed;
-  inset: -8%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 46% 60% at 3% -6%, color-mix(in srgb, var(--glass-ambient-a) 72%, transparent), transparent 70%),
-    radial-gradient(ellipse 40% 52% at 97% 6%, color-mix(in srgb, var(--glass-ambient-b) 62%, transparent), transparent 72%),
-    radial-gradient(ellipse 48% 50% at 54% 112%, color-mix(in srgb, var(--glass-ambient-c) 58%, transparent), transparent 74%);
-  filter: blur(4px) saturate(1.12);
-}
-html[data-theme="dark"][data-appearance-layout="glass"] body,
-html[data-scheme="dark"][data-appearance-layout="glass"] body {
-  background: linear-gradient(150deg, #121927, #0c1018 46%, color-mix(in srgb, #0c1018 80%, var(--glass-ambient-a) 20%));
-}
-html[data-theme="dark"][data-appearance-layout="glass"] body::before,
-html[data-scheme="dark"][data-appearance-layout="glass"] body::before { opacity: 0.88; }
 
-html[data-appearance-layout="glass"] #root {
+html[data-pk-glass] #root {
   position: relative;
-  z-index: 1;
   isolation: isolate;
   overflow: hidden;
   padding: var(--glass-frame-inset);
   container: tsapp / inline-size;
 }
-/* kit 给 .pk-appearance 铺了一层斜向细纹理，和环境光叠在一起整页发灰。玻璃外观下关掉。 */
-html[data-appearance-layout="glass"] #root::before,
-html[data-appearance-layout="glass"] #root::after { content: none; }
 
-/* ── 外壳：顶栏 + 工作区 ──────────────────────────────────── */
-
-html[data-appearance-layout="glass"] .time-studio {
+html[data-pk-glass] .time-studio {
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--glass-frame-gap);
-  background: transparent;
 }
 
-/* 顶栏：玻璃工具条，固定 50px。 */
-html[data-appearance-layout="glass"] .time-studio > header {
+/* 窄窗允许工具栏换行，工作区占用剩余高度。 */
+html[data-pk-glass] .time-studio > header {
   flex: none;
-  height: var(--glass-toolbar-h);
-  display: flex;
-  align-items: center;
-  gap: var(--glass-space-3);
-  padding: 0 var(--glass-space-4);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 20%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-/* 滚动条不贴圆角，内容不压在弧线上。 */
-html[data-appearance-layout="glass"] .pane-scroll > :is(.converter, .batch, .date-math) {
-  padding-bottom: var(--glass-space-6);
-}
-html[data-theme="dark"][data-appearance-layout="glass"] .time-studio > header,
-html[data-scheme="dark"][data-appearance-layout="glass"] .time-studio > header {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 9%, transparent), transparent 46%),
-    color-mix(in srgb, var(--surface) 76%, transparent);
+  min-height: var(--glass-control-md);
+  flex-wrap: wrap;
+  gap: var(--glass-space-2);
+  padding: 0;
 }
 
-/* ── 工作区：一张居中的完整玻璃卡 ─────────────────────────── */
-
-html[data-appearance-layout="glass"] .workspace {
+html[data-pk-glass] .workspace {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -131,35 +38,21 @@ html[data-appearance-layout="glass"] .workspace {
   padding-block: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .pane-scroll {
+html[data-pk-glass] .pane-scroll {
   width: min(100%, 960px);
   flex: none;
   min-height: 0;
   height: auto;
   max-height: 100%;
-  /* 展开预设后内容会超过视口，卡内滚动，外框圆角和投影不变形。 */
   overflow: auto;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 22%, transparent), transparent 46%),
-    color-mix(in srgb, var(--surface) 62%, transparent);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-html[data-theme="dark"][data-appearance-layout="glass"] .pane-scroll,
-html[data-scheme="dark"][data-appearance-layout="glass"] .pane-scroll {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 9%, transparent), transparent 46%),
-    color-mix(in srgb, var(--surface) 66%, transparent);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+  background: var(--pk-glass-panel);
 }
 
-/* 时钟条：原来的侧栏收进卡内顶部，一行排下当前时间、时区、偏移和「使用当前时间」。 */
-html[data-appearance-layout="glass"] .clock-panel {
+/* 时钟条显示当前时间、时区、偏移和「使用当前时间」。 */
+html[data-pk-glass] .clock-panel {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -169,13 +62,13 @@ html[data-appearance-layout="glass"] .clock-panel {
   background: transparent;
   overflow: visible;
 }
-html[data-appearance-layout="glass"] .clock-meta {
+html[data-pk-glass] .clock-meta {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
   margin: 0;
 }
-html[data-appearance-layout="glass"] .clock-meta > .eyebrow {
+html[data-pk-glass] .clock-meta > .eyebrow {
   flex: none;
   margin: 0;
   padding: 0;
@@ -185,7 +78,7 @@ html[data-appearance-layout="glass"] .clock-meta > .eyebrow {
   color: var(--text-3);
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] #clock {
+html[data-pk-glass] #clock {
   flex: none;
   margin: 0;
   font: var(--glass-weight-semibold) var(--glass-text-md)/1.2 var(--font-mono);
@@ -196,44 +89,34 @@ html[data-appearance-layout="glass"] #clock {
   overflow-wrap: normal;
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] #clock-zone {
+html[data-pk-glass] #clock-zone {
   flex: none;
   font-size: var(--glass-text-xs);
   color: var(--text-3);
 }
-html[data-appearance-layout="glass"] .pk-badge-mini {
+html[data-pk-glass] .pk-badge-mini {
   padding: 1px var(--glass-space-2);
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-pill);
   font: var(--glass-text-xs) var(--font-mono);
   color: var(--text-2);
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  background: var(--pk-glass-inset);
 }
-html[data-appearance-layout="glass"] #root .clock-meta .ghost-wide {
+html[data-pk-glass] #root .clock-meta .ghost-wide {
   margin-left: auto;
   flex: none;
-  min-height: var(--glass-control-md);
   width: auto;
-  padding: 0 var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-control-radius-sm);
-  background: transparent;
-  color: var(--text-2);
+  color: var(--text);
   font-size: var(--glass-text-sm);
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] #root .clock-meta .ghost-wide:hover {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
 /* 世界时钟收进可展开区，默认不占高度 */
-html[data-appearance-layout="glass"] .world {
+html[data-pk-glass] .world {
   margin: 0;
   padding: 0;
   border: 0;
 }
-html[data-appearance-layout="glass"] .world summary {
+html[data-pk-glass] .world summary {
   display: list-item;
   margin: 0;
   font-size: var(--glass-text-xs);
@@ -241,31 +124,31 @@ html[data-appearance-layout="glass"] .world summary {
   color: var(--text-3);
   letter-spacing: 0.05em;
 }
-html[data-appearance-layout="glass"] .world-row {
+html[data-pk-glass] .world-row {
   min-height: var(--glass-row-h);
   padding: 0;
   border-top: 1px solid var(--glass-line);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .world-row:first-child { border-top: 0; }
-html[data-appearance-layout="glass"] .world-name {
+html[data-pk-glass] .world-row:first-child { border-top: 0; }
+html[data-pk-glass] .world-name {
   padding: 0 var(--glass-space-1);
   border-radius: var(--glass-radius-2xs);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] .world-name:hover {
+html[data-pk-glass] .world-name:hover {
   background: var(--glass-row-hover);
   color: var(--text);
 }
-html[data-appearance-layout="glass"] .world-right time {
+html[data-pk-glass] .world-right time {
   font: var(--glass-text-sm) var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-html[data-appearance-layout="glass"] .world-offset {
+html[data-pk-glass] .world-offset {
   font: var(--glass-text-xs) var(--font-mono);
   color: var(--text-3);
 }
-html[data-appearance-layout="glass"] .world-del {
+html[data-pk-glass] .world-del {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -274,87 +157,54 @@ html[data-appearance-layout="glass"] .world-del {
   border-radius: var(--glass-radius-2xs);
   color: var(--text-3);
 }
-html[data-appearance-layout="glass"] .world-del:hover {
+html[data-pk-glass] .world-del:hover {
   color: var(--danger, #b44c50);
   background: color-mix(in srgb, var(--danger, #b44c50) 10%, transparent);
 }
-html[data-appearance-layout="glass"] .zone-picker {
+html[data-pk-glass] .zone-picker {
   gap: var(--glass-space-2);
   margin: var(--glass-space-2) 0 0;
 }
-html[data-appearance-layout="glass"] .zone-picker input { flex: 1; min-height: var(--glass-control-md); }
-html[data-appearance-layout="glass"] .zone-picker button { min-height: var(--glass-control-md); padding-inline: var(--glass-space-3); }
+html[data-pk-glass] .zone-picker input { flex: 1; min-height: var(--glass-control-md); }
+html[data-pk-glass] .zone-picker button { min-height: var(--glass-control-md); padding-inline: var(--glass-space-3); }
 
-/* ── 卡内页面 ─────────────────────────────────────────────── */
+/* ── 工作区页面 ─────────────────────────────────────────────── */
 
 /* 主样式给裸 button 写了 12.5px（不在六档字号里）。共享层只覆盖 .pk-btn，
    这里把裸按钮一并归到 11px 说明档，和页签、预设胶囊同一层级。 */
-html[data-appearance-layout="glass"] #root button {
+html[data-pk-glass] #root button {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .converter,
-html[data-appearance-layout="glass"] .batch,
-html[data-appearance-layout="glass"] .date-math {
+html[data-pk-glass] .converter,
+html[data-pk-glass] .batch,
+html[data-pk-glass] .date-math {
   padding: var(--glass-space-5);
 }
 
 /* ── 顶栏内容 ─────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .live-dot {
+html[data-pk-glass] .live-dot {
   width: 6px;
   height: 6px;
 }
-html[data-appearance-layout="glass"] .live-label,
-html[data-appearance-layout="glass"] header time {
+html[data-pk-glass] .live-label,
+html[data-pk-glass] header time {
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] header time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+html[data-pk-glass] header time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* 页签：玻璃分段控件，选中项浮起。 */
-html[data-appearance-layout="glass"] header nav {
-  margin-left: var(--glass-space-2);
-  padding: 2px;
-  gap: 2px;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
+html[data-pk-glass] header nav {
+  margin-left: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
-html[data-appearance-layout="glass"] #root header nav button {
-  min-height: var(--glass-control-sm);
-  padding: 0 var(--glass-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--glass-radius-pill);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--glass-text-sm);
-  font-weight: var(--glass-weight-medium);
-  box-shadow: none;
-}
-html[data-appearance-layout="glass"] #root header nav button:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-}
-html[data-appearance-layout="glass"] #root header nav button[aria-selected="true"] {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 58%, transparent), transparent 56%),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 88%, transparent);
-  font-weight: var(--glass-weight-semibold);
-}
-html[data-theme="dark"][data-appearance-layout="glass"] #root header nav button[aria-selected="true"],
-html[data-scheme="dark"][data-appearance-layout="glass"] #root header nav button[aria-selected="true"] {
-  background:
-    linear-gradient(145deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 56%),
-    color-mix(in srgb, var(--surface) 92%, transparent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
+html[data-pk-glass] header nav button { flex: none; }
+html[data-pk-glass] header nav button:hover:not([aria-selected="true"]) { background: var(--pk-action-hover); }
 
 /* 暂停按钮 */
-html[data-appearance-layout="glass"] #pause {
+html[data-pk-glass] #pause {
   margin-left: auto;
   min-height: var(--glass-control-md);
   padding: 0 var(--glass-space-3);
@@ -364,19 +214,19 @@ html[data-appearance-layout="glass"] #pause {
 
 /* ── 转换页 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .query {
+html[data-pk-glass] .query {
   display: flex;
   flex-direction: column;
   gap: var(--glass-space-2);
 }
-html[data-appearance-layout="glass"] .query > .eyebrow {
+html[data-pk-glass] .query > .eyebrow {
   margin: 0;
   padding-left: var(--glass-space-1);
 }
 
 /* ── 双向转换：两个输入框上下排，中间一枚交换钮 ─────────── */
 
-html[data-appearance-layout="glass"] .swap {
+html[data-pk-glass] .swap {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30px;
   grid-template-areas:
@@ -385,14 +235,14 @@ html[data-appearance-layout="glass"] .swap {
   align-items: end;
   gap: var(--glass-space-2) var(--glass-space-2);
 }
-html[data-appearance-layout="glass"] .swap-field {
+html[data-pk-glass] .swap-field {
   display: grid;
   gap: var(--glass-space-2);
   min-width: 0;
 }
-html[data-appearance-layout="glass"] .swap-field:first-child { grid-area: stamp; }
-html[data-appearance-layout="glass"] .swap-field:last-child { grid-area: date; }
-html[data-appearance-layout="glass"] .swap-label {
+html[data-pk-glass] .swap-field:first-child { grid-area: stamp; }
+html[data-pk-glass] .swap-field:last-child { grid-area: date; }
+html[data-pk-glass] .swap-label {
   padding-left: var(--glass-space-1);
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
@@ -400,13 +250,13 @@ html[data-appearance-layout="glass"] .swap-label {
 }
 /* 时间戳框是核心：等宽 26px、52px 高。
    共享层给 input 的通用规则特异性到 (0,5,1)，这里必须带 #root 抬到 (1,3,1) 才压得住。 */
-html[data-appearance-layout="glass"] #root .swap-field:first-child .swap-input {
+html[data-pk-glass] #root .swap-field:first-child .swap-input {
   min-height: 52px;
   padding: 0 var(--glass-space-4);
   font: var(--glass-weight-medium) var(--glass-text-xl)/1.2 var(--font-mono);
   letter-spacing: -0.01em;
 }
-html[data-appearance-layout="glass"] #root .swap-button {
+html[data-pk-glass] #root .swap-button {
   grid-area: swap;
   align-self: end;
   /* 和日期框同高，底边对齐。 */
@@ -417,22 +267,15 @@ html[data-appearance-layout="glass"] #root .swap-button {
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-control-radius);
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
   color: var(--text-2);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 8%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent);
   cursor: pointer;
   transition: color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
-html[data-appearance-layout="glass"] .swap-button:hover {
-  color: var(--glass-accent-ink);
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface) 86%);
-}
-html[data-appearance-layout="glass"] .swap-button:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] #root .swap-button:hover { color: var(--glass-accent-ink); }
+html[data-pk-glass] .swap-button:active:not(:disabled) { transform: scale(0.94); }
 
 /* 两个输入框共用一套玻璃字段样式 */
-html[data-appearance-layout="glass"] .swap-input {
+html[data-pk-glass] .swap-input {
   width: 100%;
   min-height: var(--glass-control-lg);
   padding: 0 var(--glass-space-3);
@@ -444,25 +287,25 @@ html[data-appearance-layout="glass"] .swap-input {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-html[data-appearance-layout="glass"] .swap-input:hover {
+html[data-pk-glass] .swap-input:hover {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
-html[data-appearance-layout="glass"] .swap-input:focus-visible {
+html[data-pk-glass] .swap-input:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] #root .swap-input::placeholder {
+html[data-pk-glass] #root .swap-input::placeholder {
   color: var(--text-3);
   font-size: var(--glass-text-lg);
   font-weight: var(--glass-weight-regular);
 }
-html[data-appearance-layout="glass"] #root .swap-field:last-child .swap-input::placeholder {
+html[data-pk-glass] #root .swap-field:last-child .swap-input::placeholder {
   font-size: var(--glass-text-base);
 }
 /* 单位与时区 */
-html[data-appearance-layout="glass"] .options {
+html[data-pk-glass] .options {
   display: flex;
   align-items: center;
   gap: var(--glass-space-4);
@@ -470,7 +313,7 @@ html[data-appearance-layout="glass"] .options {
   padding-left: var(--glass-space-1);
   flex-wrap: wrap;
 }
-html[data-appearance-layout="glass"] .options label {
+html[data-pk-glass] .options label {
   display: inline-flex;
   align-items: center;
   gap: var(--glass-space-2);
@@ -478,9 +321,9 @@ html[data-appearance-layout="glass"] .options label {
   color: var(--text-2);
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] .options select,
-html[data-appearance-layout="glass"] .options input,
-html[data-appearance-layout="glass"] .options .pk-select-trigger {
+html[data-pk-glass] .options select,
+html[data-pk-glass] .options input,
+html[data-pk-glass] .options .pk-select-trigger {
   min-height: var(--glass-control-lg);
   padding: 0 var(--glass-space-3);
   font-size: var(--glass-text-base);
@@ -489,18 +332,18 @@ html[data-appearance-layout="glass"] .options .pk-select-trigger {
   background: var(--glass-field-bg);
   box-shadow: var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .options :is(select, input, .pk-select-trigger):hover {
+html[data-pk-glass] .options :is(select, input, .pk-select-trigger):hover {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
-html[data-appearance-layout="glass"] .options :is(select, input, .pk-select-trigger):focus-visible {
+html[data-pk-glass] .options :is(select, input, .pk-select-trigger):focus-visible {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] #zone { width: 180px; }
+html[data-pk-glass] #zone { width: 180px; }
 
-html[data-appearance-layout="glass"] #error {
+html[data-pk-glass] #error {
   margin: 0;
   padding-left: var(--glass-space-1);
   font-size: var(--glass-text-sm);
@@ -509,12 +352,12 @@ html[data-appearance-layout="glass"] #error {
 
 /* ── 结果列表：每行一种格式 ───────────────────────────────── */
 
-html[data-appearance-layout="glass"] .results {
+html[data-pk-glass] .results {
   margin-top: var(--glass-space-5);
   display: grid;
   gap: 2px;
 }
-html[data-appearance-layout="glass"] #root .result-row {
+html[data-pk-glass] #root .result-row {
   display: grid;
   grid-template-columns: minmax(0, 132px) minmax(0, 1fr) 16px;
   align-items: center;
@@ -527,15 +370,15 @@ html[data-appearance-layout="glass"] #root .result-row {
   background: transparent;
   box-shadow: none;
 }
-html[data-appearance-layout="glass"] .result-row:hover {
+html[data-pk-glass] .result-row:hover {
   background: var(--glass-row-hover);
 }
-html[data-appearance-layout="glass"] #root .result-row.selected {
+html[data-pk-glass] #root .result-row.selected {
   border-color: color-mix(in srgb, var(--accent) 20%, transparent);
   background: var(--glass-row-selected);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-html[data-appearance-layout="glass"] .result-row .label {
+html[data-pk-glass] .result-row .label {
   width: auto;
   font-size: var(--glass-text-sm);
   color: var(--text-2);
@@ -543,7 +386,7 @@ html[data-appearance-layout="glass"] .result-row .label {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] .result-row .value {
+html[data-pk-glass] .result-row .value {
   font-size: var(--glass-text-base);
   font-weight: var(--glass-weight-regular);
   color: var(--text);
@@ -551,24 +394,24 @@ html[data-appearance-layout="glass"] .result-row .value {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] .result-row .copy-hint {
+html[data-pk-glass] .result-row .copy-hint {
   margin: 0;
   justify-self: end;
   opacity: 0;
   color: var(--text-3);
-  transition: opacity var(--glass-speed, 140ms) ease;
+  transition: opacity var(--pk-speed) ease;
 }
-html[data-appearance-layout="glass"] .result-row:hover .copy-hint,
-html[data-appearance-layout="glass"] .result-row.selected .copy-hint { opacity: 1; }
+html[data-pk-glass] .result-row:hover .copy-hint,
+html[data-pk-glass] .result-row.selected .copy-hint { opacity: 1; }
 
 /* ── 时间预设与格式模板 ───────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .conversion-extras {
+html[data-pk-glass] .conversion-extras {
   margin-top: var(--glass-space-5);
   padding-top: var(--glass-space-4);
   border-top: 1px solid var(--glass-line);
 }
-html[data-appearance-layout="glass"] .conversion-extras > summary {
+html[data-pk-glass] .conversion-extras > summary {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
@@ -580,9 +423,9 @@ html[data-appearance-layout="glass"] .conversion-extras > summary {
   color: var(--text-2);
   cursor: pointer;
 }
-html[data-appearance-layout="glass"] .conversion-extras > summary::marker { content: ""; }
-html[data-appearance-layout="glass"] .conversion-extras > summary::-webkit-details-marker { display: none; }
-html[data-appearance-layout="glass"] .conversion-extras > summary::before {
+html[data-pk-glass] .conversion-extras > summary::marker { content: ""; }
+html[data-pk-glass] .conversion-extras > summary::-webkit-details-marker { display: none; }
+html[data-pk-glass] .conversion-extras > summary::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -592,44 +435,35 @@ html[data-appearance-layout="glass"] .conversion-extras > summary::before {
   rotate: -45deg;
   transition: rotate 140ms ease;
 }
-html[data-appearance-layout="glass"] .conversion-extras[open] > summary::before { rotate: 45deg; }
+html[data-pk-glass] .conversion-extras[open] > summary::before { rotate: 45deg; }
 
-html[data-appearance-layout="glass"] .presets {
+html[data-pk-glass] .presets {
   display: flex;
   flex-wrap: wrap;
   gap: var(--glass-space-2);
   margin: var(--glass-space-3) 0 0;
   padding-left: var(--glass-space-1);
 }
-html[data-appearance-layout="glass"] #root .presets button {
-  min-height: var(--glass-control-sm);
-  padding: 0 var(--glass-space-3);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-pill);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  color: var(--text-2);
+html[data-pk-glass] #root .presets button {
+  min-height: var(--pk-control-size-sm);
+  padding: 2px var(--pk-space-2);
   font-size: var(--glass-text-sm);
 }
-html[data-appearance-layout="glass"] #root .presets button:hover {
-  color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
 
-html[data-appearance-layout="glass"] .templates {
+html[data-pk-glass] .templates {
   margin-top: var(--glass-space-5);
   padding-top: var(--glass-space-4);
   border-top: 1px solid var(--glass-line);
 }
-html[data-appearance-layout="glass"] .templates > .eyebrow {
+html[data-pk-glass] .templates > .eyebrow {
   margin: 0 0 var(--glass-space-2);
   padding-left: var(--glass-space-1);
 }
-html[data-appearance-layout="glass"] .template-grid {
+html[data-pk-glass] .template-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--glass-space-1);
 }
-html[data-appearance-layout="glass"] #root .template-card {
+html[data-pk-glass] #root .template-card {
   display: grid;
   grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
   align-items: center;
@@ -642,19 +476,19 @@ html[data-appearance-layout="glass"] #root .template-card {
   background: transparent;
   box-shadow: none;
 }
-html[data-appearance-layout="glass"] .template-card:hover {
+html[data-pk-glass] .template-card:hover {
   border-color: transparent;
   background: var(--glass-row-hover);
   box-shadow: none;
 }
-html[data-appearance-layout="glass"] .t-label {
+html[data-pk-glass] .t-label {
   font-size: var(--glass-text-sm);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html[data-appearance-layout="glass"] .t-value {
+html[data-pk-glass] .t-value {
   font-size: var(--glass-text-base);
   color: var(--text);
   overflow: hidden;
@@ -664,20 +498,20 @@ html[data-appearance-layout="glass"] .t-value {
 
 /* ── 批量页 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .section-title {
+html[data-pk-glass] .section-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--glass-space-3);
   margin-bottom: var(--glass-space-3);
 }
-html[data-appearance-layout="glass"] .section-title h2 {
+html[data-pk-glass] .section-title h2 {
   font-size: var(--glass-text-md);
   font-weight: var(--glass-weight-semibold);
 }
-html[data-appearance-layout="glass"] .section-title .pk-select-trigger { min-height: var(--glass-control-lg); min-width: 150px; }
+html[data-pk-glass] .section-title .pk-select-trigger { min-height: var(--glass-control-lg); min-width: 150px; }
 
-html[data-appearance-layout="glass"] .batch textarea {
+html[data-pk-glass] .batch textarea {
   display: block;
   width: 100%;
   height: 170px;
@@ -690,16 +524,16 @@ html[data-appearance-layout="glass"] .batch textarea {
   background: var(--glass-field-bg);
   box-shadow: var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .batch .actions {
+html[data-pk-glass] .batch .actions {
   display: flex;
   gap: var(--glass-space-2);
   margin: var(--glass-space-3) 0;
 }
-html[data-appearance-layout="glass"] .batch .actions .pk-btn {
+html[data-pk-glass] .batch .actions .pk-btn {
   min-height: var(--glass-control-lg);
   border-radius: var(--glass-control-radius);
 }
-html[data-appearance-layout="glass"] .batch pre {
+html[data-pk-glass] .batch pre:not(.pk-empty-state) {
   max-height: 260px;
   overflow: auto;
   white-space: pre-wrap;
@@ -707,31 +541,30 @@ html[data-appearance-layout="glass"] .batch pre {
   padding: var(--glass-space-3) var(--glass-space-4);
   font: var(--glass-text-sm)/1.7 var(--font-mono);
   color: var(--text);
-  border: 1px solid var(--glass-line);
+  border: 0;
   border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 /* ── 日期计算页 ───────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .date-math h2 {
+html[data-pk-glass] .date-math h2 {
   margin-bottom: var(--glass-space-3);
   font-size: var(--glass-text-md);
   font-weight: var(--glass-weight-semibold);
 }
-html[data-appearance-layout="glass"] .date-math .field-grid {
+html[data-pk-glass] .date-math .field-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--glass-space-3);
   margin: 0 0 var(--glass-space-3);
 }
-html[data-appearance-layout="glass"] .date-math label {
+html[data-pk-glass] .date-math label {
   display: grid;
   gap: var(--glass-space-1);
   font-size: var(--glass-text-sm);
   color: var(--text-2);
 }
-html[data-appearance-layout="glass"] .date-math label input {
+html[data-pk-glass] .date-math label input {
   width: 100%;
   min-height: var(--glass-control-lg);
   padding: 0 var(--glass-space-3);
@@ -742,157 +575,90 @@ html[data-appearance-layout="glass"] .date-math label input {
   background: var(--glass-field-bg);
   box-shadow: var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .date-math label input:focus-visible {
+html[data-pk-glass] .date-math label input:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
-html[data-appearance-layout="glass"] .date-math output {
+html[data-pk-glass] .date-math output {
   padding: var(--glass-space-3) var(--glass-space-4);
   font: var(--glass-text-base)/1.7 var(--font-mono);
   color: var(--glass-accent-ink);
-  border: 1px solid var(--glass-line);
+  border: 0;
   border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-html[data-appearance-layout="glass"] .date-math output:empty {
+html[data-pk-glass] .date-math output:empty {
   display: none;
 }
-html[data-appearance-layout="glass"] .date-math .note {
+html[data-pk-glass] .date-math .note {
   margin: var(--glass-space-2) 0 0 var(--glass-space-1);
   font-size: var(--glass-text-sm);
   color: var(--text-3);
   line-height: 1.7;
 }
-html[data-appearance-layout="glass"] .date-math hr {
+html[data-pk-glass] .date-math hr {
   border: 0;
   border-top: 1px solid var(--glass-line);
   margin: var(--glass-space-5) 0;
 }
-html[data-appearance-layout="glass"] .date-math > .pk-btn,
-html[data-appearance-layout="glass"] .date-math .actions .pk-btn {
+html[data-pk-glass] .date-math > .pk-btn,
+html[data-pk-glass] .date-math .actions .pk-btn {
   min-height: var(--glass-control-lg);
   border-radius: var(--glass-control-radius);
 }
-html[data-appearance-layout="glass"] .date-math > .pk-btn { margin-bottom: var(--glass-space-3); }
-html[data-appearance-layout="glass"] .date-math .actions {
+html[data-pk-glass] .date-math > .pk-btn { margin-bottom: var(--glass-space-3); }
+html[data-pk-glass] .date-math .actions {
   display: flex;
   gap: var(--glass-space-2);
   margin-top: var(--glass-space-3);
 }
 /* 两个主操作都占满整行，和上面的双列输入框对齐。 */
-html[data-appearance-layout="glass"] #root .date-math > .pk-btn,
-html[data-appearance-layout="glass"] #root .date-math .actions .pk-btn:first-child {
+html[data-pk-glass] #root .date-math > .pk-btn,
+html[data-pk-glass] #root .date-math .actions .pk-btn:first-child {
   width: 100%;
 }
-html[data-appearance-layout="glass"] .date-math .actions .pk-iconbtn { flex: none; }
+html[data-pk-glass] .date-math .actions .pk-iconbtn { flex: none; }
 
 /* ── 窄窗 ─────────────────────────────────────────────────── */
 
 @container tsapp (max-width: 620px) {
-  html[data-appearance-layout="glass"] .pane-scroll { width: 100%; }
-  html[data-appearance-layout="glass"] :is(.converter, .batch, .date-math) { padding: var(--glass-space-4); }
-  html[data-appearance-layout="glass"] #root .result-row { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 16px; gap: var(--glass-space-2); }
-  html[data-appearance-layout="glass"] #root .template-card { grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: var(--glass-space-2); }
-  html[data-appearance-layout="glass"] .date-math .field-grid { grid-template-columns: minmax(0, 1fr); }
+  html[data-pk-glass] .pane-scroll { width: 100%; }
+  html[data-pk-glass] :is(.converter, .batch, .date-math) { padding: var(--glass-space-4); }
+  html[data-pk-glass] #root .result-row { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 16px; gap: var(--glass-space-2); }
+  html[data-pk-glass] #root .template-card { grid-template-columns: minmax(0, 112px) minmax(0, 1fr); gap: var(--glass-space-2); }
+  html[data-pk-glass] .date-math .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container tsapp (max-width: 460px) {
-  html[data-appearance-layout="glass"] .time-studio > header { gap: var(--glass-space-2); padding-inline: var(--glass-space-3); }
-  html[data-appearance-layout="glass"] header time { display: none; }
-  html[data-appearance-layout="glass"] .options { gap: var(--glass-space-2); }
-  html[data-appearance-layout="glass"] #zone { width: 150px; }
+  html[data-pk-glass] .time-studio > header { gap: var(--glass-space-2); padding-inline: var(--glass-space-3); }
+  html[data-pk-glass] header time { display: none; }
+  html[data-pk-glass] .options { gap: var(--glass-space-2); }
+  html[data-pk-glass] #zone { width: 150px; }
 }
 
 /* ── Quick 模式 ───────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"][data-mode="quick"] #root { padding: var(--glass-space-2); }
-html[data-appearance-layout="glass"][data-mode="quick"] .time-studio > header { height: 44px; border-radius: var(--glass-radius-md); }
-html[data-appearance-layout="glass"][data-mode="quick"] .workspace { padding-block: 0; }
-html[data-appearance-layout="glass"][data-mode="quick"] .pane-scroll { border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-html[data-appearance-layout="glass"][data-mode="quick"] .converter,
-html[data-appearance-layout="glass"][data-mode="quick"] .batch,
-html[data-appearance-layout="glass"][data-mode="quick"] .date-math { padding: var(--glass-space-3); padding-bottom: var(--glass-space-5); }
-html[data-appearance-layout="glass"][data-mode="quick"] #root .swap-field:first-child .swap-input {
+html[data-pk-glass][data-mode="quick"] #root { padding: var(--glass-space-2); }
+html[data-pk-glass][data-mode="quick"] .time-studio > header { min-height: var(--glass-control-md); }
+html[data-pk-glass][data-mode="quick"] .workspace { padding-block: 0; }
+html[data-pk-glass][data-mode="quick"] .converter,
+html[data-pk-glass][data-mode="quick"] .batch,
+html[data-pk-glass][data-mode="quick"] .date-math { padding: var(--glass-space-3); padding-bottom: var(--glass-space-5); }
+html[data-pk-glass][data-mode="quick"] #root .swap-field:first-child .swap-input {
   min-height: 44px;
   font-size: var(--glass-text-lg);
 }
-html[data-appearance-layout="glass"][data-mode="quick"] .results { margin-top: var(--glass-space-3); }
-html[data-appearance-layout="glass"][data-mode="quick"] .conversion-extras { display: none; }
-html[data-appearance-layout="glass"][data-mode="quick"] .templates,
-html[data-appearance-layout="glass"][data-mode="quick"] .note { display: none; }
-html[data-appearance-layout="glass"][data-mode="quick"] .options { margin: 0; }
+html[data-pk-glass][data-mode="quick"] .results { margin-top: var(--glass-space-3); }
+html[data-pk-glass][data-mode="quick"] .conversion-extras { display: none; }
+html[data-pk-glass][data-mode="quick"] .templates,
+html[data-pk-glass][data-mode="quick"] .note { display: none; }
+html[data-pk-glass][data-mode="quick"] .options { margin: 0; }
 
-/* ── 降级 ─────────────────────────────────────────────────── */
-
-/* ── 设置弹窗：玻璃材质，和主界面同一套 ────────────────────── */
-
-html[data-appearance-layout="glass"] .pk-dialog-overlay {
-  background: color-mix(in srgb, var(--text) 24%, transparent);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-}
-html[data-appearance-layout="glass"] .pk-dialog-content {
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-dialog-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 26%, transparent), transparent 48%),
-    color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-html[data-theme="dark"][data-appearance-layout="glass"] .pk-dialog-content,
-html[data-scheme="dark"][data-appearance-layout="glass"] .pk-dialog-content {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 10%, transparent), transparent 48%),
-    color-mix(in srgb, var(--surface) 90%, transparent);
-}
-/* kit 的设置控件比玻璃基线矮 6px，这里抬到 34px 和输入框同高。 */
-html[data-appearance-layout="glass"] .pk-dialog-content .pk-select-trigger {
-  min-height: var(--glass-control-lg);
-  padding-inline: var(--glass-space-3);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-control-radius);
-  background: var(--glass-field-bg);
-  box-shadow: var(--glass-field-shadow);
-}
-html[data-appearance-layout="glass"] .pk-dialog-content input {
-  min-height: var(--glass-control-lg);
-  border: 1px solid var(--glass-field-border);
-  border-radius: var(--glass-control-radius);
-  background: var(--glass-field-bg);
-  box-shadow: var(--glass-field-shadow);
-}
-html[data-appearance-layout="glass"] .pk-dialog-content :is(input, .pk-select-trigger):focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
-  background: var(--glass-field-bg-focus);
-  box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
-}
-
-html[data-transparency="opaque"] .pk-dialog-content {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: reduce) {
-  html[data-appearance-layout="glass"] .pk-dialog-content { backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
-
-html[data-transparency="opaque"] :is(.time-studio > header, .pane-scroll) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-@media (prefers-reduced-transparency: reduce) {
-  html[data-appearance-layout="glass"] :is(.time-studio > header, .pane-scroll) {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  html[data-appearance-layout="glass"] #time-studio *,
-  html[data-appearance-layout="glass"] .time-studio * {
+  html[data-pk-glass] #time-studio *,
+  html[data-pk-glass] .time-studio * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -902,44 +668,44 @@ html[data-anim="low"] .time-studio * {
   transition-duration: 0.01ms !important;
 }
 @media (forced-colors: active) {
-  html[data-appearance-layout="glass"] #root .result-row.selected { outline: 1px solid Highlight; }
+  html[data-pk-glass] #root .result-row.selected { outline: 1px solid Highlight; }
 }
 
 /* 宽窗把输入和时区结果并排，单行时间戳不再独占整个工作区。 */
-html[data-appearance-layout="glass"] .clock-meta { flex-wrap: wrap; }
-html[data-appearance-layout="glass"] .pane-scroll > * { flex-shrink: 0; }
+html[data-pk-glass] .clock-meta { flex-wrap: wrap; }
+html[data-pk-glass] .pane-scroll > * { flex-shrink: 0; }
 @media (min-width: 820px) {
-  html[data-appearance-layout="glass"] .converter:not([hidden]) {
+  html[data-pk-glass] .converter:not([hidden]) {
     display: grid;
     grid-template-columns: minmax(300px, .92fr) minmax(0, 1.08fr);
     gap: 12px 24px;
     align-items: start;
     grid-template-rows: auto auto 1fr;
   }
-  html[data-appearance-layout="glass"] .converter .results { grid-column: 2; grid-row: 1 / 4; margin: 0; }
-  html[data-appearance-layout="glass"] .converter .conversion-extras { grid-column: 1 / -1; }
-  html[data-appearance-layout="glass"] .clock-panel { padding-bottom: 12px; border-bottom: 1px solid var(--glass-line); }
+  html[data-pk-glass] .converter .results { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+  html[data-pk-glass] .converter .conversion-extras { grid-column: 1 / -1; }
+  html[data-pk-glass] .clock-panel { padding-bottom: 12px; }
 }
 @media (max-height: 490px), (max-width: 620px) {
-  html[data-appearance-layout="glass"] .workspace { align-items: flex-start; padding-block: 0; }
-  html[data-appearance-layout="glass"] .clock-panel { padding: 8px 10px 0; }
-  html[data-appearance-layout="glass"] .pane-scroll > :is(.converter, .batch, .date-math) { padding: 8px 10px; }
-  html[data-appearance-layout="glass"][data-mode] #root .swap-field:first-child .swap-input { min-height: 36px; font-size: 16px; }
-  html[data-appearance-layout="glass"] .swap-field { gap: 3px; }
-  html[data-appearance-layout="glass"] .options { flex-wrap: wrap; gap: 4px 8px; }
-  html[data-appearance-layout="glass"][data-mode] .results { margin-top: 6px; }
-  html[data-appearance-layout="glass"] .swap { gap: 4px; }
+  html[data-pk-glass] .workspace { align-items: flex-start; padding-block: 0; }
+  html[data-pk-glass] .clock-panel { padding: 8px 10px 0; }
+  html[data-pk-glass] .pane-scroll > :is(.converter, .batch, .date-math) { padding: 8px 10px; }
+  html[data-pk-glass][data-mode] #root .swap-field:first-child .swap-input { min-height: 36px; font-size: 16px; }
+  html[data-pk-glass] .swap-field { gap: 3px; }
+  html[data-pk-glass] .options { flex-wrap: wrap; gap: 4px 8px; }
+  html[data-pk-glass][data-mode] .results { margin-top: 6px; }
+  html[data-pk-glass] .swap { gap: 4px; }
 }
 
 /* 当前时区和日期放在同一个色带上，时间变化时数字等宽，其他控件保持位置。 */
 @media (min-width: 820px) and (min-height: 510px) {
-  html[data-appearance-layout="glass"][data-mode="shell"] .clock-panel {
-    background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), color-mix(in srgb, var(--accent) 3%, var(--surface)));
+  html[data-pk-glass][data-mode="shell"] .clock-panel {
+    background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, var(--pk-glass-panel)), color-mix(in srgb, var(--accent) 3%, var(--pk-glass-panel)));
     padding: 20px;
   }
-  html[data-appearance-layout="glass"] #clock { display: inline-flex; gap: 14px; align-items: baseline; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
-  html[data-appearance-layout="glass"] #clock span { color: var(--text-2); font-size: 14px; letter-spacing: 0; }
-  html[data-appearance-layout="glass"] .clock-meta > .eyebrow { display: none; }
-  html[data-appearance-layout="glass"] .converter .swap { gap: 12px; }
-  html[data-appearance-layout="glass"] .results { padding-inline-start: 14px; border-inline-start: 1px solid var(--glass-line); }
+  html[data-pk-glass] #clock { display: inline-flex; gap: 14px; align-items: baseline; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; }
+  html[data-pk-glass] #clock span { color: var(--text-2); font-size: 14px; letter-spacing: 0; }
+  html[data-pk-glass] .clock-meta > .eyebrow { display: none; }
+  html[data-pk-glass] .converter .swap { gap: 12px; }
+  html[data-pk-glass] .results { padding-inline-start: 6px; }
 }

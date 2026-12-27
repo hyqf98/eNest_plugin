@@ -101,8 +101,8 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
       <DetailHeader detail={detail} family={null} selected={selected} />
       <div className="tabs-row">
         <div className="pm-toolbar">
-          <Button variant="ghost" size="sm" onClick={() => { setSearchOpen(true); setResults(null) }}>搜索安装…</Button>
-          <Button variant="ghost" size="sm" onClick={() => void openClean()}>清理…</Button>
+          <Button size="sm" onClick={() => { setSearchOpen(true); setResults(null) }}>搜索安装…</Button>
+          <Button size="sm" onClick={() => void openClean()}>清理…</Button>
           <MoreMenu label="⋯" ariaLabel="包管理器操作" items={[
             { key: 'update-source', label: `更新源（${meta?.label ?? pm} update）`, onSelect: () => { void runTask({ kind: 'pm.updateSource', pm, __label: '更新源' }).catch(() => backend.pmUpdateSource(pm).then(result => say(result.note ?? '源已更新'))) } },
             { key: 'reload', label: '刷新列表', onSelect: () => setItems(null) }
@@ -133,7 +133,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
                 {item.outdated && <span className="badge outdated-badge">可升级</span>}
               </span>
               <span className="col-action row-actions">
-                <Button variant="ghost" size="sm" className="danger-text" onClick={() => setRemoving(item)}>删除</Button>
+                <Button size="sm" variant="danger" onClick={() => setRemoving(item)}>删除</Button>
               </span>
             </div>
           ))}
@@ -166,7 +166,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
             <label className="move-data"><Checkbox checked={zap} onCheckedChange={checked => setZap(checked === true)} /><span>--zap 连偏好设置一起删除</span></label>
           ) : null}
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => { setRemoving(null); setZap(false) }}>取消</Button>
+            <Button onClick={() => { setRemoving(null); setZap(false) }}>取消</Button>
             <Button variant="danger" onClick={() => void uninstall()}>卸载</Button>
           </div>
         </DialogContent>
@@ -188,12 +188,12 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
                 <span className="mono">{item.name}</span>
                 {item.type && <span className="badge type-badge">{item.type}</span>}
                 <span className="muted search-id">{item.id ?? ''}</span>
-                <span className="row-actions"><Button variant="ghost" size="sm" onClick={() => void install(item)}>安装</Button></span>
+                <span className="row-actions"><Button size="sm" onClick={() => void install(item)}>安装</Button></span>
               </div>
             ))}
           </div>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setSearchOpen(false)}>关闭</Button>
+            <Button onClick={() => setSearchOpen(false)}>关闭</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -213,7 +213,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
               ))}
             </div>
           )}
-          <div className="dialog-actions"><Button variant="ghost" onClick={() => setCleanOpen(false)}>关闭</Button></div>
+          <div className="dialog-actions"><Button onClick={() => setCleanOpen(false)}>关闭</Button></div>
         </DialogContent>
       </Dialog>
 
@@ -222,7 +222,7 @@ export function PackageManagerPanel({ selected, snapshot, search, say, runTask, 
           <DialogTitle>升级全部</DialogTitle>
           <DialogDescription>将升级 {outdated.length} 个包，可能需要较长时间且占用网络；过程中可取消。</DialogDescription>
           <div className="dialog-actions">
-            <Button variant="ghost" onClick={() => setConfirmAll(false)}>取消</Button>
+            <Button onClick={() => setConfirmAll(false)}>取消</Button>
             <Button variant="primary" onClick={() => void upgradeAll()}>开始升级</Button>
           </div>
         </DialogContent>

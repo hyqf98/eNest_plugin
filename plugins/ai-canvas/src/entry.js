@@ -5,12 +5,10 @@ import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import './css/main.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'ai-canvas', family: 'flow', scope: '#root',
   regions: { toolbar: '.ac-toolbar', main: '.ac-stage', auxiliary: '.ac-rail', status: '.ac-status' }
 })
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'

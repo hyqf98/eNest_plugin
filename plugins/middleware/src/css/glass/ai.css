@@ -31,7 +31,9 @@
     inset: 0 0 0 auto;
     width: min(400px, calc(100% - var(--mw-rail-width) - var(--wb-frame-gap)));
     z-index: 40;
-    box-shadow: var(--mw-pop-shadow);
+    background: var(--mw-glass-strong);
+    backdrop-filter: var(--pk-glass-blur);
+    box-shadow: var(--pk-glass-shadow);
   }
 }
 @keyframes mwAiSheetIn {

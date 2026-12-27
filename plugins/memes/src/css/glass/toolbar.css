@@ -5,29 +5,27 @@
 
 /* ── 顶栏：固定 50px，内容垂直居中 ────────────────────────── */
 
-html[data-appearance-layout="glass"] .mm-top {
+html[data-pk-glass] .mm-top {
   flex: none;
   height: var(--glass-toolbar-h);
   min-height: var(--glass-toolbar-h);
   gap: var(--glass-space-3);
   padding: 0 var(--glass-space-4);
-  border-bottom: 1px solid var(--glass-line);
+  border-bottom: 0;
 }
 
 /* ── 数据源分段控件 ───────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .mm-source-tabs {
+html[data-pk-glass] .mm-source-tabs {
   flex: none;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--glass-field-border);
   border-radius: var(--glass-radius-pill);
-  background: var(--glass-field-bg);
-  box-shadow: var(--glass-field-shadow);
+  background: var(--pk-action-bg);
 }
 
 /* kit 的通配圆角规则特异性 (0,5,2)，带 html 前缀抬到 (1,4,2) 才能保住胶囊圆角。 */
-html[data-appearance-layout="glass"] #root .mm-source-tabs .mm-tab {
+html[data-pk-glass] #root .mm-source-tabs .mm-tab {
   min-height: 26px;
   padding: 0 var(--glass-space-3);
   border: 1px solid transparent;
@@ -41,35 +39,31 @@ html[data-appearance-layout="glass"] #root .mm-source-tabs .mm-tab {
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] #root .mm-source-tabs .mm-tab:hover {
+html[data-pk-glass] #root .mm-source-tabs .mm-tab:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--surface, #ffffff) 62%, transparent);
 }
 
-html[data-appearance-layout="glass"] #root .mm-source-tabs .mm-tab.is-active {
+html[data-pk-glass] #root .mm-source-tabs .mm-tab.is-active {
   color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent, #3579dd) 34%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 52%),
-    var(--glass-row-selected);
-  box-shadow: 0 5px 16px color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
+  background: var(--glass-row-selected);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] #root .mm-source-tabs .mm-tab:active:not(:disabled) {
+html[data-pk-glass] #root .mm-source-tabs .mm-tab:active:not(:disabled) {
   transform: scale(0.96);
 }
 
 /* ── 搜索框：玻璃输入材质 ─────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .mm-search {
+html[data-pk-glass] .mm-search {
   flex: 1 1 260px;
   max-width: 420px;
   margin-left: auto;
 }
 
-html[data-appearance-layout="glass"] .mm-search-input,
-html[data-appearance-layout="glass"] .mm-fav-search {
+html[data-pk-glass] .mm-search-input,
+html[data-pk-glass] .mm-fav-search {
   width: 100%;
   min-height: var(--glass-control-lg);
   height: var(--glass-control-lg);
@@ -84,27 +78,27 @@ html[data-appearance-layout="glass"] .mm-fav-search {
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
-html[data-appearance-layout="glass"] .mm-search-input::placeholder,
-html[data-appearance-layout="glass"] .mm-fav-search::placeholder {
+html[data-pk-glass] .mm-search-input::placeholder,
+html[data-pk-glass] .mm-fav-search::placeholder {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .mm-search-input:hover,
-html[data-appearance-layout="glass"] .mm-fav-search:hover {
+html[data-pk-glass] .mm-search-input:hover,
+html[data-pk-glass] .mm-fav-search:hover {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
-html[data-appearance-layout="glass"] .mm-search-input:focus,
-html[data-appearance-layout="glass"] .mm-fav-search:focus {
+html[data-pk-glass] .mm-search-input:focus,
+html[data-pk-glass] .mm-fav-search:focus {
   border-color: color-mix(in srgb, var(--accent, #3579dd) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
 
 /* 搜索框内的清除与提交按钮：固定 30×30，和图标按钮同规格 */
-html[data-appearance-layout="glass"] .mm-search-clear,
-html[data-appearance-layout="glass"] .mm-search-go {
+html[data-pk-glass] .mm-search-clear,
+html[data-pk-glass] .mm-search-go {
   top: 50%;
   translate: 0 -50%;
   display: grid;
@@ -122,26 +116,26 @@ html[data-appearance-layout="glass"] .mm-search-go {
   transition: color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .mm-search-clear { right: 36px; }
-html[data-appearance-layout="glass"] .mm-search-go { right: 2px; }
+html[data-pk-glass] .mm-search-clear { right: 36px; }
+html[data-pk-glass] .mm-search-go { right: 2px; }
 
-html[data-appearance-layout="glass"] .mm-search-clear:hover,
-html[data-appearance-layout="glass"] .mm-search-go:hover {
+html[data-pk-glass] .mm-search-clear:hover,
+html[data-pk-glass] .mm-search-go:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-html[data-appearance-layout="glass"] .mm-search-clear:active:not(:disabled),
-html[data-appearance-layout="glass"] .mm-search-go:active:not(:disabled) {
+html[data-pk-glass] .mm-search-clear:active:not(:disabled),
+html[data-pk-glass] .mm-search-go:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-html[data-appearance-layout="glass"] .mm-search-clear svg,
-html[data-appearance-layout="glass"] .mm-search-go svg { width: 15px; height: 15px; }
+html[data-pk-glass] .mm-search-clear svg,
+html[data-pk-glass] .mm-search-go svg { width: 15px; height: 15px; }
 
 /* ── 顶栏图标按钮 ─────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .mm-icon-btn {
+html[data-pk-glass] .mm-icon-btn {
   display: grid;
   place-items: center;
   flex: none;
@@ -160,34 +154,34 @@ html[data-appearance-layout="glass"] .mm-icon-btn {
   transition: color 140ms ease, border-color 140ms ease, background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .mm-icon-btn:hover {
+html[data-pk-glass] .mm-icon-btn:hover {
   color: var(--text);
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
-html[data-appearance-layout="glass"] .mm-icon-btn:active:not(:disabled) {
+html[data-pk-glass] .mm-icon-btn:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-html[data-appearance-layout="glass"] .mm-icon-btn svg { width: 15px; height: 15px; }
-html[data-appearance-layout="glass"] .mm-icon-btn .mm-spinner { width: 14px; height: 14px; }
+html[data-pk-glass] .mm-icon-btn svg { width: 15px; height: 15px; }
+html[data-pk-glass] .mm-icon-btn .mm-spinner { width: 14px; height: 14px; }
 
 /* ── 筛选条 ───────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .mm-filters {
+html[data-pk-glass] .mm-filters {
   flex: none;
   gap: var(--glass-space-2);
   padding: var(--glass-space-2) var(--glass-space-4);
   border-bottom: 1px solid var(--glass-line);
-  background: color-mix(in srgb, var(--surface, #ffffff) 22%, transparent);
+  background: var(--pk-glass-inset);
 }
 
-html[data-appearance-layout="glass"] .mm-filter-row {
+html[data-pk-glass] .mm-filter-row {
   gap: var(--glass-space-3);
 }
 
-html[data-appearance-layout="glass"] .mm-filter-name {
+html[data-pk-glass] .mm-filter-name {
   min-width: 3.5em;
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
@@ -196,19 +190,19 @@ html[data-appearance-layout="glass"] .mm-filter-name {
   text-align: end;
 }
 
-html[data-appearance-layout="glass"] .mm-chips {
+html[data-pk-glass] .mm-chips {
   gap: var(--glass-space-1) var(--glass-space-2);
 }
 
 /* 折叠态：两行芯片（26×2 + 4 间距），底部渐隐提示可展开 */
-html[data-appearance-layout="glass"] .mm-chips.is-clamped { max-height: 56px; }
+html[data-pk-glass] .mm-chips.is-clamped { max-height: 56px; }
 
-html[data-appearance-layout="glass"] .mm-chips.is-clamped::after {
+html[data-pk-glass] .mm-chips.is-clamped::after {
   height: 14px;
   background: linear-gradient(to bottom, transparent, var(--surface, #ffffff));
 }
 
-html[data-appearance-layout="glass"] .mm-chips-toggle {
+html[data-pk-glass] .mm-chips-toggle {
   align-self: center;
   min-height: var(--glass-control-sm);
   margin: 0;
@@ -222,12 +216,12 @@ html[data-appearance-layout="glass"] .mm-chips-toggle {
   cursor: pointer;
 }
 
-html[data-appearance-layout="glass"] .mm-chips-toggle:hover {
+html[data-pk-glass] .mm-chips-toggle:hover {
   text-decoration: none;
   background: color-mix(in srgb, var(--accent, #3579dd) 10%, transparent);
 }
 
-html[data-appearance-layout="glass"] #root .mm-chip {
+html[data-pk-glass] #root .mm-chip {
   min-height: var(--glass-control-sm);
   height: var(--glass-control-sm);
   padding: 0 var(--glass-space-3);
@@ -241,18 +235,17 @@ html[data-appearance-layout="glass"] #root .mm-chip {
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] #root .mm-chip:hover {
+html[data-pk-glass] #root .mm-chip:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
-html[data-appearance-layout="glass"] #root .mm-chip:active:not(:disabled) { transform: scale(0.96); }
+html[data-pk-glass] #root .mm-chip:active:not(:disabled) { transform: scale(0.96); }
 
-html[data-appearance-layout="glass"] #root .mm-chip.is-active {
+html[data-pk-glass] #root .mm-chip.is-active {
   color: var(--glass-accent-ink);
   border-color: color-mix(in srgb, var(--accent, #3579dd) 40%, transparent);
-  background:
-    linear-gradient(140deg, color-mix(in srgb, #ffffff 30%, transparent), transparent 56%),
-    color-mix(in srgb, var(--accent, #3579dd) 15%, transparent);
+  background: var(--glass-row-selected);
   font-weight: var(--glass-weight-semibold);
+  box-shadow: none;
 }

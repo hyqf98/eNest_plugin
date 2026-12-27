@@ -5,7 +5,7 @@ import { getThumb, putThumb, removeThumb } from './assets.js'
 import { objectUrlFor, releaseObjectUrl, loadImageElement } from './blobs.js'
 import { removeDraft } from './draft.js'
 import { listFiles } from './files.js'
-import { thumbFromCanvas, thumbFromImage, videoThumb, videoMeta } from './media.js'
+import { thumbFromImage, videoThumb, videoMeta } from './media.js'
 import { stampName } from './format.js'
 
 const INDEX_KEY = 'sa.library.v2'
@@ -46,19 +46,22 @@ function sortItems(list) {
 }
 
 async function readIndex() {
-  const stored = await host.storage.get(INDEX_KEY).catch(() => null)
+  // 读取失败要留给下一次保存重试，不能拿空列表覆盖已有索引。
+  const stored = await host.storage.get(INDEX_KEY)
   if (!stored || typeof stored !== 'object' || !Array.isArray(stored.items)) return null
   return stored.items.map(normalizeItem).filter(Boolean)
 }
 
 async function readLegacy() {
-  const stored = await host.storage.get(LEGACY_KEY).catch(() => null)
+  const stored = await host.storage.get(LEGACY_KEY)
   return stored && typeof stored === 'object' ? stored : null
 }
 
-async function migrateHistory(legacy) {
-  const marker = await host.storage.get(MIGRATION_KEY).catch(() => null)
-  if (marker?.done || !legacy) return []
+async function migrateHistory() {
+  const legacy = await readLegacy()
+  if (!legacy) return null
+  const marker = await host.storage.get(MIGRATION_KEY)
+  if (marker?.done) return null
   const list = []
   for (const entry of Array.isArray(legacy.history) ? legacy.history : []) {
     if (!entry || typeof entry !== 'object') continue
@@ -84,14 +87,15 @@ async function migrateHistory(legacy) {
     const current = await host.storage.get('sa.drafts.v2').catch(() => null)
     if (!current) await host.storage.set('sa.drafts.v2', legacy.drafts).catch(() => {})
   }
-  await host.storage.set(MIGRATION_KEY, { done: true, at: Date.now(), from: LEGACY_KEY, items: list.length }).catch(() => {})
   return list
 }
 
-async function reconcileFiles(list, legacy) {
-  const files = await listFiles().catch(() => null)
-  if (!files) return { list, changed: false }
-  const known = new Set(list.map(item => item.fileId).filter(Boolean))
+/** 只补回缺少索引的私有文件，正常启动无需读取包含缩略图的整份旧记录。 */
+async function recoverFiles(known, signal) {
+  const files = await listFiles(signal).catch(() => null)
+  if (signal.aborted || !files?.some(file => !known.has(file.id))) return []
+  const legacy = await readLegacy().catch(() => null)
+  if (signal.aborted) return []
   const annotations = new Map()
   for (const record of Array.isArray(legacy?.recordings) ? legacy.recordings : []) {
     if (record && typeof record.id === 'string') annotations.set(record.id, record)
@@ -120,7 +124,7 @@ async function reconcileFiles(list, legacy) {
       originId: ''
     })
   }
-  return { list: [...added, ...list], changed: added.length > 0 }
+  return added
 }
 
 /** 缩略图补全任务去重（同一 item 只跑一次）。 */
@@ -170,12 +174,15 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
   const [ready, setReady] = useState(false)
   const itemsRef = useRef([])
   const queue = useRef(Promise.resolve())
+  const indexTask = useRef(null)
+  const recovering = useRef(null)
   const limitRef = useRef(imageLimit)
   limitRef.current = imageLimit
 
-  const persist = useCallback(next => {
+  const publish = useCallback((next, changed = true) => {
     itemsRef.current = next
     setItems(next)
+    if (!changed) return Promise.resolve()
     const snapshot = { version: 2, items: next.slice(0, 400) }
     queue.current = queue.current.catch(() => {}).then(() => host.storage.set(INDEX_KEY, snapshot))
     queue.current.catch(() => {})
@@ -188,9 +195,9 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     if (index < 0) return null
     const next = current.slice()
     next[index] = { ...next[index], ...changes }
-    void persist(next)
+    void publish(next)
     return next[index]
-  }, [persist])
+  }, [publish])
 
   const ensureThumb = useRef(null)
   if (!ensureThumb.current) ensureThumb.current = createThumbLoader((id, changes) => patch(id, changes))
@@ -203,25 +210,47 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     if (item.thumbId) await removeThumb(item.thumbId).catch(() => false)
   }, [])
 
-  const enforceLimit = useCallback(async next => {
+  const publishLimited = useCallback(async (next, changed = true) => {
     const images = next.filter(item => item.kind === 'image' && !item.legacyThumbOnly)
-    if (images.length <= limitRef.current) return next
+    if (images.length <= limitRef.current) return publish(next, changed)
     const pruned = images.slice(limitRef.current)
     const prunedIds = new Set(pruned.map(item => item.id))
+    // 先同步替换内存中的列表，清理旧文件期间新到的截图会接在这份列表上。
+    await publish(next.filter(item => !prunedIds.has(item.id)))
     for (const item of pruned) await discard(item)
-    return next.filter(item => !prunedIds.has(item.id))
-  }, [discard])
+  }, [discard, publish])
+
+  // 首次打开界面与第一次快捷键保存共用同一份索引。隐藏命令在用户取消时无需读取媒体库。
+  const ensureIndex = useCallback(() => {
+    if (!indexTask.current) {
+      indexTask.current = readIndex().then(async indexed => {
+        const migrated = indexed ? null : await migrateHistory()
+        await publishLimited(sortItems(indexed ?? migrated ?? []), !indexed)
+        // 索引写入失败时保留重试机会，避免下次读取把迁移当成已完成。
+        if (migrated) await host.storage.set(MIGRATION_KEY, { done: true, at: Date.now(), from: LEGACY_KEY, items: migrated.length }).catch(() => {})
+        setReady(true)
+      }).catch(error => {
+        indexTask.current = null
+        throw error
+      })
+    }
+    return indexTask.current
+  }, [publishLimited])
 
   const add = useCallback(async item => {
     const normalized = normalizeItem(item)
     if (!normalized) throw new Error('媒体记录无效')
-    let next = [normalized, ...itemsRef.current.filter(entry => entry.id !== normalized.id)]
-    next = await enforceLimit(next)
-    await persist(next)
-    return next.find(entry => entry.id === normalized.id) || normalized
-  }, [enforceLimit, persist])
+    await ensureIndex()
+    if (normalized.fileId) recovering.current?.add(normalized.fileId)
+    // 文件落盘和补录并行时，以真正的保存记录替换已经补录的占位项。
+    const previous = itemsRef.current.filter(entry => entry.id !== normalized.id
+      && (!normalized.fileId || entry.fileId !== normalized.fileId))
+    await publishLimited([normalized, ...previous])
+    return normalized
+  }, [ensureIndex, publishLimited])
 
   const addSaved = useCallback(async ({ kind, fileId, ext, thumb, name, width, height, bytes, durationMs, source = 'capture', originId = '' }) => {
+    if (fileId) recovering.current?.add(fileId)
     const thumbId = thumb ? await putThumb(thumb, name || '缩略图').catch(() => '') : ''
     return add({
       id: uid(),
@@ -244,38 +273,43 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     const item = itemsRef.current.find(entry => entry.id === id)
     if (!item) return false
     const next = itemsRef.current.filter(entry => entry.id !== id)
-    await persist(next)
+    await publish(next)
     await discard(item)
     return true
-  }, [discard, persist])
+  }, [discard, publish])
 
   const flush = useCallback(async () => {
+    await indexTask.current?.catch(() => {})
     await queue.current.catch(() => {})
     await host.storage.flush().catch(() => {})
   }, [])
 
-  const reload = useCallback(async () => {
-    const legacy = await readLegacy()
-    const indexed = await readIndex()
-    let list = indexed ?? (await migrateHistory(legacy))
-    const reconciled = await reconcileFiles(list, legacy)
-    list = await enforceLimit(sortItems(reconciled.list))
-    await persist(list)
-    setReady(true)
-    return list
-  }, [enforceLimit, persist])
-
   useEffect(() => {
     if (!enabled) return undefined
-    let alive = true
-    void reload().catch(error => {
-      if (!alive) return
+    // 窗口进入关闭流程就停止翻页，已发出的查询在返回时再次检查，避免写入过期的补录结果。
+    const recovery = new AbortController()
+    const stop = () => recovery.abort()
+    const offClose = host.onBeforeClose?.(stop)
+    const offDestroy = host.onDestroy?.(stop)
+    void ensureIndex().then(async () => {
+      if (recovery.signal.aborted) return
+      // 扫描期间新增或删除的文件均已由前台处理。补录只合入最新列表，避免覆盖修改或恢复已删除项。
+      const known = new Set(itemsRef.current.map(item => item.fileId).filter(Boolean))
+      recovering.current = known
+      try {
+        const added = (await recoverFiles(known, recovery.signal)).filter(item => !known.has(item.fileId))
+        if (!recovery.signal.aborted && added.length) await publishLimited(sortItems([...added, ...itemsRef.current]))
+      } finally {
+        if (recovering.current === known) recovering.current = null
+      }
+    }).catch(error => {
+      if (recovery.signal.aborted) return
       setReady(true)
       onError?.(error)
     })
-    return () => { alive = false }
+    return () => { stop(); offClose?.(); offDestroy?.() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled])
+  }, [enabled, ensureIndex, publishLimited])
 
   return {
     items,
@@ -285,8 +319,6 @@ export function useLibrary({ imageLimit = 200, onError, enabled = true } = {}) {
     patch,
     remove,
     flush,
-    reload,
-    ensureThumb: ensureThumb.current,
-    totalBytes: items.reduce((sum, item) => sum + (item.bytes || 0), 0)
+    ensureThumb: ensureThumb.current
   }
 }

@@ -15,6 +15,8 @@
 .wb-tool-tabs button:hover,.wb-pane-title button:hover,.wb-file-actions button:hover,.wb-file-path button:hover,.wb-data-table button:hover,.wb-editor-tabs button:hover,.wb-table-actions button:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .wb-tool-tabs button:active,.wb-pane-title button:active,.wb-file-actions button:active,.wb-file-path button:active,.wb-data-table button:active,.wb-editor-tabs button:active,.wb-resource-strip button:active,.wb-table-actions button:active { transform: scale(.97); }
 .wb-tool-tabs button.active,.wb-editor-tabs button.active { background: var(--wb-selection, var(--accent-soft)); color: var(--accent); font-weight: 600; box-shadow: none; }
+/* 文字操作与图标共享工具栏时，只有文字操作常显浅底。 */
+:is(.wb-pane-title, .wb-file-actions, .wb-table-actions) button:where(:not(.wb-icon-action, .btn, .pk-btn)) { background: var(--pk-action-bg); }
 .wb-open-shell { display: none; }
 /* 纯图标工具条按钮：工具条按钮基类是给文字留的内边距，图标要塞进方盒并居中。
    只调盒模型与图标尺寸，悬停/焦点沿用上面按钮基类的规则。 */
@@ -53,13 +55,13 @@
 .app[data-workbench] #panel-term { display: grid !important; flex: 1; min-width: 0; }
 .app[data-workbench] .term-wrap { border-radius: 0; }
 .wb-legacy-hidden,.app[data-workbench] ~ .fab { display: none !important; }
-.wb-resource-strip { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 4px 12px; background: var(--surface); border-bottom: 1px solid var(--wb-rule, var(--border)); overflow: auto; }
+.wb-resource-strip { display: flex; align-items: center; gap: 5px; min-height: 48px; padding: 4px 12px; border-bottom: 1px solid var(--wb-rule, var(--border)); overflow: auto; }
 .wb-resource-strip > button { display: flex; gap: 8px; align-items: center; padding: 6px 10px; }
 .wb-resource-strip button:hover { background: var(--wb-row-hover, var(--surface-2)); }
 .wb-resource-strip span,.wb-resource-strip small { color: var(--text-2); font-size: calc(var(--ssh-ui-size) * 0.769231); white-space: nowrap; }
 .wb-resource-strip strong { font-size: calc(var(--ssh-ui-size) * 0.923077); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wb-resource-strip > span:first-child { padding: 0 6px; font-size: calc(var(--ssh-ui-size) * 0.923077); }
-.wb-files { flex-shrink: 0; min-width: 240px; max-width: 65%; border-left: 1px solid var(--border); background: var(--surface); }
+.wb-files { flex-shrink: 0; min-width: 240px; max-width: 65%; border-left: 1px solid var(--border); }
 .wb-explorer { display: flex; flex-direction: column; position: relative; overflow: hidden; font-size: calc(var(--ssh-ui-size) * 0.923077); }
 .wb-pane-title { min-height: 36px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; border-bottom: 1px solid var(--wb-rule, var(--border)); }
 .wb-pane-title strong { font-weight: 600; font-size: var(--ssh-ui-size); margin-right: auto; }
@@ -67,11 +69,11 @@
 .wb-pane-title button { min-height: 28px; padding: 3px 6px; }
 .wb-file-path { display: flex; align-items: center; gap: 3px; padding: 3px 8px; border-bottom: 1px solid var(--wb-rule, var(--border)); }
 .wb-file-path button { flex: none; min-width: 28px; min-height: 28px; padding: 3px; }
-.wb-file-path input { flex: 1; min-width: 0; min-height: 28px; padding: 4px 6px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); background: var(--surface); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); }
+.wb-file-path input { flex: 1; min-width: 0; min-height: 28px; padding: 4px 6px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); background: var(--ssh-field-bg); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); }
 .wb-file-actions { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-bottom: 1px solid var(--wb-rule, var(--border)); }
 .wb-file-actions button { min-height: 28px; padding: 3px 6px; }
 .wb-file-actions [data-file-more] { margin-inline-start: auto; }
-.wb-file-actions input { flex: 1 1 72px; min-width: 0; min-height: 28px; padding: 3px 6px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
+.wb-file-actions input { flex: 1 1 72px; min-width: 0; min-height: 28px; padding: 3px 6px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); background: var(--ssh-field-bg); color: var(--text); font: inherit; }
 button:disabled { opacity: .4; cursor: default !important; }
 .wb-file-list { flex: 1; overflow: auto; min-height: 0; padding: 5px 0; }
 .wb-file-row { display: flex; align-items: center; gap: 5px; height: 29px; padding: 0 9px 0 calc(8px + var(--depth,0) * 14px); user-select: none; white-space: nowrap; cursor: default; }
@@ -79,7 +81,7 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-file-row.selected { background: var(--wb-selection, var(--accent-soft)); color: var(--text); box-shadow: inset 2px 0 var(--accent); }
 .wb-file-expand { padding: 0; width: 15px; flex-shrink: 0; border: 0; background: transparent; color: var(--text-3); cursor: pointer; }
 .wb-file-name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
-.wb-file-name input { width: 100%; font: inherit; padding: 2px 4px; border: 1px solid var(--ok); background: var(--surface); border-radius: 3px; }
+.wb-file-name input { width: 100%; font: inherit; padding: 2px 4px; border: 1px solid var(--ok); background: var(--ssh-field-bg); border-radius: 3px; }
 .wb-file-size { color: var(--ssh-muted); font: calc(var(--ssh-ui-size) * 0.846154) var(--wb-mono-font, var(--mono)); }
 .wb-file-time { display: none; color: var(--ssh-muted); font-size: calc(var(--ssh-ui-size) * 0.846154); }
 .wb-empty { padding: 36px 20px; text-align: center; color: var(--ssh-muted); line-height: 1.6; font-size: calc(var(--ssh-ui-size) * 0.923077); }
@@ -100,7 +102,7 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-local-row { display: block; border: 0; background: none; width: 100%; text-align: left; padding: 5px 10px; font-size: calc(var(--ssh-ui-size) * 0.846154); }
 .wb-local-row:hover { background: var(--surface-2); }
 .wb-palette { width: min(620px,94vw); }
-.wb-palette-search { width: 100%; padding: 10px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: 6px; background: var(--surface); font: calc(var(--ssh-ui-size) * 1.000000) var(--font); margin-bottom: 8px; }
+.wb-palette-search { width: 100%; padding: 10px; border: 1px solid var(--wb-field-border, var(--border)); border-radius: 6px; background: var(--ssh-field-bg); font: calc(var(--ssh-ui-size) * 1.000000) var(--font); margin-bottom: 8px; }
 .wb-palette-items { overflow: auto; max-height: 320px; margin-bottom: 10px; }
 .wb-palette-items button { width: 100%; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; border: 0; background: none; padding: 9px 10px; border-radius: 5px; text-align: left; }
 .wb-palette-items button:hover { background: var(--wb-row-hover, var(--surface-2)); }
@@ -123,7 +125,7 @@ button:disabled { opacity: .4; cursor: default !important; }
 .wb-settings-page { position: absolute; }
 .wb-settings-form { max-width: 580px; display: grid; gap: 12px; }
 .wb-settings-form label { display: flex; align-items: center; gap: 10px; }
-.wb-settings-form :is(input:not([type=checkbox]),select,.pk-select-trigger) { min-height: var(--ssh-control-size); padding: 4px 8px; background: var(--surface); border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); }
+.wb-settings-form :is(input:not([type=checkbox]),select,.pk-select-trigger) { min-height: var(--ssh-control-size); padding: 4px 8px; background: var(--ssh-field-bg); border: 1px solid var(--wb-field-border, var(--border)); border-radius: var(--radius-sm); }
 .wb-settings-form :is(input:not([type=checkbox]),select,.pk-select) { min-width: 0; width: min(200px, 55%); margin-inline-start: auto; }
 .wb-settings-form .pk-select-trigger { width: 100%; }
 .wb-dialog .wb-settings-form label { display: grid; gap: 4px; overflow-wrap: anywhere; }

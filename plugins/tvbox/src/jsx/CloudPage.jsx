@@ -26,6 +26,7 @@ export function CloudPage() {
     setError('')
     try {
       const list = await call('openlist.accounts')
+      if (!Array.isArray(list)) throw new Error('网盘列表加载失败，请重试')
       setAccounts(list)
       const checks = {}
       await Promise.all(list.map(async a => {
@@ -107,7 +108,7 @@ export function CloudPage() {
       <div className="tb-page-head">
         <div>
           <h2 className="tb-page-title">网盘源</h2>
-          <p className="tb-muted">OpenList / AList 标准协议，添加后可在搜索中聚合网盘资源</p>
+          <p className="tb-muted">支持 OpenList 和 AList 站点</p>
         </div>
         <button className="pk-btn pk-btn-sm" onClick={() => setAdding(!adding)}>
           <span className="tb-btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(adding ? 'close' : 'plus') }} />
@@ -117,7 +118,7 @@ export function CloudPage() {
       <ErrorBox error={error} onRetry={refresh} />
 
       {adding ? (
-        <div className="tb-cloud-form glass-surface-2">
+        <div className="tb-cloud-form">
           <label className="tb-field">
             <span className="tb-field-label">站点地址</span>
             <input className="pk-input tb-flat-input" placeholder="https://pan.example.com" value={url} onChange={e => setUrl(e.target.value)} />
@@ -130,7 +131,7 @@ export function CloudPage() {
             <span className="tb-field-label">令牌</span>
             <input className="pk-input tb-flat-input" placeholder="可选，公开站点可留空" value={token} onChange={e => setToken(e.target.value)} />
           </label>
-          <button className="pk-btn tb-cloud-form-submit" disabled={busy || !url.trim()} onClick={add}>{busy ? '验证中…' : '添加'}</button>
+          <button className="pk-btn pk-btn-primary tb-cloud-form-submit" disabled={busy || !url.trim()} onClick={add}>{busy ? '验证中…' : '添加'}</button>
         </div>
       ) : null}
 
@@ -157,7 +158,7 @@ export function CloudPage() {
             </div>
           </div>
         ))}
-        {!accounts.length && !error ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
+        {!accounts.length && !error && !adding ? <Empty title="暂无网盘源" hint="添加网盘后，可在搜索中查看网盘内容。" /> : null}
       </div>
 
       {/* 登录/授权弹窗：打开登录页 + 粘贴 token */}
@@ -179,7 +180,7 @@ export function CloudPage() {
                 try { const u = await call('openlist.loginUrl', [loginPrompt.id]); window.open(u, '_blank') } catch (e) { setError(e?.message || String(e)) }
               }}>打开登录页</button>
               <input className="pk-input tb-flat-input tb-dialog-input" autoFocus aria-label="访问令牌" placeholder="粘贴令牌" value={token} onChange={e => setToken(e.target.value)} />
-              <button className="pk-btn" disabled={busy || !token.trim()} onClick={submitToken}>{busy ? '校验中…' : '完成授权'}</button>
+              <button className="pk-btn pk-btn-primary" disabled={busy || !token.trim()} onClick={submitToken}>{busy ? '校验中…' : '完成授权'}</button>
             </div>
           </div>
         </>
@@ -197,7 +198,7 @@ export function CloudPage() {
             </div>
             <div className="tb-dialog-body">
               {browse.items.map((f, i) => (
-                <div key={`${f.name}-${i}`} className="tb-live-channel" onClick={() => {
+                <button type="button" key={`${f.name}-${i}`} className="tb-live-channel" onClick={() => {
                   const next = browse.path === '/' ? `/${f.name}` : `${browse.path}/${f.name}`
                   if (f.isDir) void openFolder(browse.account, next)
                   else void playFile(browse.account, next)
@@ -205,7 +206,7 @@ export function CloudPage() {
                   <span className="tb-live-channel-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(f.isDir ? 'folder' : 'film') }} />
                   <span className="tb-live-channel-name">{f.name}</span>
                   {!f.isDir ? <span className="tb-muted">{f.sizeText}</span> : null}
-                </div>
+                </button>
               ))}
               {!browse.items.length ? <div className="tb-dialog-empty">空目录</div> : null}
             </div>

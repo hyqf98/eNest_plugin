@@ -1,4 +1,5 @@
 /** 截图取字：在 Worker 中运行 PP-OCR，返回带原图坐标的文字行。模型与运行时随插件分发，全程离线。 */
+import { base64ToBytes } from './files.js'
 
 let worker = null
 let sequence = 0
@@ -58,16 +59,6 @@ function call(type, payload, transfer) {
     try { ensure().postMessage({ type, id, ...payload }, transfer) }
     catch (error) { pending.delete(id); reject(error instanceof Error ? error : new Error(String(error))) }
   })
-}
-
-function base64ToBytes(dataUrl) {
-  const value = String(dataUrl || '')
-  const comma = value.indexOf(',')
-  if (comma < 0) throw new Error('图片数据无效')
-  const binary = atob(value.slice(comma + 1))
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes
 }
 
 /**

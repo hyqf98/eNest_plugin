@@ -21,7 +21,7 @@
       "cmds": ["表情包", "斗图", "memes", "bqb", "表情"]
     }
   ],
-  "ui": { "chrome": "none", "themeAware": true, "background": "opaque", "preferredColorScheme": "auto" },
+  "ui": { "chrome": "none", "themeAware": true, "background": "transparent", "preferredColorScheme": "auto" },
   "market": {
     "tags": ["表情包", "斗图", "ChineseBQB", "搜索", "剪贴板"],
     "readme": "assets/market/README.md",

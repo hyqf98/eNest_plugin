@@ -23,7 +23,7 @@ export function DraftPanel({ open, drafts, activeId, onSelect, onCreate, onRenam
         <span>草稿</span>
         <div className="db-aside-actions">
           <button type="button" className="pk-btn pk-btn-sm" onClick={() => { onCreate(); onClose() }}>新建</button>
-          <button type="button" className="pk-btn pk-btn-sm db-aside-close" aria-label="关闭草稿列表" onClick={onClose}>✕</button>
+          <button type="button" className="pk-iconbtn pk-iconbtn--sm db-aside-close" aria-label="关闭草稿列表" onClick={onClose}>✕</button>
         </div>
       </div>
       <ul className="db-draft-list">

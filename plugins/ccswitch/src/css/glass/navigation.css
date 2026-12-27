@@ -1,19 +1,21 @@
 /* 应用选择与四个功能页并排；窄窗的单一菜单由 CompactNavigation 负责。 */
-#root .app { display: flex; flex-direction: column; gap: 10px; }
+#root .app { display: flex; flex-direction: column; gap: 0; }
 #root .app > .main { flex: 1; width: 100%; min-height: 0; }
 .cc-app-switcher {
   display: grid;
   grid-template-columns: minmax(150px, 1fr) auto minmax(150px, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 8px 12px;
-  background: var(--glass-surface-1, var(--surface));
-  border: 1px solid var(--glass-border, var(--border));
-  border-radius: var(--glass-radius-md, 12px);
-  box-shadow: var(--glass-shadow-soft);
+  padding: var(--glass-space-3) var(--glass-space-4) var(--glass-space-2);
 }
 .cc-app-switcher .pk-select-trigger { justify-self: start; width: min(100%, 240px); min-width: 0; }
-.cc-app-switcher .pk-set-trigger { justify-self: end; }
+.cc-nav-actions {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: 6px;
+}
+.cc-nav-actions .btn-glyph { display: flex; }
 .cc-pages { display: flex; gap: 4px; align-items: center; }
 .cc-pages button {
   display: inline-flex;
@@ -34,10 +36,9 @@
 .cc-pages span { display: flex; }
 .cc-pages svg { width: 16px; height: 16px; }
 @media (max-width: 940px) {
-  .cc-app-switcher { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .cc-app-switcher { gap: 8px; }
   .cc-pages button { padding: 8px 10px; }
 }
 @media (max-height: 460px) {
-  #root .app { gap: 6px; }
-  .cc-app-switcher { padding: 4px 10px; }
+  .cc-app-switcher { padding-block: 4px; }
 }

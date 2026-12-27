@@ -4,7 +4,6 @@ import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
 import './css/glass.css'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -17,7 +16,6 @@ export function mountCalendar(element, isForeground) {
     plugin: 'chinese-calendar', family: 'collection', scope: '#root',
     regions: { navigation: '.side', toolbar: '.cal-header', main: '.cal-main', auxiliary: '.almanac', status: 'footer' }
   })
-  const unlock = lockGlassLayout(kit)
   const root = createRoot(element)
   root.render(createElement(App, { isForeground }))
   const controller = new AbortController()
@@ -25,7 +23,6 @@ export function mountCalendar(element, isForeground) {
   return () => {
     controller.abort()
     root.unmount()
-    unlock()
     kit.destroy()
   }
 }

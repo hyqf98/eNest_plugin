@@ -1,15 +1,15 @@
 /*
- * glass/settings.css — 设置页与主题选择卡片。
+ * glass/settings.css — 设置页布局和表单。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
-/* 设置页完全覆盖主区。 */
+/* 打开设置时保留终端尺寸，隐藏下方内容，避免整页重复模糊。 */
+.app[data-settings-open="true"] > .main > :is(.topbar, .session-tabs, .workspace, .wb-statusbar) {
+  visibility: hidden;
+}
 .app[data-workbench] .wb-settings-page {
-  inset: 0;
   padding: 4px;
   border-radius: var(--ssh-radius);
-  background: var(--ssh-glass-1);
   overflow: hidden;
-  z-index: 20;
 }
 .app[data-workbench] .wb-settings-page > header {
   display: flex;
@@ -85,19 +85,11 @@
 }
 @media (max-height: 440px) {
   .app[data-workbench] .wb-settings-content { --ssh-prefs-gap: 8px; --ssh-prefs-inset: 10px; }
-  .app[data-workbench] .wb-settings-page .wb-settings-content > h2 { font-size: 16px; }
 }
-.app[data-workbench] .wb-settings-content > h2 {
-  margin: 0 0 4px;
-  color: var(--text);
-  font-size: 20px;
-  font-weight: var(--ssh-weight-bold);
-  letter-spacing: -0.02em;
-}
-.app[data-workbench] .wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list, .wb-data-table, .wb-empty) {
-  border: 1px solid var(--ssh-line);
+.app[data-workbench] .wb-settings-content > :is(.wb-settings-form, .wb-shortcut-list, .wb-data-table) {
+  border: 0;
   border-radius: var(--ssh-radius-md);
-  background: var(--ssh-glass-1);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
 }
 .app[data-workbench] .wb-settings-form { gap: 12px; padding: 14px 16px; }
 .app[data-workbench] .wb-settings-form label {
@@ -128,72 +120,9 @@
   font-size: 11px;
   font-weight: var(--ssh-weight-semibold);
 }
-/* 主题选择：卡片网格，每个主题一块大预览 + 名称。 */
-.app[data-workbench] .wb-settings-content .wb-theme-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 10px;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.app[data-workbench] .wb-theme-options > [data-paper-option] {
-  position: relative;
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--ssh-line);
-  border-radius: var(--ssh-radius-md);
-  background: var(--ssh-glass-1);
-  color: var(--text-2, #586276);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 180ms ease;
-}
-.app[data-workbench] .wb-theme-options > [data-paper-option]:hover {
-  border-color: var(--ssh-line-strong);
-  background: var(--ssh-row-hover);
-}
-.app[data-workbench] .wb-theme-options > [data-paper-option]:where([aria-pressed="true"]) {
-  border-color: color-mix(in srgb, var(--ssh-accent) 42%, transparent);
-  background: color-mix(in srgb, var(--ssh-accent) 8%, var(--ssh-glass-strong));
-  box-shadow: inset 0 0 0 1px var(--ssh-brand);
-}
-.app[data-workbench] .wb-theme-options > [data-paper-option]::before {
-  content: '';
-  display: block;
-  inline-size: 100%;
-  block-size: 54px;
-  border: 1px solid var(--ssh-line);
-  border-radius: var(--ssh-radius-xs);
-  background: linear-gradient(90deg, var(--wb-sidebar) 26%, var(--wb-line) 26% 27%, var(--wb-panel) 27%);
-}
-.app[data-workbench] .wb-theme-options > [data-paper-option="paper"]::before { background: linear-gradient(155deg, #fffdf6 46%, #f7f3e8); }
-.app[data-workbench] .wb-theme-options > [data-paper-option="cream"]::before { background: linear-gradient(155deg, #faf3e0 46%, #f3e9d2); }
-.app[data-workbench] .wb-theme-options > [data-paper-option="dark"]::before { background: linear-gradient(155deg, #302c25, #26231e); }
-.app[data-workbench] .wb-theme-options > [data-paper-option="board"]::before { background: linear-gradient(155deg, #344537, #2c3a2f); }
-.app[data-workbench] .wb-theme-options strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  font-size: 13px;
-  font-weight: var(--ssh-weight-semibold);
-}
-.app[data-workbench] .wb-theme-options strong::after {
-  inline-size: 12px;
-  block-size: 12px;
-  border: 1px solid var(--ssh-line-strong);
-  border-radius: 50%;
-  background: transparent;
-}
-.app[data-workbench] .wb-theme-options > [aria-pressed="true"] strong { color: var(--text); }
-.app[data-workbench] .wb-theme-options > [aria-pressed="true"] strong::after {
-  border: 3px solid var(--ssh-accent);
-  background: var(--ssh-glass-strong);
-}
-.app[data-workbench] .wb-settings-form .wb-follow-theme {
+.wb-settings-content > .wb-follow-theme {
+  min-height: var(--wb-prefs-control);
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -201,3 +130,4 @@
   font-size: 13px;
   cursor: pointer;
 }
+.wb-follow-theme input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }

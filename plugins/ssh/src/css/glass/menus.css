@@ -5,14 +5,17 @@
 /* ── 浮层：菜单 ───────────────────────────────────────────── */
 
 /* 菜单开合由 motion.css 控制。 */
+.ctx-menu, .pk-flyout {
+  border: 1px solid var(--ssh-glass-border);
+  border-radius: var(--ssh-radius);
+  background: var(--ssh-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--ssh-overlay-shadow);
+}
 .ctx-menu {
   min-width: 188px;
   padding: 6px;
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: 16px;
   transform-origin: top left;
-  background: var(--ssh-glass-1);
-  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
 }
 .ctx-item {
   min-height: 32px;
@@ -27,11 +30,4 @@
 .ctx-item.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
 .ctx-sep { margin: 5px 8px; background: var(--ssh-line); }
 .ctx-label { color: var(--text-3, #7c8698); font-weight: var(--ssh-weight-semibold); }
-/* plugin-kit 的悬浮小窗（收起侧栏后悬停「连接」钮弹出的那种）用同一套材质。 */
-.pk-flyout {
-  border: 1px solid var(--ssh-glass-border);
-  border-radius: 16px;
-  background: var(--ssh-glass-1);
-  box-shadow: 0 8px 24px rgb(15 30 50 / 14%);
-}
 .pk-flyout .pk-menu-item[data-highlighted] { background: var(--ssh-row-hover); border-radius: var(--ssh-radius-xs); }

@@ -1,9 +1,7 @@
 :root {
   --wh-bg: var(--bg, #f4f6f9);
   --wh-surface: var(--surface, #ffffff);
-  --wh-surface-2: var(--wash, #eef1f5);
-  /* pk-ui 控件直接读取宿主的 surface-2 token；themeAware 插件必须提供回退映射。 */
-  --surface-2: var(--wash, #eef1f5);
+  --wh-surface-2: var(--surface-2, #eef1f5);
   --wh-border: var(--border, #dfe3e8);
   --wh-line: var(--line, #e6e9ee);
   --wh-text: var(--text, #1f252d);
@@ -21,7 +19,6 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: var(--wh-bg);
   color: var(--wh-text);
   font-family: var(--font, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif);
   font-size: 13px;
@@ -32,11 +29,10 @@ button { color: inherit; }
 img { display: block; max-width: 100%; }
 code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace); }
 
-.wh-app { display: flex; height: 100%; min-height: 0; background: var(--wh-bg); }
+.wh-app { display: flex; height: 100%; min-height: 0; }
 .wh-rail {
   width: 208px; flex: 0 0 208px; display: flex; flex-direction: column; gap: 16px;
   padding: 16px 12px 12px; border-right: 1px solid var(--wh-line);
-  background: color-mix(in srgb, var(--wh-surface) 72%, transparent);
 }
 .wh-rail-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--wh-text-2); cursor: pointer; text-align: left; }
 .wh-rail-toggle:hover { background: var(--wh-surface-2); color: var(--wh-text); border-color: var(--wh-border); }
@@ -70,7 +66,6 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 .wh-topbar {
   display: flex; align-items: center; gap: 14px; justify-content: space-between;
   min-height: 58px; padding: 9px 18px; border-bottom: 1px solid var(--wh-line);
-  background: color-mix(in srgb, var(--wh-bg) 86%, transparent); backdrop-filter: blur(12px);
 }
 .wh-topbar-title { min-width: 0; flex: 1; }
 .wh-page-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.15px; }
@@ -88,7 +83,7 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 .wh-source-chip.locked { opacity: .68; }
 .wh-search {
   display: flex; align-items: center; gap: 6px; min-width: 220px; max-width: 340px; height: 30px;
-  padding: 0 9px; border: 1px solid var(--wh-border); border-radius: 8px; background: var(--wh-surface); color: var(--wh-text-2);
+  padding: 0 9px; border: 1px solid var(--wh-border); border-radius: 8px; color: var(--wh-text-2);
 }
 .wh-search:focus-within { border-color: var(--wh-accent); box-shadow: none; }
 .wh-search input:focus, .wh-search input:focus-visible { outline: none; box-shadow: none; }
@@ -106,7 +101,7 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 /* Many facets per source: gap 10px keeps chips + selects on the first row; swatches wrap below. */
 .wh-facets {
   display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 12px;
-  border: 1px solid var(--wh-line); border-radius: 10px; background: color-mix(in srgb, var(--wh-surface) 70%, transparent);
+  border: 1px solid var(--wh-line); border-radius: 10px; background: var(--pk-glass-inset);
 }
 .wh-facets-label { display: inline-flex; align-items: center; gap: 5px; color: var(--wh-text-2); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
 .wh-facet { display: flex; align-items: center; gap: 6px; color: var(--wh-text-2); font-size: 11px; }
@@ -150,7 +145,7 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
 .wh-card-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--wh-text-2); background: linear-gradient(135deg, var(--wh-surface-2), color-mix(in srgb, var(--wh-surface-2) 55%, var(--wh-border))); }
 .wh-card-placeholder.wh-loading { animation: wh-pulse 1.2s ease-in-out infinite; }
 .wh-card-badges { position: absolute; top: 7px; left: 7px; display: flex; gap: 4px; align-items: center; }
-.wh-media-badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 2px 6px; background: color-mix(in srgb, var(--wh-text) 62%, transparent); color: #fff; font-size: 10px; line-height: 1.4; backdrop-filter: blur(6px); }
+.wh-media-badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 2px 6px; background: color-mix(in srgb, var(--wh-text) 62%, transparent); color: #fff; font-size: 10px; line-height: 1.4; }
 .wh-media-video { background: color-mix(in srgb, #7c3aed 78%, transparent); }
 .wh-media-gif { background: color-mix(in srgb, #db2777 78%, transparent); }
 .wh-media-web { background: color-mix(in srgb, #0f766e 78%, transparent); }
@@ -165,7 +160,7 @@ code, pre { font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
   transition: opacity .15s ease, transform .15s ease;
 }
 .wh-card:hover .wh-card-actions, .wh-card:focus-within .wh-card-actions { opacity: 1; transform: none; }
-.wh-card-actions .pk-btn { background: color-mix(in srgb, var(--wh-surface) 90%, transparent); backdrop-filter: blur(8px); }
+.wh-card-actions .pk-btn { background: color-mix(in srgb, var(--wh-surface) 90%, transparent); }
 .wh-card-actions .pk-btn-primary { background: var(--wh-accent); color: var(--wh-accent-contrast); }
 .wh-skeleton-grid { display: grid; gap: 14px; }
 .wh-skeleton-card { aspect-ratio: 16 / 12; border-radius: var(--wh-radius); background: linear-gradient(100deg, var(--wh-surface-2) 20%, color-mix(in srgb, var(--wh-surface-2) 40%, var(--wh-border)) 40%, var(--wh-surface-2) 60%); background-size: 200% 100%; animation: wh-shimmer 1.3s linear infinite; }

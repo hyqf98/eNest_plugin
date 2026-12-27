@@ -3,38 +3,24 @@
  * 顶栏：年月标题、工具胶囊、上一页/下一页/今天按钮。
  */
 
-/* ── 骨架：顶栏 + 两张卡，四周留 12px ───────────────────────── */
+/* ── 骨架：顶栏与月历共用留白 ───────────────────────── */
 
-html[data-appearance-layout="glass"] .cal {
+html[data-pk-glass] .cal {
   gap: var(--glass-frame-gap);
   padding: 0 var(--glass-frame-inset) var(--glass-frame-inset);
   grid-template-rows: auto minmax(0, 1fr);
-  background: transparent;
 }
 
-/* 顶栏：贴着卡片上沿的一条工具行，本身不是卡，和下面的两张卡左对齐。 */
-html[data-appearance-layout="glass"] .cal-header {
+/* 顶栏与下方月历左对齐。 */
+html[data-pk-glass] .cal-header {
   padding: var(--glass-space-3) var(--glass-space-1) 0;
   gap: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .cal-title { gap: var(--glass-space-1); flex-wrap: wrap; }
+html[data-pk-glass] .cal-title { gap: var(--glass-space-1); flex-wrap: wrap; }
 
-html[data-appearance-layout="glass"] .cal-seal {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-right: 3px;
-  color: #fff3da;
-  border-radius: 7px;
-  background: var(--seal);
-  box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 3px #ffdc99b0;
-  font: bold 21px/1 var(--serif);
-}
-
-html[data-appearance-layout="glass"] .cal-year,
-html[data-appearance-layout="glass"] .cal-month {
+html[data-pk-glass] .cal-year,
+html[data-pk-glass] .cal-month {
   padding: 3px var(--glass-space-2);
   border-radius: var(--glass-control-radius-sm);
   color: var(--text);
@@ -44,47 +30,40 @@ html[data-appearance-layout="glass"] .cal-month {
   transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .cal-year:hover,
-html[data-appearance-layout="glass"] .cal-month:hover { background: color-mix(in srgb, var(--surface) 54%, transparent); }
-html[data-appearance-layout="glass"] .cal-year:active:not(:disabled),
-html[data-appearance-layout="glass"] .cal-month:active:not(:disabled) { transform: scale(0.97); }
+html[data-pk-glass] .cal-year:hover,
+html[data-pk-glass] .cal-month:hover { background: color-mix(in srgb, var(--surface) 54%, transparent); }
+html[data-pk-glass] .cal-year:active:not(:disabled),
+html[data-pk-glass] .cal-month:active:not(:disabled) { transform: scale(0.97); }
 
-html[data-appearance-layout="glass"] .cal-unit {
+html[data-pk-glass] .cal-unit {
   margin-left: 2px;
   color: var(--text-2);
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
 }
 
-html[data-appearance-layout="glass"] .cal-month { color: var(--accent); }
+html[data-pk-glass] .cal-month { color: var(--accent); }
 
-html[data-appearance-layout="glass"] .cal-diff {
+html[data-pk-glass] .cal-diff {
   height: 22px;
   padding: 0 var(--glass-space-2);
   color: var(--text-2);
-  border: 1px solid var(--glass-line);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
+  border: 0;
+  background: var(--pk-action-bg);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-medium);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 46%, transparent);
 }
 
-/* 顶栏工具组与纸面同色，用朱砂色突出回到今天的操作。 */
-
-html[data-appearance-layout="glass"] .cal-nav {
+/* 图标操作直接放在顶栏，今天使用主题主色。 */
+html[data-pk-glass] .cal-nav {
   flex-wrap: nowrap;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-md);
-  background: var(--paper);
-  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
+  gap: var(--glass-space-1);
+  padding: 0;
+  background: transparent;
 }
 
-html[data-appearance-layout="glass"] .icon-btn {
+html[data-pk-glass] .icon-btn {
   width: var(--glass-control-md);
   height: var(--glass-control-md);
   color: var(--text-2);
@@ -92,24 +71,23 @@ html[data-appearance-layout="glass"] .icon-btn {
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .icon-btn:hover { color: var(--accent); background: var(--glass-row-hover); }
-html[data-appearance-layout="glass"] .icon-btn:active:not(:disabled) { transform: scale(0.94); }
-html[data-appearance-layout="glass"] .icon-btn:disabled { opacity: 0.4; cursor: default; }
+html[data-pk-glass] .icon-btn:hover { color: var(--accent); background: var(--glass-row-hover); }
+html[data-pk-glass] .icon-btn:active:not(:disabled) { transform: scale(0.94); }
+html[data-pk-glass] .icon-btn:disabled { opacity: 0.4; cursor: default; }
 
-html[data-appearance-layout="glass"] .icon-btn[aria-pressed="true"] {
+html[data-pk-glass] .icon-btn[aria-pressed="true"] {
   color: var(--glass-accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: transparent;
   background: var(--glass-row-selected);
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-html[data-appearance-layout="glass"] .icon-btn svg { width: 16px; height: 16px; }
+html[data-pk-glass] .icon-btn svg { width: 16px; height: 16px; }
 
-html[data-appearance-layout="glass"] .today-btn {
+html[data-pk-glass] .today-btn {
   /* 和两侧 30px 的图标按钮同高，整条工具组等高 */
   min-height: var(--glass-control-md);
   padding: 0 var(--glass-space-3);
-  color: #fff4df;
+  color: var(--accent-contrast);
   border: 1px solid transparent;
   border-radius: var(--glass-radius-xs);
   background: var(--seal);
@@ -118,10 +96,10 @@ html[data-appearance-layout="glass"] .today-btn {
   transition: background 140ms ease, transform 140ms cubic-bezier(.18, .9, .24, 1.12);
 }
 
-html[data-appearance-layout="glass"] .today-btn:hover { background: color-mix(in srgb, var(--seal) 88%, #651306); }
-html[data-appearance-layout="glass"] .today-btn:active:not(:disabled) { transform: scale(0.96); }
+html[data-pk-glass] .today-btn:hover { background: color-mix(in srgb, var(--seal) 88%, var(--text)); }
+html[data-pk-glass] .today-btn:active:not(:disabled) { transform: scale(0.96); }
 
-html[data-appearance-layout="glass"] .nav-sep {
+html[data-pk-glass] .nav-sep {
   width: 1px;
   height: 14px;
   margin: 0 3px;

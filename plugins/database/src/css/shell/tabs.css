@@ -10,7 +10,6 @@
   padding: 0 var(--wb-frame-gap) 0 calc(var(--wb-frame-gap) + 2px);
   gap: var(--wb-frame-gap);
   border-bottom: 1px solid var(--wb-rule, var(--border));
-  background: var(--wb-card-nav, var(--surface-2));
   overflow: hidden;
 }
 .ide-tabbar > .workspace-tabs { flex: 1; }

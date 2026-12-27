@@ -1,11 +1,10 @@
-/* 剪贴板：单栏历史列表。顶栏与列表同用半透明纸面材质，记录行只用背景与阴影表达选中，
-   行尾只留一个删除图标，不再有详情栏、工具面板和统计条。 */
+/* 剪贴板历史列表、筛选条和行尾操作。 */
 
-:root{--line:var(--border,#e1e5ea);--paper:var(--surface,#fff);--soft:var(--surface-2,#f0f3f6);--muted-c:var(--text-2,#78818d);--blue:var(--accent,#367ad8);--radius:8px;--speed:130ms}
+:root{--muted-c:var(--text-2,#78818d);--blue:var(--accent,#367ad8);--radius:8px;--speed:130ms}
 :root[data-anim="low"]{--speed:0ms}
 body{overflow:hidden}
 /* 基础控件：按钮统一由 .pk-btn 提供（kit + pk-ui.css），此处只保留搜索框这类表单控件 */
-input,select{border:1px solid var(--line);border-radius:calc(var(--radius) - 1px);background:var(--paper);color:inherit;padding:6px 9px;min-height:28px;transition:background-color var(--speed),border-color var(--speed)}
+input,select{border:1px solid var(--line);border-radius:calc(var(--radius) - 1px);background: var(--pk-glass-field);color:inherit;padding:6px 9px;min-height:28px;transition:background-color var(--speed),border-color var(--speed)}
 /* 聚焦：贴合圆角的柔光环（outline 是矩形，不会跟随 border-radius）。
    鼠标态只有细边框收紧，键盘态才给环。 */
 input:focus-visible,select:focus-visible{outline:2px solid transparent;outline-offset:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 20%,transparent)}
@@ -16,22 +15,19 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 .app{height:100%;min-height:0;display:flex;flex-direction:column}
 
 /* —— 分类条与搜索 —— */
-.filters{display:flex;flex:none;align-items:center;border-bottom:1px solid var(--line);padding:0 16px;gap:8px;background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.filters{display:flex;flex:none;align-items:center;border-bottom:1px solid var(--line);padding:0 16px;gap:8px}
 .filters #types{display:flex;gap:4px;min-width:0;overflow:auto}
 .filter-search{flex:0 1 280px;min-width:86px;padding:3px 8px;font-size:12px}
 .filter-search:focus{outline:none;box-shadow:none;border-color:color-mix(in srgb,var(--blue) 70%,var(--line))}
 @media(forced-colors:active){.filter-search:focus{outline:2px solid Highlight;outline-offset:1px}}
 .filters #types button{flex:none;white-space:nowrap;padding:9px 12px;min-height:0;border:0;border-radius:8px;background:transparent;color:var(--muted-c);font-size:12.5px}
 .filters #types button:hover{color:var(--text,#252a32);background:transparent}
-.filters #types button.active{color:var(--blue);background:color-mix(in srgb,var(--blue) 13%,var(--paper));font-weight:600}
+.filters #types button.active{color:var(--blue);font-weight:600}
 .filters > button{flex:none}
 .filters .pk-set-trigger{width:26px;min-height:24px;padding:0}
 
 /* —— 单栏历史列表 —— */
-.history{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;background:color-mix(in srgb,var(--paper) 60%,transparent)}
-/* kit 给 collection 家族的 .history 配了面板圆角；这里用更高优先级的选择器压平，
-   让整块纸面和顶栏同材质，不留一块悬空的圆角面板。 */
-#root.pk-appearance[data-plugin="clipboard"] .history{border-radius:0}
+.history{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 /* 列表容器可聚焦（键盘上下键要能落到它上面），但选中态由 .entry.active 的描边表达，
    不要再让浏览器给容器画一圈默认焦点框——那一圈会框住整个列表首行。 */
 #list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 8px;outline:none}
@@ -40,29 +36,28 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 
 /* 记录行：类型标记 / 预览 / 行尾删除。来源、时间、规模不再展示。 */
 .entry{--thumb-width:40px;position:relative;display:grid;grid-template-columns:var(--thumb-width) minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 8px;border:1px solid transparent;border-bottom-color:color-mix(in srgb,var(--line) 72%,transparent);border-radius:6px;cursor:default;transition:background-color var(--speed)}
-.entry:hover{background:var(--soft)}
-.entry.active{background:color-mix(in srgb,var(--blue) 8%,var(--paper));border-color:color-mix(in srgb,var(--blue) 55%,var(--line))}
+.entry.active{border-color:color-mix(in srgb,var(--blue) 55%,var(--line))}
 .entry .summary{display:grid;gap:3px;min-width:0}
 .entry .preview{white-space:pre-wrap;word-break:break-word;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.6;max-height:3.2em}
-.entry img{width:100%;height:34px;object-fit:contain;border-radius:4px;background:var(--soft)}
+.entry img{width:100%;height:34px;object-fit:contain;border-radius:4px;background:var(--pk-glass-inset)}
 /* —— 缩略图悬停放大 ——
    浮层挂 .app 下、列表外，用 position:fixed 才不被列表的 overflow 裁掉。
    不接收指针事件：指针进入浮层会触发缩略图的 mouseleave，浮层会闪。 */
-.thumb-zoom{position:fixed;z-index:60;display:grid;place-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:0 12px 32px color-mix(in srgb,var(--text,#252a32) 18%,transparent);pointer-events:none}
+.thumb-zoom{position:fixed;z-index:60;display:grid;place-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px color-mix(in srgb,var(--text,#252a32) 18%,transparent);pointer-events:none}
 .thumb-zoom img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
 @media (prefers-reduced-motion:no-preference){
   .thumb-zoom{animation:thumb-zoom-in 120ms ease-out}
   @keyframes thumb-zoom-in{from{opacity:0;scale:.97}to{opacity:1;scale:1}}
 }
 .entry .pk-row-actions{justify-self:end}
-.kind-mark{display:inline-flex;align-items:center;justify-content:center;justify-self:center;min-width:30px;height:18px;padding:0 6px;border-radius:4px;font-size:9.5px;letter-spacing:0.04em;background:var(--soft);color:var(--muted-c);flex:none}
+.kind-mark{display:inline-flex;align-items:center;justify-content:center;justify-self:center;min-width:30px;height:18px;padding:0 6px;border-radius:4px;font-size:9.5px;letter-spacing:0.04em;background:var(--pk-glass-inset);color:var(--muted-c);flex:none}
 .kind-mark.text{color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}
 .kind-mark.image{color:var(--text-2,#7c5cbf);background:color-mix(in srgb,var(--text-2,#7c5cbf) 10%,transparent)}
 .kind-mark.files{color:var(--ok,#3d7a52);background:color-mix(in srgb,var(--ok,#3d7a52) 10%,transparent)}
 .empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:3px}
 
 /* —— 权限条：缺回贴授权时占用底部一条 —— */
-.selection-bar{display:flex;flex:none;align-items:center;gap:8px;padding:4px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--paper) 82%,transparent)}
+.selection-bar{display:flex;flex:none;align-items:center;gap:8px;padding:4px 14px;border-top:1px solid var(--line)}
 .capability{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--muted-c)}
 .capability span{min-width:0;overflow-wrap:anywhere}
 .capability #authorize{flex:none;padding:2px 8px;font-size:11px}
@@ -71,12 +66,10 @@ h2{font-size:15px;font-weight:600;letter-spacing:-0.01em}
 dialog{width:500px;padding:22px}
 dialog p{line-height:1.7}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-#more{position:absolute;z-index:1;inset-inline-start:50%;inset-block-end:6px;translate:-50% 0;min-width:78px;min-height:24px;background:var(--paper);box-shadow:0 2px 8px color-mix(in srgb,var(--text) 12%,transparent)}
-#more:hover:not([aria-disabled="true"]){background:var(--soft)}
+#more{position:absolute;z-index:1;inset-inline-start:50%;inset-block-end:6px;translate:-50% 0;min-width:78px;min-height:24px;box-shadow:0 2px 8px color-mix(in srgb,var(--text) 12%,transparent)}
 #more[aria-disabled="true"]{cursor:progress;color:var(--muted-c)}
 
 /* —— 降级与响应 —— */
-@media (prefers-reduced-transparency:reduce){.selection-bar,.filters{background:var(--paper);backdrop-filter:none}}
 
 html[data-mode="quick"] .filters{padding:0 8px;gap:5px}
 html[data-mode="quick"] .filters #types{gap:0}

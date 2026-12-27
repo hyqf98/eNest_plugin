@@ -137,28 +137,3 @@ export function onDestroy(cb) {
     return () => {}
   }
 }
-
-/* —— 主题：theme.getTokens + onThemeChange → 写 :root（themeAware 注入后的双保险） —— */
-
-export async function applyTheme() {
-  const apply = (tokens, modeValue) => {
-    if (tokens && typeof tokens === 'object') {
-      const root = document.documentElement
-      for (const [k, v] of Object.entries(tokens)) {
-        if (k.startsWith('--') && typeof v === 'string' && v) root.style.setProperty(k, v)
-      }
-    }
-    if (modeValue === 'light' || modeValue === 'dark') {
-      document.documentElement.dataset.theme = modeValue
-      document.documentElement.dataset.scheme = modeValue
-    }
-  }
-  try {
-    const h = host()
-    const res = await (h?.theme?.getTokens?.() ?? h?.ui?.getThemeTokens?.())
-    if (res) apply(res.tokens || res, res.mode)
-  } catch { /* 兜底 token 已在 main.css :root */ }
-  try {
-    host()?.ui?.onThemeChange?.((ev) => apply(ev?.tokens, ev?.mode))
-  } catch { /* ignore */ }
-}

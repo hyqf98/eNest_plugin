@@ -4,7 +4,7 @@
  */
 import { rt } from '@db/runtime.js'
 import { state } from '@db/store.js'
-import { svgIcon } from '@db/icons.js'
+import { escapeHtml } from '@enest/plugin-kit/workbench'
 import { activeWorkspaceTab, openWorkspaceTab, getWorkspace } from '@db/workspaceState.js'
 import { currentConnection, currentSession } from '@db/services/context.js'
 
@@ -56,20 +56,13 @@ function renderRail() {
 function toolbarMeta() {
   const tab = activeWorkspaceTab()
   const page = rt.workbench?.page || 'empty'
+  if (currentNav === 'settings' || page === 'settings') return { title: '设置' }
+  if (page === 'home' || page === 'empty' || (!tab && currentNav === 'home')) return null
   const conn = currentConnection()
-  const session = currentSession()
-  if (page === 'home' || page === 'empty' || (!tab && currentNav === 'home')) {
-    return { icon: 'home', path: [], title: '数据库工作台', pill: '' }
-  }
-  if (currentNav === 'settings' || page === 'settings') {
-    return { icon: 'settings', path: [], title: '设置', pill: '' }
-  }
   if (page === 'query' && tab?.kind === 'query') {
-    const title = tab.title || '查询'
+    const session = currentSession()
     return {
-      icon: 'console',
-      path: [conn?.name || '未连接', '查询'],
-      title,
+      title: tab.title || '查询',
       pill: conn?.readOnly || session?.origin === 'quick' ? '只读' : conn ? '已连接' : '未连接',
       tone: conn?.readOnly || session?.origin === 'quick' ? 'warn' : conn ? 'ok' : ''
     }
@@ -77,60 +70,45 @@ function toolbarMeta() {
   if (tab?.kind === 'object') {
     const structure = tab.view === 'structure' || page === 'structure'
     return {
-      icon: structure ? 'column' : 'table',
-      path: [conn?.name || '连接', tab.database || tab.schema || '对象', tab.objectName || tab.title],
       title: tab.objectName || tab.title || '对象',
       pill: structure ? '结构' : '数据',
     }
   }
   if (page === 'compare' || tab?.kind === 'compare') {
-    return { icon: 'compare', path: [conn?.name || '数据库', '数据比较'], title: '比较', pill: '双来源' }
+    return { title: '比较', pill: '双来源' }
   }
   if (page === 'connection' || tab?.kind === 'connection') {
-    return { icon: 'edit', path: ['连接', existingName(tab) || '连接配置'], title: tab?.title || '连接配置', pill: '草稿' }
+    return { title: tab?.title || '连接配置', pill: '草稿' }
   }
   if (page === 'tableDesign' || tab?.kind === 'tableDesign') {
-    return { icon: 'table', path: [conn?.name || '连接', '结构', tab?.tableName || '新表'], title: tab?.title || '表设计', pill: 'DDL 预览' }
+    return { title: tab?.title || '表设计', pill: 'DDL 预览' }
   }
   if (page === 'import' || tab?.kind === 'import') {
-    return { icon: 'documents', path: [conn?.name || '数据库', '数据导入'], title: tab?.title || 'CSV 导入', pill: '主区任务' }
+    return { title: tab?.title || 'CSV 导入', pill: '主区任务' }
   }
   if (page === 'history' || page === 'documents') {
-    return { icon: 'history', path: ['助手与历史', page === 'documents' ? '查询文档' : '查询历史'], title: page === 'documents' ? '查询文档' : '查询历史', pill: '' }
+    return { title: page === 'documents' ? '查询文档' : '查询历史', pill: '' }
   }
   if (page === 'resources' || tab?.kind === 'resources') {
-    return { icon: 'resources', path: [conn?.name || '资源', '连接池与服务器'], title: '资源中心', pill: '' }
+    return { title: '资源中心', pill: '' }
   }
   if (page === 'assistant' || tab?.kind === 'assistant') {
-    return { icon: 'sparkles', path: [conn?.name || '数据库', 'AI 助手'], title: '助手会话', pill: conn ? '已绑定连接' : '未绑定连接' }
+    return { title: '助手会话', pill: conn ? '已绑定连接' : '未绑定连接' }
   }
   if (tab?.kind === 'structure') {
-    return { icon: 'column', path: [conn?.name || '连接', '结构'], title: '结构与关系', pill: '' }
+    return { title: '结构与关系', pill: '' }
   }
-  return {
-    icon: tab?.kind === 'home' ? 'home' : 'documents',
-    path: [conn?.name || '数据库插件', tab?.kind || '工作页'],
-    title: tab?.title || '数据库工作台',
-    pill: '',
-  }
-}
-
-function existingName(tab) {
-  return tab?.connectionId ? currentConnection()?.name : ''
+  if (!tab?.title || tab.kind === 'home') return null
+  return { title: tab.title }
 }
 
 function renderToolbarContext() {
   if (!toolbarContext) return
   const meta = toolbarMeta()
-  const iconName = { column: 'table', console: 'console', home: 'home', settings: 'settings', compare: 'compare', documents: 'documents', table: 'table', edit: 'edit', history: 'history', resources: 'resources', sparkles: 'sparkles' }[meta.icon] || 'table'
-  const markup = `
-    <span class="shell-toolbar-icon">${svgIcon(iconName, { size: 17 })}</span>
-    <span class="shell-toolbar-copy">
-      <span class="shell-toolbar-path">${meta.path.map((item) => `<span>${String(item).replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]))}</span>`).join('<span class="shell-toolbar-sep">›</span>')}</span>
-      <strong class="shell-toolbar-title">${String(meta.title).replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]))}</strong>
-    </span>
+  const markup = meta ? `
+    <strong class="shell-toolbar-title">${escapeHtml(meta.title)}</strong>
     ${meta.pill ? `<span class="shell-toolbar-pill ${meta.tone === 'ok' ? 'ok' : meta.tone === 'warn' ? 'warn' : ''}">${meta.pill === '已连接' ? '<i class="shell-dot ok"></i>' : ''}${meta.pill}</span>` : ''}
-  `
+  ` : ''
   if (toolbarContextMarkup !== markup) {
     toolbarContext.innerHTML = markup
     toolbarContextMarkup = markup

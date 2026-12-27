@@ -18,9 +18,6 @@
   --wash: var(--surface, #ffffff);
   --wash-2: var(--surface-2, #eeefed);
   --wash-3: var(--surface-3, #e5e7e4);
-  --accent: #bd542b;
-  --ok: #318469;
-  --danger: #c54f46;
   --radius: var(--pk-radius, 8px);
   --radius-sm: max(2px, calc(var(--pk-radius, 8px) - 2px));
   --radius-panel: var(--appearance-panel-radius, calc(var(--pk-radius, 8px) + 2px));
@@ -37,7 +34,6 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: var(--wash);
   color: var(--ink);
   font: 13px/1.5 var(--ui);
   overflow: hidden;
@@ -56,7 +52,6 @@ button, input { font: inherit; color: inherit; }
   height: 100%;
   min-height: 0;
   padding: var(--appearance-inset, 0px);
-  background: var(--bg, var(--wash-2));
 }
 /* 窄窗下详情改成覆盖式抽屉，网格占满剩余宽度，不做三栏挤压。 */
 @media (max-width: 1080px) {
@@ -76,15 +71,6 @@ button, input { font: inherit; color: inherit; }
   padding: 12px 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--wash);
-}
-.cc-nav-head { padding: 2px 10px 10px; }
-.cc-nav-title {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 32px;
 }
 .cc-nav-list {
   display: flex;
@@ -156,15 +142,10 @@ button, input { font: inherit; color: inherit; }
   font-variant-numeric: tabular-nums;
 }
 
-/* 折叠态：只剩分类短标识，标签与计数隐藏（按钮 title 仍提供可达名称）。
-   标题在 52px 宽里会竖排折成两行，直接不显示；顶部留出与中栏工具栏等高的空白，
-   让第一行图标和右边搜索框在同一水平线上。 */
+/* 紧凑导航使用分类短标识，完整名称由按钮的 title 提供。 */
 @media (max-width: 860px) {
-  .cc-nav { padding: 0 6px 10px; align-items: center; }
-  .cc-nav-head { display: none; }
-  /* 顶部留白让第一个导航项与中栏搜索框中心同高：两块面板顶部边框相同，
-     留白 = 半个工具栏高 − 半个导航项高。 */
-  .cc-nav-list { align-items: stretch; width: 100%; padding-top: calc(var(--toolbar-h) / 2 - 17px); }
+  .cc-nav { padding: 10px 6px; align-items: center; }
+  .cc-nav-list { align-items: stretch; width: 100%; }
   /* 单列网格里同时居中两个方向：只设 justify-items 时固定高度的图标会贴着单元格顶部。 */
   .cc-nav-item { grid-template-columns: 1fr; justify-items: center; align-items: center; padding: 5px 0; min-height: 34px; }
   .cc-nav-label, .cc-nav-count, .cc-nav-dot { display: none; }
@@ -194,7 +175,6 @@ button, input { font: inherit; color: inherit; }
   min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--wash);
   overflow: hidden;
 }
 .cc-toolbar {
@@ -349,17 +329,18 @@ button, input { font: inherit; color: inherit; }
 .cc-card.is-solid .cc-card-fav.is-on { color: var(--danger); opacity: 1; }
 
 /* ── 状态与分页 ── */
+.cc-scroll:has(> .cc-state) { display: flex; flex-direction: column; }
 .cc-state {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: safe center;
   gap: 8px;
-  max-width: 460px;
-  margin: 48px auto 0;
-  padding: 20px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--wash-2);
+  width: min(460px, 100%);
+  margin-inline: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .cc-state-title { margin: 0; font-size: 14px; font-weight: 600; }
 .cc-state-body { margin: 0; color: var(--muted); }
@@ -398,7 +379,6 @@ button, input { font: inherit; color: inherit; }
   min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--wash);
   overflow: hidden;
 }
 .cc-detail-head {
@@ -455,7 +435,9 @@ button, input { font: inherit; color: inherit; }
 }
 .cc-detail-empty {
   margin: auto;
-  padding: 24px;
+  max-width: min(260px, 100%);
+  padding: 16px;
+  overflow: auto;
   text-align: center;
   color: var(--muted);
 }

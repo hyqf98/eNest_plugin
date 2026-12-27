@@ -12,7 +12,6 @@
   flex-direction: column;
   height: 100vh;
   min-width: 0;
-  background: var(--bg);
   color: var(--text);
 }
 
@@ -51,6 +50,15 @@
   padding: 10px 14px;
   flex: none;
   border-bottom: 1px solid var(--border);
+}
+
+.mm-navigation {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--pk-space-2);
+  margin-inline-start: auto;
+  white-space: nowrap;
 }
 
 .mm-source-tabs {
@@ -257,7 +265,6 @@
   margin: 0;
   border-radius: 10px;
   overflow: hidden;
-  background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
@@ -373,7 +380,6 @@
   cursor: pointer;
   display: grid;
   place-items: center;
-  backdrop-filter: blur(4px);
   transition: background 0.15s, color 0.15s;
 }
 
@@ -503,31 +509,7 @@
   color: var(--text-muted, color-mix(in srgb, var(--text) 45%, transparent));
 }
 
-.mm-retry {
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font-size: 13px;
-  padding: 6px 18px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.mm-retry:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
-
-.mm-loadmore {
-  display: block;
-  margin: 4px auto 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  padding: 7px 24px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.mm-loadmore:hover { border-color: var(--accent); color: var(--accent); }
+.mm-loadmore { display: block; margin: 4px auto 8px; }
 
 /* ============ 收藏页工具 ============ */
 
@@ -535,37 +517,7 @@
 
 .mm-fav-search { max-width: 220px; margin-left: auto; position: static; padding-right: 12px; }
 
-.mm-btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-  white-space: nowrap;
-}
-
-.mm-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-.mm-btn.is-on { border-color: #e9a23b; color: #e9a23b; }
-
-.mm-btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.mm-btn-primary:hover { filter: brightness(1.08); color: #fff; }
-
-.mm-btn-primary:disabled { opacity: 0.55; cursor: default; }
-
-.mm-btn-danger { border-color: color-mix(in srgb, #d9534f 55%, transparent); color: #d9534f; }
-.mm-btn-danger:hover { background: color-mix(in srgb, #d9534f 12%, transparent); }
-
-.mm-btn-ghost { border-color: transparent; color: var(--text-muted, color-mix(in srgb, var(--text) 55%, transparent)); }
-.mm-btn-ghost:hover { color: #d9534f; }
+.mm-lightbox-actions .pk-btn.is-on { color: #e9a23b; }
 
 /* ============ 灯箱 ============ */
 
@@ -589,7 +541,6 @@
   max-height: 86vh;
   border-radius: 14px;
   overflow: hidden;
-  background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: 0 24px 64px color-mix(in srgb, #000 40%, transparent);
 }

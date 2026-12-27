@@ -55,8 +55,16 @@ function renderEvent(event, index) {
   )
 }
 
+function sessionStatus({ liveStatus, ready, runtime }) {
+  const running = Object.values(liveStatus).filter(status => status === 'running').length
+  if (running) return { dot: 'dot-run', label: `${running} 个会话运行中` }
+  if (!ready) return { dot: '', label: '正在检测内核' }
+  if (!runtime?.available) return { dot: 'dot-err', label: '待选择内核' }
+  return { dot: 'dot-ok', label: runtime.version ? `v${runtime.version}` : '内核就绪' }
+}
+
 function CockpitView({ state, draftRef, onGoSettings, onModelSettings, onVersions, onGoShell, onNewSession, onPickSession, onSend }) {
-  const running = Object.values(state.liveStatus).filter((status) => status === 'running').length
+  const status = sessionStatus(state)
   const inputRef = useRef(null)
   const activityRef = useRef(null)
   const [sending, setSending] = useState(false)
@@ -95,9 +103,8 @@ function CockpitView({ state, draftRef, onGoSettings, onModelSettings, onVersion
   return (
     <div className="cockpit dsh-enter">
       <header className="cockpit-head">
-        <span className={`dot${running ? ' dot-run' : state.runtime?.available ? ' dot-ok' : ' dot-err'}`} />
-        <span className="cockpit-title">DSH 驾驶舱</span>
-        <span className="cockpit-sub">{running ? `${running} 个会话运行中` : state.runtime?.version ? `v${state.runtime.version}` : ''}</span>
+        <span aria-hidden="true" className={`dot ${status.dot}`} />
+        <span className="cockpit-sub" role="status">{status.label}</span>
         <span className="dsh-spacer" />
         {state.events.length > 0 && <Button size="sm" variant="ghost" className="chat-filter" aria-pressed={chatOnly} onClick={() => setChatOnly(!chatOnly)}>仅对话</Button>}
         <button className="icon-btn" title="新快速会话" aria-label="新快速会话" onClick={onNewSession}><IconPlus /></button>
@@ -198,8 +205,7 @@ function ShellView({ state, onGoSettings, onVersions, autoStartRef, kernelGuide 
     <div className="dsh-shell dsh-enter">
       <header className="shellbar">
         <span className={`dot${ready ? ' dot-ok' : booting ? ' dot-run' : error ? ' dot-err' : ''}`} />
-        <strong>DSH 工作区</strong>
-        <span className="port">{web?.running ? (web?.profile || '运行中') : booting ? '启动中' : missing ? '待选择内核' : '已停止'}</span>
+        <span className="port" role="status">{web?.running ? (web?.profile || '运行中') : booting ? '启动中' : missing ? '待选择内核' : '已停止'}</span>
         <span className="sep" />
         {!missing && <button
           className="icon-btn" title={web?.running ? '停止服务' : '启动服务'} aria-label={web?.running ? '停止服务' : '启动服务'} disabled={Boolean(pending)}

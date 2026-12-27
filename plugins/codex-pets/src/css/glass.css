@@ -4,7 +4,6 @@
  * 必须在 @enest/plugin-kit/style.css 与 ./ui/pk-ui.css 之后加载：kit 用 (0,5,0) 特异性
  * 的 :is(...) 规则统一控件圆角，本层靠同样的 #root 前缀抬特异性才能覆盖。
  */
-@import './glass/tokens.css';
 @import './glass/canvas.css';
 @import './glass/nav.css';
 @import './glass/controls.css';

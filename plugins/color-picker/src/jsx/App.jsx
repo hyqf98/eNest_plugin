@@ -330,7 +330,7 @@ export function App() {
         <section className="cp-history" aria-label="最近取色">
           <div className="cp-history-head">
             <span>最近取色</span>
-            <button type="button" className="cp-history-clear" onClick={clearHistory}>清空</button>
+            <button type="button" className="pk-btn pk-btn-sm pk-btn-danger" onClick={clearHistory}>清空</button>
           </div>
           <div className="cp-history-list">
             {history.map(item => (

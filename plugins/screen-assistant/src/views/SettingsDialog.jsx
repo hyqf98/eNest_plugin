@@ -1,9 +1,11 @@
 import * as React from 'react'
-import * as UI from '../ui/index.jsx'
+import { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Select, Switch } from '../ui/index.jsx'
 import { createToolSettings } from '@enest/plugin-kit/tool-settings'
-import '@enest/plugin-kit/tool-settings.css'
 
-const { SettingsFrame, SettingsGroup, SettingsSelect, SettingsSwitch } = createToolSettings(React, UI)
+// 按设置框架实际使用的控件传参，打包时可以移除其余控件和依赖。
+const { SettingsFrame, SettingsGroup, SettingsSelect, SettingsSwitch } = createToolSettings(React, {
+  Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogTitle, Input, Select, Switch
+})
 
 /**
  * 一页显示全部设置，不再分 tab，也不再给每项配说明：

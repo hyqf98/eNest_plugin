@@ -1,20 +1,7 @@
 /* 工具条控件统一高度，主按钮和键盘焦点使用工作台强调色。 */
-.btn {
-  min-height: var(--mw-control);
-  padding: 3px 10px;
-  border: 1px solid var(--mw-field-border);
-  border-radius: var(--mw-radius-xs);
-  background: var(--mw-glass-1);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: var(--mw-weight-medium);
-  box-shadow: none;
-  transition: background-color var(--wb-feedback), border-color var(--wb-feedback), transform var(--wb-feedback);
-}
-.btn:hover:not(:disabled) { background: var(--mw-row-hover); border-color: var(--mw-glass-line-strong); }
-.btn.sm { padding: 2px 8px; font-size: 12px; }
+.btn { border-radius: var(--mw-radius-xs); }
 :root:not([data-paper]) :is(#app, .wb-dialog) .btn:is(.primary, .accent) {
-  color: white;
+  color: var(--accent-contrast, #fff);
   border-color: transparent;
   background: var(--mw-accent);
   font-weight: var(--mw-weight-semibold);
@@ -22,16 +9,7 @@
 :root:not([data-paper]) :is(#app, .wb-dialog) .btn:is(.primary, .accent):hover:not(:disabled) {
   background: color-mix(in srgb, var(--mw-accent) 90%, black);
 }
-#workspace-empty .btn.primary {
-  min-height: 34px;
-  padding: 0 16px;
-}
-.btn.danger {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-  box-shadow: none;
-}
+#workspace-empty .mw-start-heading .btn { min-height: var(--mw-control); }
 .seg {
   padding: 2px;
   border-radius: var(--mw-radius-sm);

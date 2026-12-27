@@ -14,9 +14,6 @@
   --wash: var(--surface, Canvas);
   --wash-2: var(--surface-2, #eeefed);
   --wash-3: var(--surface-3, #e5e7e4);
-  --accent: #306b59;
-  --ok: #318469;
-  --danger: #c54f46;
   /* 日历语义色：休 = ok、班 = danger、节气/传统节日 = accent、国际节日 = muted-2 */
   --rest: var(--ok);
   --work: var(--danger);
@@ -30,7 +27,6 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  background: transparent;
   color: var(--ink);
   font: 13px/1.5 var(--ui);
   overflow: hidden;
@@ -45,10 +41,8 @@ button, input { font: inherit; color: inherit; }
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
-  background: var(--wash);
   color: var(--ink);
 }
-[data-theme='dark'] .cal { background: color-mix(in srgb, var(--wash) 92%, transparent); }
 
 .cal-header {
   display: flex;
@@ -257,9 +251,7 @@ button, input { font: inherit; color: inherit; }
   flex: 1;
   overflow-y: auto;
   padding: 14px 14px 12px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--wash);
 }
 .al-head { display: flex; flex-direction: column; gap: 8px; }
 .al-big { display: flex; align-items: center; gap: 12px; }
@@ -393,7 +385,6 @@ button.chip:hover { filter: brightness(0.94); }
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--wash);
   box-shadow: var(--shadow-float);
   animation: pop-in 0.14s ease-out;
 }
@@ -456,7 +447,6 @@ button.chip:hover { filter: brightness(0.94); }
 .cd-date { font-size: 11px; color: var(--muted-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cd-until { min-width: 56px; text-align: right; font-size: 12px; font-weight: 600; color: var(--muted-2); white-space: nowrap; }
 .cd-until-soon { color: var(--accent); }
-.cd-empty { padding: 16px; text-align: center; font-size: 12px; }
 .cd-more { margin: 4px 10px 10px; min-height: 28px; font-size: 12px; }
 
 /* ── 节日简介浮卡 ── */
@@ -467,7 +457,6 @@ button.chip:hover { filter: brightness(0.94); }
   padding: 12px 14px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--wash);
   box-shadow: var(--shadow-float);
   animation: pop-in 0.14s ease-out;
 }
@@ -497,7 +486,6 @@ button.chip:hover { filter: brightness(0.94); }
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--wash);
   box-shadow: var(--shadow-float);
   animation: dhc-in 0.14s ease-out;
   pointer-events: auto;
@@ -542,12 +530,9 @@ button.chip:hover { filter: brightness(0.94); }
   gap: 8px;
   min-height: 0;
   padding: 10px 12px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--wash);
   overflow-y: auto;
 }
-.dock-empty { display: grid; place-items: center; flex: 1; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.7; }
 [data-mode='shell'] .dock { display: none; }
 [data-mode='quick'] .week-head { padding: 0 0 2px; }
 [data-mode='quick'] .week-head span { font-size: 11px; }
@@ -564,15 +549,14 @@ button.chip:hover { filter: brightness(0.94); }
 .wx { position: relative; display: inline-flex; }
 .wx-empty {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 1px 9px;
-  border: 1px dashed var(--line-strong); border-radius: var(--radius-pill);
-  background: none; color: var(--muted-2); font-size: 11px;
+  border: 1px solid transparent; border-radius: var(--pk-control-radius);
+  background: var(--pk-action-bg); color: var(--muted-2); font-size: 11px;
 }
-.wx-empty:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.wx-empty:hover { color: var(--accent); background: var(--pk-action-hover); }
 .wx-empty svg { width: 14px; height: 14px; }
 .wx-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 1px 9px 1px 6px;
-  border: 1px solid var(--line); border-radius: var(--radius-pill);
-  background: var(--wash); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .wx-chip:hover, .wx-chip[aria-expanded='true'] { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .wx-emoji { font-size: 13px; line-height: 1; }
@@ -591,8 +575,7 @@ button.chip:hover { filter: brightness(0.94); }
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 68px); overflow: auto;
   width: 340px; padding: 10px;
-  border: 1px solid var(--line); border-radius: var(--radius-lg);
-  background: var(--wash); box-shadow: var(--shadow-float);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-float);
   animation: pop-in 0.14s ease-out;
 }
 .wx-cities { display: flex; flex-direction: column; gap: 2px; }
@@ -609,11 +592,11 @@ button.chip:hover { filter: brightness(0.94); }
 .wc-x { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); }
 .wc-x:hover { background: var(--wash-3); color: var(--ink); }
 .wc-x svg { width: 12px; height: 12px; }
-.wc-add { position: relative; display: flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); color: var(--muted); }
+.wc-add { position: relative; display: flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
 .wc-add:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .wc-add > svg { width: 13px; height: 13px; flex: none; }
 .wc-input { flex: 1; min-width: 0; height: 26px; border: 0; background: none; color: var(--ink); font-size: 12px; outline: none; }
-.wc-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 2; max-height: 180px; overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); box-shadow: var(--shadow-float); }
+.wc-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 2; max-height: 180px; overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-float); }
 .wc-result { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-size: 12px; text-align: left; }
 .wc-result:hover { background: var(--wash-2); }
 .wc-result svg { width: 12px; height: 12px; color: var(--accent); }
@@ -655,8 +638,6 @@ button.chip:hover { filter: brightness(0.94); }
   position: relative;
   padding: 12px 14px 10px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--wash)), color-mix(in srgb, var(--accent) 4%, var(--wash)));
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .widget-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .widget-weather { position: absolute; top: 10px; right: 12px; display: inline-flex; align-items: center; gap: 3px; font-size: 13px; }
@@ -672,7 +653,6 @@ button.chip:hover { filter: brightness(0.94); }
 .wg-cd-main strong { font-family: var(--serif); font-size: 22px; color: var(--ink); }
 .wg-cd-days { font-size: 14px; font-weight: 700; color: var(--accent); }
 .wg-cd-after { display: flex; justify-content: space-between; margin-top: 4px; padding-top: 5px; border-top: 1px dashed color-mix(in srgb, var(--accent) 22%, transparent); font-size: 11px; color: var(--muted-2); }
-.wg-empty { padding: 8px 0; text-align: center; font-size: 12px; }
 /* 迷你月历：7 列 6 行，只画日号 */
 .wg-mini-head, .wg-mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px 0; text-align: center; }
 .wg-mini-head span { font-size: 10px; color: var(--muted); padding-bottom: 2px; }

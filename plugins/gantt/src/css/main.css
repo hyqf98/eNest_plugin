@@ -1,18 +1,12 @@
-/* main.css —— 甘特图主样式
-   taste 约定：圆角体系锁（容器 16px / 条与钮 pill / 输入 10px）、单一 accent（跟随壳
-   token，兜底青绿）、任务数据色为多色板（数据可视化不受单 accent 限制）、
-   Double-Bezel 容器、统一 cubic-bezier(0.32,0.72,0,1)、reduced-motion 全降级。 */
+/* 甘特图的任务色板、时间网格和编辑表单。固定行列使用主题表面色遮住滚动内容。 */
 
 :root {
-  /* 宿主 token 优先（壳内注入 bg / surface / text 系列与 border）；浏览器预览或宿主
-     未注入时退回插件自带浅色值，避免切换深浅色时变量为空导致整页白底。 */
-  --gt-bg: var(--bg, #f4f5f7);
-  --gt-surface: var(--surface, #ffffff);
-  --gt-text-1: var(--text-1, #1c1e21);
-  --gt-text-2: var(--text-2, #4b5058);
-  --gt-text-3: var(--text-3, #7a7f87);
-  --gt-border: var(--border, rgba(0, 0, 0, 0.08));
-  --gt-accent: var(--accent, #0d9488);
+  --gt-surface: var(--surface);
+  --gt-text-1: var(--text);
+  --gt-text-2: var(--text-2);
+  --gt-text-3: var(--text-3);
+  --gt-border: var(--border);
+  --gt-accent: var(--accent);
   --gt-accent-soft: color-mix(in srgb, var(--gt-accent) 14%, transparent);
   --gt-radius-lg: 16px;
   --gt-radius-md: 10px;
@@ -40,12 +34,6 @@
 }
 
 :root[data-theme=dark] {
-  --gt-bg: var(--bg, #16181c);
-  --gt-surface: var(--surface, #1e2126);
-  --gt-text-1: var(--text-1, #eef0f3);
-  --gt-text-2: var(--text-2, #c3c8d0);
-  --gt-text-3: var(--text-3, #8d939d);
-  --gt-border: var(--border, rgba(255, 255, 255, 0.1));
   --gt-c0: #2dd4bf;
   --gt-c1: #818cf8;
   --gt-c2: #fbbf24;
@@ -68,7 +56,6 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: var(--gt-bg);
   color: var(--gt-text-1);
   font-size: 13px;
   line-height: 1.5;
@@ -84,8 +71,6 @@
   padding: 10px 14px;
   flex: none;
 }
-
-:root { --wash: var(--surface-2, Canvas); }
 
 .gt-plan-title {
   display: flex;
@@ -120,23 +105,6 @@
   gap: 3px;
 }
 
-.gt-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--gt-text-2);
-  background: color-mix(in srgb, var(--gt-surface) 70%, transparent);
-  border: 1px solid var(--gt-border);
-  white-space: nowrap;
-}
-
-.gt-chip b { font-weight: 600; color: var(--gt-text-1); }
-
-.gt-chip.is-warn { color: #b45309; border-color: color-mix(in srgb, #e8930c 40%, transparent); }
-
 /* ---------- 主体两栏 ---------- */
 
 .gt-body {
@@ -156,7 +124,7 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--gt-radius-lg);
-  background: var(--gt-surface);
+  background: var(--pk-glass-panel);
   border: 1px solid var(--gt-border);
   overflow: hidden;
 }
@@ -170,24 +138,21 @@
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--gt-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--gt-surface) 88%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.25);
+  border: 0;
+  border-radius: var(--gt-radius-md);
+  background: var(--glass-row-hover);
   color: var(--gt-text-2);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.18s var(--gt-ease), border-color 0.18s var(--gt-ease), box-shadow 0.18s var(--gt-ease);
+  transition: color 0.18s var(--gt-ease), background-color 0.18s var(--gt-ease);
 }
 
 .plan-side-handle:hover,
 .plan-sidebar.is-open .plan-side-handle {
   color: var(--gt-accent);
-  border-color: color-mix(in srgb, var(--gt-accent) 45%, transparent);
-  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--gt-accent) 45%, transparent);
+  background: var(--gt-accent-soft);
 }
 
 .plan-handle-glyph { font-size: 13px; line-height: 1; }
@@ -340,12 +305,12 @@
   flex: none;
   margin: 4px 6px 6px;
   padding: 6px 10px;
-  border: 1px dashed color-mix(in srgb, var(--gt-border) 90%, transparent);
+  border: 0;
   border-radius: var(--gt-radius-md);
-  background: transparent;
+  background: var(--glass-row-hover);
   font: inherit;
   font-size: 12px;
-  color: var(--gt-text-3);
+  color: var(--gt-text-2);
   cursor: pointer;
   transition: all 0.18s var(--gt-ease);
 }
@@ -365,7 +330,7 @@
   flex-direction: column;
 }
 
-.gantt-stage .gt-panel { flex: 1 1 auto; }
+.gantt-stage .gt-panel { border: 0; }
 
 .gantt-scroll {
   flex: 1 1 auto;
@@ -427,7 +392,7 @@
   padding: 4px 22px 4px 9px;
   border-radius: var(--gt-radius-sm);
   border: 1px solid var(--gt-border);
-  background: color-mix(in srgb, var(--gt-bg) 60%, transparent);
+  background: var(--pk-glass-field);
   font: inherit;
   font-size: 11.5px;
   font-weight: 500;
@@ -441,7 +406,7 @@
 .g-task-search input:focus {
   outline: none;
   border-color: color-mix(in srgb, var(--gt-accent) 55%, transparent);
-  background: var(--gt-surface);
+  background: var(--glass-field-bg-focus);
 }
 
 .g-task-search-clear {
@@ -724,14 +689,22 @@
   background: color-mix(in srgb, var(--gt-accent) 6%, transparent);
 }
 
-.g-no-match {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 88px;
-  font-size: 12.5px;
-  color: var(--gt-text-3);
+/* 可视区独立定位，提示不随超宽时间轴横向移出窗口。 */
+.gantt-scroll:has(> .g-no-match) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
+.gantt-scroll:has(> .g-no-match) > .gantt-inner,
+.g-no-match { grid-area: 1 / 1; }
+.gantt-scroll > .g-no-match {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  margin-top: var(--gt-head-h);
+  color: var(--gt-text-2);
+}
+.gantt-scroll:has(> .g-no-match) :is(.g-row, .g-today-line) { opacity: .2; }
 
 /* 今天线 */
 .g-today-line {
@@ -998,7 +971,7 @@
   padding: 5px 10px;
   border-radius: var(--gt-radius-sm);
   border: 1px solid var(--gt-border);
-  background: color-mix(in srgb, var(--gt-bg) 60%, transparent);
+  background: var(--pk-glass-field);
   font: inherit;
   font-size: 12px;
   color: var(--gt-text-1);
@@ -1008,7 +981,7 @@
 .plan-search input:focus {
   outline: none;
   border-color: color-mix(in srgb, var(--gt-accent) 55%, transparent);
-  background: var(--gt-surface);
+  background: var(--glass-field-bg-focus);
 }
 
 /* ---------- 顶栏补充 ---------- */
@@ -1033,7 +1006,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--gt-border);
+  border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--gt-text-3);
@@ -1083,7 +1056,7 @@
   flex: none;
   height: 34px;
   border-top: 1px solid color-mix(in srgb, var(--gt-border) 80%, transparent);
-  background: color-mix(in srgb, var(--gt-bg) 55%, transparent);
+  background: var(--pk-glass-inset);
 }
 
 .g-minimap.is-hidden { display: none; }
@@ -1292,7 +1265,7 @@
   padding: 6px 10px;
   border-radius: var(--gt-radius-sm);
   border: 1px solid var(--gt-border);
-  background: color-mix(in srgb, var(--gt-bg) 40%, transparent);
+  background: var(--pk-glass-field);
   font: inherit;
   color: var(--gt-text-1);
 }

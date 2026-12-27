@@ -1,5 +1,5 @@
 /*
- * 子代理 D 的视图本地样式：下载管理（gh-dl-）、我的游戏（gh-my-）、
+ * 视图本地样式：下载管理（gh-dl-）、我的游戏（gh-my-）、
  * 网盘搜索（gh-ps-）、设置（gh-set-）。
  * 颜色、圆角、间距只读主题 CSS 变量；控件外观交给 src/ui/pk-ui.css，不重写。
  * 本文件在 main.css 与 @enest/plugin-kit/style.css 之后加载（由视图入口 import）。
@@ -38,9 +38,6 @@
   gap: 8px;
   width: 100%;
   padding: 12px;
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-card-radius, 12px);
-  background: var(--surface, #fff);
   min-width: 0;
 }
 
@@ -235,14 +232,12 @@
 
 .gh-my-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
   width: 100%;
   min-width: 0;
 }
-
-/* 类型过滤：胶囊 chips 可伸缩、可横向滚动；放不下时与右侧按钮自然换行 */
-.gh-my-tabs { flex: 1 1 auto; padding: 0; }
 
 .gh-my-add { flex: 0 0 auto; margin-left: auto; }
 
@@ -285,9 +280,6 @@
   gap: 8px 12px;
   width: 100%;
   padding: 10px 12px;
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-card-radius, 12px);
-  background: var(--surface, #fff);
   min-width: 0;
 }
 
@@ -395,9 +387,8 @@
   align-items: center;
   justify-content: center;
   gap: 20px;
-  padding: 32px 16px;
+  padding: 12px;
   width: 100%;
-  min-height: 60vh;
 }
 
 .gh-ps-logo {
@@ -451,7 +442,7 @@
   padding: 0 36px 0 34px;
   border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
   border-radius: var(--gh-ctl-radius, 8px);
-  background: var(--surface-2, #eeefed);
+  background: var(--pk-glass-field);
   color: var(--text, #292c2e);
   font: inherit;
   outline: none;
@@ -462,7 +453,7 @@
 
 .gh-ps-searchbar input:focus {
   border-color: var(--accent, #bd542b);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-popover);
 }
 
 .gh-ps-searchbar .gh-search-clear { right: 8px; }
@@ -475,9 +466,17 @@
   gap: 6px;
 }
 
+/* 结果页与初始搜索页均占满可用空间，空结果居于搜索行下方。 */
+.gh-ps-results-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  gap: var(--gh-gap);
+}
 .gh-ps-results-page .gh-ps-chips { justify-content: flex-start; }
 
-.gh-ps-go { min-width: 132px; }
+.gh-ps-go, .gh-ps-paste { min-width: 132px; }
+.gh-ps-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* 搜索后的紧凑头部 */
 .gh-ps-header {
@@ -539,9 +538,6 @@
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
-  border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
-  border-radius: var(--gh-ctl-radius, 8px);
-  background: var(--surface, #fff);
   min-width: 0;
 }
 
@@ -643,7 +639,7 @@
 .gh-ps-confirm-summary {
   padding: 8px 10px;
   border-radius: var(--gh-ctl-radius, 8px);
-  background: var(--surface-2, #eeefed);
+  background: var(--pk-glass-inset);
   color: var(--text-2, #666c70);
   font-size: var(--fs-caption);
 }
@@ -773,7 +769,7 @@
   width: 100%;
 }
 .gh-set-pref-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); align-items: center; gap: 6px 14px; }
-.gh-set-panel > :is(.gh-set-slider, .gh-switch-row) { padding-block: 8px; border-block-start: 1px solid var(--line, var(--border)); }
+.gh-set-panel > :is(.gh-set-slider, .gh-switch-row) { padding-block: 8px; }
 .gh-set-pref-row .pk-input { min-width: 0; width: 100%; }
 
 .gh-set-slider-label {
@@ -820,7 +816,7 @@
   padding: 10px 12px;
   border: var(--appearance-border-width, 1px) solid var(--border, rgba(41, 44, 46, .08));
   border-radius: var(--gh-ctl-radius, 8px);
-  background: var(--surface-2, #eeefed);
+  background: var(--pk-glass-inset);
 }
 
 .gh-set-account-main {
@@ -915,9 +911,9 @@
 }
 
 /* 设置页的两栏：窄窗回到单列（必须排在上面基础规则之后，同特异性时后者生效） */
-@media (max-width: 860px) {
+@container (max-width: 800px) {
   .gh-set-columns { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 520px) {
+@container (max-width: 520px) {
   .gh-set-pref-row { grid-template-columns: minmax(0, 1fr); }
 }

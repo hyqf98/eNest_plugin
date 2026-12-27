@@ -597,7 +597,7 @@ export function App() {
         </div>
         <div className="rows" id="fx-rows">
           {!fxRates ? (
-            <div className="empty small">正在获取汇率…</div>
+            <div className="pk-empty-state" role="status">正在获取汇率…</div>
           ) : (
             core.FX_CURRENCIES.map((c) => {
               if (c.id === base) return null

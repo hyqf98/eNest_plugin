@@ -1,3 +1,5 @@
+@import './materials.css';
+
 /* Derived from the host's src/shared/theme/scrollbar.css for standalone SDK/plugin-kit pages.
    Read the semantic tokens on each scroller; never force overflow or reveal hidden tabs. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -33,7 +35,7 @@
 
 .pk-clipboard-fallback { position: fixed; top: 0; left: -9999px; opacity: 0; }
 
-:root { color-scheme: light dark; --pk-radius: 8px; --pk-speed: 120ms; --pk-z-menu: 200; --pk-z-flyout: 210; --pk-z-palette: 300; }
+:root { color-scheme: light dark; --pk-radius: var(--appearance-control-radius); --pk-speed: 120ms; --pk-z-menu: 200; --pk-z-flyout: 210; --pk-z-palette: 300; }
 /* 同一排控件共用高度和圆角；图标档位随点击区域一起切换。 */
 :root {
   --pk-control-size-sm: 24px;
@@ -47,14 +49,17 @@
   --pk-space-2: 8px;
   --pk-space-3: 12px;
   --pk-space-4: 16px;
+  /* 同级文字操作用同一层浅底，随正文颜色适配深浅主题。 */
+  --pk-action-bg: color-mix(in srgb, var(--text, #252a32) 7%, transparent);
+  --pk-action-hover: color-mix(in srgb, var(--text, #252a32) 12%, transparent);
 }
 /* Appearance bridge. The host injects these names; fallbacks keep direct/browser use readable. */
 :root {
-  --font-heading: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  --font-heading: var(--font);
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --appearance-control-radius: var(--pk-radius);
-  --appearance-card-radius: calc(var(--pk-radius) + 4px);
-  --appearance-panel-radius: var(--pk-radius);
+  --appearance-control-radius: 10px;
+  --appearance-card-radius: 18px;
+  --appearance-panel-radius: 24px;
   --appearance-border-width: 1px;
   --appearance-density: 1;
   --appearance-gap: 12px;
@@ -69,10 +74,12 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; height: 100%; }
 body { font-family: var(--font, var(--font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif)); font-size: var(--font-size-base, 13px); background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
+html[data-pk-glass], html[data-pk-glass] body { background: transparent; }
 /* 表单控件继承字体是基线，但按钮的字号/行高必须可由按钮自身规则决定：
  * `font: inherit` 会把 body 的 13px/1.55 带进按钮，即使业务 CSS 设了 12.5px/1.4
  * 也会被这条后加载的规则盖掉，28px 的按钮于是撑到 30px（同排按钮对不齐）。 */
 input, textarea, select { font: inherit; }
+:where(input, textarea)::placeholder { color: var(--text-3); opacity: 1; }
 button { font-family: inherit; font-weight: inherit; }
 button, a, input, textarea, select, [tabindex] { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
@@ -104,49 +111,60 @@ button:active:not(:disabled) { filter: brightness(.96); }
 :root[data-mode]:not([data-mode="quick"]) .quick-only { display: none !important; }
 .pk-muted { color: var(--text-2, #747c88); }
 .pk-mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-variant-numeric: tabular-nums; }
+/* 由外层提供可用高度。仅有一条提示的滚动区撑满，带工具栏的视图分配剩余空间。 */
 .pk-empty-state {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 6px;
+  gap: var(--pk-space-2);
   min-inline-size: 0;
   box-sizing: border-box;
   margin: 0;
-  padding: 20px 14px;
+  padding: clamp(8px, 3vh, 20px) var(--pk-space-3);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   text-align: center;
   overflow-wrap: anywhere;
   color: var(--text-2, #666c70);
   font-size: .92em;
   line-height: 1.55;
 }
-.pk-empty-state:only-child { min-block-size: 100%; }
+.pk-empty-state:only-child { min-block-size: 100%; grid-column: 1 / -1; }
 .pk-empty-state > :is(p, h2, h3) { margin: 0; }
-.pk-empty-title { color: var(--text, #292c2e); font-weight: 550; }
-.pk-empty-hint { max-inline-size: 40ch; }
-.pk-empty-state > :where(button, .pk-btn) { margin-block-start: 3px; }
-:root:is([data-mode="quick"], [data-launch-mode="quick"]) .pk-empty-state:not([data-empty-align="center"]) {
-  min-block-size: 0;
-  justify-content: flex-start;
-  padding-block: 14px;
+.pk-empty-title { color: var(--text, #292c2e); font-size: 1.15em; font-weight: 600; }
+.pk-empty-hint { max-inline-size: min(100%, 40ch); text-wrap: balance; }
+.pk-empty-state > :where(button, .pk-btn) { margin-block-start: var(--pk-space-1); }
+:where(:root:is([data-mode="quick"], [data-launch-mode="quick"])) .pk-empty-state {
+  padding-block: var(--pk-space-2);
 }
 /* 提示条本身不拦截页面交互；只有错误态的复制按钮重新接收指针。 */
-#plugin-notice { position: fixed; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(90%, 520px); padding: 9px 14px; border: 1px solid var(--border, #d9dfe6); border-radius: 9px; background: var(--surface, #fff); color: var(--text, #252a32); box-shadow: 0 6px 24px #14203420; pointer-events: none; }
+#plugin-notice { position: fixed; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(90%, 520px); padding: 9px 14px; border: 1px solid var(--border, #d9dfe6); border-radius: 9px; background: var(--pk-glass-popover); backdrop-filter: var(--pk-glass-blur); color: var(--text, #252a32); box-shadow: 0 6px 24px #14203420; pointer-events: none; }
 #plugin-notice .plugin-notice-text { min-width: 0; overflow-wrap: anywhere; }
 #plugin-notice[data-type="error"] { border-color: var(--danger, #b44c50); padding-inline-end: 9px; }
 #plugin-notice .plugin-notice-copy { flex: 0 0 auto; padding: 2px 8px; min-height: 0; font-size: 11px; line-height: 1.5; border: 1px solid var(--border, #d9dfe6); border-radius: 6px; background: transparent; color: var(--text-2, #747c88); pointer-events: auto; }
 #plugin-notice .plugin-notice-copy:hover { background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
 #plugin-notice .plugin-notice-copy[data-copied] { border-color: var(--ok, #298b68); color: var(--ok, #298b68); }
 dialog::backdrop { background: #10182455; }
-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; max-width: min(560px, 92vw); max-height: 88vh; }
+dialog {
+  color: var(--text);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  border: 1px solid var(--pk-glass-edge);
+  border-radius: var(--appearance-card-radius);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 18%);
+  max-width: min(560px, 92vw);
+  max-height: 88vh;
+}
 :root[data-anim="low"] { --pk-speed: 0ms; }
 :root[data-anim="high"] { --pk-speed: 170ms; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 /* —— 波 0 组件（纯主题 token，无硬编码色值）—— */
 /* 数据表格 */
-.pk-table-wrap { overflow: auto; border: 1px solid var(--border, #d9dfe6); border-radius: var(--pk-radius); background: var(--surface, #fff); }
+.pk-table-wrap { overflow: auto; border: 1px solid var(--pk-glass-edge); border-radius: var(--pk-radius); background: var(--pk-glass-panel); }
 .pk-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .pk-table th, .pk-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border, #d9dfe6); white-space: nowrap; }
 .pk-table th { position: sticky; top: 0; background: var(--surface-2, var(--bg, #f0f2f5)); font-weight: 600; color: var(--text-2, #747c88); user-select: none; }
@@ -156,20 +174,30 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-table th.pk-sorted-asc::after { content: " ↑"; color: var(--accent, #3579dd); }
 .pk-table th.pk-sorted-desc::after { content: " ↓"; color: var(--accent, #3579dd); }
 .pk-table tbody tr:hover td { background: var(--bg, #f6f7f9); }
-.pk-table-wrap.pk-empty::after { content: attr(data-empty, "暂无数据"); display: block; padding: 18px; text-align: center; color: var(--text-2, #747c88); }
+.pk-table-wrap.pk-empty { display: flex; flex-direction: column; background: transparent; border-color: transparent; }
+.pk-table-wrap.pk-empty::after {
+  content: attr(data-empty);
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  padding: var(--pk-space-4);
+  text-align: center;
+  color: var(--text-2, #747c88);
+}
+.pk-table-wrap.pk-empty:not([data-empty])::after { content: "暂无数据"; }
 /* hex dump */
-.pk-hexdump { margin: 0; padding: 10px 12px; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-size: 12px; line-height: 1.55; overflow: auto; background: var(--surface, #fff); color: var(--text, #252a32); border: 1px solid var(--border, #d9dfe6); border-radius: var(--pk-radius); }
+.pk-hexdump { margin: 0; padding: 10px 12px; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace); font-size: 12px; line-height: 1.55; overflow: auto; background: var(--pk-glass-panel); color: var(--text, #252a32); border: 1px solid var(--pk-glass-edge); border-radius: var(--pk-radius); }
 /* 双栏工作台（容器查询窄容器折叠侧栏） */
 .pk-workbench { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; width: 100%; height: 100%;  }
-.pk-workbench-side { min-width: 0; overflow: auto; border: 1px solid var(--border, #d9dfe6); border-radius: var(--pk-radius); background: var(--surface, #fff); padding: 8px; }
+.pk-workbench-side { min-width: 0; overflow: auto; border: 1px solid var(--pk-glass-edge); border-radius: var(--pk-radius); background: var(--pk-glass-panel); padding: 8px; }
 .pk-workbench-main { min-width: 0; overflow: auto; }
 .pk-workbench-nav { display: flex; flex-direction: column; gap: 2px; }
 .pk-workbench-nav-item { display: block; width: 100%; padding: 7px 10px; text-align: left; border: 0; border-radius: calc(var(--pk-radius) - 3px); background: transparent; color: var(--text, #252a32); }
 .pk-workbench-nav-item:hover { background: var(--bg, #f6f7f9); }
-.pk-workbench-nav-item.pk-active { background: var(--accent, #3579dd); color: var(--surface, #fff); }
+.pk-workbench-nav-item.pk-active { background: var(--accent); color: var(--accent-contrast); }
 @media (max-width: 560px) { .pk-workbench { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .pk-workbench-side { max-height: 38vh; } }
 /* 状态徽章 */
-.pk-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; line-height: 1.5; border: 1px solid var(--border, #d9dfe6); color: var(--text, #252a32); background: var(--surface, #fff); }
+.pk-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; line-height: 1.5; border: 1px solid var(--pk-glass-edge); color: var(--text, #252a32); background: var(--pk-glass-panel); }
 .pk-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-2, #747c88); }
 .pk-badge-ok { border-color: color-mix(in srgb, var(--accent, #3579dd) 45%, var(--border, #d9dfe6)); color: var(--accent, #3579dd); }
 .pk-badge-ok::before { background: var(--accent, #3579dd); }
@@ -178,13 +206,13 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-badge-danger { color: var(--danger, #b44c50); border-color: color-mix(in srgb, var(--danger, #b44c50) 45%, var(--border, #d9dfe6)); }
 .pk-badge-danger::before { background: var(--danger, #b44c50); }
 /* 快捷输入条 */
-.pk-quickbar { display: flex; padding: 8px; border-bottom: 1px solid var(--border, #d9dfe6); background: var(--surface, #fff); }
-.pk-quickbar-input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--border, #d9dfe6); border-radius: calc(var(--pk-radius) - 2px); background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
+.pk-quickbar { display: flex; padding: 8px; border-bottom: 1px solid var(--border, #d9dfe6); background: var(--pk-glass-panel); }
+.pk-quickbar-input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--border, #d9dfe6); border-radius: calc(var(--pk-radius) - 2px); background: var(--pk-glass-field); color: var(--text, #252a32); }
 :root[data-mode="quick"] .pk-quickbar-native { display: none; }
 /* 命令面板 */
-.pk-palette-overlay { position: fixed; inset: 0; z-index: var(--pk-z-palette); display: flex; justify-content: center; padding-top: 12vh; background: color-mix(in srgb, var(--bg, #f6f7f9) 20%, transparent); backdrop-filter: blur(2px); }
-.pk-palette { width: min(520px, 92vw); max-height: 60vh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border, #d9dfe6); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 12px 40px color-mix(in srgb, var(--text, #252a32) 18%, transparent); }
-.pk-palette-input { margin: 10px; padding: 8px 12px; border: 1px solid var(--border, #d9dfe6); border-radius: calc(var(--pk-radius) - 2px); background: var(--bg, #f6f7f9); color: var(--text, #252a32); }
+.pk-palette-overlay { position: fixed; inset: 0; z-index: var(--pk-z-palette); display: flex; justify-content: center; padding-top: 12vh; background: color-mix(in srgb, var(--bg) 20%, transparent); }
+.pk-palette { width: min(520px, 92vw); max-height: 60vh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border, #d9dfe6); border-radius: 12px; background: var(--pk-glass-popover); backdrop-filter: var(--pk-glass-blur); box-shadow: 0 12px 40px color-mix(in srgb, var(--text, #252a32) 18%, transparent); }
+.pk-palette-input { margin: 10px; padding: 8px 12px; border: 1px solid var(--border, #d9dfe6); border-radius: calc(var(--pk-radius) - 2px); background: var(--pk-glass-field); color: var(--text, #252a32); }
 .pk-palette-list { margin: 0; padding: 0 6px 8px; list-style: none; overflow: auto; }
 .pk-palette-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: calc(var(--pk-radius) - 3px); cursor: pointer; }
 .pk-palette-item.pk-active { background: var(--bg, #f6f7f9); }
@@ -240,10 +268,11 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
   overscroll-behavior: contain;
   color: var(--text, #252a32);
   font-family: var(--font, system-ui, sans-serif);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
   border: 1px solid var(--border, #d9dfe6);
   border-radius: calc(var(--pk-radius) + 4px);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--text, #252a32) 20%, transparent), 0 2px 8px color-mix(in srgb, var(--text, #252a32) 10%, transparent);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 15%);
 }
 .pk-menu-item {
   display: flex;
@@ -285,10 +314,11 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
   overscroll-behavior: contain;
   color: var(--text, #252a32);
   font-family: var(--font, system-ui, sans-serif);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
   border: 1px solid var(--border, #d9dfe6);
   border-radius: calc(var(--pk-radius) + 4px);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--text, #252a32) 20%, transparent);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 15%);
   opacity: 0;
   transform: translateX(-4px);
   transition: opacity var(--pk-speed, 120ms) ease, transform var(--pk-speed, 120ms) ease;
@@ -328,11 +358,9 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-appearance[data-plugin="database"] .right-panel,
 .pk-appearance[data-plugin="database"] .side { border-radius: var(--appearance-panel-radius); }
 .pk-appearance[data-plugin="middleware"] .tree { width: var(--tree-w, var(--workbench-sidebar)); }
-.pk-appearance[data-plugin="middleware"] .app-body { gap: var(--workbench-gap); }
 .pk-appearance[data-plugin="middleware"] .tree,
 .pk-appearance[data-plugin="middleware"] .content { border-radius: var(--appearance-panel-radius); }
 .pk-appearance[data-plugin="ssh"] .app { --ssh-sidebar-width: var(--workbench-sidebar); }
-.pk-appearance[data-plugin="ssh"] .wb-session-context,
 .pk-appearance[data-plugin="ssh"] .wb-statusbar { min-height: var(--workbench-row); }
 .pk-appearance[data-plugin="remote-desktop"] .side { width: var(--side-w, var(--workbench-sidebar)); }
 .pk-appearance[data-plugin="remote-desktop"] .workspace,
@@ -346,29 +374,16 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-appearance[data-plugin="dsh"] .settings,
 .pk-appearance[data-plugin="dsh"] .sessions { gap: calc(var(--workbench-gap) * .66); }
 .pk-appearance[data-plugin="dsh"] .sessions { padding-block: calc(var(--workbench-gap) * .18) calc(var(--workbench-gap) * .8); }
-.pk-appearance[data-plugin="dsh"] .settings-nav { width: clamp(150px, 16vw, var(--workbench-sidebar)); }
 .pk-appearance[data-plugin="dsh"] .activity,
 .pk-appearance[data-plugin="dsh"] .composer { padding-inline: calc(var(--workbench-gap) * 1.1); }
-.pk-appearance[data-plugin="dsh"] .statusbar { min-height: var(--workbench-row); }
 .pk-appearance[data-plugin="database"] .side,
 .pk-appearance[data-plugin="database"] .right-panel,
 .pk-appearance[data-plugin="middleware"] .tree,
 .pk-appearance[data-plugin="remote-desktop"] .side,
 .pk-appearance[data-plugin="dsh"] .shellbar { border-width: var(--appearance-border-width); }
 
-/* Atmosphere stays behind interaction surfaces and never makes a plugin transparent. */
-.pk-appearance[data-layout-family="workbench"] { position: relative; isolation: isolate; }
-.pk-appearance[data-layout-family="workbench"]::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  opacity: var(--appearance-bg-intensity, .45);
-  background: none;
-}
-
-/* The default layout adds a quiet material over the shared geometry hooks. */
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="workbench"] { --workbench-gap: 16px; --workbench-sidebar: clamp(210px, 19vw, 300px); }
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="workbench"]::before { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent 38%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--ok) 8%, transparent), transparent 30%); }
-/* Quick keeps the single-task form inherited from each plugin; family grids are shell-only. */
-:root[data-mode="quick"] .pk-appearance[data-layout-family="workbench"]::before { opacity: 0; }
+/* 主题背景由宿主统一合成，根容器只负责定位和层叠。 */
+.pk-appearance[data-layout-family] { position: relative; isolation: isolate; }
 :root[data-mode="quick"] .pk-appearance[data-plugin="net-kit"] .nk-split { grid-template-columns: minmax(0, 1fr); }
 
 /* Editor/transform: keep the mutable document first; references move to the periphery. */
@@ -381,11 +396,9 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-appearance[data-plugin="json-tools"] .editors,
 .pk-appearance[data-plugin="regex"] .workbench { gap: var(--editor-gap); }
 .pk-appearance[data-plugin="codec"] .history { border-radius: var(--appearance-panel-radius); }
-.pk-appearance[data-plugin="json-tools"] .tree-panel,
 .pk-appearance[data-plugin="diff"] .pane,
 .pk-appearance[data-plugin="codec"] .pane { border-radius: var(--appearance-card-radius); }
-.pk-appearance[data-plugin="translate"] .workspace,
-.pk-appearance[data-plugin="markdown"] .workspace { gap: var(--editor-gap); }
+.pk-appearance[data-plugin="translate"] .workspace { gap: var(--editor-gap); }
 .pk-appearance[data-plugin="hash"] .page { gap: calc(var(--editor-gap) * .75); }
 
 /* Collection/manager: navigation remains stable while lists absorb density changes. */
@@ -395,13 +408,7 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
   --collection-row: calc(34px * var(--appearance-density));
 }
 .pk-appearance[data-plugin="anything"] .workspace,
-.pk-appearance[data-plugin="clipboard"] .workspace,
-.pk-appearance[data-plugin="todos"] .workspace,
-.pk-appearance[data-plugin="ccswitch"] .app { gap: var(--collection-gap); }
-@container (min-width: 741px) {
-  .pk-appearance[data-plugin="ccswitch"] .nav:not(.collapsed) { width: clamp(172px, 17vw, 264px); }
-}
-.pk-appearance[data-plugin="ccswitch"] .grid { border-radius: var(--appearance-panel-radius); }
+.pk-appearance[data-plugin="todos"] .workspace { gap: var(--collection-gap); }
 .pk-appearance[data-plugin="clipboard"] .history,
 .pk-appearance[data-plugin="todos"] .list-pane,
 .pk-appearance[data-plugin="anything"] .results-col { border-radius: var(--appearance-panel-radius); }
@@ -411,7 +418,6 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
 .pk-appearance[data-plugin="codex-pets"] .cp { gap: var(--collection-gap); }
 .pk-appearance[data-plugin="codex-pets"] .cp-grid { gap: var(--collection-gap); }
 .pk-appearance[data-plugin="sticky-notes"] .app { gap: var(--collection-gap); }
-.pk-appearance[data-plugin="sysguard"] .sg { gap: var(--collection-gap); }
 
 /* Instruments are task-first: controls and readouts share one calibrated rhythm. */
 .pk-appearance[data-layout-family="instrument"] {
@@ -435,26 +441,9 @@ dialog { color: var(--text); background: var(--surface); border: 1px solid var(-
   --flow-side: minmax(210px, 22vw);
 }
 .pk-appearance[data-plugin="batch-rename"] .rn-workbench,
-.pk-appearance[data-plugin="color-picker"] .color-layout,
 .pk-appearance[data-plugin="lan-share"] .layout { gap: var(--flow-gap); }
 .pk-appearance[data-plugin="batch-rename"] .panel,
-.pk-appearance[data-plugin="color-picker"] .work-panel,
 .pk-appearance[data-plugin="lan-share"] .stage { border-radius: var(--appearance-panel-radius); }
-
-/* Default family geometry; host tokens continue to flow through shared hooks. */
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="editor"] { --editor-gap: 16px; --editor-rail: minmax(205px, 22vw); }
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="collection"] { --collection-gap: 16px; --collection-nav: minmax(196px, 21vw); }
-@container (min-width: 561px) {
-  :root[data-appearance-layout="warm"] .pk-appearance[data-plugin="ccswitch"] .grid { grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr)); }
-}
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="instrument"] { --instrument-gap: 16px; --instrument-column: minmax(255px, 30vw); }
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family="flow"] { --flow-gap: 16px; --flow-side: minmax(230px, 25vw); }
-
-/* Atmosphere and structural accents for the remaining families. */
-.pk-appearance[data-layout-family]:not([data-layout-family="workbench"]) { position: relative; isolation: isolate; }
-.pk-appearance[data-layout-family]:not([data-layout-family="workbench"])::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--appearance-bg-intensity, .45); background: none; }
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family]:not([data-layout-family="workbench"])::before { background: linear-gradient(142deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 35%), radial-gradient(circle at 86% 8%, color-mix(in srgb, var(--ok) 8%, transparent), transparent 28%); }
-:root[data-mode="quick"] .pk-appearance[data-layout-family]:not([data-layout-family="workbench"])::before { opacity: 0; }
 
 /* Existing generic components adopt appearance controls without page rewrites. */
 .pk-btn, .pk-quickbar-input, .pk-palette-input, select:not(.pk-select-native) {
@@ -475,7 +464,7 @@ select:not(.pk-select-native) {
   padding: 4px 8px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: var(--pk-control-radius);
-  background: var(--surface, #fff);
+  background: var(--pk-glass-field);
   color: var(--text, #252a32);
 }
 .pk-select { position: relative; display: inline-flex; min-width: 0; }
@@ -486,14 +475,14 @@ select:not(.pk-select-native) {
   padding: 3px 10px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: var(--pk-control-radius);
-  background: var(--surface-2, #f0f2f5);
-  color: var(--text, #252a32);
+  background: var(--pk-glass-field);
+  color: var(--text);
   font-size: 12.5px; line-height: 1.4;
   transition: border-color var(--pk-speed, 0.15s) ease, background-color var(--pk-speed, 0.15s) ease, transform 0.1s ease;
 }
 .pk-select-trigger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent, #3579dd) 45%, var(--border, #d9dfe6)); }
 .pk-select-trigger:active:not(:disabled) { transform: scale(0.98); }
-.pk-select-trigger::after {
+.pk-select-trigger:not(.pk-select-rich)::after {
   content: ""; flex: none;
   width: 7px; height: 7px;
   border-right: 1.5px solid currentColor;
@@ -511,8 +500,9 @@ select:not(.pk-select-native) {
   overflow: auto; padding: 4px;
   border: 1px solid var(--border, #d9dfe6);
   border-radius: calc(var(--pk-radius, 8px) + 4px);
-  background: var(--surface, #fff);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+  background: var(--pk-glass-popover);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 15%);
 }
 .pk-select-menu.up { top: auto; bottom: calc(100% + 6px); }
 .pk-select-group {
@@ -534,51 +524,58 @@ select:not(.pk-select-native) {
 .pk-select-option.disabled { opacity: 0.4; cursor: default; }
 .pk-select-option.disabled.active { background: none; }
 
-/* —— 统一按钮层级：默认带边框；ghost 也有可见底色，不再裸文本 —— */
-.pk-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: var(--pk-control-size); padding: var(--pk-space-1) var(--pk-space-3);
-  border: 1px solid var(--border, #d9dfe6);
+/* 文字按钮由同一规则处理旧类名和组件变体，图标按钮只在悬停、选中时显示底色。 */
+.pk-btn, .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--pk-control-size);
+  padding: 3px var(--pk-space-3);
+  border: 1px solid transparent;
   border-radius: var(--pk-control-radius);
-  background: var(--surface, #fff);
+  background: var(--pk-action-bg);
   color: var(--text, #252a32);
-  font-size: 12.5px; line-height: 1.4;
-  transition: border-color var(--pk-speed, 0.15s) ease, background-color var(--pk-speed, 0.15s) ease, color var(--pk-speed, 0.15s) ease, transform 0.1s ease;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--pk-speed) ease, color var(--pk-speed) ease, transform .1s ease;
 }
-/* 次要小按钮：全插件统一到 24px 档。此前只有 pk-ui.css 定义，未引入该文件的插件
- * 会各自写高度（20~31px 混杂），同一排按钮对不齐。 */
-.pk-btn-sm, .btn.sm { min-height: var(--pk-control-size-sm); padding: 2px var(--pk-space-2); font-size: 12px; border-radius: var(--pk-control-radius); }
-/* `.btn` 是 pk-ui / 各插件业务 CSS 共用的旧类名；这里只补尺寸档位，视觉参数仍由
- * 各插件或 pk-ui 的 `.btn` 基础规则提供（无法层叠时业务 CSS 优先级更高，不会被压掉）。 */
-.btn { min-height: var(--pk-control-size); }
-.pk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent, #3579dd) 45%, var(--border, #d9dfe6)); }
-.pk-btn:active:not(:disabled) { transform: scale(0.97); }
-.pk-btn.primary {
+:is(.pk-btn, .btn):where(:hover:not(:disabled)) { background: var(--pk-action-hover); }
+:is(.pk-btn, .btn):active:not(:disabled) { transform: scale(.97); }
+:is(.pk-btn, .btn):disabled { opacity: .45; cursor: default; }
+.pk-btn-sm, .btn.sm { min-height: var(--pk-control-size-sm); padding: 2px var(--pk-space-2); font-size: 12px; }
+:is(.pk-btn, .btn).primary, .pk-btn-primary {
   background: var(--accent, #3579dd);
-  border-color: var(--accent, #3579dd);
   color: var(--accent-contrast, #fff);
+  font-weight: 600;
 }
-.pk-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, #3579dd) 86%, #fff); border-color: color-mix(in srgb, var(--accent, #3579dd) 86%, #fff); }
-.pk-btn.danger {
+:is(.pk-btn, .btn).primary:hover:not(:disabled), .pk-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #3579dd) 90%, var(--text, #252a32));
+}
+:is(.pk-btn, .btn).danger, .pk-btn-danger {
+  background: color-mix(in srgb, var(--danger, #b44c50) 9%, transparent);
   color: var(--danger, #b44c50);
-  border-color: color-mix(in srgb, var(--danger, #b44c50) 45%, var(--border, #d9dfe6));
 }
-.pk-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #b44c50) 8%, transparent); }
-.pk-btn.ghost {
-  background: color-mix(in srgb, var(--text, #252a32) 5%, transparent);
-  border-color: transparent;
-  color: var(--text-2, #747c88);
+:is(.pk-btn, .btn).danger:hover:not(:disabled), .pk-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger, #b44c50) 16%, transparent);
 }
-.pk-btn.ghost:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent, #3579dd) 45%, transparent);
-  background: color-mix(in srgb, var(--accent, #3579dd) 7%, transparent);
-  color: var(--text, #252a32);
+:is(.pk-btn, .btn):is([data-pressed='true'], [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--accent, #3579dd) 13%, transparent);
+  color: var(--accent, #3579dd);
+}
+@media (forced-colors: active) {
+  :is(.pk-btn, .btn):is([data-pressed='true'], [aria-pressed='true']) { border-color: Highlight; }
 }
 
 /* 纯图标按钮：只在有标准语义的动作用；主操作仍用带文字的 .pk-btn。
    尺寸用 inline/block-size 精确给定，并同时写死 min/max：插件业务 CSS 常给裸
    `button` 设 `min-height` 与横向 padding，那些规则在本文件之后加载，会把 24px 的
    `--sm` 档硬顶到 28px 并撑宽。写死下限插件就不必各自补 `button.pk-iconbtn` 覆盖。 */
+/* 按钮只给出默认边距，工具栏可用自动边距把设置等操作推到右侧。 */
+.pk-iconbtn { margin: 0; }
 .pk-iconbtn, .pk-btn.pk-iconbtn {
   --pk-button-size: var(--pk-control-size);
   --pk-glyph-size: var(--pk-icon-size);
@@ -587,7 +584,7 @@ select:not(.pk-select-native) {
   inline-size:var(--pk-button-size);block-size:var(--pk-button-size);
   min-inline-size:var(--pk-button-size);max-inline-size:var(--pk-button-size);
   min-block-size:var(--pk-button-size);max-block-size:var(--pk-button-size);
-  padding:0;margin:0;
+  padding:0;
   border:1px solid transparent;border-radius:var(--pk-control-radius);
   background:transparent;color:var(--text-2,#747c88);
   font:inherit;line-height:1;cursor:pointer;
@@ -640,12 +637,14 @@ select:not(.pk-select-native) {
 }
 @media (prefers-reduced-transparency: reduce) {
   .pk-select-menu { box-shadow: 0 0 0 1px var(--border, #d9dfe6); }
-  .pk-btn.ghost { background: var(--surface-2, #f0f2f5); }
+  :root {
+    --pk-action-bg: var(--surface-2, #f0f2f5);
+    --pk-action-hover: color-mix(in srgb, var(--text, #252a32) 12%, var(--surface, #fff));
+  }
 }
 
 /* Shared geometry operates on stable containers, never editor/terminal children. */
 :root[data-appearance-layout] {
-  --pk-radius: var(--appearance-control-radius);
   --pk-control-radius: var(--appearance-control-radius);
   --font-family: var(--font);
   --font-sans: var(--font);
@@ -669,38 +668,13 @@ select:not(.pk-select-native) {
   --flow-side: clamp(210px, calc(var(--appearance-sidebar-width) * var(--appearance-rail-factor)), 360px);
 }
 .pk-appearance [data-appearance-region] { min-width: 0; }
-:root[data-appearance-layout] .pk-appearance[data-layout-family]::before {
-  opacity: calc(var(--appearance-bg-intensity, .45) * var(--appearance-bg-wash, .35));
-  background-size: calc(32px * var(--appearance-bg-scale, 1)) calc(32px * var(--appearance-bg-scale, 1));
-  filter: sepia(calc(var(--appearance-bg-warmth, .5) * .35));
-}
-:root[data-appearance-layout="warm"] .pk-appearance[data-layout-family]::before { background-size: 100% 100%; }
-:root[data-appearance-layout] .pk-appearance[data-layout-family]::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  opacity: calc(var(--appearance-bg-grain, .12) * .18);
-  background: repeating-linear-gradient(var(--appearance-bg-direction, 0deg), var(--text) 0 .5px, transparent .5px 5px);
-}
-:root[data-appearance-effect="none"] .pk-appearance[data-layout-family]::before,
-:root[data-appearance-texture="blank"] .pk-appearance[data-layout-family]::after,
-:root[data-appearance-texture="none"] .pk-appearance[data-layout-family]::after,
-:root[data-mode="quick"] .pk-appearance[data-layout-family]::before,
-:root[data-mode="quick"] .pk-appearance[data-layout-family]::after { opacity: 0; }
-@keyframes pk-appearance-drift { from { background-position: 0 0; } to { background-position: 12px -12px; } }
-:root[data-appearance-continuous="true"][data-anim="medium"] .pk-appearance[data-layout-family]::before,
-:root[data-appearance-continuous="true"][data-anim="high"] .pk-appearance[data-layout-family]::before {
-  animation: pk-appearance-drift calc(32s / var(--appearance-bg-speed, 1)) ease-in-out infinite alternate;
-}
-:root[data-mode="quick"] .pk-appearance[data-layout-family]::before,
-:root[data-appearance-effect="none"] .pk-appearance[data-layout-family]::before { animation: none; }
-@media (prefers-reduced-motion: reduce) { .pk-appearance[data-layout-family]::before { animation: none !important; } }
-.pk-appearance :is(button:not(:where(.pk-fab-main, .pk-fab-extra, .pk-set-fab)), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, .pk-select-trigger) {
+.pk-appearance :is(button:not(:where(.pk-fab-main, .pk-fab-extra, .pk-set-fab, .pk-switch, .pk-checkbox)), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, .pk-select-trigger) {
   border-radius: var(--appearance-control-radius);
   border-width: var(--appearance-border-width);
 }
 .pk-appearance :is(.pk-btn, .pk-select-trigger, .pk-quickbar-input, .pk-palette-input) {
   border-width: var(--appearance-border-width);
 }
-.pk-appearance[data-plugin="sysguard"] .sg-desktop { padding-bottom: calc(var(--collection-gap) * .4); }
 .pk-appearance[data-plugin="unit-convert"] .uc { row-gap: var(--instrument-gap); }
 .pk-appearance[data-plugin="pomodoro"] .workspace { gap: var(--instrument-gap); }
 
@@ -708,11 +682,9 @@ select:not(.pk-select-native) {
    panels still take precedence through the existing --side-w/--tree-w contracts. */
 @media (min-width: 900px) {
   :root:not([data-mode="quick"]):not([data-launch-mode="quick"]) .pk-appearance[data-plugin="database"] .workspace,
-  :root:not([data-mode="quick"]):not([data-launch-mode="quick"]) .pk-appearance[data-plugin="middleware"] .app-body,
   :root:not([data-mode="quick"]):not([data-launch-mode="quick"]) .pk-appearance[data-plugin="remote-desktop"] .workspace,
   :root:not([data-mode="quick"]):not([data-launch-mode="quick"]) .pk-appearance[data-plugin="ssh"] .app,
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="dsh"] .settings,
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="sysguard"] .sg,
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="unit-convert"] .uc { padding: var(--appearance-inset); }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="hash"] .page { padding-inline: calc(var(--appearance-gap) + var(--appearance-inset)); }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="codex-pets"] .cp-grid { padding-inline: var(--appearance-inset); }
@@ -723,16 +695,11 @@ select:not(.pk-select-native) {
     grid-template-columns: minmax(0, var(--appearance-primary-track)) minmax(0, var(--appearance-secondary-track));
   }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="translate"] .workspace { grid-template-columns: minmax(0, 1fr) var(--editor-rail); }
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="markdown"] .workspace { grid-template-columns: clamp(220px, calc(var(--appearance-sidebar-width) * var(--appearance-rail-factor)), 320px) minmax(0, 1fr); }
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="anything"] .workspace,
-  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="clipboard"] .workspace {
+  :root:not([data-mode="quick"]) .pk-appearance[data-plugin="anything"] .workspace {
     grid-template-columns: minmax(280px, var(--appearance-primary-track)) minmax(0, var(--appearance-secondary-track));
   }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="todos"] .workspace:not(.sidebar-collapsed) { grid-template-columns: var(--collection-nav) minmax(0, 1fr) minmax(230px, .65fr); }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="sticky-notes"] .app:not(.grid-layout):not(.sidebar-collapsed) { grid-template-columns: var(--collection-nav) minmax(0, 1fr); }
-  @container (min-width: 741px) {
-    :root:not([data-mode="quick"]) .pk-appearance[data-plugin="ccswitch"] .nav:not(.collapsed) { width: var(--collection-nav); }
-  }
   :root:not([data-mode="quick"]) .pk-appearance[data-plugin="codex-pets"] .cp-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(190px, calc(var(--appearance-sidebar-width) * var(--appearance-rail-factor)), 310px)), 1fr));
   }
@@ -747,9 +714,6 @@ select:not(.pk-select-native) {
     :root:not([data-mode="quick"]) .pk-appearance[data-plugin="batch-rename"] .rn-workbench {
       grid-template-columns: minmax(300px, var(--appearance-primary-track)) minmax(360px, var(--appearance-secondary-track));
     }
-  }
-  @container colorpick (min-width: 761px) {
-    :root:not([data-mode="quick"]) .pk-appearance[data-plugin="color-picker"] .color-layout { grid-template-columns: var(--flow-side) minmax(0, 1fr); }
   }
   @container (min-width: 721px) {
     :root:not([data-mode="quick"]) .pk-appearance[data-plugin="lan-share"] .layout { grid-template-columns: minmax(0, 1fr) var(--flow-side); }

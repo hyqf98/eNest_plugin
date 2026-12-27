@@ -43,42 +43,6 @@ export interface AppState {
 
 export type NavId = 'pc' | 'console' | 'software' | 'trainer' | 'mod' | 'pansou' | 'my' | 'downloads' | 'settings'
 
-/** 一级导航的三个页面：发现（浏览内容）、我的游戏、下载管理 */
-export type PageId = 'discover' | 'my' | 'downloads'
-
-/**
- * 栏目分两族：
- * - 内容栏目（"发现"下的子类）：PC 游戏、主机游戏、PC 软件、修改器、MOD、网盘搜索；
- * - 页面：我的游戏、下载管理。
- * 设置不是导航项，是页头右侧的入口。
- */
-export const DISCOVER_ITEMS: ReadonlyArray<{ id: NavId; label: string }> = [
-  { id: 'pc', label: 'PC 游戏' },
-  { id: 'console', label: '主机游戏' },
-  { id: 'software', label: 'PC 软件' },
-  { id: 'trainer', label: '修改器' },
-  { id: 'mod', label: 'MOD' },
-  { id: 'pansou', label: '网盘搜索' },
-]
-
-export const PAGES: ReadonlyArray<{ id: PageId; label: string }> = [
-  { id: 'discover', label: '发现' },
-  { id: 'my', label: '我的游戏' },
-  { id: 'downloads', label: '下载管理' },
-]
-
-/** 当前栏目所属的一级页面；设置不属于任何页面（它是页头右侧的独立入口），返回 null */
-export function pageOf(nav: NavId): PageId | null {
-  if (nav === 'my' || nav === 'downloads') return nav
-  if (nav === 'settings') return null
-  return 'discover'
-}
-
-/** 切换一级页面时进入哪个栏目：发现回到 PC 游戏（最常用），其余就是页面本身 */
-export function navOfPage(page: PageId): NavId {
-  return page === 'discover' ? 'pc' : page
-}
-
 const Context = createContext<AppState | null>(null)
 
 export function useApp(): AppState {
@@ -205,7 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // 设置入口：从壳的设置页点"打开游戏盒子设置"进来时切到设置栏目。
         const hostApi = window.enest || window.zapi
         if (hostApi?.getEnterCode?.() === 'settings') setNav('settings')
-        offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') setNav('settings') }) ?? (() => undefined))
+        offs.push(hostApi?.onEnter?.(event => { if (event.code === 'settings') { setDetailId(''); setNav('settings') } }) ?? (() => undefined))
         setReady(true)
       } catch (error) {
         if (!disposed) setBootError(error instanceof Error ? error.message : String(error))
@@ -235,7 +199,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setNav: (next: NavId) => {
       setDetailId('')
       setNav(next)
-      if (pageOf(next) === 'discover') setLastDiscover(next)
+      if (next !== 'my' && next !== 'downloads' && next !== 'settings') setLastDiscover(next)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [ready, bootError, canInstall, settings, tasks, taskList, activeCount, entries, auth, notify, updateSettings, refreshTasks, refreshEntries, refreshAuth, detailId, nav, lastDiscover])

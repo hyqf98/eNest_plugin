@@ -117,20 +117,20 @@ export function FavoritesPage({ showToast, syncFavorites, navigation, tileWidth 
   return createElement('div', { className: 'mm-page' },
     createElement('div', { className: 'mm-top' },
       createElement('div', { className: 'mm-fav-tools' },
-        createElement('button', { type: 'button', className: 'mm-btn', onClick: handlePick }, '导入图片'),
-        selectMode
-          ? createElement('button', { type: 'button', className: 'mm-btn', onClick: () => { setSelectMode(false); setSelected(new Set()) } }, '取消')
-          : createElement('button', { type: 'button', className: 'mm-btn', onClick: () => setSelectMode(true) }, '管理'),
+        createElement('button', { type: 'button', className: 'pk-btn pk-btn-primary', onClick: handlePick }, '导入图片'),
+        entries?.length > 0 && (selectMode
+          ? createElement('button', { type: 'button', className: 'pk-btn', onClick: () => { setSelectMode(false); setSelected(new Set()) } }, '取消')
+          : createElement('button', { type: 'button', className: 'pk-btn', onClick: () => setSelectMode(true) }, '管理')),
         selectMode && selected.size > 0 && createElement('button', {
-          type: 'button', className: 'mm-btn mm-btn-danger', onClick: () => handleRemove([...selected]),
+          type: 'button', className: 'pk-btn pk-btn-danger', onClick: () => handleRemove([...selected]),
         }, `删除 ${selected.size} 项`),
         entries?.length > 0 && !selectMode && createElement('button', {
-          type: 'button', className: 'mm-btn mm-btn-ghost',
+          type: 'button', className: 'pk-btn pk-btn-danger',
           onClick: async () => { await clearFavorites(); reload(); showToast('已清空收藏') },
         }, '清空'),
       ),
-      createElement('input', {
-        className: 'mm-search-input mm-fav-search', type: 'text', placeholder: '筛选收藏',
+      entries?.length > 0 && createElement('input', {
+        className: 'mm-search-input mm-fav-search', type: 'text', placeholder: '筛选收藏', 'aria-label': '筛选收藏',
         value: search, onChange: e => setSearch(e.target.value),
       }),
       navigation,
@@ -186,7 +186,7 @@ export function FavoritesPage({ showToast, syncFavorites, navigation, tileWidth 
         )),
       ),
       filtered && filtered.length > visibleCount.current && createElement('button', {
-        type: 'button', className: 'mm-loadmore', onClick: () => { visibleCount.current += 60; setEntries(prev => [...prev]) },
+        type: 'button', className: 'pk-btn mm-loadmore', onClick: () => { visibleCount.current += 60; setEntries(prev => [...prev]) },
       }, '加载更多'),
     ),
     zoom && createElement(Lightbox, {

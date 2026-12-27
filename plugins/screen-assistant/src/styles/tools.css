@@ -3,7 +3,7 @@
 .sa-tools[data-empty="true"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .sa-tools-queue {
   grid-column: 1 / -1; min-width: 0; overflow: auto hidden; padding: 6px var(--sa-gutter); border-bottom: 1px solid var(--sa-line);
-  display: flex; gap: 6px; background: var(--sa-card);
+  display: flex; gap: 6px; background: var(--pk-glass-panel);
 }
 .sa-queue-item {
   position: relative; width: 54px; height: 42px; flex: none; border-radius: 8px; overflow: hidden;
@@ -32,10 +32,10 @@
   pointer-events: none;
 }
 .sa-tools-drop {
-  width: min(520px, 100%); min-height: min(220px, 100%); max-height: 100%; overflow: auto;
-  border: 1px dashed var(--sa-line); border-radius: var(--sa-radius);
+  width: 100%; height: 100%; overflow: auto;
+  border: 1px dashed transparent; border-radius: var(--sa-radius);
   display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--pk-space-3);
-  color: var(--sa-text-2); font-size: 13px; background: color-mix(in oklab, var(--sa-card) 55%, transparent);
+  color: var(--sa-text-2); font-size: 13px;
   text-align: center; padding: var(--pk-space-4);
 }
 .sa-tools-drop > .sa-icon { width: var(--pk-control-size-lg); height: var(--pk-control-size-lg); color: var(--sa-text-3); }
@@ -46,7 +46,7 @@
 .sa-tools-panel {
   min-height: 0; overflow: auto; border-left: 1px solid var(--sa-line);
   padding: 12px; display: flex; flex-direction: column; gap: 11px;
-  background: color-mix(in oklab, var(--sa-card) 45%, transparent);
+  background: var(--pk-glass-panel);
 }
 .sa-tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--pk-space-1); }
 @media (360px <= width <= 560px), (min-width: 1360px) {
@@ -65,15 +65,15 @@
 .sa-field output { font-variant-numeric: tabular-nums; color: var(--sa-text-3); }
 .sa-field input[type="text"], .sa-field input[type="number"], .sa-field select {
   height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--sa-line);
-  background: var(--sa-card); color: var(--text); font-size: 12px; width: 100%;
+  background: var(--pk-glass-field); color: var(--text); font-size: 12px; width: 100%;
 }
-.sa-field input[type="range"] { width: 100%; accent-color: var(--sa-accent); }
+.sa-field input[type="range"] { width: 100%; accent-color: var(--sa-accent); background: var(--pk-glass-field); }
 .sa-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-1); }
 .sa-inline-actions .pk-btn { flex: 1; min-width: 64px; }
 .sa-presets { display: flex; flex-wrap: wrap; gap: var(--pk-space-1); }
 .sa-presets button {
   height: var(--pk-control-size-sm); padding: 0 var(--pk-space-2); border-radius: var(--pk-control-radius); border: 1px solid var(--sa-line);
-  background: var(--sa-card); color: var(--sa-text-2); font-size: 11px; cursor: pointer;
+  background: var(--pk-glass-inset); color: var(--sa-text-2); font-size: 11px; cursor: pointer;
 }
 .sa-presets button:hover { border-color: var(--sa-accent); color: var(--sa-accent); }
 .sa-wm-grid { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; width: max-content; }
@@ -92,7 +92,7 @@
 .sa-exif dd { margin: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .sa-result {
   display: flex; flex-direction: column; gap: 7px; padding: 8px;
-  border: 1px solid var(--sa-line); border-radius: 9px; background: var(--sa-card);
+  border: 1px solid var(--sa-line); border-radius: 9px; background: var(--pk-glass-panel);
 }
 .sa-result img { width: 100%; max-height: 120px; object-fit: contain; background: var(--sa-soft); border-radius: 5px; }
 .sa-result .meta { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: var(--sa-text-3); }
@@ -108,7 +108,7 @@
 .sa-gif-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
 .sa-gif-range input {
   height: 30px; min-width: 0; width: 100%; padding: 0 8px; border-radius: 7px; border: 1px solid var(--sa-line);
-  background: var(--sa-card); color: var(--text); font-size: 12px;
+  background: var(--pk-glass-field); color: var(--text); font-size: 12px;
 }
 .sa-queue-video { width: 100%; height: 100%; display: grid; place-items: center; color: var(--sa-text-3); }
 .sa-queue-video .sa-icon { width: var(--pk-icon-size); height: var(--pk-icon-size); }

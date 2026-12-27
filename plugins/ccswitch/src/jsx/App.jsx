@@ -36,12 +36,11 @@ const PREFS_KEY = 'ccswitch.prefs.v1'
 const PREFS_DEFAULTS = { defaultApp: 'claude-code', diffConfirm: true }
 /* 每个应用下面拆分的功能页；预设入口并入新增抽屉 */
 const APP_PAGES = [
-  ['providers', 'library', '供应商'],
-  ['mcp', 'tools', 'MCP'],
-  ['sessions', 'terminal', '会话'],
-  ['usage', 'grid', '用量'],
+  { id: 'providers', glyph: 'library', label: '供应商' },
+  { id: 'mcp', glyph: 'tools', label: 'MCP' },
+  { id: 'sessions', glyph: 'terminal', label: '会话' },
+  { id: 'usage', glyph: 'grid', label: '用量' },
 ]
-const COMPACT_PAGES = APP_PAGES.map(([id, , label]) => ({ id, label }))
 const COMPACT_NAV_QUERY = '(max-width: 740px)'
 
 function host(hostname) {
@@ -101,7 +100,7 @@ const tagFilters = new Map() // app → tag
 
 function EmptyState({ title, hint, role, children }) {
   return (
-    <div className="pk-empty-state glass-empty-card" role={role}>
+    <div className="pk-empty-state" role={role}>
       <strong className="pk-empty-title">{title}</strong>
       {hint && <p className="pk-empty-hint">{hint}</p>}
       {children}
@@ -120,8 +119,6 @@ export function App() {
   const [page, setPage] = useState('providers')
   const [quick, setQuick] = useState(() => document.documentElement.dataset.mode === 'quick')
   const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_NAV_QUERY).matches)
-  const [providersTitle, setProvidersTitle] = useState('供应商')
-  const [providersSub, setProvidersSub] = useState('')
   const [tagChips, setTagChips] = useState([])
   const [providerCards, setProviderCards] = useState(null) // null = 加载中
   const [searchKw, setSearchKw] = useState('')
@@ -130,7 +127,7 @@ export function App() {
   const [sessionSearch, setSessionSearch] = useState('')
   const [sessionSelection, setSessionSelection] = useState(() => new Set())
   const [deletingSessions, setDeletingSessions] = useState(false)
-  const [usageView, setUsageView] = useState({ loading: false, sub: 'token / 请求 / 按日趋势 / 热力图', data: null, error: null })
+  const [usageView, setUsageView] = useState({ loading: false, sub: '', data: null, error: null })
   const [settings, setSettings] = useState({ ...PREFS_DEFAULTS })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toasts, setToasts] = useState([])
@@ -261,10 +258,6 @@ export function App() {
   /* ================ 供应商页 ================ */
   const refreshCurrentApp = useCallback(async () => {
     renderNavApps()
-    const appName = APP_MAP[state.currentApp]?.name || state.currentApp
-    setProvidersTitle(appName + ' · 供应商')
-    const mode = APP_MAP[state.currentApp]?.mode
-    setProvidersSub(mode === 'additive' ? '共存式：点击卡片添加 / 切换' : '切换式：点击卡片启用')
     await renderProviders()
   }, [renderNavApps]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -307,11 +300,15 @@ export function App() {
     for (const [tag, n] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
       chips.push({ label: tag + ' ' + n, on: activeTag === tag, tag })
     }
-    setTagChips(chips)
+    setTagChips(chips.length > 1 ? chips : [])
     const kw = (state._kw || '').trim().toLowerCase()
     const matchesKw = (p) => !kw || (p.name + ' ' + p.baseUrl + ' ' + p.model + ' ' + tagsOf(p).join(' ')).toLowerCase().includes(kw)
     const shownLive = liveCards.filter((p) => !activeTag && matchesKw(p))
-    const filtered = all.filter((p) => (!activeTag || tagsOf(p).includes(activeTag)) && matchesKw(p))
+    const filtered = all.filter((p) => {
+      const tags = tagsOf(p)
+      const matchesTag = !activeTag || tags.includes(activeTag) || (activeTag === '未分组' && !tags.length)
+      return matchesTag && matchesKw(p)
+    })
     if (filtered.length === 0 && shownLive.length === 0) {
       setProviderCards({ kind: 'empty', text: '没有匹配的供应商' })
       return
@@ -987,7 +984,7 @@ export function App() {
   /* ================ 用量页 ================ */
   const loadUsagePage = useCallback(async () => {
     const app = state.currentApp
-    setUsageView({ loading: true, sub: 'token / 请求 / 按日趋势 / 热力图', data: null, error: null })
+    setUsageView({ loading: true, sub: '', data: null, error: null })
     try {
       const data = await aggregateUsage(app, {
         onProgress: (done, total) => setUsageView((v) => ({ ...v, sub: `解析中 ${done}/${total} …` })),
@@ -1215,9 +1212,11 @@ export function App() {
       ...(sessionDetail ? [{ key: 'export', label: '导出 Markdown', onSelect: exportSessionMd }] : []),
     ],
   }
-  const compactPrimary = {
-    providers: { label: '新建供应商', text: '新建', onClick: () => openProviderModal(null) },
-    mcp: { label: '新建 MCP', text: '新建', onClick: () => openMcpModal(null) },
+  const actions = pageActions[page] ?? []
+  const pageLabel = APP_PAGES.find(item => item.id === page)?.label ?? '供应商'
+  const pagePrimary = {
+    providers: { id: 'btn-new-provider', label: '新建供应商', text: '新建', onClick: () => openProviderModal(null) },
+    mcp: { id: 'btn-mcp-new', label: '新建 MCP', text: '新建', onClick: () => openMcpModal(null) },
   }[page]
 
   const renderProviderGrid = () => {
@@ -1227,13 +1226,13 @@ export function App() {
         <EmptyState title={providerCards.text} hint={providerCards.hint}>
           {!providerCards.actions && state.installed.size > 0 && <div className="empty-actions">
             {navApps.filter(app => app.installed).map(app => (
-              <button key={app.id} type="button" className="pk-btn pk-btn-ghost" onClick={() => onNavApp(app)}>查看 {app.name}</button>
+              <button key={app.id} type="button" className="pk-btn" onClick={() => onNavApp(app)}>查看 {app.name}</button>
             ))}
           </div>}
           {providerCards.actions && (
             <div className="empty-actions">
               <button className="pk-btn pk-btn-primary" onClick={openPresetLib}>打开预设库</button>
-              <button className="pk-btn pk-btn-ghost" onClick={() => openProviderModal(null)}>新建供应商</button>
+              <button className="pk-btn" onClick={() => openProviderModal(null)}>新建供应商</button>
             </div>
           )}
         </EmptyState>
@@ -1241,15 +1240,16 @@ export function App() {
     }
     if (providerCards.kind === 'empty') return (
       <EmptyState title={providerCards.text}>
-        <button className="pk-btn pk-btn-ghost" type="button" onClick={clearProviderFilters}>清除筛选</button>
+        <button className="pk-btn" type="button" onClick={clearProviderFilters}>清除筛选</button>
       </EmptyState>
     )
     return (
       <div className="grid">
-        {providerCards.cards.map(({ p, isCurrent }) => (
+        {providerCards.cards.map(({ p, isCurrent, mode }) => (
           <div
             key={p.id}
             className={'card provider-card' + (isCurrent ? ' current' : '') + (p.live ? ' is-live' : '')}
+            title={p.live || isCurrent ? undefined : mode === 'additive' ? '点击供应商可添加或切换' : '点击供应商即可启用'}
             draggable={!p.live}
             data-id={p.id}
             tabIndex={0}
@@ -1353,7 +1353,7 @@ export function App() {
     if (mcpRows.kind === 'error') {
       return (
         <EmptyState title={mcpRows.text} hint={mcpRows.hint} role="alert">
-          <button className="pk-btn pk-btn-ghost" type="button" onClick={() => void renderMcp()}>重试</button>
+          <button className="pk-btn" type="button" onClick={() => void renderMcp()}>重试</button>
         </EmptyState>
       )
     }
@@ -1417,7 +1417,7 @@ export function App() {
     }
     if (!sessionsView.list?.length) return sessionsView.total && sessionSearch.trim() ? (
       <EmptyState title="没有匹配的会话">
-        <button className="pk-btn pk-btn-ghost" type="button" onClick={() => changeSessionSearch('')}>清除筛选</button>
+        <button className="pk-btn" type="button" onClick={() => changeSessionSearch('')}>清除筛选</button>
       </EmptyState>
     ) : <EmptyState title="暂无会话" hint="当前应用没有可读取的会话记录。" />
     const list = sessionsView.list
@@ -1525,12 +1525,13 @@ export function App() {
 
   const renderUsageBody = () => {
     if (usageView.error) return <EmptyState title="无法读取用量" hint={usageView.error} role="alert" />
-    if (usageView.loading) return <EmptyState title="正在统计用量…" role="status" />
+    if (usageView.loading) return <EmptyState title="正在统计用量…" hint={usageView.sub} role="status" />
     if (!usageView.data?.records) return <EmptyState title="暂无用量记录" hint="当前应用没有可统计的请求记录。" />
     const data = usageView.data
     const maxM = Math.max(1, ...data.models.map((m) => m.tokens))
     return (
       <>
+        {!compact && <div className="page-sub" id="usage-sub">{usageView.sub}</div>}
         <div className="usage-cards">
           {[['总 Token', fmtTokens(data.totals.input + data.totals.output + data.totals.cacheRead)], ['输入', fmtTokens(data.totals.input)], ['输出', fmtTokens(data.totals.output)], ['缓存读', fmtTokens(data.totals.cacheRead)], ['请求数', fmtTokens(data.totals.requests)]].map(([lbl, num]) => (
             <div className="usage-card" key={lbl}>
@@ -1584,34 +1585,30 @@ export function App() {
           }}
         />
         <div className="cc-pages">
-          {APP_PAGES.map(([key, glyph, label]) => <button key={key} type="button" aria-current={page === key ? 'page' : undefined}
-            data-page={key} onClick={() => navigate(key)}>
+          {APP_PAGES.map(({ id, glyph, label }) => <button key={id} type="button" aria-current={page === id ? 'page' : undefined}
+            data-page={id} onClick={() => navigate(id)}>
             <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon(glyph, 16) }} />{label}
           </button>)}
         </div>
-        <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+        <div className="cc-nav-actions">
+          {actions.length > 0 && <MoreMenu key={page} ariaLabel={page === 'mcp' ? 'MCP 页更多操作' : pageLabel + '页更多操作'} items={actions} />}
+          {pagePrimary && (
+            <button type="button" className="pk-btn pk-btn-primary" id={pagePrimary.id} aria-label={pagePrimary.label} onClick={pagePrimary.onClick}>
+              <span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />{pagePrimary.text}
+            </button>
+          )}
+          <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
+        </div>
       </nav>}
-      <main className="main">
-        {compact && <CompactNavigation appName={APP_MAP[state.currentApp]?.name ?? state.currentApp} page={page} pages={COMPACT_PAGES}
-          apps={navApps} appsReady={appsReady} actions={pageActions[page] ?? []} primary={compactPrimary} onApp={onNavApp}
+      <main className="main" aria-label={pageLabel}>
+        {compact && <CompactNavigation appName={APP_MAP[state.currentApp]?.name ?? state.currentApp} page={page} pageLabel={pageLabel} pages={APP_PAGES}
+          apps={navApps} appsReady={appsReady} actions={actions} primary={pagePrimary} onApp={onNavApp}
           onPage={navigate} onSettings={() => setSettingsOpen(true)} />}
         {/* 供应商页 */}
         <section className="page" id="page-providers" hidden={page !== 'providers'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title" id="providers-title">{providersTitle}</div>
-              <div className="page-sub" id="providers-sub">{providersSub}</div>
-            </div>
-            <div className="spacer"></div>
-            <MoreMenu
-              ariaLabel="供应商页更多操作"
-              items={pageActions.providers}
-            />
-            <button className="pk-btn pk-btn-primary" id="btn-new-provider" onClick={() => openProviderModal(null)}><span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />新建</button>
-          </header>
-          <div className="toolbar" hidden={quick && !tagChips.length}>
+          <div className="toolbar" hidden={!providerCards || providerCards.kind === 'guide' || (quick && !tagChips.length)}>
             <input id="provider-search" className="shell-only" type="search" placeholder="搜索名称 / 端点 / 模型" aria-label="搜索供应商" value={searchKw} onChange={(event) => changeProviderSearch(event.target.value)} />
-            <div className="chips" id="provider-tags" aria-label="按标签过滤">
+            <div className="chips" id="provider-tags" aria-label="按标签过滤" hidden={!tagChips.length}>
               {tagChips.map((c) => (
                 <button key={c.label} className={'chip' + (c.on ? ' active' : '')} type="button"
                   onClick={() => {
@@ -1627,57 +1624,28 @@ export function App() {
 
         {/* MCP 页 */}
         <section className="page" id="page-mcp" hidden={page !== 'mcp'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title" id="mcp-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · MCP'}</div>
-              <div className="page-sub" id="mcp-sub">读取并写入该应用自己的 MCP 配置</div>
-            </div>
-            <div className="spacer"></div>
-            <MoreMenu
-              ariaLabel="MCP 页更多操作"
-              items={pageActions.mcp}
-            />
-            <button className="pk-btn pk-btn-primary" id="btn-mcp-new" onClick={() => openMcpModal(null)}><span className="btn-glyph" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('plus', 14) }} />新建</button>
-          </header>
           <div className="content" id="mcp-body">{renderMcpBody()}</div>
         </section>
 
         {/* 会话页 */}
         <section className="page" id="page-sessions" hidden={page !== 'sessions'}>
-          <header className="page-head" hidden={compact && !sessionDetail}>
+          <header className="page-head" hidden={!sessionDetail && (compact || !sessionsView.total)}>
             <button className="pk-iconbtn" id="btn-session-back"
-              hidden={sessionsView.mode !== 'detail'}
+              hidden={!sessionDetail}
               aria-label="返回" title="返回"
               onClick={() => { state.sessionDetail = null; setSessionsView((v) => ({ ...v, mode: 'list' })); renderSessionList() }}
               dangerouslySetInnerHTML={{ __html: pkIcon('back') }}
             />
-            <div className="page-titles">
-              <div className="page-title" id="sessions-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · 会话'}</div>
-              <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
-            </div>
+            <div className="page-sub" id="sessions-sub">{sessionsView.sub}</div>
             <div className="spacer"></div>
-            {!compact && <input id="session-search" className="shell-only" type="search" placeholder="搜索会话" aria-label="搜索会话"
+            {!compact && (sessionDetail || sessionsView.total > 0) && <input id="session-search" className="shell-only" type="search" placeholder="搜索会话" aria-label="搜索会话"
               value={sessionSearch} onChange={(event) => changeSessionSearch(event.target.value)} />}
-            {!compact && (quick || sessionDetail) && (
-              <MoreMenu
-                ariaLabel="会话页更多操作"
-                items={pageActions.sessions}
-              />
-            )}
           </header>
           <div className="content" id="sessions-body">{renderSessionsBody()}</div>
         </section>
 
         {/* 用量页 */}
         <section className="page" id="page-usage" hidden={page !== 'usage'}>
-          <header className="page-head" hidden={compact}>
-            <div className="page-titles">
-              <div className="page-title" id="usage-title">{(APP_MAP[state.currentApp]?.name || state.currentApp) + ' · 用量'}</div>
-              <div className="page-sub" id="usage-sub">{usageView.sub}</div>
-            </div>
-            <div className="spacer"></div>
-            <div className="chips" id="usage-range"></div>
-          </header>
           <div className="content usage" id="usage-body">{renderUsageBody()}</div>
         </section>
       </main>
@@ -1709,7 +1677,7 @@ export function App() {
             <label className="field"><span>API Key</span>
               <div className="key-row">
                 <input id="pf-apikey" type={pf.keyType} className="mono" placeholder="sk-…（存入保险库，不落配置导出）" value={pf.apikey} onInput={(e) => setPf((f) => ({ ...f, apikey: e.target.value }))} />
-                <button className="pk-btn pk-btn-sm pk-btn-ghost" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>{pf.keyType === 'password' ? '显示' : '隐藏'}</button>
+                <button className="pk-btn pk-btn-sm" id="pf-key-view" type="button" onClick={() => setPf((f) => ({ ...f, keyType: f.keyType === 'password' ? 'text' : 'password' }))}>{pf.keyType === 'password' ? '显示' : '隐藏'}</button>
               </div>
               <div className="field-hint" id="pf-key-hint">{pf.keyHint}</div>
             </label>
@@ -1767,7 +1735,7 @@ export function App() {
                     </div>
                   )}
                 </div>
-                <button className="pk-btn pk-btn-sm pk-btn-ghost" id="btn-model-fetch" type="button" disabled={pf.modelFetching} onClick={fetchProviderModels}>
+                <button className="pk-btn pk-btn-sm" id="btn-model-fetch" type="button" disabled={pf.modelFetching} onClick={fetchProviderModels}>
                   {pf.modelFetching ? '拉取中…' : '拉取模型'}
                 </button>
               </div>
@@ -1790,14 +1758,14 @@ export function App() {
               ))}
             </div></div>
             <div className="field-actions">
-              <button className="pk-btn pk-btn-sm pk-btn-ghost" id="btn-provider-test" type="button" onClick={testFromDrawer}>测试</button>
+              <button className="pk-btn pk-btn-sm" id="btn-provider-test" type="button" onClick={testFromDrawer}>测试</button>
               <span className="field-hint" id="pf-test-result" aria-live="polite">{pf.testResult}</span>
             </div>
           </div>
           <footer className="drawer-foot">
             <div className="field-hint" id="pf-form-hint">{pf.formHint}</div>
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" data-drawer-close onClick={closeDrawer}>取消</button>
+            <button className="pk-btn" data-drawer-close onClick={closeDrawer}>取消</button>
             <button className="pk-btn pk-btn-primary" id="btn-provider-save" onClick={saveProviderModal}>保存</button>
           </footer>
         </div>
@@ -1839,7 +1807,7 @@ export function App() {
                   <div className="url mono">{preset.model || ''}</div>
                   <div className="card-actions">
                     <button className="pk-btn pk-btn-sm pk-btn-primary" onClick={() => void onPresetInstantiate(preset)}>实例化</button>
-                    <button className="pk-btn pk-btn-sm pk-btn-ghost" onClick={() => { setModalPresets((m) => ({ ...m, open: false })); openProviderModal(null, instantiate(preset)) }}>编辑后添加</button>
+                    <button className="pk-btn pk-btn-sm" onClick={() => { setModalPresets((m) => ({ ...m, open: false })); openProviderModal(null, instantiate(preset)) }}>编辑后添加</button>
                   </div>
                 </div>
               ))}
@@ -1847,7 +1815,7 @@ export function App() {
           </div>
           <div className="modal-foot">
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}>关闭</button>
+            <button className="pk-btn" data-close="modal-presets" onClick={() => setModalPresets((m) => ({ ...m, open: false }))}>关闭</button>
           </div>
         </div>
       </div>
@@ -1888,7 +1856,7 @@ export function App() {
           </div>
           <div className="modal-foot">
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}>取消</button>
+            <button className="pk-btn" data-close="modal-mcp" onClick={() => setModalMcp((m) => ({ ...m, open: false }))}>取消</button>
             <button className="pk-btn pk-btn-primary" id="btn-mcp-save" onClick={saveMcpModal}>保存到当前应用</button>
           </div>
         </div>
@@ -1932,7 +1900,7 @@ export function App() {
           </div>
           <div className="modal-foot">
             <div className="spacer"></div>
-            <button className="pk-btn pk-btn-ghost" data-close="modal-confirm" onClick={() => settleConfirm(false)}>取消</button>
+            <button className="pk-btn" data-close="modal-confirm" onClick={() => settleConfirm(false)}>取消</button>
             <button
               className={'pk-btn ' + (modalConfirm?.danger ? 'pk-btn-danger' : 'pk-btn-primary')}
               id="btn-confirm-ok"
@@ -1973,7 +1941,7 @@ export function App() {
             </div>
             <div className="modal-foot">
               <div className="spacer"></div>
-              <button className="pk-btn pk-btn-ghost" onClick={() => setPromptModal(null)}>取消</button>
+              <button className="pk-btn" onClick={() => setPromptModal(null)}>取消</button>
               <button className="pk-btn pk-btn-primary" onClick={() => promptModal.onSubmit(promptModal.value, () => setPromptModal(null), promptModal.merge)}>{promptModal.okText}</button>
             </div>
           </div>

@@ -149,7 +149,7 @@ export function SettingsRuntime({ state, controller, navigate, initialForm = 'la
             </div>
             <div className="dsh-settings-actions">
               <Button disabled={blocked} onClick={() => navigate('versions')}>切换内核</Button>
-              <Button variant="ghost" disabled={blocked} onClick={() => void refresh()} aria-label="刷新状态" title="刷新状态"><span className="dsh-settings-icon"><IconRestart /></span></Button>
+              <Button className="pk-iconbtn" disabled={blocked} onClick={() => void refresh()} aria-label="刷新状态" title="刷新状态"><span className="dsh-settings-icon"><IconRestart /></span></Button>
             </div>
           </div>
           <Process kind="web" {...serviceProps} />

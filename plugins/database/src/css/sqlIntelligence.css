@@ -113,9 +113,10 @@ body:has(.app) .monaco-editor .suggest-widget .monaco-highlighted-label .highlig
 body:has(.app) .monaco-editor :is(.suggest-details, .parameter-hints-widget) {
   border-color: var(--wb-line);
   border-radius: 9px;
-  background: var(--wb-panel);
+  background: var(--db-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
   color: var(--text);
-  box-shadow: var(--wb-shadow);
+  box-shadow: var(--pk-glass-shadow);
 }
 body:has(.app) .monaco-editor .parameter-hints-widget .parameter.active,
 body:has(.app) .monaco-editor .suggest-widget .highlight,

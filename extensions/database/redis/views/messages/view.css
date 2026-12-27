@@ -10,8 +10,9 @@ input,select,textarea,button { min-inline-size: 0; font: inherit; font-weight: 4
 textarea { resize: vertical; width: 100%; }
 details { padding-block: 2px; }
 summary { inline-size: fit-content; color: var(--text-2,CanvasText); cursor: pointer; }
-button { font-weight: 500; border-color: var(--border,GrayText); cursor: pointer; }
-button:hover:not(:disabled) { background: var(--surface-2,ButtonFace); }
+/* 视图在独立窗口加载，文字操作使用与工作台相同的浅底。 */
+button { font-weight: 500; border-color: transparent; background: color-mix(in srgb, var(--text,CanvasText) 7%, transparent); cursor: pointer; }
+button:hover:not(:disabled) { background: color-mix(in srgb, var(--text,CanvasText) 12%, transparent); }
 button[data-action='streams'], button[data-action='channels'] { background: var(--accent,Highlight); color: var(--accent-contrast,HighlightText); border-color: transparent; }
 button:is([data-action='streams'], [data-action='channels']):hover:not(:disabled) { background: color-mix(in srgb, var(--accent,Highlight) 92%, var(--text,CanvasText)); }
 button[data-action='group.delete'] { color: var(--danger,CanvasText); }

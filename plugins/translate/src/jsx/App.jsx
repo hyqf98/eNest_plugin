@@ -617,7 +617,7 @@ export function App() {
               <div className="pane-label">
                 <span>原文</span>
                 <div className="input-tools">
-                  <button id="paste" onClick={paste}>粘贴</button>
+                  <Button id="paste" size="sm" onClick={paste}>粘贴</Button>
                   <button id="clear" className="pk-iconbtn pk-iconbtn--sm" data-tone="danger"
                     aria-label="清空" title="清空" onClick={clear}
                     dangerouslySetInnerHTML={{ __html: pkIcon('trash') }} />
@@ -671,7 +671,7 @@ export function App() {
               <div className="pane-label translation-head">
                 <span>译文</span><span id="engine-tag">{output.engineTag}</span>
                 <div className="translation-tools pk-float-tools" role="group" aria-label="翻译工具">
-                  <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-ghost pk-btn-sm"
+                  <button id="history-toggle" ref={historyToggleRef} type="button" className="pk-btn pk-btn-sm"
                     aria-controls="history" aria-expanded={historyOpen} onClick={historyOpen ? closeHistory : showHistory}>历史</button>
                   <SettingsGear className="pk-set-inline" onClick={() => setSettingsOpen(true)} />
                 </div>

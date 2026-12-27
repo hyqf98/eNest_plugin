@@ -1,18 +1,16 @@
 /* 设置页保留文档主题入口，但导航、表单和快捷键表沿用宿主控件的字号与配色。 */
 .md-app.md-settings {
-  --md-set-sheet: var(--surface, var(--md-surface, Canvas));
   --md-set-ink: var(--text, var(--md-text, CanvasText));
   --md-set-muted: var(--text-2, var(--md-text-2, GrayText));
   --md-set-line: var(--line, var(--border, var(--md-border, ButtonBorder)));
-  --md-set-wash: var(--surface-2, color-mix(in srgb, var(--md-set-ink) 5%, var(--md-set-sheet)));
+  --md-set-wash: var(--pk-action-bg);
   --md-set-accent: var(--accent, var(--md-link, Highlight));
-  --md-set-active: color-mix(in srgb, var(--md-set-accent) 11%, var(--md-set-sheet));
+  --md-set-active: var(--glass-row-selected);
   --md-set-inset: var(--pk-space-4, 16px);
   display: grid;
   grid-template: auto minmax(0, 1fr) / clamp(152px, 18vw, 200px) minmax(0, 1fr);
   min-width: 0;
   color: var(--md-set-ink);
-  background: var(--md-set-sheet);
   font: var(--font-size-base, 13px)/1.5 var(--md-font-ui, system-ui, sans-serif);
   transition: none;
 }
@@ -53,7 +51,7 @@
   padding: var(--pk-space-3, 12px) var(--pk-space-2, 8px);
   overflow: auto;
   border-inline-end: 1px solid var(--md-set-line);
-  background: color-mix(in srgb, var(--md-set-sheet) 40%, var(--md-set-wash));
+  background: var(--pk-glass-panel);
 }
 .md-settings-nav button, .md-theme-name {
   flex: none;

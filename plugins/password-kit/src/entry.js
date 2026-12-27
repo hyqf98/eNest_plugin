@@ -3,12 +3,10 @@ import '@enest/plugin-kit/responsive.css'
 import '@enest/plugin-kit/style.css'
 import '@enest/plugin-kit/glass.css'
 import '@enest/plugin-kit'
-import { lockGlassLayout } from '@enest/plugin-kit/glass'
-const kit = window.PluginKit.useAppearanceLayout({
+window.PluginKit.useAppearanceLayout({
   plugin: 'password-kit', family: 'instrument', scope: '#root',
   regions: { navigation: '.segmented', toolbar: '.app-bar', main: '.board', auxiliary: '.params', status: 'footer' }
 })
-lockGlassLayout(kit)
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './jsx/App.jsx'

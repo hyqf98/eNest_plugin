@@ -1,5 +1,5 @@
 /*
- * glass/tokens.css — 令牌与深色/高对比/不透明降级。
+ * glass/tokens.css — 工作台配色和高对比模式。
  * 由 glass.css 聚合，级联顺序不可调换。
  */
 /* ── 令牌 ─────────────────────────────────────────────────── */
@@ -15,46 +15,34 @@
   --ssh-line-strong: color-mix(in srgb, var(--text) 18%, transparent);
   --ssh-glass-1: var(--wb-panel);
   --ssh-glass-2: var(--wb-sidebar);
-  --ssh-glass-strong: var(--wb-panel);
+  --ssh-glass-strong: var(--pk-glass-popover);
   --ssh-glass-border: var(--ssh-line);
   --ssh-glass-shadow: var(--wb-shadow);
-  --ssh-glass-soft: var(--wb-shadow);
-  --ssh-field-bg: var(--wb-panel);
-  --ssh-field-bg-hover: color-mix(in srgb, var(--wb-panel) 98%, var(--text));
-  --ssh-field-bg-focus: var(--wb-panel);
+  --ssh-field-bg: var(--pk-glass-field);
+  --ssh-field-bg-hover: color-mix(in srgb, var(--ssh-field-bg) 98%, var(--text));
+  --ssh-field-bg-focus: var(--ssh-field-bg);
   --ssh-field-border: var(--ssh-line-strong);
   --ssh-field-border-hover: color-mix(in srgb, var(--text) 28%, transparent);
   --ssh-field-shadow: 0 1px 2px color-mix(in srgb, var(--text) 3%, transparent);
   --ssh-field-ring: 0 0 0 2px color-mix(in srgb, var(--wb-ring) 26%, transparent);
-  --ssh-radius-xl: 14px;
-  --ssh-radius-lg: 14px;
-  --ssh-radius: 14px;
+  --ssh-radius: min(14px, var(--appearance-panel-radius));
   --ssh-radius-md: 10px;
   --ssh-radius-sm: 8px;
   --ssh-radius-xs: 8px;
   --ssh-radius-2xs: 6px;
   --ssh-radius-3xs: 4px;
   --ssh-radius-pill: 999px;
-  --ssh-field-radius: 8px;
+  --ssh-field-radius: min(8px, var(--appearance-control-radius));
   --ssh-field-radius-sm: 8px;
   /* 弹窗内部的小型控件。 */
   --ssh-dialog-field-radius: 6px;
   --ssh-dialog-inner-radius: 6px;
-  /* 字重和字号。 */
-  --ssh-weight-regular: 400;
+  /* 字重。 */
   --ssh-weight-medium: 500;
   --ssh-weight-semibold: 600;
   --ssh-weight-bold: 700;
-  /* 字号按 macOS 文本样式：正文 13、说明 11、辅助 10、标题 15/20。 */
-  --ssh-text-xs: 10px;
-  --ssh-text-sm: 11px;
-  --ssh-text-base: 13px;
-  --ssh-text-md: 15px;
-  --ssh-text-lg: 20px;
   --ssh-row-hover: var(--wb-hover);
   --ssh-row-selected: var(--wb-selected);
-  --ssh-hover-tint: var(--ssh-row-hover);
-  --ssh-selected-tint: var(--ssh-row-selected);
 }
 :root:not([data-paper]) { --ssh-focus: var(--wb-ring); }
 :root[data-paper] {
@@ -63,6 +51,7 @@
   --ssh-glass-1: var(--surface);
   --ssh-glass-2: var(--surface-2);
   --ssh-glass-strong: var(--surface);
+  --ssh-field-bg: var(--surface);
   --ssh-row-selected: var(--wb-selection, var(--accent-soft));
   --ssh-row-hover: var(--wb-row-hover, var(--surface-2));
 }
@@ -80,23 +69,20 @@ html[data-contrast="high"] {
   }
 }
 :root:not([data-paper]) #app {
-  --wb-ui-font: var(--ssh-glass-font);
-  --wb-mono-font: var(--ssh-glass-mono);
   --wb-rule: var(--ssh-line);
   --wb-field-border: var(--ssh-line-strong);
   --wb-selection: var(--ssh-row-selected);
   --wb-row-hover: var(--ssh-row-hover);
   --wb-button-radius: 8px;
-  --wb-button-bg: color-mix(in srgb, var(--surface) 62%, transparent);
-  --wb-button-border: var(--ssh-line-strong);
-  --wb-button-hover: color-mix(in srgb, var(--surface) 82%, transparent);
+  --wb-button-bg: var(--pk-action-bg);
+  --wb-button-border: transparent;
+  --wb-button-hover: var(--pk-action-hover);
   --wb-card-radius: var(--ssh-radius);
   --wb-card-nav: var(--wb-sidebar);
-  --wb-card-shadow: var(--ssh-glass-soft);
+  --wb-card-shadow: var(--ssh-glass-shadow);
   /* 外框内边距和区块间距用同一个值，窗口四边留白才均匀。 */
   --wb-frame-gap: 8px;
   --wb-frame-inset: var(--wb-frame-gap);
-  --wb-frame-canvas: transparent;
   --wb-toolrail-width: var(--ssh-rail);
   --wb-toolrail-control: 32px;
 }

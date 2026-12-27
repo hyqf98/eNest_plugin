@@ -156,7 +156,7 @@ function CustomKvEditor({ pf, setPf }) {
           ))}
         </div>
       )}
-      <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost kv-add" onClick={() => addRow()}>
+      <button type="button" className="pk-btn pk-btn-sm kv-add" onClick={() => addRow()}>
         + 添加键值对
       </button>
     </div>
@@ -280,7 +280,7 @@ export function ProviderFormExtras({ pf, setPf }) {
         <section className="model-params" id="pf-model-params" aria-label="模型参数">
           <div className="model-params-head">
             <span className="section-label">模型参数</span>
-            <button type="button" className="pk-btn pk-btn-sm pk-btn-ghost" onClick={applyModelPreset}>套用内置预设</button>
+            <button type="button" className="pk-btn pk-btn-sm" onClick={applyModelPreset}>套用内置预设</button>
           </div>
           <label className="field">
             <span>模型显示名</span>

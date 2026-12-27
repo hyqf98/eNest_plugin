@@ -16,11 +16,6 @@
 }
 .ide-welcome > * { flex: none; }
 /* 首页将对象树让出的宽度用于连接、查询和可用驱动。 */
-.ide-starter {
-  border-radius: 18px;
-  padding: clamp(14px, 2.5cqi, 28px);
-  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--wb-blue) 16%, transparent), transparent 65%), var(--wb-sidebar);
-}
 .ide-starter h1 { margin: 0 0 16px; font-size: clamp(18px, 2.6cqi, 28px); font-weight: 680; }
 .ide-starter .ide-home-action-grid { display: flex; flex-wrap: wrap; }
 .ide-starter .ide-home-action { min-height: 44px; padding: 7px 13px; gap: 8px; flex-direction: row; }
@@ -30,20 +25,32 @@
   align-items: center;
   gap: 10px;
   padding: 14px 12px;
-  background: var(--wb-panel);
+  background: var(--pk-action-bg);
   color: var(--text);
-  border-radius: 12px;
-  border: 1px solid var(--db-line);
+  border-radius: var(--pk-control-radius);
+  border: 0;
   font-size: 13px;
   text-align: start;
   min-width: 0;
 }
-.ide-start-link { width: 100%; border: 0; }
-.ide-start-link:hover, .ide-home-drivers button:hover { background: var(--wb-hover); }
+.ide-start-link { width: 100%; background: transparent; }
+.ide-start-link:hover, .ide-home-drivers button:hover { background: var(--pk-action-hover); }
 .ide-home-drivers strong { overflow-wrap: anywhere; }
 .ide-home-drivers small { margin-left: auto; font-size: 12px; color: var(--text-2); }
 .ide-home-drivers button > svg, .ide-start-link svg { color: var(--wb-blue-ink); flex: none; }
-.ide-home-section-empty { color: var(--text-2); font-size: 13px; line-height: 1.6; margin: 12px 6px; }
+.ide-home-section { display: flex; flex-direction: column; min-width: 0; }
+.ide-home-section-empty {
+  flex: 1;
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
 .ide-home-action-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
@@ -57,15 +64,15 @@
   justify-content: center;
   min-height: 62px;
   padding: 10px 6px;
-  border: 1px solid var(--wb-line);
-  border-radius: 10px;
-  background: var(--wb-panel);
+  border: 0;
+  border-radius: var(--pk-control-radius);
+  background: var(--pk-action-bg);
   color: var(--text);
   font-size: max(13px, var(--db-type-control));
   font-weight: 600;
-  transition: border-color var(--wb-feedback), background-color var(--wb-feedback), transform var(--wb-feedback);
+  transition: background-color var(--wb-feedback), transform var(--wb-feedback);
 }
-.ide-home-action[data-empty-query] { background: var(--wb-blue); border-color: transparent; color: #fff; }
+.ide-home-action[data-empty-query] { background: var(--wb-blue); border-color: transparent; color: var(--accent-contrast, #fff); }
 .ide-home-action[data-empty-new] { --action-color: #067f80; }
 .ide-home-action[data-empty-import] { --action-color: #7052bf; }
 .ide-home-action[data-empty-sync] { --action-color: #226ca2; }
@@ -81,17 +88,13 @@
 }
 .ide-home-action[data-empty-query] .ide-home-action-icon { background: rgb(255 255 255 / 16%); color: inherit; }
 .ide-home-action-icon .nav-icon { width: 18px; height: 18px; }
-.ide-home-action:hover {
-  border-color: color-mix(in srgb, var(--action-color) 42%, var(--wb-panel));
-  background: color-mix(in srgb, var(--action-color) 5%, var(--wb-panel));
-}
+.ide-home-action:hover { background: var(--pk-action-hover); }
 .ide-home-action[data-empty-query]:hover { background: color-mix(in srgb, var(--wb-blue) 90%, black); }
 .ide-home-action:active { transform: scale(.985); }
 .ide-home-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
-  align-items: start;
 }
 .ide-welcome-section-head {
   display: flex;
@@ -201,7 +204,7 @@
 .ide-side-row span { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-side-row .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
 .ide-side-row kbd { color: var(--text-3); font-size: 10px; }
-.ide-side-empty { padding: 14px 10px; color: var(--text-3); font-size: var(--db-type-control); text-align: center; }
+.ide-side-empty { display: grid; place-items: center; min-block-size: 100%; padding: 14px 10px; color: var(--text-3); font-size: var(--db-type-control); text-align: center; }
 
 /* ───────── Quick 小窗适配 ───────── */
 .app[data-surface=quick] .ide-tabbar { min-height: 28px; height: 28px; padding: 0 2px 0 4px; }

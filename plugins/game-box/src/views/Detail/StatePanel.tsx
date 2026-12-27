@@ -18,12 +18,11 @@ import { formatBytes, formatEta, formatSpeed, percent } from '../../js/format'
 
 type ConfirmKind = null | 'task' | 'uninstall'
 
-export function StatePanel({ detail, task, onDownload, manual }: {
+export function StatePanel({ detail, task, onDownload }: {
   detail: DetailData
   task: Task | null
-  onDownload: () => void
-  /** 手动下载源（gamer520 这类不给文件列表的站点）：未下载时没有可建的下载任务，主按钮由卡片的下载资源区块承担 */
-  manual?: boolean
+  /** 仅当有可直接下载的资源时显示下载按钮，手动下载由资源区提供入口。 */
+  onDownload?: () => void
 }) {
   const app = useApp()
   const item = detail.item
@@ -80,7 +79,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
     await app.refreshEntries()
   })
 
-  const canLaunch = item.installed || (task?.installed ?? false)
+  const canLaunch = task ? task.installed : item.installed
   // 下载完成但没安装（只下载、或解压后没找到可执行文件）
   const downloadedOnly = state === 'complete' && !task?.installed
   const title = downloadedOnly ? '下载完成' : !state ? (canLaunch ? '已安装' : '尚未下载') : stateTitle(state, isSoftware)
@@ -147,14 +146,24 @@ export function StatePanel({ detail, task, onDownload, manual }: {
 
   /** 标题行右侧的主操作：每个状态只有一个 */
   function primaryAction(current: Task['state'] | null): ReactNode {
+    // 已安装的条目可能没有下载记录，仍应显示启动操作。
+    if (canLaunch && (current === null || current === 'complete')) {
+      return running
+        ? <button type="button" className="pk-btn gh-icon-btn" onClick={close} disabled={busy !== ''} aria-label="关闭游戏" title="关闭游戏"><Glyph icon={X} size={14} /></button>
+        : (
+          <button type="button" className="pk-btn pk-btn-primary" onClick={launch} disabled={launching || busy !== ''} aria-busy={launching || undefined}>
+            <Glyph icon={Play} size={14} />
+            <span>{launching || busy === 'launch' ? '启动中…' : isSoftware ? '打开' : '启动游戏'}</span>
+          </button>
+        )
+    }
     switch (current) {
       case null:
-        // 手动下载源且还没装：没有可建的下载任务，「打开下载页」由卡片的下载资源区块承担（带说明文字）
-        if (manual && !canLaunch) return null
+        if (!onDownload) return null
         return (
           <button type="button" className="pk-btn pk-btn-primary" onClick={onDownload}>
             <Glyph icon={DownloadSimple} size={14} />
-            <span>{canLaunch ? (isSoftware ? '打开' : '启动游戏') : (isSoftware || item.kind === 'trainer' || item.kind === 'mod' ? '下载' : '安装游戏')}</span>
+            <span>{isSoftware || item.kind === 'trainer' || item.kind === 'mod' ? '下载' : '安装游戏'}</span>
           </button>
         )
       case 'downloading':
@@ -177,16 +186,7 @@ export function StatePanel({ detail, task, onDownload, manual }: {
         return <button type="button" className="pk-btn pk-btn-primary" onClick={() => app.setNav('settings')}>重新登录</button>
       case 'complete':
         // 只下载没安装（或没解出可执行文件）：没有可启动的东西，只给"打开目录"
-        return !task?.installed
-          ? <button type="button" className="pk-btn" disabled={busy !== ''} onClick={reveal}><Glyph icon={FolderOpen} size={14} /><span>打开目录</span></button>
-          : running
-            ? <button type="button" className="pk-btn gh-icon-btn" onClick={close} disabled={busy !== ''} aria-label="关闭游戏" title="关闭游戏"><Glyph icon={X} size={14} /></button>
-            : (
-              <button type="button" className="pk-btn pk-btn-primary" onClick={launch} disabled={launching || busy !== ''} aria-busy={launching || undefined}>
-                <Glyph icon={Play} size={14} />
-                <span>{launching || busy === 'launch' ? '启动中…' : isSoftware ? '打开' : '启动游戏'}</span>
-              </button>
-            )
+        return <button type="button" className="pk-btn" disabled={busy !== ''} onClick={reveal}><Glyph icon={FolderOpen} size={14} /><span>打开目录</span></button>
       default:
         return null
     }

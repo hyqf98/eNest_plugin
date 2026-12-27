@@ -8,14 +8,14 @@ import { toMwConfig, bindKindsBridge, bindDriverSettings } from './config.js'
 import { kinds, testConnection, openConnection, closeConnection, listSessions, forgetConnection, vault, storage, session } from './sessions.js'
 import {
   toast, notify, copy, onMwData, onMwError, mode, onModeChange, openInShell, setTitle,
-  onEnter, onBeforeClose, onDestroy, applyTheme
+  onEnter, onBeforeClose, onDestroy
 } from './system.js'
 
 export {
   mw, callBackend, sessionKeyOf, sessionInfoKey, toMwConfig, bindKindsBridge, bindDriverSettings,
   kinds, testConnection, openConnection, closeConnection, listSessions, forgetConnection, vault, storage, session,
   toast, notify, copy, onMwData, onMwError, mode, onModeChange, openInShell, setTitle,
-  onEnter, onBeforeClose, onDestroy, applyTheme
+  onEnter, onBeforeClose, onDestroy
 }
 
 const api = {
@@ -41,7 +41,6 @@ const api = {
   onEnter,
   onBeforeClose,
   onDestroy,
-  applyTheme,
   toMwConfig,
   sessionKeyOf,
   sessionInfoKey

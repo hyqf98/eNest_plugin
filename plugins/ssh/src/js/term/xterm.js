@@ -48,8 +48,7 @@ export function createXtermTerminal(global, container, handlers, { TermCtor, Fit
     if (size !== lastSize) { lastSize = size; handlers?.onResize?.(cols, rows) }
   }
 
-  // 只有读到的值真的变了才写 term.options。每次写入都会让 xterm 重排并改自己的 class，
-  // 而 paper-theme 的观察者监听着 body 子树的 class，同值重写会把两边接成死循环。
+  // 每次写入都会让 xterm 重排，仅在实际配色或字体变化时更新。
   let lastAppearance = ''
   const syncAppearance = () => {
     const theme = termThemeFromCss()

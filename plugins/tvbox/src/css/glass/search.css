@@ -5,7 +5,7 @@
 
 /* ── 搜索框（侧栏内） ───────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-searchbox {
+html[data-pk-glass] .tb-searchbox {
   flex: none;
   width: 100%;
   max-width: none;
@@ -18,26 +18,26 @@ html[data-appearance-layout="glass"] .tb-searchbox {
   box-shadow: var(--glass-field-shadow);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox:hover {
+html[data-pk-glass] .tb-searchbox:hover {
   border-color: var(--glass-field-border-hover);
   background: var(--glass-field-bg-hover);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox:focus-within {
+html[data-pk-glass] .tb-searchbox:focus-within {
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent), var(--glass-field-shadow);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox input {
+html[data-pk-glass] .tb-searchbox input {
   font-size: var(--glass-text-base);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox input::placeholder {
+html[data-pk-glass] .tb-searchbox input::placeholder {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-icon {
+html[data-pk-glass] .tb-searchbox-icon {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -47,14 +47,14 @@ html[data-appearance-layout="glass"] .tb-searchbox-icon {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-icon svg {
+html[data-pk-glass] .tb-searchbox-icon svg {
   display: block;
   width: 14px;
   height: 14px;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-clear,
-html[data-appearance-layout="glass"] .tb-searchbox-item-del {
+html[data-pk-glass] .tb-searchbox-clear,
+html[data-pk-glass] .tb-searchbox-item-del {
   display: grid;
   place-items: center;
   width: 20px;
@@ -67,27 +67,27 @@ html[data-appearance-layout="glass"] .tb-searchbox-item-del {
   cursor: pointer;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-clear svg,
-html[data-appearance-layout="glass"] .tb-searchbox-item-del svg {
+html[data-pk-glass] .tb-searchbox-clear svg,
+html[data-pk-glass] .tb-searchbox-item-del svg {
   display: block;
   width: 13px;
   height: 13px;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-clear:hover,
-html[data-appearance-layout="glass"] .tb-searchbox-item-del:hover {
+html[data-pk-glass] .tb-searchbox-clear:hover,
+html[data-pk-glass] .tb-searchbox-item-del:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-hint {
+html[data-pk-glass] .tb-searchbox-hint {
   padding-right: var(--glass-space-1);
   font-size: var(--glass-text-xs);
   color: var(--text-3);
 }
 
 /* 下拉面板向右展开，超出侧栏也不被裁剪（侧栏 overflow 只裁纵向） */
-html[data-appearance-layout="glass"] .tb-searchbox-drop {
+html[data-pk-glass] .tb-searchbox-drop {
   top: calc(100% + 6px);
   left: 0;
   width: min(340px, calc(100vw - 48px));
@@ -95,14 +95,14 @@ html[data-appearance-layout="glass"] .tb-searchbox-drop {
   padding: var(--glass-space-1);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-drop-head {
+html[data-pk-glass] .tb-searchbox-drop-head {
   padding: var(--glass-space-2) var(--glass-space-2) var(--glass-space-1);
   font-size: var(--glass-text-xs);
   font-weight: var(--glass-weight-medium);
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-item {
+html[data-pk-glass] .tb-searchbox-item {
   gap: var(--glass-space-2);
   padding: var(--glass-space-1) var(--glass-space-2);
   border-radius: var(--glass-radius-xs);
@@ -110,12 +110,12 @@ html[data-appearance-layout="glass"] .tb-searchbox-item {
   min-height: 30px;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-item:hover,
-html[data-appearance-layout="glass"] .tb-searchbox-item.is-active {
+html[data-pk-glass] .tb-searchbox-item:hover,
+html[data-pk-glass] .tb-searchbox-item.is-active {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-item-icon {
+html[data-pk-glass] .tb-searchbox-item-icon {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -125,25 +125,25 @@ html[data-appearance-layout="glass"] .tb-searchbox-item-icon {
   opacity: 1;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-item-icon svg {
+html[data-pk-glass] .tb-searchbox-item-icon svg {
   display: block;
   width: 14px;
   height: 14px;
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-item-meta {
+html[data-pk-glass] .tb-searchbox-item-meta {
   flex: none;
   font-size: var(--glass-text-xs);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-thumb {
+html[data-pk-glass] .tb-searchbox-thumb {
   width: 24px;
   height: 33px;
   border-radius: var(--glass-radius-2xs);
   background: color-mix(in srgb, var(--surface-2) 80%, transparent);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-thumb-glyph {
+html[data-pk-glass] .tb-searchbox-thumb-glyph {
   display: grid;
   place-items: center;
   width: 100%;
@@ -151,7 +151,7 @@ html[data-appearance-layout="glass"] .tb-searchbox-thumb-glyph {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-searchbox-thumb-glyph svg {
+html[data-pk-glass] .tb-searchbox-thumb-glyph svg {
   width: 12px;
   height: 12px;
 }

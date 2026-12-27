@@ -5,23 +5,26 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: safe center;
+  flex: 1 0 auto;
   gap: 12px;
-  padding: 32px 16px;
+  padding: 12px;
   color: var(--dbai-text-2);
   font-size: 13px;
   text-align: center;
 }
+.dbai-empty p { margin: 0; max-inline-size: 40ch; }
 .dbai-suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .dbai-suggest-chip {
-  border: 1px solid var(--dbai-border);
-  background: var(--dbai-bg-2);
+  border: 1px solid transparent;
+  background: var(--pk-action-bg, var(--dbai-bg-2));
   color: var(--dbai-text-2);
   font-size: 12px;
   padding: 5px 12px;
   border-radius: 999px;
   cursor: pointer;
 }
-.dbai-suggest-chip:hover { background: var(--dbai-brand-soft); color: var(--dbai-brand); border-color: color-mix(in srgb, var(--dbai-brand) 40%, transparent); }
+.dbai-suggest-chip:hover { background: var(--dbai-brand-soft); color: var(--dbai-brand); }
 
 /* ── 错误提示 ── */
 .dbai-error-notice {

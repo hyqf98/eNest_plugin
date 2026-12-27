@@ -4,17 +4,16 @@ import {
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, SettingsGear,
 } from '../ui/index.jsx'
 
-export function CompactNavigation({ appName, page, pages, apps, appsReady, actions, primary, onApp, onPage, onSettings }) {
-  const currentPage = pages.find(item => item.id === page)?.label ?? '供应商'
+export function CompactNavigation({ appName, page, pageLabel, pages, apps, appsReady, actions, primary, onApp, onPage, onSettings }) {
   const installed = appsReady ? apps.filter(app => app.installed) : []
   const unavailable = appsReady ? apps.filter(app => !app.installed) : []
   return (
     <nav className="pk-float-tools cc-compact-nav" aria-label="供应商切换导航">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="pk-btn pk-btn-ghost cc-nav-trigger" aria-label={`切换应用或页面，当前：${appName} · ${currentPage}`}>
+          <button type="button" className="pk-btn pk-btn-ghost cc-nav-trigger" aria-label={`切换应用或页面，当前：${appName} · ${pageLabel}`}>
             <span className="cc-nav-app">{appName}</span>
-            <span className="cc-nav-page">{currentPage}</span>
+            <span className="cc-nav-page">{pageLabel}</span>
             <span className="cc-nav-caret" aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('chevronDown', 14) }} />
           </button>
         </DropdownMenuTrigger>
@@ -32,8 +31,8 @@ export function CompactNavigation({ appName, page, pages, apps, appsReady, actio
           {actions.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuGroup aria-label={`${currentPage}工具`}>
-                <DropdownMenuLabel>{currentPage}工具</DropdownMenuLabel>
+              <DropdownMenuGroup aria-label={`${pageLabel}工具`}>
+                <DropdownMenuLabel>{pageLabel}工具</DropdownMenuLabel>
                 {actions.map(item => (
                   <DropdownMenuItem key={item.key} danger={item.danger} onSelect={item.onSelect}>
                     <span className="pk-menu-check" aria-hidden="true" /><span className="pk-menu-label">{item.label}</span>

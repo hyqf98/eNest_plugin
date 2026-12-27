@@ -35,7 +35,7 @@ export function EnginesView({
   onCloseDiagnostics,
   onApplySettings,
 }: EnginesViewProps) {
-  if (!capabilities) return <div className="wh-view"><p className="wh-muted">{t('state.loading')}</p></div>
+  if (!capabilities) return <div className="wh-view"><div className="pk-empty-state" role="status">{t('state.loading')}</div></div>
   const engine = capabilities.engines[0]
   const status = engine?.status ?? capabilities.engineStatus
   const running = status.state === 'running' || status.state === 'paused'

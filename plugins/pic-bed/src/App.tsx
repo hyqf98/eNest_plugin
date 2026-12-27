@@ -66,11 +66,6 @@ function Rail() {
   const app = useApp()
   return (
     <header className="pb-rail" role="navigation" aria-label="图床管理导航">
-      <div className="pb-rail-brand">
-        <span className="pb-rail-mark" aria-hidden="true"><Glyph icon={Images} size={16} /></span>
-        <span className="pb-rail-name">图床</span>
-      </div>
-
       <nav className="pb-rail-group" aria-label="页面">
         {PAGES.map(page => (
           <button

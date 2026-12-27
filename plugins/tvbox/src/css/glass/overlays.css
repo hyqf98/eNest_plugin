@@ -5,16 +5,14 @@
 
 /* ── 弹窗 ───────────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-dialog-overlay {
+html[data-pk-glass] .tb-dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 70;
   background: rgb(0 0 0 / 0.32);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog {
+html[data-pk-glass] .tb-dialog {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -30,31 +28,31 @@ html[data-appearance-layout="glass"] .tb-dialog {
   color: var(--text);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog--wide {
+html[data-pk-glass] .tb-dialog--wide {
   width: min(640px, calc(100vw - 32px));
   padding: 0;
   overflow: hidden;
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-head {
+html[data-pk-glass] .tb-dialog-head {
   display: flex;
   align-items: center;
   gap: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog--wide .tb-dialog-head {
+html[data-pk-glass] .tb-dialog--wide .tb-dialog-head {
   padding: var(--glass-space-3) var(--glass-space-4);
   border-bottom: 1px solid var(--glass-line);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-title {
+html[data-pk-glass] .tb-dialog-title {
   flex: 1;
   margin: 0;
   font-size: var(--glass-text-md);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-path {
+html[data-pk-glass] .tb-dialog-path {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -64,7 +62,7 @@ html[data-appearance-layout="glass"] .tb-dialog-path {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-steps {
+html[data-pk-glass] .tb-dialog-steps {
   display: flex;
   flex-direction: column;
   gap: var(--glass-space-1);
@@ -75,26 +73,26 @@ html[data-appearance-layout="glass"] .tb-dialog-steps {
   color: var(--text-2);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-actions {
+html[data-pk-glass] .tb-dialog-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-input {
+html[data-pk-glass] .tb-dialog-input {
   flex: 1 1 200px;
   min-width: 0;
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-body {
+html[data-pk-glass] .tb-dialog-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-dialog-empty {
+html[data-pk-glass] .tb-dialog-empty {
   padding: var(--glass-space-5);
   font-size: var(--glass-text-base);
   color: var(--text-3);
@@ -103,25 +101,40 @@ html[data-appearance-layout="glass"] .tb-dialog-empty {
 
 /* ── 直播页 ─────────────────────────────────────────────────── */
 
-html[data-appearance-layout="glass"] .tb-live {
+html[data-pk-glass] .tb-live {
   gap: var(--glass-space-3);
   height: 100%;
 }
 
-html[data-appearance-layout="glass"] .tb-live-video {
+html[data-pk-glass] .tb-live-video {
   overflow: hidden;
   border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
   background: #000;
 }
 
-html[data-appearance-layout="glass"] .tb-live-sidebar {
-  width: 300px;
+html[data-pk-glass] .tb-live-sidebar {
+  width: clamp(190px, 26vw, 300px);
   flex-direction: column;
   overflow: hidden;
+  border: 0;
+  background: var(--pk-glass-panel);
 }
 
-html[data-appearance-layout="glass"] .tb-live-groups {
+@media (max-width: 560px) {
+  html[data-pk-glass] .tb-live {
+    flex-direction: column;
+    min-height: 300px;
+  }
+
+  html[data-pk-glass] .tb-live-sidebar {
+    width: 100%;
+    height: 50%;
+    background: var(--pk-glass-panel);
+  }
+}
+
+html[data-pk-glass] .tb-live-groups {
   width: 100%;
   max-height: 42%;
   border-right: 0;
@@ -129,30 +142,35 @@ html[data-appearance-layout="glass"] .tb-live-groups {
   padding: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-live-source {
+html[data-pk-glass] .tb-live-source {
   width: 100%;
   margin: 0 0 var(--glass-space-2);
   height: 30px;
 }
 
-html[data-appearance-layout="glass"] .tb-live-group-item {
+html[data-pk-glass] .tb-live-group-item {
   padding: var(--glass-space-2) var(--glass-space-3);
   font-size: var(--glass-text-base);
   border-left: 0;
 }
 
-html[data-appearance-layout="glass"] .tb-live-group-item.pk-active {
+html[data-pk-glass] .tb-live-group-item.pk-active {
   background: var(--glass-row-selected);
   color: var(--glass-accent-ink);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channels {
+html[data-pk-glass] .tb-live-channels {
   flex: 1;
   padding: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-live-search {
+html[data-pk-glass] .tb-live-channels:has(> .pk-empty-state) {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-pk-glass] .tb-live-search {
   width: 100%;
   height: 30px;
   margin: 0 0 var(--glass-space-2);
@@ -164,13 +182,18 @@ html[data-appearance-layout="glass"] .tb-live-search {
   font-size: var(--glass-text-sm);
 }
 
-html[data-appearance-layout="glass"] .tb-live-search:focus {
+html[data-pk-glass] .tb-live-search:focus {
   border-color: color-mix(in srgb, var(--accent) 62%, transparent);
   background: var(--glass-field-bg-focus);
   box-shadow: var(--glass-field-ring), var(--glass-field-shadow);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel {
+html[data-pk-glass] .tb-live-channel {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  color: var(--text);
   gap: var(--glass-space-2);
   margin: 1px 0;
   padding: var(--glass-space-2) var(--glass-space-3);
@@ -178,17 +201,17 @@ html[data-appearance-layout="glass"] .tb-live-channel {
   font-size: var(--glass-text-base);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel:hover {
+html[data-pk-glass] .tb-live-channel:hover {
   background: var(--glass-row-hover);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel.is-playing {
+html[data-pk-glass] .tb-live-channel.is-playing {
   background: var(--glass-row-selected);
   color: var(--glass-accent-ink);
   font-weight: var(--glass-weight-semibold);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel-icon {
+html[data-pk-glass] .tb-live-channel-icon {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -197,13 +220,13 @@ html[data-appearance-layout="glass"] .tb-live-channel-icon {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel-icon svg {
+html[data-pk-glass] .tb-live-channel-icon svg {
   display: block;
   width: 15px;
   height: 15px;
 }
 
-html[data-appearance-layout="glass"] .tb-live-channel-name {
+html[data-pk-glass] .tb-live-channel-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -211,8 +234,9 @@ html[data-appearance-layout="glass"] .tb-live-channel-name {
   text-overflow: ellipsis;
 }
 
-html[data-appearance-layout="glass"] .tb-live-loading {
+html[data-pk-glass] .tb-live-loading {
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: var(--glass-space-2);
   padding: var(--glass-space-3);
@@ -220,25 +244,25 @@ html[data-appearance-layout="glass"] .tb-live-loading {
   color: var(--text-3);
 }
 
-html[data-appearance-layout="glass"] .tb-live-hint {
+html[data-pk-glass] .tb-live-hint {
   color: rgb(255 255 255 / 0.72);
   font-size: var(--glass-text-md);
   font-weight: var(--glass-weight-medium);
 }
 
-html[data-appearance-layout="glass"] .tb-live-error-text {
+html[data-pk-glass] .tb-live-error-text {
   max-width: 420px;
   font-size: var(--glass-text-base);
   line-height: 1.7;
   text-align: center;
 }
 
-html[data-appearance-layout="glass"] .tb-live-error-actions {
+html[data-pk-glass] .tb-live-error-actions {
   display: flex;
   gap: var(--glass-space-2);
 }
 
-html[data-appearance-layout="glass"] .tb-live-osd {
+html[data-pk-glass] .tb-live-osd {
   position: absolute;
   top: var(--glass-space-3);
   left: var(--glass-space-4);
@@ -249,14 +273,12 @@ html[data-appearance-layout="glass"] .tb-live-osd {
   color: #fff;
 }
 
-html[data-appearance-layout="glass"] .tb-live-osd-name {
+html[data-pk-glass] .tb-live-osd-name {
   padding: 3px var(--glass-space-3);
   border-radius: var(--glass-radius-pill);
   background: rgb(0 0 0 / 0.44);
   font-size: var(--glass-text-sm);
   font-weight: var(--glass-weight-medium);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 

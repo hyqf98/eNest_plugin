@@ -116,6 +116,8 @@
   inline-size: min(260px, 100%);
   opacity: 0;
   visibility: hidden;
-  box-shadow: var(--mw-pop-shadow);
+  background: var(--mw-glass-strong);
+  backdrop-filter: var(--pk-glass-blur);
+  box-shadow: var(--pk-glass-shadow);
 }
 #app.navigation-compact.navigation-open .mw-frame > .mw-side { opacity: 1; visibility: visible; }

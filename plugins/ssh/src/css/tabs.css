@@ -3,28 +3,21 @@
  */
 /* ========== Main ========== */
 .main {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--bg);
   position: relative;
 }
 
-/* top bar: name/status + ≤3 ghost icons */
+/* 恢复会话时显示连接状态，标题和会话标签都隐藏时终端占满主区。 */
 .topbar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   padding: 8px 12px 4px;
   min-height: 40px;
-}
-.top-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
 }
 .status-dot {
   width: 7px;
@@ -56,6 +49,7 @@
 /* session tabs — quiet pills */
 .session-tabs {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   padding: 2px 12px 6px;
@@ -103,6 +97,7 @@
 }
 
 .workspace {
+  flex: 1;
   position: relative;
   min-height: 0;
   min-width: 0;

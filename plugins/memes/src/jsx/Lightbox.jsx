@@ -98,10 +98,10 @@ export function Lightbox({ item, isFavorite, onFavoriteChange, onClose, showToas
             title: '下一张 (→)', 'aria-label': '下一张',
           }, icon('chevronRight', 15)),
           createElement('button', {
-            type: 'button', className: `mm-btn${isFavorite ? ' is-on' : ''}`, onClick: handleFavorite,
+            type: 'button', className: `pk-btn${isFavorite ? ' is-on' : ''}`, onClick: handleFavorite,
           }, icon(isFavorite ? 'heartFill' : 'heart', 13), isFavorite ? '已收藏' : '收藏'),
           createElement('button', {
-            type: 'button', className: 'mm-btn mm-btn-primary', onClick: handleCopy, disabled: state !== 'done' || copyState === 'busy',
+            type: 'button', className: 'pk-btn pk-btn-primary', onClick: handleCopy, disabled: state !== 'done' || copyState === 'busy',
           }, copyState === 'busy' ? '复制中…' : copyState === 'done' ? '已复制' : copyState === 'fail' ? '复制失败' : '复制'),
         ),
       ),

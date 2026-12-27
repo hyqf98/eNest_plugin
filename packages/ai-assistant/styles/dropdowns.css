@@ -52,6 +52,7 @@
   max-height: 320px;
   overflow-y: auto;
   background: var(--dbai-menu);
+  backdrop-filter: var(--pk-glass-blur);
   border: 1px solid var(--dbai-border);
   border-radius: var(--dbai-r-md);
   box-shadow: var(--dbai-shadow);

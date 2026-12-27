@@ -1,45 +1,14 @@
-/*
- * 计算器的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css，这里只写：
- * 1. 画布环境光；
- * 2. 居中的计算器卡（工具型单页，不撑满整屏）；
- * 3. 显示区、键盘、历史记录的层级关系。
- * 加载顺序：main.css → pk-ui.css → 本文件 → 共享玻璃层之后的覆盖。
- */
-
-/* ── 画布 ─────────────────────────────────────────────────── */
-
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-/* ── 外壳：居中的计算器卡 ─────────────────────────────────── */
+/* 计算区和历史记录并排，窄窗按可用宽度分配按键。 */
 
 #root {
   display: grid;
   place-items: center;
   padding: var(--glass-frame-inset);
-  background: transparent;
 }
 
 .calculator {
   width: min(1040px, 100%);
   min-height: 0;
-  background: transparent;
 }
 
 .workbench {
@@ -48,15 +17,6 @@ html[data-scheme="dark"] body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(250px, 31vw, 360px);
   gap: var(--glass-frame-gap);
-  padding: clamp(6px, 1.75vh, 16px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 46%),
-    var(--glass-surface-1);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
 }
 
 /* ── 显示区 ───────────────────────────────────────────────── */
@@ -123,18 +83,11 @@ html[data-scheme="dark"] body {
   height: auto;
   min-height: 30px;
   padding: 0;
-  border: 1px solid var(--glass-line);
   border-radius: var(--glass-radius-md);
-  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  background: var(--pk-glass-field);
   color: var(--text);
   font: var(--glass-weight-medium) var(--glass-text-lg)/1 var(--ui);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   transition: transform 120ms cubic-bezier(.18, .9, .24, 1.12), background 140ms ease, border-color 140ms ease;
-}
-
-.keypad button:hover {
-  border-color: var(--glass-line-strong);
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 
 .keypad button:active:not(:disabled) { transform: scale(0.95); }
@@ -142,17 +95,7 @@ html[data-scheme="dark"] body {
 /* 运算符与等号：强调色实底 */
 .keypad button.equal {
   color: var(--accent-contrast, #ffffff);
-  border-color: color-mix(in srgb, var(--accent) 76%, #ffffff 24%);
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.26), transparent 45%),
-    var(--accent, #3579dd);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.34);
-}
-
-.keypad button.equal:hover {
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.32), transparent 45%),
-    color-mix(in srgb, var(--accent) 88%, #ffffff 12%);
+  background: var(--accent);
 }
 
 /* 功能键（清除、退格、百分比）：浅底 */
@@ -163,7 +106,7 @@ html[data-scheme="dark"] body {
 }
 .keypad button[data-operation] {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 13%, var(--pk-glass-panel));
   font-size: 21px;
 }
 .history .example {
@@ -233,21 +176,6 @@ html[data-scheme="dark"] body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 历史区空态：不撑满整列，收成居中卡 */
-.history .pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(240px, 100%);
-  min-block-size: 0;
-  margin: auto;
-  padding: var(--glass-space-4);
-  border: 1px solid var(--glass-line);
-  border-radius: var(--glass-radius-sm);
-  background: color-mix(in srgb, var(--surface) 46%, transparent);
-  box-shadow: none;
-  text-align: center;
-}
-
 /* ── 窄屏 ─────────────────────────────────────────────────── */
 
 @media (max-width: 660px) {
@@ -281,14 +209,14 @@ html[data-scheme="dark"] body {
 /* 宽屏使用一整块读数区，让输入、即时结果和存储与数字键的边缘对齐。 */
 @media (min-height: 500px) {
   html[data-mode="shell"] .calculator .calculation {
-    background: linear-gradient(147deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface-2) 62%);
+    background: var(--pk-glass-panel);
     border-radius: var(--glass-radius-md);
   }
   .calculation .answer { justify-content: end; padding-inline: 6px; }
-  .calculation #expr { border-color: transparent; background: color-mix(in srgb, var(--surface) 78%, transparent); }
+  .calculation #expr { border-color: transparent; background: var(--pk-glass-field); }
   .calculation .answer > #result:not(.error) { font-size: clamp(26px, 4.3vh, 40px); text-align: end; }
   .calculation .answer:has(#copy:disabled) > #result { font-size: 18px; text-align: start; }
-  .calculation .keypad .digit { background: var(--surface); font-size: 21px; }
-  .calculation .keypad .function:not([data-operation]) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+  .calculation .keypad .digit { font-size: 21px; }
+  .calculation .keypad .function:not([data-operation]) { background: color-mix(in srgb, var(--accent) 7%, var(--pk-glass-panel)); }
   .calculator .history { padding: 12px 8px; }
 }

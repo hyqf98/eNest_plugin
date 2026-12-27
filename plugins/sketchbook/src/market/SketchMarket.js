@@ -238,7 +238,7 @@ export function createMarketView(controller) {
   const settings = h('button', { class: 'sk-settings-link', type: 'button', title: '打开设置', 'aria-label': '设置',
     onClick: () => void controller.openSettings() }, icon('settings', 19), h('span', null, '设置'))
   const rail = h('nav', { class: 'sk-rail', 'aria-label': '插件导航' },
-    h('div', { class: 'sk-brand' }, icon('book', 28), '素描本'), tabs,
+    tabs,
     h('div', { class: 'sk-category-label' }, '分类', h('i', { class: 'sk-rule', 'aria-hidden': 'true' })), chips,
     h('div', { class: 'sk-studio', 'aria-hidden': 'true' }), settings)
   const featuredGrid = h('div', { class: 'sk-featured-grid' })

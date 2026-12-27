@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div className="sm-empty" role="alert" style={{ marginTop: '20vh' }}>
+      <div className="sm-empty pk-empty-state" role="alert">
         <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: pkIcon('error') }} />
         <div>界面出了问题</div>
         <button type="button" className="sm-btn" onClick={() => this.setState({ failed: false })}>重新加载</button>

@@ -804,7 +804,7 @@ export function App({ onReady }) {
     <>
       <header className="shell-only todo-head">
         <div className="todo-date">
-          <strong>{list === '全部清单' ? '我的任务' : list}</strong>
+          {list !== '全部清单' && <strong>{list}</strong>}
           <time dateTime={day}>{new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}</time>
         </div>
         <input

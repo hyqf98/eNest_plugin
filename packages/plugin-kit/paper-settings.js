@@ -6,6 +6,41 @@ export const PAPER_OPTIONS = Object.freeze([
   { id: 'board', label: '黑板', desc: '深绿底，鼠尾草绿强调色' },
 ])
 
+// 工作台沿用已保存的 glass 偏好。默认配色直接跟随宿主，用户选定的纸面固定使用自己的色板。
+const workbenchPapers = [
+  { id: 'glass', label: '默认', desc: '跟随 eNest 的明暗和强调色' },
+  ...PAPER_OPTIONS.filter(option => option.id !== 'auto'),
+]
+
+function workbenchPaper(value) {
+  return workbenchPapers.some(option => option.id === value) ? value : 'glass'
+}
+
+/** 在工作台挂载并恢复偏好后调用。终端会监听根节点的纸面变化，同值无需触发重排。 */
+export function applyWorkbenchPaper(value) {
+  const preference = workbenchPaper(value)
+  const paper = preference === 'glass' ? '' : preference
+  for (const surface of [document.documentElement, document.getElementById('app')]) {
+    if (!surface) continue
+    if ((surface.dataset.paper ?? '') !== paper) {
+      if (paper) surface.dataset.paper = paper
+      else delete surface.dataset.paper
+    }
+    if (surface.dataset.paperPref !== preference) surface.dataset.paperPref = preference
+  }
+}
+
+export function createWorkbenchPaperChoices(value, save) {
+  return createPaperChoices({
+    options: workbenchPapers,
+    value: workbenchPaper(value),
+    onChange(paper) {
+      save(paper)
+      applyWorkbenchPaper(paper)
+    },
+  })
+}
+
 export function createPaperChoices({ options = PAPER_OPTIONS, value, onChange }) {
   const group = document.createElement('div')
   group.className = 'wb-theme-options'

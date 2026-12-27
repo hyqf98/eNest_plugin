@@ -1,6 +1,4 @@
-/* 取色器 —— 单页：当前色大色块 + 吸管按钮 + RGB/HSL 数值行。
-   颜色只经 --cp-* 别名读取宿主 token（fallback 只在别名定义处出现一次）。
-   视觉参数（圆角、字重、材质）由 glass.css 接管，这里只留布局与旧外观兜底。 */
+/* 取色器的色样、输入和历史记录。色样使用实际颜色，透明区域显示棋盘格。 */
 :root {
   --t: 140ms;
   --radius: 10px;
@@ -9,18 +7,16 @@
   --cp-ink: var(--text, #25322c);
   --cp-ink-2: var(--text-2, #637168);
   --cp-brand: var(--accent, #40745f);
-  --cp-raise: var(--surface, #fff);
   --cp-wash: var(--surface-2, #edf0ed);
-  --cp-bg: var(--bg, #f5f6f5);
   --cp-checker-a: var(--surface-3, #d7dcd8);
   --cp-checker-b: var(--surface-2, #f2f4f2);
-  --cp-mono: var(--mono, ui-monospace, SFMono-Regular, monospace);
+  --cp-mono: var(--font-mono);
 }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 html, body { margin: 0; width: 100%; }
-body { font-family: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif); font-size: var(--font-size-base, 13px); background: var(--cp-bg); color: var(--cp-ink); }
+body { font-family: var(--font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif); font-size: var(--font-size-base, 13px); color: var(--cp-ink); }
 button, input { font: inherit; }
 [hidden] { display: none; }
 .pk-mono { font-family: var(--cp-mono); font-variant-numeric: tabular-nums; }
@@ -62,8 +58,6 @@ button, input { font: inherit; }
   bottom: 14px;
   padding: 5px 10px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--cp-raise) 92%, transparent);
-  backdrop-filter: blur(6px);
   color: var(--cp-ink);
   font-size: 15px;
   letter-spacing: 1px;
@@ -94,7 +88,7 @@ button, input { font: inherit; }
   padding: 8px 10px;
   border: 1px solid var(--cp-line);
   border-radius: var(--radius-sm);
-  background: var(--cp-raise);
+  background: var(--pk-glass-inset);
   color: var(--cp-ink);
   text-align: left;
   cursor: pointer;
@@ -111,7 +105,6 @@ button, input { font: inherit; }
   padding: 6px 12px;
   border: 1px solid var(--cp-line);
   border-radius: var(--radius-sm);
-  background: var(--cp-raise);
   color: var(--cp-ink);
   transition: border-color var(--t);
 }
@@ -128,7 +121,6 @@ button, input { font: inherit; }
   .swatch, .eyedropper, .value, #color-input { transition-duration: .01ms; }
   .swatch:hover, .eyedropper:active, .swatch:active { transform: none; }
 }
-@media (prefers-reduced-transparency: reduce) { .swatch-chip { background: var(--cp-raise); backdrop-filter: none; } }
 
 /* Quick 小窗：去掉多余留白，色块保留可点区域。 */
 :root[data-mode="quick"] .color-app { padding: 10px; gap: 10px; }

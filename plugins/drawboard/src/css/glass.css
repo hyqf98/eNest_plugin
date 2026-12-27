@@ -1,50 +1,10 @@
-/*
- * drawboard的玻璃拟态层。
- * 材质、圆角、字重、间距读共享的 @enest/plugin-kit/glass.css。
- * 加载顺序：业务样式 → pk-ui.css → 本文件。
- */
+/* 页面底色由宿主统一提供，插件只控制工作区留白。 */
+#root { padding: var(--glass-frame-inset); }
 
-body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 26%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 22%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 24%, transparent), transparent 70%),
-    var(--bg, #f2f4f8);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body,
-html[data-scheme="dark"] body {
-  background:
-    radial-gradient(58% 52% at 8% 4%, color-mix(in srgb, var(--glass-ambient-a) 22%, transparent), transparent 68%),
-    radial-gradient(52% 46% at 94% 2%, color-mix(in srgb, var(--glass-ambient-b) 18%, transparent), transparent 66%),
-    radial-gradient(64% 46% at 50% 104%, color-mix(in srgb, var(--glass-ambient-c) 20%, transparent), transparent 70%),
-    #12161d;
-}
-
-#root { padding: var(--glass-frame-inset); background: transparent; }
-
-/* 空态统一收成居中卡 */
-.pk-empty-state {
-  flex: none;
-  align-self: center;
-  width: min(460px, calc(100% - 48px));
-  min-block-size: 0;
-  margin: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-md);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow);
-  text-align: center;
-}
-
-/* 草稿栏、纸面和状态栏共用外框，内部只保留 main.css 的上下分隔线。 */
+/* 草稿栏与状态栏透出宿主底色，纸张单独铺在绘图区。 */
 .db-app[data-paper-theme] {
   overflow: hidden;
-  border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
-  box-shadow: var(--glass-shadow);
 }
 
 .db-tabs {
@@ -59,25 +19,19 @@ html[data-scheme="dark"] body {
   font-size: var(--glass-text-sm);
 }
 
-/* 侧边面板 */
+/* 面板覆盖画纸，悬浮时保持与应用主题一致。 */
 .db-aside {
-  padding: var(--glass-space-3);
-  border: 1px solid var(--glass-border);
   border-radius: var(--glass-radius);
-  background: var(--glass-surface-2);
-  box-shadow: var(--glass-shadow-soft);
-  backdrop-filter: var(--glass-blur-soft);
-  -webkit-backdrop-filter: var(--glass-blur-soft);
-  overflow: auto;
+  background: var(--pk-glass-popover);
+  box-shadow: var(--pk-glass-shadow);
+  backdrop-filter: var(--pk-glass-blur);
 }
 
 /* 草稿页签、浮动工具和底部视图控件共同适配矮窗。 */
-#root .db-tab.active { color: var(--paper); background: var(--ink); font-weight: 600; }
 #root .db-tab.active .db-tab-close { color: inherit; }
 #root .db-tab-rename { min-height: 21px; padding: 0 6px; }
 #root .db-fit-selection { width: auto; padding-inline: 8px; }
 #root .db-aside { width: clamp(190px, 23vw, 280px); min-height: 0; }
-#root .db-draft.active { background: color-mix(in srgb, var(--selection) 15%, var(--paper)); }
 @media (max-width: 670px), (max-height: 460px) {
   html #root { padding: 5px; }
   .db-app[data-paper-theme] { border-radius: var(--glass-radius-md); }

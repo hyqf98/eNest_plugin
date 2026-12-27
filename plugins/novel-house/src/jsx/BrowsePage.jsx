@@ -31,7 +31,7 @@ export function BrowsePage({ sources, latest, onOpenSources, onOpenBook }) {
         <span className="nh-empty-glyph" aria-hidden dangerouslySetInnerHTML={{ __html: pkIcon('library') }} />
         <strong className="pk-empty-title">暂无启用的书源</strong>
         <p className="pk-empty-hint">启用书源后，即可浏览和搜索小说。</p>
-        <button className="pk-btn" onClick={onOpenSources}>管理书源</button>
+        <button className="pk-btn pk-btn-primary" onClick={onOpenSources}>管理书源</button>
       </div>
     )
   }
@@ -483,7 +483,7 @@ function ExplorePane({ onOpen }) {
 
   if (filter) {
     return (
-      <div>
+      <div className={filtered.loading || filtered.books.length ? undefined : 'nh-empty-results'}>
         {bar}
         {filtered.loading ? <GridSkeleton /> : (
           <section className="nh-part">
