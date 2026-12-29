@@ -38,9 +38,10 @@ export async function runMarketScenario(page, id) {
       return '新建供应商草稿并填写演示端点和模型'
     case 'com.github.eNest.color-picker':
       await fill('#color-input', '#327D91')
-      await wait(() => document.querySelector('#swatch')?.textContent.toUpperCase().includes('#327D91'))
+      // 色样本身不带文字，HEX 值在数值区第一行。
+      await wait(() => document.querySelector('.values .value code')?.textContent.toUpperCase().includes('#327D91'))
       await page.locator('.cp-ramp button').first().click()
-      await wait(() => !document.querySelector('#swatch')?.textContent.toUpperCase().includes('#327D91'))
+      await wait(() => !document.querySelector('.values .value code')?.textContent.toUpperCase().includes('#327D91'))
       return '输入颜色并在同色系中选择另一种明度'
     case 'com.github.eNest.cron':
       await click('#mode-5')
@@ -60,21 +61,27 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelector('.ig-stepper-value')?.textContent === '2' && document.querySelector('.ig-composer-textarea')?.value.includes('栈道'))
       return '编辑生成提示词，设置两张输出并保留草稿'
     case 'com.github.eNest.media-browser':
-      // 空状态同时有「关联文件夹」和「长期关联…」两个按钮，按名字点临时关联那个。
-      await page.getByRole('button', { name: '关联文件夹', exact: true }).click()
+      // 空状态同时有「本次关联」和「长期关联」两个按钮，按名字点临时关联那个。
+      await page.getByRole('button', { name: '本次关联', exact: true }).click()
       await wait(() => document.querySelectorAll('.mb-grid .mb-card').length === 12)
-      await click('[aria-label="媒体浏览设置"]')
+      // 设置收在工具栏「更多操作」菜单里，网格密度是设置面板内的分段按钮。
+      await click('[aria-label="更多操作"]')
+      await page.getByRole('menuitem', { name: '设置', exact: true }).click()
       await click('[aria-label="网格密度"] button:nth-child(3)')
       await wait(() => document.querySelector('.mb-app')?.dataset.tileSize === 'large')
-      await click('.pk-tool-settings [aria-label="关闭"]')
+      await page.getByRole('button', { name: '关闭', exact: true }).first().click()
+      await wait(() => !document.querySelector('[aria-label="网格密度"]'))
       await click('.mb-film-next')
       await wait(() => document.querySelector('.mb-film-caption span')?.textContent.includes('2 / 12'))
+      // 关联后默认是胶片视图，多选一张要先切回网格。
+      await page.getByRole('button', { name: '网格', exact: true }).click()
+      await wait(() => document.querySelector('.mb-app')?.dataset.filmstrip === 'false')
       // macOS 的 Control + 单击会打开菜单。使用系统对应的多选键，验证实际选中状态。
       await page.locator('.mb-card').first().click({ modifiers: ['ControlOrMeta'] })
       await wait(() => document.querySelector('.mb-card[aria-selected=true]') && document.querySelector('.mb-toolbar')?.textContent.includes('已选 1'))
       return '载入十二张图片，切换大图密度、翻看胶片并选中一张'
     case 'com.github.eNest.net-kit':
-      await fill('input[aria-label="请求 URL"]', 'https://preview.invalid/routes/coast')
+      await fill('input[aria-label="请求网址"]', 'https://preview.invalid/routes/coast')
       await click('.nk-address button.pk-btn-primary')
       await wait(() => document.querySelector('.nk-response .nk-badge')?.textContent === '200' && document.querySelector('.nk-viewer')?.textContent.includes('coastal-route'))
       return '通过隔离接口读取分块响应并解析路线数据'
@@ -118,7 +125,11 @@ export async function runMarketScenario(page, id) {
       await wait(() => !document.querySelector('.ve-export') && document.querySelector('.ve-timeline'))
       return '导入本地生成的无声短片，实际解码并打开导出设置后返回时间轴'
     case 'com.github.eNest.database': {
-      await click('[data-empty-new]')
+      // 首页是工作台概览，有连接时不再出现欢迎页的「新建连接」；入口在「连接与对象」导航里。
+      await click('[data-shell-nav="connections"]')
+      await page.locator('[data-new]').first().waitFor({ state: 'visible' })
+      await page.locator('[data-new]').first().click()
+      await page.locator('.db-connection-page [data-k=name]').waitFor({ state: 'visible' })
       await fill('.db-connection-page [data-k=name]', '订单库 · 演示')
       await fill('.db-connection-page [data-k=host]', 'orders.example.test')
       await fill('.db-connection-page [data-k=database]', 'orders')
@@ -129,17 +140,17 @@ export async function runMarketScenario(page, id) {
       return '填写只读连接草稿，展示离线连接回执'
     }
     case 'com.github.eNest.middleware':
-      await click('[data-connection="orders"] .tname')
-      await wait(() => document.querySelectorAll('.broker-list tbody tr').length === 3)
-      await click('.overview-toolbar > button[aria-pressed=false]')
-      await wait(() => document.querySelector('.overview-toolbar > button[aria-pressed=true]'))
-      await click('.overview-toolbar > button[aria-pressed=true]')
-      return '查看订单消息的模拟节点和指标，暂停并恢复采样'
+      // 首页改为服务卡片：点「连接」后概览面板给出模拟节点和主题数，按钮变成「打开」。
+      await page.locator('.mw-service[data-mw-id] [data-dash-action="connect"]').first().click()
+      await wait(() => document.querySelector('.mw-service')?.dataset.state === 'connected' && document.querySelector('[data-dash-action="open"]'))
+      return '连接订单事件，展示模拟节点与主题指标'
     case 'com.github.eNest.ssh':
       await wait(() => document.querySelectorAll('.sov-card:not([hidden])').length === 2)
-      await click('.sov-stat[data-overview-state=manual]')
-      await click('.sov-stat[data-overview-state=""]')
-      await click('[data-overview-new]')
+      // 新建连接入口在「连接」导航里，侧栏平时收起。
+      await click('.rail-btn[aria-label="连接"]')
+      await page.locator('button[aria-label="新建连接"]').first().waitFor({ state: 'visible' })
+      await click('button[aria-label="新建连接"]')
+      await page.locator('#f-host').waitFor({ state: 'visible' })
       // 使用页面内的粘贴事件验证地址拆分，保留系统剪贴板内容。
       await page.locator('#f-host').evaluate(field => {
         const clipboardData = new DataTransfer()
@@ -148,7 +159,7 @@ export async function runMarketScenario(page, id) {
       })
       await wait(() => document.querySelector('#f-host')?.value === 'dev.example.test' && document.querySelector('#f-username')?.value === 'reader' && document.querySelector('#f-port')?.value === '2222')
       await click('#btn-form-cancel')
-      return '在服务器总览筛选待登录连接，粘贴地址核对主机、用户名和端口'
+      return '从连接导航打开新建连接，粘贴地址核对主机、用户名和端口'
     case 'com.github.eNest.remote-desktop':
       await page.getByRole('button', { name: '新建连接', exact: true }).first().click()
       await fill('#f-name', '设计工作站')
@@ -158,25 +169,31 @@ export async function runMarketScenario(page, id) {
     case 'com.github.eNest.dsh':
       await wait(() => document.querySelector('.evt-assistant'))
       await click('.chat-filter')
+      // 启动时自动打开最近的演示会话，此时输入框只读；先回到快速对话再填写草稿。
+      await page.getByRole('button', { name: '回到当前', exact: true }).click()
+      await wait(() => document.querySelector('#composer-input') && !document.querySelector('#composer-input').readOnly)
       await fill('#composer-input', '把这些任务按优先级整理成一份清单。')
-      await click('[aria-label="管理中心"]')
+      await page.getByRole('button', { name: '管理中心', exact: true }).click()
       await page.getByRole('tab', { name: '进程日志' }).click()
       await fill('[aria-label="搜索日志"]', '工作区')
       await click('.dsh-log-search button')
       await wait(() => document.querySelectorAll('.dsh-settings-log span').length === 1 && document.querySelector('.dsh-settings-log .is-issue')?.textContent.includes('WARN'))
-      await click('[aria-label="返回 DSH 工作区"]')
+      await page.getByRole('button', { name: '返回对话', exact: true }).click()
       await wait(() => document.querySelector('#composer-input')?.value.includes('按优先级'))
       return '筛选工作区异常日志，返回快速对话核对输入草稿'
     case 'com.github.eNest.wallpaper-wall':
       await wait(() => document.querySelector('.wh-feature-image')?.naturalWidth > 0)
-      await click('.wh-feature-dock [aria-label="下一张"]')
+      // 轮播按钮直接显示「上一张 / 下一张」，没有 aria-label。
+      await page.locator('.wh-feature-dock').getByRole('button', { name: '下一张', exact: true }).click()
       await wait(() => document.querySelector('.wh-feature-title span')?.textContent.startsWith('2 /'))
-      await click('.wh-feature-dock [aria-label="上一张"]')
+      await page.locator('.wh-feature-dock').getByRole('button', { name: '上一张', exact: true }).click()
       await wait(() => document.querySelector('.wh-feature-title span')?.textContent.startsWith('1 /'))
       await click('.wh-feature-head [aria-label="本地库"]')
       await page.getByRole('button', { name: '选择目录', exact: true }).waitFor({ state: 'visible' })
       await click('.wh-rail-home')
-      await click('.wh-feature-search')
+      // 首页是全屏轮播，壁纸卡片和来源选择器在「发现」页，搜索一次后进入。
+      await page.locator('.wh-feature-head').getByRole('button', { name: '搜索壁纸', exact: true }).click()
+      await wait(() => document.querySelectorAll('.wh-card').length >= 3)
       await choose('.wh-source-picker', 'Bing 每日壁纸')
       await wait(() => document.querySelector('.wh-card-meta')?.textContent.includes('Bing 每日壁纸'))
       await choose('.wh-source-picker', 'Wallhaven')
@@ -184,7 +201,7 @@ export async function runMarketScenario(page, id) {
         Array.from(document.querySelectorAll('.wh-card img')).filter(img => img.naturalWidth > 0).length >= 3)
       await click('.wh-rail-home')
       await wait(() => document.querySelector('.wh-pages')?.scrollTop === 0 && document.querySelector('.wh-feature-image')?.naturalWidth > 0)
-      return '翻看热门壁纸，检查本地库的目录入口，切换来源后回到推荐页'
+      return '翻看热门壁纸，检查本地库的目录入口，在发现页切换来源后回到推荐页'
     case 'com.github.eNest.game-box':
       await fill('.gh-search input', '山')
       await page.locator('.gh-search input').press('Enter')
@@ -219,6 +236,9 @@ export async function runMarketScenario(page, id) {
       await click('.md-editor-pane .cm-content')
       await page.keyboard.insertText('# 山野旅行手记\n\n周六清晨从海边出发，沿着松林间的步道上山。\n\n## 行前准备\n\n- 带上轻便的雨衣和登山杖\n- 提前下载离线地图\n\n## 沿途记录\n\n山顶的云散开时，远处的港湾刚好亮了起来。')
       await wait(() => document.querySelectorAll('.md-outline-item').length === 3)
+      // 大纲在侧栏里，侧栏默认收起，先展开再折叠标题。
+      await click('.md-sidebar-fab')
+      await page.locator('.md-outline-toggle button').waitFor({ state: 'visible' })
       await click('.md-outline-toggle button')
       await wait(() => document.querySelectorAll('.md-outline-item').length === 1)
       await click('.md-outline-toggle button')
@@ -246,7 +266,8 @@ export async function runMarketScenario(page, id) {
     case 'com.github.eNest.chinese-calendar':
       await click('.cal .day[data-today]')
       await page.locator('.cal .day[data-selected]').press('ArrowRight')
-      await click('.cal .today-btn')
+      // 「今天」按钮不再带 today-btn 类名，按按钮名定位。
+      await page.locator('.cal-nav').getByRole('button', { name: '今天', exact: true }).click()
       await wait(() => document.querySelector('.cal .day[data-selected][data-today]'))
       return '按方向键切换日期，再回到今天'
     case 'com.github.eNest.calculator':
@@ -256,9 +277,10 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelector('#result').textContent.includes('320'))
       return '输入三组算式，显示即时结果与计算历史'
     case 'com.github.eNest.codec':
+      // 默认开启即时转换，输入后直接出结果；「执行」按钮只在关闭即时转换时才渲染。
       await fill('#input', 'eNest — 让常用工具回到工作流里。\nBuild once. Work anywhere.')
-      await click('#run'); await wait(() => document.querySelector('#output').value.length > 20)
-      return '执行 Base64 编码并显示结果'
+      await wait(() => document.querySelector('#output').value.length > 20)
+      return '即时 Base64 编码并显示结果'
     case 'com.github.eNest.diff':
       await fill('#source', 'name: eNest\nversion: 1.0.0\nmode: shell\nplugins:\n  - calculator\n  - notes\n  - clipboard')
       await fill('#target', 'name: eNest\nversion: 1.1.0\nmode: quick\nplugins:\n  - calculator\n  - markdown\n  - clipboard\n  - screen-assistant')
@@ -274,13 +296,12 @@ export async function runMarketScenario(page, id) {
       await click('[data-action="format"]'); await wait(() => document.querySelector('#output').value.includes('\n'))
       return '格式化嵌套 JSON 并显示结果'
     case 'com.github.eNest.password-kit':
-      // #mask 所在工具条要等有生成结果才显示（hidden={!genOnly || !values.length}），
-      // 所以必须先填数量并生成，再检查掩码状态。
+      // 结果工具条要等有生成结果才渲染，所以必须先填数量并生成。
       await fill('#count', '4'); await click('#generate')
-      await wait(() => !document.querySelector('#copy-all').disabled)
-      // 按钮没有 aria-pressed，按文案判断：默认已掩码（文案为「显示内容」），
-      // 只有已经是「隐藏内容」（即当前在显示明文）时才需要点一下切回掩码。
-      if ((await page.locator('#mask').innerText()).trim() === '隐藏内容') await click('#mask')
+      // 默认已掩码：每行各有「显示」按钮，没有全局的「显示内容」。
+      await wait(() => document.querySelector('#result-count')?.textContent.trim() === '4 条' &&
+        document.querySelectorAll('.secret-row').length === 4 &&
+        [...document.querySelectorAll('.secret-row .secret')].every(node => /^•+$/.test(node.textContent)))
       return '在本地生成四条演示密码，仅显示掩码'
     case 'com.github.eNest.regex':
       await fill('#pattern', '(\\d{4})-(\\d{2})-(\\d{2})')
@@ -357,9 +378,15 @@ export async function runMarketScenario(page, id) {
           window.__drawboardSeeded = true
           window.__drawboardDemo()
         }
-        const status = document.querySelector('.db-status')?.textContent || ''
-        return window.__drawboardSeeded && /\d+ 项/.test(status) && !/(^|\s)0 项/.test(status)
+        return window.__drawboardSeeded
       })
+      // 状态栏不再显示对象数，草稿列表里的「N 项」是唯一能在 DOM 上核对的对象计数。
+      await page.getByRole('button', { name: '草稿列表', exact: true }).first().click()
+      await wait(() => {
+        const meta = document.querySelector('.db-aside .db-draft.active .db-draft-meta')?.textContent || ''
+        return /\d+ 项/.test(meta) && !/(^|\s)0 项/.test(meta)
+      })
+      await page.getByRole('button', { name: '收起', exact: true }).first().click()
       return '画出示例墨迹、手绘图形与手写体文字'
     case 'com.github.eNest.env-vars':
       await wait(() => document.querySelectorAll('.table-body .row').length >= 8)
@@ -380,9 +407,11 @@ export async function runMarketScenario(page, id) {
       await wait(() => document.querySelectorAll('.cc-card').length >= 4)
       await page.locator('.cc-nav-item', { hasText: '经典配色' }).click()
       await page.locator('.cc-card').first().click()
+      // 点卡片只选中，检查器面板要按「检查器」按钮才展开。
+      await click('.cc-inspect-toggle')
       await wait(() => /No\./.test(document.querySelector('.cc-detail.is-open')?.textContent || '') &&
         document.querySelectorAll('.cc-detail.is-open .cc-swatch').length >= 4)
-      return '切到经典配色，选中一张卡，右栏显示四个色值、和谐色与对比度'
+      return '切到经典配色，选中一张卡并打开检查器，右栏显示四个色值、和谐色与对比度'
     case 'com.github.eNest.hosts-manager':
       await page.getByRole('option', { name: '测试环境' }).click()
       await wait(() => document.querySelector('.hm-title')?.textContent === '测试环境')
